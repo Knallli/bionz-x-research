@@ -1,11 +1,17 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9344. The newest records are E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
+E9230–E9346. The newest records are E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
+
+## HANDOFF (E9346): the `/proc/osal/uipc` read handler (static, no run)
+
+- **Found.** `uipc_stat_kernel.txt Created.` comes from the `uipc_dumper` kthread `FUN_001023f0` (sole caller of `FUN_00102228`), which sleeps in `schedule_timeout` between dumps. The read handler `FUN_001018f8` has no device or MMIO callee and no success-path printk. Its possible waits are the `user_ctl` mutex, a sync send to a user-process queue (reply wait not decoded), and bounded `msleep`. Record: [E9346](../evidence/9346-a6700-f28-proc-osal-uipc-read-handler-static.md), claim C980. E9345 omitted `osal_snd_sync_msg` from `FUN_00102228`'s callees; corrected in E9345 section 8.
+- **Not found.** No awaited register and no expected success-path UART line, so no run was made.
+- **Next (static).** Decode the queue send op at `queue+0x10` (`__osal_snd_sync_msg`, `0x103f40`), find the writer of `DAT_0010c888`, and find where `user_ctl` process nodes are registered. Run only if one names a concrete register or line.
 
 ## HANDOFF (E9345): what follows `uipc_stat_kernel.txt Created.` (static, no run)
 

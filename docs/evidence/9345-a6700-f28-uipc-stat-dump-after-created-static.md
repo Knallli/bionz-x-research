@@ -83,3 +83,10 @@ venv/bin/python -m tools.research.a6700_strmap search "/proc/osal/uipc" --limit 
 # Ghidra MCP (read-only): connect_instance a6700-headless; disassemble_function 0x102228, 0x1044e8, 0x10e000, 0x10e110
 grep -a -b -o "uipc_stat_kernel.txt Created" artifacts/a6700-boot/emmc-full-live2.img
 ```
+
+## 8. Correction (E9346, 2026-12-01)
+
+- Section 5 "the only blocking point on this path is the kernel vfs_read" is superseded. `FUN_00102228` also calls
+  `osal_snd_sync_msg` (`0x1041a0`), which E9346 section 3.6 lists; the proc read handler `FUN_001018f8` (reached by
+  that `vfs_read`) sends sync messages to user-process queues and takes `user_ctl`. Still no device register.
+- Section 2 "Caller not resolved": resolved in E9346. The only caller is the `uipc_dumper` kthread `FUN_001023f0`.

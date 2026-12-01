@@ -156,3 +156,19 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   `git diff --stat` before committing.
 - Instruction-file edits need no evidence record. Precedent: commit f43ae030 changed `AGENTS.MD`
   and the A6700 docs with a descriptive message only.
+
+## 9. Hardware waits: emulate the device
+
+- When the guest blocks on a hardware device (a register poll, an interrupt that never arrives, a
+  status bit that stays clear), the goal is a device model, not a documented stall. Decode the driver
+  that polls or waits, then model the register behaviour that driver expects.
+- Model as a register-level QEMU device, driven by the decoded driver code. Start from the register
+  offsets, reset values and status transitions the driver reads and writes. Cite the driver address.
+- Sensor and lens cannot exist in the emulator. Back them with a host-side source (for example a host
+  webcam or a test-image feed). Displays use the standard QEMU display output.
+- Every device model is opt-in, default off, fail-closed, and labelled [O], [I] or [A]. The default
+  boot keeps its earlier head as the regression control.
+- No canned replies for reply-required rows, and no fabricated status. The model derives each reply
+  from the decoded driver contract; if it cannot, it refuses and stops.
+- A software wait (a mutex, a user-process reply, a timed sleep) is not a device wait. Record it as such
+  and keep it out of the device-model scope unless a device is named.
