@@ -146,6 +146,23 @@ def _regex(text: str) -> re.Pattern:
         raise argparse.ArgumentTypeError(f"invalid regex {text!r}: {e}") from e
 
 
+def install_term_handler() -> None:
+    """Turn SIGTERM/SIGHUP into SystemExit so ``finally`` blocks stop the QEMU tree.
+
+    QEMU runs in its own process group (see ``_detach_kwargs``), so a harness that signals
+    the runner's group never reaches QEMU itself; without this handler a TERMed runner
+    would die at once and leave QEMU running with no wall cap.  Main thread only.
+    """
+    def _exit(signum, _frame):
+        raise SystemExit(128 + signum)
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            try:
+                signal.signal(getattr(signal, name), _exit)
+            except ValueError:  # not the main thread
+                pass
+
+
 def _detach_kwargs() -> dict:
     """Own process group (POSIX) or own process group flag (Windows) for the QEMU child."""
     if os.name == "nt":
@@ -444,17 +461,21 @@ def run(args: argparse.Namespace) -> dict:
                       stall_after=args.stall_after, max_wall=args.max_wall)
     with open(rundir / "run.out", "w") as out:
         proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **_detach_kwargs())
-        if tag:
-            threading.Thread(target=snapshot_watcher, daemon=True,
-                             args=(rundir, args.snapshot_at, tag, proc, snap)).start()
-        verdict, reason = monitor(rundir, proc, watch, rules, args.stall_kill, gate_state)
-        proc.wait()
+        try:
+            if tag:
+                threading.Thread(target=snapshot_watcher, daemon=True,
+                                 args=(rundir, args.snapshot_at, tag, proc, snap)).start()
+            verdict, reason = monitor(rundir, proc, watch, rules, args.stall_kill, gate_state)
+        finally:
+            # Ctrl-C, SIGTERM (install_term_handler) or a monitor error: never leave QEMU.
+            terminate_tree(proc)
         wall = round(time.time() - t0, 1)
     if verdict == "exited":
         status = f"exit {proc.returncode}"
     else:
         status = f"{verdict} at {wall} s wall: {reason}; QEMU terminated"
-    info = {"qemu_binary": str(QBIN), "qemu_sha256": qsha, "command": cmd, "exit_status": status,
+    info = {"qemu_binary": str(QBIN), "qemu_sha256": qsha, "qemu_pid": proc.pid,
+            "command": cmd, "exit_status": status,
             "verdict": verdict, "verdict_reason": reason, "returncode": proc.returncode,
             "wall_seconds": wall, "gate_verdict": gate_state.get("gate_verdict"),
             "stop_rules": {"stop_on_uart": args.stop_on_uart and args.stop_on_uart.pattern,
@@ -497,7 +518,9 @@ def main(argv=None) -> int:
     ap.add_argument("--keep-big-logs", action="store_true")
     ap.add_argument("--stall-kill", action="store_true",
                     help="head-freeze stop: end QEMU when a gate misses its guest-time deadline")
-    s = run(ap.parse_args(argv))
+    args = ap.parse_args(argv)
+    install_term_handler()
+    s = run(args)
     print(f"verdict={s['verdict']} ({s['verdict_reason']}); {s['exit_status']}; "
           f"last UART t={s['last_uart_guest_time']}")
     return 0

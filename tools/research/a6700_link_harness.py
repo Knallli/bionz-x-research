@@ -350,7 +350,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                qemu_timeout: float = DEFAULT_QEMU_TIMEOUT,
                connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
                peer_timeout: float = DEFAULT_PEER_TIMEOUT,
-               dry_run: bool = False, cp_extra: tuple = ()) -> HarnessPlan:
+               dry_run: bool = False, cp_extra: tuple = (),
+               ap_extra: tuple = ()) -> HarnessPlan:
     """Validate the configuration and build every command, starting nothing.
 
     Raises :class:`HarnessError` (pre-flight refusal, exit 2) for an
@@ -427,6 +428,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                           "--cp-link", str(socket_ap_path),
                           "--timeout", str(qemu_timeout),
                           "--keep-big-logs"]
+        # Extra a6700_run arguments (gates such as --stop-on-uart/--stall-after), last.
+        runner_command += list(ap_extra)
         # The exact QEMU command the runner will expand (observer-free: no -gdb,
         # -monitor none unless a snapshot is requested, which this harness never does).
         qemu_command = a6700_run.build_qemu_cmd(
@@ -512,12 +515,15 @@ def connect_bounded(path, deadline: float, poll_s: float = 0.1) -> socket.socket
 class ProcessSet:
     """The harness's own child process groups; nothing else is ever signalled.
 
-    Every child is started with ``start_new_session=True`` so it leads its own
-    process group, and every kill is ``os.killpg(child_pid)`` followed by a
-    bounded ``wait`` - the same rule ``a6700_run`` applies to QEMU.  A child
-    that already exited is left alone; the QEMU grandchild belongs to the
-    runner, which kills it at its own ``--timeout``.
+    Every child leads its own process group (``a6700_run._detach_kwargs``).  A kill
+    is SIGTERM to that group first, then SIGKILL after ``TERM_GRACE_S``: the runners
+    start QEMU in a group of its own, so only a TERMed runner (``install_term_handler``)
+    can still stop its QEMU on the way out; a bare SIGKILL would orphan it.  On Windows
+    the kill is ``taskkill /T /F`` on the child tree.  A child that already exited is
+    left alone.
     """
+
+    TERM_GRACE_S = 10.0  # longer than the runners' own TERM->KILL grace for QEMU
 
     def __init__(self) -> None:
         self._children: list = []
@@ -525,7 +531,7 @@ class ProcessSet:
     def spawn(self, name: str, command: list, log_path: Path) -> subprocess.Popen:
         fh = open(log_path, "w", encoding="utf-8")
         proc = subprocess.Popen(command, stdout=fh, stderr=subprocess.STDOUT,
-                                start_new_session=True, cwd=str(PROJECT_ROOT))
+                                cwd=str(PROJECT_ROOT), **a6700_run._detach_kwargs())
         self._children.append({"name": name, "proc": proc, "log": log_path,
                                 "fh": fh, "killed_by_harness": False})
         return proc
@@ -534,10 +540,20 @@ class ProcessSet:
         proc = child["proc"]
         if proc.poll() is not None:
             return False
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)   # own child's group only
-        except ProcessLookupError:
-            pass
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           capture_output=True, check=False)
+        else:
+            for sig, grace in ((signal.SIGTERM, self.TERM_GRACE_S), (signal.SIGKILL, 5)):
+                try:
+                    os.killpg(proc.pid, sig)   # own child's group only
+                except ProcessLookupError:
+                    break
+                try:
+                    proc.wait(timeout=grace)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -1900,6 +1916,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-extra", default="", metavar="ARGS",
                     help="E9361: extra a6700_cp_run arguments (shell-split), appended after "
                          "the harness CP set; the QEMU command receipt does not show them")
+    ap.add_argument("--ap-extra", default="", metavar="ARGS",
+                    help="extra a6700_run arguments (shell-split), appended after the harness "
+                         "AP set, e.g. \"--stall-after 60 --fail-on-uart 'Kernel panic'\"")
     ap.add_argument("--dry-run", action="store_true",
                     help="write the plan receipt without starting any process")
     args = ap.parse_args(argv)
@@ -1907,6 +1926,7 @@ def main(argv=None) -> int:
         import shlex
         plan = build_plan(Path(args.harness_dir), side=args.side, peer_mode=args.peer,
                           cp_extra=tuple(shlex.split(args.cp_extra)),
+                          ap_extra=tuple(shlex.split(args.ap_extra)),
                           machine_opts=args.machine_opts, socket_path=args.socket,
                           socket_cp=args.socket_cp,
                           qemu_timeout=args.qemu_timeout,
@@ -1915,6 +1935,7 @@ def main(argv=None) -> int:
     except HarnessError as exc:
         print(f"a6700-link-harness: {exc}", file=sys.stderr)
         return 2
+    a6700_run.install_term_handler()  # a TERMed harness still runs its finally cleanup
     receipt = run_harness(plan)
     if receipt.get("verdict") == "dry-run":
         print(f"dry-run plan written to {plan.receipt_path}; no process started")

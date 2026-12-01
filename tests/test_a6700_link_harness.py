@@ -367,6 +367,49 @@ class ProcessSetTests(unittest.TestCase):
         self.assertLess(outcomes[0]["returncode"], 0)   # ended by a signal
 
 
+RUNNER_STANDIN = """\
+import subprocess, sys, time
+from pathlib import Path
+from tools.research import a6700_run as r
+r.install_term_handler()
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                         **r._detach_kwargs())   # like QEMU: its own process group
+Path(sys.argv[1]).write_text(str(child.pid))
+try:
+    time.sleep(60)
+finally:
+    r.terminate_tree(child)
+"""
+
+
+class RunnerTermTests(unittest.TestCase):
+    @unittest.skipUnless(PROCESS_GROUPS, "requires POSIX process groups")
+    def test_killing_a_runner_does_not_orphan_its_qemu(self):
+        # The runners put QEMU in its own group, out of reach of the harness's group
+        # kill; the harness must TERM first so the runner's finally stops QEMU.
+        d = _tmp_dir(self)
+        pid_file = d / "grandchild.pid"
+        procs = h.ProcessSet()
+        procs.spawn("runner", [sys.executable, "-c", RUNNER_STANDIN, str(pid_file)],
+                    d / "runner.out")
+        self.addCleanup(procs.kill_all)
+        deadline = time.monotonic() + 20
+        while not pid_file.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        grandchild = int(pid_file.read_text())
+        procs.kill("runner")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            try:
+                os.kill(grandchild, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            os.kill(grandchild, 9)
+            self.fail("the runner's own-group child outlived the harness kill")
+
+
 class ModelLogTests(unittest.TestCase):
     def test_parse_the_recorded_first_receipt(self):
         parsed = h.parse_ap_model_log(MODEL_LOG_TEXT)

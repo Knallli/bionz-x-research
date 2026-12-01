@@ -163,7 +163,8 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT
 from tools.research.a6700_cp_backup_overlay import verify_overlay_pin
-from tools.research.a6700_run import QBIN, LineTail, StopRules, _regex
+from tools.research.a6700_run import (QBIN, LineTail, StopRules, _detach_kwargs, _regex,
+                                      install_term_handler, terminate_tree)
 
 GATE_POLL_S = 0.5  # how often the gate rules read the CP UART while a gate is armed
 
@@ -322,7 +323,7 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               pc_sample: bool = False,
               dram_window: bool = False,
               qemu_args: tuple = (), pc_probe: str = "") -> list[str]:
-    uart = uart or Path("/dev/null")
+    uart = uart or Path(os.devnull)
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
     if not 0 <= tdlaif_ports <= 3:
@@ -376,14 +377,20 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
 
 
 def poll_gates(rules: StopRules, tail: LineTail, uart: Path, now: float) -> tuple[str, str] | None:
-    """One observer-free gate check: new cp-uart.log lines, then the stall and size rules."""
+    """One observer-free gate check: new cp-uart.log lines, then the stall and size rules.
+
+    The size rule (log-cap) also covers stderr.log, where --mmio-trace and --qemu-arg -trace
+    output lands.
+    """
     before = tail.offset
     lines = tail.poll()
     if tail.offset != before:
         rules.on_uart_growth(now)
     hit = rules.on_uart_lines(lines)
     if hit is None:
-        hit = rules.check(now, {"cp-uart.log": uart.stat().st_size if uart.exists() else 0})
+        sizes = {p.name: p.stat().st_size for p in (uart, uart.with_name("stderr.log"))
+                 if p.exists()}
+        hit = rules.check(now, sizes)
     return hit
 
 
@@ -473,10 +480,9 @@ def run(args: argparse.Namespace) -> dict:
     stall_after = getattr(args, "stall_after", None)
     rules = StopRules(t0=t0, success=stop_on_uart, fail=fail_on_uart, stall_after=stall_after)
     uart_tail = LineTail(rundir / "cp-uart.log")
-    gated = rules.success is not None or bool(rules.fail) or rules.stall_after is not None
+    gated = True  # the log-cap size rule is always armed; the UART rules only when given
     with open(rundir / "stdout.log", "w") as out, open(rundir / "stderr.log", "w") as err:
-        proc = subprocess.Popen(cmd, stdout=out, stderr=err, start_new_session=True,
-                                cwd=rundir)
+        proc = subprocess.Popen(cmd, stdout=out, stderr=err, cwd=rundir, **_detach_kwargs())
         status = None
         dumped = False
         try:
@@ -517,9 +523,9 @@ def run(args: argparse.Namespace) -> dict:
                     dump_klog(rundir, dumps)
                     dumped = True
         finally:
-            if proc.poll() is None:
-                os.killpg(proc.pid, signal.SIGKILL)  # own child's group only
-                proc.wait()
+            # Own child's tree only (TERM, then KILL; taskkill /T on Windows). Also runs on
+            # Ctrl-C and on SIGTERM (install_term_handler), so a killed runner leaves no QEMU.
+            terminate_tree(proc)
     if gated and verdict == "exited":
         # A marker printed just before QEMU exited still counts.
         late = rules.on_uart_lines(uart_tail.poll())
@@ -728,7 +734,9 @@ def main(argv=None) -> int:
                     help="sample core PCs/LRs over HMP; 3 equal samples end the run as stalled")
     ap.add_argument("--sample-interval", type=float, default=3)
     ap.add_argument("--dump-after", type=float, default=40)
-    s = run(ap.parse_args(argv))
+    args = ap.parse_args(argv)
+    install_term_handler()
+    s = run(args)
     stop = s["stop"]
     if stop and "addr" in stop:
         what = f"stop {stop['kind']} addr={stop['addr']} size={stop['size']} pc={stop['pc']}"
