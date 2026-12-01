@@ -7,6 +7,13 @@ E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
+## HANDOFF (E9348): cp-adf-svc0330 acks the cmd 0x0330 row; the boot stops at head 28
+
+- **Done.** Opt-in `cp-adf-svc0330` (default off, needs `cp-adf-status-reply=on`, stage 3): exact row `0d 20 30 03 0a 00 01 80 {00..10} 00`, LOW ack and the 12-byte status-0 reply. Binary `qemu-system-aarch64-e57-svc0330` (SHA-256 `23f274e8...`). Flag-on run `r40-on`: head 27 -> 28, one reply published. Flag-off control `r40-ctl`: stays at head 27. Record: [E9348](../evidence/9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md), claim C982.
+- **Still [A].** The cmd 0x0330 -> `FUN_00653988` dispatch. Ghidra reports zero direct callers; the descriptor key table is not decoded.
+- **Next row (head 28).** `dst=0x9059000e len=52 src=0x81cf61cd`, refused by the peer allow-list. Its sender and reply requirement are not decoded.
+- **Next (static).** Decode the sender of that row (read-only Ghidra `a6700-cp` or strmap). Ack only if it is send-only. If it is reply-required and the reply is not statically provable, stop and document. If the wait is a hardware register, plan the device model (AGENTS section 9).
+
 ## HANDOFF (E9347): F12 cmd 0x0330 SET_VOLUME reply is constant (static, no run)
 
 - **Found.** The CP volume function `FUN_00176240` (string `[ADF]SET_VOLUME Err msg->vol` at `0x1762e8`) is called only by `FUN_00653988`, which then always calls `FUN_006539A0`. That sends a 12-byte reply `04 20 11 83 0c 00 01 00 00 00 00 00` to the request reply id; status `u32[+8] = 0` on every path. The audio/vtable call inside the volume function does not reach the reply. Record: [E9347](../evidence/9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md), claim C981. Decision (a) of the F12 rule.
