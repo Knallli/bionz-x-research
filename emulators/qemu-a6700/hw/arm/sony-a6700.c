@@ -3372,6 +3372,8 @@ typedef struct SonyA6700MachineState {
     bool pciedma;
     bool pcie_rtsta_w1c;        /* default off: DBI 0x90 root status W1C (bit 16) */
     bool pcie_link_gen3;        /* default off: LNKCAP max 8 GT/s, retrain sets LNKSTA CLS */
+    bool ap_send_trace;         /* default off: log-only A1 sender context */
+    uint32_t ap_send_trace_dst; /* 0 = no thread dump */
     bool cp_peer;
     uint32_t cp_peer_stage;     /* 0 = not given (default applies) */
     char *cp_link;              /* chardev id of the typed link peer; empty = off */
@@ -3408,6 +3410,7 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_svc909a_0127;   /* E9338: 0x909A015A cmd 0x0127 send-only row (ack only) */
     bool cp_adf_svc9284;        /* E9304: 0x92840747 cmd 0x0161 status row */
     bool cp_adf_svc0330;        /* E9348: 0x92840747 cmd 0x0330 SET_VOLUME status row */
+    bool cp_vdf_timecode;       /* 0x9059000E cmd 0x0205 VDF set_timecode row */
     bool cp_adf_svc9004;        /* E9305: 0x90040193 cmd 0x403d imaging row */
     bool cp_adf_svc9004_4037;   /* E9314: 0x90040193 pid 0x4037 send-only row */
     bool cp_dmatx;
@@ -3690,6 +3693,10 @@ typedef struct A6700CpStub {
     bool seen_svc0330;
     unsigned svc0330_acks;          /* 0..8 (A6700_CP_SVC0330_BOUND) */
     unsigned svc0330_replies;
+    /* cp-vdf-timecode: the 0x9059000E cmd 0x0205 set_timecode row */
+    bool vdf_timecode;
+    unsigned vdftc_acks;            /* 0..8 (A6700_CP_VDFTC_BOUND) */
+    unsigned vdftc_replies;
     /* E9305: the 0x90040193 cmd 0x403d imaging row (12-byte completion) */
     bool adf_svc9004;
     bool seen_svc9004;
@@ -4397,6 +4404,7 @@ typedef enum {
     A6700_CP_ACT_SVC909A,       /* consume + ack + CP->AP 12-byte 0x0109 status */
     A6700_CP_ACT_SVC9284,       /* consume + ack + CP->AP 12-byte 0x0161 status */
     A6700_CP_ACT_SVC0330,       /* consume + ack + CP->AP 12-byte 0x0330 status (E9348) */
+    A6700_CP_ACT_VDFTC,         /* consume + ack + CP->AP 0x9059000E cmd 0x1205 reply */
     A6700_CP_ACT_SVC9004,       /* consume + ack + CP->AP 12-byte 0x403d completion */
     A6700_CP_ACT_SVC9004_4037,  /* consume + ack only (E9314 0x4037 send-only) */
 } A6700CpAct;
@@ -6219,6 +6227,86 @@ static void a6700_cp_svc0330_build_reply(uint8_t out[A6700_CP_SVC0330_REPLY_LEN]
 }
 
 /*
+ * cp-vdf-timecode=on (stage 3): the 0x9059000E len 52 row, VDF service
+ * cmd 0x0205 set_timecode.
+ * Sender [O] (ap-send-trace run, frames matched to appFw.so code bytes):
+ * thread "SeqQueueCommon", model::sequence_boot::run_i (Ghidra 0x332dfa4,
+ * call 0x33303c0) -> FUN_03594a44 -> infra_wrapper_bb::detail::
+ * vdf_srvc_set_timecode (0x35b14a8).  It builds the 28-byte body {u16
+ * 0x2001, u16 0x0205, u16 0x001c, u16 1, u8 sel=1, zeros; u8 is_valid at
+ * body+0x10 is 0 or 1 (0x35b160c)} and sends it with FUN_035ce2bc
+ * (DataflowInfra SetDataflowMsg + SendASync), so the ring payload is the
+ * 0x18-byte dataflow header {reply id = src, 0xa0a0a0a0, u16 count 1, u16
+ * 0x34, u32 0x18, u32 0x34, u32 0} plus the body.  It then WAITS:
+ * FUN_035ce4e8 -> DataflowInfraReceiver::ReceiveASync(src, msg, 0xffffffff)
+ * (no timeout) and GetMsg(buf, 12); the caller reads only u32 +8 and maps
+ * 0 to success (FUN_035abe0c).  AP library [O] (dataflowInfraFramework.so
+ * 0x33b74, 0x32280): a reply with 0xa0a0a0a0 at +4 is a dataflow message;
+ * GetMsg needs u16 count != 0 at +8, reads the sub-message at +[+0xc] and
+ * copies its u16 length (+4) bytes, which must be <= 12.
+ * CP handler [O] (cpapp-b, VDF::VdfSrvcCmdSetTimeCode, vtable 0xd046c8):
+ * GetId 0x6b8dd2 = (0x2001, 0x0205); Validate 0x6b8de2 replies status 1
+ * unless body[0] != 0, body[1] < 2, body[0xc] < 3 (all hold for the AP
+ * body above, which is constant); Execute 0x6b8e48 forwards to another
+ * task (0x6b8e70, result discarded) and then always replies id 0x1205 with
+ * the 4-byte status 0.  No device register is read on this path.
+ * Reply wire [I]/[A]: the reply writer (ctx vtable +0x88) is not located.
+ * The body {0x2001, 0x1205, 0x000c, 1, u32 0} follows the VDF service's
+ * own 12-byte sends (0x6b8480: {0x2001, 0x120c, 0x000c, 1, u32}) [I]; it is
+ * wrapped by the CP SetDataflowMsg 0x6778b4 header {reply id 0, 0xa0a0a0a0,
+ * u16 1, u16 0x24, u32 0x18, u32 0x24} [O for that function]; the last
+ * header word 0 is [A].  The AP reads only the length and u32 +8.
+ * Bound [A]: A6700_CP_VDFTC_BOUND (8) acks.
+ */
+#define A6700_CP_VDFTC_QID          0x9059000EU /* [O] VDF service qid */
+#define A6700_CP_VDFTC_LEN          0x34U       /* [O] 0x18 header + 0x1c body */
+#define A6700_CP_VDFTC_REPLY_LEN    0x24U       /* 0x18 header + 12-byte body */
+#define A6700_CP_VDFTC_BOUND        8U          /* [A] 9th match is refused */
+
+static bool a6700_cp_vdftc_is_request(A6700CpStub *s, const A6700CpReq *r)
+{
+    static const uint8_t tmpl[A6700_CP_VDFTC_LEN] = {
+        0x00, 0x00, 0x00, 0x00, 0xa0, 0xa0, 0xa0, 0xa0,   /* src, marker */
+        0x01, 0x00, 0x34, 0x00, 0x18, 0x00, 0x00, 0x00,   /* 1, 0x34, 0x18 */
+        0x34, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   /* 0x34, 0 */
+        0x01, 0x20, 0x05, 0x02, 0x1c, 0x00, 0x01, 0x00,   /* 0x2001 0x0205 */
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   /* sel 1 */
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   /* is_valid +0x28 */
+        0x00, 0x00, 0x00, 0x00,
+    };
+    uint8_t b[A6700_CP_VDFTC_LEN];
+    unsigned i;
+
+    if (r->len != A6700_CP_VDFTC_LEN ||
+        !a6700_cp_ap_ram(s, r->pa, A6700_CP_VDFTC_LEN)) {
+        return false;
+    }
+    a6700_cp_read(s->as, r->pa, b, sizeof(b));
+    if (ldl_le_p(b) != r->src) {
+        return false;                   /* reply id must be the row's src */
+    }
+    for (i = 4; i < A6700_CP_VDFTC_LEN; i++) {
+        if (b[i] != tmpl[i] && !(i == 0x28 && b[i] == 1)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void a6700_cp_vdftc_build_reply(uint8_t out[A6700_CP_VDFTC_REPLY_LEN])
+{
+    static const uint8_t msg[A6700_CP_VDFTC_REPLY_LEN] = {
+        0x00, 0x00, 0x00, 0x00, 0xa0, 0xa0, 0xa0, 0xa0,   /* reply id 0 */
+        0x01, 0x00, 0x24, 0x00, 0x18, 0x00, 0x00, 0x00,
+        0x24, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,   /* last word [A] */
+        0x01, 0x20, 0x05, 0x12, 0x0c, 0x00, 0x01, 0x00,   /* 0x2001 0x1205 */
+        0x00, 0x00, 0x00, 0x00,                           /* status 0 [O] */
+    };
+
+    memcpy(out, msg, A6700_CP_VDFTC_REPLY_LEN);
+}
+
+/*
  * cp-adf-svc9004=on (E9305; needs cp-adf-status-reply=on, stage 3): the
  * 0x90040193 len 16 imaging row (pid 0x403d), sender FUN_035f6b94 (ELF
  * 0x34f6b94) through FUN_035f6e4c (selector dispatch) and the lock wrapper
@@ -7328,6 +7416,33 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                 break;
             }
             return A6700_CP_ACT_SVC9004;
+        case A6700_CP_VDFTC_QID:
+            /*
+             * cp-vdf-timecode=on: the 0x9059000E cmd 0x0205 set_timecode
+             * row (contract comment above).  Stage 3 only.  Without the
+             * property the destination keeps the generic refusal, byte for
+             * byte, as in the default branch below.
+             */
+            if (!s->vdf_timecode || s->stage < 3) {
+                r->why = "destination not in the allow-list";
+                break;
+            }
+            if (!a6700_cp_vdftc_is_request(s, r)) {
+                r->why = "0x9059000e: not the decoded len 52 set_timecode "
+                         "row (dataflow header + 2001 0205 001c 0001 01 ..)";
+                break;
+            }
+            if (r->src == 0) {
+                r->why = "0x9059000e cmd 0x0205 with reply qid 0 (nowhere to "
+                         "publish the reply)";
+                break;
+            }
+            if (s->vdftc_acks >= A6700_CP_VDFTC_BOUND) {
+                r->why = "0x9059000e cmd 0x0205: bounded at 8 replies, no "
+                         "more";
+                break;
+            }
+            return A6700_CP_ACT_VDFTC;
         default:
             r->why = "destination not in the allow-list";
             break;
@@ -8174,6 +8289,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                    act == A6700_CP_ACT_SVC909A ||
                    act == A6700_CP_ACT_SVC9284 ||
                    act == A6700_CP_ACT_SVC0330 ||
+                   act == A6700_CP_ACT_VDFTC ||
                    act == A6700_CP_ACT_SVC9004 ||
                    act == A6700_CP_ACT_CAPID_0102;
         if (!a6700_cp_peer_room(s, page, false, p->cp_tail_lo)) {
@@ -8205,6 +8321,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              "SVC 0x909A015A cmd 0x0127" :
                              act == A6700_CP_ACT_SVC9284 ? "SVC 0x92840747" :
                              act == A6700_CP_ACT_SVC0330 ? "SVC 0x92840747 cmd 0x0330" :
+                             act == A6700_CP_ACT_VDFTC ? "VDF 0x9059000E cmd 0x0205" :
                              act == A6700_CP_ACT_SVC9004 ? "SVC 0x90040193" :
                              "CAPID 0x1001/0x1002");
                 break;
@@ -8409,6 +8526,13 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "shared publisher (acks %u/%u)\n", r.len,
                          s->svc0330_acks, A6700_CP_SVC0330_BOUND);
         }
+        if (act == A6700_CP_ACT_VDFTC) {
+            s->vdftc_acks++;
+            error_printf("a6700-cp: vdf 0x9059000e ack (cmd 0x0205 "
+                         "set_timecode, len %u): wait row, 36-byte reply "
+                         "follows the shared publisher (acks %u/%u)\n", r.len,
+                         s->vdftc_acks, A6700_CP_VDFTC_BOUND);
+        }
         if (act == A6700_CP_ACT_SVC9004) {
             s->svc9004_acks++;
             s->seen_svc9004 = true;
@@ -8553,6 +8677,14 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                  * 0x81CFxxxx scoped qid (E9339 section 2).
                  */
                 a6700_cp_svc0330_build_reply(m->data);
+            } else if (act == A6700_CP_ACT_VDFTC) {
+                m->len = A6700_CP_VDFTC_REPLY_LEN;
+                m->src = A6700_CP_VDFTC_QID;
+                /*
+                 * m->dst stays r.src: the sender's one-shot reply qid, the
+                 * id it blocks on in ReceiveASync (contract comment above).
+                 */
+                a6700_cp_vdftc_build_reply(m->data);
             } else if (act == A6700_CP_ACT_SVC9004) {
                 m->len = A6700_CP_SVC9004_REPLY_LEN;
                 m->src = A6700_CP_SVC9004_QID;
@@ -8760,6 +8892,17 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              r.src, (unsigned)A6700_CP_SVC0330_REPLY_LEN,
                              ldl_le_p(m->data + 0x08), m->dst, ppa, new_tail,
                              p->msgs, s->svc0330_acks, s->svc0330_replies);
+            } else if (act == A6700_CP_ACT_VDFTC) {
+                s->vdftc_replies++;
+                error_printf("a6700-cp: replied vdf 0x9059000e cmd 0x0205 "
+                             "(reply qid 0x%08x): message %u bytes {dataflow "
+                             "header, 2001 1205 000c 0001, status +0x20=%u} to "
+                             "qid 0x%08x published (payload pool PA 0x%" PRIx64
+                             ", ring tail %u, msgs %u, vdf acks %u replies "
+                             "%u)\n", r.src,
+                             (unsigned)A6700_CP_VDFTC_REPLY_LEN,
+                             ldl_le_p(m->data + 0x20), m->dst, ppa, new_tail,
+                             p->msgs, s->vdftc_acks, s->vdftc_replies);
             } else if (act == A6700_CP_ACT_SVC9004) {
                 s->svc9004_replies++;
                 s->seen_svc9004 = true;
@@ -9800,6 +9943,13 @@ typedef struct A6700Pciedma {
     uint32_t link_read_id;
     uint32_t link_refused;
     bool link_resp_logged;       /* first READ_RESP completion hex receipt */
+    /* ap-send-trace=on: log-only sender context of every A1 ring send */
+    bool send_trace;
+    uint32_t send_trace_n;
+    uint32_t send_trace_dst;    /* ap-send-trace-dst: thread dump on this dst */
+    uint32_t send_trace_dumps;
+    uint64_t st_ttbr0;          /* walk override for a dumped thread; 0 = live */
+    bool st_elf_scan;           /* per-frame ELF header scan (off in dumps) */
 } A6700Pciedma;
 
 static bool a6700_pciedma_in_ram(A6700Pciedma *s, uint64_t pa, uint32_t len)
@@ -10179,6 +10329,485 @@ static bool a6700_pciedma_dmatx_issue(A6700Pciedma *s, unsigned bank,
     return true;
 }
 
+/*
+ * ap-send-trace=on (default off): LOG-ONLY sender context for the A1 route
+ * (AP send -> shadow HIGH window).  The route is reached from the AP vCPU's
+ * MMIO write that issues the bank-A list, so `current_cpu` is the AP core
+ * running the pcie-if send path.  Everything below reads guest state and
+ * never writes it: registers come from the CPU state, memory comes from a
+ * private stage-1 walk (4 KiB granule, TCR_EL1 T0SZ/T1SZ) whose every
+ * physical read is bounded to AP DRAM (no MMIO side effects, no AF/DBM
+ * update).  The kernel layout constants are read from the AP vmlinux
+ * (Linux 4.9.337-scel, thread_info in task_struct):
+ *   [O] __switch_to 0xffffff80080879c0: SP_EL0 at EL1 = current task_struct.
+ *   [O] __get_task_comm 0xffffff8008191f7c: comm at task + 0x538.
+ *   [O] vectors 0xffffff800808140c: sub sp, sp, #0x140 (S_FRAME_SIZE), so
+ *       the EL0 pt_regs sit at the top of the kernel stack.
+ *   [A] THREAD_SIZE 16 KiB, stack aligned to it (4.9 arm64 default); the
+ *       pt_regs pstate is checked for EL0 before the user frames are used.
+ * Module resolution: each user frame carries 32 code bytes around the return
+ * address (matched offline against the AP ELFs) and the nearest ELF header
+ * found by a backward scan over present pages (bounded to 96 MiB).
+ */
+#define A6700_ST_MAX          512   /* traced sends per run */
+#define A6700_ST_KFRAMES      12
+#define A6700_ST_UFRAMES      16
+#define A6700_ST_ELF_SPAN     (96 * MiB)
+#define A6700_ST_THREAD_SIZE  0x4000
+#define A6700_ST_PTREGS       0x140
+#define A6700_ST_COMM         0x538
+/*
+ * Thread dump (ap-send-trace-dst), offsets read from the AP vmlinux [O]:
+ *   init_task 0xffffff800868c500 (kallsyms); show_state_filter
+ *   0xffffff80080c7e48..e98: tasks list at +0x288, signal at +0x580,
+ *   signal->thread_head at +0x10, thread_node at +0x440, state at +0x20;
+ *   get_task_mm 0xffffff800809d338/340: mm at +0x2d8, flags at +0x34
+ *   (PF_KTHREAD bit 21); check_and_switch_context 0xffffff8008097540:
+ *   mm->pgd at +0x40; cpu_switch_to 0xffffff8008082460: cpu_context at
+ *   +0x7a0, saved sp at +0x7f8.
+ */
+#define A6700_ST_INIT_TASK    0xffffff800868c500ULL
+#define A6700_ST_TASKS        0x288
+#define A6700_ST_SIGNAL       0x580
+#define A6700_ST_THREAD_HEAD  0x10
+#define A6700_ST_THREAD_NODE  0x440
+#define A6700_ST_STATE        0x20
+#define A6700_ST_MM           0x2d8
+#define A6700_ST_FLAGS        0x34
+#define A6700_ST_PGD          0x40
+#define A6700_ST_CTX_SP       0x7f8
+#define A6700_ST_MAX_THREADS  2048
+#define A6700_ST_DUMPS        4
+
+static bool a6700_st_pread(A6700Pciedma *s, uint64_t pa, void *buf,
+                           uint32_t len)
+{
+    if (!a6700_pciedma_in_ram(s, pa, len)) {
+        return false;
+    }
+    return address_space_read(&address_space_memory, pa,
+                              MEMTXATTRS_UNSPECIFIED, buf, len) == MEMTX_OK;
+}
+
+/* Stage-1 EL1&0 walk, 4 KiB granule only; false on any other shape. */
+static bool a6700_st_walk(A6700Pciedma *s, CPUARMState *env, uint64_t va,
+                          uint64_t *pa)
+{
+    uint64_t tcr = env->cp15.tcr_el[1];
+    bool hi = (va >> 55) & 1;
+    unsigned tsz = hi ? (tcr >> 16) & 0x3f : tcr & 0x3f;
+    unsigned tg = hi ? (tcr >> 30) & 3 : (tcr >> 14) & 3;
+    unsigned va_bits = 64 - tsz;
+    uint64_t ttbr = hi ? env->cp15.ttbr1_el[1] :
+                    s->st_ttbr0 ? s->st_ttbr0 : env->cp15.ttbr0_el[1];
+    uint64_t top, table;
+    unsigned level, levels, idx_bits;
+
+    if ((hi && tg != 2) || (!hi && tg != 0) || va_bits < 25 || va_bits > 48) {
+        return false;
+    }
+    top = va_bits == 64 ? 0 : va >> va_bits;
+    if (hi ? top != (~0ULL >> va_bits) : top != 0) {
+        return false;
+    }
+    levels = (va_bits - 12 + 8) / 9;
+    level = 4 - levels;
+    idx_bits = va_bits - (12 + 9 * (3 - level));
+    table = ttbr & 0x0000FFFFFFFFFFFEULL & ~((8ULL << idx_bits) - 1);
+    for (;;) {
+        unsigned shift = 12 + 9 * (3 - level);
+        uint64_t idx = (va >> shift) & ((1ULL << idx_bits) - 1);
+        uint8_t b[8];
+        uint64_t desc;
+
+        if (!a6700_st_pread(s, table + idx * 8, b, 8)) {
+            return false;
+        }
+        desc = ldq_le_p(b);
+        if (!(desc & 1)) {
+            return false;
+        }
+        if (level == 3) {
+            if ((desc & 3) != 3) {
+                return false;
+            }
+            *pa = (desc & 0x0000FFFFFFFFF000ULL) | (va & 0xfff);
+            return true;
+        }
+        if (!(desc & 2)) {
+            uint64_t m = (1ULL << shift) - 1;
+
+            if (level == 0) {
+                return false;
+            }
+            *pa = (desc & 0x0000FFFFFFFFF000ULL & ~m) | (va & m);
+            return true;
+        }
+        table = desc & 0x0000FFFFFFFFF000ULL;
+        level++;
+        idx_bits = 9;
+    }
+}
+
+static bool a6700_st_vread(A6700Pciedma *s, CPUARMState *env, uint64_t va,
+                           void *buf, uint32_t len)
+{
+    uint8_t *p = buf;
+
+    while (len) {
+        uint32_t n = MIN(len, 0x1000 - (uint32_t)(va & 0xfff));
+        uint64_t pa;
+
+        if (!a6700_st_walk(s, env, va, &pa) || !a6700_st_pread(s, pa, p, n)) {
+            return false;
+        }
+        va += n;
+        p += n;
+        len -= n;
+    }
+    return true;
+}
+
+static uint64_t a6700_st_q(A6700Pciedma *s, CPUARMState *env, uint64_t va,
+                           bool *ok)
+{
+    uint8_t b[8];
+
+    if (!a6700_st_vread(s, env, va, b, 8)) {
+        *ok = false;
+        return 0;
+    }
+    *ok = true;
+    return ldq_le_p(b);
+}
+
+/* One user frame: 32 code bytes [a-24, a+8) and the nearest ELF header. */
+static void a6700_st_uframe(A6700Pciedma *s, CPUARMState *env, unsigned n,
+                            const char *kind, uint64_t a)
+{
+    uint8_t code[32], eh[64];
+    uint64_t pg, lim, base = 0;
+    unsigned b;
+
+    error_printf("a6700-sendtrace:   u%-2u %s 0x%016" PRIx64, n, kind, a);
+    if ((a & 3) == 0 && a >= 24 &&
+        a6700_st_vread(s, env, a - 24, code, sizeof(code))) {
+        error_printf(" code[-24,+8):");
+        for (b = 0; b < sizeof(code); b++) {
+            error_printf("%02x", code[b]);
+        }
+    } else {
+        error_printf(" code: unreadable");
+    }
+    if (!s->st_elf_scan) {
+        error_printf("\n");
+        return;
+    }
+    pg = a & ~0xfffULL;
+    lim = pg > A6700_ST_ELF_SPAN ? pg - A6700_ST_ELF_SPAN : 0;
+    for (; pg >= lim && pg; pg -= 0x1000) {
+        uint32_t magic;
+
+        if (a6700_st_vread(s, env, pg, &magic, 4) &&
+            ldl_le_p(&magic) == 0x464c457f) {
+            base = pg;
+            break;
+        }
+    }
+    if (base && a6700_st_vread(s, env, base, eh, sizeof(eh))) {
+        error_printf(" elf=0x%" PRIx64 "+0x%" PRIx64 " e_type=%u e_phnum=%u "
+                     "e_shoff=0x%" PRIx64 " e_shnum=%u\n", base, a - base,
+                     lduw_le_p(eh + 0x10), lduw_le_p(eh + 0x38),
+                     ldq_le_p(eh + 0x28), lduw_le_p(eh + 0x3c));
+    } else {
+        error_printf(" elf=none-within-96MiB\n");
+    }
+}
+
+/*
+ * EL0 stack scan for a thread whose syscall registers carry the traced send:
+ * every 8-byte word in [sp, sp + 16 KiB) that points just after an AArch64
+ * BL/BLR in a present page is printed as a return-address candidate (frame
+ * records are not needed; a leaf without one still shows its callers).
+ */
+#define A6700_ST_USTACK       0x4000
+#define A6700_ST_USTACK_HITS  48
+
+static void a6700_st_ustack(A6700Pciedma *s, CPUARMState *env, uint64_t usp)
+{
+    uint64_t a, w;
+    unsigned hits = 0;
+    bool ok, elf = s->st_elf_scan;
+
+    s->st_elf_scan = true;          /* bounded: at most 48 frames */
+    for (a = usp & ~7ULL; a < (usp & ~7ULL) + A6700_ST_USTACK &&
+         hits < A6700_ST_USTACK_HITS; a += 8) {
+        uint32_t insn;
+
+        w = a6700_st_q(s, env, a, &ok);
+        if (!ok) {
+            break;
+        }
+        if (w < 0x1000 || w >= (1ULL << 40) || (w & 3) ||
+            !a6700_st_vread(s, env, w - 4, &insn, 4)) {
+            continue;
+        }
+        insn = le32_to_cpu(insn);
+        if ((insn & 0xfc000000) == 0x94000000 ||
+            (insn & 0xfffffc1f) == 0xd63f0000) {
+            char kind[24];
+
+            snprintf(kind, sizeof(kind), "stk@sp+0x%" PRIx64, a - usp);
+            a6700_st_uframe(s, env, hits++, kind, w);
+        }
+    }
+    s->st_elf_scan = elf;
+}
+
+/* EL0 pt_regs at the top of a kernel stack, then the EL0 frame chain. */
+static void a6700_st_ptregs(A6700Pciedma *s, CPUARMState *env,
+                            uint64_t stk_top, uint32_t match)
+{
+    uint8_t pt[A6700_ST_PTREGS];
+    unsigned i;
+    bool ok, user;
+
+    if (a6700_st_vread(s, env, stk_top - A6700_ST_PTREGS, pt, sizeof(pt))) {
+        uint64_t upc = ldq_le_p(pt + 0x100), usp = ldq_le_p(pt + 0xf8);
+        uint64_t pst = ldq_le_p(pt + 0x108);
+
+        user = (pst & 0x1f) == 0 && upc < (1ULL << 48) && usp < (1ULL << 48);
+        error_printf("a6700-sendtrace:   pt_regs@0x%016" PRIx64 " pstate 0x%"
+                     PRIx64 " %s pc 0x%" PRIx64 " lr 0x%" PRIx64 " sp 0x%"
+                     PRIx64 " fp 0x%" PRIx64 " x0-x7:", stk_top -
+                     A6700_ST_PTREGS, pst, user ? "EL0t-a64" : "not-EL0-a64",
+                     upc, ldq_le_p(pt + 30 * 8), usp, ldq_le_p(pt + 29 * 8));
+        for (i = 0; i < 8; i++) {
+            error_printf(" %" PRIx64, ldq_le_p(pt + i * 8));
+        }
+        error_printf(" x8 %" PRIx64 "\n", ldq_le_p(pt + 8 * 8));
+        if (user && match) {
+            for (i = 0; i < 8; i++) {
+                uint64_t x = ldq_le_p(pt + i * 8);
+
+                if ((uint32_t)x == match || (uint32_t)(x >> 32) == match) {
+                    error_printf("a6700-sendtrace:   x%u carries the send src "
+                                 "0x%08x: EL0 stack scan\n", i, match);
+                    a6700_st_ustack(s, env, usp);
+                    break;
+                }
+            }
+        }
+        if (user) {
+            uint64_t ufp = ldq_le_p(pt + 29 * 8);
+
+            a6700_st_uframe(s, env, 0, "pc ", upc);
+            a6700_st_uframe(s, env, 1, "lr ", ldq_le_p(pt + 30 * 8));
+            for (i = 2; i < A6700_ST_UFRAMES; i++) {
+                uint64_t nfp, ret;
+
+                if (!ufp || (ufp & 7) || ufp >= (1ULL << 48)) {
+                    break;
+                }
+                nfp = a6700_st_q(s, env, ufp, &ok);
+                if (!ok) {
+                    break;
+                }
+                ret = a6700_st_q(s, env, ufp + 8, &ok);
+                if (!ok || !ret) {
+                    break;
+                }
+                a6700_st_uframe(s, env, i, "ret", ret);
+                if (nfp <= ufp) {
+                    break;
+                }
+                ufp = nfp;
+            }
+        }
+    } else {
+        error_printf("a6700-sendtrace:   pt_regs unreadable\n");
+    }
+}
+
+/*
+ * ap-send-trace-dst: walk every thread of every process with an mm and log
+ * its state, comm, the EL0 pt_regs at the top of its kernel stack (the user
+ * registers of its last kernel entry) and its EL0 frame chain, read through
+ * that process's own page tables (mm->pgd).  Read-only, bounded.
+ */
+static void a6700_st_dump_threads(A6700Pciedma *s, CPUARMState *env,
+                                  uint32_t src)
+{
+    uint64_t g = A6700_ST_INIT_TASK, pgd_pa;
+    unsigned procs = 0, threads = 0;
+    bool ok;
+
+    s->st_elf_scan = false;
+    error_printf("a6700-sendtrace:   thread dump %u begin\n",
+                 s->send_trace_dumps);
+    do {
+        uint64_t mm = a6700_st_q(s, env, g + A6700_ST_MM, &ok);
+        uint64_t sig, head, n;
+        uint32_t flags = 0;
+
+        if (!ok) {
+            break;
+        }
+        a6700_st_vread(s, env, g + A6700_ST_FLAGS, &flags, 4);
+        sig = a6700_st_q(s, env, g + A6700_ST_SIGNAL, &ok);
+        if (mm && ok && !(le32_to_cpu(flags) & (1u << 21))) {
+            uint64_t pgd = a6700_st_q(s, env, mm + A6700_ST_PGD, &ok);
+
+            procs++;
+            if (!ok || !a6700_st_walk(s, env, pgd, &pgd_pa)) {
+                pgd_pa = 0;
+            }
+            head = sig + A6700_ST_THREAD_HEAD;
+            n = a6700_st_q(s, env, head, &ok);
+            while (ok && n != head && threads < A6700_ST_MAX_THREADS) {
+                uint64_t t = n - A6700_ST_THREAD_NODE;
+                uint64_t st = a6700_st_q(s, env, t + A6700_ST_STATE, &ok);
+                uint64_t ksp = a6700_st_q(s, env, t + A6700_ST_CTX_SP, &ok);
+                char comm[17];
+                unsigned i;
+
+                threads++;
+                memset(comm, 0, sizeof(comm));
+                a6700_st_vread(s, env, t + A6700_ST_COMM, comm, 16);
+                for (i = 0; i < 16 && comm[i]; i++) {
+                    if (comm[i] < 0x20 || comm[i] > 0x7e) {
+                        comm[i] = '?';
+                    }
+                }
+                error_printf("a6700-sendtrace:   T task 0x%016" PRIx64 " leader "
+                             "0x%016" PRIx64 " state 0x%" PRIx64 " comm \"%s\" "
+                             "mm 0x%" PRIx64 " pgd_pa 0x%" PRIx64 " ksp 0x%"
+                             PRIx64 "\n", t, g, st, comm, mm, pgd_pa, ksp);
+                if (pgd_pa && ksp) {
+                    s->st_ttbr0 = pgd_pa;
+                    a6700_st_ptregs(s, env,
+                                    (ksp & ~(uint64_t)(A6700_ST_THREAD_SIZE -
+                                                       1)) +
+                                    A6700_ST_THREAD_SIZE, src);
+                    s->st_ttbr0 = 0;
+                }
+                n = a6700_st_q(s, env, n, &ok);
+            }
+        }
+        g = a6700_st_q(s, env, g + A6700_ST_TASKS, &ok) - A6700_ST_TASKS;
+    } while (ok && g != A6700_ST_INIT_TASK && procs < A6700_ST_MAX_THREADS);
+    error_printf("a6700-sendtrace:   thread dump end: %u processes with mm, "
+                 "%u threads\n", procs, threads);
+    s->st_elf_scan = true;
+}
+
+static void a6700_st_log(A6700Pciedma *s, int slot, uint64_t slot_src)
+{
+    CPUState *cs = current_cpu;
+    CPUARMState *env;
+    uint8_t d[0x20], pay[64], comm[17];
+    uint64_t pc = 0, data[8];   /* >= TARGET_INSN_START_WORDS (3 on ARM) */
+    uint64_t sp, fp, task, stk_lo, stk_top;
+    uint32_t len, n_pay, i;
+    unsigned el;
+    bool ok;
+
+    if (!s->send_trace || s->send_trace_n >= A6700_ST_MAX) {
+        return;
+    }
+    s->send_trace_n++;
+    if (!a6700_pciedma_in_ram(s, slot_src, sizeof(d)) ||
+        !a6700_st_pread(s, slot_src, d, sizeof(d))) {
+        error_printf("a6700-sendtrace: #%u slot src 0x%" PRIx64 " unreadable\n",
+                     s->send_trace_n, slot_src);
+        return;
+    }
+    len = ldl_le_p(d + 0x08);
+    error_printf("a6700-sendtrace: #%u t=%" PRId64 " ns idx %d: dst=0x%08x "
+                 "len=%u src=0x%08x payload_pa=0x%" PRIx64 "\n",
+                 s->send_trace_n, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), slot,
+                 ldl_le_p(d + 0x0c), len, ldl_le_p(d + 0x10), ldq_le_p(d));
+    n_pay = MIN(len, sizeof(pay));
+    if (n_pay && a6700_st_pread(s, ldq_le_p(d), pay, n_pay)) {
+        error_printf("a6700-sendtrace:   payload[%u]:", n_pay);
+        for (i = 0; i < n_pay; i++) {
+            error_printf(" %02x", pay[i]);
+        }
+        error_printf("\n");
+    }
+    if (!cs || !object_dynamic_cast(OBJECT(cs), TYPE_ARM_CPU)) {
+        error_printf("a6700-sendtrace:   no ARM vCPU in context\n");
+        return;
+    }
+    env = cpu_env(cs);
+    el = is_a64(env) ? (env->pstate >> 2) & 3 : 0;   /* PSTATE.EL */
+    if (cs->mem_io_pc && cpu_unwind_state_data(cs, cs->mem_io_pc, data)) {
+        pc = data[0];
+        if (pc < 0x1000) {   /* CF_PCREL: page offset only */
+            pc |= env->pc & ~0xfffULL;
+        }
+    }
+    sp = env->xregs[31];
+    error_printf("a6700-sendtrace:   cpu %d EL%u pc~0x%016" PRIx64 " lr 0x%016"
+                 PRIx64 " sp 0x%016" PRIx64 " fp 0x%016" PRIx64 " ttbr0 0x%016"
+                 PRIx64 " (asid 0x%x)\n", cs->cpu_index, el, pc,
+                 env->xregs[30], sp, env->xregs[29], env->cp15.ttbr0_el[1],
+                 (unsigned)(env->cp15.ttbr0_el[1] >> 48));
+    error_printf("a6700-sendtrace:   x0-x7:");
+    for (i = 0; i < 8; i++) {
+        error_printf(" %" PRIx64, env->xregs[i]);
+    }
+    error_printf("\n");
+    if (el != 1 || !is_a64(env)) {
+        return;
+    }
+    task = env->sp_el[0];
+    memset(comm, 0, sizeof(comm));
+    if (a6700_st_vread(s, env, task + A6700_ST_COMM, comm, 16)) {
+        for (i = 0; i < 16 && comm[i]; i++) {
+            if (comm[i] < 0x20 || comm[i] > 0x7e) {
+                comm[i] = '?';
+            }
+        }
+        error_printf("a6700-sendtrace:   task 0x%016" PRIx64 " comm \"%s\"\n",
+                     task, (char *)comm);
+    } else {
+        error_printf("a6700-sendtrace:   task 0x%016" PRIx64 " comm "
+                     "unreadable\n", task);
+    }
+    /* Kernel frame chain, bounded to the current kernel stack. */
+    stk_lo = sp & ~(uint64_t)(A6700_ST_THREAD_SIZE - 1);
+    stk_top = stk_lo + A6700_ST_THREAD_SIZE;
+    fp = env->xregs[29];
+    for (i = 0; i < A6700_ST_KFRAMES; i++) {
+        uint64_t nfp, lr;
+
+        if (fp < stk_lo || fp + 16 > stk_top || (fp & 7)) {
+            break;
+        }
+        nfp = a6700_st_q(s, env, fp, &ok);
+        if (!ok) {
+            break;
+        }
+        lr = a6700_st_q(s, env, fp + 8, &ok);
+        if (!ok) {
+            break;
+        }
+        error_printf("a6700-sendtrace:   k%-2u fp 0x%016" PRIx64 " ret 0x%016"
+                     PRIx64 "\n", i, fp, lr);
+        if (nfp <= fp) {
+            break;
+        }
+        fp = nfp;
+    }
+    a6700_st_ptregs(s, env, stk_top, 0);
+    if (s->send_trace_dst && ldl_le_p(d + 0x0c) == s->send_trace_dst &&
+        s->send_trace_dumps < A6700_ST_DUMPS) {
+        s->send_trace_dumps++;
+        a6700_st_dump_threads(s, env, ldl_le_p(d + 0x10));
+    }
+}
+
 static bool a6700_pciedma_peer_issue(A6700Pciedma *s, unsigned bank,
                                      uint32_t q, hwaddr base, uint32_t cmd)
 {
@@ -10264,6 +10893,9 @@ static bool a6700_pciedma_peer_issue(A6700Pciedma *s, unsigned bank,
                 }
                 route = high ? "A1 AP send -> shadow HIGH window"
                              : "A2 AP receive-ack -> shadow LOW window";
+                if (high) {
+                    a6700_st_log(s, slot, e[0].src);   /* log-only, opt-in */
+                }
             }
         }
     } else if (bank == 0) {
@@ -11851,6 +12483,43 @@ static void sony_a6700_set_pcie_rtsta_w1c(Object *obj, bool value, Error **errp)
     s->pcie_rtsta_w1c = value;
 }
 
+static void sony_a6700_get_ap_send_trace_dst(Object *obj, Visitor *v,
+                                             const char *name, void *opaque,
+                                             Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+    uint32_t value = s->ap_send_trace_dst;
+
+    visit_type_uint32(v, name, &value, errp);
+}
+
+static void sony_a6700_set_ap_send_trace_dst(Object *obj, Visitor *v,
+                                             const char *name, void *opaque,
+                                             Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+    uint32_t value;
+
+    if (!visit_type_uint32(v, name, &value, errp)) {
+        return;
+    }
+    s->ap_send_trace_dst = value;
+}
+
+static bool sony_a6700_get_ap_send_trace(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->ap_send_trace;
+}
+
+static void sony_a6700_set_ap_send_trace(Object *obj, bool value, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->ap_send_trace = value;
+}
+
 static bool sony_a6700_get_pcie_link_gen3(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -12345,6 +13014,21 @@ static void sony_a6700_set_cp_adf_svc9284(Object *obj, bool value, Error **errp)
     s->cp_adf_svc9284 = value;
 }
 
+static bool sony_a6700_get_cp_vdf_timecode(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->cp_vdf_timecode;
+}
+
+static void sony_a6700_set_cp_vdf_timecode(Object *obj, bool value,
+                                           Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->cp_vdf_timecode = value;
+}
+
 static bool sony_a6700_get_cp_adf_svc0330(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -12810,6 +13494,11 @@ static void sony_a6700_init(MachineState *machine)
                      "set_shut_drive row is an opt-in inside both gates");
         exit(1);
     }
+    if (ms->cp_vdf_timecode && !ms->cp_peer) {
+        error_report("cp-vdf-timecode requires cp-peer=on: the 0x9059000e "
+                     "row is answered by the cp-peer stub");
+        exit(1);
+    }
     if (ms->cp_adf_svc0330 && !ms->cp_adf_status_reply) {
         error_report("cp-adf-svc0330 requires cp-adf-status-reply=on: the "
                      "0x92840747 cmd 0x0330 row is an opt-in inside that "
@@ -13063,6 +13752,7 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_svc909a = ms->cp_adf_svc909a;
                 cp->adf_svc9284 = ms->cp_adf_svc9284;
                 cp->adf_svc0330 = ms->cp_adf_svc0330;
+                cp->vdf_timecode = ms->cp_vdf_timecode;
                 cp->adf_svc9004 = ms->cp_adf_svc9004;
                 cp->adf_svc9004_4037 = ms->cp_adf_svc9004_4037;
                 cp->dmatx = ms->cp_dmatx;
@@ -13249,6 +13939,16 @@ static void sony_a6700_init(MachineState *machine)
                      "register lives in the pcie_i DBI window that pcie-ep backs");
         exit(1);
     }
+    if (ms->ap_send_trace_dst && !ms->ap_send_trace) {
+        error_report("ap-send-trace-dst requires ap-send-trace=on");
+        exit(1);
+    }
+    if (ms->ap_send_trace && !(ms->pcie_ep && ms->pciedma && ms->cp_peer)) {
+        error_report("ap-send-trace requires pcie-ep=on, pciedma=on and "
+                     "cp-peer=on: it logs the A1 ring sends of the cp-peer "
+                     "route");
+        exit(1);
+    }
     if (ms->pcie_link_gen3 && !ms->pcie_ep) {
         error_report("pcie-link-gen3 requires pcie-ep=on: the link speed "
                      "registers live in the pcie_i DBI window that pcie-ep backs");
@@ -13262,6 +13962,9 @@ static void sony_a6700_init(MachineState *machine)
 
             if (ms->cp_peer) {
                 dma->peer = cp_state;
+                dma->send_trace = ms->ap_send_trace;    /* log-only */
+                dma->send_trace_dst = ms->ap_send_trace_dst;
+                dma->st_elf_scan = true;
                 /*
                  * The local backend implements the same typed-link interface
                  * over the stub.  It is installed for reference; the peer
@@ -13579,6 +14282,27 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "is write-1-to-clear, bit 17 PME Pending is read-only; "
                                           "no PME is ever latched and no other DBI word changes "
                                           "(requires pcie-ep=on; default: off)");
+    object_class_property_add_bool(oc, "ap-send-trace",
+                                   sony_a6700_get_ap_send_trace,
+                                   sony_a6700_set_ap_send_trace);
+    object_class_property_set_description(oc, "ap-send-trace",
+                                          "Log-only: for every AP ring send on the cp-peer "
+                                          "A1 route, log the descriptor, payload, the AP "
+                                          "vCPU registers, the current task comm, the "
+                                          "kernel and EL0 frame chains, code bytes and the "
+                                          "nearest ELF header of each user frame; reads "
+                                          "guest memory only (requires pcie-ep=on, "
+                                          "pciedma=on, cp-peer=on; default: off)");
+    object_class_property_add(oc, "ap-send-trace-dst", "uint32",
+                              sony_a6700_get_ap_send_trace_dst,
+                              sony_a6700_set_ap_send_trace_dst, NULL, NULL);
+    object_class_property_set_description(oc, "ap-send-trace-dst",
+                                          "Log-only, with ap-send-trace=on: when an A1 send "
+                                          "has this destination qid, also log every user "
+                                          "thread (comm, state, EL0 registers of its last "
+                                          "kernel entry, EL0 frame chain read through its "
+                                          "own page tables); at most 4 dumps per run "
+                                          "(default: 0, no dump)");
     object_class_property_add_bool(oc, "pcie-link-gen3",
                                    sony_a6700_get_pcie_link_gen3,
                                    sony_a6700_set_pcie_link_gen3);
@@ -13903,6 +14627,18 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "04 20 11 83 0c 00 01 00 00 00 00 00 "
                                           "(E9347; needs cp-adf-status-reply=on, "
                                           "stage 3; default: off)");
+    object_class_property_add_bool(oc, "cp-vdf-timecode",
+                                   sony_a6700_get_cp_vdf_timecode,
+                                   sony_a6700_set_cp_vdf_timecode);
+    object_class_property_set_description(oc, "cp-vdf-timecode",
+                                          "Answer the 0x9059000E len 52 VDF "
+                                          "set_timecode row (dataflow header + "
+                                          "2001 0205 001c 0001, sel 1) with the "
+                                          "LOW send-ack and a 36-byte dataflow "
+                                          "reply to src: 2001 1205 000c 0001, "
+                                          "status 0 (CP VdfSrvcCmdSetTimeCode "
+                                          "always replies 0 for this body; needs "
+                                          "cp-peer=on, stage 3; default: off)");
     object_class_property_add_bool(oc, "cp-adf-svc9004",
                                    sony_a6700_get_cp_adf_svc9004,
                                    sony_a6700_set_cp_adf_svc9004);
