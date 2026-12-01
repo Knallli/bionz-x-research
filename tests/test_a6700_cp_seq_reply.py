@@ -176,7 +176,10 @@ class CpSeqReplyClassifyTests(unittest.TestCase):
         self.assertLess(before.index("if (r->dst == A6700_CP_ADF_QID && "
                                      "s->adf_svc9284"),
                         before.index("if (s->adf016a_reply"))
-        self.assertEqual(before.count("return"), 5)
+        # E9338: cp-adf-svc909a-0127 (exact 12-byte 0x0127, dst 0x909A015A
+        # only) is a sixth flag-gated return in the prefix; flag off it is
+        # skipped, so the flag-off refusal is unchanged.
+        self.assertEqual(before.count("return"), 6)
 
     def test_table_has_exactly_two_rows(self) -> None:
         self.assertEqual(self.table.count(".name ="), 2)

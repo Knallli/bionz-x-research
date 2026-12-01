@@ -70,9 +70,11 @@ routines and `USER_TSK_INIT2`'s `tsk_init` calls `0x0010..0x0094`. The stock-Bac
 control leaves the registry/cfg zero. The frontier is now the same `pbl_adc`
 entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected.
 
-## ILCE-6700 CP technical reports as numbered evidence (E9230-E9336)
+## ILCE-6700 CP technical reports as numbered evidence (E9230-E9338)
 
-The CP technical reports are numbered evidence records E9230-E9336 under
+Newest F12 record: [E9338](evidence/9338-a6700-svc909a-cmd-0127-send-only-ack.md). The 0x909A015A cmd 0x0127 row at head 56 is send-only and is acked as an opt-in ACK (`cp-adf-svc909a-0127`, default off); the boot then stops at a reply-required 0x92840747 cmd 0x0330 row on the second lap (head 27), refused and not acked.
+
+The CP technical reports are numbered evidence records E9230-E9338 under
 [docs/evidence/](evidence/): the loader stage, resource/unit-config, backup generation,
 stream-link/ADC/PL330/AIF, wait map, DMAC, AP link, protocol and harness, loader exec
 (E9230-E9244), then the AIF/CamCore/CamTdl/TdlAif/ZPD page chain, the CP link harness,

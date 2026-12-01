@@ -31130,6 +31130,14 @@
         "file": "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md"
       }
     ],
+    "E9338": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9338-a6700-svc909a-cmd-0127-send-only-ack.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37306,6 +37314,9 @@
       "qemu-a6700"
     ],
     "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md": [
+      "qemu-a6700"
+    ],
+    "9338-a6700-svc909a-cmd-0127-send-only-ack.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

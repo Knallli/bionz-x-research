@@ -1,12 +1,20 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9336 (E9336 is the newest a6700-CP record on disk for F12, dated 2026-12-01; E9333 is the record before it, dated 2026-12-01; E9332 is before that; E9321 belongs to a
+E9230–E9338 (E9338 is the newest a6700-CP record on disk for F12, dated 2026-12-01; E9336 is the record before it, dated 2026-12-01; E9333 is before that, dated 2026-12-01; E9332 is before that; E9321 belongs to a
 strmap record; E9327 is the static send-sequence record). E9323 adds exact pairs for the head-43 0x4037 and head-44 0x4023 rows. E9326 adds the
 third exact 0x4037 pair (head 47). E9328 decodes the pid 0x4084 sender (send-only, AE-lock mode w2) and adds
 exact pairs for its rows at head 49 and 50 (default-off `cp-adf-img4084`); the boot now stops at head 51, a
 pid 0x40fb row whose w2 caller is not decoded (see E9328 sections 4 and 7). E9332 pins the 0x40fb row at head 51 (default-off `cp-adf-img40fb`, w2 = caller field `*(this+0x1c0)`, observed 0), exact pairs C and D for the 0x4084 rows at heads 52 and 53, and stops at head 54: pid 0x40fb w1 0x8000001a w2 0 (E9332 sections 5 and 7). E9333 acks that row as exact pair E (binary e10f-img40fb54) and stops at head 55: a pid 0x4028 len-16 iris-drive row (w1 0x8000001b), refused and not acked (E9333 sections 5 and 9). E9336 decodes the iris sender as send-only (FUN_035f5f78, NULL reply), acks that row as exact pair B under `cp-adf-img4028` (binary e10g-img4028b), and stops at head 56 on a `0x909A015A` cp-seq row (len 12, w0 0x01272500), refused and not decoded (E9336 sections 3, 6 and 12). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
 navigation index.
+
+## HANDOFF (E9338): F12 resumes at the second-lap head 27
+
+- **Done.** The head-56 `0x909A015A` cmd `0x0127` row is send-only (sender `FUN_035b45cc` -> `FUN_035ac8e8`, no wait; thread B takes only cmds 0x8123/0x8124 as completions). It is acked as an ACK-only row behind the default-off `cp-adf-svc909a-0127` (binary `e10h-svc0127`, run r31-on: head 56 -> 57). The same binary with the flag off stops at head 56 (r32-ctl).
+- **Stop.** The ring has 62 slots; the run wraps and stops at head 27 (second lap) on a `0x92840747` cmd `0x0330` row (len 10, src `0x81cf61d0`, `adf_set_volume`, WAIT with a 12-byte reply per the decode table). It is refused and **not acked**.
+- **Next.** Decode the `0x0330` sender (ELF `0x34b2604`, Ghidra `0x35b2604`) read-only in `a6700-appfw-full` and record its reply contract. Ack only if send-only; otherwise record the reply contract (12 bytes to the request src, status at `+0x08`, CP volume state undecided) and stop. Do not send a zero reply to a reply-required row.
+- **Caveat.** The receipt binary `e10h` still carries the E9337 wording in its description string (the ID was renamed to E9338 in source after the run); the logic is unchanged. See E9338 section 3.
+- Record: [E9338](evidence/9338-a6700-svc909a-cmd-0127-send-only-ack.md).
 
 ## Repository state
 
