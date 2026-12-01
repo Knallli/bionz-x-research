@@ -70,9 +70,9 @@ routines and `USER_TSK_INIT2`'s `tsk_init` calls `0x0010..0x0094`. The stock-Bac
 control leaves the registry/cfg zero. The frontier is now the same `pbl_adc`
 entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected.
 
-## ILCE-6700 CP technical reports as numbered evidence (E9230-E9333)
+## ILCE-6700 CP technical reports as numbered evidence (E9230-E9336)
 
-The CP technical reports are numbered evidence records E9230-E9333 under
+The CP technical reports are numbered evidence records E9230-E9336 under
 [docs/evidence/](evidence/): the loader stage, resource/unit-config, backup generation,
 stream-link/ADC/PL330/AIF, wait map, DMAC, AP link, protocol and harness, loader exec
 (E9230-E9244), then the AIF/CamCore/CamTdl/TdlAif/ZPD page chain, the CP link harness,
@@ -96,7 +96,7 @@ decoded), and [E9328](evidence/9328-a6700-4084-exact-pairs-and-head-51-boundary.
 AE-lock sender is send-only; exact pairs at heads 49 and 50; the boot stops at head 51 on a pid 0x40fb
 row), and [E9332](evidence/9332-a6700-40fb-and-4084-pairs-c-d-head-54-boundary.md) (exact pair for the
 head-51 0x40fb row; 0x4084 pairs C and D at heads 52 and 53; the boot stops at head 54 on a second 0x40fb
-row, w1 0x8000001a), and [E9333](evidence/9333-a6700-40fb-pair-e-head-55-iris-drive-boundary.md) (exact pair E for the head-54 0x40fb row, w1 0x8000001a; the boot stops at head 55 on a pid 0x4028 iris-drive row, w1 0x8000001b, refused and not acked). The navigation index remains
+row, w1 0x8000001a), and [E9333](evidence/9333-a6700-40fb-pair-e-head-55-iris-drive-boundary.md) (exact pair E for the head-54 0x40fb row, w1 0x8000001a; the boot stops at head 55 on a pid 0x4028 iris-drive row, w1 0x8000001b, refused and not acked), and [E9336](evidence/9336-a6700-iris-drive-pair-b-head-56-cp-seq-boundary.md) (the iris-drive row is send-only; exact pair B, w1 0x8000001b, is acked under cp-adf-img4028; the boot stops at head 56 on a 0x909A015A cp-seq row, refused and not decoded). The navigation index remains
 [docs/a6700-cp/README.md](a6700-cp/README.md); the AP and CP addresses are converted with
 [docs/A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md). The numbered run receipts E9218-E9229 stay
 separate; this move does not change any claim or test result.

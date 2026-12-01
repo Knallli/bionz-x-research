@@ -62,8 +62,9 @@ ROWS = (
     {
         "name": "PID_SET_IRIS_DRIVE", "flag": "cp-adf-img4028",
         "pid": 0x4028, "len": 16, "w1": 0x80000007, "w2": 0x00000000,
-        "w3": 0x00000000,
+        "w3": 0x00000000, "w1_alt": 0x8000001B,
         "live": bytes.fromhex("05002840070000800000000000000000"),
+        "live_alt": bytes.fromhex("050028401b0000800000000000000000"),
         "encoder": "FUN_035f5f78",
     },
     {
@@ -89,7 +90,7 @@ def _is_request(raw: bytes, length: int, row: int, dst: int = QID,
         return False
     words = [int.from_bytes(raw[4 + 4 * i:8 + 4 * i], "little")
              for i in range(3)]
-    if words[0] != q["w1"]:
+    if words[0] not in (q["w1"], q.get("w1_alt")):
         return False
     if q["len"] >= 12 and words[1] != q["w2"]:
         return False
@@ -163,6 +164,16 @@ class ImgQueueMatcherTests(unittest.TestCase):
         self.assertFalse(_is_request(body, 16, 3))
         # in[2] > 1 sends the in[2] == 1 layout.
         self.assertEqual(_enc_iris(0x80000007, 0, 2), _enc_iris(0x80000007, 0, 1))
+
+    def test_iris_pair_b_w1_0x8000001b_is_exact_and_nothing_else(self) -> None:
+        # E9334: the head-55 row of r29-on is the same encoder output with
+        # in[0] = 0x8000001b; only that word is added to the matcher.
+        self.assertEqual(_enc_iris(0x8000001B, 0, 1), ROWS[3]["live_alt"])
+        self.assertTrue(_is_request(ROWS[3]["live_alt"], 16, 3))
+        for w1 in (0x8000001A, 0x8000001C, 0x80000008, 0x80000000):
+            self.assertFalse(_is_request(_enc_iris(w1, 0, 1), 16, 3), hex(w1))
+        self.assertFalse(_is_request(_enc_iris(0x8000001B, 0x12, 1), 16, 3))
+        self.assertFalse(_is_request(_enc_iris(0x8000001B, 0, 0), 16, 3))
 
     def test_header_and_pid_are_pinned(self) -> None:
         for index, row in enumerate(ROWS):

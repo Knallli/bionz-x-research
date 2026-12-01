@@ -31106,6 +31106,14 @@
         "status": "verified-offline"
       }
     ],
+    "E9336": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9336-a6700-iris-drive-pair-b-head-56-cp-seq-boundary.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37277,6 +37285,9 @@
     ],
     "9335-a6700-appfw-data-refs-and-vtables.md": [
       "ghidra-a6700"
+    ],
+    "9336-a6700-iris-drive-pair-b-head-56-cp-seq-boundary.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

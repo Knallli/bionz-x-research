@@ -5502,6 +5502,7 @@ typedef struct A6700CpImgQueueRow {
     uint16_t pid;               /* u16 at +0x02 (w0 >> 16) */
     uint16_t len;               /* exact payload length */
     uint32_t w1;                /* +0x04, always compared */
+    uint32_t w1_alt;           /* E9334 [O] second exact in[0] (0 = none) */
     uint32_t w2;                /* +0x08, compared when len >= 12 */
     uint32_t w3;                /* +0x0c, compared when len >= 16 */
 } A6700CpImgQueueRow;
@@ -5530,7 +5531,7 @@ static const A6700CpImgQueueRow a6700_cp_img_queue_rows[] = {
         .why = "0x90030001 pid 0x4028 (iris drive): not the decoded len 16 "
                "row 05 00 28 40 07 00 00 80 00 00 00 00 00 00 00 00",
         .pid = 0x4028, .len = 16, .w1 = 0x80000007U, .w2 = 0x00000000U,
-        .w3 = 0x00000000U,
+        .w3 = 0x00000000U, .w1_alt = 0x8000001bU,
     },
     {
         .name = "PID_SET_RESET_EZOOM_MAG",
@@ -5551,7 +5552,8 @@ static bool a6700_cp_img_queue_is_request(const A6700CpReq *r, unsigned row)
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == (uint8_t)q->pid &&
            r->raw[3] == (uint8_t)(q->pid >> 8) &&
-           r->w[1] == q->w1 &&
+           (r->w[1] == q->w1 ||
+            (q->w1_alt != 0 && r->w[1] == q->w1_alt)) &&
            (q->len < 12 || r->w[2] == q->w2) &&
            (q->len < 16 || r->w[3] == q->w3);
 }
@@ -13627,11 +13629,12 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                    sony_a6700_get_cp_adf_img4028,
                                    sony_a6700_set_cp_adf_img4028);
     object_class_property_set_description(oc, "cp-adf-img4028",
-                                          "E9310: ack the 0x90030001 pid "
+                                          "E9310/E9334: ack the 0x90030001 pid "
                                           "0x4028 len 16 send-only PID set "
                                           "PID_SET_IRIS_DRIVE (body 05 00 28 40 "
                                           "07 00 00 80 00 00 00 00 00 00 00 "
-                                          "00, src 0x80020002) with the LOW "
+                                          "00, or w1 0x8000001b, src 0x80020002) "
+                                          "with the LOW "
                                           "send-ack only; the sender "
                                           "set_iris_drive calls "
                                           "execute_infra_cmd_i with a NULL "
