@@ -17,6 +17,7 @@ Only ``start``/``stop`` mutate anything; ``env`` and ``command`` are read-only.
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -26,6 +27,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import urllib.request
 
 from project_paths import PROJECT_ROOT, host_config, host_platform, host_state_dir
 from tools.research.host_check import BOOTSTRAP_HINT, port_is_free
@@ -34,6 +36,39 @@ DEFAULT_PORT = 8089
 DEFAULT_BIND = "127.0.0.1"
 DEFAULT_HEAP = "4g"
 DEFAULT_PROJECT = "a6700-headless.gpr"
+
+
+@dataclass(frozen=True)
+class Server:
+    """One A6700 headless GhidraMCP server: its port, project file and start options."""
+
+    port: int
+    project: str  # project file under the host's ghidra_projects root
+    program: str = ""  # program opened at start ("" = none)
+    heap: str = DEFAULT_HEAP
+    role: str = ""
+    shared: bool = True  # part of the standing trio that every session expects
+
+    @property
+    def name(self) -> str:
+        return self.project.removesuffix(".gpr")
+
+
+# The single source of truth for which program lives on which port. The preflight, the
+# readiness check, the program manifest, the strmap builder and the MCP client config
+# all read this table; change a port or a project here only.
+A6700_SERVERS = (
+    Server(8089, "a6700-headless.gpr", "", "4g",
+           "147 programs: /cp/cpapp-b.bin, im.elf, kernel, 120 .ko, libraries"),
+    Server(8090, "a6700-appfw-full.gpr", "appFw.so", "5g", "/appFw.so fully analysed"),
+    Server(8091, "a6700-cp.gpr", "cpapp-b.bin", "3g", "/cpapp-b.bin, CP image (ARM/Thumb)"),
+    Server(8092, "a6700-cp-loader.gpr", "loader_spi.bin", DEFAULT_HEAP,
+           "AArch64 CP loaders (on demand)", shared=False),
+)
+
+
+def server_for(port: int) -> Server | None:
+    return next((s for s in A6700_SERVERS if s.port == port), None)
 # Generic ARMv8.5-A LE (Ghidra AARCH64.ldefs, cspec AARCH64.cspec). Not AARCH64:LE:64:AppleSilicon,
 # which adds Apple AMX extensions and the Apple cspec (AppleSilicon.ldefs); the A6700 Linux
 # binaries are plain AArch64 ELF. The v8A import is verified (E9318); the choice over AppleSilicon
@@ -145,10 +180,25 @@ def resolve_jar(override: str = "") -> Path:
 
 
 def resolve_project(config: dict, project: str = "") -> Path:
+    """A project path; a bare file name (``a6700-cp.gpr``) is taken from ``ghidra_projects``."""
+    root = Path(config.get("ghidra_projects") or str(Path.home() / "ghidra-projects")).expanduser()
     if project:
-        return Path(project).expanduser()
-    root = config.get("ghidra_projects") or str(Path.home() / "ghidra-projects")
-    return Path(root).expanduser() / DEFAULT_PROJECT
+        path = Path(project).expanduser()
+        return path if len(path.parts) > 1 or path.is_absolute() else root / path
+    return root / DEFAULT_PROJECT
+
+
+def instance_info(port: int, timeout: float = 2.0) -> dict | None:
+    """``/mcp/instance_info`` of a listening server (read-only; opens no program), else None."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/mcp/instance_info",
+                                    timeout=timeout) as response:
+            data = json.loads(response.read().decode("utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get("data"), dict):
+        data = data["data"]
+    return data if isinstance(data, dict) else None
 
 
 def classpath(ghidra_home: Path, jar: Path) -> str:
@@ -218,7 +268,24 @@ def process_alive(pid: int) -> bool:
     return True
 
 
+def server_defaults(args) -> None:
+    """Fill --project/--program/--heap from the A6700 registry for a known --port.
+
+    An explicit --project wins and then takes no registry program; an unknown port keeps
+    the historical defaults (a6700-headless, no program, 4g).
+    """
+    srv = server_for(args.port)
+    if srv is not None and not args.project:
+        args.project = srv.project
+        args.program = args.program or srv.program
+    if not getattr(args, "heap", None):
+        args.heap = srv.heap if srv is not None else DEFAULT_HEAP
+
+
 def start(args) -> int:
+    if getattr(args, "all", False):
+        return start_all(args)
+    server_defaults(args)
     config = host_config()
     if not config.get("ghidra_home"):
         print(f"error: GHIDRA_HOME / host_config ghidra_home is unset; run {BOOTSTRAP_HINT}",
@@ -242,6 +309,10 @@ def start(args) -> int:
         return 2
     if read_pid(args.port) and process_alive(read_pid(args.port)):
         print(f"error: a server for port {args.port} is already running (pid {read_pid(args.port)})",
+              file=sys.stderr)
+        return 2
+    if not port_is_free(args.port):
+        print(f"error: port {args.port} is already in use (status --all names the project)",
               file=sys.stderr)
         return 2
 
@@ -275,7 +346,48 @@ def stop(args) -> int:
     return 0
 
 
+def start_all(args) -> int:
+    """Start every shared registry server whose port is free; leave running ones alone."""
+    worst = 0
+    for srv in A6700_SERVERS:
+        if not srv.shared:
+            continue
+        if not port_is_free(srv.port):
+            print(f"{srv.port}: already listening, left alone")
+            continue
+        child = argparse.Namespace(port=srv.port, project="", program="", heap="",
+                                   java=args.java, jar=args.jar, bind=args.bind, all=False)
+        print(f"{srv.port}: starting {srv.project}")
+        worst = max(worst, start(child))
+    return worst
+
+
+def status_rows(servers=A6700_SERVERS, info=None) -> list[dict]:
+    """One row per registry server: listening state and the project it actually serves."""
+    query = info or instance_info
+    rows = []
+    for srv in servers:
+        data = query(srv.port)
+        served = (data or {}).get("project")
+        if data is None:
+            state = "down" if srv.shared else "off (on demand)"
+        elif served == srv.name:
+            state = "ok"
+        else:
+            state = f"WRONG PROJECT {served!r}"
+        rows.append({"port": srv.port, "expected": srv.name, "served": served,
+                     "pid": (data or {}).get("pid"), "state": state, "role": srv.role})
+    return rows
+
+
 def status(args) -> int:
+    if getattr(args, "all", False):
+        rows = status_rows()
+        for row in rows:
+            print(f"{row['port']}  {row['state']:<16} {row['expected']:<18} "
+                  f"pid {row['pid'] or '-':<7} {row['role']}")
+        bad = [r for r in rows if r["state"] not in ("ok", "off (on demand)")]
+        return 1 if bad else 0
     pid = read_pid(args.port)
     alive = bool(pid and process_alive(pid))
     free = port_is_free(args.port)
@@ -287,6 +399,7 @@ def status(args) -> int:
 
 
 def env_report(args) -> int:
+    server_defaults(args)
     config = host_config()
     jar = resolve_jar(args.jar)
     java = resolve_java(config, args.java) or ""
@@ -312,6 +425,7 @@ def env_report(args) -> int:
 
 
 def command_report(args) -> int:
+    server_defaults(args)
     config = host_config()
     command = build_command(config, java=resolve_java(config, args.java) or "java",
                             jar=resolve_jar(args.jar), project=resolve_project(config, args.project),
@@ -494,14 +608,21 @@ def main(argv=None) -> int:
     for name, handler in (("env", env_report), ("command", command_report),
                           ("start", start), ("stop", stop), ("status", status)):
         child = sub.add_parser(name)
-        child.add_argument("--port", type=int, default=DEFAULT_PORT)
-        child.add_argument("--project", default="")
+        child.add_argument("--port", type=int, default=DEFAULT_PORT,
+                           help="a registry port (8089-8092) also selects its project, "
+                                "program and heap; see status --all")
+        child.add_argument("--project", default="",
+                           help="project path, or a bare .gpr name under ghidra_projects")
         child.add_argument("--program", default="")
         child.add_argument("--java", default="")
         child.add_argument("--jar", default="")
         if name in ("start", "command"):
             child.add_argument("--bind", default=DEFAULT_BIND)
-            child.add_argument("--heap", default=DEFAULT_HEAP)
+            child.add_argument("--heap", default="", help="JVM -Xmx (default: the registry value)")
+        if name in ("start", "status"):
+            child.add_argument("--all", action="store_true",
+                               help="every shared A6700 server (8089 headless, 8090 appFw, "
+                                    "8091 CP): start the missing ones / show what each serves")
         if name in ("env", "command"):
             child.add_argument("--json", action="store_true")
         child.set_defaults(func=handler)

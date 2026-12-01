@@ -133,11 +133,17 @@ class GhidraMcpTests(unittest.TestCase):
 
 
 class McpConfigTests(unittest.TestCase):
-    def test_macos_serves_ghidra_through_the_http_bridge(self):
+    def test_macos_pins_one_bridge_per_shared_a6700_server(self):
+        # Each bridge must be pinned to its own port and project: an unpinned bridge
+        # follows socket discovery to whichever local instance it finds first.
         servers = servers_for("macos", bridge="/opt/bin/bridge")
-        self.assertEqual(list(servers), ["ghidra"])
-        self.assertEqual(servers["ghidra"]["command"], "/opt/bin/bridge")
-        self.assertIn("GHIDRA_MCP_URL", servers["ghidra"]["env"])
+        urls = {name: s["env"]["GHIDRA_MCP_URL"] for name, s in servers.items()}
+        self.assertEqual(len(set(urls.values())), len(servers))
+        self.assertEqual(urls["ghidra"], "http://127.0.0.1:8089")
+        for server in servers.values():
+            self.assertEqual(server["command"], "/opt/bin/bridge")
+            self.assertEqual(server["env"]["GHIDRA_MCP_PIN_URL"], "1")
+            self.assertTrue(server["env"]["GHIDRA_MCP_PROJECT"])
 
     def test_windows_exposes_the_workspace_servers_via_wsl(self):
         servers = servers_for("windows", distro="REA-Ubuntu-24.04")

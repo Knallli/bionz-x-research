@@ -35,14 +35,33 @@ def wsl_distro(override: str = "") -> str:
     return override or os.environ.get("A6400_WSL_DISTRO", DEFAULT_WSL_DISTRO)
 
 
-def ghidra_bridge(bridge=None) -> dict:
-    """macOS: stdio bridge in front of the shared headless GhidraMCP HTTP server."""
+def ghidra_bridge(bridge=None, port: int = 8089, project: str = "") -> dict:
+    """macOS: stdio bridge in front of one headless GhidraMCP HTTP server.
+
+    The URL is pinned (``GHIDRA_MCP_PIN_URL``) and the project named, so the bridge never
+    drifts to another local instance by socket discovery, and no agent needs
+    ``connect_instance`` (which moves every agent sharing the bridge).
+    """
+    env = {"GHIDRA_MCP_URL": f"http://127.0.0.1:{port}", "GHIDRA_MCP_PIN_URL": "1"}
+    if project:
+        env["GHIDRA_MCP_PROJECT"] = project
     return {
         "type": "stdio",
         "command": str(bridge or os.environ.get("A6400_GHIDRA_MCP_BRIDGE", DEFAULT_BRIDGE)),
         "args": [],
-        "env": {"GHIDRA_MCP_URL": os.environ.get("GHIDRA_MCP_URL", "http://127.0.0.1:8089")},
+        "env": env,
     }
+
+
+# MCP server name per shared A6700 Ghidra port; "ghidra" keeps the historical tool prefix.
+A6700_BRIDGE_NAMES = {8089: "ghidra", 8090: "ghidra-appfw", 8091: "ghidra-cp"}
+
+
+def a6700_bridges(bridge=None) -> dict:
+    """One pinned bridge per shared A6700 server (see ghidra_mcp.A6700_SERVERS)."""
+    from tools.research.ghidra_mcp import A6700_SERVERS
+    return {A6700_BRIDGE_NAMES[s.port]: ghidra_bridge(bridge, s.port, s.name)
+            for s in A6700_SERVERS if s.port in A6700_BRIDGE_NAMES}
 
 
 def wsl_workspace_server(name: str, distro: str = "", *, native: bool) -> dict:
@@ -58,7 +77,7 @@ def wsl_workspace_server(name: str, distro: str = "", *, native: bool) -> dict:
 def servers_for(platform: str, *, bridge=None, distro: str = "") -> dict:
     """Server table for the given platform (name -> stdio server definition)."""
     if platform == "macos":
-        return {"ghidra": ghidra_bridge(bridge)}
+        return a6700_bridges(bridge)
     native = platform == "windows"
     return {name: wsl_workspace_server(name, distro, native=native) for name in WORKSPACE_SERVERS}
 

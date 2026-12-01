@@ -24,10 +24,11 @@ import sys
 
 from project_paths import PROJECT_ROOT, host_config
 from tools.research import a6700_run as run
+from tools.research.ghidra_mcp import A6700_SERVERS
 from tools.research.host_check import write_config
 
 GHIDRA_JAR = PROJECT_ROOT / "artifacts" / "tools" / "ghidra-mcp" / "src" / "target" / "GhidraMCP-7.1.0.jar"
-GHIDRA_PROJECTS = ("a6700-headless.gpr", "a6700-appfw-full.gpr", "a6700-cp-loader.gpr")
+GHIDRA_PROJECTS = tuple(server.project for server in A6700_SERVERS)
 BOOT_INPUTS = (run.EMMC_BASE, run.KERNEL, run.DTB, run.INITRD, run.AVCAM, run.KEMCO, run.BACKUP)
 MODULES = (("capstone", True), ("unicorn", True), ("elftools", True))
 

@@ -47,11 +47,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT
+from tools.research.ghidra_mcp import A6700_SERVERS
 
 TOOL_VERSION = "a6700_string_index/1"
 HOST = "127.0.0.1"
 DEFAULT_OUT = PROJECT_ROOT / "artifacts" / "a6700-boot" / "analysis" / "strmap"
-SERVER_PROJECTS = {8089: "a6700-headless", 8090: "a6700-appfw-full", 8091: "a6700-cp"}
+SERVER_PROJECTS = {s.port: s.name for s in A6700_SERVERS if s.shared}
 GET_PATHS = frozenset({
     "/get_project_info", "/list_open_programs", "/get_change_token", "/list_strings",
     "/find_functions", "/get_xrefs_to",

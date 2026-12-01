@@ -34,12 +34,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT
+from tools.research.ghidra_mcp import A6700_SERVERS
 
 TOOL_VERSION = "a6700_ghidra_manifest/1"
 HOST = "127.0.0.1"
 TIMEOUT = 10
 MAX_FOLDERS = 512
-DEFAULT_SERVERS = ((8089, "a6700-headless"), (8090, "a6700-appfw-full"), (8091, "a6700-cp"))
+DEFAULT_SERVERS = tuple((s.port, s.name) for s in A6700_SERVERS if s.shared)
 EXPECTED_PROJECTS = dict(DEFAULT_SERVERS)
 STRMAP_DIR_REL = Path("artifacts") / "a6700-boot" / "analysis" / "strmap"
 OUT_DIR_REL = Path("artifacts") / "a6700-boot" / "analysis" / "ghidra-manifest"
