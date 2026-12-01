@@ -3770,7 +3770,8 @@
         "C121",
         "C987",
         "C989",
-        "C991"
+        "C991",
+        "C993"
       ],
       "inactive_claims": [
         "C49",
@@ -31517,6 +31518,13 @@
         "id": "C991",
         "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C993",
+        "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        "status": "open"
       }
     ],
     "E9358": [
@@ -31525,6 +31533,22 @@
         "kind": "claim",
         "id": "C992",
         "file": "9358-a6700-cp-store-loop-window-overrun-and-idle.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C993",
+        "file": "9358-a6700-cp-store-loop-window-overrun-and-idle.md",
+        "status": "open"
+      }
+    ],
+    "E9359": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C993",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
         "status": "open"
       }
     ],
@@ -37767,6 +37791,9 @@
       "qemu-a6700"
     ],
     "9358-a6700-cp-store-loop-window-overrun-and-idle.md": [
+      "qemu-a6700"
+    ],
+    "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

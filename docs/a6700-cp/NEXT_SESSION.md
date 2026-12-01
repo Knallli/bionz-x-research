@@ -13,6 +13,12 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 - **Blocked.** No declared input is the OSPI flash image or a flash ID/status source, so the +0x90 status and the +0xBC PHY-ready bit have no producer (AGENTS section 9: no canned status). No model.
 - **Next (static).** Decode the caller graph of 0x161C8C and 0x161EC0 to list the flash opcodes. The data source needs a user-supplied flash dump with a hash before any model.
 
+## HANDOFF (E9359): the idle CP is paced by AP input; the milestone text is queued, not printed
+
+- **Done.** Timer wakes are real (PPI 30; PBL INTID 413 at about 100 Hz). The sequencer queue 0x92F00954 is fed by CP-internal NB senders (0x6292E2 callers 0x154B42..0x155148). Milestone text goes to log channel 0x8F013A (printer 0x153F90), not the PL011. With the AP-role reference peer and mmio-stop off, the CP sends only HELLO in 90 s. Record: [E9359](evidence/9359-a6700-cp-idle-producers-log-sink-and-link-attach.md), claim C993.
+- **Flags for the concurrent F12 work.** `cp-ospi-flash`, `cp-pc-sample`, `cp-dram-window` are default off; the CP binary and flags are stable since 39d41813.
+- **Next.** Co-simulation (`a6700_link_harness --side both`) to see whether AP traffic moves the CP off the idle; decode the CP link RX dispatch (bell INTID 290/289) and the log channel 0x8F013A receiver.
+
 ## HANDOFF (E9358): the store loop is a STRD memset past cp.dram; the boot then idles
 
 - **Done.** The loop at 0x612980 is `strdge r2,r3,[ip],#8` x16 (my earlier branch reading was wrong; QEMU's translation log confirms it). Its span 0x10384B00..0x10FFFFFC is above the model DRAM, and window row 1 claims PA [0,0x80000000). Opt-in `cp-dram-window` (default off) backs that span; the overrun writes disappear. Log-only `cp-pc-sample`. Record: [E9358](evidence/9358-a6700-cp-store-loop-window-overrun-and-idle.md), claim C992.

@@ -129,6 +129,8 @@ records = [
   "E9357",
   # E9358 decodes the CP store loop at 0x612980 as a STRD memset (QEMU translation log), its span (0x10384B00..0x10FFFFFC) as outside the model DRAM that window table row 1 claims, and an opt-in cp-dram-window that removes the overrun; the boot then idles with no UART milestone (claim C992).
   "E9358",
+  # E9359 decodes the idle CP state: timer wakes (PPI 30, PBL INTID 413), sequencer queue fed by CP-internal NB code, milestone text enqueued to a log channel (not the UART), and the link attach sends only HELLO (claim C993).
+  "E9359",
 ]
 
 [[claim]]
@@ -1851,3 +1853,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9357 (opt-in cp-ospi-flash, default off; needs cp-ospi-model=on and cp-ospi-flash-image; observer-free runs, flag-off control reproduces E9355 at 8957 CONFIG reads): the NOR image is constructed from the update pformat by tools/research/a6700_nor_image.py (five members at 512-byte sector offsets, LdrBkup unsourced, 32 MiB size assumed [A]); it is loaded and not read. The STIG engine at +0x90 answers the controller init's RDSR (0x05; status 0x00 [A]) and RDID (0x9F; C2 80 3A [A], the value the 0x15FE12 identity check accepts; the part's ID is in no input). RDID is a 256-step capture-delay sweep (0x15FD7A..0x15FE38) that answers the same ID at every delay [A]; PHY ready (+0xBC bit 15) follows the +0xB4 bit 30 enable [A]. The boot then passes CSPI_SetConfig and enters a store loop at PCs 0x612980..0x6129C4 outside OSPI whose file bytes are A32 branches, not stores; the executing code there is not established [U]. loader_spi.bin reaches the OSPI driver; loader_nor.bin (pformat enc=1) makes no device access with either flag. No run reads the NOR image: the indirect read path (0x162404) and the NB archive /log/adam_na.bin are not reached."
 evidence = ["E9357", "E9355", "E9353"]
+
+[[claim]]
+id = "C993"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9359 (log-only trace events and the AP-role reference session; no source change): the standalone CP idles with real timer wakes (generic physical timer PPI 30 re-armed with short TVAL values; PBL timer channel 0 compare INTID 413 at about 100 Hz on all CPUs, handler 0x5F29D8). The sequencer queue 0x92F00954 is fed by CP-internal NB/ADAM senders (0x6292E2 callers 0x154B42..0x155148). Milestone text is enqueued to log channel 0x8F013A by the printer 0x153F90 and is not written to the PL011 (0 pl011_write events in 60 s). With the AP-role reference peer and mmio-stop off, the CP sends only its HELLO in 90 s. The idle is consistent with a standalone CP that waits for AP-originated input [I]; the co-simulation that would supply that input was not run [U]."
+evidence = ["E9359", "E9358", "E9357"]
