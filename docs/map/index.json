@@ -3727,7 +3727,9 @@
         "C985",
         "C986",
         "C988",
-        "C990"
+        "C990",
+        "C994",
+        "C996"
       ],
       "inactive_claims": [
         "C09"
@@ -3771,7 +3773,9 @@
         "C987",
         "C989",
         "C991",
-        "C993"
+        "C993",
+        "C995",
+        "C997"
       ],
       "inactive_claims": [
         "C49",
@@ -31477,6 +31481,13 @@
         "id": "C990",
         "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C994",
+        "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
+        "status": "open"
       }
     ],
     "E9355": [
@@ -31500,6 +31511,20 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C990",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C994",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C995",
         "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
         "status": "open"
       }
@@ -31549,6 +31574,77 @@
         "kind": "claim",
         "id": "C993",
         "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C995",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C996",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
+      }
+    ],
+    "E9360": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C995",
+        "file": "9360-a6700-f12-standalone-cp-adf-0x033f-injection-not-reached.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C996",
+        "file": "9360-a6700-f12-standalone-cp-adf-0x033f-injection-not-reached.md",
+        "status": "open"
+      }
+    ],
+    "E9361": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C996",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C997",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
+        "status": "open"
+      }
+    ],
+    "E9362": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C994",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C997",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      }
+    ],
+    "E9363": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C997",
+        "file": "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
         "status": "open"
       }
     ],
@@ -37794,6 +37890,18 @@
       "qemu-a6700"
     ],
     "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md": [
+      "qemu-a6700"
+    ],
+    "9360-a6700-f12-standalone-cp-adf-0x033f-injection-not-reached.md": [
+      "qemu-a6700"
+    ],
+    "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md": [
+      "qemu-a6700"
+    ],
+    "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md": [
+      "qemu-a6700"
+    ],
+    "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

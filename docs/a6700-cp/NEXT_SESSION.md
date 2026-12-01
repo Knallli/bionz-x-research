@@ -7,6 +7,12 @@ E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
+## HANDOFF (E9362): F12 head 28 -> 29 with the 0x033f opt-in; next row is the 1504-byte stream to 0x92B4086F
+
+- **Done.** Opt-in `cp-adf-svc033f` (default off, needs `cp-adf-status-reply=on`) answers the row `0d 20 3f 03 08 00 01 80` with a 24-byte reply (status 0 at +8, zero payload from the boot-state RAM observation). Flag-on AP run: head 28 -> 29; flag-off: 28. Record [E9362](../evidence/9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md), claim C994.
+- **Next.** Decode the 1504-byte stream to `0x92B4086F` (src `0x00A1E057`): AP sender, CP queue and consumer, any flow control. Use `ap-send-trace-dst=0x92B4086F` on the flag-on arm.
+- **Open.** The CP bell abort (E9363, F25) and the co-sim doorbell (E9361) are the CP-side ring question; they do not block the AP-side row work.
+
 ## HANDOFF (E9355): F25 STIG status wait stops at the flash data source; no model
 
 - **Done.** Offline decode corrects the E9353 label: 0x161D90 is a mid-function block; the probable executor is 0x161C8C (wrapper 0x161EC0). Observer-free runs reproduce the boundary (flag-on refuses +0x90 after the RDSR start; flag-off stalls on the CONFIG idle poll). Record: [E9355](evidence/9355-a6700-cp-stig-status-data-source-boundary.md), claim C989.
