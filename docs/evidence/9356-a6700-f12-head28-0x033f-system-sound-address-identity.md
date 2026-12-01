@@ -69,3 +69,13 @@ Labels: **[O]** observed (disassembly, byte scan, data dump, strmap query); **[I
 * [A] The handler is `0x66a68a` by position in the class block; the RTTI vtable slot is not confirmed.
 * [U] The status and payload parse on the AP side; whether the AP uses the 8 bytes as an address or as a value.
 * Repeatability: static only. Commands: `venv/bin/python -m tools.research.a6700_disasm disasm artifacts/a6700-boot/cp-fw/cpapp-b.bin --space ghidra --arch thumb --addr <A> --count N` for `0x69626e`, `0x66a68a`, `0x665da8`, `0x665df6`, `0x665e60`, `0xbccc92`, `0x66a70c`; `venv/bin/python -m tools.research.a6700_strmap search 'SYSTEM_SOUND' --compact`.
+
+## 10. Follow-up: AP sender named; CP RAM value still missing (static, no run)
+
+Three approaches, each with its result:
+
+* **(C) AP sender [O].** The AP wrapper is at appFw (Ghidra) `0x035b3b88`. It builds the 8-byte row `{u16 0x200d, u16 0x033f, u16 8, u16 0x8001}` with a 0x18 DataflowInfra header (`mov w4,#0x18`), sends it to qid `0x92840747` (`0x35ad058`), then waits (`0x35aada8`). It stores the u32 status at `out+0` and the 8-byte payload at `out+8`. The public method is `0x03595344` (log IDs `0x5f`/`0x5e`), called at `0x0332c68c` (caller not yet named). The row is the one E9354 saw: a reply-required wait with the 8-byte payload read by the caller.
+* **(B) Writer of CP RAM 0x01A1463F [O, negative].** No `movw`/`movt` pair in the CP image builds `0x01A1463F` or `0x01A14630..0x01A14650` (pair scan over 5,821 `movt 0x1a1` sites; the only `movw 0x462d` in the lookup path is `0x665da8`). The address is computed as index + `0x01A1462D` at run time. Writers of nearby RAM are one-byte flags at `0x01A1466A/466B` (get/set pairs at `0x66b38e..0x66bae4`), a different structure.
+* **(A) Observer read of the RAM value [blocked].** The AP-side runs use a local `cp-peer` stub, so the CP handler `0x66a68a` never executes in them. It runs only in the standalone CP machine. That machine stalls earlier in its own boot (E9351-E9355, OSPI/CAM_INIT), so no CP run has reached its ADF dispatch, and a dump at "row pending" has no CP state to read. The two-side link (E9255) was refused for guest memory.
+
+**Single missing fact:** the 8 bytes of CP RAM at `0x01A1463F` at the time `0x66a68a` runs. Cheapest route: a standalone CP run that gets past its current boot stall to the ADF service, then the 0x033f row injected through `tools.research.a6700_link_harness --side cp` (in-process reference endpoint), with an observer `xp 0x01A1463F 8` at the handler. No opt-in is added until that value is observed or derived.
