@@ -46,6 +46,7 @@
 #include "system/block-backend.h"
 #include "target/arm/cpu.h"
 #include "target/arm/gtimer.h"
+#include "a6700-timebase.h"
 
 #define A6700_RAM_BASE      0x400000000ULL
 #define A6700_GIC_DIST      0xF13A1000ULL
@@ -3524,6 +3525,7 @@ typedef struct SonyA6700MachineState {
  *
  *  - pulses GPIO P17.4 shortly after start so pcie-if's INTID 92 handler
  *    runs pcieif_snd_init_done ("PCIeIF Trigger from other chip");
+    A6700Timebase tb;        /* M1 lockstep time base, off by default */
  *  - polls the four ring pages (ch 0/1 x mode 0/1; async page 0x403F80000 is
  *    the one pcieif_send_thread publishes to) and, when the observed
  *    (flag +0x3CE8, head +0x2000, tail +0x2004) triple of a page changes,
@@ -14587,8 +14589,11 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                   sony_a6700_get_gpio_reset_high,
                                   sony_a6700_set_gpio_reset_high);
     object_class_property_set_description(oc, "gpio-reset-high",
+    a6700_timebase_start(&ms->tb, "sony-a6700");
                                           "port.pin list driven high at GPIO reset; operator input "
                                           "from a decoded key table, not a decoded table");
+A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
+
     object_class_property_add_bool(oc, "dwc3-gadget",
                                    sony_a6700_get_dwc3_gadget,
                                    sony_a6700_set_dwc3_gadget);
@@ -15347,3 +15352,4 @@ static void sony_a6700_machine_register(void)
 }
 
 type_init(sony_a6700_machine_register)
+    sony_a6700_tb_class_props(oc);

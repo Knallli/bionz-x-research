@@ -322,7 +322,9 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               ospi_flash: Path | None = None,
               pc_sample: bool = False,
               dram_window: bool = False,
-              qemu_args: tuple = (), pc_probe: str = "", pc_window: str = "") -> list[str]:
+              qemu_args: tuple = (), pc_probe: str = "", pc_window: str = "",
+              icount: str | None = None, qmp: Path | str | None = None,
+              timebase_quantum_ns: int = 0) -> list[str]:
     uart = uart or Path(os.devnull)
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -360,7 +362,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (",cp-pc-sample=on" if pc_sample else "")
             + (",cp-dram-window=on" if dram_window else "")
             + (f",cp-pc-sample-probe={pc_probe}" if pc_probe else "")
-            + (f",cp-pc-sample-window={pc_window}" if pc_window else ""))
+            + (f",cp-pc-sample-window={pc_window}" if pc_window else "")
+            + (f",timebase-quantum-ns={timebase_quantum_ns}" if timebase_quantum_ns else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -372,6 +375,12 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
     if cp_link:
         cmd += ["-chardev",
                 f"socket,id=chl_2,path={cp_link},server=on,wait=off,telnet=off"]
+    if icount:
+        # M1: same instruction clock as the AP (a6700_timebase.ICOUNT_SPEC); forces
+        # single-threaded TCG.  Default off: the CP clock then follows host time.
+        cmd += ["-icount", icount]
+    if qmp:
+        cmd += ["-qmp", f"unix:{qmp},server=on,wait=off"]  # M1 harness clock access
     if qemu_args:
         cmd += list(qemu_args)  # E9362: raw QEMU options, log-only use (e.g. -trace events)
     return cmd
@@ -470,7 +479,10 @@ def run(args: argparse.Namespace) -> dict:
                     dram_window=getattr(args, "cp_dram_window", False),
                     qemu_args=tuple(getattr(args, "qemu_arg", None) or ()),
                     pc_probe=getattr(args, "cp_pc_sample_probe", "") or "",
-                    pc_window=getattr(args, "cp_pc_sample_window", "") or "")
+                    pc_window=getattr(args, "cp_pc_sample_window", "") or "",
+                    icount=getattr(args, "icount", None),
+                    qmp=getattr(args, "qmp", None),
+                    timebase_quantum_ns=getattr(args, "timebase_quantum_ns", 0) or 0)
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -731,6 +743,15 @@ def main(argv=None) -> int:
                          "socket,id=chl_2,path=SOCKET (server, wait=off) and "
                          "cp-link=chl_2; a stale socket at SOCKET is removed, "
                          "any other file is refused (default off)")
+    ap.add_argument("--icount", nargs="?", const="shift=1,sleep=off", default=None,
+                    metavar="SPEC",
+                    help="M1: run the CP under -icount SPEC (bare flag: shift=1,sleep=off, the AP "
+                         "spec); default off = CP clock follows host time")
+    ap.add_argument("--qmp", metavar="SOCKET",
+                    help="M1: add -qmp unix:SOCKET,server=on,wait=off (harness clock access)")
+    ap.add_argument("--timebase-quantum-ns", type=int, default=0, metavar="NS",
+                    help="M1 lockstep: pause the VM at every NS virtual ns until the harness "
+                         "sends cont (needs --icount; default 0 = off)")
     ap.add_argument("--preload", action="append", default=[], metavar="ADDR=PATH",
                     help="load a file into guest RAM before reset (repeatable)")
     ap.add_argument("--trace-int", action="store_true", help="-d int,guest_errors,cpu_reset")

@@ -47,6 +47,7 @@
 #include "target/arm/cpu.h"
 #include "target/arm/gtimer.h"
 #include "target/arm/cpregs.h"
+#include "a6700-timebase.h"
 
 #define CP_ENTRY        0x00108000ULL
 /*
@@ -611,6 +612,7 @@ typedef struct SonyA6700CpState {
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
+    A6700Timebase tb;        /* M1 lockstep time base, off by default */
 } SonyA6700CpState;
 
 #define TYPE_SONY_A6700_CP_MACHINE MACHINE_TYPE_NAME("sony-a6700-cp")
@@ -3052,6 +3054,7 @@ static void sony_a6700_cp_init(MachineState *machine)
     if (s->pc_sample) {
         cp_pc_sample_start(s->pc_sample_probe, s->pc_sample_window);
     }
+    a6700_timebase_start(&s->tb, "sony-a6700-cp");
     if (s->ospi_flash && !s->ospi_model) {
         error_report("sony-a6700-cp: cp-ospi-flash=on needs cp-ospi-model=on");
         exit(1);
@@ -3834,6 +3837,8 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->ospi_flash_image = g_strdup("");
 }
 
+A6700_TIMEBASE_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
+
 static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
@@ -4090,6 +4095,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "outbound frames never block the vCPU "
                                           "(bounded backlog, 1 ms drain timer); "
                                           "blocks snapshots");
+    sony_a6700_cp_tb_class_props(oc);
 }
 
 static const TypeInfo sony_a6700_cp_machine_type = {

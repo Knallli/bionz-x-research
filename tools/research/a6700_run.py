@@ -197,7 +197,8 @@ def make_overlay_cmd(base: Path, overlay: Path) -> list[str]:
 
 def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
                    load_tag: str | None = None,
-                   cp_link: str | None = None) -> list[str]:
+                   cp_link: str | None = None,
+                   qmp: str | None = None) -> list[str]:
     if Path(drive).resolve() == EMMC_BASE.resolve() or Path(drive).suffix != ".qcow2":
         raise ValueError(f"refusing to boot the raw base image or a non-overlay drive: {drive}")
     machine = f"sony-a6700,{opts}"
@@ -223,6 +224,8 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
         cmd += ["-accel", "tcg,thread=multi"]
     else:
         cmd += ["-icount", "shift=1,sleep=off"]
+    if qmp:
+        cmd += ["-qmp", f"unix:{qmp},server=on,wait=off"]  # M1 harness clock access
     if unimp:
         cmd += ["-d", "unimp,guest_errors", "-D", f"{rundir}/unimp.log"]
     if load_tag:
@@ -461,7 +464,8 @@ def run(args: argparse.Namespace) -> dict:
         machine_opts += f",display-scanout=on,scanout-dir={scanout_dir},scanout-console=off"
     cmd = build_qemu_cmd(rundir, overlay, machine_opts, args.unimp,
                          hmp=tag is not None or bool(args.load_snapshot),
-                         load_tag=args.load_snapshot, cp_link=args.cp_link)
+                         load_tag=args.load_snapshot, cp_link=args.cp_link,
+                         qmp=getattr(args, "qmp", None))
     qsha = hashlib.sha256(QBIN.read_bytes()).hexdigest()
     t0 = time.time()
     snap: dict = {}
@@ -527,6 +531,8 @@ def main(argv=None) -> int:
                     help="typed CP link peer: adds -chardev socket,id=chl,path=SOCKET "
                          "(server) and cp-link=chl to --machine-opts; the fake peer "
                          "is artifacts/a6700-boot/analysis/a6700-link/peer.py")
+    ap.add_argument("--qmp", metavar="SOCKET",
+                    help="M1: add -qmp unix:SOCKET,server=on,wait=off (link harness clock access)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--snapshot-at", type=float, metavar="GUEST_SECONDS")
     g.add_argument("--load-snapshot", metavar="TAG")

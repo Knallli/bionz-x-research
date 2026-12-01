@@ -98,6 +98,7 @@ from project_paths import PROJECT_ROOT
 from tools.research import a6700_cp_run
 from tools.research import a6700_link as link
 from tools.research import a6700_run
+from tools.research import a6700_timebase as tbase
 
 __all__ = [
     "HarnessError",
@@ -244,6 +245,7 @@ class SidePlan:
     runner_command: list
     qemu_command: list
     expected_hello_role: link.Role
+    qmp_path: Optional[Path] = None   # M1: QMP socket (timebase icount/lockstep, side both)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -266,6 +268,8 @@ class HarnessPlan:
     peer_command: Optional[list]
     log_path: Path
     receipt_path: Path
+    timebase: str = "host"            # M1: host | icount | lockstep
+    quantum_ns: int = 0               # lockstep barrier quantum (guest ns)
 
     @property
     def sides(self) -> list:
@@ -300,7 +304,8 @@ def _check_socket_path_length(path: Path) -> None:
 
 
 def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float,
-                       extra: tuple = ()) -> list:
+                       extra: tuple = (), timebase: str = "host", quantum_ns: int = 0,
+                       qmp_path: Optional[Path] = None) -> list:
     """The exact ``a6700_cp_run`` command of the E9254 receipt, plus the link."""
     cmd = [sys.executable, "-m", "tools.research.a6700_cp_run", str(rundir),
            "--image", str(CP_IMAGE),
@@ -316,12 +321,19 @@ def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float,
     for addr, path in CP_PRELOADS:
         cmd += ["--preload", f"{addr:#x}={path}"]
     cmd += ["--cp-dmac-model", "--cp-link", str(socket_path)]
+    if timebase != "host":
+        cmd += ["--icount", tbase.ICOUNT_SPEC]
+    if qmp_path is not None:
+        cmd += ["--qmp", str(qmp_path)]
+    if timebase == "lockstep":
+        cmd += ["--timebase-quantum-ns", str(quantum_ns)]
     # E9361: extra CP runner arguments, appended last (argparse keeps the last value).
     cmd += list(extra)
     return cmd
 
 
-def _cp_qemu_command(rundir: Path, socket_path: Path) -> list:
+def _cp_qemu_command(rundir: Path, socket_path: Path, timebase: str = "host",
+                     quantum_ns: int = 0, qmp_path: Optional[Path] = None) -> list:
     """The QEMU command ``a6700_cp_run`` expands for the same options."""
     return a6700_cp_run.build_cmd(
         image=CP_IMAGE, mmio_stop="on", cores=CP_CORES, tomco=CP_TOMCO,
@@ -331,7 +343,9 @@ def _cp_qemu_command(rundir: Path, socket_path: Path) -> list:
         aif_family=CP_AIF_FAMILY, f348_window=True, zpd_window=True,
         camtdl_window=True, camtdl_ports=CP_CAMTDL_PORTS,
         tdlaif_ports=CP_TDLAIF_PORTS,
-        dmac_model=True, cp_link=str(socket_path))
+        dmac_model=True, cp_link=str(socket_path),
+        icount=tbase.ICOUNT_SPEC if timebase != "host" else None, qmp=qmp_path,
+        timebase_quantum_ns=quantum_ns if timebase == "lockstep" else 0)
 
 
 def _check_cp_inputs() -> None:
@@ -351,7 +365,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
                peer_timeout: float = DEFAULT_PEER_TIMEOUT,
                dry_run: bool = False, cp_extra: tuple = (),
-               ap_extra: tuple = ()) -> HarnessPlan:
+               ap_extra: tuple = (), timebase: str = "host",
+               quantum_ns: int = tbase.DEFAULT_QUANTUM_NS) -> HarnessPlan:
     """Validate the configuration and build every command, starting nothing.
 
     Raises :class:`HarnessError` (pre-flight refusal, exit 2) for an
@@ -369,6 +384,14 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         raise HarnessError(
             "--side cp/both: the sony-a6700-cp machine has no cp-link endpoint "
             "(CP_ENDPOINT_IMPLEMENTED is False); only --side ap starts a machine")
+    if timebase not in tbase.MODES:
+        raise HarnessError(f"--timebase must be one of {tbase.MODES}, got {timebase!r}")
+    if timebase == "lockstep" and side != "both":
+        raise HarnessError("--timebase lockstep needs --side both (it couples two machines)")
+    if timebase == "lockstep" and quantum_ns <= 0:
+        raise HarnessError(f"--quantum-us must be positive, got {quantum_ns / 1000}")
+    if "timebase-quantum-ns" in machine_opts:
+        raise HarnessError("--machine-opts must not contain timebase-quantum-ns; use --timebase")
     if "cp-link=" in machine_opts:
         raise HarnessError(
             "--machine-opts must not contain cp-link=; the runner adds cp-link=chl "
@@ -420,33 +443,48 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         if path is not None:
             _check_socket_path_length(path)
 
+    # M1: QMP sockets (clock reads, lockstep cont) only when the harness uses a clock.
+    qmp_ap = qmp_cp = None
+    if side == "both" and timebase != "host":
+        qmp_ap = socket_ap_path.with_name(socket_ap_path.stem + "-qmp.sock")
+        qmp_cp = socket_cp_path.with_name(socket_cp_path.stem + "-qmp.sock")
+        _check_socket_path_length(qmp_ap)
+        _check_socket_path_length(qmp_cp)
+    ap_machine_opts = machine_opts
+    if timebase == "lockstep":
+        ap_machine_opts += f",timebase-quantum-ns={quantum_ns}"
+
     ap_plan = None
     if side in ("ap", "both"):
         rundir = harness_dir / "ap"
         runner_command = [sys.executable, "-m", "tools.research.a6700_run", str(rundir),
-                          "--machine-opts", machine_opts,
+                          "--machine-opts", ap_machine_opts,
                           "--cp-link", str(socket_ap_path),
                           "--timeout", str(qemu_timeout),
                           "--keep-big-logs"]
+        if qmp_ap is not None:
+            runner_command += ["--qmp", str(qmp_ap)]
         # Extra a6700_run arguments (gates such as --stop-on-uart/--stall-after), last.
         runner_command += list(ap_extra)
         # The exact QEMU command the runner will expand (observer-free: no -gdb,
         # -monitor none unless a snapshot is requested, which this harness never does).
         qemu_command = a6700_run.build_qemu_cmd(
-            rundir, rundir / "emmc.qcow2", machine_opts, False, False, None,
-            str(socket_ap_path))
+            rundir, rundir / "emmc.qcow2", ap_machine_opts, False, False, None,
+            str(socket_ap_path), qmp=str(qmp_ap) if qmp_ap else None)
         ap_plan = SidePlan(name="ap", rundir=rundir, socket_path=socket_ap_path,
                            runner_command=runner_command, qemu_command=qemu_command,
-                           expected_hello_role=link.Role.AP)
+                           expected_hello_role=link.Role.AP, qmp_path=qmp_ap)
 
     cp_plan = None
     if side in ("cp", "both"):
         rundir = harness_dir / "cp"
         cp_plan = SidePlan(name="cp", rundir=rundir, socket_path=socket_cp_path,
                            runner_command=_cp_runner_command(
-                               rundir, socket_cp_path, qemu_timeout, cp_extra),
-                           qemu_command=_cp_qemu_command(rundir, socket_cp_path),
-                           expected_hello_role=link.Role.CP)
+                               rundir, socket_cp_path, qemu_timeout, cp_extra,
+                               timebase, quantum_ns, qmp_cp),
+                           qemu_command=_cp_qemu_command(rundir, socket_cp_path, timebase,
+                                                         quantum_ns, qmp_cp),
+                           expected_hello_role=link.Role.CP, qmp_path=qmp_cp)
 
     peer_command = None
     if effective_peer == "fake":
@@ -465,7 +503,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         ap=ap_plan, cp=cp_plan,
         peer_command=peer_command,
         log_path=harness_dir / "harness.log",
-        receipt_path=harness_dir / "harness.json")
+        receipt_path=harness_dir / "harness.json",
+        timebase=timebase, quantum_ns=quantum_ns if timebase == "lockstep" else 0)
 
 
 # ---------------------------------------------------------------------------
@@ -1305,14 +1344,22 @@ class BridgeSession:
     """
 
     def __init__(self, ap_sock: socket.socket, cp_sock: socket.socket,
-                 deadline: float, log: Callable[[str], None]):
+                 deadline: float, log: Callable[[str], None], clock=None):
+        self.clock = clock  # M1 a6700_timebase.LockstepClock (None: no clock, frames at once)
         self.ap_sock = ap_sock
         self.cp_sock = cp_sock
         self.deadline = deadline
         self._log = log
         self.ap = link.Peer(ap_sock, link.Role.CP, name="bridge->ap")
         self.cp = link.Peer(cp_sock, link.Role.AP, name="bridge->cp")
-        self.router = BridgeRouter(self.ap, self.cp, log)
+        self.deferred = None
+        if clock is not None and clock.lockstep:
+            # Lockstep: the router forwards into queues; the clock releases them at a boundary.
+            self.deferred = {"ap": tbase.DeferredEndpoint(self.ap, "ap"),
+                             "cp": tbase.DeferredEndpoint(self.cp, "cp")}
+            self.router = BridgeRouter(self.deferred["ap"], self.deferred["cp"], log)
+        else:
+            self.router = BridgeRouter(self.ap, self.cp, log)
         self.summary = {
             "mode": "bridge",
             "connected": True,
@@ -1347,46 +1394,92 @@ class BridgeSession:
                       f"max payload {hello.max_payload}; link open")
         return True
 
+    def _service(self, socks: dict, ready: list) -> bool:
+        """Read one frame from each ready link socket and route it; False ends the relay."""
+        for sock in ready:
+            name, peer = socks[sock]
+            sock.settimeout(max(0.05, min(READ_STEP_S, self._remaining())))
+            try:
+                body = peer.recv()
+            except (socket.timeout, TimeoutError):
+                self.summary["error"] = (
+                    f"{name}: read timed out inside a frame; the partial "
+                    "frame is not resynchronised")
+                self.summary["closed_by"][name] = "mid-frame timeout"
+                return False
+            except link.StreamClosed:
+                self.summary["closed_by"][name] = (
+                    "stream closed by the machine (QEMU exit)")
+                self._log(f"{name} machine closed the link")
+                return False
+            except (link.LinkError, OSError) as exc:
+                self.summary["error"] = f"{name}: {type(exc).__name__}: {exc}"
+                self.summary["closed_by"][name] = "refused a frame"
+                return False
+            self.summary["frames_rx"][name] += 1
+            self.router.handle(name, body)
+            if self.router.error:
+                self.summary["error"] = self.router.error
+                self.summary["closed_by"][name] = "refused a frame"
+                return False
+        return True
+
+    def _held(self) -> int:
+        return sum(d.held for d in self.deferred.values()) if self.deferred else 0
+
+    def _drain_links(self) -> int:
+        """Lockstep boundary: read every frame already in the sockets; return frames held."""
+        socks = self._socks
+        while True:
+            ready, _, _ = select.select(list(socks), [], [], 0)
+            if not ready:
+                return self._held()
+            if not self._service(socks, ready):
+                raise tbase.TimebaseError(
+                    f"link ended inside a boundary: {self.summary['error'] or self.summary['closed_by']}")
+
+    def _flush_held(self) -> int:
+        try:
+            return sum(self.deferred[n].flush() for n in ("ap", "cp"))
+        except (link.LinkError, OSError) as exc:
+            raise tbase.TimebaseError(f"releasing held frames failed: {exc}") from exc
+
     def _relay(self) -> None:
         socks = {self.ap_sock: ("ap", self.ap), self.cp_sock: ("cp", self.cp)}
+        self._socks = socks
         open_socks = list(socks)
+        clock = self.clock
+        qmp_socks = ({c: n for n, c in clock.clients.items()}
+                     if clock is not None and clock.lockstep else {})
         while open_socks:
             remaining = self._remaining()
             if remaining <= 0:
                 self.summary["closed_by"]["both"] = "deadline"
                 return
             try:
-                ready, _, _ = select.select(open_socks, [], [],
+                ready, _, _ = select.select(open_socks + list(qmp_socks), [], [],
                                             min(RELAY_STEP_S, remaining))
             except (OSError, ValueError) as exc:
                 self.summary["error"] = f"select: {exc}"
                 return
-            for sock in ready:
-                name, peer = socks[sock]
-                sock.settimeout(max(0.05, min(READ_STEP_S, self._remaining())))
-                try:
-                    body = peer.recv()
-                except (socket.timeout, TimeoutError):
-                    self.summary["error"] = (
-                        f"{name}: read timed out inside a frame; the partial "
-                        "frame is not resynchronised")
-                    self.summary["closed_by"][name] = "mid-frame timeout"
+            links = [s for s in ready if s in socks]
+            try:
+                for client in [s for s in ready if s in qmp_socks]:
+                    clock.pump(qmp_socks[client])
+                if not self._service(socks, links):
                     return
-                except link.StreamClosed:
-                    self.summary["closed_by"][name] = (
-                        "stream closed by the machine (QEMU exit)")
-                    self._log(f"{name} machine closed the link")
-                    return
-                except (link.LinkError, OSError) as exc:
-                    self.summary["error"] = f"{name}: {type(exc).__name__}: {exc}"
-                    self.summary["closed_by"][name] = "refused a frame"
-                    return
-                self.summary["frames_rx"][name] += 1
-                self.router.handle(name, body)
-                if self.router.error:
-                    self.summary["error"] = self.router.error
-                    self.summary["closed_by"][name] = "refused a frame"
-                    return
+                if clock is not None:
+                    if clock.lockstep:
+                        if clock.both_paused():
+                            clock.advance(self._drain_links, self._flush_held)
+                    else:
+                        clock.sample_if_due()
+            except tbase.TimebaseError as exc:
+                if "closed by the machine" in str(exc):  # QEMU exit, not a failure
+                    self.summary["closed_by"]["qmp"] = str(exc)
+                else:
+                    self.summary["error"] = f"timebase: {exc}"
+                return
 
     def run(self) -> dict:
         try:
@@ -1399,6 +1492,9 @@ class BridgeSession:
             s["frames_rx"] = dict(self.router.counters["frames_in"])
             s["frames_tx"] = dict(self.router.counters["frames_out"])
             s["counters"] = self.router.counters
+            if self.deferred:
+                s["deferred"] = {n: {"max_held": d.max_held, "released": d.released}
+                                 for n, d in self.deferred.items()}
             s["decisions"] = list(self.router.decisions)
             s["refusals"] = list(self.router.refusals)
             s["unserved_reads"] = self.router.unserved_reads()
@@ -1845,13 +1941,28 @@ def run_harness(plan: HarnessPlan) -> dict:
                                   plan.harness_dir / "cp-runner.out")
             log("CP runner spawned; QEMU owns the CP listening socket")
             ap_sock = cp_sock = None
+            clock = None
+            receipt["timebase"] = {"mode": plan.timebase,
+                                   "determinism": tbase.describe_mode(plan.timebase)}
             try:
                 ap_sock = connect_bounded(plan.ap.socket_path, connect_deadline)
                 cp_sock = connect_bounded(plan.cp.socket_path, connect_deadline)
-                bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log)
+                if plan.timebase != "host":
+                    clock = tbase.LockstepClock(
+                        tbase.QmpClient(plan.ap.qmp_path, "ap-qmp"),
+                        tbase.QmpClient(plan.cp.qmp_path, "cp-qmp"),
+                        plan.quantum_ns, log, lockstep=plan.timebase == "lockstep")
+                    clock.connect(connect_deadline)
+                    log(f"timebase {plan.timebase}: QMP connected to both machines")
+                bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log, clock)
                 log("both sockets connected; driving the bridge")
                 receipt["bridge"] = bridge.run()
+            except tbase.TimebaseError as exc:
+                receipt["failures"].append(f"timebase: {exc}")
             finally:
+                if clock is not None:
+                    receipt["timebase"] = clock.summary(plan.timebase)
+                    clock.close()
                 for sock in (ap_sock, cp_sock):
                     if sock is not None:
                         try:
@@ -1865,6 +1976,8 @@ def run_harness(plan: HarnessPlan) -> dict:
             receipt["ap"] = collect_ap_side(plan)
             receipt["cp"] = collect_cp_side(plan)
             validate_both_run(receipt, plan)
+            for err in (receipt.get("timebase") or {}).get("errors", []):
+                receipt["failures"].append(f"timebase: {err}")
 
         receipt["verdict"] = "pass" if not receipt["failures"] else "fail"
     except HarnessError as exc:
@@ -1878,7 +1991,8 @@ def run_harness(plan: HarnessPlan) -> dict:
         outcomes = procs.kill_all()
         if outcomes:
             receipt["processes"] = outcomes
-        for path in (plan.socket_path, plan.socket_cp):
+        for path in (plan.socket_path, plan.socket_cp,
+                     *(s.qmp_path for s in plan.sides)):
             if path is None:
                 continue
             try:
@@ -1919,6 +2033,13 @@ def main(argv=None) -> int:
     ap.add_argument("--ap-extra", default="", metavar="ARGS",
                     help="extra a6700_run arguments (shell-split), appended after the harness "
                          "AP set, e.g. \"--stall-after 60 --fail-on-uart 'Kernel panic'\"")
+    ap.add_argument("--timebase", choices=tbase.MODES, default="host",
+                    help="M1 AP/CP time base (--side both for icount sampling and lockstep): "
+                         "host = CP on host time (default, uncoupled [U]); icount = both under "
+                         "-icount, skew sampled over QMP; lockstep = icount plus a virtual-time "
+                         "barrier, frames delivered at boundaries")
+    ap.add_argument("--quantum-us", type=float, default=tbase.DEFAULT_QUANTUM_NS / 1000,
+                    help="lockstep barrier quantum in guest microseconds (default 1000)")
     ap.add_argument("--dry-run", action="store_true",
                     help="write the plan receipt without starting any process")
     args = ap.parse_args(argv)
@@ -1931,7 +2052,8 @@ def main(argv=None) -> int:
                           socket_cp=args.socket_cp,
                           qemu_timeout=args.qemu_timeout,
                           connect_timeout=args.connect_timeout,
-                          peer_timeout=args.peer_timeout, dry_run=args.dry_run)
+                          peer_timeout=args.peer_timeout, dry_run=args.dry_run,
+                          timebase=args.timebase, quantum_ns=int(args.quantum_us * 1000))
     except HarnessError as exc:
         print(f"a6700-link-harness: {exc}", file=sys.stderr)
         return 2

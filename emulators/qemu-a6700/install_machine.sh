@@ -6,6 +6,7 @@ SRC="$1"; HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$SRC/hw/arm/virt.c" ] || { echo "not a QEMU tree: $SRC" >&2; exit 2; }
 cp "$HERE/hw/arm/sony-a6700.c" "$SRC/hw/arm/sony-a6700.c"
 cp "$HERE/hw/arm/sony-a6700-cp.c" "$SRC/hw/arm/sony-a6700-cp.c"
+cp "$HERE/hw/arm/a6700-timebase.h" "$SRC/hw/arm/a6700-timebase.h"
 # CXD90045 DWC3 device model (E9283 M0). Derived from the a6400 overlay; built only into
 # the a6700 machine and created only with dwc3-gadget=on.
 cp "$HERE/hw/usb/cxd90045_dwc3.c" "$SRC/hw/usb/cxd90045_dwc3.c"
