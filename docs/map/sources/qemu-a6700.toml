@@ -82,6 +82,8 @@ records = [
   "E9330",
   # E9334 is registered by the F28 stall update (the hot exec-histogram loop is the kernel secondary holding pen; boot-CPU PC unknown).
   "E9334",
+  # E9337 is registered by the F28 boot-CPU update (stall-window boot CPU spins in DesignWare PCIe config accessors; secondaries are wfi idle; E9334 pen identification retracted for the stall window).
+  "E9337",
   # E9336 is registered by the 0x4028 pair B update (the head-55 iris-drive row is send-only, w1 0x8000001b acked; boundary at head 56, cp-seq queue 0x909A015A).
   "E9336",
 ]
@@ -1315,13 +1317,20 @@ status = "open"
 text = "E9334 (same binary d4018161, E9330 flags): the 480 s stall after [UDTR_MEDIA] end reproduces in a second run (uart flat from 170 s wall), but the guest loop seen in the exec histogram is not the userland wait. Its hot PCs 0xffffff80084a6174/a6180/a6184 (kernel symbol pen, PA 0x4004a6174, inferred from the Image load at 0x400080000) are the arm64 secondary holding-pen poll (ldr, cmp, b.eq, wfe, b), and the secondary CPUs boot at 0.455-0.596 s. The boot-CPU PC during the stall is not yet sampled."
 evidence = ["E9334"]
 
+[[claim]]
+id = "C139"
+entities = ["qemu.a6700-vfx"]
+status = "open"
+text = "E9337 (binary d4018161, E9334 flags, HMP `info registers -a` sampler, observer): in the 480 s stall after [UDTR_MEDIA] end (uart flat at 34,916 B from about 117 s wall) the boot CPU (CPU#0) executes the DesignWare PCIe config accessors dw_pcie_read.part.0 (0xffffff80082c5c40) and dw_pcie_write (0xffffff80082c5e1c) repeatedly with no sleep; CPU#1 to CPU#3 are in cpu_do_idle (wfi). The E9334 identification of the stall PC as the secondary pen loop is retracted for the stall window. The awaited condition (link state, bus presence or DBI status) and the caller are not identified. [O] for the PCs and histograms; [I] for the PCIe link interpretation."
+evidence = ["E9337"]
+
 [[frontier]]
 id = "F28"
 title = "AP VFX completion: comp-count seed and done source are unknown; a control run must come before any model"
 state = "open"
 entities = ["qemu.a6700-vfx"]
-evidence = ["E9286", "E9290", "E9330", "E9334"]
-next = "E9330 (control run, 2026-12-01): the trace method is not blind; the VFX comp handler, start and callback are not executed before the uart stall at [UDTR_MEDIA] end (about 5 min wall, 13 min observed). E9334: the stall reproduces, but the exec-histogram hot loop is the kernel secondary holding pen (pen, 0xffffff80084a6174), not the userland wait; the boot-CPU PC during the stall is still unknown (C138). Next: capture boot-CPU PCs with a reader that drops the pen range (E9334 section 8), then a window that reaches the OSD path. E9290 finds that the OSD completion consumer pops only when the comp count is non-zero, that no code seeds the count in the OSD flow, and that the done source of the port GO bit is hardware [U]. E9290 section 9 is inconclusive (zero TB hits in a window that ended at 15.4 s). Next: (1) a control run with a PC known to execute at boot to show that -dfilter emits Trace lines; (2) then R2 over a window that reaches the OSD path; (3) R3, the GO-write log for the port blocks. No completion contract until the done source is decoded; the a6700-f2 catch-all stays the default. The VFX control run is a go-ahead item."
+evidence = ["E9286", "E9290", "E9330", "E9334", "E9337"]
+next = "E9337 (HMP per-CPU PC sampling, 2026-12-01): the stall-window boot CPU spins in DesignWare PCIe config accessors (dw_pcie_read.part.0 0xffffff80082c5c40, dw_pcie_write 0xffffff80082c5e1c), no sleep; secondaries are wfi idle; the E9334 pen identification is retracted for the stall. Next: identify the caller and the awaited PCIe status (link state / bus presence / DBI) by sampling X00-X03 and X30 and the return chain (C139). E9330 (control run, 2026-12-01): the trace method is not blind; the VFX comp handler, start and callback are not executed before the uart stall at [UDTR_MEDIA] end (about 5 min wall, 13 min observed). E9334: the stall reproduces, but the exec-histogram hot loop is the kernel secondary holding pen (pen, 0xffffff80084a6174), not the userland wait; the boot-CPU PC during the stall is still unknown (C138). Next: capture boot-CPU PCs with a reader that drops the pen range (E9334 section 8), then a window that reaches the OSD path. E9290 finds that the OSD completion consumer pops only when the comp count is non-zero, that no code seeds the count in the OSD flow, and that the done source of the port GO bit is hardware [U]. E9290 section 9 is inconclusive (zero TB hits in a window that ended at 15.4 s). Next: (1) a control run with a PC known to execute at boot to show that -dfilter emits Trace lines; (2) then R2 over a window that reaches the OSD path; (3) R3, the GO-write log for the port blocks. No completion contract until the done source is decoded; the a6700-f2 catch-all stays the default. The VFX control run is a go-ahead item."
 
 [[frontier]]
 id = "F10"

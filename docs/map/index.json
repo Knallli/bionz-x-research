@@ -4264,7 +4264,8 @@
       "active_claims": [
         "C104",
         "C105",
-        "C138"
+        "C138",
+        "C139"
       ],
       "inactive_claims": []
     },
@@ -31114,6 +31115,21 @@
         "file": "9336-a6700-iris-drive-pair-b-head-56-cp-seq-boundary.md"
       }
     ],
+    "E9337": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C139",
+        "file": "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F28",
+        "file": "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37287,6 +37303,9 @@
       "ghidra-a6700"
     ],
     "9336-a6700-iris-drive-pair-b-head-56-cp-seq-boundary.md": [
+      "qemu-a6700"
+    ],
+    "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
