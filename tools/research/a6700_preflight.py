@@ -29,8 +29,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
-from project_paths import PROJECT_ROOT
+from project_paths import PROJECT_ROOT, host_config, host_platform
 from tools.research import a6700_run as run
+from tools.research.ghidra_mcp import installed_jdks, resolve_java
+from tools.research.host_check import BOOTSTRAP_HINT, process_listing
 
 GDB_PORTS = range(1234, 1241)
 GHIDRA_TCP_PORT = 8089
@@ -41,6 +43,8 @@ ANALYSIS = run.BOOT / "analysis"
 HANDOFF = (PROJECT_ROOT / "artifacts" / "a6700-boot" / "notes"
            / "a6700-live-partition-recapture-handoff.md")
 STATUS_ORDER = ("PASS", "WARN", "FAIL")
+ANALYSIS_MODULES = ("unicorn", "capstone", "elftools")
+JAVA_MIN = 21  # Ghidra 12 needs a JDK 21 or newer
 
 
 @dataclass
@@ -140,10 +144,75 @@ def rel(path: str | Path, root: Path = PROJECT_ROOT) -> str:
         return str(path)
 
 
+def missing_modules(names: Iterable[str] = ANALYSIS_MODULES,
+                    importer: Callable[[str], object] | None = None) -> list[str]:
+    """Names the running interpreter cannot import (a broken native wheel counts as missing)."""
+    load = importer or importlib.import_module
+    missing = []
+    for name in names:
+        try:
+            load(name)
+        except (ImportError, OSError):
+            missing.append(name)
+    return missing
+
+
+def venv_python(venv_dir: Path) -> Path:
+    """Interpreter inside a virtual environment, in this host's layout (Scripts/ on Windows)."""
+    return venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def analysis_python(exists: Callable[[Path], bool] | None = None) -> str:
+    """Interpreter to re-run this check with: the QEMU build venv, else the repo venv, else ''."""
+    test = exists or Path.is_file
+    for candidate in (venv_python(Path.home() / "qemu-a6700-build" / "venv"),
+                      venv_python(PROJECT_ROOT / "venv")):
+        if test(candidate):
+            return str(candidate)
+    return ""
+
+
+def jdk_install_hint(platform: str = "") -> str:
+    """How to obtain a JDK 21+ on this host platform (Ghidra 12 needs one)."""
+    platform = platform or host_platform()
+    if platform == "macos":
+        return "brew install openjdk@21"
+    if platform == "windows":
+        return "install a JDK 21+ (Eclipse Temurin or Microsoft OpenJDK) and set JAVA_HOME"
+    return "install a JDK 21+ (e.g. apt install openjdk-21-jdk) and set JAVA_HOME"
+
+
+def parse_win_free_kib(text: str) -> int | None:
+    """Bytes from ``Win32_OperatingSystem.FreePhysicalMemory`` (reported in KiB)."""
+    value = text.strip()
+    return int(value) * 1024 if value.isdigit() else None
+
+
+def parse_java_major(text: str) -> int | None:
+    """Feature release from ``java -version`` output: 'version "17.0.21"' -> 17, '1.8.0_292' -> 8."""
+    m = re.search(r'version "(\d+)(?:\.(\d+))?', text)
+    if not m:
+        return None
+    if m.group(1) == "1" and m.group(2):
+        return int(m.group(2))
+    return int(m.group(1))
+
+
+def java_status(ghidra_major: int | None, newer_jdk: str | None) -> str:
+    """WARN for an unknown or pre-21 Ghidra JDK unless a newer Homebrew JDK can be used."""
+    if ghidra_major is not None and ghidra_major >= JAVA_MIN:
+        return "PASS"
+    if ghidra_major is not None and newer_jdk:
+        return "PASS"  # below 21 but a newer JDK exists; the detail names it
+    return "WARN"
+
+
 # ---- live, read-only probes ------------------------------------------------------------------
 
 def port_is_free(port: int) -> bool:
     """True if loopback, IPv4 wildcard and IPv6 wildcard binds all succeed (no SO_REUSEADDR)."""
+    # 10013/10048 are the Winsock WSAEACCES/WSAEADDRINUSE codes that Windows puts in errno.
+    busy = {errno.EADDRINUSE, errno.EACCES, 10013, 10048}
     for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET, "0.0.0.0"),
                          (socket.AF_INET6, "::")):
         try:
@@ -153,7 +222,7 @@ def port_is_free(port: int) -> bool:
         try:
             s.bind((host, port))
         except OSError as e:
-            if e.errno in (errno.EADDRINUSE, errno.EACCES):
+            if e.errno in busy:
                 return False
         finally:
             s.close()
@@ -180,11 +249,9 @@ def check_inputs() -> list[Check]:
 
 
 def check_qemu_processes() -> list[Check]:
-    try:
-        text = subprocess.run(["ps", "-axo", "pid=,etime=,command="], capture_output=True,
-                              text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError) as e:
-        return [Check("running QEMU", "WARN", f"ps failed: {e}")]
+    text = process_listing()
+    if text is None:
+        return [Check("running QEMU", "WARN", "process listing unavailable on this host")]
     procs = parse_qemu_ps(text)
     if not procs:
         return [Check("running QEMU", "PASS", "none")]
@@ -211,7 +278,8 @@ def check_ports() -> list[Check]:
 def check_ghidra() -> list[Check]:
     sock_dir = Path(os.environ.get("TMPDIR", tempfile.gettempdir())) / f"ghidra-mcp-{getpass.getuser()}"
     lines, reachable = [], False
-    for sock in sorted(sock_dir.glob("*.sock")):
+    unix_sockets = sorted(sock_dir.glob("*.sock")) if hasattr(socket, "AF_UNIX") else []
+    for sock in unix_sockets:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(1.0)
         try:
@@ -246,7 +314,12 @@ def check_resources() -> list[Check]:
             avail = parse_vm_stat(subprocess.run(["vm_stat"], capture_output=True, text=True).stdout)
         elif Path("/proc/meminfo").exists():
             avail = parse_meminfo(Path("/proc/meminfo").read_text())
-    except OSError:
+        elif sys.platform.startswith("win"):
+            avail = parse_win_free_kib(subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                 "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
+                capture_output=True, text=True, timeout=30, check=False).stdout)
+    except (OSError, subprocess.SubprocessError):
         pass
     if avail is None:
         mem = Check("memory available", "WARN", "unknown")
@@ -262,13 +335,53 @@ def check_python() -> list[Check]:
                          PROJECT_ROOT / "venv" / "Scripts" / "python.exe") if p.exists()]
     exe = Check("python", "PASS" if venvs else "WARN",
                 f"{sys.executable} ({sys.version.split()[0]})"
-                + ("" if venvs else "; no repo .venv/venv on this host; run scripts/bootstrap"))
+                + ("" if venvs else f"; no repo .venv/venv on this host; run {BOOTSTRAP_HINT}"))
     checks = [exe]
     for mod, label, required in (("capstone", "capstone", True), ("usb", "pyusb (optional)", False)):
         found = importlib.util.find_spec(mod) is not None
         status = "PASS" if found or not required else "WARN"
         checks.append(Check(f"module {label}", status, "importable" if found else "not installed"))
     return checks
+
+
+def java_major(launcher: str) -> int | None:
+    """Feature release of a Java launcher; ``java -version`` writes to stderr."""
+    try:
+        out = subprocess.run([launcher, "-version"], capture_output=True, text=True,
+                             timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_java_major(out.stderr + out.stdout)
+
+
+def check_java() -> Check:
+    path_java = shutil.which("java")
+    path_major = java_major(path_java) if path_java else None
+    launcher = resolve_java(host_config(PROJECT_ROOT))
+    ghidra_major = java_major(launcher) if launcher else None
+    newer = None
+    if ghidra_major is None or ghidra_major < JAVA_MIN:
+        newer = next((path for path in installed_jdks()
+                      if (java_major(path) or 0) >= JAVA_MIN), None)
+    lines = [f"PATH java: {path_major or 'unknown'} ({path_java or 'not on PATH'})",
+             f"Ghidra JDK: {launcher or 'none found'} (java {ghidra_major or 'unknown'})"]
+    status = java_status(ghidra_major, newer)
+    if status == "WARN":
+        lines.append(f"Ghidra needs JDK >= 21: {jdk_install_hint()}, or set A6400_GHIDRA_MCP_JAVA")
+    elif ghidra_major is not None and ghidra_major < JAVA_MIN:
+        lines.append(f"newer installed JDK available: {newer} (set A6400_GHIDRA_MCP_JAVA to use it)")
+    return Check("java", status, "\n".join(lines))
+
+
+def check_analysis_imports() -> list[Check]:
+    name = "python modules (unicorn, capstone, elftools)"
+    missing = missing_modules()
+    if not missing:
+        return [Check(name, "PASS", "importable")]
+    fallback = analysis_python()
+    rerun = f"{fallback} -m tools.research.a6700_preflight" if fallback else BOOTSTRAP_HINT
+    return [Check(name, "WARN", f"not importable by {sys.executable}: {', '.join(missing)}\n"
+                                f"fallback: {rerun}")]
 
 
 def check_reports() -> list[Check]:
@@ -282,7 +395,8 @@ def check_reports() -> list[Check]:
 
 def collect() -> list[Check]:
     return (check_inputs() + check_qemu_processes() + check_ports() + check_ghidra()
-            + check_resources() + check_python() + check_reports())
+            + check_resources() + check_python() + check_analysis_imports() + [check_java()]
+            + check_reports())
 
 
 def main(argv=None) -> int:

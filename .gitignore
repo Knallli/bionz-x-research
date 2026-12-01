@@ -127,6 +127,9 @@ tools/native_camera/zve10_uvc_tree.h
 
 /emulators/qemu-a6400/zve10-menu.inputs.local.json
 
+# Ghidra extension jar copied to the repository root (device-local build output)
+/ghidra.jar
+
 # Local secrets (Wi-Fi credentials for the camera debugger); never commit
 /.secrets/
 capstone-5.0.9-py3-none-macosx_11_0_arm64.whl

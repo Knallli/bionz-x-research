@@ -9,19 +9,24 @@ cd "$REPO_ROOT"
 echo "host    $(host_os)/$(host_arch)"
 echo "repo    $REPO_ROOT"
 
-BASE_PY=${BOOTSTRAP_PYTHON:-$(command -v python3 || true)}
-[ -n "$BASE_PY" ] || die "python3 not found; install Python >= 3.11"
-
-if [ -x "$REPO_ROOT/venv/bin/python" ]; then
+PY="$REPO_ROOT/venv/bin/python"
+if [ -x "$PY" ]; then
     echo "venv    existing $REPO_ROOT/venv"
 else
+    BASE_PY=${BOOTSTRAP_PYTHON:-$(command -v python3 || true)}
+    [ -n "$BASE_PY" ] || die "python3 not found; install Python >= 3.11"
     echo "venv    creating $REPO_ROOT/venv"
-    "$BASE_PY" -m venv "$REPO_ROOT/venv"
+    "$BASE_PY" -m venv "$REPO_ROOT/venv" \
+        || die "venv creation failed; on Debian/Ubuntu install python3-venv and re-run"
 fi
-PY="$REPO_ROOT/venv/bin/python"
 "$PY" -m pip install --upgrade pip >/dev/null
 echo "venv    installing requirements-tools.txt"
 "$PY" -m pip install -r "$REPO_ROOT/requirements-tools.txt"
+echo "venv    import smoke (capstone, unicorn, elftools)"
+for mod in capstone unicorn elftools; do
+    "$PY" -c "import $mod" \
+        || die "$mod does not import under $PY after pip install; check requirements-tools.txt and re-run scripts/bootstrap.sh"
+done
 
 echo "host    pinning paths to artifacts/.host-state/<platform>/hostconfig.json"
 "$PY" -m tools.research.a6700_env --write-config

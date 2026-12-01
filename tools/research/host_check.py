@@ -20,13 +20,21 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import sys
 
 from project_paths import HOST_STATE_REL, PROJECT_ROOT, host_config, host_platform
 
 GHIDRA_TCP_PORT = 8089
 _QEMU_RE = re.compile(r"qemu-system-(aarch64|arm)")
 _PINNED_KEYS = ("tools_root", "venv", "ghidra_home", "ghidra_projects", "qemu_build")
+# Shown wherever a bootstrap is the fix; Windows uses the .ps1 twin.
+BOOTSTRAP_HINT = "scripts/bootstrap.ps1 (Windows) or scripts/bootstrap.sh (macOS/Linux)"
+# Same "pid etime command" shape as ``ps -axo pid=,etime=,command=`` on POSIX.
+_WINDOWS_PROCESS_LIST = (
+    "Get-CimInstance Win32_Process | ForEach-Object { "
+    "$t = if ($_.CreationDate) { (Get-Date) - $_.CreationDate } else { [TimeSpan]::Zero }; "
+    "[string]$_.ProcessId + ' ' + ('{0}:{1:00}:{2:00}' -f [int]$t.TotalHours, $t.Minutes, $t.Seconds)"
+    " + ' ' + [string]$_.CommandLine }"
+)
 
 
 def path_state(value: str, *, expect_dir: bool = False) -> str:
@@ -36,6 +44,13 @@ def path_state(value: str, *, expect_dir: bool = False) -> str:
     path = Path(value)
     exists = path.is_dir() if expect_dir else path.exists()
     return "set" if exists else "missing"
+
+
+def tools_root_state(value: str, platform: str | None = None) -> str:
+    """The REA tools root; the macOS host never runs REA, so it is not a failure there."""
+    if (platform or host_platform()) == "macos":
+        return "not required on this platform"
+    return path_state(value, expect_dir=True)
 
 
 def port_is_free(port: int, is_free=None) -> bool:
@@ -56,25 +71,41 @@ def port_is_free(port: int, is_free=None) -> bool:
     return True
 
 
-def running_heavy_processes() -> dict:
-    """Read-only snapshot of QEMU and Ghidra host processes (empty off POSIX)."""
-    if os.name == "nt" or not sys.platform.startswith(("darwin", "linux")):
-        return {"qemu": [], "ghidra": []}
+def process_listing() -> str | None:
+    """``pid etime command`` lines for every process, or None when this host cannot list them.
+
+    POSIX uses ``ps``; Windows has no ``ps`` and uses PowerShell CIM. Read-only.
+    """
+    if os.name == "nt":
+        argv = ["powershell", "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_PROCESS_LIST]
+    else:
+        argv = ["ps", "-axo", "pid=,etime=,command="]
     try:
-        out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True,
-                             text=True, timeout=15, check=False).stdout
+        result = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", timeout=30, check=False)
     except (OSError, subprocess.SubprocessError):
-        return {"qemu": [], "ghidra": []}
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def running_heavy_processes() -> dict:
+    """Read-only snapshot of QEMU and Ghidra host processes.
+
+    A list is None when the host cannot list processes; that is unknown, never idle.
+    """
+    text = process_listing()
+    if text is None:
+        return {"qemu": None, "ghidra": None}
     qemu, ghidra = [], []
-    for line in out.splitlines():
-        parts = line.split(None, 1)
-        if len(parts) != 2:
+    for line in text.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 3:
             continue
-        pid, command = parts
+        pid, command = int(parts[0]), parts[2]
         if _QEMU_RE.search(command):
-            qemu.append(int(pid))
+            qemu.append(pid)
         elif "GhidraMCPHeadlessServer" in command:
-            ghidra.append(int(pid))
+            ghidra.append(pid)
     return {"qemu": qemu, "ghidra": ghidra}
 
 
@@ -95,7 +126,7 @@ def collect(root=PROJECT_ROOT) -> dict:
         "config": config,
         "paths": {
             "repo_python": path_state(config["repo_python"]),
-            "tools_root": path_state(config["tools_root"], expect_dir=True),
+            "tools_root": tools_root_state(config["tools_root"]),
             "ghidra_home": path_state(config["ghidra_home"], expect_dir=True),
             "ghidra_projects": path_state(config["ghidra_projects"], expect_dir=True),
             "qemu_build": path_state(config["qemu_build"], expect_dir=True),
@@ -106,8 +137,22 @@ def collect(root=PROJECT_ROOT) -> dict:
 
 
 def sync_safe(report: dict) -> bool:
-    """A hand-off is safe when no QEMU/Ghidra process is writing into the tree."""
-    return not report["processes"]["qemu"] and not report["processes"]["ghidra"]
+    """A hand-off is safe only when processes were listed and no QEMU/Ghidra process runs."""
+    procs = report["processes"]
+    return procs["qemu"] == [] and procs["ghidra"] == []
+
+
+def _listing(value) -> str:
+    return "unknown (cannot list processes)" if value is None else (str(value) if value else "none")
+
+
+def handoff_state(report: dict) -> str:
+    procs = report["processes"]
+    if procs["qemu"] or procs["ghidra"]:
+        return "wait: stop QEMU/Ghidra first"
+    if procs["qemu"] is None or procs["ghidra"] is None:
+        return "UNKNOWN: cannot list processes here; check for QEMU/Ghidra by hand"
+    return "SAFE"
 
 
 def format_report(report: dict) -> str:
@@ -122,10 +167,10 @@ def format_report(report: dict) -> str:
         value = config.get(key) or "(unset)"
         lines.append(f"{key:<11} {value}  [{report['paths'][key]}]")
     procs = report["processes"]
-    lines.append(f"qemu procs  {procs['qemu'] or 'none'}")
-    lines.append(f"ghidra      {procs['ghidra'] or 'none'}")
+    lines.append(f"qemu procs  {_listing(procs['qemu'])}")
+    lines.append(f"ghidra      {_listing(procs['ghidra'])}")
     lines.append(f"port {GHIDRA_TCP_PORT}  {'free' if report['ghidra_port_free'] else 'in use'}")
-    lines.append(f"hand-off    {'SAFE' if sync_safe(report) else 'wait: stop QEMU/Ghidra first'}")
+    lines.append(f"hand-off    {handoff_state(report)}")
     return "\n".join(lines)
 
 
