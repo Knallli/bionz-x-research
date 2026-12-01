@@ -4,6 +4,7 @@ Start-of-session checklist for work on the ILCE-6700 QEMU machine and its Ghidra
 It covers environment checks, the shared Ghidra MCP server, probe conventions, where the
 current state lives, and how parallel agents divide the work. Research results belong in
 evidence records and the [qemu-a6700 map page](map/qemu-a6700.md), not here.
+Every tool and its invocation: [A6700_TOOLS.md](A6700_TOOLS.md).
 
 ## 1. Checklist
 

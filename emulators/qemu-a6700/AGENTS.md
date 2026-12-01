@@ -16,6 +16,18 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 
 ## 1. Scope and safety
 
+- Full tool index with every invocation: [docs/A6700_TOOLS.md](../../docs/A6700_TOOLS.md).
+  Core tools (`venv/bin/python -m tools.research.<name>`):
+  - `a6700_run`: QEMU runner; the observer-free run for stop claims.
+  - `a6700_gates`: gate-progress watchdog for the boot chain.
+  - `a6700_cp_run`: co-processor runner (`--stall-kill`, no UART gates).
+  - `a6700_preflight`: read-only start-of-session checks.
+  - `a6700_strmap`: string maps (callers, vtables).
+  - `a6700_calls`: call-graph sidecars for the strmaps.
+  - `a6700_disasm`: Capstone disassembly and direct-reference scan.
+  - `a6700_address_map`: THE tool for address conversion.
+  - `knowledge_map`: subject lookup of evidence (`query <term>`).
+  - `gdb_rsp`: GDB client; an observer, never a stop-claim run.
 - Simulator work is host-only. No camera, USB, SD, service mode, `/dev/mem`, or firmware
   write. The root standing authorizations cover the camera, not the simulator.
 - Firmware captures and `artifacts/` are inputs. Never edit them. Each run gets a fresh qcow2
@@ -127,6 +139,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   per change.
 - No Python twins of C logic, and no pins of constants or description strings. Commit 729bccbd
   removed those for the cp-adf rows.
+- Focused run: `venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`. One module:
+  `venv/bin/python -m unittest tests.test_a6700_<name> -q`.
 - Run the focused tests you touched while you work. The root file requires the full suite after
   substantive code changes, so run it once per batch, not once per change.
 - Generated fixtures go under `artifacts/tests/`.
@@ -154,6 +168,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - Commit with explicit paths only: `git commit -m "..." -- <paths>`. Never stage another agent's
   files, artifacts, or `docs/map/index.json` unless you regenerated it yourself. Check
   `git diff --stat` before committing.
+- Size cap: keep this file under 12,288 bytes (`wc -c`). Move history to `docs/archives/`.
 - Instruction-file edits need no evidence record. Precedent: commit f43ae030 changed `AGENTS.MD`
   and the A6700 docs with a descriptive message only.
 
