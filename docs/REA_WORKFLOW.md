@@ -1,5 +1,7 @@
 # REA research reference
 
+> **Historical document: REA is no longer used (dropped 2026-12-01).** Use the Ghidra MCP servers (`python -m tools.research.ghidra_mcp status --all`), the strmaps and `tools.research.symbol_index` instead. See [A6700_SESSION_SETUP.md](A6700_SESSION_SETUP.md).
+
 ## REA-assisted firmware research
 
 Use REA with Ghidra through WSL as the preferred analysis tool for substantial ARM/Thumb function, dispatcher, call-chain and data-layout investigation. Start from the current unsupported boundary and a concrete question. Reuse hash-matched retained evidence when it already answers the question; use `tools.research.symbol_index` (Tier-1 SQLite symbol/callgraph/IPC index + Tier-2 persistent WSL2 Headless Ghidra RPC daemon) or targeted ELF parsing for fast lookups and single-function decompilation; see [TCG_TRACE_WORKFLOW.md](TCG_TRACE_WORKFLOW.md). REA assists research; it is not part of the guest execution backend.

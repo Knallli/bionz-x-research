@@ -4,10 +4,12 @@
   python -m tools.research.mcp_config show --format codex
   python -m tools.research.mcp_config write
 
-The MCP launch command is inherently host-specific (a native HTTP bridge on macOS,
-``wsl.exe`` on Windows, ``python3`` inside WSL/Linux), so the client config files
-are generated per host instead of being synced byte-for-byte. The *recipe* lives in
-Git and ``scripts/bootstrap`` calls ``write`` after provisioning the interpreter;
+Every OS gets the same three pinned Ghidra bridges (``ghidra`` 8089, ``ghidra-appfw``
+8090, ``ghidra-cp`` 8091), each a stdio ``bridge-mcp-ghidra`` in front of one headless
+GhidraMCP HTTP server (start them with ``python -m tools.research.ghidra_mcp start --all``).
+Only the bridge executable path is host-specific (``A6400_GHIDRA_MCP_BRIDGE``, then
+``PATH``, then ``~/.local/bin``), so the client config files are generated per host instead
+of being synced byte-for-byte. ``scripts/bootstrap`` calls ``write`` after provisioning;
 the outputs are ignored by Git and Syncthing (see ``docs/HOST_SWITCHING.md``).
 
 Written files: ``.mcp.json`` (Claude Code / Copilot workspace) and
@@ -21,22 +23,22 @@ import argparse
 import json
 import os
 from pathlib import Path
-import sys
+import shutil
 
-from project_paths import PROJECT_ROOT, host_config
-
-DEFAULT_WSL_DISTRO = "REA-Ubuntu-24.04"
-WSL_PYTHON = "/usr/bin/python3"
-DEFAULT_BRIDGE = Path.home() / ".local" / "bin" / "bridge-mcp-ghidra"
-WORKSPACE_SERVERS = ("pyghidra", "ghidra", "reverify")
+from project_paths import PROJECT_ROOT
 
 
-def wsl_distro(override: str = "") -> str:
-    return override or os.environ.get("A6400_WSL_DISTRO", DEFAULT_WSL_DISTRO)
+def default_bridge() -> Path:
+    """Bridge executable: environment override, then PATH, then ``~/.local/bin``."""
+    override = os.environ.get("A6400_GHIDRA_MCP_BRIDGE")
+    if override:
+        return Path(override)
+    found = shutil.which("bridge-mcp-ghidra")
+    return Path(found) if found else Path.home() / ".local" / "bin" / "bridge-mcp-ghidra"
 
 
 def ghidra_bridge(bridge=None, port: int = 8089, project: str = "") -> dict:
-    """macOS: stdio bridge in front of one headless GhidraMCP HTTP server.
+    """Stdio bridge in front of one headless GhidraMCP HTTP server.
 
     The URL is pinned (``GHIDRA_MCP_PIN_URL``) and the project named, so the bridge never
     drifts to another local instance by socket discovery, and no agent needs
@@ -47,7 +49,7 @@ def ghidra_bridge(bridge=None, port: int = 8089, project: str = "") -> dict:
         env["GHIDRA_MCP_PROJECT"] = project
     return {
         "type": "stdio",
-        "command": str(bridge or os.environ.get("A6400_GHIDRA_MCP_BRIDGE", DEFAULT_BRIDGE)),
+        "command": str(bridge or default_bridge()),
         "args": [],
         "env": env,
     }
@@ -64,27 +66,16 @@ def a6700_bridges(bridge=None) -> dict:
             for s in A6700_SERVERS if s.port in A6700_BRIDGE_NAMES}
 
 
-def wsl_workspace_server(name: str, distro: str = "", *, native: bool) -> dict:
-    """The pinned WSL workspace MCP launcher, run through wsl.exe or python3 directly."""
-    if native:
-        return {"type": "stdio", "command": "${SystemRoot}\\System32\\wsl.exe",
-                "args": ["--distribution", wsl_distro(distro), "--exec", WSL_PYTHON, "-u",
-                         "-m", "tools.research.mcp_workspace", name]}
-    return {"type": "stdio", "command": sys.executable, "args": ["-u", "-m",
-            "tools.research.mcp_workspace", name]}
+def servers_for(platform: str = "", *, bridge=None, distro: str = "") -> dict:
+    """Server table (name -> stdio definition); identical on every OS.
 
-
-def servers_for(platform: str, *, bridge=None, distro: str = "") -> dict:
-    """Server table for the given platform (name -> stdio server definition)."""
-    if platform == "macos":
-        return a6700_bridges(bridge)
-    native = platform == "windows"
-    return {name: wsl_workspace_server(name, distro, native=native) for name in WORKSPACE_SERVERS}
+    ``platform`` and ``distro`` are accepted for call compatibility and ignored.
+    """
+    return a6700_bridges(bridge)
 
 
 def write_configs(root=PROJECT_ROOT, *, platform=None, bridge=None, distro: str = "") -> list[Path]:
-    platform = platform or host_config(root)["platform"]
-    servers = servers_for(platform, bridge=bridge, distro=distro)
+    servers = servers_for(bridge=bridge)
     written = []
     for relative, payload in (
         (Path(".mcp.json"), {"mcpServers": servers}),
@@ -123,18 +114,13 @@ def main(argv=None) -> int:
     show.add_argument("--format", choices=("json", "codex"), default="json")
     write = sub.add_parser("write", help="write .mcp.json, .cursor/ and .vscode/ configs")
     write.add_argument("--print", action="store_true", help="also print the written paths")
-    for child in (show, write):
-        child.add_argument("--platform", default="")
-        child.add_argument("--distro", default="")
     args = parser.parse_args(argv)
 
-    config = host_config()
-    platform = args.platform or config["platform"]
-    servers = servers_for(platform, distro=args.distro)
+    servers = servers_for()
     if args.action == "show":
         print(codex_toml(servers) if args.format == "codex" else json.dumps({"mcpServers": servers}, indent=2))
         return 0
-    written = write_configs(platform=platform, distro=args.distro)
+    written = write_configs()
     for path in written:
         print(f"wrote {path}")
     return 0

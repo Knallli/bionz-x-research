@@ -129,8 +129,8 @@ carries a stale pid.
 
 ### MCP client config is generated, not synced
 
-The MCP launch command is host-specific (native bridge on macOS, `wsl.exe` on Windows,
-`python3` in WSL/Linux), so the per-harness config files cannot be a synced
+The MCP bridge executable path is host-specific (`A6400_GHIDRA_MCP_BRIDGE`, then `PATH`,
+then `~/.local/bin`), so the per-harness config files cannot be a synced
 byte-identical copy. The recipe lives in Git and a generator writes the right file for
 the current host:
 
@@ -151,9 +151,8 @@ harness files:
 
 Codex (`~/.codex/config.toml`) and other harnesses read the same server table:
 `python -m tools.research.mcp_config show --format codex` prints a ready-to-paste TOML
-snippet. macOS serves `ghidra` (8089), `ghidra-appfw` (8090) and `ghidra-cp` (8091) through
-the local HTTP bridge, each pinned to its port and project; Windows/WSL expose the
-pinned `pyghidra`/`ghidra`/`reverify` workspace servers. The generated files are ignored
+snippet. Every OS serves `ghidra` (8089), `ghidra-appfw` (8090) and `ghidra-cp` (8091) through
+the local HTTP bridge, each pinned to its port and project. The generated files are ignored
 by Git and Syncthing — regenerate them per device with `scripts/bootstrap`, do not copy
 the absolute Mac/Windows paths across.
 

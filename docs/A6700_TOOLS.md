@@ -39,7 +39,7 @@ Conventions:
 | a6700_dump_index | `venv/bin/python -m tools.research.a6700_dump_index {build,lookup} ...` | CLI. Address-to-decompile-dump index for the A6700 `.c` dumps. |
 | a6700_ghidra_manifest | `venv/bin/python -m tools.research.a6700_ghidra_manifest [--port P] [--offline MANIFEST] [--stdout]` | CLI. Read-only manifest of the programs in the shared Ghidra MCP projects. |
 | ghidra_mcp | `venv/bin/python -m tools.research.ghidra_mcp {env,command,start,stop,status,headless-import} ...` | CLI. Cross-platform launcher for the headless GhidraMCP servers. `status --all` shows which project each port 8089-8092 serves; `start --all` starts the missing shared ones; `--port` alone picks the registry project. |
-| mcp_config | `venv/bin/python -m tools.research.mcp_config {show,write}` | CLI. Generates the device-local `.mcp.json` (one pinned Ghidra bridge per shared port on macOS). |
+| mcp_config | `venv/bin/python -m tools.research.mcp_config {show,write}` | CLI. Generates the device-local `.mcp.json` (one pinned Ghidra bridge per shared port, on every OS). |
 | cp_image_index | `venv/bin/python -m tools.research.cp_image_index <image> --base 0x108000 query ...` | CLI. Raw byte-pattern scan of the flat CP image: strings, xrefs, callers, MMIO (heuristic). |
 | cp_unit_config | `venv/bin/python -m tools.research.cp_unit_config {build,dump,check} ...` | CLI. CP unit-config record contract (`DmmCfg.bin`): builder, parser model and validator. |
 | string_xref_index | `venv/bin/python -m tools.research.string_xref_index {build,query,summary} ...` | CLI. Legacy per-module string-to-function index for the AArch64 `usr_full` modules (ELF VA). |
