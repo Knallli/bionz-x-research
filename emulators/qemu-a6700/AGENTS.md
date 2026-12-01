@@ -110,9 +110,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 
 ## 5. Evidence and map discipline
 
-- Next E-ID: `ls docs/evidence | tail -3` right before writing (parallel agents collide). Files
-  are `NNNN-a6700-<slug>.md`, title `# EXXXX - ...`.
-- Next C-ID: `rg '^id = "C' docs/map/sources/qemu-a6700.toml | tail -3` right before adding one.
+- IDs: use the range the owner assigned; otherwise `python -m tools.research.knowledge_map
+  next-ids` right before writing (no reservation). Files `NNNN-a6700-<slug>.md`, title `# EXXXX - ...`.
 - Map: edit `docs/map/sources/qemu-a6700.toml`, then run
   `python -m tools.research.knowledge_map build` and `... check`. Never hand-edit the generated
   `docs/map/*.md` or `docs/map/index.json`. The toml is shared; merge carefully.

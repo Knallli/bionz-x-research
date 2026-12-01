@@ -1000,6 +1000,31 @@ def todo(area_name: str | None = None, root: Path = PROJECT_ROOT) -> str:
     return "\n".join(lines) + "\n"
 
 
+# ---------------------------------------------------------------------- IDs
+
+CLAIM_ID_RE = re.compile(r'^id = "C(\d+)"', re.M)
+
+
+def next_ids(area: str, series: int, root: Path = PROJECT_ROOT) -> str:
+    """Next free evidence number in ``series`` (thousands block) and next claim in ``area``.
+
+    Reads the working tree, untracked files included, so a parallel agent's unstaged
+    record counts.  It reserves nothing: two agents asking at once get the same answer,
+    so the session owner still hands out ranges for parallel work.
+    """
+    numbers = [int(m.group(1)) for f in (root / EVIDENCE_DIR_REL).iterdir()
+               if (m := EVIDENCE_FILE_RE.match(f.name)) and int(m.group(1)) // 1000 == series]
+    evidence = max(numbers, default=series * 1000 - 1) + 1
+    source = root / SOURCES_DIR_REL / f"{area}.toml"
+    if not source.is_file():
+        raise MapError([f"no map source {source.relative_to(root).as_posix()}"])
+    claims = [int(n) for n in CLAIM_ID_RE.findall(source.read_text(encoding="utf-8"))]
+    claim = f"C{max(claims) + 1}" if claims else "none yet (pick a range with the owner)"
+    return (f"next evidence: E{evidence:04d}  (series {series}xxx, docs/evidence)\n"
+            f"next claim:    {claim}  (area {area})\n"
+            "not a reservation: check again right before writing\n")
+
+
 # ---------------------------------------------------------------------- CLI
 
 def main(argv: list[str] | None = None) -> int:
@@ -1011,6 +1036,10 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("term")
     t = sub.add_parser("todo", help="list records still waiting for a deep review")
     t.add_argument("area", nargs="?", help="limit to one area")
+    n = sub.add_parser("next-ids", help="next free evidence and claim IDs (not a reservation)")
+    n.add_argument("--area", default="qemu-a6700", help="map source area (default qemu-a6700)")
+    n.add_argument("--series", type=int, default=9,
+                   help="evidence thousands block (default 9: the a6700 E9xxx records)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # titles may hold characters a legacy console lacks
@@ -1033,6 +1062,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "todo":
             sys.stdout.write(todo(args.area))
+            return 0
+        if args.command == "next-ids":
+            sys.stdout.write(next_ids(args.area, args.series))
             return 0
         sys.stdout.write(query(args.term))
         return 0
