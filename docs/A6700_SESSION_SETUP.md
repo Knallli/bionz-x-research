@@ -330,6 +330,88 @@ exit code is 1. The 2026-12-01 run reported 147 files on `a6700-headless` and wa
 the root, one in each of `/cp`, `/e9301-cortex`, `/e9308-thumb`, `/e9309-thumb`). The 144 and 135
 figures in sections 2.4 and 2.6 are 2026-11-29 numbers that this listing does not reproduce.
 
+### 2.10 Strmap-first workflow
+
+The strmaps (SQLite string-to-function maps under `artifacts/a6700-boot/analysis/strmap/`) answer
+string and reference questions in milliseconds without a Ghidra server. Use them first for
+string lookups and sender hunting; use Ghidra for decompiles and renames.
+
+**The SQLite files are local-only.** `artifacts/` is gitignored, so a checkout has no strmaps
+until they are rebuilt on that machine. Only the builders and this query tool are tracked. Rebuild
+per machine with the recipe below; never copy the `.sqlite` files between hosts as evidence.
+
+| Question | Use | Why |
+| --- | --- | --- |
+| Which programs contain this string, and which functions reference it? | `a6700_strmap search` | Indexed string table and refs, every hit labelled by program identity |
+| What strings does this function reference? | `a6700_strmap func` | Reads `refs` by function start; no server call |
+| Which functions reference the string at this address? | `a6700_strmap refs` | Reverse lookup, same tables |
+| What is the decompile of this function? | Ghidra MCP `decompile` on the program's port | Only Ghidra decompiles |
+| Who calls this function (BL/B)? | `a6700_disasm xrefs` | The strmap has no call graph |
+| What is at this file or Ghidra address? | `a6700_disasm disasm` (use `--arch thumb` for the CP image, `arm64` for AppFw) | Byte-level, read-only |
+
+Query (run from the repository root; `venv/bin/python` on macOS and Linux, `venv\Scripts\python.exe`
+on Windows):
+
+```sh
+venv/bin/python -m tools.research.a6700_strmap programs                     # identities, counts, warnings
+venv/bin/python -m tools.research.a6700_strmap search "CamCore: Spinlock end ERROR" --limit 10
+venv/bin/python -m tools.research.a6700_strmap search "^dmm_module_" --regex --program a6700-cp:/cpapp-b.bin
+venv/bin/python -m tools.research.a6700_strmap func FUN_00264530 --program a6700-cp:/cpapp-b.bin
+venv/bin/python -m tools.research.a6700_strmap refs 0x2645f4 --program a6700-cp:/cpapp-b.bin
+venv/bin/python -m tools.research.a6700_strmap export --json "Sugilite" > hits.json   # for agents
+```
+
+Add `--compact` (before or after the subcommand) for one line per hit. Every hit names its program
+by label (`<project>:<program path>` for Ghidra strmaps, `legacy:<input path>` for the older
+`string_xref_index` files), prints where the address sits in Ghidra, file-offset and ELF-VA space when
+`a6700_address_map` has the program for the same project and image base or the same executable bytes,
+and gives one runnable `a6700_disasm` command at the referencing function. A bare name that matches
+more than one strmap (the three `cpapp-b.bin` copies, or `appFw.so` in Ghidra and legacy form) is
+refused with the list of labels; pass the full label. The tool opens every file read-only and writes
+nothing. A missing strmap directory exits 2 and prints the rebuild pointer.
+
+Limits: a zero-reference string is not proof of no reference (H24). A Ghidra strmap stores the
+function starts Ghidra reported, so a function that Ghidra did not create is absent. The legacy
+`string_xref_index` files are ELF-VA only and do not record a project. The address map is applied
+by identity (same project and base, or same bytes), never by name alone.
+
+**Sender-hunting recipe (immediate-to-function).** Use it when a value written by a caller, such as a
+`movw`/`movs` immediate, is the only handle.
+
+1. Byte-scan the executable for the immediate encoding. The scan is an operator step and is not part
+   of the strmap tools; record each match as a file offset.
+2. Convert each offset to Ghidra space: `venv/bin/python -m tools.research.a6700_address_map convert
+   --program cpapp-b.bin --from file-offset --value 0x<offset>`.
+3. Disassemble around it: `venv/bin/python -m tools.research.a6700_disasm disasm
+   artifacts/a6700-boot/cp-fw/cpapp-b.bin --space ghidra --arch thumb --addr 0x<ghidra> --count 16`.
+4. Name the containing function and the strings it references: `a6700_strmap func 0x<function start>
+   --program a6700-cp:/cpapp-b.bin`. Use `search` for the strings you already know.
+5. Find the callers with `a6700_disasm xrefs <file> 0x<function start> --space ghidra --arch thumb`
+   (direct BL/B only; a register-indirect call is not seen).
+
+**Rebuild all strmaps on this machine.** Do this only with the shared servers running and after
+coordinating with other agents (section 5). The Ghidra builder never overwrites a file; it refuses.
+The legacy builder replaces its own outputs.
+
+```sh
+venv/bin/python -m tools.research.ghidra_mcp start                          # shared servers 8089/8090/8091
+venv/bin/python -m tools.research.a6700_ghidra_manifest --stdout             # list the programs (writes nothing)
+# one build per program, read-only GETs; --open only for a closed program (analysis off):
+venv/bin/python -m tools.research.a6700_string_index build --port 8089 --program /cp/cpapp-b.bin
+venv/bin/python -m tools.research.a6700_string_index build --port 8091 --program /cpapp-b.bin
+venv/bin/python -m tools.research.a6700_string_index build --port 8090 --program /appFw.so
+venv/bin/python -m tools.research.a6700_string_index summary
+# legacy string_xref_index strmaps for the usr_full modules (no project; ELF VA):
+venv/bin/python -m tools.research.string_xref_index build --root artifacts/a6700-boot/analysis/usr_full \
+    --out artifacts/a6700-boot/analysis/strmap
+venv/bin/python -m tools.research.a6700_strmap programs                     # verify: identities and warnings
+```
+
+Use the manifest's program list for the full set; the 8089 headless project holds about 147 files,
+most of them kernel modules. `--analyze` is for a raw copy this tool opened and is never used on a
+program another agent has analysed. The dump index (`a6700_dump_index build`) reads the strmaps, so
+rebuild it after them.
+
 ## 3. Probe conventions
 
 - **Observer-free first (E9211).** A claim that execution stops or blocks at a point

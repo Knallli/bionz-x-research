@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325, E9327"
+      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -436,7 +436,9 @@
         "C04",
         "C16",
         "C17",
-        "C18"
+        "C18",
+        "C21",
+        "C22"
       ],
       "inactive_claims": []
     },
@@ -500,6 +502,28 @@
       "anchor": "ghidra-a6700.md#ghidra-appfw-program",
       "active_claims": [
         "C19"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.a6700-strmap-tool": {
+      "area": "ghidra-a6700",
+      "name": "a6700_strmap query CLI over the local strmaps",
+      "kind": "tool",
+      "address": null,
+      "aliases": [
+        "a6700_strmap",
+        "strmap",
+        "strmaps",
+        "string map",
+        "a6700_string_index",
+        "string_xref_index"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-a6700-strmap-tool",
+      "active_claims": [
+        "C20",
+        "C21",
+        "C22",
+        "C23"
       ],
       "inactive_claims": []
     },
@@ -30970,6 +30994,36 @@
         "file": "9328-a6700-4084-exact-pairs-and-head-51-boundary.md"
       }
     ],
+    "E9329": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C20",
+        "file": "9329-a6700-strmap-query-cli.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C21",
+        "file": "9329-a6700-strmap-query-cli.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C22",
+        "file": "9329-a6700-strmap-query-cli.md",
+        "status": "inference"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C23",
+        "file": "9329-a6700-strmap-query-cli.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37120,6 +37174,9 @@
     ],
     "9328-a6700-4084-exact-pairs-and-head-51-boundary.md": [
       "qemu-a6700"
+    ],
+    "9329-a6700-strmap-query-cli.md": [
+      "ghidra-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

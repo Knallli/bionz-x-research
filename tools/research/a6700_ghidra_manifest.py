@@ -361,6 +361,10 @@ def main(argv=None) -> int:
             write_new(path, text)
             print(f"wrote {path}")
             print(summary_table(manifest))
+            matched = manifest["strmap"]["matched_program_rows"]
+            if matched:
+                print(f"strmap hint: {matched} program row(s) have a strmap; query them with "
+                      "`python -m tools.research.a6700_strmap search <text>` (or `programs`)")
     except (OSError, ManifestError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
