@@ -1,0 +1,195 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/*
+ * E9372 log-only QEMU plugin (API v4, QEMU 10.0) for the standalone sony-a6700-cp machine.
+ *
+ * It observes guest execution and never changes guest state: at chosen instruction addresses it
+ * prints the AArch32 registers and, for a send probe, the first bytes of the message that r1 points to.
+ * It exists to read the CP boot milestones that cpapp-b.bin enqueues to the OSAL log channel
+ * 0x008F013A (not to the UART). The addresses are guest virtual addresses of the loaded image.
+ *
+ *   out=<path>        output file (default stderr)
+ *   send=<va>         entry of an OSAL send function (r0 = queue id, r1 = message pointer);
+ *                     one line per call whose (r0 & 0xFFFF) equals qid=
+ *   qid=<hex>         queue id low half-word filter for send= (default 0x13A)
+ *   msglen=<n>        bytes of the message to dump (default 64, max 256)
+ *   at=<va>           plain probe: r0..r3, lr (repeatable, max 16)
+ *   max=<n>           hard event bound (default 100000)
+ */
+#include <glib.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <qemu-plugin.h>
+
+QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
+
+#define MAX_AT 16
+#define MAX_CPUS 16
+
+static FILE *out;
+static uint64_t send_va;
+static uint32_t qid = 0x13A;
+static unsigned msglen = 64;
+static uint64_t at_va[MAX_AT];
+static int n_at;
+static uint64_t max_events = 100000;
+static uint64_t events;
+static uint64_t seq;
+
+static struct qemu_plugin_register *reg_h[MAX_CPUS][16];
+static bool reg_ok[MAX_CPUS];
+
+static const char *const REGN[16] = {
+    "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7",
+    "r8", "r9", "r10", "r11", "r12", "sp", "lr", "pc",
+};
+
+static void vcpu_init(qemu_plugin_id_t id, unsigned int vcpu_index)
+{
+    GArray *regs = qemu_plugin_get_registers();
+    if (vcpu_index >= MAX_CPUS) {
+        g_array_free(regs, TRUE);
+        return;
+    }
+    for (guint i = 0; i < regs->len; i++) {
+        qemu_plugin_reg_descriptor *d =
+            &g_array_index(regs, qemu_plugin_reg_descriptor, i);
+        for (int k = 0; k < 16; k++) {
+            if (!strcmp(d->name, REGN[k])) {
+                reg_h[vcpu_index][k] = d->handle;
+            }
+        }
+    }
+    reg_ok[vcpu_index] = reg_h[vcpu_index][0] && reg_h[vcpu_index][1] && reg_h[vcpu_index][14];
+    g_array_free(regs, TRUE);
+}
+
+static uint32_t rd(unsigned cpu, int k)
+{
+    GByteArray *b = g_byte_array_new();
+    uint32_t v = 0;
+    if (cpu < MAX_CPUS && reg_h[cpu][k] && qemu_plugin_read_register(reg_h[cpu][k], b) == 4) {
+        memcpy(&v, b->data, 4);
+    }
+    g_byte_array_free(b, TRUE);
+    return v;
+}
+
+static void cb_send(unsigned int cpu, void *udata)
+{
+    if (!reg_ok[cpu] || events >= max_events) {
+        return;
+    }
+    uint32_t r0 = rd(cpu, 0);
+    uint32_t r1 = rd(cpu, 1);
+    uint32_t lr = rd(cpu, 14);
+    if ((r0 & 0xFFFF) != qid) {
+        return;
+    }
+    events++;
+    fprintf(out, "SEND seq=%" PRIu64 " cpu=%u qid=0x%08x msg=0x%08x lr=0x%08x\n",
+            seq++, cpu, r0, r1, lr);
+    GByteArray *m = g_byte_array_new();
+    g_byte_array_set_size(m, msglen);
+    if (qemu_plugin_read_memory_vaddr(r1, m, msglen)) {
+        fprintf(out, "  hex:");
+        for (unsigned i = 0; i < msglen; i++) {
+            fprintf(out, " %02x", m->data[i]);
+        }
+        fprintf(out, "\n  txt: ");
+        for (unsigned i = 2; i < msglen; i++) {
+            uint8_t c = m->data[i];
+            if (c == 0) {
+                break;
+            }
+            fputc((c >= 32 && c < 127) ? c : '.', out);
+        }
+        fputc('\n', out);
+    } else {
+        fprintf(out, "  (message memory unreadable)\n");
+    }
+    g_byte_array_free(m, TRUE);
+    fflush(out);
+}
+
+static void cb_at(unsigned int cpu, void *udata)
+{
+    if (!reg_ok[cpu] || events >= max_events) {
+        return;
+    }
+    events++;
+    fprintf(out, "AT 0x%08" PRIx64 " seq=%" PRIu64 " cpu=%u r0=0x%08x r1=0x%08x r2=0x%08x r3=0x%08x lr=0x%08x\n",
+            (uint64_t)(uintptr_t)udata, seq++, cpu, rd(cpu, 0), rd(cpu, 1), rd(cpu, 2),
+            rd(cpu, 3), rd(cpu, 14));
+    fflush(out);
+}
+
+static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
+{
+    size_t n = qemu_plugin_tb_n_insns(tb);
+    for (size_t i = 0; i < n; i++) {
+        struct qemu_plugin_insn *insn = qemu_plugin_tb_get_insn(tb, i);
+        uint64_t va = qemu_plugin_insn_vaddr(insn) & ~1ULL;
+        if (send_va && va == send_va) {
+            qemu_plugin_register_vcpu_insn_exec_cb(insn, cb_send, QEMU_PLUGIN_CB_R_REGS, NULL);
+        }
+        for (int k = 0; k < n_at; k++) {
+            if (va == at_va[k]) {
+                qemu_plugin_register_vcpu_insn_exec_cb(insn, cb_at, QEMU_PLUGIN_CB_R_REGS,
+                                                       (void *)(uintptr_t)va);
+            }
+        }
+    }
+}
+
+static void plugin_exit(qemu_plugin_id_t id, void *p)
+{
+    fprintf(out, "EXIT events=%" PRIu64 "\n", events);
+    fflush(out);
+}
+
+QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t *info,
+                                           int argc, char **argv)
+{
+    out = stderr;
+    for (int i = 0; i < argc; i++) {
+        char *eq = strchr(argv[i], '=');
+        if (!eq) {
+            fprintf(stderr, "cp_log_trace: bad arg %s\n", argv[i]);
+            return -1;
+        }
+        *eq = 0;
+        const char *k = argv[i], *v = eq + 1;
+        if (!strcmp(k, "out")) {
+            out = fopen(v, "w");
+            if (!out) {
+                return -1;
+            }
+        } else if (!strcmp(k, "send")) {
+            send_va = strtoull(v, NULL, 16);
+        } else if (!strcmp(k, "qid")) {
+            qid = strtoul(v, NULL, 16);
+        } else if (!strcmp(k, "msglen")) {
+            msglen = strtoul(v, NULL, 0);
+            if (msglen < 4 || msglen > 256) {
+                return -1;
+            }
+        } else if (!strcmp(k, "at")) {
+            if (n_at >= MAX_AT) {
+                return -1;
+            }
+            at_va[n_at++] = strtoull(v, NULL, 16);
+        } else if (!strcmp(k, "max")) {
+            max_events = strtoull(v, NULL, 0);
+        } else {
+            fprintf(stderr, "cp_log_trace: unknown arg %s\n", k);
+            return -1;
+        }
+    }
+    qemu_plugin_register_vcpu_init_cb(id, vcpu_init);
+    qemu_plugin_register_vcpu_tb_trans_cb(id, tb_trans);
+    qemu_plugin_register_atexit_cb(id, plugin_exit, NULL);
+    return 0;
+}
