@@ -496,6 +496,35 @@ rebuild it after them.
 
 ## 3. Probe conventions
 
+### 3.1 Early-exit gates for `a6700_run`
+
+Do not give a QEMU run a large timeout as its end condition. `a6700_run` ends at a gate and
+records the verdict as `verdict` and `verdict_reason` in `summary.json` and `summary.txt`:
+
+| Flag | Verdict | Meaning |
+|---|---|---|
+| `--stop-on-uart REGEX` | `success-marker` | a matching `uart0.log` line ends the run |
+| `--fail-on-uart REGEX` | `fail-marker` | repeatable; a matching line ends the run (no default patterns) |
+| `--stall-after S` | `stall` | no new uart bytes for S seconds (off by default) |
+| `--stall-kill` | `head-freeze` | a gate-table milestone missed its guest-time deadline |
+| `--max-wall S` | `max-wall` | backstop, default 120 s (`--timeout` is the old name) |
+| (log size) | `log-cap` | `uart0.log` or `run.out` above 64 MiB |
+| (QEMU exits) | `exited` | QEMU stopped on its own; the status is in the reason |
+
+The gates read only `uart0.log`, `run.out` and the process state, so they are observer-free.
+QEMU's process tree is terminated (TERM, then KILL after 5 s). Use a gate and a small
+`--max-wall` in place of a large `--timeout`. Example:
+
+```
+python -m tools.research.a6700_run <new-rundir> --machine-opts ... \
+  --stop-on-uart '<success regex>' --fail-on-uart 'Kernel panic|Oops:' --stall-after 120 --max-wall 300
+```
+
+The stall window must match the phase. On the E9334 configuration, `--stall-after 20` stopped at
+guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same configuration with
+`--stall-after 120` ran on to `[UDTR_MEDIA] end` (454 lines) and then stopped 120 s later
+(`e9343-stall-gate-02`). Use 120 s or more for kernel boots and treat 20-30 s as too short.
+
 - **Observer-free first (E9211).** A claim that execution stops or blocks at a point
   needs one run without gdbstub or single-stepping, made with
   `python3 -m tools.research.a6700_run <new-rundir> --machine-opts ...`, before it is

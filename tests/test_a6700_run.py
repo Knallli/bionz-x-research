@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +65,21 @@ class A6700RunTests(unittest.TestCase):
             p = Path(d) / "u.log"
             p.write_text("[    2.5] a\nno stamp\n")
             self.assertEqual(r.uart_guest_time(p), 2.5)
+
+    def test_stop_rules_on_synthetic_streams(self):
+        rules = r.StopRules(t0=0.0, success=re.compile("DONE"),
+                            fail=(re.compile("Oops"),), stall_after=20.0, max_wall=120.0)
+        self.assertIsNone(rules.on_uart_lines(["[ 1.0] boot", "[ 2.0] nothing"]))
+        rules.on_uart_growth(10.0)
+        self.assertIsNone(rules.check(29.9, {}))  # 19.9 s of silence
+        self.assertEqual(rules.check(30.0, {})[0], "stall")  # 20 s of silence
+        self.assertEqual(rules.on_uart_lines(["[ 3.0] DONE"])[0], "success-marker")
+        self.assertEqual(rules.on_uart_lines(["Oops: x", "DONE"])[0], "fail-marker")
+        self.assertEqual(rules.check(119.0, {"uart0.log": 1})[0], "stall")  # stall wins
+        self.assertEqual(r.StopRules(t0=0.0, max_wall=120.0).check(121.0, {})[0], "max-wall")
+        self.assertEqual(rules.check(5.0, {"run.out": r.LOG_CAP_BYTES + 1})[0], "log-cap")
+        self.assertEqual(rules.check(5.0, {}, head_freeze="gate missed")[0], "head-freeze")
+        self.assertIsNone(r.StopRules(t0=0.0).check(1e6, {}))  # all rules off by default
 
 
 if __name__ == "__main__":

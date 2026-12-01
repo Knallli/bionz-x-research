@@ -3,11 +3,21 @@
 Observer-free by construction: fresh qcow2 overlay on the raw eMMC image, no
 gdbstub, no monitor (an HMP unix socket exists only for --snapshot-at /
 --load-snapshot).  Command shape: artifacts/a6700-boot/analysis/hwtimer-irq-model.md
-section 4.  Hard wall timeout; only this runner's own process group is killed.
+section 4.  Runs end at stop gates; --max-wall is only the backstop, not the end condition.
 
   python -m tools.research.a6700_run <rundir> [--machine-opts gpe-execute=on,hwtimer-irq=on]
-      [--timeout 200] [--unimp] [--snapshot-at SECONDS | --load-snapshot TAG] [--keep-big-logs]
-      [--stall-kill]
+      [--max-wall 120] [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after SECONDS]
+      [--stall-kill] [--unimp] [--snapshot-at SECONDS | --load-snapshot TAG] [--keep-big-logs]
+
+Stop gates (observer-free: they only read uart0.log, run.out and the QEMU process state):
+  --stop-on-uart REGEX   success marker; a matching uart0.log line ends the run (verdict success-marker)
+  --fail-on-uart REGEX   failure marker, repeatable; a matching line ends the run (fail-marker)
+  --stall-after S        no new uart bytes for S seconds ends the run (stall); off by default
+  --stall-kill           a gate-table milestone misses its guest-time deadline (head-freeze)
+  --max-wall S           hard wall cap (default 120 s; --timeout is the old alias)
+  run.out and uart0.log above 64 MiB end the run (log-cap); QEMU exiting on its own is exited.
+The verdict and reason are written to summary.json/summary.txt as `verdict` and `verdict_reason`.
+Prefer gates over large caps: a bounded run that stops on a stall reports the stall in seconds.
 
 --snapshot-at saves HMP `savevm t<SECONDS>` into the run's qcow2 once the UART shows
 the guest clock past SECONDS (skips the ~13 s boot later).  --load-snapshot TAG
@@ -16,8 +26,8 @@ the --snapshot-at run, and the same --machine-opts must be given.
 
 A gate watchdog (tools/research/a6700_gates.py) tails uart0.log and run.out while
 QEMU runs, writes gates.json on progress and puts gate_reached/stall_verdict into
-summary.txt.  --stall-kill ends the run as soon as a gate misses its deadline
-(guest seconds) instead of waiting for --timeout.
+summary.txt.  The monitor terminates the QEMU process tree (TERM, then KILL after a
+grace period) as soon as a stop gate fires.
 """
 from __future__ import annotations
 
@@ -33,6 +43,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -78,6 +89,89 @@ UART_TS = re.compile(r"^\[\s*(\d+\.\d+)\]")
 # name-only class silently dropped every multi-dash prefix from the counters.
 DEV_PREFIX = re.compile(r"\b(a6700-[A-Za-z0-9_-]+):")
 GIC_PATTERNS = ("intid54", "dist write off=104 val=40")
+MAX_WALL_DEFAULT = 120.0  # seconds; the long E9316/E9334/E9342 runs need gates, not this cap
+LOG_CAP_BYTES = 64 * 1024 * 1024  # uart0.log / run.out above this end the run (log-cap)
+TERM_GRACE_S = 5.0  # seconds between TERM and KILL for the QEMU process tree
+
+
+@dataclass
+class StopRules:
+    """Early-exit rules for one run.  Pure: the caller supplies every clock reading."""
+
+    t0: float
+    success: re.Pattern | None = None
+    fail: tuple[re.Pattern, ...] = ()
+    stall_after: float | None = None
+    max_wall: float | None = None
+    log_cap: int = LOG_CAP_BYTES
+    last_growth: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.last_growth = self.t0
+
+    def on_uart_growth(self, now: float) -> None:
+        """Record that uart0.log gained bytes (partial lines count)."""
+        self.last_growth = now
+
+    def on_uart_lines(self, lines: Iterable[str]) -> tuple[str, str] | None:
+        """Fail markers win over the success marker when one line matches both."""
+        for line in lines:
+            for p in self.fail:
+                if p.search(line):
+                    return "fail-marker", f"{p.pattern!r} matched: {line[:200]}"
+            if self.success is not None and self.success.search(line):
+                return "success-marker", f"{self.success.pattern!r} matched: {line[:200]}"
+        return None
+
+    def check(self, now: float, log_sizes: dict[str, int],
+              head_freeze: str | None = None) -> tuple[str, str] | None:
+        """Time and size rules; ``head_freeze`` is the gate reason when a gate missed."""
+        if head_freeze is not None:
+            return "head-freeze", head_freeze
+        if self.stall_after is not None and now - self.last_growth >= self.stall_after:
+            return "stall", (f"no uart bytes for {now - self.last_growth:.1f} s "
+                             f"(limit {self.stall_after:g} s)")
+        if self.max_wall is not None and now - self.t0 >= self.max_wall:
+            return "max-wall", f"reached --max-wall {self.max_wall:g} s"
+        for name, size in sorted(log_sizes.items()):
+            if size > self.log_cap:
+                return "log-cap", f"{name} is {size} bytes (cap {self.log_cap})"
+        return None
+
+
+def _regex(text: str) -> re.Pattern:
+    try:
+        return re.compile(text)
+    except re.error as e:
+        raise argparse.ArgumentTypeError(f"invalid regex {text!r}: {e}") from e
+
+
+def _detach_kwargs() -> dict:
+    """Own process group (POSIX) or own process group flag (Windows) for the QEMU child."""
+    if os.name == "nt":
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
+def terminate_tree(proc: subprocess.Popen) -> None:
+    """Stop the QEMU process tree: TERM the group, then KILL it after a grace period."""
+    if proc.poll() is None:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           capture_output=True, check=False)
+        else:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)  # own child's group only
+                proc.wait(timeout=TERM_GRACE_S)
+            except subprocess.TimeoutExpired:
+                pass
+            except ProcessLookupError:
+                pass
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)  # also reaps children left behind
+            except ProcessLookupError:
+                pass
+    proc.wait()
 
 
 def make_overlay_cmd(base: Path, overlay: Path) -> list[str]:
@@ -205,39 +299,53 @@ def write_gates_json(rundir: Path, watch: GateWatch) -> dict:
     return payload
 
 
-def gate_watcher(rundir: Path, proc: subprocess.Popen, watch: GateWatch, result: dict,
-                 t0: float, stall_kill: bool = False) -> None:
-    """Feed uart0.log/run.out into the watch and rewrite gates.json on progress."""
-    # Run both streams through watch.feed(source, line): bound methods do not
-    # compare by identity, so the stream is named here instead.
-    tails = ((LineTail(rundir / "uart0.log"), "uart"),
-             (LineTail(rundir / "run.out"), "model"))
+def monitor(rundir: Path, proc: subprocess.Popen, watch: GateWatch, rules: StopRules,
+            stall_kill: bool, result: dict) -> tuple[str, str]:
+    """Watch the run until QEMU exits or a stop rule fires; return (verdict, reason).
+
+    Feeds uart0.log/run.out into the gate watch, rewrites gates.json on progress and
+    applies the stop rules.  Reads files and the process state only (no observer).
+    A stop rule terminates the QEMU process tree; the final drain catches a marker
+    printed just before QEMU exits.
+    """
+    # Both streams go through watch.feed(source, line); the source is named here
+    # because bound methods do not compare by identity.
+    uart, model = LineTail(rundir / "uart0.log"), LineTail(rundir / "run.out")
     # run.out is deleted unless --keep-big-logs; the model lines are the only
     # per-run receipts for the machine's fail-closed decisions, so keep them.
     model_log = rundir / "model.log"
     reached: set[str] = set()
     last_state = "running"
-    while proc.poll() is None:
-        for tail, source in tails:
-            for line in tail.poll():
-                watch.feed(source, line)
-                if source == "model" and line.startswith("a6700-"):
-                    with open(model_log, "a", encoding="utf-8") as fh:
-                        fh.write(line if line.endswith("\n") else line + "\n")
+    while True:
+        rc = proc.poll()  # read before draining: the drain then sees the last bytes
+        before = uart.offset
+        now = time.time()
+        ulines = uart.poll()
+        if uart.offset != before:
+            rules.on_uart_growth(now)
+        for line in ulines:
+            watch.feed("uart", line)
+        for line in model.poll():
+            watch.feed("model", line)
+            if line.startswith("a6700-"):
+                with open(model_log, "a", encoding="utf-8") as fh:
+                    fh.write(line if line.endswith("\n") else line + "\n")
         current = set(watch.reached())
         state, gate, reason = watch.verdict(watch.guest_time)
         if current != reached or state != last_state:
             reached, last_state = current, state
             result["gates"] = write_gates_json(rundir, watch)
-        result["verdict"] = [state, gate, reason]
-        if state == "stalled" and stall_kill:
-            result["stalled_after_wall_s"] = round(time.time() - t0, 1)
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)  # own child's group only
-                result["stall_killed"] = True
-            except ProcessLookupError:
-                pass
-            return
+        result["gate_verdict"] = [state, gate, reason]
+        hit = rules.on_uart_lines(ulines)
+        if hit is None and rc is None:
+            sizes = {p.name: p.stat().st_size for p in (uart.path, model.path) if p.exists()}
+            hit = rules.check(now, sizes, reason if state == "stalled" and stall_kill else None)
+        if hit is None and rc is not None:
+            hit = "exited", f"qemu exited with status {rc}"
+        if hit is not None:
+            if rc is None:
+                terminate_tree(proc)
+            return hit
         time.sleep(0.5)
 
 
@@ -332,41 +440,52 @@ def run(args: argparse.Namespace) -> dict:
     snap: dict = {}
     gate_state: dict = {}
     watch = GateWatch()
+    rules = StopRules(t0=t0, success=args.stop_on_uart, fail=tuple(args.fail_on_uart),
+                      stall_after=args.stall_after, max_wall=args.max_wall)
     with open(rundir / "run.out", "w") as out:
-        proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+        proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **_detach_kwargs())
         if tag:
             threading.Thread(target=snapshot_watcher, daemon=True,
                              args=(rundir, args.snapshot_at, tag, proc, snap)).start()
-        gates_thread = threading.Thread(target=gate_watcher, daemon=True,
-                                        args=(rundir, proc, watch, gate_state, t0,
-                                              args.stall_kill))
-        gates_thread.start()
-        try:
-            status = f"exit {proc.wait(timeout=args.timeout)}"
-        except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)  # own child's group only
-            proc.wait()
-            status = f"timeout after {args.timeout} s (killed)"
+        verdict, reason = monitor(rundir, proc, watch, rules, args.stall_kill, gate_state)
+        proc.wait()
         wall = round(time.time() - t0, 1)
-        gates_thread.join(timeout=2)
-    if gate_state.get("stall_killed"):
-        gate = (gate_state.get("verdict") or [None, None])[1]
-        status = (f"stall-kill at {gate_state['stalled_after_wall_s']} s wall "
-                  f"(gate {gate}, guest {watch.guest_time})")
+    if verdict == "exited":
+        status = f"exit {proc.returncode}"
+    else:
+        status = f"{verdict} at {wall} s wall: {reason}; QEMU terminated"
     info = {"qemu_binary": str(QBIN), "qemu_sha256": qsha, "command": cmd, "exit_status": status,
-            "wall_seconds": wall, "gates": write_gates_json(rundir, watch)}
+            "verdict": verdict, "verdict_reason": reason, "returncode": proc.returncode,
+            "wall_seconds": wall, "gate_verdict": gate_state.get("gate_verdict"),
+            "stop_rules": {"stop_on_uart": args.stop_on_uart and args.stop_on_uart.pattern,
+                           "fail_on_uart": [p.pattern for p in args.fail_on_uart],
+                           "stall_after": args.stall_after, "max_wall": args.max_wall,
+                           "stall_kill": args.stall_kill, "log_cap_bytes": rules.log_cap},
+            "gates": write_gates_json(rundir, watch)}
     if snap or tag:
         info["snapshot"] = dict(snap, tag=tag)
-    if "stalled_after_wall_s" in gate_state:
-        info["stalled_after_wall_s"] = gate_state["stalled_after_wall_s"]
     return write_summary(rundir, info, args.keep_big_logs)
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(
+        description=__doc__.split("\n")[0],
+        epilog="Stop gates are observer-free (uart0.log, run.out and process state only). "
+               "Recommended: --stall-after 120 --stop-on-uart REGEX --fail-on-uart REGEX, "
+               "and a small --max-wall. The verdict is written as `verdict` in summary.json.")
     ap.add_argument("rundir")
     ap.add_argument("--machine-opts", default=DEFAULT_OPTS)
-    ap.add_argument("--timeout", type=float, default=200)
+    ap.add_argument("--max-wall", "--timeout", dest="max_wall", type=float,
+                    default=MAX_WALL_DEFAULT, metavar="SECONDS",
+                    help=f"hard wall cap in seconds (default {MAX_WALL_DEFAULT:g}; "
+                         "--timeout is the old name)")
+    ap.add_argument("--stop-on-uart", type=_regex, metavar="REGEX",
+                    help="success marker: a matching uart0.log line ends the run")
+    ap.add_argument("--fail-on-uart", type=_regex, action="append", default=[], metavar="REGEX",
+                    help="fail marker, repeatable: a matching uart0.log line ends the run")
+    ap.add_argument("--stall-after", type=float, default=None, metavar="SECONDS",
+                    help="end the run when no new uart bytes arrive for SECONDS (off by default; "
+                         "use 120 or more for kernel boots: 20 s stops a slow phase)")
     ap.add_argument("--unimp", action="store_true", help="enable -d unimp,guest_errors log")
     ap.add_argument("--cp-link", metavar="SOCKET",
                     help="typed CP link peer: adds -chardev socket,id=chl,path=SOCKET "
@@ -377,9 +496,10 @@ def main(argv=None) -> int:
     g.add_argument("--load-snapshot", metavar="TAG")
     ap.add_argument("--keep-big-logs", action="store_true")
     ap.add_argument("--stall-kill", action="store_true",
-                    help="kill QEMU when a gate misses its guest-time deadline")
+                    help="head-freeze stop: end QEMU when a gate misses its guest-time deadline")
     s = run(ap.parse_args(argv))
-    print(f"{s['exit_status']}; last UART t={s['last_uart_guest_time']}")
+    print(f"verdict={s['verdict']} ({s['verdict_reason']}); {s['exit_status']}; "
+          f"last UART t={s['last_uart_guest_time']}")
     return 0
 
 
