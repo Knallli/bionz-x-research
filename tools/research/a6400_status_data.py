@@ -219,27 +219,44 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-01",
+    as_of="2026-12-02",
     latest=EvidenceRef(
-        evidence_id="E9352",
-        path="docs/evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
-        date="2026-12-01",
-        title="ILCE-6700 AP/CP: a log-only send trace names the 0x9059000E row's sender (VDF set_timecode, a blocking wait); an opt-in constant reply moves the CP ring head 27 -> 28",
+        evidence_id="E9353",
+        path="docs/evidence/9353-a6700-cp-ospi-readback-and-status-refusal.md",
+        date="2026-12-02",
+        title="ILCE-6700 CP: OSPI read-back waits pass with plain storage; the boot stops at the undecoded command status +0x90 (refused, no flash status producer)",
         demonstrated=(
-            "A default-off, log-only trace of the AP ring sends and its user threads identifies the head-28 sender as "
-            "the boot sequence's vdf_srvc_set_timecode, which blocks for a reply. The CP handler replies with a "
-            "constant status 0; with the default-off cp-vdf-timecode reply the flag-on arm moves the head 27 -> 28, "
-            "and the flag-off control stays at head 27 (E9352)."
+            "An opt-in cp-ospi-model stores the ten read-back-verified OSPI words, and all ten read-back waits match. "
+            "The next polled status is the +0x90 command bit after an RDSR-type start; the undecoded read refuses and "
+            "ends the run (exit 2). The flag-off control stops at the CONFIG idle poll as before (E9353)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility. The CP reply writer is not located, so the reply's "
-            "header fields are inferred. The new head-28 row (0x92840747 cmd 0x033F) is refused, the ring stays full "
-            "and the UART end line is unchanged. No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract, not firmware compatibility. The command opcode 0x05 and the Cadence-style layout are "
+            "inferred; no flash status producer is declared, so the boot is not answered past +0x90. The PHY-ready bit "
+            "behind it is undecoded. No UART milestone, no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
     headline="ILCE-6700 kernel boot & partitions | ILCE-6400A SD boot & 10 mods | ILCE-6100 MLCR & Film Sims",
     cards=(
+        EvidenceRef(
+            evidence_id="E9352",
+            path="docs/evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+            date="2026-12-01",
+            title="ILCE-6700 AP/CP: a log-only send trace names the 0x9059000E row's sender (VDF set_timecode, a blocking wait); an opt-in constant reply moves the CP ring head 27 -> 28",
+            demonstrated=(
+                "A default-off, log-only trace of the AP ring sends and its user threads identifies the head-28 sender as "
+                "the boot sequence's vdf_srvc_set_timecode, which blocks for a reply. The CP handler replies with a "
+                "constant status 0; with the default-off cp-vdf-timecode reply the flag-on arm moves the head 27 -> 28, "
+                "and the flag-off control stays at head 27 (E9352)."
+            ),
+            boundary=(
+                "Offline QEMU contract, not firmware compatibility. The CP reply writer is not located, so the reply's "
+                "header fields are inferred. The new head-28 row (0x92840747 cmd 0x033F) is refused, the ring stays full "
+                "and the UART end line is unchanged. No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
+            ),
+            tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
+        ),
         EvidenceRef(
             evidence_id="E9201",
             path="docs/evidence/9201-a6700-camera-partition-capture-via-jiritsu.md",

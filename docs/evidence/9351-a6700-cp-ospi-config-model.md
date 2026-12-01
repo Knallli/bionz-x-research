@@ -1,5 +1,7 @@
 # E9351 - ILCE-6700 CP: an opt-in `cp-ospi-model` for the OctalSPI CONFIG word at 0xF1054000 passes the idle wait; the boot then stalls on a readback wait at +0x14
 
+> **Superseded in part by E9353 (2026-12-02).** Section 4 said the `+0x90` command wait is for bit 1 set (want 1); the code sets want 0 at 0x161DB8, so it waits for bit 1 to clear. The `+0x14` readback in section 5 is passed by E9353 (plain read-back storage), and the next boundary is the `+0x90` command status (refused, exit 2).
+
 Date: 2026-12-01. Scope: the F25 question after E9350 (the CP polls 0xF1054000 forever). Static decode of the wait chain
 (working note: `artifacts/a6700-boot/analysis/notes/f25/2026-12-01_ospi_wait_decode.md`), one opt-in device model at
 the CP machine's register block, and one flag-on / flag-off observer-free run pair.

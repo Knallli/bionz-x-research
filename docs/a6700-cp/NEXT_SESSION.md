@@ -113,7 +113,7 @@ receipts.
 3. **F25 blocker after `ADAM_BOOT`.** E9350: the catch-all trace (`mmio-trace=on`, observer-free)
    shows a sustained `0xF1054000` poll from the masked-wait routine `0x62D520` (callers in the
    OSPI/loader area); the device, its producer and the boot-log anchor are open. Static next steps
-   are in E9350 section 9. E9351 registers the CONFIG idle model; the next awaited access is the `+0x14` readback (plain read-back is the decoded contract, not yet built). A boot-log anchor needs an HMP dump (go-ahead); PC sampling needs a
+   are in E9350 section 9. E9351 registers the CONFIG idle model. E9353 (C987) adds plain read-back storage for the ten readback waits (all match) and refuses the next polled status: the `+0x90` command status after the RDSR start (opcode 0x05 [I]), which needs a flash status producer that no declared input provides. The PHY-ready bit `+0xBC` bit 15 comes after it. A boot-log anchor needs an HMP dump (go-ahead); PC sampling needs a
    go-ahead too (E9211).
 4. **F17 two-side link run.** A real `--side both` run on a host with at least 8 GiB
    free, or with reduced machine RAM: the E9255 refusal was 6.02 GiB of guest RAM against

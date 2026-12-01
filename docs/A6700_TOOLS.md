@@ -23,7 +23,7 @@ Conventions:
 | a6700_preflight | `venv/bin/python -m tools.research.a6700_preflight` | Read-only start-of-session checks: QEMU binary, boot inputs, running QEMU processes, ports, Ghidra socket, disk. Starts and changes nothing. |
 | a6700_env | `venv/bin/python -m tools.research.a6700_env [--json] [--write-config]` | CLI. ILCE-6700 environment readiness and pinning for the whole toolchain. `--write-config` writes configuration; read `--help` first. |
 | a6700_run | `venv/bin/python -m tools.research.a6700_run [--stop-on-uart REGEX] [--fail-on-uart REGEX] [--stall-after S] [--max-wall S]` | CLI. Single runner for the `sony-a6700` QEMU machine. Use it for the observer-free run that any stop claim requires. |
-| a6700_cp_run | `venv/bin/python -m tools.research.a6700_cp_run [--image IMAGE] [--timeout T] [--stall-kill] ...` | CLI. Runner for the ILCE-6700 co-processor machine (`sony-a6700-cp`). It has no `--stop-on-uart` gates; it has `--stall-kill`. |
+| a6700_cp_run | `venv/bin/python -m tools.research.a6700_cp_run <rundir> [--max-wall S] [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after S] [--no-hmp-sample] ...` | CLI. Runner for the ILCE-6700 co-processor machine (`sony-a6700-cp`). The gates are the `a6700_run` ones (`StopRules`, reading `cp-uart.log`); `--timeout` is the old name of `--max-wall`. `cp-uart.log` has been empty in every receipt, so UART gates do not fire yet. |
 | a6700_gates | `venv/bin/python -m tools.research.a6700_gates` | Library. Gate-progress watchdog for the boot chain; it has no argparse `--help`. Read the module docstring. |
 
 ## Static reverse engineering

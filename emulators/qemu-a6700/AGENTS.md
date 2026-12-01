@@ -19,7 +19,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   Core tools (`venv/bin/python -m tools.research.<name>`):
   - `a6700_run`: QEMU runner; the observer-free run for stop claims.
   - `a6700_gates`: gate-progress watchdog for the boot chain.
-  - `a6700_cp_run`: co-processor runner (`--stall-kill`, no UART gates).
+  - `a6700_cp_run`: co-processor runner (same early-exit gates as `a6700_run`, on `cp-uart.log`).
   - `a6700_preflight`: read-only start-of-session checks.
   - `a6700_strmap`: string maps (callers, vtables).
   - `a6700_calls`: call-graph sidecars for the strmaps.
@@ -48,8 +48,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - End runs at gates, not at long timeouts. `tools/research/a6700_run.py` has
   `--stop-on-uart REGEX`, `--fail-on-uart REGEX` (repeatable), `--stall-after S`, and
   `--max-wall S` as the backstop. Confirm the flags exist in the file before relying on them
-  (`rg -n 'stop-on-uart|stall-after' tools/research/a6700_run.py`). `a6700_cp_run.py` has no
-  such gates; it has `--stall-kill`.
+  (`rg -n 'stop-on-uart|stall-after' tools/research/a6700_run.py`). `a6700_cp_run.py` takes the
+  same gates (E9353), but the CP prints nothing on `cp-uart.log` yet, so `--stall-after` is a wall gate.
 - Use event-driven stops (a UART marker, a breakpoint hit, or process quiescence), never a
   guessed sleep.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from

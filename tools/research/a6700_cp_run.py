@@ -4,7 +4,8 @@ Observer-free: no gdbstub, no monitor.  The machine is fail-closed, so a run end
 at the first unmapped access (exit 2, UNMAPPED line on stderr), at QEMU's own exit,
 or at the hard wall timeout; only this runner's own process group is killed.
 
-  python -m tools.research.a6700_cp_run <rundir> [--image PATH] [--timeout 20]
+  python -m tools.research.a6700_cp_run <rundir> [--image PATH] [--max-wall 20]
+      [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after SECONDS]
       [--mmio-stop on|off] [--cores 1..4] [--loader] [--loader-exec]
       [--pcie-ep-respond] [--preload ADDR=PATH ...] [--dump-klog [--dump-after 40]]
       [--dump-mem ADDR:SIZE:NAME ...]
@@ -162,12 +163,16 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT
 from tools.research.a6700_cp_backup_overlay import verify_overlay_pin
-from tools.research.a6700_run import QBIN
+from tools.research.a6700_run import QBIN, LineTail, StopRules, _regex
+
+GATE_POLL_S = 0.5  # how often the gate rules read the CP UART while a gate is armed
 
 DEFAULT_TOMCO = PROJECT_ROOT / "artifacts" / "a6700-boot" / "cp-fw" / "tomco.txt"
 DEFAULT_BACKUP = Path(os.environ.get(
     "A6700_BACKUP", str(PROJECT_ROOT / "artifacts" / "a6700-boot" / "run" / "fat" / "Backup.bin")))
 DEFAULT_IMAGE = PROJECT_ROOT / "artifacts" / "a6700-boot" / "cp-fw" / "cpapp-b.bin"
+# E9353: an undecoded polled OSPI status read ends the run (cp-ospi-model refusal).
+OSPI_REFUSE = re.compile(r"a6700-cp: OSPI-REFUSE .*")
 UNMAPPED = re.compile(
     r"a6700-cp: UNMAPPED (read|write) addr=(0x[0-9a-fA-F]+) size=(\d+) "
     r"val=0x[0-9a-fA-F]+ pc=(0x[0-9a-fA-F]+)")
@@ -360,6 +365,18 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
     return cmd
 
 
+def poll_gates(rules: StopRules, tail: LineTail, uart: Path, now: float) -> tuple[str, str] | None:
+    """One observer-free gate check: new cp-uart.log lines, then the stall and size rules."""
+    before = tail.offset
+    lines = tail.poll()
+    if tail.offset != before:
+        rules.on_uart_growth(now)
+    hit = rules.on_uart_lines(lines)
+    if hit is None:
+        hit = rules.check(now, {"cp-uart.log": uart.stat().st_size if uart.exists() else 0})
+    return hit
+
+
 def run(args: argparse.Namespace) -> dict:
     rundir, image = Path(args.rundir).resolve(), Path(args.image).resolve()
     if rundir.exists():
@@ -428,6 +445,14 @@ def run(args: argparse.Namespace) -> dict:
     lrs: list = []
     verdict = "exited"
     t0 = time.time()
+    # Early-exit gates (shared with a6700_run: the same StopRules, reading cp-uart.log).
+    # The wall cap below stays the backstop; the gates end the run at the event.
+    stop_on_uart = getattr(args, "stop_on_uart", None)
+    fail_on_uart = tuple(getattr(args, "fail_on_uart", None) or ())
+    stall_after = getattr(args, "stall_after", None)
+    rules = StopRules(t0=t0, success=stop_on_uart, fail=fail_on_uart, stall_after=stall_after)
+    uart_tail = LineTail(rundir / "cp-uart.log")
+    gated = rules.success is not None or bool(rules.fail) or rules.stall_after is not None
     with open(rundir / "stdout.log", "w") as out, open(rundir / "stderr.log", "w") as err:
         proc = subprocess.Popen(cmd, stdout=out, stderr=err, start_new_session=True,
                                 cwd=rundir)
@@ -442,6 +467,8 @@ def run(args: argparse.Namespace) -> dict:
                 step = args.timeout - el
                 if args.hmp_sample:
                     step = min(step, args.sample_interval)
+                if gated:
+                    step = min(step, GATE_POLL_S)
                 if args.dump_klog and not dumped:
                     step = min(step, max(args.dump_after - el, 0.05))
                 try:
@@ -449,6 +476,11 @@ def run(args: argparse.Namespace) -> dict:
                     break
                 except subprocess.TimeoutExpired:
                     pass
+                if gated:
+                    hit = poll_gates(rules, uart_tail, rundir / "cp-uart.log", time.time())
+                    if hit is not None:
+                        verdict, status = hit
+                        break
                 if args.hmp_sample:
                     try:
                         regs = sample_regs(rundir, cores)
@@ -467,10 +499,23 @@ def run(args: argparse.Namespace) -> dict:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)  # own child's group only
                 proc.wait()
-    stop = parse_stop((rundir / "stderr.log").read_text(errors="replace"))
+    if gated and verdict == "exited":
+        # A marker printed just before QEMU exited still counts.
+        late = rules.on_uart_lines(uart_tail.poll())
+        if late is not None:
+            verdict, status = late
+    stderr_text = (rundir / "stderr.log").read_text(errors="replace")
+    stop = parse_stop(stderr_text)
+    refusals = [m.group(0) for m in OSPI_REFUSE.finditer(stderr_text)]
+    if refusals and verdict == "exited":
+        verdict = "ospi-refuse"
     if verdict == "stalled" and stop is None:
         stop = {"kind": "stalled", "pcs": pcs[-1], "lrs": lrs[-1]}
     summary = {"exit_status": status, "verdict": verdict,
+               "gates": {"stop_on_uart": stop_on_uart.pattern if stop_on_uart else None,
+                         "fail_on_uart": [p.pattern for p in rules.fail],
+                         "stall_after": stall_after, "max_wall": args.timeout,
+                         "uart_log": str(rundir / "cp-uart.log")},
                "stop": stop, "lr_samples": lrs,
                "image_sha256": hashlib.sha256(image.read_bytes()).hexdigest(),
                "qemu_sha256": hashlib.sha256(QBIN.read_bytes()).hexdigest(),
@@ -494,6 +539,7 @@ def run(args: argparse.Namespace) -> dict:
                 "cp_backup_overlay": str(overlay) if overlay else None,
                "cp_dmac_model": dmac_model,
                "cp_ospi_model": ospi_model,
+               "ospi_refuse": refusals[-1] if refusals else None,
                "mmio_trace": mmio_trace,
                "cp_link": cp_link,
                "cp_link_chardev": "chl_2" if cp_link else None,
@@ -510,7 +556,6 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("rundir")
     ap.add_argument("--image", default=str(DEFAULT_IMAGE))
-    ap.add_argument("--timeout", type=float, default=20)
     ap.add_argument("--mmio-stop", choices=("on", "off"), default="on")
     ap.add_argument("--tomco", default=str(DEFAULT_TOMCO), help="tomco.txt path or none")
     ap.add_argument("--backup", default=str(DEFAULT_BACKUP), help="Backup.bin path or none")
@@ -615,6 +660,16 @@ def main(argv=None) -> int:
                          "shadow separate from guest DRAM, INTID 403 "
                          "completions, fail-closed unmodelled words); default "
                          "off keeps the plain-storage path")
+    ap.add_argument("--max-wall", "--timeout", dest="timeout", type=float, default=20,
+                    metavar="SECONDS", help="hard wall cap (backstop; --timeout is the old name)")
+    ap.add_argument("--stop-on-uart", type=_regex, metavar="REGEX",
+                    help="success marker: a matching cp-uart.log line ends the run")
+    ap.add_argument("--fail-on-uart", type=_regex, action="append", default=[], metavar="REGEX",
+                    help="fail marker, repeatable: a matching cp-uart.log line ends the run")
+    ap.add_argument("--stall-after", type=float, default=None, metavar="SECONDS",
+                    help="end the run when no new cp-uart.log bytes arrive for SECONDS "
+                         "(off by default). cp-uart.log has been empty in every receipt, so "
+                         "this is a wall gate, not a guest-stall claim")
     ap.add_argument("--cp-ospi-model", action="store_true",
                     help="pass cp-ospi-model=on: model the CONFIG word at 0xF1054000 "
                          "(bit 31 idle reads 1, other offsets fail-closed); default off")

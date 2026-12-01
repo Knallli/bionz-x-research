@@ -748,7 +748,7 @@ static const MemoryRegionOps cp_unmapped_ops = {
  * [I] cp-ospi-model=on (default off; E9351): the register block at 0xF1054000 as the
  * CP driver uses it. The image's own strings name an OctalSPI controller ("[AOSPI]",
  * config_reg, rd_data_capture_reg, dev_size_config_reg, CSPI_WaitForControlerReady).
- * Only the CONFIG word at +0x00 is modelled:
+ * The CONFIG word at +0x00 (E9351; the read-back verified words are in cp_ospi_stored, E9353):
  *   - bit 31 reads 1 (controller idle). CSPI_WaitForControlerReady (0x1608F8) polls it
  *     through TimeoutWaitReg (0x62D520) with mask and expected 0x80000000 and
  *     wait-for-set. No command engine is modelled, so no command is in flight and the
@@ -764,15 +764,66 @@ static const MemoryRegionOps cp_unmapped_ops = {
 
 static uint32_t cp_ospi_config;
 
+/*
+ * [A] (E9353, F25 static decode 2026-12-02) plain read-back storage for the words that the
+ * driver writes and then waits on with 0x62D584 (write, then poll until the same value reads
+ * back). Call sites in CSPI_SetConfig (0x160230) and the offset each one stores through:
+ * +0x04 (0x1603CC), +0x08 (0x160498, 0x160576), +0x10 (0x1602DE), +0x14 (0x1605DE, the
+ * device-size word), +0x20 (0x16033C), +0x38 (0x1606C0), +0x58 (0x1604DC). The write is
+ * stored as written; the readback then matches by construction. No side effect is attached.
+ * The status meaning of these words is not decoded [U]; they are not modelled as status.
+ */
+static uint32_t cp_ospi_words[CP_OSPI_SIZE / 4];
+
+static bool cp_ospi_stored(hwaddr word)
+{
+    switch (word) {
+    case 0x04: case 0x08: case 0x10: case 0x14: case 0x20: case 0x38: case 0x58:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/*
+ * [A] (E9353) polled status words with no decoded producer: +0x90 bit 1 (command in
+ * progress, waited for clear at 0x161DCA) and +0xBC bit 15 (PHY ready, waited for set at
+ * 0x15FCDC). The catch-all read returns 0, which the clear-wait takes as "complete" and the
+ * set-wait would spin on, so an undecoded read of these words refuses: the run ends (exit 2)
+ * instead of answering. Other undecoded offsets keep the catch-all path.
+ */
+static bool cp_ospi_polled_status(hwaddr word)
+{
+    return word == 0x90 || word == 0xBC;
+}
+
+static uint64_t cp_ospi_refuse_read(hwaddr off, unsigned size)
+{
+    if (cp_mmio.trace) {
+        cp_trace_access(CP_OSPI_BASE + off, size, false, 0);
+    }
+    fprintf(stderr, "a6700-cp: OSPI-REFUSE read +0x%x (polled status, no producer "
+            "decoded; E9353)\n", (unsigned)off);
+    cp_mmio.stop = true;
+    cp_unmapped(CP_OSPI_BASE + off, size, "read", 0);  /* exits with status 2 */
+    return 0;
+}
+
 static uint64_t cp_ospi_read(void *opaque, hwaddr off, unsigned size)
 {
+    hwaddr word = off & ~3ULL;
     uint32_t v;
     uint64_t ret;
 
-    if ((off & ~3ULL) != 0) {
+    if (word == 0) {
+        v = cp_ospi_config | CP_OSPI_CONFIG_IDLE;
+    } else if (cp_ospi_stored(word)) {
+        v = cp_ospi_words[word / 4];
+    } else if (cp_ospi_polled_status(word)) {
+        return cp_ospi_refuse_read(off, size);
+    } else {
         return cp_unmapped_read(opaque, CP_OSPI_BASE + off, size);
     }
-    v = cp_ospi_config | CP_OSPI_CONFIG_IDLE;
     ret = (v >> ((off & 3) * 8)) & MAKE_64BIT_MASK(0, size * 8);
     if (cp_mmio.trace) {
         cp_trace_access(CP_OSPI_BASE + off, size, false, ret);
@@ -782,17 +833,21 @@ static uint64_t cp_ospi_read(void *opaque, hwaddr off, unsigned size)
 
 static void cp_ospi_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
 {
+    hwaddr word = off & ~3ULL;
     unsigned shift = (off & 3) * 8;
-    uint32_t mask;
+    uint32_t mask = (uint32_t)(MAKE_64BIT_MASK(0, size * 8) << shift);
     uint32_t v;
 
-    if ((off & ~3ULL) != 0) {
+    if (word == 0) {
+        v = (cp_ospi_config & ~mask) | (((uint32_t)val << shift) & mask);
+        cp_ospi_config = v & ~CP_OSPI_CONFIG_IDLE;
+    } else if (cp_ospi_stored(word)) {
+        v = (cp_ospi_words[word / 4] & ~mask) | (((uint32_t)val << shift) & mask);
+        cp_ospi_words[word / 4] = v;
+    } else {
         cp_unmapped_write(opaque, CP_OSPI_BASE + off, val, size);
         return;
     }
-    mask = (uint32_t)(MAKE_64BIT_MASK(0, size * 8) << shift);
-    v = (cp_ospi_config & ~mask) | (((uint32_t)val << shift) & mask);
-    cp_ospi_config = v & ~CP_OSPI_CONFIG_IDLE;
     if (cp_mmio.trace) {
         cp_trace_access(CP_OSPI_BASE + off, size, true, val);
     }
@@ -2704,6 +2759,9 @@ static void sony_a6700_cp_init(MachineState *machine)
     if (s->ospi_model) {
         MemoryRegion *ospi = g_new0(MemoryRegion, 1);
 
+        cp_ospi_config = 0;
+        memset(cp_ospi_words, 0, sizeof(cp_ospi_words));
+
         memory_region_init_io(ospi, NULL, &cp_ospi_ops, NULL, "cp-ospi", CP_OSPI_SIZE);
         memory_region_add_subregion_overlap(sysmem, CP_OSPI_BASE, ospi, 1);
     }
@@ -3581,9 +3639,10 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
     object_class_property_add_bool(oc, "cp-ospi-model", cp_get_ospi_model,
                                    cp_set_ospi_model);
     object_class_property_set_description(oc, "cp-ospi-model",
-                                          "Model the CONFIG word of the OctalSPI "
-                                          "controller at 0xF1054000 (bit 31 idle reads 1, "
-                                          "other offsets stay fail-closed; default: off)");
+                                          "Model the OctalSPI controller at 0xF1054000: "
+                                          "CONFIG bit 31 idle reads 1, the read-back "
+                                          "verified words are plain storage, other offsets "
+                                          "stay fail-closed; default: off)");
     object_class_property_add_bool(oc, "cp-dmac-model", cp_get_dmac_model,
                                    cp_set_dmac_model);
     object_class_property_set_description(oc, "cp-dmac-model",

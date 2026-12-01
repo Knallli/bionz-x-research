@@ -3764,7 +3764,8 @@
         "C77",
         "C78",
         "C119",
-        "C121"
+        "C121",
+        "C987"
       ],
       "inactive_claims": [
         "C49",
@@ -31380,6 +31381,13 @@
         "id": "C985",
         "file": "9351-a6700-cp-ospi-config-model.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C987",
+        "file": "9351-a6700-cp-ospi-config-model.md",
+        "status": "open"
       }
     ],
     "E9352": [
@@ -31388,6 +31396,15 @@
         "kind": "claim",
         "id": "C986",
         "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
+      }
+    ],
+    "E9353": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C987",
+        "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
         "status": "open"
       }
     ],
@@ -37612,6 +37629,9 @@
       "qemu-a6700"
     ],
     "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md": [
+      "qemu-a6700"
+    ],
+    "9353-a6700-cp-ospi-readback-and-status-refusal.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
