@@ -31056,6 +31056,14 @@
         "status": "verified-offline"
       }
     ],
+    "E9332": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9332-a6700-40fb-and-4084-pairs-c-d-head-54-boundary.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37215,6 +37223,9 @@
     ],
     "9331-a6700-strmap-call-graph-sidecars.md": [
       "ghidra-a6700"
+    ],
+    "9332-a6700-40fb-and-4084-pairs-c-d-head-54-boundary.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

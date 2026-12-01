@@ -26,6 +26,8 @@ LIVE = bytes.fromhex("05 00 84 40 15 00 00 80 00 00 00 00")
 
 
 W1B = 0x80000016  # E9327 head-50 row (pair B), same sender and w2
+W1C = 0x80000018  # E9328 head-52 row (pair C), same sender and w2
+W1D = 0x80000019  # E9328 head-53 row (pair D), same sender and w2
 
 
 def _is_request(raw: bytes, length: int, dst: int = QID, src: int = SRC) -> bool:
@@ -35,7 +37,7 @@ def _is_request(raw: bytes, length: int, dst: int = QID, src: int = SRC) -> bool
         return False
     w1 = int.from_bytes(raw[4:8], "little")
     w2 = int.from_bytes(raw[8:12], "little")
-    return w1 in (W1, W1B) and w2 == W2
+    return w1 in (W1, W1B, W1C, W1D) and w2 == W2
 
 
 class Img4084Row(unittest.TestCase):
@@ -46,8 +48,16 @@ class Img4084Row(unittest.TestCase):
         raw = bytes.fromhex("05 00 84 40 16 00 00 80 00 00 00 00")
         self.assertTrue(_is_request(raw, LEN))
 
+    def test_pair_c_head_52_row_matches(self) -> None:
+        raw = bytes.fromhex("05 00 84 40 18 00 00 80 00 00 00 00")
+        self.assertTrue(_is_request(raw, LEN))
+
+    def test_pair_d_head_53_row_matches(self) -> None:
+        raw = bytes.fromhex("05 00 84 40 19 00 00 80 00 00 00 00")
+        self.assertTrue(_is_request(raw, LEN))
+
     def test_neighbouring_w1_never_matches(self) -> None:
-        for w1 in (0x80000013, 0x80000014, 0x80000017, 0x80000005, 0):
+        for w1 in (0x80000013, 0x80000014, 0x80000017, 0x8000001A, 0x80000005, 0):
             raw = bytes([5, 0, 0x84, 0x40]) + w1.to_bytes(4, "little") \
                 + W2.to_bytes(4, "little")
             self.assertFalse(_is_request(raw, LEN), hex(w1))

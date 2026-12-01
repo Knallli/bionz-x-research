@@ -1,11 +1,11 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9328 (E9328 is the newest a6700-CP record on disk, dated 2026-12-01; E9321 belongs to a
+E9230–E9332 (E9332 is the newest a6700-CP record on disk, dated 2026-12-01; E9321 belongs to a
 strmap record; E9327 is the static send-sequence record). E9323 adds exact pairs for the head-43 0x4037 and head-44 0x4023 rows. E9326 adds the
 third exact 0x4037 pair (head 47). E9328 decodes the pid 0x4084 sender (send-only, AE-lock mode w2) and adds
 exact pairs for its rows at head 49 and 50 (default-off `cp-adf-img4084`); the boot now stops at head 51, a
-pid 0x40fb row whose w2 caller is not decoded (see E9328 sections 4 and 7). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
+pid 0x40fb row whose w2 caller is not decoded (see E9328 sections 4 and 7). E9332 pins the 0x40fb row at head 51 (default-off `cp-adf-img40fb`, w2 = caller field `*(this+0x1c0)`, observed 0), exact pairs C and D for the 0x4084 rows at heads 52 and 53, and stops at head 54: pid 0x40fb w1 0x8000001a w2 0 (E9332 sections 5 and 7). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
 navigation index.
 
 ## Repository state
