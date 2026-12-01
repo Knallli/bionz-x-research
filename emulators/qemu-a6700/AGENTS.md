@@ -126,11 +126,10 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - A record has: inputs and identities (SHA-256), method with observer labels, run and observation,
   findings, limits, repeatability and next boundary, and commands (see E9340 or E9342 for the
   shape).
-- The worker writes its own record from its own context. Do not copy another agent's numbers
-  without the receipt path.
+- Workers write their own records; never copy another agent's numbers.
+- E-record only for a new build/run, a contract that changes the picture, or a retraction; partial static notes get one NEXT_SESSION bullet.
 - Preserve failed receipts. Mark superseded conclusions in place.
-- `artifacts/` is git-ignored. A conclusion that rests on an artifact is summarized in a tracked
-  record, and the artifact path is cited as provenance only.
+- `artifacts/` is git-ignored: summarize artifact-based conclusions in tracked records.
 - No references to git-ignored artifacts in user-facing docs.
 
 ## 6. Testing
