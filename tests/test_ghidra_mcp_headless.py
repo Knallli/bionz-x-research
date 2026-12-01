@@ -205,28 +205,56 @@ class HeadlessImportCliTests(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_dry_run_prints_command_and_never_executes(self):
-        with patch.object(mcp.subprocess, "run") as run:
+        with patch.object(mcp.subprocess, "Popen") as run, patch.object(mcp.subprocess, "run") as legacy:
             code, out, _ = self.cli()
         self.assertEqual(code, 0)
         run.assert_not_called()
+        legacy.assert_not_called()
         self.assertIn(f"JAVA_HOME={Path(FAKE_JAVA).parent.parent}", out)
         self.assertIn("-import", out)
         self.assertIn("dry-run", out)
 
+    def fake_headless(self, lines, returncode):
+        process = Mock(stdout=iter(lines))
+        process.wait.return_value = returncode
+        return patch.object(mcp.subprocess, "Popen", return_value=process)
+
     def test_run_executes_argv_with_java_home(self):
-        with patch.object(mcp.subprocess, "run", return_value=Mock(returncode=3)) as run:
-            code, _, _ = self.cli("--run", "--no-analysis")
+        with self.fake_headless(["ok\n"], 3) as popen:
+            code, out, _ = self.cli("--run", "--no-analysis")
         self.assertEqual(code, 3)
-        argv = run.call_args.args[0]
+        argv = popen.call_args.args[0]
         self.assertIn("-noanalysis", argv)
-        self.assertEqual(run.call_args.kwargs["env"]["JAVA_HOME"], FAKE_JAVA_HOME)
+        self.assertEqual(popen.call_args.kwargs["env"]["JAVA_HOME"], FAKE_JAVA_HOME)
+        self.assertIn("ok\n", out)
+
+    def test_run_creates_missing_project_dir(self):
+        with self.fake_headless([], 0):
+            code, _, _ = self.cli("--run", "--no-analysis")
+        self.assertEqual(code, 0)
+        self.assertTrue((self.root / "projects").is_dir())
+
+    def test_failure_marker_with_exit_zero_is_a_failure(self):
+        # Observed: duplicate program name without -overwrite logs "Import failed" and exits 0.
+        lines = ["ERROR REPORT: Found conflicting program file in project: /libupdatertalk.so\n",
+                 "ERROR REPORT: Import failed for file: file:///x.so\n"]
+        with self.fake_headless(lines, 0):
+            code, _, err = self.cli("--run", "--no-analysis")
+        self.assertEqual(code, 1)
+        self.assertIn("logged a failure", err)
+
+    def test_success_report_with_exit_zero_passes(self):
+        with self.fake_headless(["INFO  REPORT: Import succeeded\n"], 0):
+            code, _, _ = self.cli("--run", "--no-analysis")
+        self.assertEqual(code, 0)
 
     def test_refusal_exits_2_without_running(self):
-        with patch.object(mcp.subprocess, "run") as run:
+        with patch.object(mcp.subprocess, "Popen") as run, patch.object(mcp.subprocess, "run") as legacy:
             code, _, err = self.cli("--run", "--sha256", "0" * 64)
         self.assertEqual(code, 2)
         self.assertIn("sha256 mismatch", err)
         run.assert_not_called()
+        legacy.assert_not_called()
 
     def test_analysis_flags_are_mutually_exclusive(self):
         with self.assertRaises(SystemExit):
@@ -302,6 +330,51 @@ class DisplayCommandTests(unittest.TestCase):
         argv = ["C:/Program Files/Ghidra/analyzeHeadless", "proj"]
         expected = (subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv))
         self.assertEqual(mcp.display_command(argv), expected)
+
+
+class GhidraJavaMinimumTests(unittest.TestCase):
+    def setUp(self):
+        base = PROJECT_ROOT / "artifacts" / "tests" / "ghidra-mcp-java-min"
+        base.mkdir(parents=True, exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=base)
+        self.addCleanup(self.temporary.cleanup)
+        self.home = Path(self.temporary.name) / "libexec"
+        (self.home / "Ghidra").mkdir(parents=True)
+
+    def write(self, text):
+        (self.home / "Ghidra" / "application.properties").write_text(text, encoding="utf-8")
+
+    def test_reads_declared_minimum_from_ghidra_12_2_layout(self):
+        self.write("application.version=12.2\napplication.java.min=25\n"
+                   "application.java.max=\napplication.java.compiler=25\n")
+        self.assertEqual(mcp.ghidra_java_min(self.home), 25)
+
+    def test_tolerates_spacing_and_crlf(self):
+        self.write("application.java.min = 21\r\n")
+        self.assertEqual(mcp.ghidra_java_min(str(self.home)), 21)
+
+    def test_missing_key_or_file_falls_back_to_21(self):
+        self.assertEqual(mcp.ghidra_java_min(self.home), mcp.JAVA_FALLBACK_MIN)
+        self.write("application.version=12.2\n")
+        self.assertEqual(mcp.ghidra_java_min(self.home), 21)
+        self.assertEqual(mcp.ghidra_java_min(""), 21)
+        self.assertEqual(mcp.ghidra_java_min(None), 21)
+
+    def test_commented_key_is_not_a_declaration(self):
+        self.write("#application.java.min=25\n")
+        self.assertEqual(mcp.ghidra_java_min(self.home), 21)
+
+    def test_env_report_includes_java_minimum(self):
+        config = {"platform": "macos", "ghidra_home": str(self.home), "state_dir": "x",
+                  "repo_root": str(self.home)}
+        self.write("application.java.min=25\n")
+        out = io.StringIO()
+        args = Mock(jar="", java="", project="", json=True)
+        with patch.object(mcp, "host_config", return_value=config), \
+                patch.object(mcp, "resolve_java", return_value=""), \
+                redirect_stdout(out):
+            mcp.env_report(args)
+        self.assertIn('"java_min": 25', out.getvalue())
 
 
 if __name__ == "__main__":

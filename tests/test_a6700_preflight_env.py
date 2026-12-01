@@ -1,4 +1,5 @@
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -149,6 +150,54 @@ class CheckJavaTests(unittest.TestCase):
         check = self.run_check(None, {})
         self.assertEqual(check.status, "WARN")
         self.assertIn("none found", check.detail)
+
+
+class GhidraDeclaredJavaMinimumTests(unittest.TestCase):
+    """application.java.min comes from the installed Ghidra, with 21 as the fallback."""
+
+    def setUp(self):
+        base = p.PROJECT_ROOT / "artifacts" / "tests" / "preflight-java-min"
+        base.mkdir(parents=True, exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=base)
+        self.addCleanup(self.temporary.cleanup)
+        self.home = Path(self.temporary.name) / "libexec"
+        (self.home / "Ghidra").mkdir(parents=True)
+
+    def write_properties(self, text):
+        (self.home / "Ghidra" / "application.properties").write_text(text, encoding="utf-8")
+
+    def test_status_respects_declared_minimum(self):
+        self.assertEqual(p.java_status(21, None, 25), "WARN")
+        self.assertEqual(p.java_status(25, None, 25), "PASS")
+        self.assertEqual(p.java_status(21, "/jdk27/bin/java", 25), "PASS")
+
+    def test_install_hint_names_the_declared_minimum(self):
+        self.assertEqual(p.jdk_install_hint("macos", 25), "brew install openjdk@25")
+        self.assertIn("openjdk-25-jdk", p.jdk_install_hint("linux", 25))
+
+    def test_check_java_warns_with_declared_minimum(self):
+        self.write_properties("application.version=12.2\napplication.java.min=25\n")
+        config = {"ghidra_home": str(self.home)}
+        with mock.patch.object(p, "host_config", return_value=config), \
+                mock.patch.object(p, "host_platform", return_value="macos"), \
+                mock.patch.object(p, "resolve_java", return_value="/jdk21/bin/java"), \
+                mock.patch.object(p.shutil, "which", return_value=None), \
+                mock.patch.object(p, "installed_jdks", return_value=[]), \
+                mock.patch.object(p, "java_major", return_value=21):
+            check = p.check_java()
+        self.assertEqual(check.status, "WARN")
+        self.assertIn("Ghidra needs JDK >= 25", check.detail)
+        self.assertIn("openjdk@25", check.detail)
+
+    def test_check_java_passes_on_declared_minimum(self):
+        self.write_properties("application.java.min=25\n")
+        config = {"ghidra_home": str(self.home)}
+        with mock.patch.object(p, "host_config", return_value=config), \
+                mock.patch.object(p, "resolve_java", return_value="/jdk25/bin/java"), \
+                mock.patch.object(p.shutil, "which", return_value=None), \
+                mock.patch.object(p, "java_major", return_value=25):
+            check = p.check_java()
+        self.assertEqual(check.status, "PASS")
 
 
 if __name__ == "__main__":

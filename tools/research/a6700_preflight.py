@@ -31,7 +31,7 @@ from typing import Callable, Iterable
 
 from project_paths import PROJECT_ROOT, host_config, host_platform
 from tools.research import a6700_run as run
-from tools.research.ghidra_mcp import installed_jdks, resolve_java
+from tools.research.ghidra_mcp import JAVA_FALLBACK_MIN, ghidra_java_min, installed_jdks, resolve_java
 from tools.research.host_check import BOOTSTRAP_HINT, process_listing
 
 GDB_PORTS = range(1234, 1241)
@@ -44,7 +44,7 @@ HANDOFF = (PROJECT_ROOT / "artifacts" / "a6700-boot" / "notes"
            / "a6700-live-partition-recapture-handoff.md")
 STATUS_ORDER = ("PASS", "WARN", "FAIL")
 ANALYSIS_MODULES = ("unicorn", "capstone", "elftools")
-JAVA_MIN = 21  # Ghidra 12 needs a JDK 21 or newer
+JAVA_MIN = JAVA_FALLBACK_MIN  # used only if the Ghidra install declares no application.java.min
 
 
 @dataclass
@@ -172,14 +172,14 @@ def analysis_python(exists: Callable[[Path], bool] | None = None) -> str:
     return ""
 
 
-def jdk_install_hint(platform: str = "") -> str:
-    """How to obtain a JDK 21+ on this host platform (Ghidra 12 needs one)."""
+def jdk_install_hint(platform: str = "", minimum: int = JAVA_MIN) -> str:
+    """How to obtain a JDK of at least ``minimum`` on this host platform."""
     platform = platform or host_platform()
     if platform == "macos":
-        return "brew install openjdk@21"
+        return f"brew install openjdk@{minimum}"
     if platform == "windows":
-        return "install a JDK 21+ (Eclipse Temurin or Microsoft OpenJDK) and set JAVA_HOME"
-    return "install a JDK 21+ (e.g. apt install openjdk-21-jdk) and set JAVA_HOME"
+        return f"install a JDK {minimum}+ (Eclipse Temurin or Microsoft OpenJDK) and set JAVA_HOME"
+    return f"install a JDK {minimum}+ (e.g. apt install openjdk-{minimum}-jdk) and set JAVA_HOME"
 
 
 def parse_win_free_kib(text: str) -> int | None:
@@ -198,12 +198,12 @@ def parse_java_major(text: str) -> int | None:
     return int(m.group(1))
 
 
-def java_status(ghidra_major: int | None, newer_jdk: str | None) -> str:
-    """WARN for an unknown or pre-21 Ghidra JDK unless a newer Homebrew JDK can be used."""
-    if ghidra_major is not None and ghidra_major >= JAVA_MIN:
+def java_status(ghidra_major: int | None, newer_jdk: str | None, minimum: int = JAVA_MIN) -> str:
+    """WARN for an unknown or too-old Ghidra JDK unless a newer JDK can be used."""
+    if ghidra_major is not None and ghidra_major >= minimum:
         return "PASS"
     if ghidra_major is not None and newer_jdk:
-        return "PASS"  # below 21 but a newer JDK exists; the detail names it
+        return "PASS"  # below the minimum but a newer JDK exists; the detail names it
     return "WARN"
 
 
@@ -357,18 +357,21 @@ def java_major(launcher: str) -> int | None:
 def check_java() -> Check:
     path_java = shutil.which("java")
     path_major = java_major(path_java) if path_java else None
-    launcher = resolve_java(host_config(PROJECT_ROOT))
+    config = host_config(PROJECT_ROOT)
+    minimum = ghidra_java_min(config.get("ghidra_home"))
+    launcher = resolve_java(config)
     ghidra_major = java_major(launcher) if launcher else None
     newer = None
-    if ghidra_major is None or ghidra_major < JAVA_MIN:
+    if ghidra_major is None or ghidra_major < minimum:
         newer = next((path for path in installed_jdks()
-                      if (java_major(path) or 0) >= JAVA_MIN), None)
+                      if (java_major(path) or 0) >= minimum), None)
     lines = [f"PATH java: {path_major or 'unknown'} ({path_java or 'not on PATH'})",
              f"Ghidra JDK: {launcher or 'none found'} (java {ghidra_major or 'unknown'})"]
-    status = java_status(ghidra_major, newer)
+    status = java_status(ghidra_major, newer, minimum)
     if status == "WARN":
-        lines.append(f"Ghidra needs JDK >= 21: {jdk_install_hint()}, or set A6400_GHIDRA_MCP_JAVA")
-    elif ghidra_major is not None and ghidra_major < JAVA_MIN:
+        lines.append(f"Ghidra needs JDK >= {minimum} (application.java.min): "
+                     f"{jdk_install_hint(minimum=minimum)}, or set A6400_GHIDRA_MCP_JAVA")
+    elif ghidra_major is not None and ghidra_major < minimum:
         lines.append(f"newer installed JDK available: {newer} (set A6400_GHIDRA_MCP_JAVA to use it)")
     return Check("java", status, "\n".join(lines))
 

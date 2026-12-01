@@ -34,6 +34,10 @@ DEFAULT_PORT = 8089
 DEFAULT_BIND = "127.0.0.1"
 DEFAULT_HEAP = "4g"
 DEFAULT_PROJECT = "a6700-headless.gpr"
+# Generic ARMv8.5-A LE (Ghidra AARCH64.ldefs, cspec AARCH64.cspec). Not AARCH64:LE:64:AppleSilicon,
+# which adds Apple AMX extensions and the Apple cspec (AppleSilicon.ldefs); the A6700 Linux
+# binaries are plain AArch64 ELF. The v8A import is verified (E9318); the choice over AppleSilicon
+# is inferred from the language definitions.
 DEFAULT_PROCESSOR = "AARCH64:LE:64:v8A"
 LARGE_PROGRAM_BYTES = 64 * 1024 * 1024
 JAR_RELATIVE = Path("artifacts") / "tools" / "ghidra-mcp" / "src" / "target" / "GhidraMCP-7.1.0.jar"
@@ -110,6 +114,27 @@ def resolve_java(config: dict, override: str = "") -> str | None:
         if candidate and (found := _executable(candidate)):
             return found
     return _executable("java")
+
+
+JAVA_FALLBACK_MIN = 21  # used only when the Ghidra install does not declare a minimum
+_JAVA_MIN_RE = re.compile(r"^application\.java\.min\s*=\s*(\d+)\s*$", re.MULTILINE)
+
+
+def ghidra_java_min(ghidra_home: str | Path | None) -> int:
+    """Minimum JDK feature release declared by ``<ghidra_home>/Ghidra/application.properties``.
+
+    Ghidra 12.2 declares ``application.java.min=25``; the fallback applies only when the
+    file is missing or unreadable, or does not declare the key.
+    """
+    if not ghidra_home:
+        return JAVA_FALLBACK_MIN
+    properties = Path(ghidra_home).expanduser() / "Ghidra" / "application.properties"
+    try:
+        text = properties.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return JAVA_FALLBACK_MIN
+    match = _JAVA_MIN_RE.search(text)
+    return int(match.group(1)) if match else JAVA_FALLBACK_MIN
 
 
 def resolve_jar(override: str = "") -> Path:
@@ -271,6 +296,7 @@ def env_report(args) -> int:
         "ghidra_home": config["ghidra_home"] or None,
         "ghidra_home_exists": bool(config["ghidra_home"]) and Path(config["ghidra_home"]).is_dir(),
         "java": java or None,
+        "java_min": ghidra_java_min(config["ghidra_home"]),
         "jar": str(jar),
         "jar_exists": jar.is_file(),
         "project": str(project),
@@ -428,7 +454,37 @@ def headless_import(args) -> int:
     if not args.run:
         print("dry-run: nothing executed; add --run to import")
         return 0
-    return subprocess.run(argv, env=env, check=False).returncode
+    # analyzeHeadless aborts ("Directory not found") unless the project directory exists.
+    Path(args.project_dir).expanduser().resolve().mkdir(parents=True, exist_ok=True)
+    return run_headless(argv, env)
+
+
+# analyzeHeadless exits 0 even when it refuses an import (for example a duplicate program
+# name without -overwrite), so the launcher also reads its log for these markers.
+HEADLESS_FAILURE_MARKERS = ("Import failed for file", "Analysis failed for file",
+                            "Abort due to error")
+
+
+def run_headless(argv: list[str], env: dict) -> int:
+    """Run analyzeHeadless, echoing its output live; nonzero on a failure marker or exit."""
+    process = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               text=True, encoding="utf-8", errors="replace")
+    failed = False
+    try:
+        for line in process.stdout or []:
+            sys.stdout.write(line)
+            failed = failed or any(marker in line for marker in HEADLESS_FAILURE_MARKERS)
+        code = process.wait()
+    except KeyboardInterrupt:
+        process.kill()
+        process.wait()
+        raise
+    if code:
+        return code
+    if failed:
+        print("error: analyzeHeadless logged a failure although it exited 0", file=sys.stderr)
+        return 1
+    return 0
 
 
 def main(argv=None) -> int:
