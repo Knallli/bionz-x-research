@@ -11,48 +11,78 @@ Every tool and its invocation: [A6700_TOOLS.md](A6700_TOOLS.md).
 1. Run the read-only preflight from the repository root:
 
    ```sh
-   python3 -m tools.research.a6700_preflight
+   venv/bin/python -m tools.research.a6700_preflight          # --json for a machine-readable copy
    ```
 
    It prints a PASS/WARN/FAIL table and exits 1 on any FAIL. It checks the QEMU binary
-   (`QBIN`), the eMMC base and `Backup.bin` selected by `A6700_EMMC` / `A6700_BACKUP`, the
-   other boot inputs, running `qemu-system-aarch64` processes (pid, elapsed time, run
-   directory, gdb port, HMP/serial sockets), gdb ports 1234-1240, the Ghidra MCP unix
-   socket(s) and TCP 8089, free disk and memory, the Python interpreter and modules, and
-   the newest analysis reports. It starts, stops and modifies nothing. Ports are tested
-   by a local bind, never a connect: opening a QEMU gdbstub connection pauses that guest.
+   (`QBIN`) and whether `sony-a6700*.c` changed after it was built, the eMMC base and
+   `Backup.bin` selected by `A6700_EMMC` / `A6700_BACKUP`, the other boot inputs, running
+   `qemu-system-aarch64` processes (pid, elapsed time, run directory, gdb port, HMP/serial
+   sockets), gdb ports 1234-1240, which project each Ghidra port 8089-8092 serves, free disk,
+   the Python interpreter and modules, Java, and the newest analysis reports. Host RAM is not
+   checked: it is never a reason to skip or limit a run. It starts, stops and modifies nothing.
+   Ports are tested by a local bind, never a connect: opening a QEMU gdbstub connection
+   pauses that guest.
 2. A running QEMU in the table belongs to someone until shown otherwise. Kill a QEMU only
    if your own session started it. If an orphan blocks you, report its pid and run
    directory to the session owner instead.
-3. Read the map first: `python3 -m tools.research.knowledge_map query <term>` and
+3. Read the map first: `venv/bin/python -m tools.research.knowledge_map query <term>` and
    [map/qemu-a6700.md](map/qemu-a6700.md), then the newest handoff and reports (section 4).
 4. Check the Ghidra MCP server state (section 2) before planning static work.
+5. Changing the machine? Build your own QEMU tree, never the shared one (two `ninja` runs in
+   one build directory corrupt it, and installing your sources overwrites another agent's):
+
+   ```sh
+   sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a6700-build/<id>
+   QBIN=~/qemu-a6700-build/<id>/qemu-10.0.0/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
+   ```
+
+   The first call clones the source tree (copy-on-write on APFS, no `build/`), installs the
+   repository's machine sources into the clone and builds it; later calls rebuild
+   incrementally. The script prints the `QBIN` to use.
 
 The repository `venv/` exists on the macOS checkout (Homebrew Python 3.15.2, unicorn 2.1.4,
 capstone 5.0.9, pyelftools); the preflight reports the interpreter it ran under. `capstone`
 is needed by several disassembly helpers; a WARN for it is expected in any interpreter that
 lacks it. Bare Homebrew `python3` (3.15.2) lacks `unicorn`, `capstone` and `pyelftools`, so
-test modules that import them fail under it. Run the suite with
-`./venv/bin/python -m unittest discover -s tests -q`. The newest full-suite receipt is
-`artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log` (`Ran 4537 tests`,
-`OK (skipped=500)`, 2026-11-30; its interpreter is not recorded). The earlier
-`3,030 tests` figure (QEMU build venv, 2026-11-29) is superseded.
+test modules that import them fail under it. Agents run focused modules only
+(`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`), never the full suite.
 
 ## 2. Ghidra MCP
 
-One shared headless GhidraMCP 7.1.0 server serves the project
-`~/ghidra-projects/a6700-headless.gpr`. Start it with
-`python -m tools.research.ghidra_mcp start --project ~/ghidra-projects/a6700-headless.gpr`
-(Homebrew Ghidra, `-Xmx4g`, TCP `127.0.0.1:8089`); its pid and log live in
-`artifacts/.host-state/<platform>/`, which is never synced, so a machine hand-off
-never carries a stale pid. It also listens on a unix socket
-`$TMPDIR/ghidra-mcp-$USER/ghidra-<pid>.sock`. Do not start a second server against the same
-project; it is locked by the running one.
+Three shared headless GhidraMCP 7.1.0 servers run, one project each; a fourth is started on
+demand. The table is `A6700_SERVERS` in `tools/research/ghidra_mcp.py`, the single source the
+preflight, `a6700_env`, the manifest, the strmap builder and the MCP client config read.
+
+| Port | Project (`~/ghidra-projects/`) | Programs | MCP server (Claude Code tool prefix) |
+| --- | --- | --- | --- |
+| 8089 | `a6700-headless.gpr` | 147: `/cp/cpapp-b.bin`, `im.elf`, kernel, 120 `.ko`, libraries | `ghidra` (`mcp__ghidra__*`) |
+| 8090 | `a6700-appfw-full.gpr` | `/appFw.so`, fully analysed | `ghidra-appfw` (`mcp__ghidra-appfw__*`) |
+| 8091 | `a6700-cp.gpr` | `/cpapp-b.bin` | `ghidra-cp` (`mcp__ghidra-cp__*`) |
+| 8092 | `a6700-cp-loader.gpr` | AArch64 loaders (section 2.7), on demand | none; use HTTP |
+
+```sh
+venv/bin/python -m tools.research.ghidra_mcp status --all     # which project each port serves
+venv/bin/python -m tools.research.ghidra_mcp start --all      # start the missing shared servers
+venv/bin/python -m tools.research.ghidra_mcp start --port 8092  # a registry port picks its project
+venv/bin/python -m tools.research.ghidra_mcp stop --port 8090   # only a server this host started
+```
+
+Pid and log files live in `artifacts/.host-state/<platform>/` (never synced). Each server also
+listens on a unix socket `$TMPDIR/ghidra-mcp-$USER/ghidra-<pid>.sock`. Do not start a second
+server against the same project; it is locked by the running one. Never stop a server other
+agents are using.
 
 ### 2.1 Calling it
 
-The `ghidra` tools are Code Mode tools: call them only inside `execute`, and discover them
-with `search`:
+`venv/bin/python -m tools.research.mcp_config write` generates `.mcp.json` (device-local) with
+one stdio bridge per shared port, each pinned by `GHIDRA_MCP_URL`, `GHIDRA_MCP_PIN_URL=1` and
+`GHIDRA_MCP_PROJECT`. A pinned bridge never follows socket discovery to another instance, so
+nobody needs `connect_instance`, which re-points every agent that shares the bridge; never call
+it. In Claude Code the tools are deferred: load them with ToolSearch (for example
+`select:mcp__ghidra-cp__list_open_programs` or the query `+ghidra-cp decompile`; tools of an
+unloaded group appear after `load_tool_group`, section 2.2). In a Code Mode
+harness (Codex) call them inside `execute` and discover them with `search`:
 
 ```js
 const r = await search({ query: "decompile function", namespace: "ghidra" });
@@ -136,7 +166,7 @@ Audited 2026-11-29 (GhidraMCP 7.1.0, Ghidra via Homebrew).
 
 | Item | State | Use |
 | --- | --- | --- |
-| Shared server | `run-headless.sh`, `-Xmx4g`, TCP 8089 + unix socket, project `a6700-headless` (135 programs at the 2026-11-29 audit; unreconciled with 144 in 2.4) | All agents; never restart it while others work |
+| Shared server | `ghidra_mcp`, `-Xmx4g`, TCP 8089 + unix socket, project `a6700-headless` (147 programs in the 2026-12-01 manifest, section 2.9) | All agents; never restart it while others work |
 | Tool groups | only `function`, `listing`, `program` load at server start | Load `xref`, `analysis`, `datatype`, `symbol`, `comment` first (section 2.2) |
 | `/appFw.so` (shared) | not analysed, ~1,948 functions | Bounded work only; never `reanalyze` here (~29 min in the shared heap) |
 | `~/ghidra-projects/a6700-appfw-full.gpr` | `/appFw.so` fully analysed: 93,477 functions, 469,560 symbols | Open it in a **second** server (below) for appFw xrefs/decompiles |
@@ -145,17 +175,11 @@ Audited 2026-11-29 (GhidraMCP 7.1.0, Ghidra via Homebrew).
 | Userland | `bootin.elf`, `sen.elf`, `ulogio.elf`, `AdjChkConfig.so` analysed; `libmpr.so` imported without analysis | Import other `/usr/lib` files on demand (section 2.5) |
 | `/im.elf` | imported from a `/private/tmp` copy | Hash-check it against `usr_full/bin/im.elf` before citing; re-import from `usr_full` if they differ |
 
-**Second server for the fully analysed appFw.** The bridge keeps one global connection,
-so `connect_instance` on the shared bridge switches **every** agent to the other instance:
-never call it there. Start a second headless server on its own port and query it over
-plain HTTP while QEMU is not running (the project database is ~885 MB, so a 5 GiB heap is
-enough; the machine has 16 GiB):
+**The fully analysed appFw (8090).** Use the `ghidra-appfw` MCP server or plain HTTP. If it
+is down, `ghidra_mcp start --port 8090` starts it with its registry project, program and 5 GiB
+heap (log/pid in `artifacts/.host-state/<platform>/ghidra-mcp-8090.{log,pid}`):
 
 ```sh
-cd artifacts/tools/ghidra-mcp
-python -m tools.research.ghidra_mcp start --port 8090 --heap 5g \
-  --project ~/ghidra-projects/a6700-appfw-full.gpr --program appFw.so
-# log/pid: artifacts/.host-state/<platform>/ghidra-mcp-8090.{log,pid}
 curl -s http://127.0.0.1:8090/get_metadata        # function_count 93,477
 curl -s 'http://127.0.0.1:8090/force_decompile?address=0x35c0a18'
 curl -s 'http://127.0.0.1:8090/get_xrefs_to?address=0x35c0b6c'
@@ -163,11 +187,9 @@ curl -s 'http://127.0.0.1:8090/get_functions?function=0x35c0b6c'
 ```
 
 Addresses in that server are appFw ELF VA + `0x100000` (for example the frame-loop setup
-`0x190c144` is `0x1a0c144`, and `0x35c0a18` is the sync helper `0x34c0a18`). The MCP
-`tools.ghidra.*` calls in this session still target the shared project; use `curl` for the
-fully analysed copy. Stop it with `pkill -f GhidraMCPHeadlessServer` only when no other
-agent is using the shared instance on 8089: the pattern also matches the shared server, so
-prefer the pid from `ghidra-appfw-full.log`.
+`0x190c144` is `0x1a0c144`, and `0x35c0a18` is the sync helper `0x34c0a18`). Never stop a
+server by pattern (`pkill -f GhidraMCPHeadlessServer` matches all of them); use
+`ghidra_mcp stop --port <port>`, and only for a server nobody else is using.
 
 **Other host tools.** Run `bash scripts/bootstrap.sh` (macOS/Linux) or
 `scripts/bootstrap.ps1` (Windows) once per device: it creates the repository `venv/`,
@@ -211,7 +233,7 @@ Rules for the shared CP program:
   `get_xrefs_to`/`get_xrefs_from`, or disassemble the bytes with `capstone` (the QEMU build
   venv has 5.0.7).
 - For byte-level strings, references and direct callers, use
-  `python3 -m tools.research.cp_image_index artifacts/a6700-boot/cp-fw/cpapp-b.bin
+  `venv/bin/python -m tools.research.cp_image_index artifacts/a6700-boot/cp-fw/cpapp-b.bin
   --base 0x108000 query ...` (strings/xref/callers/mmio). It is a raw pattern scan and
   labels every function as heuristic.
 - The E9217 entry points are listed below; add a row only with a new evidence receipt.
@@ -229,7 +251,7 @@ Rules for the shared CP program:
 
 `DmmCfg.bin` in the same directory is the matching stream, not just a look-alike: it has a
 `0x50` block, eleven `0x14` records, a `-1` terminator at file `0x12C`, a sentinel `0x50`
-block at `0x140`, then the second table. `python3 -m tools.research.cp_unit_config check
+block at `0x140`, then the second table. `venv/bin/python -m tools.research.cp_unit_config check
 artifacts/a6700-boot/cp-fw/DmmCfg.bin` validates the whole stream (E9218). The stock loader's
 placement at `0x09A08E00` and its choice of the map-B record are still open (F14).
 
@@ -275,11 +297,9 @@ use `-processor AARCH64:LE:64:v8A -loader BinaryLoader`; never import these file
 - **LLVM:** `llvm-objdump`, `llvm-nm` and `llvm-readelf` are in `/opt/homebrew/opt/llvm/bin`
   (not on `PATH`).
 - **gdb:** not installed. Use `tools/research/gdb_rsp.py` for the QEMU gdbstub.
-- **WSL-oriented tools:** `tools.research.rea_wsl_batch` and the `symbol_index` Tier-2 daemon
-  default to Linux/WSL paths (`symbol_index` index dir `/home/administrator/a6400-ghidra-index`;
-  REA profile from `tools/toolchain.json`). On POSIX they run without `wsl.exe`, but no macOS
-  run of either is recorded. Set `A6400_REA_TOOLS_ROOT` (or `A6400_REA_LAUNCHER`) and
-  `A6400_SYMBOL_INDEX_DIR` before use; otherwise treat them as unconfigured on this host.
+- **Not used for A6700:** REA and `tools.research.rea_wsl_batch` (dropped), and the
+  `symbol_index` Tier-2 daemon (Linux/WSL paths, a6400 bodies). Use the Ghidra servers, the
+  strmaps and `a6700_disasm` (section 2.10) instead.
 - **Ghidra jar output:** no `buildGhidraJar` target exists in the working tree (searched
   2026-12-01). An uncommitted `.gitignore` entry describes `/ghidra.jar` as build output copied
   to the repository root; no tool in the tree writes it. The MCP jar builds to
@@ -299,8 +319,7 @@ processes with `ps` (install procps if it is missing). `analyzeHeadless` is
 (the launcher calls `support\analyzeHeadless.bat`). Java comes from `JAVA_HOME`, or from a JDK
 under `%ProgramFiles%\Java`, `Eclipse Adoptium` or `Microsoft` as a fallback. `ghidra_mcp stop`
 terminates the process without a graceful shutdown; liveness uses `tasklist` and process
-listing uses PowerShell CIM. The REA/Ghidra ARM ELF route still runs through WSL (see
-[REA_WORKFLOW.md](REA_WORKFLOW.md)).
+listing uses PowerShell CIM.
 
 ### 2.9 Ghidra program manifest
 
@@ -477,7 +496,7 @@ coordinating with other agents (section 5). The Ghidra builder never overwrites 
 The legacy builder replaces its own outputs.
 
 ```sh
-venv/bin/python -m tools.research.ghidra_mcp start                          # shared servers 8089/8090/8091
+venv/bin/python -m tools.research.ghidra_mcp start --all                    # shared servers 8089/8090/8091
 venv/bin/python -m tools.research.a6700_ghidra_manifest --stdout             # list the programs (writes nothing)
 # one build per program, read-only GETs; --open only for a closed program (analysis off):
 venv/bin/python -m tools.research.a6700_string_index build --port 8089 --program /cp/cpapp-b.bin
@@ -528,7 +547,7 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 
 - **Observer-free first (E9211).** A claim that execution stops or blocks at a point
   needs one run without gdbstub or single-stepping, made with
-  `python3 -m tools.research.a6700_run <new-rundir> --machine-opts ...`, before it is
+  `venv/bin/python -m tools.research.a6700_run <new-rundir> --machine-opts ...`, before it is
   recorded. gdb probes perturb the guest. `artifacts/a6700-boot/analysis/hwtimer_probe.py`
   is untrusted for stop claims; use `tools/research/gdb_rsp.py`.
 - **gdb only on a free port.** Do not hardcode `-s` or port 1234; an orphaned QEMU keeps the
@@ -547,9 +566,10 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 - **New run directory per probe**, with a fresh qcow2 overlay on the raw eMMC base. Never
   boot the base image or reuse an overlay. `a6700_run` enforces both; ad-hoc scripts must
   do the same (`a6700_run.make_overlay_cmd`, `a6700_run.build_qemu_cmd`).
-- **Always kill your own QEMU in `finally`.** Start it with `start_new_session=True` and
-  end it with `os.killpg(proc.pid, signal.SIGKILL)` followed by `proc.wait()`; never kill by
-  name or by pattern.
+- **Always kill your own QEMU in `finally`.** Start it with `a6700_run._detach_kwargs()` and
+  end it with `a6700_run.terminate_tree(proc)` (TERM, then KILL; `taskkill /T` on Windows);
+  never kill by name or by pattern. Stop a runner (`a6700_run`, `a6700_cp_run`) with SIGTERM,
+  not SIGKILL: QEMU sits in its own process group, and only a TERMed runner stops it.
 - Keep a hard wall timeout, record the exact command, QEMU SHA-256 and machine options
   (`a6700_run` writes `summary.json`), and preserve failed runs.
 - Delete logs above 50 MB unless needed (`a6700_run` does this unless `--keep-big-logs`).
@@ -598,7 +618,7 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 
 Tracked:
 
-- Evidence records `E9200`-`E9244` in [evidence/](evidence/) and the
+- Evidence records from `E9200` on in [evidence/](evidence/) and the
   [qemu-a6700 map page](map/qemu-a6700.md).
 - The CP contracts and handoff live in [a6700-cp/README.md](a6700-cp/README.md) and
   [a6700-cp/NEXT_SESSION.md](a6700-cp/NEXT_SESSION.md).
@@ -636,7 +656,8 @@ that exists only in a git-ignored file does not survive a fresh checkout.
 ## 5. Parallel agents
 
 - **One QEMU-owning agent per gdb port**, and one per run directory. Agents that only
-  read logs or run Ghidra do not start QEMU.
+  read logs or run Ghidra do not start QEMU. Each agent that changes the machine builds in
+  its own tree (checklist step 5).
 - **File ownership per agent.** The session owner assigns files; an agent edits only
   its own. Shared runners (`tools/research/a6700_run.py`, `tools/research/gdb_rsp.py`),
   `emulators/` and the a6700 model sources change only through their owner; other

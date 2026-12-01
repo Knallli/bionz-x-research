@@ -20,11 +20,12 @@ Conventions:
 
 | Tool | Invocation | Purpose |
 | --- | --- | --- |
-| a6700_preflight | `venv/bin/python -m tools.research.a6700_preflight` | Read-only start-of-session checks: QEMU binary, boot inputs, running QEMU processes, ports, Ghidra socket, disk. Starts and changes nothing. |
+| a6700_preflight | `venv/bin/python -m tools.research.a6700_preflight [--json]` | CLI. Read-only start-of-session checks: QEMU binary and whether the machine sources are newer, boot inputs, running QEMU processes, gdb ports, the project each Ghidra port serves, disk, Python, Java. Starts and changes nothing. |
+| build_qemu.sh | `sh emulators/qemu-a6700/build_qemu.sh <qemu-10.0.0 tree> [<private dir>]` | Script. Installs the machine into a QEMU 10.0.0 tree and builds `qemu-system-aarch64`. With a private dir (one per agent) it clones the tree there and builds the clone; run the result with `QBIN=`. |
 | a6700_env | `venv/bin/python -m tools.research.a6700_env [--json] [--write-config]` | CLI. ILCE-6700 environment readiness and pinning for the whole toolchain. `--write-config` writes configuration; read `--help` first. |
-| a6700_run | `venv/bin/python -m tools.research.a6700_run [--stop-on-uart REGEX] [--fail-on-uart REGEX] [--stall-after S] [--max-wall S]` | CLI. Single runner for the `sony-a6700` QEMU machine. Use it for the observer-free run that any stop claim requires. |
+| a6700_run | `venv/bin/python -m tools.research.a6700_run [--stop-on-uart REGEX] [--fail-on-uart REGEX] [--stall-after S] [--max-wall S]` | CLI. Single runner for the `sony-a6700` QEMU machine. Use it for the observer-free run that any stop claim requires. The verdict is `verdict` in `summary.json`; SIGTERM stops its QEMU too (SIGKILL would orphan it). |
 | a6700_cp_run | `venv/bin/python -m tools.research.a6700_cp_run <rundir> [--max-wall S] [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after S] [--no-hmp-sample] ...` | CLI. Runner for the ILCE-6700 co-processor machine (`sony-a6700-cp`). The gates are the `a6700_run` ones (`StopRules`, reading `cp-uart.log`); `--timeout` is the old name of `--max-wall`. `cp-uart.log` has been empty in every receipt, so UART gates do not fire yet. |
-| a6700_gates | `venv/bin/python -m tools.research.a6700_gates` | Library. Gate-progress watchdog for the boot chain; it has no argparse `--help`. Read the module docstring. |
+| a6700_gates | `tools.research.a6700_gates` (import) | Library. Gate-progress watchdog for the boot chain; it has no argparse `--help`. Read the module docstring. |
 
 ## Static reverse engineering
 
@@ -37,7 +38,11 @@ Conventions:
 | a6700_string_index | `venv/bin/python -m tools.research.a6700_string_index {build,summary} ...` | CLI. Builds the Ghidra-sourced string-to-function strmap for the shared A6700 Ghidra projects. |
 | a6700_dump_index | `venv/bin/python -m tools.research.a6700_dump_index {build,lookup} ...` | CLI. Address-to-decompile-dump index for the A6700 `.c` dumps. |
 | a6700_ghidra_manifest | `venv/bin/python -m tools.research.a6700_ghidra_manifest [--port P] [--offline MANIFEST] [--stdout]` | CLI. Read-only manifest of the programs in the shared Ghidra MCP projects. |
-| ghidra_mcp | `venv/bin/python -m tools.research.ghidra_mcp {env,command,start,stop,status,headless-import} ...` | CLI. Cross-platform launcher for the shared headless GhidraMCP server. |
+| ghidra_mcp | `venv/bin/python -m tools.research.ghidra_mcp {env,command,start,stop,status,headless-import} ...` | CLI. Cross-platform launcher for the headless GhidraMCP servers. `status --all` shows which project each port 8089-8092 serves; `start --all` starts the missing shared ones; `--port` alone picks the registry project. |
+| mcp_config | `venv/bin/python -m tools.research.mcp_config {show,write}` | CLI. Generates the device-local `.mcp.json` (one pinned Ghidra bridge per shared port on macOS). |
+| cp_image_index | `venv/bin/python -m tools.research.cp_image_index <image> --base 0x108000 query ...` | CLI. Raw byte-pattern scan of the flat CP image: strings, xrefs, callers, MMIO (heuristic). |
+| cp_unit_config | `venv/bin/python -m tools.research.cp_unit_config {build,dump,check} ...` | CLI. CP unit-config record contract (`DmmCfg.bin`): builder, parser model and validator. |
+| string_xref_index | `venv/bin/python -m tools.research.string_xref_index {build,query,summary} ...` | CLI. Legacy per-module string-to-function index for the AArch64 `usr_full` modules (ELF VA). |
 | symbol_index | `venv/bin/python -m tools.research.symbol_index {build,lookup,callers,callees,symbolize,daemon,decompile} ...` | CLI. Tier-1 SQLite symbol index with a Tier-2 persistent headless Ghidra daemon. Shared with the other camera workstreams. |
 
 ## Runtime and QEMU
@@ -57,7 +62,7 @@ Conventions:
 | Tool | Invocation | Purpose |
 | --- | --- | --- |
 | a6700_link | `venv/bin/python -m tools.research.a6700_link` | Library. Transport-agnostic AP to CP link protocol for the simulator. |
-| a6700_link_harness | `venv/bin/python -m tools.research.a6700_link_harness [--side {ap,cp,both}] [--peer {fake,protocol}] ...` | CLI. Repeatable host harness for the typed AP to CP socket link. |
+| a6700_link_harness | `venv/bin/python -m tools.research.a6700_link_harness <dir> [--side {ap,cp,both}] [--peer {fake,protocol}] [--ap-extra ARGS] [--cp-extra ARGS] [--dry-run] ...` | CLI. Repeatable host harness for the typed AP to CP socket link. `--ap-extra`/`--cp-extra` pass runner gates (`--stall-after`, `--stop-on-uart`, ...). |
 | a6700_cp_dmac | `venv/bin/python -m tools.research.a6700_cp_dmac` | Library. Fail-closed reference model of the CP-side PCIe DMAC (`0xF6780000`). |
 | a6700_cp_backup_overlay | `venv/bin/python -m tools.research.a6700_cp_backup_overlay {make,check} ...` | CLI. Derived CP config-blob inputs for the CAM_INIT Backup overlay. |
 | a6700_nor_image | `venv/bin/python -m tools.research.a6700_nor_image {build,check} ...` | CLI. Constructed NOR flash image for the CP OctalSPI model: lays the update package's NOR loader pformat members at their sector offsets over 0xFF fill, hash-checked, with a manifest (E9357). Input for `a6700_cp_run --cp-ospi-flash`. |

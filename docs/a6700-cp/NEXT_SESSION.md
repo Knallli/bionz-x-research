@@ -197,8 +197,9 @@ static check). The expected fail-closed stop with the E9281 flag set and no
 - One QEMU-owning agent per gdb port; the CP runner uses no gdbstub.
 - Read `docs/A6700_SESSION_SETUP.md` §2.7/§3 before Ghidra or QEMU work, and
   `docs/A6700_ADDRESS_MAP.md` for address conversions.
-- Ghidra: shared `/cp/cpapp-b.bin` on 8089 (`ARM:LE:32:v7`, base `0x108000`);
-  AArch64 loaders on 8092; the appFw bridge on 8090; the av-cam v2 program has its own
-  read-only bridge.
+- Ghidra (`ghidra_mcp status --all`): 8089 `a6700-headless` (incl. `/cp/cpapp-b.bin`,
+  `ARM:LE:32:v7`, base `0x108000`), 8090 `a6700-appfw-full`, 8091 `a6700-cp`
+  (`/cpapp-b.bin`), 8092 AArch64 loaders on demand; MCP servers `ghidra`, `ghidra-appfw`,
+  `ghidra-cp`.
 - Preserve failed receipts. No camera, USB, SD or host `/dev/mem` access in ordinary
   simulator work.

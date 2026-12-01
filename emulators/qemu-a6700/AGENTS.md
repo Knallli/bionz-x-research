@@ -8,7 +8,7 @@ wins and this file needs fixing.
 Start with [docs/A6700_SESSION_SETUP.md](../../docs/A6700_SESSION_SETUP.md) (checklist,
 Ghidra ports, strmap, probe conventions, parallel agents) and
 [docs/a6700-cp/NEXT_SESSION.md](../../docs/a6700-cp/NEXT_SESSION.md) (current frontier). Run
-`python -m tools.research.a6700_preflight` first.
+`python -m tools.research.a6700_preflight` first (QEMU binary age, running QEMU, Ghidra ports).
 
 Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, **[U]** unknown,
 **[O-neg]** negative observation. Keep them apart in records.
@@ -18,7 +18,6 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - Full tool index with every invocation: [docs/A6700_TOOLS.md](../../docs/A6700_TOOLS.md).
   Core tools (`venv/bin/python -m tools.research.<name>`):
   - `a6700_run`: QEMU runner; the observer-free run for stop claims.
-  - `a6700_gates`: gate-progress watchdog for the boot chain.
   - `a6700_cp_run`: co-processor runner (same early-exit gates as `a6700_run`, on `cp-uart.log`).
   - `a6700_preflight`: read-only start-of-session checks.
   - `a6700_strmap`: string maps (callers, vtables).
@@ -43,18 +42,16 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 
 ## 2. Run discipline
 
-- End runs at gates, not long timeouts. `tools/research/a6700_run.py` has `--stop-on-uart REGEX`,
-  `--fail-on-uart REGEX` (repeatable), `--stall-after S`, and `--max-wall S` as backstop. Confirm
-  the flags exist before relying on them (`rg -n 'stop-on-uart|stall-after' tools/research/a6700_run.py`).
-  `a6700_cp_run.py` takes the same gates (E9353), but the CP prints nothing on `cp-uart.log` yet,
-  so `--stall-after` is a wall gate.
+- End runs at gates, not long timeouts: `a6700_run` and `a6700_cp_run` take `--stop-on-uart`,
+  `--fail-on-uart` (repeatable), `--stall-after S` and `--max-wall S` (backstop); the link harness
+  passes them with `--ap-extra`/`--cp-extra`. The CP prints nothing on `cp-uart.log` yet, so its
+  `--stall-after` is a wall gate.
 - Use event-driven stops (UART marker, breakpoint hit, quiescence), never a guessed sleep.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from
   `free_gdb_port()`, never a hardcoded `-s` or 1234.
-- Kill only your own QEMU: `start_new_session=True`, then `os.killpg(...SIGKILL)` and
-  `proc.wait()` in `finally`. Never kill by name or pattern, never another agent's run.
-- Clean up: after each run and at the end, kill the process trees you started (AP/CP QEMU,
-  harness helpers, sockets/pidfiles) and verify with `ps`.
+- Kill only your own QEMU, never by name or pattern. Ad-hoc scripts: `a6700_run._detach_kwargs()`
+  and `a6700_run.terminate_tree(proc)` in `finally`. Stop a runner with SIGTERM (it then stops its
+  QEMU); SIGKILL on a runner orphans QEMU. After each run, verify with `ps`.
 - Host RAM is not a blocker: full guest RAM, parallel QEMU is fine. Never skip, shorten or
   memory-limit a run, and do not check host RAM.
 - macOS limits AF_UNIX paths to about 104 bytes. Use short run-directory names (for example
@@ -64,9 +61,10 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - Logs stay bounded: `a6700_run` deletes logs above 50 MB unless `--keep-big-logs`. Check
   `df -h` before a long run; keep about 6 GiB free.
 - Gdb single-stepping over hot breakpoints starves eMMC interrupts; prefer one stop plus reads.
-- After a source edit, before every run: confirm the option or property string in the built
-  binary (`strings <qemu-binary> | rg '<name>'`), run `git diff --stat`, grep for the new flag.
-  A run against an old binary is not a receipt for the new code.
+- Build in your own tree, never the shared one (parallel ninja runs corrupt it):
+  `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a6700-build/<id>`,
+  then run with `QBIN=<printed path>`. Confirm a new property in the binary
+  (`strings $QBIN | rg '<name>'`); a run against an old binary is no receipt for new code.
 - Record the exact command, QEMU SHA-256, machine options and `summary.json` per run. Preserve
   failed runs; never overwrite a run directory.
 
@@ -96,12 +94,13 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   for bytes.
 - Coverage gaps exist (the strmap missed the `[ADF]` log strings of E9341). When a string search
   comes back empty, grep the raw binary too.
-- Ghidra MCP is available (headless: `a6700-cp`, `a6700-headless`, `a6700-appfw-full`) and
-  shared. Use read-only queries. Never `close_program` with `save:false` or `save_all_programs`
+- Ghidra MCP is shared; use read-only queries. Never `close_program` with `save:false` or `save_all_programs`
   on a shared program (H22: E9301 lost unsaved analysis). No project-wide re-analysis, and no
   renames or retypes without owner agreement.
-- Ports: 8089 `cpapp-b.bin` (`ARM:LE:32:v7`, base `0x108000`), 8090 appFw bridge, 8091 `a6700-cp`,
-  8092 AArch64 loaders. Setup section 2 is authoritative.
+- Ports: 8089 `a6700-headless` (147 programs incl. `/cp/cpapp-b.bin`, base `0x108000`), 8090
+  `a6700-appfw-full` (`/appFw.so`), 8091 `a6700-cp` (`/cpapp-b.bin`), 8092 loaders (on demand).
+  MCP servers `ghidra`, `ghidra-appfw`, `ghidra-cp` (pinned one per port; load via ToolSearch
+  `+ghidra`); never `connect_instance`. `ghidra_mcp status --all` shows what serves where.
 - Addresses: appFw ELF VA + `0x100000` for `.so`/`.ko` programs. Convert with
   [docs/A6700_ADDRESS_MAP.md](../../docs/A6700_ADDRESS_MAP.md), not by hand.
 - Zero xrefs, callers or strmap references is not absence (H24): register-indirect stores and
@@ -133,7 +132,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - No Python twins of C logic, no pins of constants or description strings (729bccbd removed
   those for the cp-adf rows).
 - Focused run: `venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`. One module:
-  `venv/bin/python -m unittest tests.test_a6700_<name> -q`.
+  `venv/bin/python -m unittest tests.test_a6700_<name> -q`. Real-QEMU receipt tests run only with
+  `A6700_QEMU_TESTS=1`.
 - Never run the full suite; run only the focused modules for the change (`unittest discover`
   only with a narrow `-p`).
 - Generated fixtures go under `artifacts/tests/`.
@@ -145,8 +145,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - No `sed -i` in Bash edits (BSD sed on macOS). Use the Edit tool, or Write for whole files.
 - POSIX-only calls (`killpg`, `start_new_session`, AF_UNIX) need a Windows fallback or an explicit
   skip reason; check touched code before committing.
-- Case: the root file is `AGENTS.MD`; a case-sensitive checkout (Linux) looking for `AGENTS.md`
-  misses it. `tests/test_agents_md_archive_integrity.py` accepts both. Add no second root file.
+- The root file is `AGENTS.MD` (case matters on Linux); add no second root file.
 
 ## 8. Work division and commits
 
@@ -157,8 +156,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   pids it started and stopped, and the reports it wrote.
 - Do not stop as "unresolved": switch approach. Stop only after 3+ concretely different
   approaches with results, then name the single missing fact and the cheapest way to get it.
-- Keep worker output bounded: `rg` with `| head`, `tail`, `cut -c1-240`, offset/limit reads.
-  Do not `cat` a whole evidence record.
+- Keep output bounded (`| head`, `cut -c1-240`, offset/limit reads); never `cat` a whole record.
 - Commit with explicit paths only: `git commit -m "..." -- <paths>`. Never stage another agent's
   files, artifacts, or `docs/map/index.json` unless you regenerated it. Check `git diff --stat`.
 - Size cap: keep this file under 12,288 bytes (`wc -c`). Move history to `docs/archives/`.

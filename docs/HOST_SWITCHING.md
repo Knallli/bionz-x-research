@@ -35,7 +35,7 @@ Then verify the whole a6700 toolchain and start the static work:
 ```bash
 python -m tools.research.a6700_env          # readiness table (PASS/WARN/FAIL)
 python -m tools.research.a6700_preflight    # live host/QEMU/Ghidra state
-python -m tools.research.ghidra_mcp start --project ~/ghidra-projects/a6700-headless.gpr
+python -m tools.research.ghidra_mcp start --all      # shared servers 8089/8090/8091
 ```
 
 `python -m tools.research.host_check` reports the resolved host environment and
@@ -118,8 +118,9 @@ paths. Use the cross-platform launcher instead:
 
 ```bash
 python -m tools.research.ghidra_mcp env                 # resolve Ghidra/Java/jar/project
-python -m tools.research.ghidra_mcp start --port 8089 --project ~/ghidra-projects/a6700-headless.gpr
-python -m tools.research.ghidra_mcp status --port 8089
+python -m tools.research.ghidra_mcp start --all       # 8089 headless, 8090 appFw, 8091 CP
+python -m tools.research.ghidra_mcp start --port 8092  # a registry port picks its project
+python -m tools.research.ghidra_mcp status --all
 python -m tools.research.ghidra_mcp stop   --port 8089
 ```
 
@@ -150,7 +151,8 @@ harness files:
 
 Codex (`~/.codex/config.toml`) and other harnesses read the same server table:
 `python -m tools.research.mcp_config show --format codex` prints a ready-to-paste TOML
-snippet. macOS serves `ghidra` through the local HTTP bridge; Windows/WSL expose the
+snippet. macOS serves `ghidra` (8089), `ghidra-appfw` (8090) and `ghidra-cp` (8091) through
+the local HTTP bridge, each pinned to its port and project; Windows/WSL expose the
 pinned `pyghidra`/`ghidra`/`reverify` workspace servers. The generated files are ignored
 by Git and Syncthing — regenerate them per device with `scripts/bootstrap`, do not copy
 the absolute Mac/Windows paths across.
@@ -190,7 +192,7 @@ On the other machine, wait for **Up to Date**, then read the current state in
   Git. Transfer it through the Syncthing folder or recapture it; the check never
   fabricates one.
 - **`ghidra_mcp env` cannot find Java** — set `JAVA_HOME` or `A6400_GHIDRA_MCP_JAVA`
-  to a JDK 21+ launcher, then re-run `scripts/bootstrap`.
+  to a JDK at least as new as the Ghidra install's `application.java.min` (25 for 12.2), then re-run `scripts/bootstrap`.
 - **Windows drives the WSL toolchain** — run `scripts/bootstrap.ps1` inside Windows and
   the repository commands through WSL where the Linux tool roots live; `project_paths`
   detects `WSL_DISTRO_NAME`.
