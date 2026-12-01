@@ -3768,7 +3768,8 @@
         "C119",
         "C121",
         "C987",
-        "C989"
+        "C989",
+        "C991"
       ],
       "inactive_claims": [
         "C49",
@@ -31444,6 +31445,13 @@
         "id": "C989",
         "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C991",
+        "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
+        "status": "open"
       }
     ],
     "E9354": [
@@ -31469,6 +31477,13 @@
         "id": "C989",
         "file": "9355-a6700-cp-stig-status-data-source-boundary.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C991",
+        "file": "9355-a6700-cp-stig-status-data-source-boundary.md",
+        "status": "open"
       }
     ],
     "E9356": [
@@ -31477,6 +31492,15 @@
         "kind": "claim",
         "id": "C990",
         "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      }
+    ],
+    "E9357": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C991",
+        "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
         "status": "open"
       }
     ],
@@ -37713,6 +37737,9 @@
       "qemu-a6700"
     ],
     "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md": [
+      "qemu-a6700"
+    ],
+    "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

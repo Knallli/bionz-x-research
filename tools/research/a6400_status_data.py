@@ -219,21 +219,21 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-01",
+    as_of="2026-12-02",
     latest=EvidenceRef(
-        evidence_id="E9356",
-        path="docs/evidence/9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
-        date="2026-12-01",
-        title="ILCE-6700 F12: the head-28 row 0x033f is the system-sound address query; its CP reply is a runtime resource lookup, so no opt-in (static)",
+        evidence_id="E9357",
+        path="docs/evidence/9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        date="2026-12-02",
+        title="ILCE-6700 CP: an opt-in OSPI flash model on a constructed NOR image answers the init's RDSR, RDID and PHY-ready polls; the boot stops in a store loop outside OSPI",
         demonstrated=(
-            "Offline decode names the head-28 cmd 0x033f as MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS (CP name-table index 329, "
-            "wire = index + 502) and decodes its CP handler reply: a status word and 8 bytes read through a runtime lookup. "
-            "The E9354 adf_get_func guess is superseded (E9356)."
+            "The NOR image is built from the update's declared pformat layout with hash checks. The STIG engine answers RDSR and the "
+            "256-step RDID capture-delay sweep (driver ID check), and PHY ready follows the PHY enable; the CSPI_SetConfig path passes. "
+            "The loader_spi preload reaches the OctalSPI driver; the loader_nor preload makes no device access (E9357)."
         ),
         boundary=(
-            "Offline static decode, not firmware compatibility. No emulator change, no build and no run in E9356: the head stays "
-            "at 28. The reply value is written at runtime, so no exact constant is claimed, and the AP sender is not named. "
-            "No UART milestone, no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract with an opt-in device model, not firmware compatibility. The flash identity and status are [A] "
+            "device state, not measured; the NOR image is loaded but no run reads it; the boot reaches an unmapped store loop whose "
+            "executing code is not established. No UART milestone, no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

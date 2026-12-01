@@ -13,6 +13,13 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 - **Blocked.** No declared input is the OSPI flash image or a flash ID/status source, so the +0x90 status and the +0xBC PHY-ready bit have no producer (AGENTS section 9: no canned status). No model.
 - **Next (static).** Decode the caller graph of 0x161C8C and 0x161EC0 to list the flash opcodes. The data source needs a user-supplied flash dump with a hash before any model.
 
+## HANDOFF (E9357): F25 OSPI flash model on a constructed NOR image; the boot stops in a store loop outside OSPI
+
+- **Done.** `tools/research/a6700_nor_image.py` builds the NOR image from the update pformat (hash-checked, 5 members at sector offsets, LdrBkup unsourced). Opt-in `cp-ospi-flash` (default off; `a6700_cp_run --cp-ospi-flash IMAGE`) answers the controller init's RDSR (0x05) and RDID (0x9F; the driver's ID check constant `C2 80 3A`, [A]), and the RDID is a 256-step capture-delay sweep. PHY ready (+0xBC) follows the +0xB4 enable [A]. Record: [E9357](evidence/9357-a6700-cp-ospi-flash-stig-rdid-sweep.md), claim C991.
+- **Loader.** `loader_spi.bin` reaches the OctalSPI driver. `loader_nor.bin` (pformat `enc = 1`) makes no device access with either flag; its stop cause is not established.
+- **Blocked.** After the controller init the flag-on boot enters a store loop at PCs 0x612980..0x6129C4 (outside OSPI). The file bytes there are A32 branches, not stores, so the executing code is not established. No run reads the NOR image, so the indirect read (0x162404) and the NB archive are not reached.
+- **Next.** One observer-free run that logs the RAM word at the trace PC for the catch-all accesses (logging only) to settle the loop's code. Then the opcode 0x65 read at address 0x200 (0x160D26) and the indirect read path.
+
 ## HANDOFF (E9356): F12 head 28 row 0x033f is SYS_GET_SYSTEM_SOUND_ADDRESS (static); no opt-in
 
 - **Done.** Static decode: wire 0x033f = `MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS` (CP name index 329, wire = index + 502). CP handler `0x66a68a` replies u32 status (0 / 0xefff) and 8 bytes at CP RAM `0x01A1463F`. Record: [E9356](../evidence/9356-a6700-f12-head28-0x033f-system-sound-address-identity.md), claim C990. The E9354 `adf_get_func` guess is superseded.

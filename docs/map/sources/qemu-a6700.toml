@@ -125,6 +125,8 @@ records = [
   "E9355",
   # E9356 identifies the head-28 row 0x033f as SYS_GET_SYSTEM_SOUND_ADDRESS (static, CP index 329, wire = index + 502) and decodes its CP reply as a runtime resource lookup: no opt-in, no run; supersedes the E9354 adf_get_func guess (claim C990).
   "E9356",
+  # E9357 builds the constructed NOR image (declared pformat layout, hash-checked members), decodes the STIG RDSR/RDID commands and the RDID capture-delay sweep, adds opt-in cp-ospi-flash (default off) that answers them with [A] device state, and finds a store loop outside OSPI whose file bytes are not stores (claim C991).
+  "E9357",
 ]
 
 [[entity]]
@@ -1833,3 +1835,10 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9356 (static, no model, no run): the head-28 row 0x92840747 len 8 cmd 0x033f is MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS (CP name-table index 329; wire = index + 502, cross-checked on 0x032f/0x0330 and the 9.1 peers 0x033e/0x0346). The CP handler (0x66a68a, class AdfSystemSoundGetSystemSoundAddress) replies a u32 status (0 or 0xefff) and 8 bytes read from CP RAM 0x01A1463F (static lookup: key 0x00FA01A0 -> index 0x12 -> 0x01A1462D + index); the 8 bytes are outside the image and their writer is undecoded, so no constant opt-in. The sender is not named (no static xref; send-time dumps are DMA-async). The E9354 adf_get_func hypothesis is superseded."
 evidence = ["E9356", "E9354", "E9352"]
+
+[[claim]]
+id = "C991"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9357 (opt-in cp-ospi-flash, default off; needs cp-ospi-model=on and cp-ospi-flash-image; observer-free runs, flag-off control reproduces E9355 at 8957 CONFIG reads): the NOR image is constructed from the update pformat by tools/research/a6700_nor_image.py (five members at 512-byte sector offsets, LdrBkup unsourced, 32 MiB size assumed [A]); it is loaded and not read. The STIG engine at +0x90 answers the controller init's RDSR (0x05; status 0x00 [A]) and RDID (0x9F; C2 80 3A [A], the value the 0x15FE12 identity check accepts; the part's ID is in no input). RDID is a 256-step capture-delay sweep (0x15FD7A..0x15FE38) that answers the same ID at every delay [A]; PHY ready (+0xBC bit 15) follows the +0xB4 bit 30 enable [A]. The boot then passes CSPI_SetConfig and enters a store loop at PCs 0x612980..0x6129C4 outside OSPI whose file bytes are A32 branches, not stores; the executing code there is not established [U]. loader_spi.bin reaches the OSPI driver; loader_nor.bin (pformat enc=1) makes no device access with either flag. No run reads the NOR image: the indirect read path (0x162404) and the NB archive /log/adam_na.bin are not reached."
+evidence = ["E9357", "E9355", "E9353"]

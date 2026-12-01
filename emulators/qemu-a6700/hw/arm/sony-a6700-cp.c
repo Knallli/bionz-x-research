@@ -602,6 +602,8 @@ typedef struct SonyA6700CpState {
     bool mmio_stop;
     bool mmio_trace;
     bool ospi_model;
+    bool ospi_flash;
+    char *ospi_flash_image;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
@@ -775,14 +777,167 @@ static uint32_t cp_ospi_config;
  */
 static uint32_t cp_ospi_words[CP_OSPI_SIZE / 4];
 
+/*
+ * [A] (E9356, F25 decode 2026-12-02) cp-ospi-flash=on (default off, needs cp-ospi-model=on):
+ * a flash device behind the controller. Decoded contract, STIG executor 0x161C8C (block
+ * 0x161D90..0x161E10, Cadence-style register layout [I]):
+ *   - a write to +0x90 with bit 0 set starts the command (0x161DC0). The driver waits for
+ *     bit 1 (in progress) to clear (0x161DCA). Bits 31:24 are the opcode, bit 23 read enable,
+ *     bits 22:20 the read bytes minus one ([r4+4], 0x161D80), bits 14:12 the write bytes minus
+ *     one (write path only, 0x161D30), bit 19 address enable, bits 17:16 the address bytes minus
+ *     one, +0x94 the address (0x161DA8), bits 11:7 dummy cycles (fixed 12 by the wrapper 0x161BC0).
+ *     The wrapper 0x161BC0 is called as (opcode, addr bytes, address, read bytes, read buffer)
+ *     from 0x15FDFE (RDID), 0x160882 (RDSR) and 0x160D26 (opcode 0x65 at address 0x200).
+ *   - the read result is +0xA0 (low word) and +0xA4 (high word), read after the wait (0x161DF6).
+ *   - PHY ready (+0xBC bit 15) is waited for set in CSPI_PHY_Init (0x15FCDC). The PHY enable is
+ *     +0xB4 bit 30, set at 0x15FCCA. [A] The model reports ready once that enable bit is set.
+ * The command completes at its write (no timing). Any opcode other than RDSR refuses
+ * (OSPI-REFUSE, exit 2): the flash ID, the reads and the rest are not decoded yet.
+ *   - 0x05 RDSR returns the status register. [A] 0x00 (WIP clear, no block protection) is the
+ *     device state assumed for an erased part; it is not a measured value.
+ * The constructed NOR image (cp-ospi-flash-image) is loaded but not yet read: no indirect or
+ * DMA read path is decoded.
+ */
+#define CP_OSPI_FLASH_OP_RDSR 0x05u
+#define CP_OSPI_FLASH_OP_RDID 0x9Fu
+#define CP_OSPI_FLASH_SR_RESET 0x00u  /* [A] */
+/*
+ * [A] (E9356) JEDEC ID C2 80 3A (LE word 0x003A80C2 in +0xA0). It is the value the RDID
+ * check at 0x15FE12 accepts (low 24 bits; the top byte is masked, 0x15FE0E..0x15FE12). The
+ * physical part's ID is not in any input. The check sits in a 256-step capture-delay sweep
+ * (0x15FD7A..0x15FE38) that writes the delay to +0xB4 bits 6:0; the model answers the same ID
+ * at every delay (no timing model), so the sweep's window is not a device result.
+ */
+#define CP_OSPI_FLASH_ID_LO 0x003A80C2u
+
+static bool cp_ospi_flash_on;
+static uint32_t cp_ospi_cmd;        /* +0x90 as last written, bit 0 cleared */
+static uint32_t cp_ospi_rd_lo;      /* +0xA0 */
+static uint32_t cp_ospi_rd_hi;      /* +0xA4 */
+static uint8_t *cp_ospi_flash_buf;  /* constructed NOR image, not yet read */
+static size_t cp_ospi_flash_len;
+
 static bool cp_ospi_stored(hwaddr word)
 {
     switch (word) {
     case 0x04: case 0x08: case 0x10: case 0x14: case 0x20: case 0x38: case 0x58:
         return true;
+    case 0x94: case 0xA8: case 0xAC: case 0xB0: case 0xB4: case 0xB8: case 0xE0: case 0xE4:
+        /*
+         * [A] (E9356) command address, write data, PHY config, and the 0xE0/0xE4 pair. The
+         * 0xE0/0xE4 reads sit in CSPI_SetConfig (0x160414, read then write 0x16042C) and in the
+         * capture sweep (0x15FDBA, 0x15FDD0), and their values are passed as configuration
+         * (CSPI_SetConfig case 0x0B, 0x15FDE8). No status meaning is decoded, so they are plain
+         * read-back storage with reset value 0 [A]. They are not treated as device status.
+         */
+        return cp_ospi_flash_on;
     default:
         return false;
     }
+}
+
+static void cp_ospi_flash_refuse(const char *why, uint32_t cmd, uint64_t val)
+{
+    fprintf(stderr, "a6700-cp: OSPI-REFUSE stig %s cmd=0x%08x (E9356: not decoded)\n",
+            why, cmd);
+    cp_mmio.stop = true;
+    cp_unmapped(CP_OSPI_BASE + 0x90, 4, "write", val);  /* exits with status 2 */
+}
+
+/*
+ * [O] trace only (mmio-trace=on): the STIG executor's request struct at r4 (0x18 bytes, built by
+ * the wrapper at 0x161EC0) and the return address the executor saved at [sp+0x24] (its push
+ * {r4-r7,lr} at 0x161C8C, then sub 4 and sub 0x10). It reads guest memory without changing
+ * guest state, so the caller of each command can be named from the run.
+ */
+static void cp_ospi_flash_trace_request(void)
+{
+    ARMCPU *cpu = ARM_CPU(current_cpu);
+    uint8_t req[0x18];
+    uint8_t lr_word[4];
+    uint32_t saved_lr = 0;
+    int i;
+
+    if (!cpu || is_a64(&cpu->env)) {
+        return;
+    }
+    if (cpu_memory_rw_debug(CPU(cpu), cpu->env.regs[13] + 0x24, lr_word, 4, false) == 0) {
+        saved_lr = ldl_le_p(lr_word);
+    }
+    if (cpu_memory_rw_debug(CPU(cpu), cpu->env.regs[4], req, sizeof(req), false) != 0) {
+        fprintf(stderr, "a6700-cp: OSPI-REQ r4=0x%08x unreadable\n", cpu->env.regs[4]);
+        return;
+    }
+    fprintf(stderr, "a6700-cp: OSPI-REQ r4=0x%08x sp=0x%08x saved_lr=0x%08x req=",
+            cpu->env.regs[4], cpu->env.regs[13], saved_lr);
+    for (i = 0; i < (int)sizeof(req); i++) {
+        fprintf(stderr, "%02x", req[i]);
+    }
+    fprintf(stderr, "\n");
+}
+
+static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
+{
+    uint32_t op = cmd >> 24;
+    bool rden = (cmd >> 23) & 1;
+    uint32_t rdbytes = ((cmd >> 20) & 7) + 1;  /* [r4+4] = read bytes (0x161DFC..0x161E06) */
+    uint32_t rd_lo;
+
+    if (cp_mmio.trace) {
+        cp_ospi_flash_trace_request();
+    }
+    cmd &= ~1u;  /* bit 0 is the start trigger, not stored */
+    if (!rden) {
+        cp_ospi_flash_refuse("no read phase", cmd, val);
+        return;
+    }
+    switch (op) {
+    case CP_OSPI_FLASH_OP_RDSR:
+        if (rdbytes > 2) {  /* 1 or 2 bytes from the two call sites at 0x160870 and 0x160882 */
+            cp_ospi_flash_refuse("rdsr bytes", cmd, val);
+            return;
+        }
+        rd_lo = CP_OSPI_FLASH_SR_RESET;
+        break;
+    case CP_OSPI_FLASH_OP_RDID:
+        if (rdbytes != 4) {  /* the caller at 0x15FDF4 asks for 4 */
+            cp_ospi_flash_refuse("rdid bytes", cmd, val);
+            return;
+        }
+        rd_lo = CP_OSPI_FLASH_ID_LO;  /* [A], see the define above */
+        break;
+    default:
+        cp_ospi_flash_refuse("opcode", cmd, val);
+        return;
+    }
+    cp_ospi_cmd = cmd;  /* bit 1 clear: completed */
+    cp_ospi_rd_lo = rd_lo;
+    cp_ospi_rd_hi = 0;
+    if (cp_mmio.trace) {
+        fprintf(stderr, "a6700-cp: OSPI-STIG op=0x%02x cmd=0x%08x rd_lo=0x%08x\n",
+                op, cmd, cp_ospi_rd_lo);
+    }
+}
+
+static void cp_ospi_flash_load(SonyA6700CpState *s)
+{
+    gchar *data = NULL;
+    gsize len = 0;
+    GError *err = NULL;
+
+    if (!s->ospi_flash_image || !*s->ospi_flash_image) {
+        error_report("sony-a6700-cp: cp-ospi-flash needs cp-ospi-flash-image=<path>");
+        exit(1);
+    }
+    if (!g_file_get_contents(s->ospi_flash_image, &data, &len, &err)) {
+        error_report("sony-a6700-cp: cannot read %s: %s", s->ospi_flash_image,
+                     err->message);
+        exit(1);
+    }
+    cp_ospi_flash_buf = (uint8_t *)data;
+    cp_ospi_flash_len = len;
+    fprintf(stderr, "a6700-cp: OSPI flash image %zu bytes loaded (E9356; read path "
+            "not decoded)\n", len);
 }
 
 /*
@@ -817,6 +972,14 @@ static uint64_t cp_ospi_read(void *opaque, hwaddr off, unsigned size)
 
     if (word == 0) {
         v = cp_ospi_config | CP_OSPI_CONFIG_IDLE;
+    } else if (cp_ospi_flash_on && word == 0x90) {
+        v = cp_ospi_cmd & ~2u;  /* completed: bit 1 (in progress) clear */
+    } else if (cp_ospi_flash_on && word == 0xA0) {
+        v = cp_ospi_rd_lo;
+    } else if (cp_ospi_flash_on && word == 0xA4) {
+        v = cp_ospi_rd_hi;
+    } else if (cp_ospi_flash_on && word == 0xBC) {
+        v = (cp_ospi_words[0xB4 / 4] & BIT(30)) ? 0x8000 : 0;  /* PHY ready [A] */
     } else if (cp_ospi_stored(word)) {
         v = cp_ospi_words[word / 4];
     } else if (cp_ospi_polled_status(word)) {
@@ -841,6 +1004,13 @@ static void cp_ospi_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
     if (word == 0) {
         v = (cp_ospi_config & ~mask) | (((uint32_t)val << shift) & mask);
         cp_ospi_config = v & ~CP_OSPI_CONFIG_IDLE;
+    } else if (cp_ospi_flash_on && word == 0x90) {
+        v = (cp_ospi_cmd & ~mask) | (((uint32_t)val << shift) & mask);
+        if (v & 1) {
+            cp_ospi_flash_start(v, val);  /* start trigger: executes at the write */
+        } else {
+            cp_ospi_cmd = v;  /* argument stage, no start */
+        }
     } else if (cp_ospi_stored(word)) {
         v = (cp_ospi_words[word / 4] & ~mask) | (((uint32_t)val << shift) & mask);
         cp_ospi_words[word / 4] = v;
@@ -2756,11 +2926,22 @@ static void sony_a6700_cp_init(MachineState *machine)
     } else {
         cp_create_regs(sysmem, "cp-pcie-dmac", 0xF6780000, 0x1000, false);
     }
+    if (s->ospi_flash && !s->ospi_model) {
+        error_report("sony-a6700-cp: cp-ospi-flash=on needs cp-ospi-model=on");
+        exit(1);
+    }
     if (s->ospi_model) {
         MemoryRegion *ospi = g_new0(MemoryRegion, 1);
 
         cp_ospi_config = 0;
         memset(cp_ospi_words, 0, sizeof(cp_ospi_words));
+        cp_ospi_flash_on = s->ospi_flash;
+        cp_ospi_cmd = 0;
+        cp_ospi_rd_lo = 0;
+        cp_ospi_rd_hi = 0;
+        if (cp_ospi_flash_on) {
+            cp_ospi_flash_load(s);
+        }
 
         memory_region_init_io(ospi, NULL, &cp_ospi_ops, NULL, "cp-ospi", CP_OSPI_SIZE);
         memory_region_add_subregion_overlap(sysmem, CP_OSPI_BASE, ospi, 1);
@@ -3385,6 +3566,31 @@ static void cp_set_ospi_model(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->ospi_model = value;
 }
 
+static bool cp_get_ospi_flash(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->ospi_flash;
+}
+
+static void cp_set_ospi_flash(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->ospi_flash = value;
+}
+
+static char *cp_get_ospi_flash_image(Object *obj, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    return g_strdup(s->ospi_flash_image ? s->ospi_flash_image : "");
+}
+
+static void cp_set_ospi_flash_image(Object *obj, const char *value, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    g_free(s->ospi_flash_image);
+    s->ospi_flash_image = g_strdup(value);
+}
+
 static char *cp_get_link(Object *obj, Error **errp)
 {
     SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
@@ -3444,6 +3650,8 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = true;
     SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
     SONY_A6700_CP_MACHINE(obj)->ospi_model = false;
+    SONY_A6700_CP_MACHINE(obj)->ospi_flash = false;
+    SONY_A6700_CP_MACHINE(obj)->ospi_flash_image = g_strdup("");
 }
 
 static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
@@ -3643,6 +3851,18 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "CONFIG bit 31 idle reads 1, the read-back "
                                           "verified words are plain storage, other offsets "
                                           "stay fail-closed; default: off)");
+    object_class_property_add_bool(oc, "cp-ospi-flash", cp_get_ospi_flash,
+                                   cp_set_ospi_flash);
+    object_class_property_set_description(oc, "cp-ospi-flash",
+                                          "E9356: opt-in flash device behind the "
+                                          "OctalSPI model (needs cp-ospi-model=on and "
+                                          "cp-ospi-flash-image): STIG command engine at "
+                                          "+0x90, RDSR result, PHY-ready at +0xBC; default: off");
+    object_class_property_add_str(oc, "cp-ospi-flash-image", cp_get_ospi_flash_image,
+                                  cp_set_ospi_flash_image);
+    object_class_property_set_description(oc, "cp-ospi-flash-image",
+                                          "path to the constructed NOR image "
+                                          "(tools/research/a6700_nor_image.py)");
     object_class_property_add_bool(oc, "cp-dmac-model", cp_get_dmac_model,
                                    cp_set_dmac_model);
     object_class_property_set_description(oc, "cp-dmac-model",

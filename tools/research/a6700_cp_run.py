@@ -317,7 +317,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               camtdl_ports: int = 0,
               rdcl0_groups: int = 0,
               mmio_trace: bool = False,
-              ospi_model: bool = False) -> list[str]:
+              ospi_model: bool = False,
+              ospi_flash: Path | None = None) -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -350,7 +351,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (f",cp-rdcl0-groups={rdcl0_groups}" if rdcl0_groups else "")
             + (",cp-dmac-model=on" if dmac_model else "")
             + (",mmio-trace=on" if mmio_trace else "")
-            + (",cp-ospi-model=on" if ospi_model else ""))
+            + (",cp-ospi-model=on" if ospi_model else "")
+            + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -419,7 +421,14 @@ def run(args: argparse.Namespace) -> dict:
     tdlaif_ports = getattr(args, "cp_tdlaif_ports", 0)
     camtdl_ports = getattr(args, "cp_camtdl_ports", 0)
     rdcl0_groups = getattr(args, "cp_rdcl0_groups", 0)
-    ospi_model = getattr(args, "cp_ospi_model", False)
+    ospi_flash = getattr(args, "cp_ospi_flash", None)
+    ospi_model = getattr(args, "cp_ospi_model", False) or ospi_flash is not None
+    if ospi_flash is not None:
+        # E9356: the flash device needs the controller model and a comma-free path (QEMU option).
+        if not ospi_flash.is_file():
+            raise SystemExit(f"--cp-ospi-flash image not found: {ospi_flash}")
+        if "," in str(ospi_flash):
+            raise SystemExit("--cp-ospi-flash path must not contain ','")
     cores = args.cores
     if loader_exec:
         loader = True
@@ -440,7 +449,7 @@ def run(args: argparse.Namespace) -> dict:
                     dma_window, aif_window, aif_window2, aif_family, dmac_model,
                     cp_link, f348_window, zpd_window, camtdl_window,
                     tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace,
-                    ospi_model=ospi_model)
+                    ospi_model=ospi_model, ospi_flash=ospi_flash)
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -539,6 +548,9 @@ def run(args: argparse.Namespace) -> dict:
                 "cp_backup_overlay": str(overlay) if overlay else None,
                "cp_dmac_model": dmac_model,
                "cp_ospi_model": ospi_model,
+               "cp_ospi_flash": str(ospi_flash) if ospi_flash else None,
+               "cp_ospi_flash_sha256": (hashlib.sha256(ospi_flash.read_bytes()).hexdigest()
+                                        if ospi_flash else None),
                "ospi_refuse": refusals[-1] if refusals else None,
                "mmio_trace": mmio_trace,
                "cp_link": cp_link,
@@ -673,6 +685,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-ospi-model", action="store_true",
                     help="pass cp-ospi-model=on: model the CONFIG word at 0xF1054000 "
                          "(bit 31 idle reads 1, other offsets fail-closed); default off")
+    ap.add_argument("--cp-ospi-flash", type=Path, metavar="IMAGE", default=None,
+                    help="E9356: pass cp-ospi-flash=on with the constructed NOR image "
+                         "(implies --cp-ospi-model): STIG RDSR, PHY-ready; default off")
     ap.add_argument("--mmio-trace", action="store_true",
                     help="pass mmio-trace=on: log every catch-all access to stderr as an "
                          "MMIO-TRACE line (virtual clock ns, op, address, size, value, PC); "

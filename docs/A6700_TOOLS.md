@@ -60,6 +60,7 @@ Conventions:
 | a6700_link_harness | `venv/bin/python -m tools.research.a6700_link_harness [--side {ap,cp,both}] [--peer {fake,protocol}] ...` | CLI. Repeatable host harness for the typed AP to CP socket link. |
 | a6700_cp_dmac | `venv/bin/python -m tools.research.a6700_cp_dmac` | Library. Fail-closed reference model of the CP-side PCIe DMAC (`0xF6780000`). |
 | a6700_cp_backup_overlay | `venv/bin/python -m tools.research.a6700_cp_backup_overlay {make,check} ...` | CLI. Derived CP config-blob inputs for the CAM_INIT Backup overlay. |
+| a6700_nor_image | `venv/bin/python -m tools.research.a6700_nor_image {build,check} ...` | CLI. Constructed NOR flash image for the CP OctalSPI model: lays the update package's NOR loader pformat members at their sector offsets over 0xFF fill, hash-checked, with a manifest (E9357). Input for `a6700_cp_run --cp-ospi-flash`. |
 | a6700_jiritsu_dump | `venv/bin/python -m tools.research.a6700_jiritsu_dump --output-dir DIR --loader FILE --pmca-source FILE [--partitions ...]` | CLI. Jiritsu RAM-chunk partition acquisition (CXD90057). Read `--help` and the safety rules in `emulators/qemu-a6700/AGENTS.md` before any run. |
 
 ## Knowledge map
