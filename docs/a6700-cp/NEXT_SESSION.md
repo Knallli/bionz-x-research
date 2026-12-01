@@ -1,8 +1,8 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9320 (E9320 is the newest record on disk, dated 2026-12-01). The run receipts are
-E9218–E9229 and the boot lines cited inside E9245–E9320. [`README.md`](README.md) is the
+E9230–E9322 (E9322 is the newest a6700-CP record on disk, dated 2026-12-01; E9321 belongs to a
+strmap record). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
 navigation index.
 
 ## Repository state

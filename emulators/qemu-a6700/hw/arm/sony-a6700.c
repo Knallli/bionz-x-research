@@ -3317,6 +3317,7 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_img4028;
     bool cp_adf_img409c;
     bool cp_adf_img4022;        /* E9316: the 0x90030001 pid 0x4022 AF-area row */
+    bool cp_adf_img4023;        /* E9322: the 0x90030001 pid 0x4023 mode row (len 12) */
     bool cp_adf_status_reply;
     /* E9292/E9298: per-row opt-ins behind cp-adf-status-reply (default off) */
     bool cp_adf_st5;            /* 0x0429 ACK-only row */
@@ -3566,6 +3567,10 @@ typedef struct A6700CpStub {
     bool adf_img4022;
     bool seen_img4022;
     unsigned img4022_acks;      /* 0..8 (A6700_CP_IMG4022_BOUND) */
+    /* E9322: the 0x90030001 pid 0x4023 row (len 12), own opt-in */
+    bool adf_img4023;
+    bool seen_img4023;
+    unsigned img4023_acks;      /* 0..8 (A6700_CP_IMG4023_BOUND) */
     /* cp-adf-status-reply=on: the 0x0159 / 0x013d / 0x014c / 0x011a ADF status rows */
     bool adf_status_reply;
     /* E9298: the ST5..ST7 rows (0x0429, 0x0500, 0x0147), each its own opt-in */
@@ -4283,6 +4288,7 @@ typedef enum {
     A6700_CP_ACT_IMG_SET,       /* consume + ack only (send-only PID set) */
     A6700_CP_ACT_IMG_401C,      /* consume + ack only (send-only 0x401c set) */
     A6700_CP_ACT_IMG_4022,      /* consume + ack only (E9316 send-only 0x4022 set) */
+    A6700_CP_ACT_IMG_4023,      /* consume + ack only (E9322 send-only 0x4023 set) */
     A6700_CP_ACT_IMG_QUEUE,     /* consume + ack only (E9310 queue row) */
     A6700_CP_ACT_ADF_STATUS,    /* consume + ack + CP->AP 12-byte status */
     A6700_CP_ACT_ADF_STATUS_ACK,/* consume + ack only (send-only row ST1) */
@@ -5236,6 +5242,49 @@ static bool a6700_cp_img4022_is_request(const A6700CpReq *r)
            r->raw[2] == 0x22U && r->raw[3] == 0x40U &&
            r->w[1] == A6700_CP_IMG4022_W1 &&
            r->w[2] == A6700_CP_IMG4022_W2;
+}
+
+/*
+ * cp-adf-img4023=on (E9322; needs cp-adf-status-reply=on and cp-img-set-ack=on,
+ * stage 3): the 0x90030001 pid 0x4023 row that the cp-adf-img4022 boot freezes
+ * on at head 41 (E9317 section 4).  Live request (len 12, src 0x80020002):
+ *   05 00 23 40 0d 00 00 80 03 00 00 00
+ * = {u16 0x0005 TYPE_PARAM_SET, u16 0x4023, u32 0x8000000d, u32 0x00000003};
+ * w0 = 0x40230005, w1 = 0x8000000d, w2 = 0x00000003.
+ *
+ * Decode [O] (read-only Ghidra on appFw.so, E9322 section 2): the sender is
+ *   FUN_03600608 (one caller FUN_035995c4).  It writes the header 0x40230005,
+ *   fills the body through FUN_035d8600 (set_af_mode_i; the focus-mode case
+ *   with param_3 == 0 stores mode 3 at body+8), records a trace entry through
+ *   FUN_0371766c(0x4023, buf, 4) (a log record, no wait), and sends
+ *   FUN_035f2360(0x90030001, buf, 0xc, 0, 0, 0) with a NULL reply buffer,
+ *   then stores 0 to its status out-parameter.  The generic send only
+ *   enqueues when the reply buffer is NULL, so the row is send-only [I].
+ *
+ * Strict matcher: dst 0x90030001, len exact (12), rawlen >= 12, src 0x80020002,
+ *   header 05 00 23 40, and the observed w1 (0x8000000d) and w2 (0x00000003).
+ * Action: the shared LOW ack only, no reply and no CP->AP message.
+ * Bound [A]: 8 acks; the 9th exact match, a wrong body on the same pid and a
+ *   different length are named cp-img-set tripwires with no ack.  With the
+ *   property off the row falls through to the queue matcher and keeps the
+ *   byte-identical refusal.
+ */
+#define A6700_CP_IMG4023_PID         0x4023U     /* [O] mode set (set_af_mode_i) */
+#define A6700_CP_IMG4023_LEN         12U         /* [O] observed len */
+#define A6700_CP_IMG4023_W1          0x8000000dU /* [O] observed in[0] word */
+#define A6700_CP_IMG4023_W2          0x00000003U /* [O] observed +0x08 word */
+#define A6700_CP_IMG4023_BOUND       8U          /* [A] 9th match trips */
+
+static bool a6700_cp_img4023_is_request(const A6700CpReq *r)
+{
+    return r->dst == A6700_CP_IMG_SET_QID &&
+           r->len == A6700_CP_IMG4023_LEN &&
+           r->rawlen >= A6700_CP_IMG4023_LEN &&
+           r->src == A6700_CP_IMG_SET_SRC &&
+           r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
+           r->raw[2] == 0x23U && r->raw[3] == 0x40U &&
+           r->w[1] == A6700_CP_IMG4023_W1 &&
+           r->w[2] == A6700_CP_IMG4023_W2;
 }
 
 /*
@@ -6714,6 +6763,33 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                     return A6700_CP_ACT_IMG_4022;
                 }
                 /*
+                 * E9322: the pid 0x4023 mode row (len 12), its own opt-in,
+                 * same fail-closed shape as the 0x4022 branch above.
+                 */
+                if (s->adf_img4023 &&
+                    (r->w[0] >> 16) == A6700_CP_IMG4023_PID) {
+                    if (!a6700_cp_img4023_is_request(r)) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4023 (af mode): not the "
+                                 "decoded len 12 row 05 00 23 40 0d 00 00 80 "
+                                 "03 00 00 00 (src 0x80020002)";
+                        break;
+                    }
+                    if (!s->adf_status_reply) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4023 (af mode): "
+                                 "cp-adf-img4023 needs cp-adf-status-reply=on";
+                        break;
+                    }
+                    if (s->img4023_acks >= A6700_CP_IMG4023_BOUND) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4023 (af mode): bounded at "
+                                 "8 acks, no more";
+                        break;
+                    }
+                    return A6700_CP_ACT_IMG_4023;
+                }
+                /*
                  * E9310: the five PID sets behind the 0x401c row, one flag
                  * each.  With every flag off this helper returns REFUSE and
                  * leaves r->why NULL, so the byte-identical generic refusal
@@ -7728,6 +7804,9 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                      act == A6700_CP_ACT_IMG_4022 ?
                      " (img-4022: send-only PID set 0x4022 AF area, ack "
                      "only; CP-side store not modelled)" :
+                     act == A6700_CP_ACT_IMG_4023 ?
+                     " (img-4023: send-only PID set 0x4023 AF mode, ack "
+                     "only; CP-side store not modelled)" :
                      act == A6700_CP_ACT_SVC9004_4037 ?
                      " (svc9004-4037: send-only PID set 0x4037 "
                      "set_still_unlock, ack only; CP-side store not modelled)" :
@@ -7778,6 +7857,15 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "nothing published (img-4022 acks %u/%u)\n", r.len,
                          r.w[1], r.w[2], s->img4022_acks,
                          A6700_CP_IMG4022_BOUND);
+        }
+        if (act == A6700_CP_ACT_IMG_4023) {
+            s->img4023_acks++;
+            s->seen_img4023 = true;
+            error_printf("a6700-cp: img-4023 ack (PID 0x4023 AF mode, len %u, "
+                         "w1=0x%08x w2=0x%08x): send-only PID set consumed, "
+                         "nothing published (img-4023 acks %u/%u)\n", r.len,
+                         r.w[1], r.w[2], s->img4023_acks,
+                         A6700_CP_IMG4023_BOUND);
         }
         if (act == A6700_CP_ACT_IMG_QUEUE) {
             const A6700CpImgQueueRow *q =
@@ -11557,6 +11645,21 @@ static void sony_a6700_set_cp_adf_img4022(Object *obj, bool value,
     s->cp_adf_img4022 = value;
 }
 
+static bool sony_a6700_get_cp_adf_img4023(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->cp_adf_img4023;
+}
+
+static void sony_a6700_set_cp_adf_img4023(Object *obj, bool value,
+                                          Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->cp_adf_img4023 = value;
+}
+
 static bool sony_a6700_get_cp_adf_status_reply(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -12108,6 +12211,13 @@ static void sony_a6700_init(MachineState *machine)
                      "set_shut_drive row is an opt-in inside both gates");
         exit(1);
     }
+    if (ms->cp_adf_img4023 &&
+        (!ms->cp_adf_status_reply || !ms->cp_img_set_ack)) {
+        error_report("cp-adf-img4023 requires cp-adf-status-reply=on and "
+                     "cp-img-set-ack=on: the 0x90030001 pid 0x4023 AF-mode "
+                     "row is an opt-in inside both gates");
+        exit(1);
+    }
     if (ms->cp_adf_img4022 &&
         (!ms->cp_adf_status_reply || !ms->cp_img_set_ack)) {
         error_report("cp-adf-img4022 requires cp-adf-status-reply=on and "
@@ -12316,6 +12426,7 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_imgq[3] = ms->cp_adf_img4028;
                 cp->adf_imgq[4] = ms->cp_adf_img409c;
                 cp->adf_img4022 = ms->cp_adf_img4022;
+                cp->adf_img4023 = ms->cp_adf_img4023;
                 cp->adf_status_reply = ms->cp_adf_status_reply;
                 cp->adf_st5 = ms->cp_adf_st5;
                 cp->adf_st6 = ms->cp_adf_st6;
@@ -12388,6 +12499,12 @@ static void sony_a6700_init(MachineState *machine)
                     error_printf("a6700-cp: cp-img-set-ack=on but stage %u < "
                                  "3: 0x90030001 acks stay disabled (the cmd-4 "
                                  "reply gate comes first)\n", cp->stage);
+                }
+                if (cp->adf_img4023 && cp->stage < 3) {
+                    error_printf("a6700-cp: cp-adf-img4023=on but stage %u < "
+                                 "3: the 0x90030001 pid 0x4023 ack stays "
+                                 "disabled (the cmd-4 reply gate comes "
+                                 "first)\n", cp->stage);
                 }
                 if (cp->adf_img4022 && cp->stage < 3) {
                     error_printf("a6700-cp: cp-adf-img4022=on but stage %u < "
@@ -13228,6 +13345,21 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "calls execute_infra_cmd_i with a "
                                           "NULL reply buffer, so no reply "
                                           "exists or is invented. Needs "
+                                          "cp-adf-status-reply=on and "
+                                          "cp-img-set-ack=on; default: off)");
+    object_class_property_add_bool(oc, "cp-adf-img4023",
+                                   sony_a6700_get_cp_adf_img4023,
+                                   sony_a6700_set_cp_adf_img4023);
+    object_class_property_set_description(oc, "cp-adf-img4023",
+                                          "E9322: ack the 0x90030001 pid "
+                                          "0x4023 len 12 send-only PID set "
+                                          "AF mode (set_af_mode_i via "
+                                          "FUN_03600608; header 05 00 23 40, "
+                                          "w1 0x8000000d, w2 0x00000003, src "
+                                          "0x80020002) with the LOW send-ack "
+                                          "only; the sender passes a NULL "
+                                          "reply buffer, so no reply exists "
+                                          "or is invented. Needs "
                                           "cp-adf-status-reply=on and "
                                           "cp-img-set-ack=on; default: off)");
     object_class_property_add_bool(oc, "cp-adf-img409c",
