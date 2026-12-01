@@ -260,8 +260,17 @@ use `-processor AARCH64:LE:64:v8A -loader BinaryLoader`; never import these file
   declares `application.java.min=25`.
 - **analyzeHeadless:** `/opt/homebrew/opt/ghidra/libexec/support/analyzeHeadless`. It is not
   on `PATH`; call it by full path.
-- **Java:** the system `java` is OpenJDK 17.0.21 and is too old. Select Homebrew `openjdk@25`
-  (25.0.5): `JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`.
+- **Java:** the system `java` is OpenJDK 17.0.21 and is too old. The launcher takes the newest
+  Homebrew JDK first (`/opt/homebrew/opt/openjdk`, 27.0.1 on 2026-12-01), which satisfies the
+  minimum. The minimum is read from `<ghidra_home>/Ghidra/application.properties`
+  (`application.java.min=25` for Ghidra 12.2). To pin another JDK, set `A6400_GHIDRA_MCP_JAVA`;
+  Homebrew `openjdk@25` also works.
+- **Processor:** import Ghidra programs for the A6700 Linux AArch64 binaries with
+  `AARCH64:LE:64:v8A` (generic ARMv8.5-A). Not `AARCH64:LE:64:AppleSilicon`, which adds Apple AMX
+  extensions and the Apple compiler spec. This is the default of `headless-import` (E9318).
+- **Headless import:** `ghidra_mcp headless-import --run` was verified on a copied library
+  (E9318): it creates the project directory, refuses a duplicate program name unless
+  `--overwrite` is given, and returns 1 on `Import failed` even though analyzeHeadless exits 0.
 - **LLVM:** `llvm-objdump`, `llvm-nm` and `llvm-readelf` are in `/opt/homebrew/opt/llvm/bin`
   (not on `PATH`).
 - **gdb:** not installed. Use `tools/research/gdb_rsp.py` for the QEMU gdbstub.

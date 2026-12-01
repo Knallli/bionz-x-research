@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309"
+      "evidence_span": "E9301, E9309, E9317"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -431,6 +431,27 @@
         "C02",
         "C03",
         "C04"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.headless-import": {
+      "area": "ghidra-a6700",
+      "name": "ghidra_mcp headless-import (analyzeHeadless wrapper)",
+      "kind": "tool",
+      "address": null,
+      "aliases": [
+        "headless-import",
+        "analyzeHeadless",
+        "-overwrite",
+        "AARCH64:LE:64:v8A",
+        "application.java.min"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-headless-import",
+      "active_claims": [
+        "C06",
+        "C07",
+        "C08",
+        "C09"
       ],
       "inactive_claims": []
     },
@@ -30652,6 +30673,42 @@
         "file": "9316-a6700-bk4-idt-cam-observer-free.md"
       }
     ],
+    "E9317": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C06",
+        "file": "9317-ghidra-headless-import-and-language.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C07",
+        "file": "9317-ghidra-headless-import-and-language.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C08",
+        "file": "9317-ghidra-headless-import-and-language.md",
+        "status": "inference"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C09",
+        "file": "9317-ghidra-headless-import-and-language.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "hazard",
+        "id": "H25",
+        "file": "9317-ghidra-headless-import-and-language.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -36766,6 +36823,9 @@
     ],
     "9316-a6700-bk4-idt-cam-observer-free.md": [
       "qemu-a6700"
+    ],
+    "9317-ghidra-headless-import-and-language.md": [
+      "ghidra-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

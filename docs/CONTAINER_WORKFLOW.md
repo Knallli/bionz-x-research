@@ -72,6 +72,17 @@ has a different name.
 instruction AArch64 raw fixture (`mov x0, #0; ret`) and runs the Ghidra
 headless-import dry-run. It creates no Ghidra project and never passes `--run`.
 
+A real import has been run in this image (E9318, 2026-12-01): `headless-import --run` on a
+copy of a 5.9 KB AArch64 shared library, with `--project-dir /out/...`, imported and analysed
+with the image's Ghidra 12.2 and OpenJDK 25, a duplicate name was refused (exit 1), and
+`--overwrite` replaced it. The same run also executed the RE test modules for `ghidra_mcp`,
+preflight, host check, `a6700_disasm`, the Ghidra manifest and the layout and knowledge-map checks (191 tests, OK,
+none skipped) on a writable copy of the repository. Repeat the test run by copying the repo into
+the container (the `/work` mount is read-only and the tests write under `artifacts/tests/`):
+`tar --exclude=./artifacts --exclude=./venv -cf - . | tar -C /tmp/repo -xf -`, copy
+`artifacts/a6700-boot/analysis/usr_full/bin/im.elf` into the same path (otherwise one test skips),
+then `/opt/re-venv/bin/python -m unittest <modules>` from `/tmp/repo`.
+
 ## Mount policy
 
 | Mount | Mode | Default |

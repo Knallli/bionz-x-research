@@ -15,12 +15,13 @@ every program per project and folder, with strmap presence; artifacts/a6700-boot
 ghidra-manifest/); tools/research/a6700_disasm.py (byte-level disassembly and direct-reference scan,
 no Ghidra); tools/research/string_xref_index.py (per-module strmap SQLite files under
 artifacts/a6700-boot/analysis/strmap/); and the headless-import subcommand of
-tools/research/ghidra_mcp.py (a dry run unless --run). Machine evidence is in the qemu-a6700 area.
+tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real import on macOS and in
+the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309"
+evidence_span = "E9301, E9309, E9318"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309"]
+records = ["E9301", "E9309", "E9318"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -101,3 +102,46 @@ title = "A Ghidra reference-table miss is not proof that nothing writes or reads
 effect = "E9309 section 0: Ghidra's reference table does not see register-indirect stores. The write of the 0x7B gate at 0x2F94AC is str r0,[r1] with r1 built by movw/movt, and the decision tables at 0xD578BC and 0xD578FC are indexed by register, so getReferencesTo reports 0 references for 0x17AF0E8, 0xD578BC and 0xD578FC even though they are live."
 rule = "For ownership, producer/consumer and table-use claims, do not read a zero getReferencesTo result as 'no writer/no reader'. Confirm with pinned byte scans or decode the register-building sequences, and state which method established the claim. A program count or a manifest row is not evidence about any address."
 evidence = ["E9309"]
+
+[[entity]]
+id = "ghidra.headless-import"
+kind = "tool"
+name = "ghidra_mcp headless-import (analyzeHeadless wrapper)"
+aliases = ["headless-import", "analyzeHeadless", "-overwrite", "AARCH64:LE:64:v8A", "application.java.min"]
+summary = "Launcher that plans and, with --run, executes analyzeHeadless for one copied input into a project directory outside the shared servers. It creates the project directory, pins the processor AARCH64:LE:64:v8A, refuses a duplicate program name unless --overwrite, and returns 1 when analyzeHeadless logs an import or analysis failure even though it exits 0."
+
+[[claim]]
+id = "C06"
+entities = ["ghidra.headless-import"]
+status = "verified-offline"
+text = "A real headless import with --run succeeds on macOS (Ghidra 12.2, OpenJDK 27) and in the Linux container (Ghidra 12.2, OpenJDK 25) for a 5896-byte AArch64 shared library copy, with SHA-256 checked first. A second import of the same program name without --overwrite is refused and the launcher returns 1; with --overwrite the program is replaced and the import succeeds."
+evidence = ["E9318"]
+
+[[claim]]
+id = "C07"
+entities = ["ghidra.headless-import"]
+status = "verified-offline"
+text = "analyzeHeadless exits 0 when it refuses an import ('Import failed for file'), so exit status alone cannot detect a refused import; the launcher therefore reads its output for failure markers."
+evidence = ["E9318"]
+
+[[claim]]
+id = "C08"
+entities = ["ghidra.headless-import"]
+status = "inference"
+text = "The processor for the A6700 Linux AArch64 binaries is AARCH64:LE:64:v8A (generic ARMv8.5-A), not AARCH64:LE:64:AppleSilicon, which adds Apple AMX extensions and the Apple compiler spec. The choice rests on the Ghidra language definitions and the binaries' ABI; the AppleSilicon language was not itself imported."
+evidence = ["E9318"]
+
+[[claim]]
+id = "C09"
+entities = ["ghidra.headless-import"]
+status = "verified-offline"
+text = "The JDK minimum for this Ghidra install is application.java.min=25 from Ghidra/application.properties. The preflight and the launcher read it there and fall back to 21 only when the key is absent."
+evidence = ["E9318"]
+
+[[hazard]]
+id = "H25"
+title = "A refused headless import can look successful"
+effect = "E9318 run 2: a duplicate program name without -overwrite logged 'Found conflicting program file' and 'Import failed for file' while analyzeHeadless exited 0. A launcher that trusted the exit code would report success for an import that did nothing."
+rule = "Treat an import as failed if its output contains 'Import failed for file', 'Analysis failed for file' or 'Abort due to error', whatever the exit code. Use --overwrite only deliberately, because it removes the existing program of that name first."
+evidence = ["E9318"]
+
