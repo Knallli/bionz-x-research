@@ -221,20 +221,21 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9348",
-        path="docs/evidence/9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
+        evidence_id="E9349",
+        path="docs/evidence/9349-a6700-pcie-link-gen3-opt-in.md",
         date="2026-12-01",
-        title="ILCE-6700 CP: an opt-in cp-adf-svc0330 acks and replies to the 0x92840747 cmd 0x0330 row; the boot passes head 27 and stops at head 28 on an undecoded 0x9059000E row",
+        title="ILCE-6700 AP: an opt-in pcie-link-gen3 (LNKCAP max 8 GT/s, retrain sets the link speed) removes the 104 pcie_set_link speed errors; the boot stops at the same UART line",
         demonstrated=(
-            "The decoded 0x0330 SET_VOLUME row is acked and answered by a default-off opt-in with a constant "
-            "12-byte status reply. In one observer-free run pair the flag-on arm moves the CP ring head 27 -> 28, "
-            "and the flag-off control stays at head 27 with the row refused (E9348)."
+            "The AP kernel's pcie_set_link polls the LNKSTA current speed after a retrain and prints an error on "
+            "timeout; decoded from the driver, the default-off model answers that poll with the target speed. The "
+            "flag-off control prints 104 speed errors and the flag-on arm prints none, in one observer-free run "
+            "pair (E9349)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility. Head 28 (dst 0x9059000E, len 52) has no decoded "
-            "sender or reply contract and is refused; the dispatch key from cmd 0x0330 to its handler is an "
-            "assumption. Both runs end by the stall gate, which is not proof of a hang. No visible UI, no pixels "
-            "and no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract, not firmware compatibility. Both arms stop at the same UART line "
+            "(uipc_stat_kernel.txt Created.) and the same pcieif-send gate, so the F28 boundary does not move. "
+            "The 8 GT/s capability, the zero-delay training and the LNKSTA readback are assumptions or inferences. "
+            "No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

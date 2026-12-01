@@ -3721,7 +3721,8 @@
         "C979",
         "C980",
         "C981",
-        "C982"
+        "C982",
+        "C983"
       ],
       "inactive_claims": [
         "C09"
@@ -31244,6 +31245,13 @@
         "id": "C979",
         "file": "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C983",
+        "file": "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
+        "status": "open"
       }
     ],
     "E9345": [
@@ -31299,6 +31307,15 @@
         "kind": "claim",
         "id": "C982",
         "file": "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
+        "status": "open"
+      }
+    ],
+    "E9349": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C983",
+        "file": "9349-a6700-pcie-link-gen3-opt-in.md",
         "status": "open"
       }
     ],
@@ -37511,6 +37528,9 @@
       "qemu-a6700"
     ],
     "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md": [
+      "qemu-a6700"
+    ],
+    "9349-a6700-pcie-link-gen3-opt-in.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

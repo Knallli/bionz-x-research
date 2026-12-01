@@ -1,11 +1,17 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9347. The newest records are E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
+E9230–E9349. The newest records are E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
+
+## HANDOFF (E9349): AP link-speed retries removed by an opt-in model; the boot end point is unchanged
+
+- **Done.** The `pcie_set_link` retries (`ERROR:pcie_set_link ... current=1, target=3`, 104 per boot) are decoded from the AP kernel: the poll reads LNKSTA CLS, and the set op writes LNKCTL2 and the retrain bit (tables are identities). Opt-in `pcie-link-gen3` (default off, needs `pcie-ep=on`): LNKCAP max 3, retrain sets CLS to min(target, max) and self-clears. Binary `qemu-system-aarch64-e58-linkgen3`. Flag-off control: 104 errors; flag-on: 0. Both stop at `uipc_stat_kernel.txt Created.` and the `pcieif-send` gate. Record: [E9349](../evidence/9349-a6700-pcie-link-gen3-opt-in.md), claim C983.
+- **Not changed.** F28 boundary, gate `pcieif-send` (due 245.332 s guest). The timing shift runs both ways (dosfsck earlier, the wlan line later), so this is not a speed-up.
+- **Next.** Decode the sender of the `pcieif-send` wait statically (the AP side after the uipc line). Do not treat the link model as a fix for F28.
 
 ## HANDOFF (E9348): cp-adf-svc0330 acks the cmd 0x0330 row; the boot stops at head 28
 
@@ -76,7 +82,7 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 | Item | Value |
 | --- | --- |
 | Branch | `feat/a6700-tooling-crossplatform` (not pushed) |
-| Map | newest registered record E9344; records E9340–E9344 are registered in `docs/map/sources/qemu-a6700.toml` (claims C975–C978) |
+| Map | newest registered record E9349; records E9340–E9349 are registered in `docs/map/sources/qemu-a6700.toml` (claims C975–C983) |
 | Full suite | Not re-run for E9340–E9344. Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. Guardrails green: `tests.test_knowledge_map`, `tests.test_research_status_sync`, `tests.test_agents_md_archive_integrity`, `tests.test_repository_layout` |
 | QEMU binaries | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record. The E9344 build is `qemu-system-aarch64-rtsta-w1c` |
 

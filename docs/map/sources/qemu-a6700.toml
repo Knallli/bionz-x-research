@@ -109,6 +109,8 @@ records = [
   "E9347",
   # E9348 registers the opt-in cp-adf-svc0330 (cmd 0x0330 ack + constant 12-byte reply) and one flag-on / flag-off observer-free run pair: the boot passes head 27 and stops at head 28 on an undecoded dst 0x9059000e row (claim C982).
   "E9348",
+  # E9349 decodes pcie_set_link (AP kernel) and registers the opt-in pcie-link-gen3 (LNKCAP max 3, retrain sets LNKSTA CLS): the 104 speed errors disappear, the boot stops at the same UART line (claim C983).
+  "E9349",
 ]
 
 [[entity]]
@@ -1761,3 +1763,10 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9348 (opt-in cp-adf-svc0330, default off, binary qemu-system-aarch64-e57-svc0330, observer-free tools.research.a6700_run, stall gate 60 s, max wall 200 s, two parallel runs): with the flag on, the 0x92840747 cmd 0x0330 row (len 10, src 0x81cf61d0, w0 0x0330200d, w1 0x8001000a) at head 27 is acked and answered with the constant 12-byte reply (status +8 = 0), and the head moves 27 -> 28. With the flag off the same row is refused on every retry and the boot stays at head 27. The next row, head 28 (dst 0x9059000e, len 52, src 0x81cf61cd), is refused by the model's peer allow-list and is not decoded; its reply requirement is unknown. The cmd 0x0330 dispatch to FUN_00653988 remains an assumption: Ghidra reports no direct caller and the descriptor table key is not decoded."
 evidence = ["E9348", "E9347"]
+
+[[claim]]
+id = "C983"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9349 (opt-in pcie-link-gen3, default off, requires pcie-ep=on, binary qemu-system-aarch64-e58-linkgen3, observer-free tools.research.a6700_run, stall gate 60 s, max wall 200 s, two runs): the AP kernel's pcie_set_link (0xffffff800839ce20) writes LNKCTL2 target and the LNKCTL retrain bit, then polls LNKSTA CLS until it equals the target, and prints the speed error on timeout; the decoded tables are identities. With the flag off the boot prints 104 speed errors and stops at uipc_stat_kernel.txt Created.; with the flag on it prints none and stops at the same UART line, so the F28 boundary does not move. The model is [A] for LNKCAP max 3 and for zero-delay training, and its LNKSTA readback is [I] (no observer)."
+evidence = ["E9349", "E9344"]
