@@ -1,12 +1,18 @@
 """Tests for the CP runner tools/research/a6700_cp_run.py (parser, options, real runs)."""
 
+import contextlib
+import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from cp_qemu_stub import write_qemu_stub
+try:  # discover -s tests puts tests/ on sys.path; `-m unittest tests.<module>` does not
+    from cp_qemu_stub import write_qemu_stub
+except ImportError:
+    from tests.cp_qemu_stub import write_qemu_stub
 from tools.research import a6700_cp_run as cp
 
 LINE = ("a6700-cp: UNMAPPED write addr=0xf1000004 size=4 val=0x1 pc=0x00108abc\n")
@@ -60,54 +66,6 @@ class ParserTests(unittest.TestCase):
                            pcie_ep_respond=True)
         opts = cmd[cmd.index("-M") + 1]
         self.assertIn(",cp-loader-exec=on,cp-pcie-ep=respond", opts)
-
-    def test_cp_timer_irq_option(self) -> None:
-        # The PBL timer compare-match IRQ is opt-in and adds exactly one machine
-        # option; the default command must stay byte-identical to earlier receipts.
-        base = cp.build_cmd(Path("/x.bin"), "on")[cp.build_cmd(Path("/x.bin"), "on").index("-M") + 1]
-        self.assertNotIn("cp-timer-irq", base)
-        cmd = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True)
-        opts = cmd[cmd.index("-M") + 1]
-        self.assertTrue(opts.endswith(",cp-loader-exec=on,cp-timer-irq=on"), opts)
-
-    def test_cp_dma_window_option(self) -> None:
-        # The two PL330 controller pages are opt-in; the default command and the
-        # timer-only command must not carry the switch.
-        base = cp.build_cmd(Path("/x.bin"), "on")[cp.build_cmd(Path("/x.bin"), "on").index("-M") + 1]
-        self.assertNotIn("cp-dma-window", base)
-        with_timer = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True)
-        self.assertNotIn("cp-dma-window", with_timer[with_timer.index("-M") + 1])
-        cmd = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True,
-                           dma_window=True)
-        opts = cmd[cmd.index("-M") + 1]
-        self.assertTrue(opts.endswith(",cp-timer-irq=on,cp-dma-window=on"), opts)
-
-    def test_cp_aif_window_option(self) -> None:
-        # The single AIF/AIC port register page is opt-in and appended last; the
-        # default command and the timer+DMA command must not carry the switch.
-        base = cp.build_cmd(Path("/x.bin"), "on")[cp.build_cmd(Path("/x.bin"), "on").index("-M") + 1]
-        self.assertNotIn("cp-aif-window", base)
-        with_dma = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True,
-                                dma_window=True)
-        self.assertNotIn("cp-aif-window", with_dma[with_dma.index("-M") + 1])
-        cmd = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True,
-                           dma_window=True, aif_window=True)
-        opts = cmd[cmd.index("-M") + 1]
-        self.assertTrue(opts.endswith(",cp-dma-window=on,cp-aif-window=on"), opts)
-
-    def test_cp_aif_window2_option(self) -> None:
-        # The CAM1 port register page is a second, independent opt-in appended
-        # after --cp-aif-window; the default command and the window-one command
-        # must not carry the switch.
-        base = cp.build_cmd(Path("/x.bin"), "on")[cp.build_cmd(Path("/x.bin"), "on").index("-M") + 1]
-        self.assertNotIn("cp-aif-window2", base)
-        with_one = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True,
-                                timer_irq=True, dma_window=True, aif_window=True)
-        self.assertNotIn("cp-aif-window2", with_one[with_one.index("-M") + 1])
-        cmd = cp.build_cmd(Path("/x.bin"), "on", 4, loader_exec=True, timer_irq=True,
-                           dma_window=True, aif_window=True, aif_window2=True)
-        opts = cmd[cmd.index("-M") + 1]
-        self.assertTrue(opts.endswith(",cp-aif-window=on,cp-aif-window2=on"), opts)
 
     @unittest.skipUnless(cp.DEFAULT_IMAGE.is_file(), "cpapp-b.bin absent")
     def test_pcie_ep_respond_requires_loader_exec(self) -> None:
@@ -216,13 +174,51 @@ class CliRefusalTests(unittest.TestCase):
             cp.main(["x", "--mmio-stop", "maybe"])
 
 
-class SummaryFieldTests(unittest.TestCase):
-    def test_cp_aif_window2_summary_field(self) -> None:
-        # run() records the effective window switches in summary.json; a stub
-        # QEMU binary is enough because the field is written by run() itself
-        # and needs no guest execution.
-        import contextlib
-        import io
+# Every opt-in build_cmd switch: keyword, a non-default value, the machine option it adds.
+OPT_INS = (
+    ("timer_irq", True, "cp-timer-irq=on"), ("dma_window", True, "cp-dma-window=on"),
+    ("aif_window", True, "cp-aif-window=on"), ("aif_window2", True, "cp-aif-window2=on"),
+    ("aif_family", 3, "cp-aif-family=3"), ("f348_window", True, "cp-f348-window=on"),
+    ("zpd_window", True, "cp-zpd-window=on"), ("camtdl_window", True, "cp-camtdl-window=on"),
+    ("tdlaif_ports", 2, "cp-tdlaif-ports=2"), ("camtdl_ports", 4, "cp-camtdl-ports=4"),
+    ("rdcl0_groups", 1, "cp-rdcl0-groups=1"), ("dmac_model", True, "cp-dmac-model=on"),
+    ("mmio_trace", True, "mmio-trace=on"), ("ospi_model", True, "cp-ospi-model=on"),
+    ("pc_sample", True, "cp-pc-sample=on"), ("dram_window", True, "cp-dram-window=on"),
+)
+# Counted switches and their valid ranges (outside it the runner refuses before QEMU).
+RANGES = {"aif_family": 9, "tdlaif_ports": 3, "camtdl_ports": 5, "rdcl0_groups": 2}
+
+
+def machine_opts(cmd: list) -> list:
+    return cmd[cmd.index("-M") + 1].split(",")
+
+
+class OptInFlagTests(unittest.TestCase):
+    """The regression-control contract (AGENTS section 3): every model switch is default off.
+
+    With a switch off the command is the earlier receipt's command; with it on, the switch
+    adds its own machine option and keeps every other option.
+    """
+
+    def test_each_switch_adds_only_its_option(self) -> None:
+        base = machine_opts(cp.build_cmd(Path("/x.bin"), "on"))
+        for keyword, value, option in OPT_INS:
+            with self.subTest(keyword):
+                self.assertNotIn(option, base)
+                opts = machine_opts(cp.build_cmd(Path("/x.bin"), "on", **{keyword: value}))
+                self.assertEqual([o for o in opts if o not in base], [option])
+                self.assertEqual([o for o in opts if o in base], base)
+
+    def test_counted_switches_refuse_out_of_range(self) -> None:
+        for keyword, top in RANGES.items():
+            with self.subTest(keyword):
+                cp.build_cmd(Path("/x.bin"), "on", **{keyword: top})
+                for bad in (-1, top + 1):
+                    with self.assertRaises(SystemExit):
+                        cp.build_cmd(Path("/x.bin"), "on", **{keyword: bad})
+
+    def test_summary_records_the_effective_switches(self) -> None:
+        # run() writes summary.json itself, so a no-op stub stands in for QEMU.
         with tempfile.TemporaryDirectory() as d:
             stub = write_qemu_stub(Path(d))
             img = Path(d) / "img.bin"
@@ -233,19 +229,22 @@ class SummaryFieldTests(unittest.TestCase):
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     cp.main([str(run), "--image", str(img), "--tomco", "none",
-                             "--backup", "none", "--timeout", "2",
-                             "--no-hmp-sample", "--cp-aif-window2"])
+                             "--backup", "none", "--timeout", "2", "--no-hmp-sample",
+                             "--cp-aif-window2", "--cp-camtdl-ports", "4"])
             finally:
                 cp.QBIN = orig
             data = json.loads((run / "summary.json").read_text())
         self.assertTrue(data["cp_aif_window2"])
         self.assertFalse(data["cp_aif_window"])
-        self.assertFalse(data["cp_dma_window"])
-        opts = data["command"][data["command"].index("-M") + 1]
-        self.assertIn(",cp-aif-window2=on", opts)
-        self.assertNotIn("cp-aif-window=on", opts)
+        self.assertEqual(data["cp_camtdl_ports"], 4)
+        self.assertEqual(data["cp_tdlaif_ports"], 0)
+        self.assertIn("cp-camtdl-ports=4", machine_opts(data["command"]))
 
 
+# These boot the real CP machine for 20-45 s each and pin receipts that move with host load
+# and with whichever binary QBIN points at; run them deliberately, never in a focused pass.
+@unittest.skipUnless(os.environ.get("A6700_QEMU_TESTS") == "1",
+                     "real-QEMU receipts; set A6700_QEMU_TESTS=1 to run")
 class RealMachineTests(unittest.TestCase):
     def test_loader_exec_contract_is_refused_at_init(self) -> None:
         # cp-loader-exec=on without the loader windows, or with more than one

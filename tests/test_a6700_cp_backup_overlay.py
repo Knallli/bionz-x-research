@@ -20,7 +20,10 @@ from pathlib import Path
 from unittest import mock
 
 from project_paths import PROJECT_ROOT
-from cp_qemu_stub import write_qemu_stub
+try:  # discover -s tests puts tests/ on sys.path; `-m unittest tests.<module>` does not
+    from cp_qemu_stub import write_qemu_stub
+except ImportError:
+    from tests.cp_qemu_stub import write_qemu_stub
 from tools.research import a6700_cp_backup_overlay as ov
 from tools.research import a6700_cp_run as cp
 
