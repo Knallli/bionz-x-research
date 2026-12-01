@@ -115,6 +115,8 @@ records = [
   "E9350",
   # E9351 adds the opt-in cp-ospi-model (CONFIG bit 31 idle; other offsets fail-closed) to the CP machine and one flag-on / flag-off observer-free run pair: the idle wait passes, the boot stalls on the +0x14 readback wait (claim C985).
   "E9351",
+  # E9352 adds the log-only opt-in ap-send-trace (identifies the 0x9059000e len 52 sender: vdf_srvc_set_timecode from sequence_boot::run_i, a blocking wait) and the opt-in cp-vdf-timecode (constant status-0 reply); flag-on head 27 -> 28, next row 0x92840747 cmd 0x033f (claim C986).
+  "E9352",
 ]
 
 [[entity]]
@@ -1788,3 +1790,10 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9351 (opt-in cp-ospi-model on the CP machine, default off; CONFIG bit 31 reads 1 as idle, other offsets of 0xF1054000 fail-closed; binary qemu-system-aarch64-ospi-e9351 SHA-256 430b71aa...; observer-free tools.research.a6700_cp_run, no HMP, mmio-stop off, 200 s wall, flag-on and flag-off runs): the driver's CSPI_WaitForControlerReady poll on CONFIG passes with the model; the boot then stalls on a write-then-readback wait on +0x14 (8953 reads, value 0, PC 0x62D5AC). UART is empty in both runs. The ADAM_BOOT string has no code reference, so the boot anchor is not established. No producer for the command-done bit is decoded."
 evidence = ["E9351", "E9350", "E9349"]
+
+[[claim]]
+id = "C986"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9352 (log-only opt-ins ap-send-trace and ap-send-trace-dst, and opt-in cp-vdf-timecode, all default off; binary qemu-system-aarch64-f12-vdftc SHA-256 d4ebcff7...; observer-free tools.research.a6700_run, stall gate 60 s, max wall 200 s, E9349 l3-on set): the head-28 row dst 0x9059000e len 52 is a DataflowInfra message (0x18 header + 28-byte body cmd 0x2001/0x0205) sent by appFw infra_wrapper_bb::detail::vdf_srvc_set_timecode (Ghidra 0x35b14a8), called from model::sequence_boot::run_i on thread SeqQueueCommon, which blocks in ReceiveASync without timeout. The CP class VDF::VdfSrvcCmdSetTimeCode (Validate 0x6b8de2, Execute 0x6b8e48) replies id 0x1205 with constant status 0 for this body; the reply writer ctx+0x88 is not located, so the 36-byte reply wire is [I]/[A]. With cp-vdf-timecode on the row is answered, the AP retires the reply and the head moves 27 -> 28; with it off the boot stays at 27. The next row (0x92840747 len 8 cmd 0x033f, same src qid) is refused by the SEQ tripwire; the ring stays full and the UART end line is unchanged."
+evidence = ["E9352", "E9348", "E9349"]

@@ -3724,7 +3724,8 @@
         "C982",
         "C983",
         "C984",
-        "C985"
+        "C985",
+        "C986"
       ],
       "inactive_claims": [
         "C09"
@@ -31317,6 +31318,13 @@
         "id": "C982",
         "file": "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C986",
+        "file": "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
+        "status": "open"
       }
     ],
     "E9349": [
@@ -31338,6 +31346,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C985",
+        "file": "9349-a6700-pcie-link-gen3-opt-in.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C986",
         "file": "9349-a6700-pcie-link-gen3-opt-in.md",
         "status": "open"
       }
@@ -31364,6 +31379,15 @@
         "kind": "claim",
         "id": "C985",
         "file": "9351-a6700-cp-ospi-config-model.md",
+        "status": "open"
+      }
+    ],
+    "E9352": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C986",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         "status": "open"
       }
     ],
@@ -37585,6 +37609,9 @@
       "qemu-a6700"
     ],
     "9351-a6700-cp-ospi-config-model.md": [
+      "qemu-a6700"
+    ],
+    "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
