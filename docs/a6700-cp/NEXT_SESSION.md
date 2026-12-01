@@ -1,11 +1,21 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9344. The newest records are E9344 (F28 opt-in root-status model, 2026-12-01),
+E9230–E9344. The newest records are E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
+
+## HANDOFF (E9345): what follows `uipc_stat_kernel.txt Created.` (static, no run)
+
+- **Found.** The line is printed by `FUN_00102228` in `usr_full/kmod/osal_uipc.ko`, the OSAL UIPC stat dump. It
+  creates `/tmp/uipc_stat_kernel.txt`, prints the line, then copies `/proc/osal/uipc` into the file in 128-byte
+  steps. No printk follows on success, so the flat UART is expected from this code. Record: [E9345](../evidence/9345-a6700-f28-uipc-stat-dump-after-created-static.md), claim C979.
+- **Not found.** No device register or MMIO is named. The possible wait is the `/proc/osal/uipc` read handler
+  (not decoded yet). No confirming run was made, because the F28 rule requires a named awaited register.
+- **Next.** Decode the `/proc/osal/uipc` read handler in `osal_uipc.ko` (static). Run only if it names a concrete
+  register, using `--stop-on-uart` and `--stall-after 60` on the `emmc-full-live2` base.
 
 ## HANDOFF (E9344): F28 root-status W1C moves the boot one line
 

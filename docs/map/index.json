@@ -3717,7 +3717,8 @@
         "C110",
         "C111",
         "C112",
-        "C978"
+        "C978",
+        "C979"
       ],
       "inactive_claims": [
         "C09"
@@ -31219,6 +31220,22 @@
         "id": "C977",
         "file": "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C979",
+        "file": "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
+        "status": "open"
+      }
+    ],
+    "E9345": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C979",
+        "file": "9345-a6700-f28-uipc-stat-dump-after-created-static.md",
+        "status": "open"
       }
     ],
     "README": [
@@ -37418,6 +37435,9 @@
       "qemu-a6700"
     ],
     "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md": [
+      "qemu-a6700"
+    ],
+    "9345-a6700-f28-uipc-stat-dump-after-created-static.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
