@@ -40,4 +40,4 @@ echo
 echo "next steps"
 echo "  $PY -m tools.research.a6700_preflight"
 echo "  $PY -m tools.research.ghidra_mcp env"
-echo "  $PY -m tools.research.ghidra_mcp start --project ~/ghidra-projects/a6700-headless.gpr"
+echo "  $PY -m tools.research.ghidra_mcp start --all     # shared servers 8089/8090/8091"
