@@ -5,35 +5,42 @@
   python -m tools.research.ghidra_mcp start  --project ~/ghidra-projects/a6700-headless.gpr
   python -m tools.research.ghidra_mcp status --port 8089
   python -m tools.research.ghidra_mcp stop   --port 8089
+  python -m tools.research.ghidra_mcp headless-import --file <binary> --project-dir <dir> --project-name <name>
 
 It replaces the former host-specific ``artifacts/tools/ghidra-mcp/run-headless*.sh``
 scripts: the Ghidra home, Java, jar and project paths come from
 :func:`project_paths.host_config`, and the pid/log files are written to the
 non-synced host state directory so a machine hand-off never carries a stale pid.
 Only ``start``/``stop`` mutate anything; ``env`` and ``command`` are read-only.
+``headless-import`` prints the analyzeHeadless command and only runs it with ``--run``.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 
-from project_paths import PROJECT_ROOT, host_config, host_state_dir
-from tools.research.host_check import port_is_free
+from project_paths import PROJECT_ROOT, host_config, host_platform, host_state_dir
+from tools.research.host_check import BOOTSTRAP_HINT, port_is_free
 
 DEFAULT_PORT = 8089
 DEFAULT_BIND = "127.0.0.1"
 DEFAULT_HEAP = "4g"
 DEFAULT_PROJECT = "a6700-headless.gpr"
+DEFAULT_PROCESSOR = "AARCH64:LE:64:v8A"
+LARGE_PROGRAM_BYTES = 64 * 1024 * 1024
 JAR_RELATIVE = Path("artifacts") / "tools" / "ghidra-mcp" / "src" / "target" / "GhidraMCP-7.1.0.jar"
 MAIN_CLASS = "com.xebyte.headless.GhidraMCPHeadlessServer"
 _JAVA_ENV = "A6400_GHIDRA_MCP_JAVA"
 _JAR_ENV = "A6400_GHIDRA_MCP_JAR"
+_HEADLESS_NAME = "analyzeHeadless.bat" if os.name == "nt" else "analyzeHeadless"
 
 
 def _executable(path: str) -> str | None:
@@ -43,15 +50,33 @@ def _executable(path: str) -> str | None:
     return shutil.which(path)
 
 
-def _homebrew_jdks() -> list[str]:
-    """macOS Homebrew JDKs ordered newest first (unversioned 'openjdk' first)."""
+def _jdk_locations(platform: str) -> list[tuple[Path, str]]:
+    """(directory, glob) pairs whose children may be a JDK home with ``bin/java``."""
+    if platform == "macos":
+        return [(Path("/opt/homebrew/opt"), "openjdk*"), (Path("/usr/local/opt"), "openjdk*")]
+    if platform in ("linux", "wsl"):
+        return [(Path("/usr/lib/jvm"), "*")]
+    if platform == "windows":
+        programs = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
+        return [(programs / "Java", "jdk*"), (programs / "Eclipse Adoptium", "jdk*"),
+                (programs / "Microsoft", "jdk*")]
+    return []
+
+
+def installed_jdks(platform: str = "") -> list[str]:
+    """Java launchers under the usual JDK install roots for ``platform``, newest first.
+
+    Unversioned directories sort first (for example Homebrew's plain ``openjdk``).
+    """
+    platform = platform or host_platform()
+    launcher = "java.exe" if platform == "windows" else "java"
     found: list[tuple[int, str]] = []
-    for prefix in (Path("/opt/homebrew/opt"), Path("/usr/local/opt")):
-        if not prefix.is_dir():
+    for root, pattern in _jdk_locations(platform):
+        if not root.is_dir():
             continue
-        for directory in prefix.glob("openjdk*"):
-            if found_java := _executable(str(directory / "bin" / "java")):
-                match = re.search(r"@(\d+)", directory.name)
+        for directory in root.glob(pattern):
+            if found_java := _executable(str(directory / "bin" / launcher)):
+                match = re.search(r"(\d+)", directory.name)
                 found.append((int(match.group(1)) if match else 999, found_java))
     return [path for _, path in sorted(found, key=lambda item: item[0], reverse=True)]
 
@@ -61,22 +86,26 @@ def resolve_java(config: dict, override: str = "") -> str | None:
 
     An explicit ``override``/``A6400_GHIDRA_MCP_JAVA`` always wins. On macOS the
     Homebrew JDKs (newest first) come before ``JAVA_HOME``/``PATH`` because the
-    Homebrew default ``openjdk@17`` is too old for Ghidra 12; elsewhere
-    ``JAVA_HOME`` wins, matching the pinned REA toolchain.
+    Homebrew default ``openjdk@17`` is too old for Ghidra 12. Elsewhere ``JAVA_HOME``
+    wins, matching the pinned REA toolchain, and the JDKs under the system roots
+    (``/usr/lib/jvm``, ``%ProgramFiles%``) are only a fallback when nothing is found first.
     """
     for candidate in (override, os.environ.get(_JAVA_ENV, "")):
         if candidate and (found := _executable(candidate)):
             return found
     java_home = Path(os.environ["JAVA_HOME"]) / "bin" / ("java.exe" if os.name == "nt" else "java") \
         if os.environ.get("JAVA_HOME") else None
+    platform = config.get("platform") or host_platform()
     ordered: list[str | None] = []
-    if config.get("platform") == "macos":
-        ordered += _homebrew_jdks()
+    if platform == "macos":
+        ordered += installed_jdks(platform)
         ordered.append(str(java_home) if java_home else None)
+        ordered.append(shutil.which("java"))
     else:
         ordered.append(str(java_home) if java_home else None)
         ordered.append(os.environ.get("JAVA", ""))
-    ordered.append(shutil.which("java"))
+        ordered.append(shutil.which("java"))
+        ordered += installed_jdks(platform)
     for candidate in ordered:
         if candidate and (found := _executable(candidate)):
             return found
@@ -137,9 +166,22 @@ def read_pid(port: int) -> int | None:
         return None
 
 
+def _windows_task_listed(pid: int) -> bool:
+    """True when ``tasklist`` lists ``pid``; a failed query counts as alive (fail closed)."""
+    try:
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+                             capture_output=True, text=True, timeout=15, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return f'"{pid}"' in out
+
+
 def process_alive(pid: int) -> bool:
     if pid <= 0:
         return False
+    if os.name == "nt":
+        # On Windows os.kill(pid, 0) is not a probe: signal 0 is CTRL_C_EVENT.
+        return _windows_task_listed(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -154,7 +196,7 @@ def process_alive(pid: int) -> bool:
 def start(args) -> int:
     config = host_config()
     if not config.get("ghidra_home"):
-        print("error: GHIDRA_HOME / host_config ghidra_home is unset; run scripts/bootstrap",
+        print(f"error: GHIDRA_HOME / host_config ghidra_home is unset; run {BOOTSTRAP_HINT}",
               file=sys.stderr)
         return 2
     ghidra_home = Path(config["ghidra_home"]).expanduser()
@@ -251,8 +293,142 @@ def command_report(args) -> int:
     if args.json:
         print(json.dumps(command, indent=2))
     else:
-        print(" ".join(command))
+        print(display_command(command))
     return 0
+
+
+def display_command(argv: list[str]) -> str:
+    """argv rendered for the host shell: cmd-style quoting on Windows, POSIX quoting elsewhere."""
+    return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+
+
+def resolve_analyze_headless(config: dict) -> Path:
+    if not config.get("ghidra_home"):
+        raise ValueError(f"GHIDRA_HOME / host_config ghidra_home is unset; run {BOOTSTRAP_HINT}")
+    return Path(config["ghidra_home"]).expanduser() / "support" / _HEADLESS_NAME
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tracked_paths(root: Path, relative: Path) -> list[str] | None:
+    """Git-tracked files under ``relative``; None when git cannot answer (fail closed)."""
+    try:
+        result = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", str(relative)],
+                                capture_output=True, text=True, timeout=60, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return [name for name in result.stdout.split("\0") if name]
+
+
+def check_project_dir(root: Path, target: Path) -> str:
+    """Refusal reason for a resolved project directory, or '' when it may be written.
+
+    Outside the repository anything goes. Inside it only ``artifacts/`` is writable,
+    and only while no git-tracked path lies under the target.
+    """
+    repo = root.resolve()
+    artifacts = (repo / "artifacts").resolve()
+    if target != repo and repo not in target.parents:
+        return ""
+    if target != artifacts and artifacts not in target.parents:
+        return f"refusing project dir inside the repository outside artifacts/: {target}"
+    tracked = tracked_paths(repo, target.relative_to(repo))
+    if tracked is None:
+        return f"cannot verify that no tracked paths exist under {target}; refusing"
+    if tracked:
+        return f"refusing project dir that contains git-tracked paths: {tracked[0]}"
+    return ""
+
+
+def plan_headless_import(config: dict, *, source_file: str, project_dir: str, project_name: str,
+                         sha256: str = "", processor: str = DEFAULT_PROCESSOR,
+                         analysis: bool | None = None, max_cpu: int = 0, timeout: int = 0,
+                         post_script: str = "", script_args: list[str] | tuple = (),
+                         overwrite: bool = False, java: str = "") -> tuple[list[str], dict]:
+    """analyzeHeadless argv and environment, or ValueError naming the refusal.
+
+    Nothing is executed or written here. Auto-analysis defaults to off for programs of
+    ``LARGE_PROGRAM_BYTES`` or more. Without ``overwrite`` the import is never given
+    ``-overwrite``, so analyzeHeadless keeps any existing program of the same name.
+    """
+    source = Path(source_file).expanduser().resolve()
+    if not source.is_file():
+        raise ValueError(f"import file not found: {source}")
+    if sha256:
+        actual = sha256_file(source)
+        if actual != sha256.strip().lower():
+            raise ValueError(f"sha256 mismatch for {source}: expected {sha256}, got {actual}")
+    if not project_name or project_name in (".", "..") or "/" in project_name or "\\" in project_name:
+        raise ValueError(f"project name must be a plain name, got {project_name!r}")
+    target = Path(project_dir).expanduser().resolve()
+    reason = check_project_dir(Path(config.get("repo_root") or PROJECT_ROOT), target)
+    if reason:
+        raise ValueError(reason)
+    if max_cpu < 0 or timeout < 0:
+        raise ValueError("--max-cpu and --timeout must be >= 0")
+    if script_args and not post_script:
+        raise ValueError("--script-arg requires --post-script")
+    analyze = resolve_analyze_headless(config)
+    if not analyze.is_file():
+        raise ValueError(f"analyzeHeadless not found: {analyze}")
+    java_path = resolve_java(config, java)
+    if not java_path:
+        raise ValueError("no Java found; set JAVA_HOME or A6400_GHIDRA_MCP_JAVA")
+
+    if analysis is None:
+        analysis = source.stat().st_size < LARGE_PROGRAM_BYTES
+    argv = [str(analyze), str(target), project_name, "-import", str(source),
+            "-processor", processor]
+    if not analysis:
+        argv.append("-noanalysis")
+    if max_cpu:
+        argv += ["-max-cpu", str(max_cpu)]
+    if timeout:
+        argv += ["-analysisTimeoutPerFile", str(timeout)]
+    if overwrite:
+        argv.append("-overwrite")
+    if post_script:
+        script = Path(post_script)
+        script_name = post_script
+        if len(script.parts) > 1:
+            resolved = script.expanduser().resolve()
+            if not resolved.is_file():
+                raise ValueError(f"post script not found: {resolved}")
+            argv += ["-scriptPath", str(resolved.parent)]
+            script_name = resolved.name
+        # -postScript consumes every following token as a script argument, so it goes last.
+        argv += ["-postScript", script_name, *script_args]
+    env = dict(os.environ)
+    env["JAVA_HOME"] = str(Path(java_path).parent.parent)
+    return argv, env
+
+
+def headless_import(args) -> int:
+    config = host_config()
+    try:
+        argv, env = plan_headless_import(
+            config, source_file=args.file, project_dir=args.project_dir,
+            project_name=args.project_name, sha256=args.sha256, processor=args.processor,
+            analysis=args.analysis, max_cpu=args.max_cpu, timeout=args.timeout,
+            post_script=args.post_script, script_args=args.script_args,
+            overwrite=args.overwrite, java=args.java)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    print(f"JAVA_HOME={env['JAVA_HOME']}")
+    print(display_command(argv))
+    if not args.run:
+        print("dry-run: nothing executed; add --run to import")
+        return 0
+    return subprocess.run(argv, env=env, check=False).returncode
 
 
 def main(argv=None) -> int:
@@ -273,6 +449,28 @@ def main(argv=None) -> int:
         if name in ("env", "command"):
             child.add_argument("--json", action="store_true")
         child.set_defaults(func=handler)
+    headless = sub.add_parser("headless-import", help="print (and with --run execute) an analyzeHeadless import")
+    headless.add_argument("--file", required=True, help="binary to import")
+    headless.add_argument("--sha256", default="", help="expected SHA-256 of --file")
+    headless.add_argument("--project-dir", required=True,
+                          help="Ghidra project directory: outside the repo, or under artifacts/")
+    headless.add_argument("--project-name", required=True)
+    headless.add_argument("--processor", default=DEFAULT_PROCESSOR)
+    mode = headless.add_mutually_exclusive_group()
+    mode.add_argument("--analysis", dest="analysis", action="store_true", default=None,
+                      help="force auto-analysis on")
+    mode.add_argument("--no-analysis", dest="analysis", action="store_false", default=None,
+                      help="force -noanalysis (default for programs of 64 MiB or more)")
+    headless.add_argument("--max-cpu", type=int, default=0, help="analyzeHeadless -max-cpu")
+    headless.add_argument("--timeout", type=int, default=0,
+                          help="analyzeHeadless -analysisTimeoutPerFile, seconds")
+    headless.add_argument("--overwrite", action="store_true",
+                          help="replace an existing program of the same name")
+    headless.add_argument("--post-script", default="", help="-postScript name or path")
+    headless.add_argument("--script-arg", action="append", default=[], dest="script_args")
+    headless.add_argument("--java", default="")
+    headless.add_argument("--run", action="store_true", help="execute instead of dry-run")
+    headless.set_defaults(func=headless_import)
     args = parser.parse_args(argv)
     return args.func(args)
 

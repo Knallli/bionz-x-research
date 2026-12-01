@@ -25,6 +25,12 @@
       "reviewed": "2026-11-26",
       "evidence_span": "see record index"
     },
+    "ghidra-a6700": {
+      "title": "Ghidra a6700 shared projects and program manifest",
+      "doc": "docs/map/ghidra-a6700.md",
+      "reviewed": "2026-12-01",
+      "evidence_span": "E9301, E9309"
+    },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
       "doc": "docs/map/hardware-live.md",
@@ -381,6 +387,50 @@
         "C02",
         "C05",
         "C08"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.a6700-shared-server": {
+      "area": "ghidra-a6700",
+      "name": "Shared GhidraMCP servers for the a6700 projects",
+      "kind": "tool",
+      "address": null,
+      "aliases": [
+        "a6700-headless",
+        "a6700-appfw-full",
+        "a6700-cp",
+        "8089",
+        "8090",
+        "8091",
+        "GhidraMCP",
+        "list_project_files",
+        "get_metadata",
+        "list_open_programs"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-a6700-shared-server",
+      "active_claims": [
+        "C01",
+        "C02",
+        "C05"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.cp-program": {
+      "area": "ghidra-a6700",
+      "name": "Shared CP program /cp/cpapp-b.bin",
+      "kind": "module",
+      "address": "0x00108000",
+      "aliases": [
+        "cpapp-b.bin",
+        "/cp/cpapp-b.bin",
+        "0x00108000",
+        "ARM:LE:32:v7"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-cp-program",
+      "active_claims": [
+        "C02",
+        "C03",
+        "C04"
       ],
       "inactive_claims": []
     },
@@ -4955,6 +5005,7 @@
     }
   },
   "addresses": {
+    "0x00108000": "ghidra.cp-program",
     "0x602affb8": "fn.giveback",
     "0x602b2424": "fn.start-trans",
     "0x602b253c": "fn.do-control-status",
@@ -30294,6 +30345,45 @@
     ],
     "E9301": [
       {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C02",
+        "file": "9301-a6700-bk4-item-7b-consumer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C03",
+        "file": "9301-a6700-bk4-item-7b-consumer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C04",
+        "file": "9301-a6700-bk4-item-7b-consumer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "frontier",
+        "id": "F01",
+        "file": "9301-a6700-bk4-item-7b-consumer.md"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9301-a6700-bk4-item-7b-consumer.md"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "hazard",
+        "id": "H22",
+        "file": "9301-a6700-bk4-item-7b-consumer.md"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C120",
@@ -30389,7 +30479,41 @@
         "file": "9304-a6700-adf-svc-92840747.md"
       }
     ],
+    "E9308": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9308-a6700-bk4-idt-sa-init.md"
+      }
+    ],
     "E9309": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C01",
+        "file": "9309-a6700-bk4-idt-top-statemachine.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C05",
+        "file": "9309-a6700-bk4-idt-top-statemachine.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9309-a6700-bk4-idt-top-statemachine.md"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "hazard",
+        "id": "H24",
+        "file": "9309-a6700-bk4-idt-top-statemachine.md"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -36578,6 +36702,7 @@
       "qemu-a6700"
     ],
     "9301-a6700-bk4-item-7b-consumer.md": [
+      "ghidra-a6700",
       "qemu-a6700"
     ],
     "9302-a6700-adf-svc-909c015b.md": [
@@ -36602,6 +36727,7 @@
       "qemu-a6700"
     ],
     "9309-a6700-bk4-idt-top-statemachine.md": [
+      "ghidra-a6700",
       "qemu-a6700"
     ],
     "9310-a6700-adf-img-queue.md": [

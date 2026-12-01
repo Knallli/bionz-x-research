@@ -1,0 +1,103 @@
+# Knowledge-map source: Ghidra a6700 shared projects and the program manifest.
+# See docs/map/README.md for the schema. Claims cite evidence records; the record
+# index on the generated page is extracted from the files themselves.
+
+[meta]
+area = "ghidra-a6700"
+title = "Ghidra a6700 shared projects and program manifest"
+scope = """
+The shared GhidraMCP headless servers for the ILCE-6700 analysis: project a6700-headless on
+127.0.0.1:8089 (shared by all agents), a6700-appfw-full on 8090 and a6700-cp on 8091. Covers how
+the shared CP program is used, the hazards of closing or re-basing a program another agent may
+have analysed, and what the read-only program manifest can and cannot tell you.
+Pointers, not separately mapped: tools/research/a6700_ghidra_manifest.py (read-only listing of
+every program per project and folder, with strmap presence; artifacts/a6700-boot/analysis/
+ghidra-manifest/); tools/research/a6700_disasm.py (byte-level disassembly and direct-reference scan,
+no Ghidra); tools/research/string_xref_index.py (per-module strmap SQLite files under
+artifacts/a6700-boot/analysis/strmap/); and the headless-import subcommand of
+tools/research/ghidra_mcp.py (a dry run unless --run). Machine evidence is in the qemu-a6700 area.
+The 8092 loader project is outside the default manifest.
+"""
+evidence_span = "E9301, E9309"
+reviewed = "2026-12-01"
+records = ["E9301", "E9309"]
+
+[[entity]]
+id = "ghidra.a6700-shared-server"
+kind = "tool"
+name = "Shared GhidraMCP servers for the a6700 projects"
+aliases = ["a6700-headless", "a6700-appfw-full", "a6700-cp", "8089", "8090", "8091", "GhidraMCP", "list_project_files", "get_metadata", "list_open_programs"]
+summary = "Loopback GhidraMCP servers: a6700-headless on 127.0.0.1:8089, a6700-appfw-full on 8090 and a6700-cp on 8091. get_metadata and open_program open a program on first use, so the manifest tool calls only get_project_info, list_open_programs and list_project_files, and never opens, imports, saves or closes."
+
+[[entity]]
+id = "ghidra.cp-program"
+kind = "module"
+name = "Shared CP program /cp/cpapp-b.bin"
+aliases = ["cpapp-b.bin", "/cp/cpapp-b.bin", "0x00108000", "ARM:LE:32:v7"]
+address = "0x00108000"
+summary = "The standalone CP image imported in the shared a6700-headless project at /cp/cpapp-b.bin, flat ARM32 with image base 0x00108000 (Ghidra address equals the runtime VA). E9301 and E9309 use it."
+
+[[claim]]
+id = "C01"
+entities = ["ghidra.a6700-shared-server"]
+status = "verified-offline"
+text = "The shared headless server on 127.0.0.1:8089 holds the shared program /cp/cpapp-b.bin. E9309 read it with read-only queries, plus one authorized TMode change and function creation, and backed its claims with pinned byte scans."
+evidence = ["E9309"]
+
+[[claim]]
+id = "C02"
+entities = ["ghidra.a6700-shared-server", "ghidra.cp-program"]
+status = "verified-offline"
+text = "Closing the shared CP program with save:false discarded another worker's unsaved in-memory analysis of 48,731 functions; the reopened program was a raw import with 0 functions (E9301 section 11.11)."
+evidence = ["E9301"]
+
+[[claim]]
+id = "C03"
+entities = ["ghidra.cp-program"]
+status = "verified-offline"
+text = "The restore of /cp/cpapp-b.bin took set_image_base 0x00108000 plus about 8 minutes of full auto-analysis and reached 48,721 functions, not the 48,731 lost. Only a save made the restored state survive the next close."
+evidence = ["E9301"]
+
+[[claim]]
+id = "C04"
+entities = ["ghidra.cp-program"]
+status = "verified-offline"
+text = "The CP image is imported as ARM:LE:32:v7 at image base 0x00108000, so Ghidra addresses equal the runtime VA and the flat file offset is the address minus 0x00108000."
+evidence = ["E9301"]
+
+[[claim]]
+id = "C05"
+entities = ["ghidra.a6700-shared-server"]
+status = "verified-offline"
+text = "A zero getReferencesTo result on the shared program is not proof that nothing writes or reads an address. Register-indirect stores (addresses built by movw/movt) and register-indexed tables are invisible to the reference table, so E9309 confirmed its claims with pinned byte scans."
+evidence = ["E9309"]
+
+[[frontier]]
+id = "F01"
+title = "Reconcile the program counts of the shared project"
+state = "open"
+entities = ["ghidra.a6700-shared-server"]
+evidence = ["E9301"]
+next = "The 2026-12-01 manifest run (artifacts/a6700-boot/analysis/ghidra-manifest/, git-ignored) counts 147 programs on a6700-headless: the server reports file_count 147 and the walk of every folder finds 147, of which 143 sit in the root and one in each of /cp, /e9301-cortex, /e9308-thumb and /e9309-thumb. The 144 (A6700_SESSION_SETUP section 2.4) and 135 (section 2.6) figures are 2026-11-29 audit numbers that this listing does not reproduce. The manifest cannot say which programs were added or removed since then. Re-run python -m tools.research.a6700_ghidra_manifest and compare the per-folder counts before quoting any total."
+
+[[frontier]]
+id = "F02"
+title = "Confirm which cpapp-b.bin program each record used"
+state = "open"
+entities = ["ghidra.cp-program"]
+evidence = ["E9301", "E9308", "E9309"]
+next = "Two programs named cpapp-b.bin are open on 8089: /cp/cpapp-b.bin (ARM:LE:32:v7, base 0x00108000) and /e9309-thumb/cpapp-b.bin (ARM:LE:32:Cortex, base 0x00000000). E9301 and E9309 name /cp/cpapp-b.bin; the isolated Cortex copies /e9301-cortex and /e9308-thumb (base 0) are cited by E9301, E9308 and E9309; no record cites /e9309-thumb. Any claim that uses a copy needs its own program path and base, and the strmap lookup by name cannot tell the copies apart. Use a6700_ghidra_manifest to list them before relying on any of them."
+
+[[hazard]]
+id = "H22"
+title = "close_program with save:false discards a shared Ghidra program's unsaved analysis"
+effect = "E9301 section 11.11: closing /cp/cpapp-b.bin without saving discarded an unsaved in-memory analysis of 48731 functions that was not the agent's own; the reopened program was a raw import with 0 functions. The restore took set_image_base 0x00108000 plus about 8 min of full auto-analysis, and only a save made it survive the next close."
+rule = "Before close_program or set_image_base on a shared program, read get_metadata and get_change_token and treat unsaved_changes: true as someone's analysis. Run create_function, rename and retype experiments in an isolated copy. A restore by set_image_base plus full analysis is a bulk action that needs a go-ahead and must end with save_program. The manifest tool never calls these endpoints."
+evidence = ["E9301"]
+
+[[hazard]]
+id = "H24"
+title = "A Ghidra reference-table miss is not proof that nothing writes or reads the address"
+effect = "E9309 section 0: Ghidra's reference table does not see register-indirect stores. The write of the 0x7B gate at 0x2F94AC is str r0,[r1] with r1 built by movw/movt, and the decision tables at 0xD578BC and 0xD578FC are indexed by register, so getReferencesTo reports 0 references for 0x17AF0E8, 0xD578BC and 0xD578FC even though they are live."
+rule = "For ownership, producer/consumer and table-use claims, do not read a zero getReferencesTo result as 'no writer/no reader'. Confirm with pinned byte scans or decode the register-building sequences, and state which method established the claim. A program count or a manifest row is not evidence about any address."
+evidence = ["E9309"]
