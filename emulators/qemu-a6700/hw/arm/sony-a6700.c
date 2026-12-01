@@ -6051,6 +6051,15 @@ static void a6700_cp_svc9004_build_reply(uint8_t out[A6700_CP_SVC9004_REPLY_LEN]
  */
 #define A6700_CP_SVC9004_4037_W1B    0x8000000fU /* [O] head-43 row in[0] */
 #define A6700_CP_SVC9004_4037_W2B    0x00000004U /* [O] selector 4 (in[1]=5) */
+/*
+ * E9324: the third observed 0x4037 row (head 47 in E9323 flag-on run r23b-on):
+ *   05 00 37 40 13 00 00 80 0d 00 00 00 ff ff ff ff
+ * Same sender FUN_035f6864 (send-only, NULL reply), in[0] = 0x80000013,
+ * in[1] = 3 (selector table case 3 -> 0x0d), in[2] = 0xffffffff.  Pinned
+ * exactly like pairs A and B; the w1 counter is not generalised.
+ */
+#define A6700_CP_SVC9004_4037_W1C    0x80000013U /* [O] head-47 row in[0] */
+#define A6700_CP_SVC9004_4037_W2C    0x0000000dU /* [O] selector 0x0d (in[1]=3) */
 
 static bool a6700_cp_svc9004_4037_is_request(const A6700CpReq *r)
 {
@@ -6058,11 +6067,13 @@ static bool a6700_cp_svc9004_4037_is_request(const A6700CpReq *r)
                   r->w[2] == A6700_CP_SVC9004_4037_W2;
     bool pair_b = r->w[1] == A6700_CP_SVC9004_4037_W1B &&
                   r->w[2] == A6700_CP_SVC9004_4037_W2B;
+    bool pair_c = r->w[1] == A6700_CP_SVC9004_4037_W1C &&
+                  r->w[2] == A6700_CP_SVC9004_4037_W2C;
     return r->len == A6700_CP_SVC9004_LEN &&
            r->rawlen >= A6700_CP_SVC9004_LEN &&
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == 0x37U && r->raw[3] == 0x40U &&
-           (pair_a || pair_b) &&
+           (pair_a || pair_b || pair_c) &&
            r->w[3] == A6700_CP_SVC9004_4037_W3;
 }
 

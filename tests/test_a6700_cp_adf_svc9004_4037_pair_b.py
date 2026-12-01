@@ -100,8 +100,10 @@ class Pair_B_Source(unittest.TestCase):
         self.assertIn("#define A6700_CP_SVC9004_4037_W1B    0x8000000fU", self.src)
         self.assertIn("#define A6700_CP_SVC9004_4037_W2B    0x00000004U", self.src)
 
-    def test_matcher_accepts_exactly_the_two_pairs(self) -> None:
-        self.assertIn("(pair_a || pair_b) &&", self.src)
+    def test_matcher_accepts_the_pinned_pairs(self) -> None:
+        # E9324 added pair C; the pair B constants and clause must remain
+        self.assertIn("bool pair_b = r->w[1] == A6700_CP_SVC9004_4037_W1B &&", self.src)
+        self.assertIn("(pair_a || pair_b || pair_c) &&", self.src)
         self.assertIn("r->w[3] == A6700_CP_SVC9004_4037_W3;", self.src)
 
     def test_act_is_still_ack_only_and_bounded(self) -> None:

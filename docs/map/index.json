@@ -3919,7 +3919,8 @@
         "C70",
         "C133",
         "C134",
-        "C135"
+        "C135",
+        "C136"
       ],
       "inactive_claims": [
         "C30",
@@ -3961,7 +3962,8 @@
         "C74",
         "C133",
         "C134",
-        "C135"
+        "C135",
+        "C136"
       ],
       "inactive_claims": [
         "C44",
@@ -30894,6 +30896,21 @@
         "status": "verified-offline"
       }
     ],
+    "E9326": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C136",
+        "file": "9326-a6700-4037-head47-pair-c-and-head49-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9326-a6700-4037-head47-pair-c-and-head49-boundary.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37035,6 +37052,9 @@
     ],
     "9325-a6700-ghidra-cpapp-b-copies-analysis.md": [
       "ghidra-a6700"
+    ],
+    "9326-a6700-4037-head47-pair-c-and-head49-boundary.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
