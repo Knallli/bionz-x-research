@@ -1,0 +1,158 @@
+# ILCE-6700 (sony-a6700) agent instructions
+
+Applies to work on `emulators/qemu-a6700/`, `tools/research/a6700_*.py`, `docs/a6700-cp/`,
+`docs/A6700_*.md`, `docs/map/qemu-a6700.md` and the a6700 evidence records. The root
+instruction file is tracked as `AGENTS.MD` (uppercase); refer to it by that exact name. Its
+rules still apply. This file adds the A6700-specific rules. Where a rule here conflicts with
+the root file, the root file wins and this file needs fixing.
+
+Start with [docs/A6700_SESSION_SETUP.md](../../docs/A6700_SESSION_SETUP.md) (checklist,
+Ghidra ports, strmap, probe conventions, parallel agents) and
+[docs/a6700-cp/NEXT_SESSION.md](../../docs/a6700-cp/NEXT_SESSION.md) (current frontier). Run
+`python -m tools.research.a6700_preflight` first.
+
+Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, **[U]** unknown,
+**[O-neg]** negative observation. Keep them apart in records.
+
+## 1. Scope and safety
+
+- Simulator work is host-only. No camera, USB, SD, service mode, `/dev/mem`, or firmware
+  write. The root standing authorizations cover the camera, not the simulator.
+- Firmware captures and `artifacts/` are inputs. Never edit them. Each run gets a fresh qcow2
+  overlay; never boot the base image or reuse an overlay.
+- A claim that execution stops, blocks or idles needs one observer-free run before it is
+  recorded (E9211, E9342): `tools.research.a6700_run` (or `a6700_cp_run`) with no gdbstub, no
+  `-S`, no single-stepping, no `--trace-int`, no HMP sampling. Label every other probe as an
+  observer: gdb (`tools/research/gdb_rsp.py`), HMP `stop`/`xp`, TCG trace, and
+  `artifacts/a6700-boot/analysis/hwtimer_probe.py` (untrusted for stop claims).
+- Silence after a marker is not an idle or looping CP. Say [U] unless a PC or queue
+  observation shows it.
+- Never sample the early window (guest about 4.5 s) with the HMP `stop` + `xp`; the run ends.
+- Guest reads that are unsafe: `cat /proc/osal/minfo` (oopses the kernel),
+  `/proc/udm/dmm_global_que` (dequeues on read), any write to `/proc/udm/dmm_log`. Full list in
+  setup section 3.
+
+## 2. Run discipline
+
+- End runs at gates, not at long timeouts. `tools/research/a6700_run.py` has
+  `--stop-on-uart REGEX`, `--fail-on-uart REGEX` (repeatable), `--stall-after S`, and
+  `--max-wall S` as the backstop. Confirm the flags exist in the file before relying on them
+  (`rg -n 'stop-on-uart|stall-after' tools/research/a6700_run.py`). `a6700_cp_run.py` has no
+  such gates; it has `--stall-kill`.
+- Use event-driven stops (a UART marker, a breakpoint hit, or process quiescence), never a
+  guessed sleep.
+- One QEMU-owning agent per run directory and per gdb port. Free ports come from
+  `free_gdb_port()`, never a hardcoded `-s` or 1234.
+- Kill only your own QEMU: `start_new_session=True`, then `os.killpg(...SIGKILL)` and
+  `proc.wait()` in `finally`. Never kill by name or pattern.
+- Parallel QEMU runs are fine. Do not cap or check host RAM for QEMU.
+- macOS limits AF_UNIX socket paths to about 104 bytes. Use short run-directory names
+  (for example `artifacts/a6700-boot/r35-x`). `a6700_run` puts `hmp.sock` inside the run
+  directory when HMP is enabled.
+- If you open a console socket, drain it from the moment of `connect()`. A client that only
+  sends wedges the guest after 8,192 bytes of output (setup section 3). Prefer `-serial file:`.
+- Logs stay bounded. `a6700_run` deletes logs above 50 MB unless `--keep-big-logs`. Check
+  `df -h` before a long run; keep roughly 6 GiB free.
+- Gdb single-stepping over hot breakpoints starves eMMC interrupts. Prefer one stop with memory
+  reads.
+- Before every run after a source edit: confirm the option or property string in the built
+  binary (`strings <qemu-binary> | rg '<name>'`), run `git diff --stat` on the touched files,
+  and grep for the new flag. A run against an old binary is not a receipt for the new code.
+- Record the exact command, the QEMU SHA-256, the machine options and `summary.json` for every
+  run. Preserve failed runs; do not overwrite a run directory.
+
+## 3. Emulator contract rules (`sony-a6700.c`)
+
+- Every new contract is an opt-in property, default off. With the flag off, the boot must still
+  stop at the same head as before (the regression control, for example `r32-ctl` in E9338).
+- ACK-only and fail-closed. Match exact words: pid, length, dst, src, type, `w1`, `w2`. A
+  neighbouring or mixed word refuses. Refusal is a stop, not a guess.
+- Only a sender that is decoded as send-only (NULL reply, no wait) may be acked. Decode the
+  sender first and cite its address.
+- Never fabricate a reply for a reply-required row or a hardware-dependent status. E9339 and
+  E9341 record the rule: no zero reply until the handler's status is decided. Record the reply
+  contract and stop.
+- Sequence rows: accept exactly the expected sequence word. Do not accept a range or
+  an increasing family (E9326).
+- Order inside a row handler: match, then act. The action stays out of `need_msg`. Keep an ack
+  bound and a default-off property check.
+- The CP ring has 62 slots and wraps. Count heads across the wrap; the second-lap head is
+  not the first-lap head (E9320 found a head-index offset).
+- Write the expected next row (pid, length, w1, sender) into the record before the run, then
+  compare it with the receipt.
+
+## 4. Reverse-engineering workflow
+
+- Strmap first: `python -m tools.research.a6700_strmap` (query CLI, setup section 2.10), with
+  callers and vtable resolution. Then `a6700_calls` side-cars for call edges and `a6700_disasm`
+  for bytes.
+- Coverage gaps exist. The strmap did not surface the `[ADF]` log strings used in E9341. When a
+  string search comes back empty, grep the raw binary too.
+- Ghidra MCP is shared. Use read-only queries. Never call `close_program` with `save:false`,
+  and never `save_all_programs` on a shared program (H22: E9301 lost unsaved analysis). No
+  project-wide re-analysis, and no renames or retypes without owner agreement.
+- Ports: 8089 `cpapp-b.bin` (`ARM:LE:32:v7`, base `0x108000`), 8090 appFw bridge, 8091 `a6700-cp`,
+  8092 AArch64 loaders. Setup section 2 is authoritative.
+- Addresses: appFw ELF VA + `0x100000` for `.so`/`.ko` programs. Convert with
+  [docs/A6700_ADDRESS_MAP.md](../../docs/A6700_ADDRESS_MAP.md), not by hand.
+- Zero xrefs, zero callers or zero strmap references is not absence (H24). Register-indirect
+  stores and indirect calls are invisible to the reference table. Say so in the record.
+- Sender decodes cite: function address, queue, pid, length, reply buffer, blocking, and the
+  call chain to the send primitive.
+
+## 5. Evidence and map discipline
+
+- Next E-ID: `ls docs/evidence | tail -3` immediately before writing. Parallel agents collide.
+  File names are `NNNN-a6700-<slug>.md` with the title `# EXXXX - ...`.
+- Next C-ID: `rg '^id = "C' docs/map/sources/qemu-a6700.toml | tail -3` immediately before
+  adding one.
+- Map: edit `docs/map/sources/qemu-a6700.toml`, then run
+  `python -m tools.research.knowledge_map build` and `... check`. Never hand-edit the generated
+  `docs/map/*.md` or `docs/map/index.json`. The toml is shared; merge carefully.
+- Look up a subject first: `python -m tools.research.knowledge_map query <term>`. Do not act on a
+  claim the map marks retracted or refuted.
+- A record has: inputs and identities (SHA-256), method with observer labels, run and observation,
+  findings, limits, repeatability and next boundary, and commands (see E9340 or E9342 for the
+  shape).
+- The worker writes its own record from its own context. Do not copy another agent's numbers
+  without the receipt path.
+- Preserve failed receipts. Mark superseded conclusions in place.
+- `artifacts/` is git-ignored. A conclusion that rests on an artifact is summarized in a tracked
+  record, and the artifact path is cited as provenance only.
+- No references to git-ignored artifacts in user-facing docs.
+
+## 6. Testing
+
+- Test only what is meaningful: a parser, a row predicate, a contract refusal. Do not add a test
+  per change.
+- No Python twins of C logic, and no pins of constants or description strings. Commit 729bccbd
+  removed those for the cp-adf rows.
+- Run the focused tests you touched while you work. The root file requires the full suite after
+  substantive code changes, so run it once per batch, not once per change.
+- Generated fixtures go under `artifacts/tests/`.
+
+## 7. Cross-platform
+
+- Linux, macOS and Windows are equal. Windows interpreter: `.\venv\Scripts\python.exe`;
+  macOS/Linux: `venv/bin/python`. Run modules from the repository root with `python -m`.
+- No `sed -i` in Bash edits (BSD sed on macOS). Use the Edit tool, or Write for whole files.
+- POSIX-only calls (`killpg`, `start_new_session`, AF_UNIX) need a Windows fallback or an explicit
+  skip reason. Check the touched code for these before committing.
+- Case: the root file is `AGENTS.MD`. A case-sensitive checkout (Linux) that looks for exact
+  `AGENTS.md` does not find it. `tests/test_agents_md_archive_integrity.py` accepts both
+  spellings. Do not add a second root file.
+
+## 8. Work division and commits
+
+- The orchestrator owns scope and risk, and owns the shared files: `sony-a6700.c`,
+  `tools/research/a6700_run.py`, `tools/research/gdb_rsp.py`, `emulators/qemu-a6700/`, the
+  shared toml and the Ghidra servers. Workers propose diffs for those files.
+- Hand a worker a whole goal, end to end, with its files named. A worker reports the run
+  directories it used, the pids it started and stopped, and the reports it wrote.
+- Keep worker output bounded: `rg` with `| head`, `tail`, `cut -c1-240`, and offset/limit reads
+  for records. Do not `cat` a whole evidence record.
+- Commit with explicit paths only: `git commit -m "..." -- <paths>`. Never stage another agent's
+  files, artifacts, or `docs/map/index.json` unless you regenerated it yourself. Check
+  `git diff --stat` before committing.
+- Instruction-file edits need no evidence record. Precedent: commit f43ae030 changed `AGENTS.MD`
+  and the A6700 docs with a descriptive message only.
