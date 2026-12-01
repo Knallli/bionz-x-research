@@ -219,27 +219,23 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-11-30",
+    as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9315",
-        path="docs/evidence/9315-a6700-bk4-idt-cam-preload.md",
-        date="2026-11-30",
-        title="ILCE-6700 CP: preloading the sabin/idt_cam.bin block at 0x09139000 opens the IDT TOP gate 0x17AF0D8 after the 0x7B overlay",
+        evidence_id="E9344",
+        path="docs/evidence/9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
+        date="2026-12-01",
+        title="ILCE-6700 AP: an opt-in PCIe-spec W1C root status (DBI 0x90) removes the F28 PME poll loop; the boot moves one line past the stall endpoint",
         demonstrated=(
-            "The retail BK4 item 0x00FA007B points at 0x8_09139000, where E9313 places the /system "
-            "preload sabin/idt_cam.bin (167,312 B, a418791b..., first halfword 0x003D). Supplying that "
-            "block as cp-preload=0x9139000=<idt_cam.bin> together with the derived 6C+7B overlay makes "
-            "the 0x7B resolver run: the HMP dump reads the IDT TOP mode gate 0x17AF0D8 = 1 and the "
-            "cached word 0x17AF0E0 = 0xB03B003D, exactly idt_cam.bin's first word. The 0x002F95A6 NULL "
-            "read does not recur in a 20 s or a 40 s run, and the control without the preload keeps the "
-            "gate at 0 and the page zero (E9315)."
+            "The kernel's pcie_pme_work_fn loops on PME Status (bit 16) and PME Pending (bit 17) of the root "
+            "status at DBI 0x90, which the default model stores as plain RAM. With the default-off "
+            "pcie-rtsta-w1c=on flag the loop is gone and the boot prints one more line past [UDTR_MEDIA] end "
+            "(uipc_stat_kernel.txt Created. at guest 168.73 s) (E9344)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility or a frame. The preload is a derived "
-            "input; whether real hardware places the chained block that way is [U]. The FUN_005F278C "
-            "page-table-level acceptance is inferred from the absence of the 0x2F95A6 fault, and full "
-            "CAM_INIT/Init_Biz completion, the numeric virtual time and the CP [IDT] log sink are not "
-            "established. No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract, not firmware compatibility. The boot then stays flat for 40 s wall; that is a "
+            "gate, not proof of a fix or of a hang. The awaited condition after that line is not identified, "
+            "and F25 CAM_INIT completion is not observed (E9342). No visible UI, no pixels and no camera, USB, "
+            "SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
