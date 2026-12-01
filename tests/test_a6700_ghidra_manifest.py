@@ -211,7 +211,8 @@ class BuildTests(FixtureBase):
     def test_strmap_matches_by_program_name(self):
         built = self.build()
         rows = {row["path"]: row for row in self.server(built, 8089)["programs"]}
-        self.assertEqual(rows["/cp/cpapp-b.bin"]["strmap"], {"present": True, "files": ["bin__cpapp-b.bin.sqlite"]})
+        self.assertEqual(rows["/cp/cpapp-b.bin"]["strmap"],
+                         {"present": True, "files": ["bin__cpapp-b.bin.sqlite"], "match": "name"})
         self.assertEqual(rows["/e9309-thumb/cpapp-b.bin"]["strmap"]["present"], True)
         self.assertEqual(rows["/cp/nested/im.elf"]["strmap"]["files"], ["bin__im.elf.sqlite"])
         self.assertFalse(rows["/mmc_core.ko"]["strmap"]["present"])

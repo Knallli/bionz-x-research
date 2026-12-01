@@ -11,8 +11,12 @@ import, save or close endpoints, because ``get_metadata`` opens a program on fir
 
 Language and image base are reported only for programs that are already open
 (``list_open_programs``). Every other program gets null metadata and ``needs_open: true``.
-Strmap SQLite files are matched by program name against
-``artifacts/a6700-boot/analysis/strmap/<dir>__<name>.sqlite``.
+Strmap SQLite files built by ``a6700_string_index`` (``ghidra__<project>__<path>.sqlite``) are
+matched by the project and program path in their ``meta``, so two programs with the same name
+(the three ``cpapp-b.bin``) stay distinct. Older ``<dir>__<name>.sqlite`` files have no meta and
+are matched by bare program name, marked ``match: "name"``. Each program row also carries an
+``analysis`` record: live ``function_count`` when the program is open, the state a strmap recorded
+at build time when it is closed, and ``unknown`` otherwise. Closed programs are never opened here.
 
 Fail closed: when no configured server answers, nothing is written and the exit code is 2.
 A server that answers with an error or is missing is recorded as such and the exit code is 1.
@@ -23,6 +27,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import sqlite3
 import sys
 import urllib.parse
 from datetime import datetime, timezone
@@ -135,6 +140,58 @@ def strmap_index(directory: Path) -> tuple[dict[str, list[str]], int]:
     return index, total
 
 
+_GHIDRA_META_KEYS = ("project", "program_path", "analysis_state", "function_count_at_open", "strings_total")
+
+
+def ghidra_strmap_index(directory: Path) -> dict[tuple[str, str], dict]:
+    """(project, program path) -> strmap file and build-time state, from the ``meta`` of each
+    ``ghidra__*.sqlite`` (written by ``a6700_string_index``). Read-only; unreadable files are skipped."""
+    index: dict[tuple[str, str], dict] = {}
+    if not directory.is_dir():
+        return index
+    for path in sorted(directory.glob("ghidra__*.sqlite")):
+        try:
+            connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            try:
+                meta = dict(connection.execute(
+                    "SELECT key, value FROM meta WHERE key IN (%s)"
+                    % ",".join("?" * len(_GHIDRA_META_KEYS)), _GHIDRA_META_KEYS).fetchall())
+            finally:
+                connection.close()
+        except sqlite3.Error:
+            continue
+        project, program_path = meta.get("project"), meta.get("program_path")
+        if not project or not program_path:
+            continue
+        index[(project, program_path)] = {
+            "file": path.name, "analysis_state": meta.get("analysis_state"),
+            "function_count": _as_int(meta.get("function_count_at_open")),
+            "strings_total": _as_int(meta.get("strings_total")),
+        }
+    return index
+
+
+def _as_int(value) -> int | None:
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _analysis_row(open_info: dict | None, built: dict | None) -> dict:
+    """Analysis state of one program: live when open, else what a strmap recorded, else unknown."""
+    if open_info is not None:
+        count = open_info.get("function_count")
+        if not isinstance(count, int):
+            return {"state": "unknown", "function_count": None, "source": "list_open_programs"}
+        return {"state": "analysed" if count > 0 else "raw", "function_count": count,
+                "source": "list_open_programs"}
+    if built is not None and built.get("analysis_state"):
+        return {"state": built["analysis_state"], "function_count": built.get("function_count"),
+                "source": "strmap_meta"}
+    return {"state": "unknown", "function_count": None, "source": None}
+
+
 def _hex_base(value) -> str | None:
     if value is None or value == "":
         return None
@@ -144,7 +201,8 @@ def _hex_base(value) -> str | None:
         return str(value)
 
 
-def _server_record(port: int, entry: dict, strmap: dict[str, list[str]]) -> dict:
+def _server_record(port: int, entry: dict, strmap: dict[str, list[str]],
+                   ghidra: dict[tuple[str, str], dict] | None = None) -> dict:
     record = {"port": port, "expected_project": EXPECTED_PROJECTS.get(port),
               "status": entry.get("status", "error"), "error": entry.get("error"),
               "project_name": None, "project_name_matches": None,
@@ -171,7 +229,14 @@ def _server_record(port: int, entry: dict, strmap: dict[str, list[str]]) -> dict
             seen_paths.add(path)
             is_program = item.get("content_type") == "Program"
             open_info = opened.get(path) if is_program else None
-            matches = strmap.get(file_name, []) if is_program else []
+            built = (ghidra or {}).get((name, path)) if is_program else None
+            if built is not None:
+                # A strmap whose meta names this project and path is the only match for it.
+                matches, match_by = [built["file"]], "meta"
+            else:
+                # Legacy strmaps have no meta: matched by bare name, which can be ambiguous.
+                matches = strmap.get(file_name, []) if is_program else []
+                match_by = "name" if matches else None
             rows.append({
                 "name": file_name, "path": path, "folder": folder, "project": name, "port": port,
                 "content_type": item.get("content_type"), "is_program": is_program,
@@ -180,7 +245,8 @@ def _server_record(port: int, entry: dict, strmap: dict[str, list[str]]) -> dict
                 "image_base": _hex_base(open_info.get("image_base")) if open_info else None,
                 "metadata_source": "list_open_programs" if open_info else None,
                 "needs_open": is_program and open_info is None,
-                "strmap": {"present": bool(matches), "files": matches},
+                "strmap": {"present": bool(matches), "files": matches, "match": match_by},
+                "analysis": _analysis_row(open_info, built) if is_program else None,
             })
         programs.extend(rows)
         folders.append({"folder": folder, "files": len(rows),
@@ -204,16 +270,23 @@ def _server_record(port: int, entry: dict, strmap: dict[str, list[str]]) -> dict
 def build_manifest(raw: dict, *, strmap_dir: Path, generated: str) -> dict:
     """Manifest from raw listings only (no network), so live and offline runs share one path."""
     strmap, sqlite_total = strmap_index(strmap_dir)
-    servers = [_server_record(int(key), raw[key], strmap) for key in sorted(raw, key=int)]
+    ghidra = ghidra_strmap_index(strmap_dir)
+    servers = [_server_record(int(key), raw[key], strmap, ghidra) for key in sorted(raw, key=int)]
     ok = [server for server in servers if server["status"] == "ok"]
     matched = sum(1 for server in ok for row in server["programs"] if row["strmap"]["present"])
+    states: dict[str, int] = {}
+    for server in ok:
+        for row in server["programs"]:
+            if row.get("analysis"):
+                state = row["analysis"]["state"]
+                states[state] = states.get(state, 0) + 1
     return {
         "tool": TOOL_VERSION,
         "generated_utc": generated,
         "read_only": True,
         "endpoints": sorted(ALLOWED_PATHS),
         "strmap": {"dir": str(strmap_dir), "sqlite_files": sqlite_total,
-                   "matched_program_rows": matched},
+                   "ghidra_meta_files": len(ghidra), "matched_program_rows": matched},
         "servers": servers,
         "totals": {
             "servers_requested": len(servers),
@@ -221,6 +294,7 @@ def build_manifest(raw: dict, *, strmap_dir: Path, generated: str) -> dict:
             "walked_files": sum(server["walked_files"] for server in ok),
             "walked_programs": sum(server["walked_programs"] for server in ok),
             "reported_file_count": sum(server["reported_file_count"] or 0 for server in ok),
+            "program_analysis_states": dict(sorted(states.items())),
         },
         "raw": raw,
     }
