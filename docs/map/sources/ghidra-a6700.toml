@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329, E9331"
+evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329, E9331, E9335"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325", "E9327", "E9329", "E9331"]
+records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325", "E9327", "E9329", "E9331", "E9335"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -272,3 +272,17 @@ entities = ["ghidra.a6700-strmap-tool"]
 status = "verified-offline"
 text = "On a seeded sample of 200 functions, the side-car call edges to function starts match Ghidra function bodies: 0 Ghidra call sites missing for appFw (Capstone) and for the CP image (Ghidra xrefs); the remaining differences are attribution at body boundaries. Sender chains in appFw (FUN_036015a4 and FUN_0360151c) agree with E9327 and E9328; the aelock routine FUN_03548814 has only a DATA (pointer-table) reference."
 evidence = ["E9331"]
+
+[[claim]]
+id = "C25"
+entities = ["ghidra.a6700-strmap-tool"]
+status = "verified-offline"
+text = "The appFw side-car records dynamic-relocation data references (R_AARCH64_RELATIVE pointers to function starts, 42,379 edges) and 42,988 recovered vtables from the ELF relocation table. The two known DATA references of FUN_03548814 and FUN_0354d984 are pointer slots 0x04f3d770 and 0x04f3e670 (ELF VA 0x04e3d770 and 0x04e3e670, in .data.rel.ro); both are index 2 of a vtable, of classes sequence_set_aelock_mode and sequence_set_awblock. Zero direct call edges reach either routine (H24)."
+evidence = ["E9335"]
+
+[[claim]]
+id = "C26"
+entities = ["ghidra.a6700-strmap-tool"]
+status = "verified-offline"
+text = "FUN_03548700 (the w2 judge) has one direct caller, FUN_03548814 (site 0x3548824): it runs only if the aelock run() runs. FUN_0358f30c is index 2 of the sequence_touch_ae_state vtable with no direct caller; whether it runs in a boot is not shown by the call graph."
+evidence = ["E9335"]

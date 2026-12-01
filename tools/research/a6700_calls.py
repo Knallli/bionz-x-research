@@ -33,6 +33,7 @@ import os
 import random
 import re
 import sqlite3
+import struct
 import sys
 import time
 import urllib.error
@@ -50,9 +51,10 @@ from tools.research.a6700_string_index import sha256_file
 TOOL_VERSION = "a6700_calls/1"
 SIDECAR_SUFFIX = ".calls.sqlite"
 NO_GRAPH = "no call graph in this strmap, rebuild or use a6700_disasm xrefs"
-LIMITS = ("indirect calls and function pointers are not resolved; callers are nearest preceding "
-          "function starts (Ghidra starts only); conditional branches are not edges; zero edges is "
-          "not proof of no call (H24)")
+LIMITS = ("indirect calls are not resolved; callers are nearest preceding function starts (Ghidra "
+          "starts only); conditional branches are not edges; data-ref edges (kind data-ref) are only "
+          "ELF dynamic relocations (R_AARCH64_RELATIVE pointers to function starts; ADRP+ADD address "
+          "computations are not resolved); zero edges is not proof of no call (H24)")
 SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE calls (site_va INTEGER NOT NULL, caller_start INTEGER, callee_va INTEGER NOT NULL,
@@ -63,6 +65,10 @@ CREATE INDEX calls_caller ON calls(caller_start);
 CREATE TABLE indirect_sites (site_va INTEGER PRIMARY KEY, caller_start INTEGER, mnemonic TEXT NOT NULL,
                              op_str TEXT NOT NULL);
 CREATE INDEX indirect_caller ON indirect_sites(caller_start);
+CREATE TABLE relocs (slot_va INTEGER PRIMARY KEY, reloc TEXT NOT NULL, symbol TEXT, addend INTEGER NOT NULL,
+                     target_va INTEGER, section TEXT NOT NULL);
+CREATE TABLE vtables (address_point INTEGER PRIMARY KEY, typeinfo_va INTEGER NOT NULL,
+                      class_name TEXT NOT NULL, entries INTEGER NOT NULL);
 """
 ARCHES = ("arm64", "arm", "thumb")
 GHIDRA_GET_PATHS = frozenset({"/disassemble_function"})
@@ -249,6 +255,13 @@ def build(strmap: Path, binary: Path, arch: str, *, replace: bool = False) -> di
     ranges = exec_ranges(binary, meta)
     began = time.monotonic()
     calls, indirect, counts = scan(binary, ranges, arch, starts)
+    relocs, data_edges, vtables, reloc_counts = [], [], [], {}
+    with binary.open("rb") as stream:
+        is_elf = stream.read(4) == dis.ELF_MAGIC
+    if is_elf:
+        relocs, data_edges, vtables, reloc_counts = scan_relocs(
+            binary, ranges, int(meta["image_base"], 16), starts)
+        calls = calls + data_edges
     elapsed = time.monotonic() - began
     info = {
         "tool": "a6700_calls", "tool_version": TOOL_VERSION,
@@ -263,14 +276,16 @@ def build(strmap: Path, binary: Path, arch: str, *, replace: bool = False) -> di
         "counts": json.dumps(counts), "elapsed_seconds": f"{elapsed:.1f}",
         "method": "Capstone linear sweep of executable ranges; caller = nearest preceding "
                   "function start in the same range; direct bl/blx imm = call, b/b.w = branch",
-        "limits": LIMITS,
+        "reloc_method": RELOC_METHOD if is_elf else "none (not an ELF image; no relocation table)",
+        "reloc_counts": json.dumps(reloc_counts), "limits": LIMITS,
     }
-    _write_sidecar(out, info, calls, indirect)
-    return {"sidecar": str(out), "counts": counts, "elapsed_seconds": round(elapsed, 1),
-            "program": info["program"], "arch": arch}
+    _write_sidecar(out, info, calls, indirect, relocs=relocs, vtables=vtables)
+    return {"sidecar": str(out), "counts": counts, "reloc_counts": reloc_counts,
+            "elapsed_seconds": round(elapsed, 1), "program": info["program"], "arch": arch}
 
 
-def _write_sidecar(out: Path, info: dict, calls: list[tuple], indirect: list[tuple]) -> None:
+def _write_sidecar(out: Path, info: dict, calls: list[tuple], indirect: list[tuple], *,
+                   relocs: list[tuple] = (), vtables: list[tuple] = ()) -> None:
     tmp = out.with_suffix(".sqlite.tmp")
     if tmp.exists():
         tmp.unlink()
@@ -281,10 +296,202 @@ def _write_sidecar(out: Path, info: dict, calls: list[tuple], indirect: list[tup
         connection.executemany("INSERT INTO calls VALUES (?, ?, ?, ?, ?, ?)", sorted(
             calls, key=lambda r: (r[0], r[2], r[4])))
         connection.executemany("INSERT INTO indirect_sites VALUES (?, ?, ?, ?)", sorted(indirect))
+        connection.executemany("INSERT INTO relocs VALUES (?, ?, ?, ?, ?, ?)", sorted(relocs))
+        connection.executemany("INSERT INTO vtables VALUES (?, ?, ?, ?)", sorted(vtables))
         connection.commit()
     finally:
         connection.close()
     os.replace(tmp, out)
+
+
+# ---- relocations and pointer tables (ELF, offline) ---------------------------
+
+R_AARCH64_ABS64 = 257
+R_AARCH64_RELATIVE = 1027
+RELOC_NAMES = {R_AARCH64_ABS64: "R_AARCH64_ABS64", R_AARCH64_RELATIVE: "R_AARCH64_RELATIVE"}
+RELOC_METHOD = ("every .rela.dyn entry; R_AARCH64_RELATIVE target = addend + bias; R_AARCH64_ABS64 target "
+                "from .dynsym (only when defined; imports keep their symbol name); a data-ref edge is a "
+                "slot whose target is a function start; a vtable is a run of slots after a pointer to an "
+                "Itanium typeinfo struct (its vptr is an ABS64 to _ZTVN10__cxxabiv1*, its name slot is a "
+                "pointer to a printable string), the address point is the slot after that typeinfo pointer "
+                "and the run ends at a data pointer, a typeinfo vptr or a gap")
+VTABLE_VPTR_PREFIX = "_ZTVN10__cxxabiv1"
+MAX_VTABLE_ENTRIES = 512
+MAX_RUN = 64
+DATA_REF_KIND = "data-ref"
+
+
+def scan_relocs(binary: Path, ranges: list[tuple[int, int, int, str]], image_base: int,
+                starts: list[int]) -> tuple[list[tuple], list[tuple], list[tuple], dict]:
+    """Dynamic relocations as pointer slots, and the vtables recovered from them (strmap addresses).
+
+    Returns (relocs rows, data-ref rows for the calls table, vtable rows, counters). The rows are
+    keyed by the strmap address (ELF address plus the strmap bias). Reads only .rela.dyn, .dynsym,
+    the section table and the string bytes of typeinfo names; no instruction is decoded.
+    """
+    start_set = set(starts)
+    exec_bounds = sorted((base, base + size) for _f, base, size, _n in ranges)
+    exec_lo = [lo for lo, _hi in exec_bounds]
+
+    def in_exec(addr: int) -> bool:
+        index = bisect.bisect_right(exec_lo, addr) - 1
+        return index >= 0 and addr < exec_bounds[index][1]
+
+    counts = {"entries": 0, "relative": 0, "abs64_defined": 0, "abs64_import": 0, "abs64_no_symbol": 0,
+              "other": 0, "data_ref_edges": 0, "typeinfo": 0, "vtables": 0, "vtable_entries": 0}
+    with binary.open("rb") as stream:
+        elf = ELFFile(stream)
+        bias = _bias(elf, image_base)
+        rela = elf.get_section_by_name(".rela.dyn")
+        dynsym = elf.get_section_by_name(".dynsym")
+        if rela is None or dynsym is None:
+            raise CallsError(f"{binary.name}: no .rela.dyn or .dynsym section (not a dynamic object)")
+        sections = sorted((s.header.sh_addr, s.header.sh_addr + s.header.sh_size, s.header.sh_offset, s.name)
+                          for s in elf.iter_sections()
+                          if s.header.sh_addr and s.header.sh_size and s.header.sh_type != "SHT_NOBITS")
+        sec_lo = [row[0] for row in sections]
+
+        def section_of(va: int) -> tuple[int, str] | None:
+            index = bisect.bisect_right(sec_lo, va) - 1
+            if index < 0 or va >= sections[index][1]:
+                return None
+            lo, _hi, offset, name = sections[index]
+            return offset + va - lo, name
+
+        def cstring(va: int) -> str | None:
+            found = section_of(va)
+            if found is None:
+                return None
+            stream.seek(found[0])
+            text = stream.read(256).split(b"\0", 1)[0]
+            if not text or any(not 0x21 <= byte <= 0x7E for byte in text):
+                return None
+            return text.decode("ascii")
+
+        raw = rela.data()
+        rel_target: dict[int, int] = {}   # strmap slot -> strmap target (RELATIVE or defined ABS64)
+        abs_symbol: dict[int, str] = {}   # strmap slot -> symbol name (ABS64)
+        relocs: list[tuple] = []
+        data_edges: list[tuple] = []
+        for offset in range(0, len(raw) - 23, 24):
+            r_offset, r_info, addend = struct.unpack_from("<QQq", raw, offset)
+            kind = r_info & 0xFFFFFFFF
+            counts["entries"] += 1
+            slot = r_offset + bias
+            where = section_of(r_offset)
+            section = where[1] if where else "?"
+            symbol: str | None = None
+            if kind == R_AARCH64_RELATIVE:
+                counts["relative"] += 1
+                target: int | None = addend + bias
+            elif kind == R_AARCH64_ABS64:
+                sym_index = r_info >> 32
+                sym = dynsym.get_symbol(sym_index)
+                if sym_index == 0:
+                    counts["abs64_no_symbol"] += 1
+                    target = addend + bias
+                elif sym["st_shndx"] == "SHN_UNDEF":
+                    counts["abs64_import"] += 1
+                    target = None
+                    symbol = sym.name
+                else:
+                    counts["abs64_defined"] += 1
+                    target = sym["st_value"] + addend + bias
+                    symbol = sym.name
+                if symbol is not None:
+                    abs_symbol[slot] = symbol
+            else:
+                counts["other"] += 1
+                continue
+            reloc = RELOC_NAMES[kind]
+            relocs.append((slot, reloc, symbol, addend, target, section))
+            if target is not None:
+                rel_target[slot] = target
+                if target in start_set:
+                    data_edges.append((slot, None, target, 1, DATA_REF_KIND, reloc))
+        counts["data_ref_edges"] = len(data_edges)
+
+        # Itanium typeinfo structs of abi class types: [vptr -> _ZTVN10__cxxabiv1..+16, name, base...].
+        names: dict[int, str] = {}
+        for slot, symbol in abs_symbol.items():
+            if symbol.startswith(VTABLE_VPTR_PREFIX) and slot + 8 in rel_target:
+                name = cstring(rel_target[slot + 8] - bias)
+                if name:
+                    names[slot] = name
+        counts["typeinfo"] = len(names)
+        vtables: list[tuple] = []
+        for slot, target in rel_target.items():
+            if target not in names:
+                continue
+            point = slot + 8   # vtable address point: [offset-to-top (no relocation)][typeinfo][entries...]
+            if point - 16 in rel_target or point - 16 in abs_symbol:
+                continue
+            entries = 0
+            while entries < MAX_VTABLE_ENTRIES:
+                addr = point + 8 * entries
+                if addr in rel_target and in_exec(rel_target[addr]):
+                    entries += 1
+                elif addr in abs_symbol and not abs_symbol[addr].startswith(VTABLE_VPTR_PREFIX):
+                    entries += 1
+                else:
+                    break
+            if entries:
+                vtables.append((point, target, names[target], entries))
+                counts["vtable_entries"] += entries
+        counts["vtables"] = len(vtables)
+    return relocs, data_edges, vtables, counts
+
+
+def _bias(elf: ELFFile, image_base: int) -> int:
+    loads = [seg["p_vaddr"] for seg in elf.iter_segments() if seg["p_type"] == "PT_LOAD"]
+    if not loads:
+        raise CallsError("ELF has no PT_LOAD segment")
+    return image_base - min(loads)
+
+
+def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                        (name,)).fetchone() is not None
+
+
+def pointer_table(conn: sqlite3.Connection, slot: int) -> dict | None:
+    """The pointer table holding ``slot``: a recovered vtable, else the run of relocated slots around it.
+
+    Returns None for a side-car without relocation tables (a Ghidra-built CP side-car).
+    """
+    if not _table_exists(conn, "relocs"):
+        return None
+    row = None
+    if _table_exists(conn, "vtables"):
+        row = conn.execute("SELECT address_point, typeinfo_va, class_name, entries FROM vtables "
+                           "WHERE address_point <= ? AND ? < address_point + 8 * entries "
+                           "ORDER BY address_point DESC LIMIT 1", (slot, slot)).fetchone()
+
+    def has_reloc(addr: int) -> bool:
+        return conn.execute("SELECT 1 FROM relocs WHERE slot_va = ?", (addr,)).fetchone() is not None
+
+    if row:
+        base, typeinfo, class_name, entries = row
+        kind = "vtable"
+    else:
+        base, typeinfo, class_name, kind = slot, None, None, "pointer run"
+        steps = 0
+        while steps < MAX_RUN and has_reloc(base - 8):
+            base -= 8
+            steps += 1
+        last = slot
+        steps = 0
+        while steps < MAX_RUN and has_reloc(last + 8):
+            last += 8
+            steps += 1
+        entries = (last - base) // 8 + 1
+    members = conn.execute("SELECT slot_va, reloc, symbol, target_va FROM relocs "
+                           "WHERE slot_va BETWEEN ? AND ? ORDER BY slot_va",
+                           (base, base + 8 * (entries - 1))).fetchall()
+    return {"kind": kind, "base": base, "entries": entries, "index": (slot - base) // 8,
+            "typeinfo": typeinfo, "class_name": class_name,
+            "members": [{"index": (addr - base) // 8, "slot": addr, "reloc": reloc, "symbol": symbol,
+                         "target": target} for addr, reloc, symbol, target in members]}
 
 
 # ---- build from Ghidra references (read-only) -------------------------------
@@ -452,9 +659,16 @@ def indirect_count(conn: sqlite3.Connection, start: int | None = None) -> int:
 
 def side_summary(conn: sqlite3.Connection) -> dict:
     meta = dict(conn.execute("SELECT key, value FROM meta"))
-    return {"meta": meta,
-            "calls": int(conn.execute("SELECT count(*) FROM calls").fetchone()[0]),
-            "indirect_sites": indirect_count(conn)}
+    out = {"meta": meta,
+           "calls": int(conn.execute("SELECT count(*) FROM calls").fetchone()[0]),
+           "data_ref_edges": int(conn.execute("SELECT count(*) FROM calls WHERE kind = ?",
+                                              (DATA_REF_KIND,)).fetchone()[0]),
+           "indirect_sites": indirect_count(conn)}
+    if _table_exists(conn, "relocs"):
+        out["relocs"] = int(conn.execute("SELECT count(*) FROM relocs").fetchone()[0])
+    if _table_exists(conn, "vtables"):
+        out["vtables"] = int(conn.execute("SELECT count(*) FROM vtables").fetchone()[0])
+    return out
 
 
 # ---- Ghidra cross-check (read-only GET) -------------------------------------
@@ -539,6 +753,61 @@ def sample_check(strmap: Path, port: int, program: str, n: int, seed: int) -> di
 
 # ---- CLI -------------------------------------------------------------------
 
+def data_sample_check(strmap: Path, port: int, program: str, n: int, seed: int,
+                      extra: list[int] = ()) -> dict:
+    """Compare data-ref slots with Ghidra DATA references to a sample of function starts (read-only GET).
+
+    The sample is ``n`` seeded starts plus ``extra`` (always checked). A slot counts as agreeing when
+    Ghidra reports a DATA reference from the same address to the same start.
+    """
+    from tools.research import a6700_string_index as si  # lazy: only the Ghidra check needs the client
+
+    conn = open_calls(strmap)
+    if conn is None:
+        raise CallsError(NO_GRAPH)
+    if not _table_exists(conn, "relocs"):
+        raise CallsError("side-car has no relocation table; rebuild with build (ELF)")
+    client = None
+    try:
+        functions = [r[0] for r in strmap_functions(strmap) if not r[2] and not r[3]]
+        picked = set(random.Random(seed).sample(functions, min(n, len(functions)))) | set(extra)
+        if si.SERVER_PROJECTS.get(port) != strmap_meta(strmap).get("project"):
+            raise CallsError(f"port {port} does not serve this strmap's project")
+        ordered = sorted(picked)
+        offline: dict[int, set[int]] = {start: set() for start in ordered}
+        for start in ordered:
+            for (slot,) in conn.execute("SELECT site_va FROM calls WHERE callee_va = ? AND kind = ?",
+                                        (start, DATA_REF_KIND)):
+                offline[start].add(slot)
+        client = si.Client(port)
+        reply = client.get("/get_xrefs_to", program=program,
+                           addresses=",".join(f"0x{start:x}" for start in ordered), limit=200)
+        by_address = reply.get("references_by_address")
+        if not isinstance(by_address, dict):
+            raise CallsError("get_xrefs_to batch reply has no references_by_address")
+        agree = disagree = ghidra_only = offline_only = 0
+        mismatches: list[dict] = []
+        for start in ordered:
+            refs = by_address.get(f"0x{start:x}")
+            if refs is None:
+                raise CallsError(f"get_xrefs_to reply has no entry for 0x{start:x}")
+            ghidra = {int(ref["from_address"], 16) for ref in refs if ref.get("type") == "DATA"}
+            if ghidra == offline[start]:
+                agree += 1
+                continue
+            disagree += 1
+            ghidra_only += len(ghidra - offline[start])
+            offline_only += len(offline[start] - ghidra)
+            if len(mismatches) < 10:
+                mismatches.append({"start": start, "ghidra": sorted(ghidra), "offline": sorted(offline[start])})
+        return {"program": program, "sample": len(ordered), "seed": seed, "extra": list(extra),
+                "agree": agree, "disagree": disagree, "ghidra_only_slots": ghidra_only,
+                "offline_only_slots": offline_only, "mismatches": mismatches,
+                "offline_slots_checked": sum(len(v) for v in offline.values())}
+    finally:
+        conn.close()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.research.a6700_calls",
                                      description=__doc__.split("\n\n")[0])
@@ -561,6 +830,14 @@ def main(argv=None) -> int:
     k.add_argument("--program", required=True)
     k.add_argument("--n", type=int, default=200)
     k.add_argument("--seed", type=int, default=1)
+    d = sub.add_parser("sample-data", help="compare data-ref slots with Ghidra DATA xrefs (read-only GET)")
+    d.add_argument("--strmap", type=Path, required=True)
+    d.add_argument("--port", type=int, required=True)
+    d.add_argument("--program", required=True)
+    d.add_argument("--n", type=int, default=100, help="seeded sample size (at most 190 with --extra)")
+    d.add_argument("--seed", type=int, default=1)
+    d.add_argument("--extra", type=lambda text: int(text, 0), action="append", default=[],
+                   help="function start to check in addition (repeatable), e.g. 0x3548814")
     args = parser.parse_args(argv)
     try:
         if args.cmd == "build":
@@ -578,6 +855,11 @@ def main(argv=None) -> int:
                 conn.close()
         elif args.cmd == "sample":
             print(json.dumps(sample_check(args.strmap, args.port, args.program, args.n, args.seed), indent=2))
+        elif args.cmd == "sample-data":
+            if args.n + len(args.extra) > 190:
+                raise CallsError("--n plus --extra must be at most 190 (one batched get_xrefs_to request)")
+            print(json.dumps(data_sample_check(args.strmap, args.port, args.program, args.n, args.seed,
+                                               args.extra), indent=2))
     except CallsError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

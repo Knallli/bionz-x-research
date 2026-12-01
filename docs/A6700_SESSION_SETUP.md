@@ -401,6 +401,22 @@ Add `--replace` to rebuild a side-car (the builders refuse to overwrite one; the
 `sample` compares a seeded random set of functions with Ghidra's `disassemble_function` bodies, counting
 only Ghidra call sites before the next start (the side-car's own attribution rule).
 
+**Data references and vtables (ELF strmaps, E9335).** `build` on an ELF also reads `.rela.dyn` (offline,
+no decoding) and adds two tables: `relocs` (every `R_AARCH64_RELATIVE` and `ABS64` slot, with the target
+or the imported symbol) and `vtables` (address point, typeinfo, class name, entry count). A relocated
+pointer to a function start is a `data-ref` edge in `calls` (caller NULL, mnemonic `R_AARCH64_RELATIVE`).
+`callers` prints such a hit as `via pointer table slot 0x...` with the table (`vtable of <class>` or
+`pointer run`), its index and the neighbours within six slots, with names and imports. A Ghidra CP side-car
+has no relocation table; its `data` edges are unchanged.
+
+- `sample-data --strmap <strmap> --port 8090 --program /appFw.so --n 100 --seed 1 --extra 0x3548814 --extra 0x354d984`:
+  compares data-ref slots with Ghidra `DATA` xrefs (read-only GET) on a sample plus the extras.
+- Rebuild appFw (E9335, 31 s): `build --strmap <appFw strmap> --binary artifacts/firmware/a6700-2.00/rootfs15/lib/appFw.so --arch arm64 --replace`
+  (the SHA-256 must equal the strmap's; the rootfs copy and `artifacts/a6700-boot/analysis/usr_full/lib/appFw.so` share it).
+- Limits: ADRP+ADD address computations are not data-ref edges (Ghidra `get_xrefs_to` still shows them, e.g.
+  a constructor storing a vptr); a vtable run stops at a data pointer, a typeinfo vptr or a gap (a pure-virtual
+  import is kept as an entry); typeinfo detection needs a `_ZTVN10__cxxabiv1*` vptr and a printable name.
+
 **Sender-hunting with the call graph (string to function to callers to disasm).**
 1. `a6700_strmap search "<text>" --program <label>` gives the string, and `a6700_strmap refs 0x<string>` the
    function that references it.

@@ -611,13 +611,28 @@ def callgraph(programs: list[Program], target: str, *, direction: str, depth: in
                     raise
                 continue
             edges, truncated = calls.callers_or_callees(side, start, direction, depth, limit)
-            names = _function_names(program, {e["caller"] for e in edges if e["caller"] is not None}
-                                    | {e["callee"] for e in edges})
             for edge in edges:
+                if edge["kind"] == calls.DATA_REF_KIND:
+                    # A pointer slot is not code: its table (vtable or pointer run) is the context.
+                    edge["table"] = calls.pointer_table(side, edge["site"])
+            members = {m["target"] for e in edges for m in (e.get("table") or {}).get("members", [])
+                       if m["target"] is not None}
+            names = _function_names(program, {e["caller"] for e in edges if e["caller"] is not None}
+                                    | {e["callee"] for e in edges} | members)
+            for edge in edges:
+                if edge["kind"] == calls.DATA_REF_KIND:
+                    edge["placed"] = None
+                    edge["next"] = None
+                    edge["caller_name"] = None
+                    edge["callee_name"] = names.get(edge["callee"])
+                    continue
                 edge["placed"] = locate(program, edge["site"])
                 edge["next"] = next_step(program, edge["site"], edge["placed"])
                 edge["caller_name"] = names.get(edge["caller"]) if edge["caller"] is not None else None
                 edge["callee_name"] = names.get(edge["callee"])
+            for edge in edges:
+                for member in (edge.get("table") or {}).get("members", []):
+                    member["name"] = names.get(member["target"]) if member["target"] is not None else None
             indirect_here = calls.indirect_count(side, start) if direction == "callees" else None
             side_meta = dict(side.execute("SELECT key, value FROM meta WHERE key IN "
                                           "('method_source', 'limits', 'built_utc')").fetchall())
@@ -634,6 +649,38 @@ def callgraph(programs: list[Program], target: str, *, direction: str, depth: in
     return out
 
 
+def _data_ref_lines(edge: dict, *, compact: bool, window: int = 6) -> list[str]:
+    """A data-ref edge is a relocated pointer slot (no call site); show its table and neighbours."""
+    slot, target = edge["site"], edge["callee"]
+    label = f"{edge['callee_name'] or 'not a function start'} @0x{target:x}"
+    table = edge.get("table")
+    if table is None:
+        return [f"  d{edge['depth']} slot 0x{slot:x} data-ref ({edge['mnemonic']}) via pointer table slot "
+                f"0x{slot:x} -> {label} (no table recovered around the slot)"]
+    where = table["kind"] + (f" of {table['class_name']}" if table["class_name"] else "")
+    head = (f"  d{edge['depth']} slot 0x{slot:x} data-ref ({edge['mnemonic']}) via pointer table slot "
+            f"0x{slot:x} -> {label}; table {where}, base 0x{table['base']:x}, index {table['index']} "
+            f"of {table['entries']}")
+    if compact:
+        return [head]
+    lines = [head + " (a pointer, not a call site)"]
+    by_index = {m["index"]: m for m in table["members"]}
+    low = max(0, table["index"] - window)
+    high = min(table["entries"] - 1, table["index"] + window)
+    for index in range(low, high + 1):
+        member = by_index.get(index)
+        if member is None:
+            lines.append(f"        [{index}] (no relocation in this slot)")
+            continue
+        if member["target"] is None:
+            text = f"import {member['symbol']}"
+        else:
+            text = f"{member['name'] or 'not a function start'} @0x{member['target']:x}"
+        mark = "   <- this slot" if index == table["index"] else ""
+        lines.append(f"        [{index}] 0x{member['slot']:x} -> {text}{mark}")
+    return lines
+
+
 def format_callgraph(results: list[dict], *, compact: bool) -> str:
     lines: list[str] = []
     for result in results:
@@ -646,6 +693,9 @@ def format_callgraph(results: list[dict], *, compact: bool) -> str:
                      f"(depth {result['depth']}, {len(result['edges'])} edge(s)"
                      f"{', TRUNCATED at --limit' if result['truncated'] else ''})")
         for edge in result["edges"]:
+            if edge["kind"] == "data-ref":
+                lines.extend(_data_ref_lines(edge, compact=compact))
+                continue
             if result["direction"] == "callees":
                 other = edge["callee"]
                 other_label = f"-> {edge['callee_name'] or 'not a function start'} @0x{other:x}"

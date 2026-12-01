@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329, E9331"
+      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329, E9331, E9335"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -524,7 +524,9 @@
         "C21",
         "C22",
         "C23",
-        "C24"
+        "C24",
+        "C25",
+        "C26"
       ],
       "inactive_claims": []
     },
@@ -31088,6 +31090,22 @@
         "file": "9334-a6700-f28-stall-pen-loop-identified.md"
       }
     ],
+    "E9335": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C25",
+        "file": "9335-a6700-appfw-data-refs-and-vtables.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C26",
+        "file": "9335-a6700-appfw-data-refs-and-vtables.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37256,6 +37274,9 @@
     ],
     "9334-a6700-f28-stall-pen-loop-identified.md": [
       "qemu-a6700"
+    ],
+    "9335-a6700-appfw-data-refs-and-vtables.md": [
+      "ghidra-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

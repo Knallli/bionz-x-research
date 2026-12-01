@@ -192,5 +192,142 @@ class QueryTests(CallsFixture):
         self.assertIn("\tcall\t-> FUN_00400010", buffer.getvalue())
 
 
+# ---- ELF relocations and pointer tables (constructed AArch64 shared object) --------------------
+
+ELF_BASE = 0x400000                       # strmap image base; strmap address = ELF address + ELF_BASE
+ELF_FUN_A, ELF_FUN_B = 0x1000, 0x1010     # ELF addresses of two function starts in .text
+NAME_VA, TYPEINFO_VA = 0x2000, 0x3000     # mangled class name string, abi typeinfo struct
+VTABLE_VA = 0x3030                        # vtable address point (offset-to-top at 0x3020, typeinfo at 0x3028)
+RUN_VA = 0x3100                           # a plain pointer run with no typeinfo
+IMAGE_SIZE = 0x3400
+ABI_VPTR = b"_ZTVN10__cxxabiv120__si_class_type_infoE"
+PURE = b"__cxa_pure_virtual"
+R_ABS64, R_RELATIVE = 257, 1027
+
+
+def _elf_object() -> bytes:
+    """ELF64 AArch64 ET_DYN with one PT_LOAD (vaddr == file offset) and the sections the scan reads."""
+    image = bytearray(IMAGE_SIZE)
+    ret = struct.pack("<I", 0xD65F03C0)
+    image[ELF_FUN_A:ELF_FUN_A + 4] = ret
+    image[ELF_FUN_B:ELF_FUN_B + 4] = ret
+    image[NAME_VA:NAME_VA + 14] = b"N5model4TestE\0"
+    dynstr = b"\0" + ABI_VPTR + b"\0" + PURE + b"\0"
+    name_abi, name_pure = dynstr.index(ABI_VPTR), dynstr.index(PURE)
+    dynsym = bytes(24) + struct.pack("<IBBHQQ", name_abi, 0x11, 0, 0, 0, 0) \
+        + struct.pack("<IBBHQQ", name_pure, 0x12, 0, 0, 0, 0)
+    relas = [(TYPEINFO_VA, R_ABS64, 1, 0), (TYPEINFO_VA + 8, R_RELATIVE, 0, NAME_VA),
+             (VTABLE_VA - 8, R_RELATIVE, 0, TYPEINFO_VA), (VTABLE_VA, R_RELATIVE, 0, ELF_FUN_A),
+             (VTABLE_VA + 8, R_RELATIVE, 0, ELF_FUN_B), (VTABLE_VA + 16, R_ABS64, 2, 0),
+             (VTABLE_VA + 24, R_RELATIVE, 0, NAME_VA), (RUN_VA, R_RELATIVE, 0, ELF_FUN_B),
+             (RUN_VA + 8, R_RELATIVE, 0, ELF_FUN_A)]
+    rela = b"".join(struct.pack("<QQq", off, (sym << 32) | kind, add) for off, kind, sym, add in relas)
+    names = b"\0.text\0.rodata\0.data.rel.ro\0.rela.dyn\0.dynsym\0.dynstr\0.shstrtab\0"
+    placed = {}
+    for label, data in (("rela", rela), ("dynsym", dynsym), ("dynstr", dynstr), ("names", names)):
+        placed[label] = len(image)
+        image += data + b"\0" * (-len(data) % 8)
+    shoff = len(image)
+
+    def name_at(text: str) -> int:
+        return names.index(b"\0" + text.encode() + b"\0") + 1
+
+    # (name, type, flags, address, offset, size, link, info, align, entsize)
+    sections = [
+        (".text", 1, 0x6, 0x1000, 0x1000, 0x20, 0, 0, 4, 0),
+        (".rodata", 1, 0x2, 0x2000, 0x2000, 0x100, 0, 0, 1, 0),
+        (".data.rel.ro", 1, 0x3, 0x3000, 0x3000, 0x200, 0, 0, 8, 0),
+        (".rela.dyn", 4, 0x2, 0, placed["rela"], len(rela), 5, 0, 8, 24),
+        (".dynsym", 11, 0x2, 0, placed["dynsym"], len(dynsym), 6, 1, 8, 24),
+        (".dynstr", 3, 0x2, 0, placed["dynstr"], len(dynstr), 0, 0, 1, 0),
+        (".shstrtab", 3, 0, 0, placed["names"], len(names), 0, 0, 1, 0),
+    ]
+    headers = bytes(64)  # null section
+    for name, typ, flags, addr, off, size, link, info, align, entsize in sections:
+        headers += struct.pack("<IIQQQQIIQQ", name_at(name), typ, flags, addr, off, size, link, info,
+                               align, entsize)
+    image += headers
+    ehdr = struct.pack("<16sHHIQQQIHHHHHH", b"\x7fELF\x02\x01\x01" + bytes(9), 3, 183, 1, 0, 64, shoff,
+                       0, 64, 56, 1, 64, len(sections) + 1, len(sections) + 0)
+    phdr = struct.pack("<IIQQQQQQ", 1, 7, 0, 0, 0, IMAGE_SIZE, IMAGE_SIZE, 0x1000)
+    image[0:64] = ehdr
+    image[64:120] = phdr
+    return bytes(image)
+
+
+class RelocFixture(unittest.TestCase):
+    def setUp(self):
+        root = PROJECT_ROOT / "artifacts" / "tests" / "a6700_calls"
+        root.mkdir(parents=True, exist_ok=True)
+        self.dir = Path(tempfile.mkdtemp(prefix="reloc-", dir=root))
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.binary = self.dir / "libfixture.so"
+        self.image = _elf_object()
+        self.binary.write_bytes(self.image)
+        self.strmap = self.dir / "ghidra__fixture-proj__libfixture.so.sqlite"
+        conn = sqlite3.connect(self.strmap)
+        conn.executescript(si.SCHEMA)
+        meta = {"tool": "a6700_string_index", "project": "fixture-proj", "program_path": "/libfixture.so",
+                "language": "AARCH64:LE:64:v8A", "image_base": f"{ELF_BASE:08x}",
+                "built_utc": "2026-01-01T00:00:00+00:00",
+                "executable_sha256": hashlib.sha256(self.image).hexdigest()}
+        conn.executemany("INSERT INTO meta VALUES (?, ?)", sorted(meta.items()))
+        for start in (ELF_BASE + ELF_FUN_A, ELF_BASE + ELF_FUN_B):
+            conn.execute("INSERT INTO functions VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (start, None, f"FUN_{start:08x}", "ghidra:find_functions", 0, 0, 0))
+        conn.commit()
+        conn.close()
+        calls.build(self.strmap, self.binary, "arm64")
+        self.side = calls.open_calls(self.strmap)
+        self.addCleanup(self.side.close)
+
+    def test_scan_finds_pointer_slots_and_vtable(self):
+        starts = [ELF_BASE + ELF_FUN_A, ELF_BASE + ELF_FUN_B]
+        ranges = [(0x1000, ELF_BASE + 0x1000, 0x20, ".text")]
+        relocs, edges, vtables, counts = calls.scan_relocs(self.binary, ranges, ELF_BASE, starts)
+        self.assertEqual(counts["relative"], 7)
+        self.assertEqual(counts["abs64_import"], 2)
+        self.assertEqual(counts["typeinfo"], 1)
+        self.assertEqual(vtables, [(VTABLE_VA + ELF_BASE, TYPEINFO_VA + ELF_BASE, "N5model4TestE", 3)])
+        sites = sorted((slot, callee) for slot, _c, callee, _s, kind, _m in edges if kind == "data-ref")
+        self.assertEqual(sites, sorted([(VTABLE_VA + 8 + ELF_BASE, ELF_BASE + ELF_FUN_B),
+                                        (RUN_VA + ELF_BASE, ELF_BASE + ELF_FUN_B),
+                                        (VTABLE_VA + ELF_BASE, ELF_BASE + ELF_FUN_A),
+                                        (RUN_VA + 8 + ELF_BASE, ELF_BASE + ELF_FUN_A)]))
+
+    def test_pointer_table_vtable_and_run(self):
+        vt = calls.pointer_table(self.side, VTABLE_VA + 8 + ELF_BASE)
+        self.assertEqual((vt["kind"], vt["index"], vt["entries"]), ("vtable", 1, 3))
+        self.assertEqual(vt["class_name"], "N5model4TestE")
+        self.assertEqual(vt["members"][2]["symbol"], PURE.decode())
+        self.assertIsNone(vt["members"][2]["target"])
+        run = calls.pointer_table(self.side, RUN_VA + ELF_BASE)
+        self.assertEqual((run["kind"], run["index"], run["entries"]), ("pointer run", 0, 2))
+        self.assertIsNone(run["class_name"])
+
+    def test_callers_show_pointer_table_and_neighbours(self):
+        programs, _ = strmap.discover(self.dir)
+        result = strmap.callgraph(programs, f"FUN_{ELF_BASE + ELF_FUN_B:08x}", direction="callers", depth=1,
+                                  limit=50, program_text="fixture-proj:/libfixture.so")[0]
+        kinds = sorted(e["kind"] for e in result["edges"])
+        self.assertEqual(kinds, ["data-ref", "data-ref"])
+        text = strmap.format_callgraph([result], compact=False)
+        self.assertIn(f"via pointer table slot 0x{VTABLE_VA + 8 + ELF_BASE:x}", text)
+        self.assertIn("vtable of N5model4TestE", text)
+        self.assertIn("<- this slot", text)
+        self.assertIn("import __cxa_pure_virtual", text)
+        self.assertIn("(a pointer, not a call site)", text)
+        self.assertNotIn("disasm:", text.split("data-ref")[1].split("\n")[0])
+        compact = strmap.format_callgraph([result], compact=True)
+        self.assertIn("via pointer table", compact)
+
+    def test_summary_counts_relocations(self):
+        summary = calls.side_summary(self.side)
+        self.assertEqual(summary["relocs"], 9)  # 7 RELATIVE + 2 ABS64 imports
+        self.assertEqual(summary["vtables"], 1)
+        self.assertEqual(summary["data_ref_edges"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
+

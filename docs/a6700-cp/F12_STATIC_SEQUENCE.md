@@ -36,3 +36,24 @@ routine did not run, or its path differs (open, E9327 M1).
 * A rule for 0x4084 must cite the sender (E9327 section 4) and the w2 judge; do not accept 0x4084 without it.
 * The 0x40fb row's w2 comes from its caller's `param_1[1]` (0 or 1); its caller is not decoded.
 * The AP-internal message `FUN_0371766c` (subsystem 0x2a) is sent before each row; it is not a CP row.
+
+## Handoff (E9335): who reaches the 0x4084 and 0x40fb senders
+
+Source: E9335 (`docs/evidence/9335-a6700-appfw-data-refs-and-vtables.md`), offline side-car `calls` data-ref
+edges and `vtables` table, plus read-only Ghidra `get_xrefs_to`. Static, not run.
+
+- The aelock routine FUN_03548814 is **index 2 of the vtable of `N5model24sequence_set_aelock_modeE`** (address
+  point Ghidra `0x04f3d760`). It has no direct caller: the scheduler reaches it through an indirect call. Its
+  vptr is installed by FUN_033f0a2c (write at `0x033f0a50`).
+- The 0x40fb routine FUN_0354d984 is **index 2 of `N5model20sequence_set_awblockE`** (address point `0x04f3e660`),
+  installed by FUN_033f0f64 (write at `0x033f0f88`). Also no direct caller.
+- The w2 judge FUN_03548700 has one direct caller, FUN_03548814 (site `0x3548824`). So judge and 0x4084 are one path.
+- FUN_0358f30c (touch-AE state, M1) is index 2 of `N5model23sequence_touch_ae_stateE` (address point `0x04f45a70`).
+  Its vptr is installed by FUN_034618f0 (factory-like, 9 direct callers) and FUN_0358f45c. The observed run (E9326)
+  shows no 0x4048 or 0x402e, so no dispatch of that object was seen.
+
+Next rows, in order: (1) decode the indirect call that dispatches vtable index 2 for the aelock object (the `blr`
+after an `ldr [x, #0x10]`), which decides whether FUN_03548814 runs at all; (2) decode FUN_03548814 after
+`0x3548824` for the w2 value (M3); (3) callers of FUN_034618f0 for the touch-AE creation point (M1). Do not treat
+0x40fb as sent from FUN_03599184 alone: E9331 has FUN_0354d984 (the awblock run) calling FUN_03599184, but the
+dispatch of the awblock object's vtable slot is not decoded, so this boot's path is not proven.
