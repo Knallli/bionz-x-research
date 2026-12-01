@@ -49,8 +49,8 @@ evidence = ["E9200"]
 id = "C03"
 entities = ["source.a6700-fw200"]
 status = "verified-offline"
-text = "partinf.conf names 16 partitions with a non-zero size; the update ships only five. The 11 absent from it are nflasha1, 2, 4, 6 (Jiritsu), 10, 11, 12, 13, 18, 22 and 23; nflasha23 (PMBP) was deliberately not read. E9201 corrects the earlier count of 13 and its list."
-evidence = ["E9200"]
+text = "partinf.conf names 17 partitions with a non-zero size; the update ships only five. The 12 absent from it are nflasha1, 2, 4, 6 (Jiritsu), 10, 11, 12, 13, 18, 22, 23 and 30; nflasha23 (PMBP) was deliberately not read. E9201 corrects the earlier count of 13 and its list; E9324 corrects its count of 16 (nflasha30, the reserved user group, was omitted)."
+evidence = ["E9200", "E9324"]
 
 [[claim]]
 id = "C04"

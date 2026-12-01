@@ -18,6 +18,7 @@ records = [
   "E9101",
   "E9201",
   "E9202",
+  "E9324",
   "E0414",
   "E0415",
   "E0524:reproducible",
@@ -132,6 +133,20 @@ status = "verified-offline"
 text = "The ILCE-6700 2.00 Linux 4.9.337 kernel boots on a new sony-a6700 QEMU machine built from the camera's device tree (EL3 hand-off, GIC-400, 2 MHz timer, five PL011, initrd ext2 root, real /sbin/init) then loads devno, dma330, crypt-emmc and emmc.ko; with stub contracts for the crypt-emmc OTP window, engine status and data window, an SDHCI at 0xF10D6000 and a replayed eMMC hand-off the eMMC is detected (4096 MiB) and the boot stops at 'partition table invalid' because the emulated eMMC has no Sony partition table. The image's EL3 code passes the device tree at RAM_BASE+0x2000. No UI, USB or TCP debugger exists for this body."
 evidence = ["E9202"]
 
+[[claim]]
+id = "C12"
+entities = ["source.a6700-camera-dump", "proc.dump-integrity"]
+status = "verified-physical"
+text = "A 2026-11-29 full run of the ILCE-6700 tool (artifacts/dumps/a6700-live-2026-11-29-full2) captured 16 of the 17 non-zero-sized partitions in partinf.conf, all except nflasha23 (excluded under E0222). coverage.json is complete:true and each partition's SHA-256 matches the run's own SHA256SUMS.txt. Each partition was read once. The command line and tool revision were not recorded at the time; the cleanup stop-write raised a USB exception, so removal of the helper files is unverified. Against the update images, nflasha5, nflasha7 and nflasha15 are byte-prefixes of the live reads; nflasha3 differs in one byte (offset 0x25) and nflasha8 in 120 bytes of chunk 0 and in chunk 39."
+evidence = ["E9324"]
+
+[[claim]]
+id = "C13"
+entities = ["source.a6700-camera-dump"]
+status = "inference"
+text = "The 512 KiB chunks read as zero in the 2026-11-29 run (nflasha1 5, nflasha3 25, nflasha8 7, nflasha15 50, nflasha30 35) were reported zero by the camera's own SHA-1 and were not transferred. Where the update image exists (nflasha3, nflasha8, nflasha15) the same chunks are zero in it, which points to image content rather than a transfer gap. The nflasha30 zero tail (chunks 9-43) and the nflasha8 chunk 39 difference are undetermined."
+evidence = ["E9324"]
+
 [[frontier]]
 id = "F01"
 title = "Acquisition provenance and a6100 partition roles"
@@ -147,6 +162,14 @@ state = "open"
 entities = ["source.a6700-camera-dump"]
 evidence = ["E9201"]
 next = "Repeat the camera read in a fresh power cycle for two-pass agreement, decide with the owner whether nflasha23 (PMBP, 64 MiB) may be read, and keep the personal-data rules for nflasha2, 11 and 12."
+
+[[frontier]]
+id = "F03"
+title = "Cleanup and camera state after the 2026-11-29 full run"
+state = "open"
+entities = ["source.a6700-camera-dump"]
+evidence = ["E9324"]
+next = "With the owner's explicit scope, verify read-only that /tmp/jiritsu/run.sh and /tmp/jiritsu/libJit.so are gone from nflasha6 and that the camera left service mode. The run's stop write raised GenericUsbException and the absence checks were not recorded (E9324 section 7)."
 
 [[hazard]]
 id = "H01"

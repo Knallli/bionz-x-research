@@ -4,7 +4,7 @@
 
 - **Scope:** The local ILCE-6100 and ILCE-6400 partition sets, their integrity against stored manifests, the build identity each set carries, and which partitions are byte-identical across the two bodies. The ILCE-6700 (CXD90057) partition sets, their origin (offline update decrypt and the one approved camera read) and their placement for the emulator are summarised in docs/A6700_DUMPING_GUIDE.md; that guide is procedure, not evidence.
 - **Evidence span:** see record index; last reviewed 2026-11-26.
-- **Deep review:** 1 of 8 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 1 of 9 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -22,6 +22,12 @@ The evidence records are authoritative; follow the links before acting on a clai
 - **State:** `open`
 - **Next:** Repeat the camera read in a fresh power cycle for two-pass agreement, decide with the owner whether nflasha23 (PMBP, 64 MiB) may be read, and keep the personal-data rules for nflasha2, 11 and 12.
 - **Evidence:** [E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md)
+
+### <a id="f03"></a>F03 - Cleanup and camera state after the 2026-11-29 full run
+
+- **State:** `open`
+- **Next:** With the owner's explicit scope, verify read-only that /tmp/jiritsu/run.sh and /tmp/jiritsu/libJit.so are gone from nflasha6 and that the camera left service mode. The run's stop write raised GenericUsbException and the absence checks were not recorded (E9324 section 7).
+- **Evidence:** [E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md)
 
 ## Hazards (read before any camera run)
 
@@ -77,6 +83,8 @@ Current knowledge:
 - **C09** `OFFLINE` On the ILCE-6700 the Senser level tables (A/B/C) contain no FileControl 0xff01 or MemoryDump 0xff03, and libJiritsu carries the same 0x1001/0x4001..0x4012 command table as the a6400A; GET_FILE with a /.. path reads any non-empty regular file and an uploaded /tmp/jiritsu/libJit.so is dlopened once per boot. /tmp is /dev/nflasha10 but /tmp/jiritsu is the nflasha6 mount (vfat, rw, sync), so the uploaded run.sh and libJit.so are written to nflasha6 and removed afterwards. ([E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md))
 - **C10** `INFERENCE` Every GET_FILE read that failed with status 0x10000006 concerned a file whose size is a multiple of 4096, and every read that succeeded did not; padding each chunk by three bytes made 1,000+ chunk reads succeed. The cause inside the Jiritsu read path is not identified. ([E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md))
 - **C11** `OFFLINE` The ILCE-6700 2.00 Linux 4.9.337 kernel boots on a new sony-a6700 QEMU machine built from the camera's device tree (EL3 hand-off, GIC-400, 2 MHz timer, five PL011, initrd ext2 root, real /sbin/init) then loads devno, dma330, crypt-emmc and emmc.ko; with stub contracts for the crypt-emmc OTP window, engine status and data window, an SDHCI at 0xF10D6000 and a replayed eMMC hand-off the eMMC is detected (4096 MiB) and the boot stops at 'partition table invalid' because the emulated eMMC has no Sony partition table. The image's EL3 code passes the device tree at RAM_BASE+0x2000. No UI, USB or TCP debugger exists for this body. ([E9202](../evidence/9202-a6700-qemu-first-boot.md))
+- **C12** `PHYSICAL` A 2026-11-29 full run of the ILCE-6700 tool (artifacts/dumps/a6700-live-2026-11-29-full2) captured 16 of the 17 non-zero-sized partitions in partinf.conf, all except nflasha23 (excluded under E0222). coverage.json is complete:true and each partition's SHA-256 matches the run's own SHA256SUMS.txt. Each partition was read once. The command line and tool revision were not recorded at the time; the cleanup stop-write raised a USB exception, so removal of the helper files is unverified. Against the update images, nflasha5, nflasha7 and nflasha15 are byte-prefixes of the live reads; nflasha3 differs in one byte (offset 0x25) and nflasha8 in 120 bytes of chunk 0 and in chunk 39. ([E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md))
+- **C13** `INFERENCE` The 512 KiB chunks read as zero in the 2026-11-29 run (nflasha1 5, nflasha3 25, nflasha8 7, nflasha15 50, nflasha30 35) were reported zero by the camera's own SHA-1 and were not transferred. Where the update image exists (nflasha3, nflasha8, nflasha15) the same chunks are zero in it, which points to image content rather than a transfer gap. The nflasha30 zero tail (chunks 9-43) and the nflasha8 chunk 39 difference are undetermined. ([E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md))
 
 ### <a id="proc-dump-integrity"></a>Dump integrity and cross-body comparison
 
@@ -92,8 +100,9 @@ Current knowledge:
 - **C02** `PHYSICAL` The ILCE-6400 set holds 18 partition images (1,360,986,112 bytes) plus a 1 MiB head read and three filesystem archives. 38 of 39 SHA256SUMS.txt entries match; the only exception is the known manifest-final.json metadata mismatch first recorded in E0524, while every partition image and the head read match. ([E0707](../evidence/0707-firmware-dump-sets-a6100-a6400.md), [E0524](../evidence/0524-reproducible-captured-qemu-boot-and-liro-waits.md), [E0414](../evidence/0414-nflasha-readonly-device-check-and-boot-area-dumps.md))
 - **C05** `OFFLINE` The two sets share one 18-partition size map (1,360,986,112 bytes each; the a6100 adds a 65,536-byte nflasha_head), and exactly three partitions are byte-identical: nflasha16 (146,800,640 bytes, all zero), nflasha23 (2,097,152 bytes) and nflashaB1 (4,194,304 bytes, all zero). The other 15 differ, including nflasha1, nflasha5, nflasha7 and nflasha15. ([E0707](../evidence/0707-firmware-dump-sets-a6100-a6400.md))
 - **C08** `PHYSICAL` Ten ILCE-6700 partitions that the 2.00 update does not carry (nflasha1, 2, 4, 6, 10, 11, 12, 13, 18, 22; 547,291,136 bytes) were read from the running camera with per-chunk SHA-1 agreement; nine are FAT and nflasha4 has no filesystem signature. The first 2 MiB of live nflasha7 equal the update image byte for byte. nflasha23 was deliberately not read, there is a single pass, and mounted partitions are live snapshots. ([E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md))
+- **C12** `PHYSICAL` A 2026-11-29 full run of the ILCE-6700 tool (artifacts/dumps/a6700-live-2026-11-29-full2) captured 16 of the 17 non-zero-sized partitions in partinf.conf, all except nflasha23 (excluded under E0222). coverage.json is complete:true and each partition's SHA-256 matches the run's own SHA256SUMS.txt. Each partition was read once. The command line and tool revision were not recorded at the time; the cleanup stop-write raised a USB exception, so removal of the helper files is unverified. Against the update images, nflasha5, nflasha7 and nflasha15 are byte-prefixes of the live reads; nflasha3 differs in one byte (offset 0x25) and nflasha8 in 120 bytes of chunk 0 and in chunk 39. ([E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md))
 
-## Record index (8 files)
+## Record index (9 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -107,3 +116,4 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E9101](../evidence/9101-a6100-picture-profile-gate.md) | 2026-11-21 | Where Picture Profile is gated on an ILCE-6100 (a6100), and the opt-in unlock |  | Date:** 2026-11-21 (supersedes the same-day first pass, see §8) / confirmation in this record, and it also corrects the first pass's assumption that the |
 | [E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md) | 2026-11-27 | ILCE-6700 live partition capture through Jiritsu (10 partitions absent from the update) |  | Correction to E9200.** `partinf.conf` names 16 partitions with a non-zero size, not 13. |
 | [E9202](../evidence/9202-a6700-qemu-first-boot.md) | 2026-11-27 | ILCE-6700 kernel first boot on a new `sony-a6700` QEMU machine |  | cryptEmmc_setKeyCovertly` aborts. Correction (see 4b): the abort was a data read of the unmapped |
+| [E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md) | 2026-11-29 | ILCE-6700 live full partition dump of 2026-11-29 (`a6700-live-2026-11-29-full2`): 16 of 17 non-zero partitions, coverage complete, 16 zero-chunk runs, no second pass |  | \| Tool blob, `65f53312` (2026-11-27, E9201 correction) \| SHA-256 `30fdaca6b82164b8eae1d195c6fe818f51c3d9b911adfab4bdc266f69aa51e10` \| [O] \| / Correction:** E9200 stated 13 non-zero partitions; E9201 corrected this to 16. The `partinf.conf` count is 17. The E9201 list omits `nflasha30`, so the absent-from-update list is 12 names (`nflasha1, 2, 4, 6, 10, 11, 12, |

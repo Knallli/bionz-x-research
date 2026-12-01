@@ -39,7 +39,7 @@ Current knowledge:
 
 - **C01** `OFFLINE` The ILCE-6700 2.00 update decrypts offline with the same CXD90057_k8 key as the FX30 update (every block checksum matched) and yields a firmware tar with partition images nflasha3, 5, 7, 8 and 15. The camera was not used to obtain any firmware byte. ([E9200](../evidence/9200-a6700-bionz-xr-offline-firmware-decrypt.md))
 - **C02** `OFFLINE` The image identifies BIONZ XR: CXD90057 strings in nflasha5 (WBI2), Linux 4.9.337 (Sony CE Linux 14.0.1.0) and build 32001_06.2025052401, unlike the a6400's CXD90045, Linux 3.0.27 and WBI1. The existing emulators do not run these partitions unmodified. ([E9200](../evidence/9200-a6700-bionz-xr-offline-firmware-decrypt.md))
-- **C03** `OFFLINE` partinf.conf names 16 partitions with a non-zero size; the update ships only five. The 11 absent from it are nflasha1, 2, 4, 6 (Jiritsu), 10, 11, 12, 13, 18, 22 and 23; nflasha23 (PMBP) was deliberately not read. E9201 corrects the earlier count of 13 and its list. ([E9200](../evidence/9200-a6700-bionz-xr-offline-firmware-decrypt.md))
+- **C03** `OFFLINE` partinf.conf names 17 partitions with a non-zero size; the update ships only five. The 12 absent from it are nflasha1, 2, 4, 6 (Jiritsu), 10, 11, 12, 13, 18, 22, 23 and 30; nflasha23 (PMBP) was deliberately not read. E9201 corrects the earlier count of 13 and its list; E9324 corrects its count of 16 (nflasha30, the reserved user group, was omitted). ([E9200](../evidence/9200-a6700-bionz-xr-offline-firmware-decrypt.md), [E9324](../evidence/9324-a6700-live-full-dump-2026-11-29.md))
 
 ### <a id="source-a6700-jiritsu-libs"></a>ILCE-6700 libJiritsu.so and libsencore.so
 
