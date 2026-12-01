@@ -55,7 +55,7 @@ Expected row written before the run (AGENTS section 3): the next refused row is 
 1. [O] The new `ap-send-trace-dst-w0` filter lets the bounded dump reach a chosen row. It does not change the boot: heads and UART lines match the controls.
 2. [O] The `0x033f` row is refused by the SEQ tripwire in all runs; the head stops at 28 (E9352 boundary).
 3. [O-neg] The dump at the send does not identify the `0x033f` sender. Its waiting thread is not captured at send time.
-4. [I] The sender is on the sequence_boot path after the set_timecode reply, with the same qid; the query is probably `adf_get_func_i`. Not confirmed.
+4. [I] The sender is on the sequence_boot path after the set_timecode reply, with the same qid; the query is probably `adf_get_func_i`. Not confirmed. **Superseded by E9356:** the row is `MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS` (wire 0x033f), not `adf_get_func` (PRC_GET_FUNC is 0x0328).
 5. [U] The CP reply for 0x033f; the qid of the wait; whether the reply is hardware-dependent.
 
 ## 7. Limits and repeatability

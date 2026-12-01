@@ -3726,7 +3726,8 @@
         "C984",
         "C985",
         "C986",
-        "C988"
+        "C988",
+        "C990"
       ],
       "inactive_claims": [
         "C09"
@@ -31420,6 +31421,13 @@
         "id": "C988",
         "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C990",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
       }
     ],
     "E9353": [
@@ -31445,6 +31453,13 @@
         "id": "C988",
         "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C990",
+        "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
+        "status": "open"
       }
     ],
     "E9355": [
@@ -31453,6 +31468,15 @@
         "kind": "claim",
         "id": "C989",
         "file": "9355-a6700-cp-stig-status-data-source-boundary.md",
+        "status": "open"
+      }
+    ],
+    "E9356": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C990",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
         "status": "open"
       }
     ],
@@ -37686,6 +37710,9 @@
       "qemu-a6700"
     ],
     "9355-a6700-cp-stig-status-data-source-boundary.md": [
+      "qemu-a6700"
+    ],
+    "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

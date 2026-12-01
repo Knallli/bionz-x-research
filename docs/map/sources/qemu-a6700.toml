@@ -123,6 +123,8 @@ records = [
   "E9354",
   # E9355 corrects the E9353 STIG label (0x161D90 is a block label; the executor is probably 0x161C8C), finds no declared flash data source, builds no model, and reproduces the E9353 boundary by observer-free runs (claim C989).
   "E9355",
+  # E9356 identifies the head-28 row 0x033f as SYS_GET_SYSTEM_SOUND_ADDRESS (static, CP index 329, wire = index + 502) and decodes its CP reply as a runtime resource lookup: no opt-in, no run; supersedes the E9354 adf_get_func guess (claim C990).
+  "E9356",
 ]
 
 [[entity]]
@@ -1824,3 +1826,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9355 (no model change; observer-free tools.research.a6700_cp_run with the E9353 binary 8a56f9e7..., gates stall 60 s, max wall 200 s, mmio-trace on): corrects the E9353 STIG label. 0x161D90 is a mid-function block with no direct BL caller; the probable executor entry is 0x161C8C (push prologue, callers 0x161C16 and 0x161F02), and the opcode is caller data read from [r4+8]. No flash image, JEDEC ID or status-register content is declared, so the +0x90 command status and the +0xBC PHY-ready bit have no producer and stay refused; the flag-on run reproduces the refusal at +0x90 (exit 2, 8.22 s guest) and the flag-off control reproduces the CONFIG idle stall (8957 reads). The opcode list is not decoded (wrapper 0x161EC0 has no direct caller)."
 evidence = ["E9355", "E9353", "E9351"]
+
+[[claim]]
+id = "C990"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9356 (static, no model, no run): the head-28 row 0x92840747 len 8 cmd 0x033f is MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS (CP name-table index 329; wire = index + 502, cross-checked on 0x032f/0x0330 and the 9.1 peers 0x033e/0x0346). The CP handler (0x66a68a, class AdfSystemSoundGetSystemSoundAddress) replies a u32 status (0 or 0xefff) and 8 bytes read from CP RAM 0x01A1463F (static lookup: key 0x00FA01A0 -> index 0x12 -> 0x01A1462D + index); the 8 bytes are outside the image and their writer is undecoded, so no constant opt-in. The sender is not named (no static xref; send-time dumps are DMA-async). The E9354 adf_get_func hypothesis is superseded."
+evidence = ["E9356", "E9354", "E9352"]

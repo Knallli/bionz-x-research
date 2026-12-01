@@ -13,6 +13,12 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 - **Blocked.** No declared input is the OSPI flash image or a flash ID/status source, so the +0x90 status and the +0xBC PHY-ready bit have no producer (AGENTS section 9: no canned status). No model.
 - **Next (static).** Decode the caller graph of 0x161C8C and 0x161EC0 to list the flash opcodes. The data source needs a user-supplied flash dump with a hash before any model.
 
+## HANDOFF (E9356): F12 head 28 row 0x033f is SYS_GET_SYSTEM_SOUND_ADDRESS (static); no opt-in
+
+- **Done.** Static decode: wire 0x033f = `MSG_ID_INFRABB_ADF_SYS_GET_SYSTEM_SOUND_ADDRESS` (CP name index 329, wire = index + 502). CP handler `0x66a68a` replies u32 status (0 / 0xefff) and 8 bytes at CP RAM `0x01A1463F`. Record: [E9356](../evidence/9356-a6700-f12-head28-0x033f-system-sound-address-identity.md), claim C990. The E9354 `adf_get_func` guess is superseded.
+- **Single missing fact.** The 8 bytes at CP RAM `0x01A1463F` (sound id 0x12, base `0x01A1462D`) and their writer. Cheapest: a static writer search (done for `movw 0x462d`: no hit), then a log-only CP probe of those 8 bytes at `0x66a68a` (needs a `sony-a6700-cp.c` opt-in, F25's file).
+- **Not changed.** No emulator change, no run; the E9354 controls still stand (head 28).
+
 ## HANDOFF (E9354): F12 head 28 row 0x033f: sender not identified, no reply opt-in
 
 - **Done.** Log-only opt-in `ap-send-trace-dst-w0` (default 0, needs `ap-send-trace-dst`) limits the thread dump to sends with a given payload word 0. Run `h28-st2` on `qemu-system-aarch64-h28-w0` dumps the 0x033f send, but no thread waits on the qid 0x81cf61cd at send time, so the sender is not named. Controls: `cp-vdf-timecode=off` stays at head 27, flag-on without trace stays at head 28. Record: [E9354](../evidence/9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md), claim C988. Partial notes: `artifacts/a6700-boot/analysis/notes/f12/2026-12-01_head28_0x033f_sender.md`.
