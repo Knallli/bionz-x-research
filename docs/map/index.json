@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309, E9318, E9319"
+      "evidence_span": "E9301, E9309, E9318, E9319, E9321"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -471,7 +471,9 @@
         "C10",
         "C11",
         "C12",
-        "C13"
+        "C13",
+        "C14",
+        "C15"
       ],
       "inactive_claims": []
     },
@@ -30697,6 +30699,21 @@
     ],
     "E9317": [
       {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C133",
+        "file": "9317-a6700-adf-img-4022.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9317-a6700-adf-img-4022.md"
+      }
+    ],
+    "E9318": [
+      {
         "area": "ghidra-a6700",
         "kind": "claim",
         "id": "C06",
@@ -30758,6 +30775,30 @@
         "kind": "claim",
         "id": "C13",
         "file": "9319-a6700-ghidra-strmap-index.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9320": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9320-a6700-img-4023-sender-and-walk-order.md"
+      }
+    ],
+    "E9321": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C14",
+        "file": "9321-a6700-kmod-analysis-state-and-strmaps.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C15",
+        "file": "9321-a6700-kmod-analysis-state-and-strmaps.md",
         "status": "verified-offline"
       }
     ],
@@ -36876,7 +36917,19 @@
     "9316-a6700-bk4-idt-cam-observer-free.md": [
       "qemu-a6700"
     ],
-    "9317-ghidra-headless-import-and-language.md": [
+    "9317-a6700-adf-img-4022.md": [
+      "qemu-a6700"
+    ],
+    "9318-ghidra-headless-import-and-language.md": [
+      "ghidra-a6700"
+    ],
+    "9319-a6700-ghidra-strmap-index.md": [
+      "ghidra-a6700"
+    ],
+    "9320-a6700-img-4023-sender-and-walk-order.md": [
+      "qemu-a6700"
+    ],
+    "9321-a6700-kmod-analysis-state-and-strmaps.md": [
       "ghidra-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318, E9319"
+evidence_span = "E9301, E9309, E9318, E9319, E9321"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318", "E9319"]
+records = ["E9301", "E9309", "E9318", "E9319", "E9321"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -180,4 +180,18 @@ title = "A refused headless import can look successful"
 effect = "E9318 run 2: a duplicate program name without -overwrite logged 'Found conflicting program file' and 'Import failed for file' while analyzeHeadless exited 0. A launcher that trusted the exit code would report success for an import that did nothing."
 rule = "Treat an import as failed if its output contains 'Import failed for file', 'Analysis failed for file' or 'Abort due to error', whatever the exit code. Use --overwrite only deliberately, because it removes the existing program of that name first."
 evidence = ["E9318"]
+
+[[claim]]
+id = "C14"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "The 120 kernel modules at the root of a6700-headless were already analysed before this work: each has the Analyzed program option set, no open error and no unsaved changes, read without saving or analysing. A closed program reports unknown in the manifest unless its strmap carries build-time meta, so the unknown rows were a manifest artifact, not missing analysis."
+evidence = ["E9321"]
+
+[[claim]]
+id = "C15"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "A ghidra__a6700-headless__<name>.ko.sqlite strmap now exists for each of the 120 kernel modules (119 analysed, 1 raw). The raw label means 0 functions, not incomplete analysis; compass.ko has an empty .text section, so its 0 functions are correct."
+evidence = ["E9321"]
 
