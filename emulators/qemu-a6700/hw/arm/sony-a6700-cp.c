@@ -601,6 +601,7 @@ typedef struct SonyA6700CpState {
     bool dmac_model;
     bool mmio_stop;
     bool mmio_trace;
+    bool ospi_model;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
@@ -741,6 +742,67 @@ static const MemoryRegionOps cp_unmapped_ops = {
     .write = cp_unmapped_write,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = { .min_access_size = 1, .max_access_size = 8 },
+};
+
+/*
+ * [I] cp-ospi-model=on (default off; E9351): the register block at 0xF1054000 as the
+ * CP driver uses it. The image's own strings name an OctalSPI controller ("[AOSPI]",
+ * config_reg, rd_data_capture_reg, dev_size_config_reg, CSPI_WaitForControlerReady).
+ * Only the CONFIG word at +0x00 is modelled:
+ *   - bit 31 reads 1 (controller idle). CSPI_WaitForControlerReady (0x1608F8) polls it
+ *     through TimeoutWaitReg (0x62D520) with mask and expected 0x80000000 and
+ *     wait-for-set. No command engine is modelled, so no command is in flight and the
+ *     bit is not cleared by writes. [A] This is the state of the modelled controller.
+ *   - the other bits are stored as written.
+ * Every other offset is fail-closed: it takes the catch-all path (UNMAPPED line, read
+ * returns 0, write discarded), so a poll on an unmodelled bit keeps spinning. No data
+ * source (flash, DMA, indirect access) is modelled.
+ */
+#define CP_OSPI_BASE 0xF1054000ULL
+#define CP_OSPI_SIZE 0x1000
+#define CP_OSPI_CONFIG_IDLE BIT(31)
+
+static uint32_t cp_ospi_config;
+
+static uint64_t cp_ospi_read(void *opaque, hwaddr off, unsigned size)
+{
+    uint32_t v;
+    uint64_t ret;
+
+    if ((off & ~3ULL) != 0) {
+        return cp_unmapped_read(opaque, CP_OSPI_BASE + off, size);
+    }
+    v = cp_ospi_config | CP_OSPI_CONFIG_IDLE;
+    ret = (v >> ((off & 3) * 8)) & MAKE_64BIT_MASK(0, size * 8);
+    if (cp_mmio.trace) {
+        cp_trace_access(CP_OSPI_BASE + off, size, false, ret);
+    }
+    return ret;
+}
+
+static void cp_ospi_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
+{
+    unsigned shift = (off & 3) * 8;
+    uint32_t mask;
+    uint32_t v;
+
+    if ((off & ~3ULL) != 0) {
+        cp_unmapped_write(opaque, CP_OSPI_BASE + off, val, size);
+        return;
+    }
+    mask = (uint32_t)(MAKE_64BIT_MASK(0, size * 8) << shift);
+    v = (cp_ospi_config & ~mask) | (((uint32_t)val << shift) & mask);
+    cp_ospi_config = v & ~CP_OSPI_CONFIG_IDLE;
+    if (cp_mmio.trace) {
+        cp_trace_access(CP_OSPI_BASE + off, size, true, val);
+    }
+}
+
+static const MemoryRegionOps cp_ospi_ops = {
+    .read = cp_ospi_read,
+    .write = cp_ospi_write,
+    .endianness = DEVICE_NATIVE_ENDIAN,
+    .valid = { .min_access_size = 1, .max_access_size = 4 },
 };
 
 /*
@@ -2639,6 +2701,12 @@ static void sony_a6700_cp_init(MachineState *machine)
     } else {
         cp_create_regs(sysmem, "cp-pcie-dmac", 0xF6780000, 0x1000, false);
     }
+    if (s->ospi_model) {
+        MemoryRegion *ospi = g_new0(MemoryRegion, 1);
+
+        memory_region_init_io(ospi, NULL, &cp_ospi_ops, NULL, "cp-ospi", CP_OSPI_SIZE);
+        memory_region_add_subregion_overlap(sysmem, CP_OSPI_BASE, ospi, 1);
+    }
     if (s->cp_link && *s->cp_link) {
         Error *blocker = NULL;
 
@@ -3249,6 +3317,16 @@ static void cp_set_dmac_model(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->dmac_model = value;
 }
 
+static bool cp_get_ospi_model(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->ospi_model;
+}
+
+static void cp_set_ospi_model(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->ospi_model = value;
+}
+
 static char *cp_get_link(Object *obj, Error **errp)
 {
     SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
@@ -3307,6 +3385,7 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->cp_link = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = true;
     SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
+    SONY_A6700_CP_MACHINE(obj)->ospi_model = false;
 }
 
 static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
@@ -3499,6 +3578,12 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "effect; B+0x1000 (the AIF port page) "
                                           "is never mapped by this property "
                                           "(default: 0/none)");
+    object_class_property_add_bool(oc, "cp-ospi-model", cp_get_ospi_model,
+                                   cp_set_ospi_model);
+    object_class_property_set_description(oc, "cp-ospi-model",
+                                          "Model the CONFIG word of the OctalSPI "
+                                          "controller at 0xF1054000 (bit 31 idle reads 1, "
+                                          "other offsets stay fail-closed; default: off)");
     object_class_property_add_bool(oc, "cp-dmac-model", cp_get_dmac_model,
                                    cp_set_dmac_model);
     object_class_property_set_description(oc, "cp-dmac-model",

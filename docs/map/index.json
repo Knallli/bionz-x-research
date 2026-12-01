@@ -3723,7 +3723,8 @@
         "C981",
         "C982",
         "C983",
-        "C984"
+        "C984",
+        "C985"
       ],
       "inactive_claims": [
         "C09"
@@ -31332,6 +31333,13 @@
         "id": "C984",
         "file": "9349-a6700-pcie-link-gen3-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C985",
+        "file": "9349-a6700-pcie-link-gen3-opt-in.md",
+        "status": "open"
       }
     ],
     "E9350": [
@@ -31340,6 +31348,22 @@
         "kind": "claim",
         "id": "C984",
         "file": "9350-a6700-cp-mmio-trace-catchall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C985",
+        "file": "9350-a6700-cp-mmio-trace-catchall.md",
+        "status": "open"
+      }
+    ],
+    "E9351": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C985",
+        "file": "9351-a6700-cp-ospi-config-model.md",
         "status": "open"
       }
     ],
@@ -37558,6 +37582,9 @@
       "qemu-a6700"
     ],
     "9350-a6700-cp-mmio-trace-catchall.md": [
+      "qemu-a6700"
+    ],
+    "9351-a6700-cp-ospi-config-model.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

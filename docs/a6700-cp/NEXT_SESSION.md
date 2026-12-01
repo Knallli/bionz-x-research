@@ -1,7 +1,7 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9350. The newest records are E9350 (F25 CP catch-all MMIO trace, opt-in `mmio-trace`: a sustained `0xF1054000` poll, no model; see the F25 pointer below), E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
+E9230–E9351. The newest records are E9351 (opt-in `cp-ospi-model`: the CONFIG idle wait passes, the stall moves to the `+0x14` readback wait, claim C985), E9350 (F25 CP catch-all MMIO trace, opt-in `mmio-trace`: a sustained `0xF1054000` poll, no model; see the F25 pointer below), E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
@@ -95,7 +95,7 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 | Item | Value |
 | --- | --- |
 | Branch | `feat/a6700-tooling-crossplatform` (not pushed) |
-| Map | newest registered record E9350; records E9340–E9350 are registered in `docs/map/sources/qemu-a6700.toml` (claims C975–C984) |
+| Map | newest registered record E9351; records E9340–E9351 are registered in `docs/map/sources/qemu-a6700.toml` (claims C975–C985) |
 | Full suite | Not re-run for E9340–E9344. Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. Guardrails green: `tests.test_knowledge_map`, `tests.test_research_status_sync`, `tests.test_agents_md_archive_integrity`, `tests.test_repository_layout` |
 | QEMU binaries | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record. The E9344 build is `qemu-system-aarch64-rtsta-w1c` |
 
@@ -113,7 +113,7 @@ receipts.
 3. **F25 blocker after `ADAM_BOOT`.** E9350: the catch-all trace (`mmio-trace=on`, observer-free)
    shows a sustained `0xF1054000` poll from the masked-wait routine `0x62D520` (callers in the
    OSPI/loader area); the device, its producer and the boot-log anchor are open. Static next steps
-   are in E9350 section 9. A boot-log anchor needs an HMP dump (go-ahead); PC sampling needs a
+   are in E9350 section 9. E9351 registers the CONFIG idle model; the next awaited access is the `+0x14` readback (plain read-back is the decoded contract, not yet built). A boot-log anchor needs an HMP dump (go-ahead); PC sampling needs a
    go-ahead too (E9211).
 4. **F17 two-side link run.** A real `--side both` run on a host with at least 8 GiB
    free, or with reduced machine RAM: the E9255 refusal was 6.02 GiB of guest RAM against

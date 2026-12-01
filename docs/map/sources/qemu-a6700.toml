@@ -113,6 +113,8 @@ records = [
   "E9349",
   # E9350 adds the opt-in CP mmio-trace (logging only) and one trace run with its flag-off control: a sustained 0xF1054000 poll and a 3.27 M-write zero-clear of the unmapped 0x10xxxxxx gap; no model (claim C984).
   "E9350",
+  # E9351 adds the opt-in cp-ospi-model (CONFIG bit 31 idle; other offsets fail-closed) to the CP machine and one flag-on / flag-off observer-free run pair: the idle wait passes, the boot stalls on the +0x14 readback wait (claim C985).
+  "E9351",
 ]
 
 [[entity]]
@@ -1779,3 +1781,10 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9350 (opt-in mmio-trace on the CP machine, default off, logging only; binary qemu-system-aarch64-fbf65970; observer-free tools.research.a6700_cp_run, no HMP, mmio-stop off, 200 s wall, one trace run and one flag-off control): the driver at 0x15F922..0x15F954 initialises the register block at 0xF1054000 (writes 0x41, then 1; the struct at 0x011E3170 holds the base) and a sustained poll of that block follows (8953 reads, value 0, PC 0x62D53E in the masked-wait routine 0x62D520, from 8.0 s to the end of the trace); a 3.27 M-write zero-clear of 0x10384B00..0x10FFFFFC runs from 8.07 s to 21.27 s (one loop). The awaited device behind 0xF1054000 and its producer are not identified, and no ADAM_BOOT anchor is available without an HMP dump. No device model is built."
 evidence = ["E9350", "E9342", "E9349"]
+
+[[claim]]
+id = "C985"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9351 (opt-in cp-ospi-model on the CP machine, default off; CONFIG bit 31 reads 1 as idle, other offsets of 0xF1054000 fail-closed; binary qemu-system-aarch64-ospi-e9351 SHA-256 430b71aa...; observer-free tools.research.a6700_cp_run, no HMP, mmio-stop off, 200 s wall, flag-on and flag-off runs): the driver's CSPI_WaitForControlerReady poll on CONFIG passes with the model; the boot then stalls on a write-then-readback wait on +0x14 (8953 reads, value 0, PC 0x62D5AC). UART is empty in both runs. The ADAM_BOOT string has no code reference, so the boot anchor is not established. No producer for the command-done bit is decoded."
+evidence = ["E9351", "E9350", "E9349"]

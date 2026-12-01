@@ -127,6 +127,10 @@ W1C never stored, synchronous list executor (kinds 1/9 copy, 6 stops), peer oper
 INTID 403, unmodelled words logged once and answered 0. Default off keeps the
 plain-storage behaviour of E9228 byte-identical.
 
+--cp-ospi-model passes cp-ospi-model=on (E9351): the CONFIG word at 0xF1054000 reads
+bit 31 as idle and stores the other bits; every other offset stays fail-closed (catch-all
+UNMAPPED path). Default off keeps the block unmapped.
+
 --cp-link SOCKET passes cp-link=chl_2 and adds
 -chardev socket,id=chl_2,path=SOCKET,server=on,wait=off,telnet=off: the typed CP<->AP
 link transport (docs/evidence/9254-a6700-cp-link-transport.md). QEMU is the socket
@@ -307,7 +311,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               tdlaif_ports: int = 0,
               camtdl_ports: int = 0,
               rdcl0_groups: int = 0,
-              mmio_trace: bool = False) -> list[str]:
+              mmio_trace: bool = False,
+              ospi_model: bool = False) -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -339,7 +344,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (f",cp-camtdl-ports={camtdl_ports}" if camtdl_ports else "")
             + (f",cp-rdcl0-groups={rdcl0_groups}" if rdcl0_groups else "")
             + (",cp-dmac-model=on" if dmac_model else "")
-            + (",mmio-trace=on" if mmio_trace else ""))
+            + (",mmio-trace=on" if mmio_trace else "")
+            + (",cp-ospi-model=on" if ospi_model else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -396,6 +402,7 @@ def run(args: argparse.Namespace) -> dict:
     tdlaif_ports = getattr(args, "cp_tdlaif_ports", 0)
     camtdl_ports = getattr(args, "cp_camtdl_ports", 0)
     rdcl0_groups = getattr(args, "cp_rdcl0_groups", 0)
+    ospi_model = getattr(args, "cp_ospi_model", False)
     cores = args.cores
     if loader_exec:
         loader = True
@@ -415,7 +422,8 @@ def run(args: argparse.Namespace) -> dict:
                     loader, preload, loader_exec, pcie_ep_respond, timer_irq,
                     dma_window, aif_window, aif_window2, aif_family, dmac_model,
                     cp_link, f348_window, zpd_window, camtdl_window,
-                    tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace)
+                    tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace,
+                    ospi_model=ospi_model)
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -485,6 +493,7 @@ def run(args: argparse.Namespace) -> dict:
                "cp_rdcl0_groups": rdcl0_groups,
                 "cp_backup_overlay": str(overlay) if overlay else None,
                "cp_dmac_model": dmac_model,
+               "cp_ospi_model": ospi_model,
                "mmio_trace": mmio_trace,
                "cp_link": cp_link,
                "cp_link_chardev": "chl_2" if cp_link else None,
@@ -606,6 +615,9 @@ def main(argv=None) -> int:
                          "shadow separate from guest DRAM, INTID 403 "
                          "completions, fail-closed unmodelled words); default "
                          "off keeps the plain-storage path")
+    ap.add_argument("--cp-ospi-model", action="store_true",
+                    help="pass cp-ospi-model=on: model the CONFIG word at 0xF1054000 "
+                         "(bit 31 idle reads 1, other offsets fail-closed); default off")
     ap.add_argument("--mmio-trace", action="store_true",
                     help="pass mmio-trace=on: log every catch-all access to stderr as an "
                          "MMIO-TRACE line (virtual clock ns, op, address, size, value, PC); "
