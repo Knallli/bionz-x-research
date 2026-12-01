@@ -1,8 +1,9 @@
 """Read-only start-of-session checks for ILCE-6700 (sony-a6700) QEMU and Ghidra work.
 
-  python -m tools.research.a6700_preflight
+  python -m tools.research.a6700_preflight [--json]
 
-Prints a PASS/WARN/FAIL table and exits 1 if any check FAILs.  Nothing is started, stopped
+Prints a PASS/WARN/FAIL table and exits 1 if any check FAILs.  Host RAM is not checked:
+it is never a reason to skip, shorten or memory-limit a run.  Nothing is started, stopped
 or modified: running QEMU processes are only listed (never killed), ports are tested with a
 local bind (never a connect, because opening a QEMU gdbstub connection pauses that guest),
 and the Ghidra MCP check is a plain socket connect without the MCP protocol.
@@ -15,8 +16,9 @@ Probes that need a gdbstub import :func:`free_gdb_port` instead of hardcoding ``
 """
 from __future__ import annotations
 
+import argparse
 import errno
-import getpass
+import json
 import importlib.util
 import os
 import re
@@ -24,24 +26,23 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
 from project_paths import PROJECT_ROOT, host_config, host_platform
 from tools.research import a6700_run as run
-from tools.research.ghidra_mcp import JAVA_FALLBACK_MIN, ghidra_java_min, installed_jdks, resolve_java
+from tools.research.ghidra_mcp import (A6700_SERVERS, JAVA_FALLBACK_MIN, ghidra_java_min,
+                                       installed_jdks, instance_info, resolve_java)
 from tools.research.host_check import BOOTSTRAP_HINT, process_listing
 
 GDB_PORTS = range(1234, 1241)
-GHIDRA_TCP_PORT = 8089
 GIB = 1024 ** 3
 DISK_WARN, DISK_FAIL = 20 * GIB, 4 * GIB
-MEM_WARN = 6 * GIB  # one QEMU (-m 4G) plus headroom; the Ghidra server alone is -Xmx4g
 ANALYSIS = run.BOOT / "analysis"
-HANDOFF = (PROJECT_ROOT / "artifacts" / "a6700-boot" / "notes"
-           / "a6700-live-partition-recapture-handoff.md")
+HANDOFF = PROJECT_ROOT / "docs" / "a6700-cp" / "NEXT_SESSION.md"
+MACHINE_SOURCES = tuple(PROJECT_ROOT / "emulators" / "qemu-a6700" / "hw" / "arm" / name
+                        for name in ("sony-a6700.c", "sony-a6700-cp.c"))
 STATUS_ORDER = ("PASS", "WARN", "FAIL")
 ANALYSIS_MODULES = ("unicorn", "capstone", "elftools")
 JAVA_MIN = JAVA_FALLBACK_MIN  # used only if the Ghidra install declares no application.java.min
@@ -97,24 +98,6 @@ def parse_qemu_ps(text: str) -> list[dict]:
                       "rundir": Path(drive).parent.as_posix() if drive else None,
                       "gdb_port": gdb, "sockets": sockets, "waits_for_gdb": "-S" in argv})
     return procs
-
-
-def parse_vm_stat(text: str) -> int | None:
-    """Reclaimable bytes (free + inactive + speculative) from macOS ``vm_stat``."""
-    m = re.search(r"page size of (\d+) bytes", text)
-    if not m:
-        return None
-    pages = 0
-    for key in ("Pages free", "Pages inactive", "Pages speculative"):
-        if km := re.search(rf"^{key}:\s+(\d+)\.", text, re.M):
-            pages += int(km.group(1))
-    return pages * int(m.group(1))
-
-
-def parse_meminfo(text: str) -> int | None:
-    """``MemAvailable`` bytes from Linux ``/proc/meminfo``."""
-    m = re.search(r"^MemAvailable:\s+(\d+) kB", text, re.M)
-    return int(m.group(1)) * 1024 if m else None
 
 
 def format_table(checks: list[Check]) -> str:
@@ -182,12 +165,6 @@ def jdk_install_hint(platform: str = "", minimum: int = JAVA_MIN) -> str:
     return f"install a JDK {minimum}+ (e.g. apt install openjdk-{minimum}-jdk) and set JAVA_HOME"
 
 
-def parse_win_free_kib(text: str) -> int | None:
-    """Bytes from ``Win32_OperatingSystem.FreePhysicalMemory`` (reported in KiB)."""
-    value = text.strip()
-    return int(value) * 1024 if value.isdigit() else None
-
-
 def parse_java_major(text: str) -> int | None:
     """Feature release from ``java -version`` output: 'version "17.0.21"' -> 17, '1.8.0_292' -> 8."""
     m = re.search(r'version "(\d+)(?:\.(\d+))?', text)
@@ -235,10 +212,30 @@ def check_file(name: str, path: Path, fail: bool = True) -> Check:
     return Check(name, "FAIL" if fail else "WARN", f"missing: {rel(path)}")
 
 
+def stale_sources(binary: Path, sources: Iterable[Path] = MACHINE_SOURCES) -> list[Path]:
+    """Machine sources modified after ``binary`` was built (mtime comparison)."""
+    try:
+        built = binary.stat().st_mtime
+    except OSError:
+        return []
+    return [s for s in sources if s.is_file() and s.stat().st_mtime > built]
+
+
+def check_binary_age(binary: Path) -> Check:
+    newer = stale_sources(binary)
+    if not newer:
+        return Check("qemu binary vs sources", "PASS", "built after the machine sources")
+    names = ", ".join(s.name for s in newer)
+    return Check("qemu binary vs sources", "WARN",
+                 f"{names} changed after this binary was built; a run against it is not a\n"
+                 "receipt for the new code: build your own tree (emulators/qemu-a6700/build_qemu.sh\n"
+                 "<src> <private-dir>) and pass QBIN, or confirm with strings <binary> | rg <flag>")
+
+
 def check_inputs() -> list[Check]:
     emmc_src = "A6700_EMMC" if "A6700_EMMC" in os.environ else "default"
     bk_src = "A6700_BACKUP" if "A6700_BACKUP" in os.environ else "default"
-    checks = [check_file("qemu binary", run.QBIN),
+    checks = [check_file("qemu binary", run.QBIN), check_binary_age(run.QBIN),
               check_file(f"eMMC base ({emmc_src})", run.EMMC_BASE),
               check_file(f"Backup.bin ({bk_src})", run.BACKUP)]
     checks += [check_file(f"input {p.name}", p) for p in
@@ -275,30 +272,25 @@ def check_ports() -> list[Check]:
                   detail + f"; free_gdb_port() -> {free[0]}")]
 
 
-def check_ghidra() -> list[Check]:
-    sock_dir = Path(os.environ.get("TMPDIR", tempfile.gettempdir())) / f"ghidra-mcp-{getpass.getuser()}"
-    lines, reachable = [], False
-    unix_sockets = sorted(sock_dir.glob("*.sock")) if hasattr(socket, "AF_UNIX") else []
-    for sock in unix_sockets:
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.settimeout(1.0)
-        try:
-            s.connect(str(sock))
-            lines.append(f"{sock} connects")
-            reachable = True
-        except OSError as e:
-            lines.append(f"{sock} stale ({e.strerror or e})")
-        finally:
-            s.close()
-    try:
-        socket.create_connection(("127.0.0.1", GHIDRA_TCP_PORT), timeout=1.0).close()
-        lines.append(f"tcp 127.0.0.1:{GHIDRA_TCP_PORT} connects")
-        reachable = True
-    except OSError:
-        lines.append(f"tcp 127.0.0.1:{GHIDRA_TCP_PORT} not listening")
-    if not reachable:
-        lines.append("start: python -m tools.research.ghidra_mcp start (see docs/A6700_SESSION_SETUP.md)")
-    return [Check("Ghidra MCP", "PASS" if reachable else "WARN", "\n".join(lines))]
+def check_ghidra(info=None) -> list[Check]:
+    """Each registry server: listening, and serving the project the registry names."""
+    query = info or instance_info
+    lines, status = [], "PASS"
+    for srv in A6700_SERVERS:
+        data = query(srv.port)
+        served = (data or {}).get("project")
+        if data is None:
+            state = "not listening" if srv.shared else "off (on demand)"
+            status = "WARN" if srv.shared else status
+        elif served != srv.name:
+            state, status = f"serves {served!r}, expected {srv.name!r}", "WARN"
+        else:
+            state = f"{served} (pid {data.get('pid', '?')})"
+        lines.append(f"{srv.port}  {state}")
+    if status != "PASS":
+        lines.append("start: python -m tools.research.ghidra_mcp start --all "
+                     "(docs/A6700_SESSION_SETUP.md section 2)")
+    return [Check("Ghidra MCP servers", status, "\n".join(lines))]
 
 
 def check_resources() -> list[Check]:
@@ -308,25 +300,7 @@ def check_resources() -> list[Check]:
         disk.status = "FAIL"
     elif free < DISK_WARN:
         disk.status = "WARN"
-    avail = None
-    try:
-        if sys.platform == "darwin":
-            avail = parse_vm_stat(subprocess.run(["vm_stat"], capture_output=True, text=True).stdout)
-        elif Path("/proc/meminfo").exists():
-            avail = parse_meminfo(Path("/proc/meminfo").read_text())
-        elif sys.platform.startswith("win"):
-            avail = parse_win_free_kib(subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                 "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory"],
-                capture_output=True, text=True, timeout=30, check=False).stdout)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    if avail is None:
-        mem = Check("memory available", "WARN", "unknown")
-    else:
-        mem = Check("memory available", "PASS" if avail >= MEM_WARN else "WARN",
-                    f"{human(avail)} (QEMU uses -m 4G each)")
-    return [disk, mem]
+    return [disk]
 
 
 def check_python() -> list[Check]:
@@ -393,7 +367,7 @@ def check_reports() -> list[Check]:
         return [Check("analysis reports", "WARN", f"none under {rel(ANALYSIS)} (git-ignored; not cloned)")]
     newest = "\n".join(p.name for p in reports[:5])
     return [Check(f"analysis reports ({len(reports)})", "PASS", f"newest under {rel(ANALYSIS)}:\n{newest}"),
-            check_file("handoff doc", HANDOFF, fail=False)]
+            check_file("frontier (NEXT_SESSION)", HANDOFF, fail=False)]
 
 
 def collect() -> list[Check]:
@@ -403,7 +377,18 @@ def collect() -> list[Check]:
 
 
 def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m tools.research.a6700_preflight",
+        description="Read-only start-of-session checks for sony-a6700 QEMU and Ghidra work: "
+                    "QEMU binary and its age, boot inputs, running QEMU processes, gdb ports, "
+                    "the Ghidra MCP servers, disk, Python and Java. Starts and stops nothing.")
+    parser.add_argument("--json", action="store_true", help="print the checks as JSON")
+    args = parser.parse_args(argv)
     checks = collect()
+    if args.json:
+        print(json.dumps({"overall": overall(checks),
+                          "checks": [c.__dict__ for c in checks]}, indent=2))
+        return 1 if overall(checks) == "FAIL" else 0
     print(format_table(checks))
     result = overall(checks)
     print(f"\noverall: {result}")

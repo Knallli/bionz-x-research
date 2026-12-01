@@ -67,12 +67,7 @@ class JdkInstallHintTests(unittest.TestCase):
         self.assertNotIn("brew", p.jdk_install_hint("windows"))
 
 
-class WinMemoryAndPortTests(unittest.TestCase):
-    def test_free_physical_memory_is_read_in_kib(self):
-        self.assertEqual(p.parse_win_free_kib("2048\r\n"), 2048 * 1024)
-        self.assertIsNone(p.parse_win_free_kib(""))
-        self.assertIsNone(p.parse_win_free_kib("n/a"))
-
+class WinPortTests(unittest.TestCase):
     def test_winsock_busy_codes_count_as_in_use(self):
         for code in (10048, 10013):
             with self.subTest(code=code), mock.patch.object(p.socket, "socket") as sock:

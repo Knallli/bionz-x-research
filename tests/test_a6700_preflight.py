@@ -10,15 +10,6 @@ PS = """\
   505    00:01 /usr/bin/python3 -m tools.research.a6700_run /r/run-d
 """
 
-VM_STAT = """\
-Mach Virtual Memory Statistics: (page size of 16384 bytes)
-Pages free:                               10000.
-Pages active:                            500000.
-Pages inactive:                           20000.
-Pages speculative:                         1000.
-"""
-
-
 class FreeGdbPortTests(unittest.TestCase):
     def test_picks_first_free(self):
         busy = {1234, 1235}
@@ -62,14 +53,33 @@ class ParseQemuPsTests(unittest.TestCase):
         self.assertIsNone(q[0]["rundir"])
 
 
-class MemoryParseTests(unittest.TestCase):
-    def test_vm_stat(self):
-        self.assertEqual(p.parse_vm_stat(VM_STAT), 31000 * 16384)
-        self.assertIsNone(p.parse_vm_stat("garbage"))
+class GhidraAndBinaryAgeTests(unittest.TestCase):
+    def test_wrong_project_on_a_registry_port_warns(self):
+        def info(port):
+            return {"project": "a6700-headless", "pid": 1} if port == 8089 else (
+                {"project": "a6700-headless", "pid": 2} if port == 8090 else None)
+        check = p.check_ghidra(info)[0]
+        self.assertEqual(check.status, "WARN")
+        self.assertIn("expected 'a6700-appfw-full'", check.detail)
 
-    def test_meminfo(self):
-        self.assertEqual(p.parse_meminfo("MemTotal: 8 kB\nMemAvailable:   2048 kB\n"), 2048 * 1024)
-        self.assertIsNone(p.parse_meminfo("MemTotal: 8 kB\n"))
+    def test_all_shared_servers_up_passes_with_on_demand_loader_down(self):
+        names = {s.port: s.name for s in p.A6700_SERVERS}
+        check = p.check_ghidra(lambda port: None if port == 8092 else
+                               {"project": names[port], "pid": port})[0]
+        self.assertEqual(check.status, "PASS")
+
+    def test_source_newer_than_binary_is_stale(self):
+        import os, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            binary, src = Path(d) / "qemu", Path(d) / "sony-a6700.c"
+            binary.write_bytes(b"")
+            src.write_text("")
+            os.utime(binary, (1000, 1000))
+            os.utime(src, (2000, 2000))
+            self.assertEqual(p.stale_sources(binary, [src]), [src])
+            os.utime(binary, (3000, 3000))
+            self.assertEqual(p.stale_sources(binary, [src]), [])
 
 
 class TableTests(unittest.TestCase):
