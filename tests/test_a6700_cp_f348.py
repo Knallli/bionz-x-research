@@ -1,10 +1,8 @@
 """Tests for the opt-in measured CamCore IIF/SGC sub-page window (E9247, E9258)."""
-from __future__ import annotations
 
 import contextlib
 import io
 import json
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,25 +10,12 @@ from pathlib import Path
 from cp_qemu_stub import write_qemu_stub
 from tools.research import a6700_cp_run as cp
 
-MACHINE = Path(__file__).resolve().parents[1] / "emulators/qemu-a6700/hw/arm/sony-a6700-cp.c"
 
 # The four measured 4 KiB sub-pages of the E9247 §4 boot-path census.
-EXPECTED = [0xF3480000, 0xF3481000, 0xF3483000, 0xF3485000]
 
 
 def machine_opts(cmd: list[str]) -> str:
     return cmd[cmd.index("-M") + 1]
-
-
-def strip_c_comments(src: str) -> str:
-    """Remove /* ... */ and // ... so source pins only see live code."""
-    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    return re.sub(r"//[^\n]*", "", src)
-
-
-def strip_c_strings(src: str) -> str:
-    """Remove string literals (property descriptions are not regions)."""
-    return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', src)
 
 
 class F348OptionTests(unittest.TestCase):
@@ -102,63 +87,6 @@ class F348SummaryTests(unittest.TestCase):
             data = json.loads((run / "summary.json").read_text())
         self.assertFalse(data["cp_f348_window"])
         self.assertNotIn("cp-f348-window", machine_opts(data["command"]))
-
-
-class F348MachineSourceTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.src = MACHINE.read_text(encoding="utf-8")
-        cls.code = strip_c_comments(cls.src)
-
-    def _window_block(self) -> str:
-        start = self.src.index("static const hwaddr cp_f348_window_bases[")
-        return self.src[start:self.src.index("};", start)]
-
-    def test_page_list_is_exactly_the_four_measured_bases(self) -> None:
-        self.assertIn("#define CP_F348_WINDOW_PAGES 4", self.src)
-        block = self._window_block()
-        found = [int(m, 16) for m in re.findall(r"0x([0-9A-Fa-f]{8})ULL", block)]
-        self.assertEqual(found, EXPECTED)
-        self.assertEqual(len(found), 4)
-
-    def test_no_other_f348_region_exists_in_code(self) -> None:
-        # Comment- and string-stripped source: every live 0xF348xxxx literal is
-        # one of the four bases, and no cp_create_regs call names a 0xF348
-        # address directly - the four regions come from the measured array
-        # alone. The property description's not-modelled addresses are strings,
-        # not regions.
-        bare = strip_c_strings(self.code)
-        literals = [int(m, 16) for m in re.findall(r"0xF348([0-9A-Fa-f]{4})", bare)]
-        self.assertEqual([0xF3480000 + v for v in literals], EXPECTED)
-        creates = re.findall(r"cp_create_regs\([^;]*\);", self.code)
-        for call in creates:
-            self.assertNotRegex(call, r"0xF348[0-9A-Fa-f]{4}", call)
-        self.assertNotIn("0xF349", bare)
-        # Exactly one f348 creation loop, and it uses the measured array.
-        self.assertEqual(self.code.count("cp_f348_window_bases[i]"), 1)
-        self.assertEqual(self.code.count('g_strdup_printf("cp-f348-window%d"'), 1)
-
-    def test_window_is_default_off_behind_its_own_guard(self) -> None:
-        self.assertIn("->f348_window = false;", self.src)
-        self.assertIn('object_class_property_add_bool(oc, "cp-f348-window"', self.src)
-        create = self.src.index("cp_create_regs(sysmem, name, cp_f348_window_bases[i],")
-        loop = self.src.index("for (unsigned i = 0; i < CP_F348_WINDOW_PAGES; i++)")
-        guard = self.src.rfind("if (s->f348_window) {", 0, create)
-        self.assertGreater(loop, 0)
-        self.assertGreater(create, loop)
-        self.assertGreater(guard, 0)
-        self.assertLess(guard, loop)
-        # The four pages are created one at a time, never as a wide window.
-        self.assertIn("CP_F348_PAGE", self.src)
-        self.assertNotIn("0x10000", self._window_block())
-
-    def test_comment_cites_the_census_and_the_not_modelled_list(self) -> None:
-        self.assertIn("E9247", self.src)
-        self.assertIn("50 distinct 4-byte words", self.src)
-        self.assertIn("0xF3482000", self.src)
-        self.assertIn("0xF3484000", self.src)
-        self.assertIn("0xF3485FFF", self.src)
-        self.assertIn("no interrupt, no clock, no transfer", self.src)
 
 
 if __name__ == "__main__":

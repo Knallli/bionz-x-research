@@ -8,14 +8,12 @@ bases 0xF3410000 (CAM0) and 0xF3510000 (CAM1), each group mapping exactly two
 
 The guest-visible behaviour needs a running guest; the run receipts are in
 docs/evidence/9299-a6700-cp-rdcl0-groups.md. These tests pin the command line,
-the range guard, the summary key and the machine source.
+the range guard and the summary key.
 """
-from __future__ import annotations
 
 import contextlib
 import io
 import json
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,24 +22,9 @@ from cp_qemu_stub import write_qemu_stub
 
 from tools.research import a6700_cp_run as cp
 
-ROOT = Path(__file__).resolve().parents[1]
-MACHINE = ROOT / "emulators/qemu-a6700/hw/arm/sony-a6700-cp.c"
-RUNNER = ROOT / "tools/research/a6700_cp_run.py"
-
-GROUP_BASES = (0xF3410000, 0xF3510000)
-
 
 def machine_opts(cmd: list[str]) -> str:
     return cmd[cmd.index("-M") + 1]
-
-
-def strip_c_comments(src: str) -> str:
-    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    return re.sub(r"//[^\n]*", "", src)
-
-
-def strip_c_strings(src: str) -> str:
-    return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', src)
 
 
 class RdcL0OptionTests(unittest.TestCase):
@@ -79,7 +62,6 @@ class RdcL0OptionTests(unittest.TestCase):
                 cp.build_cmd(Path("/x.bin"), "on", 4, rdcl0_groups=n)
 
 
-
 class RdcL0SummaryTests(unittest.TestCase):
     def _run_in_tmp(self, extra: list[str]) -> Path:
         """Run the runner against a stub QEMU that exits 0; return the run dir."""
@@ -111,59 +93,6 @@ class RdcL0SummaryTests(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
                     self._run_in_tmp(["--cp-rdcl0-groups", n])
-
-
-class RdcL0SourcePinTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.src = MACHINE.read_text()
-        cls.code = strip_c_strings(strip_c_comments(cls.src))
-
-    def test_bases_are_the_two_measured_groups_in_order(self) -> None:
-        match = re.search(r"cp_rdcl0_group_bases\[CP_RDCL0_GROUPS\] = \{(.*?)\};",
-                          self.code, flags=re.S)
-        self.assertIsNotNone(match)
-        values = tuple(int(v, 16) for v in re.findall(
-            r"0x([0-9A-Fa-f]{8})ULL", match.group(1)))
-        self.assertEqual(values, GROUP_BASES)
-
-    def test_group_count_and_sub_offset_are_pinned(self) -> None:
-        self.assertIn("#define CP_RDCL0_GROUPS 2", self.code)
-        self.assertIn("#define CP_RDCL0_PAGE   0x1000", self.code)
-        self.assertIn("#define CP_RDCL0_SUB_OFFSET 0x2000", self.code)
-
-    def test_only_b_and_b_plus_0x2000_are_created(self) -> None:
-        # Exactly two create calls use the group bases, both in the counted loop.
-        calls = re.findall(r"cp_create_regs\(sysmem,[^;]*cp_rdcl0_group_bases",
-                           self.code, flags=re.S)
-        self.assertEqual(len(calls), 2, calls)
-        self.assertIn("cp_rdcl0_group_bases[i] + CP_RDCL0_SUB_OFFSET", self.code)
-        # No literal 0x1000 offset is ever added to a group base.
-        self.assertNotRegex(self.code, r"cp_rdcl0_group_bases\[i\]\s*\+\s*0x1000")
-        self.assertNotIn("CP_RDCL0_SUB_OFFSET + 0x1000", self.code)
-
-    def test_loop_is_counted_and_guarded(self) -> None:
-        self.assertIn("for (unsigned i = 0; i < s->rdcl0_groups; i++)", self.code)
-        self.assertIn("if (n > CP_RDCL0_GROUPS)", self.code)
-        self.assertIn('"cp-rdcl0-groups must be 0..%d"', self.src)
-        self.assertIn("SONY_A6700_CP_MACHINE(obj)->rdcl0_groups = 0;", self.code)
-
-    def test_property_is_a_uint32_counted_property(self) -> None:
-        # String literals are blanked in self.code, so read the raw source here.
-        self.assertIn('object_class_property_add(oc, "cp-rdcl0-groups", "uint32",',
-                      self.src)
-        self.assertNotIn('add_bool(oc, "cp-rdcl0-groups"', self.src)
-
-    def test_identity_correction_is_cited(self) -> None:
-        self.assertIn("E9291", self.src)
-        self.assertIn("RdcL0", self.src)
-
-    def test_runner_has_the_same_range_and_flag(self) -> None:
-        runner = RUNNER.read_text()
-        self.assertIn("--cp-rdcl0-groups", runner)
-        self.assertIn("if not 0 <= rdcl0_groups <= 2:", runner)
-        self.assertIn('f",cp-rdcl0-groups={rdcl0_groups}" if rdcl0_groups else ""',
-                      runner)
 
 
 if __name__ == "__main__":

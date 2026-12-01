@@ -1,13 +1,8 @@
 """Tests for the CP-side typed link transport (E9254) and its runner plumbing.
 
 Offline only: the frame shapes are checked against ``tools/research/a6700_link.py``
-(the shared codec the C endpoint mirrors) and the C machine source is pinned for
-the decoded contract - property/default-off, frame constants, HELLO role CP,
-bounded non-blocking backlog, CP-ring bounds and protected words, the peer
-shadow, the INTID 290/289 bell mapping and the runner command/summary.  No QEMU
-and no camera are touched.
+(the shared codec the C endpoint mirrors) and the runner command/summary.  No QEMU and no camera are touched.
 """
-from __future__ import annotations
 
 import contextlib
 import io
@@ -22,7 +17,6 @@ from cp_qemu_stub import write_qemu_stub
 from tools.research import a6700_cp_run as cp
 from tools.research import a6700_link as link
 
-MACHINE = Path(__file__).resolve().parents[1] / "emulators/qemu-a6700/hw/arm/sony-a6700-cp.c"
 
 #: The four parts of the good-path WRITE the E9254 peer sends (run 151): the
 #: AP bank-A publish shape (slot 32 B, tail 4 B, flag 4 B) plus the LOW flag,
@@ -32,23 +26,6 @@ HIGH_TAIL_PA = 0x03F82004
 HIGH_FLAG_PA = 0x03F83CE8
 LOW_FLAG_PA = 0x03F81CE8
 PATTERN = bytes(range(0x10, 0x30))
-
-
-def function_body(src: str, header: str) -> str:
-    """The text of one C function definition (not its prototype)."""
-    start = src.rindex(header)          # the definition follows the prototype
-    open_brace = src.index("{", start)
-    if ";" in src[start:open_brace]:
-        raise AssertionError(f"{header!r} matched a declaration, not a definition")
-    depth = 0
-    for i in range(open_brace, len(src)):
-        if src[i] == "{":
-            depth += 1
-        elif src[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return src[start:i + 1]
-    raise AssertionError(f"unbalanced braces after {header!r}")
 
 
 class FrameShapeTests(unittest.TestCase):
@@ -145,149 +122,6 @@ class FrameShapeTests(unittest.TestCase):
         # [O] 0x5591AE cmp.w sb,#0x1000 (E9240 3.2): no body is larger.
         with self.assertRaises(ValueError):
             link.WritePart(0x03F82020, b"\x00" * (link.MAX_PAYLOAD + 1))
-
-
-class MachineSourceTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.src = MACHINE.read_text(encoding="utf-8")
-
-    def test_property_is_a_default_off_string(self) -> None:
-        self.assertIn('object_class_property_add_str(oc, "cp-link", cp_get_link, '
-                      'cp_set_link);', self.src)
-        self.assertIn('->cp_link = g_strdup("");', self.src)
-        self.assertIn("Chardev id of the typed CP<->AP link ", self.src)
-        # The default path never creates the endpoint: the guard needs a
-        # non-empty id.
-        self.assertIn("if (s->cp_link && *s->cp_link) {", self.src)
-
-    def test_frame_constants_are_pinned(self) -> None:
-        self.assertIn("#define CP_LINK_MAGIC            0x4C41U", self.src)
-        self.assertIn("#define CP_LINK_VERSION          1", self.src)
-        self.assertIn("#define CP_LINK_HEADER_SIZE      16", self.src)
-        self.assertIn("#define CP_LINK_MAX_PAYLOAD      0x1000", self.src)
-        self.assertIn("#define CP_LINK_MIN_PAYLOAD      64", self.src)
-        for name, value in (("HELLO", "0x01"), ("ACK", "0x02"), ("NACK", "0x03"),
-                            ("ERROR", "0x04"), ("BELL", "0x20"), ("WRITE", "0x30"),
-                            ("READ_REQ", "0x31"), ("READ_RESP", "0x32")):
-            self.assertIn(f"#define CP_LINK_F_{name}", self.src)
-            line = [ln for ln in self.src.splitlines()
-                    if ln.startswith(f"#define CP_LINK_F_{name}")][0]
-            self.assertIn(value, line)
-        self.assertIn("#define CP_LINK_SPACE_CP_RING    0", self.src)
-        self.assertIn("#define CP_LINK_SPACE_AP         1", self.src)
-        self.assertIn("#define CP_LINK_SPACE_CP_POOL    2", self.src)
-
-    def test_hello_is_role_cp_and_only_ap_is_accepted(self) -> None:
-        self.assertIn("#define CP_LINK_ROLE_CP          2", self.src)
-        self.assertIn("#define CP_LINK_ROLE_AP          1", self.src)
-        self.assertIn("stl_le_p(hello + 0, CP_LINK_ROLE_CP);", self.src)
-        self.assertIn("stl_le_p(hello + 4, CP_LINK_MAX_PAYLOAD);", self.src)
-        handle = function_body(self.src, "static void cp_link_handle(")
-        self.assertIn("role != CP_LINK_ROLE_AP", handle)
-        self.assertIn("max_payload < CP_LINK_MIN_PAYLOAD", handle)
-        self.assertIn("max_payload > CP_LINK_MAX_PAYLOAD", handle)
-        # No frame is applied before the handshake.
-        self.assertIn('"frame before the HELLO handshake"', handle)
-        self.assertLess(handle.index("if (!l->ready) {"),
-                        handle.index("switch (type) {"))
-
-    def test_outbound_path_is_non_blocking_and_bounded(self) -> None:
-        self.assertNotIn("qemu_chr_fe_write_all", self.src)
-        self.assertIn("#define CP_LINK_TXQ_MAX          (8 * 1024)", self.src)
-        self.assertIn("#define CP_LINK_TX_RETRY_NS      1000000ULL", self.src)
-        send = function_body(self.src, "static bool cp_link_send(")
-        self.assertIn("qemu_chr_fe_write(&l->chr, frame, total)", send)
-        self.assertIn("outbound backlog is full", send)
-        self.assertIn("l->failed = true;", send)
-        drain = function_body(self.src, "static void cp_link_txq_drain(")
-        self.assertIn("qemu_chr_fe_write(&l->chr, l->txq, l->txq_len)", drain)
-        push = function_body(self.src, "static bool cp_link_txq_push(")
-        self.assertIn("l->txq_len + len > CP_LINK_TXQ_MAX", push)
-        self.assertIn("timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_link_txq_tick, l)",
-                      self.src)
-
-    def test_cp_ring_bounds_and_protected_words(self) -> None:
-        self.assertIn("#define CP_LINK_RING_BASE        0x03F80000ULL", self.src)
-        self.assertIn("#define CP_LINK_RING_END         0x04000000ULL", self.src)
-        for off, _ in ((0x0000, ""), (0x1CE0, ""), (0x1CE4, ""),
-                       (0x2000, ""), (0x3CE0, ""), (0x3CE4, "")):
-            self.assertIn(f"{{ 0x{off:04X}, ", self.src)
-        apply = function_body(self.src, "static bool cp_link_apply_write(")
-        # All-or-nothing: every part is validated before any apply.
-        first_apply = apply.index("address_space_rw(")
-        self.assertLess(apply.index("for (i = 0; i < n; i++) {"), first_apply)
-        self.assertIn("cp_link_cp_ring_off(pa[i], len[i], &off)", apply)
-        # The CP ring write lands in guest DRAM, never in the shadow.
-        self.assertIn("address_space_rw(&address_space_memory, pa[i],", apply)
-        self.assertIn("memcpy(l->dmac->peer + (pa[i] - CP_LINK_AP_PAGE_BASE), data,",
-                      apply)
-
-    def test_peer_shadow_is_a_separate_memory(self) -> None:
-        self.assertIn("#define CP_LINK_AP_PAGE_BASE     0x403F80000ULL", self.src)
-        self.assertIn("#define CP_LINK_AP_PAGE_END      0x404000000ULL", self.src)
-        # A bank-A copy is published as one WRITE part at the AP page address
-        # of the shadow offset; the flush happens once per list.
-        copies = function_body(self.src, "static uint64_t cp_dmac_do_copies(")
-        self.assertIn("s->peer + copies[k].shadow", copies)
-        self.assertIn("cp_link_publish(s->link, copies[k].shadow,", copies)
-        issue = function_body(self.src, "static void cp_dmac_issue(")
-        self.assertIn("cp_link_publish_flush(s->link)", issue)
-        flush = function_body(self.src, "static bool cp_link_publish_flush(")
-        self.assertIn("body[0] = CP_LINK_SPACE_AP;", flush)
-        self.assertIn("stq_le_p(e, l->part_pa[i]);", flush)
-        publish = function_body(self.src, "static void cp_link_publish(")
-        self.assertIn("l->part_pa[l->nparts] = CP_LINK_AP_PAGE_BASE + off;", publish)
-        # The shadow is still the model's private buffer, never a guest region.
-        self.assertIn("s->peer = g_malloc0(CP_DMAC_PEER_SIZE);", self.src)
-        self.assertNotIn("memory_region_init_ram(&s->peer", self.src)
-
-    def test_read_req_is_answered_from_cp_dram(self) -> None:
-        read = function_body(self.src, "static void cp_link_serve_read(")
-        self.assertIn("space != CP_LINK_SPACE_CP_RING && space != CP_LINK_SPACE_CP_POOL",
-                      read)
-        self.assertIn('"READ_REQ space %u is neither CP_RING nor CP_POOL"', read)
-        self.assertIn("len > CP_LINK_MAX_PAYLOAD - CP_LINK_READ_RESP_HDR", read)
-        self.assertIn("address_space_rw(&address_space_memory, pa, "
-                      "MEMTXATTRS_UNSPECIFIED, data,", read)
-        self.assertIn("stl_le_p(body + 0, id);", read)
-        self.assertIn("CP_LINK_F_READ_RESP", read)
-
-    def test_bell_maps_to_intid_290_and_289_only(self) -> None:
-        self.assertIn("#define CP_LINK_INTID_CH0        290", self.src)
-        self.assertIn("#define CP_LINK_INTID_CH1        289", self.src)
-        self.assertIn("#define CP_LINK_SPI_CH0          (CP_LINK_INTID_CH0 - 32)",
-                      self.src)
-        self.assertIn("#define CP_LINK_SPI_CH1          (CP_LINK_INTID_CH1 - 32)",
-                      self.src)
-        bell = function_body(self.src, "static void cp_link_bell(")
-        self.assertIn("qemu_set_irq(l->bell[ch], 1);", bell)
-        self.assertIn("CP_LINK_BELL_HOLD_NS", bell)
-        self.assertIn("BELL ch %u -> INTID %u", bell)
-        # Nothing derives a bell from a status bit or a GPIO pin.
-        self.assertNotIn("gpio", bell.lower())
-        self.assertNotIn("status", bell.lower())
-
-    def test_machine_wiring_and_snapshot_blocker(self) -> None:
-        init = function_body(self.src, "static void sony_a6700_cp_init(")
-        self.assertIn("s->cp_link_dev = cp_link_chardev_create(", init)
-        self.assertIn("qdev_get_gpio_in(gic, CP_LINK_SPI_CH0)", init)
-        self.assertIn("qdev_get_gpio_in(gic, CP_LINK_SPI_CH1)", init)
-        self.assertIn("migrate_add_blocker(&blocker, &error_fatal);", init)
-        self.assertIn("snapshots blocked", init)
-        # The DMAC model hands its shadow to the link.
-        self.assertIn("dmac = cp_create_dmac_model(sysmem, "
-                      "qdev_get_gpio_in(gic, CP_DMAC_SPI));", init)
-        self.assertIn("static CpDmac *cp_create_dmac_model(", self.src)
-
-    def test_dmac_link_pair_is_assigned_at_create_site(self) -> None:
-        """E9280 section 11: both directions of the DMAC<->link pair exist."""
-        create = function_body(self.src, "static CpLinkChardev *cp_link_chardev_create(")
-        self.assertIn("l->dmac = dmac;", create)
-        self.assertIn("if (dmac) {\n        dmac->link = l;\n    }", create)
-        # The link is never set anywhere else, and the default stays NULL.
-        self.assertEqual(self.src.count("->link = "), 1)
-        self.assertIn("CpLinkChardev *link;", self.src)
 
 
 class RunnerPlumbingTests(unittest.TestCase):

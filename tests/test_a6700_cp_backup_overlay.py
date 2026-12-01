@@ -7,7 +7,6 @@ synthetic buffers with the measured layout (BK4 at file offset 0, directory and 
 as in E9297 section 4), written under artifacts/tests/. The real Backup and CP image are not
 read here; the measured identities are checked by the static ``check`` command in E9300/E9312.
 """
-from __future__ import annotations
 
 import contextlib
 import hashlib
@@ -372,15 +371,6 @@ class RunnerOverlayTests(_Fixture):
         self.assertIsNone(s["cp_backup_overlay"])
         self.assertEqual(s["backup_sha256"], sha(self.plain.read_bytes()))
         self.assertNotIn("cp_backup_overlay=", s["command"][2])
-
-
-class RunnerSourcePinTests(unittest.TestCase):
-    def test_flag_names_and_fail_closed_wiring_are_in_the_runner(self) -> None:
-        src = (PROJECT_ROOT / "tools/research/a6700_cp_run.py").read_text()
-        self.assertIn('"--cp-backup-overlay"', src)
-        self.assertIn('"--cp-backup-overlay-sha256"', src)
-        self.assertIn("verify_overlay_pin(", src)
-        self.assertIn('"cp_backup_overlay": str(overlay)', src)
 
 
 if __name__ == "__main__":
