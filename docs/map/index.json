@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309, E9317"
+      "evidence_span": "E9301, E9309, E9318, E9319"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -452,6 +452,26 @@
         "C07",
         "C08",
         "C09"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.strmap-index": {
+      "area": "ghidra-a6700",
+      "name": "Read-only Ghidra strmap builder and decompile-dump address index",
+      "kind": "tool",
+      "address": null,
+      "aliases": [
+        "a6700_string_index",
+        "a6700_dump_index",
+        "ghidra__ strmap",
+        "decompile dump index"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-strmap-index",
+      "active_claims": [
+        "C10",
+        "C11",
+        "C12",
+        "C13"
       ],
       "inactive_claims": []
     },
@@ -3888,7 +3908,8 @@
         "C47",
         "C68",
         "C72",
-        "C70"
+        "C70",
+        "C133"
       ],
       "inactive_claims": [
         "C30",
@@ -3927,7 +3948,8 @@
         "C61",
         "C67",
         "C73",
-        "C74"
+        "C74",
+        "C133"
       ],
       "inactive_claims": [
         "C44",
@@ -30678,35 +30700,65 @@
         "area": "ghidra-a6700",
         "kind": "claim",
         "id": "C06",
-        "file": "9317-ghidra-headless-import-and-language.md",
+        "file": "9318-ghidra-headless-import-and-language.md",
         "status": "verified-offline"
       },
       {
         "area": "ghidra-a6700",
         "kind": "claim",
         "id": "C07",
-        "file": "9317-ghidra-headless-import-and-language.md",
+        "file": "9318-ghidra-headless-import-and-language.md",
         "status": "verified-offline"
       },
       {
         "area": "ghidra-a6700",
         "kind": "claim",
         "id": "C08",
-        "file": "9317-ghidra-headless-import-and-language.md",
+        "file": "9318-ghidra-headless-import-and-language.md",
         "status": "inference"
       },
       {
         "area": "ghidra-a6700",
         "kind": "claim",
         "id": "C09",
-        "file": "9317-ghidra-headless-import-and-language.md",
+        "file": "9318-ghidra-headless-import-and-language.md",
         "status": "verified-offline"
       },
       {
         "area": "ghidra-a6700",
         "kind": "hazard",
         "id": "H25",
-        "file": "9317-ghidra-headless-import-and-language.md"
+        "file": "9318-ghidra-headless-import-and-language.md"
+      }
+    ],
+    "E9319": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C10",
+        "file": "9319-a6700-ghidra-strmap-index.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C11",
+        "file": "9319-a6700-ghidra-strmap-index.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C12",
+        "file": "9319-a6700-ghidra-strmap-index.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C13",
+        "file": "9319-a6700-ghidra-strmap-index.md",
+        "status": "verified-offline"
       }
     ],
     "README": [

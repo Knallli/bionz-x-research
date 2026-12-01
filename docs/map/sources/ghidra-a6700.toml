@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318"
+evidence_span = "E9301, E9309, E9318, E9319"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318"]
+records = ["E9301", "E9309", "E9318", "E9319"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -109,6 +109,42 @@ kind = "tool"
 name = "ghidra_mcp headless-import (analyzeHeadless wrapper)"
 aliases = ["headless-import", "analyzeHeadless", "-overwrite", "AARCH64:LE:64:v8A", "application.java.min"]
 summary = "Launcher that plans and, with --run, executes analyzeHeadless for one copied input into a project directory outside the shared servers. It creates the project directory, pins the processor AARCH64:LE:64:v8A, refuses a duplicate program name unless --overwrite, and returns 1 when analyzeHeadless logs an import or analysis failure even though it exits 0."
+
+[[entity]]
+id = "ghidra.strmap-index"
+kind = "tool"
+name = "Read-only Ghidra strmap builder and decompile-dump address index"
+aliases = ["a6700_string_index", "a6700_dump_index", "ghidra__ strmap", "decompile dump index"]
+summary = "tools/research/a6700_string_index.py builds one strmap SQLite per shared Ghidra program from defined strings, function starts and Ghidra references, through GET endpoints under a change-token guard. Its meta names the program identity (project, path, language, base, input SHA-256). tools/research/a6700_dump_index.py maps the address prefix of each cp-f382 decompile dump to the strmaps whose functions start there. The manifest matches strmaps by that meta."
+evidence = ["E9319"]
+
+[[claim]]
+id = "C10"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "Strmaps exist for /cp/cpapp-b.bin, /appFw.so (8090 project a6700-appfw-full), vmlinux-kallsyms.elf and av-cam-a6700 (two files), with 38427, 87219, 41657, 12654 and 13070 defined strings and 37021, 188936, 1098, 966 and 26367 references. The shared open programs were read with GETs only and their change token did not move, so no shared analysis was changed."
+evidence = ["E9319"]
+
+[[claim]]
+id = "C11"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "Ghidra list_strings returns defined strings only. A raw import has 0 functions and 0 defined strings, so a raw program has no string index until it is analysed. The builder runs auto-analysis only with an explicit --analyze on a copy it opened itself, and it closes that copy with save=false."
+evidence = ["E9319"]
+
+[[claim]]
+id = "C12"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "A strmap is matched to a program by the project and program path in its meta, so the three programs named cpapp-b.bin stay distinct. A legacy strmap without meta is matched by bare program name only and is marked as a name match."
+evidence = ["E9319"]
+
+[[claim]]
+id = "C13"
+entities = ["ghidra.strmap-index"]
+status = "verified-offline"
+text = "The 33 cp-f382 decompile dumps are indexed by address. 31 of them start at a function of /cp/cpapp-b.bin, which is membership evidence for that program as their source; the directory name alone does not establish it. The 128 files under sony-gpl/ are kernel source and are not indexed."
+evidence = ["E9319"]
 
 [[claim]]
 id = "C06"

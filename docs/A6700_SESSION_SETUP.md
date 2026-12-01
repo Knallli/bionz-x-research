@@ -309,8 +309,19 @@ It writes a new file to `artifacts/a6700-boot/analysis/ghidra-manifest/<UTC time
 and never overwrites one. It calls three read-only endpoints (`get_project_info`,
 `list_open_programs`, `list_project_files`) and never `get_metadata`, which opens a program on
 first use. Language and image base appear only for programs already open; every other program
-gets null metadata and `needs_open: true`. Each row also says whether a strmap SQLite named after
-the program exists under `artifacts/a6700-boot/analysis/strmap/`.
+gets null metadata and `needs_open: true`. Each row also says whether a strmap exists for the program
+under `artifacts/a6700-boot/analysis/strmap/`, matched by the project and path in the strmap's meta
+(`match: "meta"`) or, for older files without meta, by bare name (`match: "name"`). Each row also
+carries an `analysis` record: the live `function_count` when the program is open, the state a strmap
+recorded at build time when it is closed, and `unknown` otherwise (the manifest never opens a program).
+
+Strmaps for the shared programs are built by `python -m tools.research.a6700_string_index build --port
+<8089|8090|8091> --program <path>` (E9319): `ghidra__<project>__<path>.sqlite` with defined strings,
+function starts and Ghidra references, read through GET endpoints under a change-token guard, with the
+program's identity and input SHA-256 in `meta`. A closed program is opened with analysis off only
+with `--open`, and it is closed with `save=false` only when this tool opened it; `--analyze` runs
+auto-analysis only on such a copy. `python -m tools.research.a6700_dump_index build` indexes the
+`cp-f382/ghidra` decompile dumps by address and records which strmaps start a function there.
 
 Options: `--stdout` prints the JSON, `--port` overrides the servers, and `--offline <manifest>`
 rebuilds from the saved `raw` listings with no network. With no server answering it exits 2 and
