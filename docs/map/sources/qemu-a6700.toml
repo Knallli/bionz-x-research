@@ -1860,3 +1860,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9359 (log-only trace events and the AP-role reference session; no source change): the standalone CP idles with real timer wakes (generic physical timer PPI 30 re-armed with short TVAL values; PBL timer channel 0 compare INTID 413 at about 100 Hz on all CPUs, handler 0x5F29D8). The sequencer queue 0x92F00954 is fed by CP-internal NB/ADAM senders (0x6292E2 callers 0x154B42..0x155148). Milestone text is enqueued to log channel 0x8F013A by the printer 0x153F90 and is not written to the PL011 (0 pl011_write events in 60 s). With the AP-role reference peer and mmio-stop off, the CP sends only its HELLO in 90 s. The idle is consistent with a standalone CP that waits for AP-originated input [I]; the co-simulation that would supply that input was not run [U]."
 evidence = ["E9359", "E9358", "E9357"]
+
+[[claim]]
+id = "C994"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9362 (opt-in cp-adf-svc033f, default off, needs cp-adf-status-reply=on, stage 3; binary qemu-system-aarch64-e9362-svc033f SHA-256 f0039efd...; observer-free tools.research.a6700_run, gates stall 60 s, max wall 200 s): the head-28 row 0x92840747 len 8 cmd 0x033f (SYS_GET_SYSTEM_SOUND_ADDRESS) is acked and answered with a 24-byte reply (status 0 at +8, 8-byte payload zero from the boot-state RAM observation at 0x01A1463F [O]); the flag-on arm moves the shadow head 28 -> 29, the flag-off control stays at 28; the next row is a 1504-byte stream to 0x92B4086F, not reply-required."
+evidence = ["E9362", "E9356", "E9354"]

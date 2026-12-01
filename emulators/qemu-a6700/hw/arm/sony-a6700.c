@@ -3411,6 +3411,7 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_svc909a_0127;   /* E9338: 0x909A015A cmd 0x0127 send-only row (ack only) */
     bool cp_adf_svc9284;        /* E9304: 0x92840747 cmd 0x0161 status row */
     bool cp_adf_svc0330;        /* E9348: 0x92840747 cmd 0x0330 SET_VOLUME status row */
+    bool cp_adf_svc033f;        /* E9362: 0x92840747 cmd 0x033f SYS_GET_SYSTEM_SOUND_ADDRESS row */
     bool cp_vdf_timecode;       /* 0x9059000E cmd 0x0205 VDF set_timecode row */
     bool cp_adf_svc9004;        /* E9305: 0x90040193 cmd 0x403d imaging row */
     bool cp_adf_svc9004_4037;   /* E9314: 0x90040193 pid 0x4037 send-only row */
@@ -3694,6 +3695,11 @@ typedef struct A6700CpStub {
     bool seen_svc0330;
     unsigned svc0330_acks;          /* 0..8 (A6700_CP_SVC0330_BOUND) */
     unsigned svc0330_replies;
+    /* E9362: the 0x92840747 cmd 0x033f system-sound-address row (24-byte body) */
+    bool adf_svc033f;
+    bool seen_svc033f;
+    unsigned svc033f_acks;          /* 0..A6700_CP_SVC033F_BOUND */
+    unsigned svc033f_replies;
     /* cp-vdf-timecode: the 0x9059000E cmd 0x0205 set_timecode row */
     bool vdf_timecode;
     unsigned vdftc_acks;            /* 0..8 (A6700_CP_VDFTC_BOUND) */
@@ -4405,7 +4411,8 @@ typedef enum {
     A6700_CP_ACT_SVC909A,       /* consume + ack + CP->AP 12-byte 0x0109 status */
     A6700_CP_ACT_SVC9284,       /* consume + ack + CP->AP 12-byte 0x0161 status */
     A6700_CP_ACT_SVC0330,       /* consume + ack + CP->AP 12-byte 0x0330 status (E9348) */
-    A6700_CP_ACT_VDFTC,         /* consume + ack + CP->AP 0x9059000E cmd 0x1205 reply */
+    A6700_CP_ACT_SVC033F,       /* consume + ack + CP->AP 24-byte 0x033f system-sound reply (E9362) */
+    A6700_CP_ACT_VDFTC,        /* consume + ack + CP->AP 0x9059000E cmd 0x1205 reply */
     A6700_CP_ACT_SVC9004,       /* consume + ack + CP->AP 12-byte 0x403d completion */
     A6700_CP_ACT_SVC9004_4037,  /* consume + ack only (E9314 0x4037 send-only) */
 } A6700CpAct;
@@ -6228,6 +6235,44 @@ static void a6700_cp_svc0330_build_reply(uint8_t out[A6700_CP_SVC0330_REPLY_LEN]
 }
 
 /*
+ * cp-adf-svc033f=on (E9362; needs cp-adf-status-reply=on, stage 3): the
+ * 0x92840747 cmd 0x033f len 8 row, ADF SYS_GET_SYSTEM_SOUND_ADDRESS (CP
+ * name-table index 329, wire = index + 502; E9356).  AP wrapper
+ * adf_sys_get_system_sound_address (appFw 0x35b3b88, sends the row
+ * {0x200d, 0x033f, 8, 0x8001}) and its consumer regist_beep_signals_i
+ * (0x332c68c, status word at out+0x00 must be 0, payload at out+0x08 is the
+ * uint64 beep-signal address).  CP handler: 0x66a68a (E9356 section 3): the
+ * lookup key 0x00FA01A0 -> index 0x12 -> pointer 0x01A1463F; status r6 = 0 on
+ * success; the reply is {u64 payload at body+0, u32 status at body+8} with a
+ * 0x18-byte body (builder 0x66a70c, E9362 section 2).
+ * Reply labels: status 0 [O] (lookup succeeds, handler path of 0x66a68a);
+ * payload 8 zero bytes [O] from the standalone-CP boot-state RAM dump
+ * (f12-cp-ram2, 0x01A1463F = 00 x8 at 60 s guest); the value is boot-state
+ * dependent [A] (the sound-data load after boot could change it).  The
+ * 24-byte length is the builder's header length 0x18 [O].
+ * Bound [A]: A6700_CP_SVC033F_BOUND (8) acks.  Fail-closed matcher.
+ */
+#define A6700_CP_SVC033F_LEN         8U          /* [O] request len 0x8 */
+#define A6700_CP_SVC033F_REPLY_LEN   24U         /* [O] builder header len 0x18 */
+#define A6700_CP_SVC033F_BOUND       8U          /* [A] 9th match is refused */
+
+static bool a6700_cp_svc033f_is_request(const A6700CpReq *r)
+{
+    return r->len == A6700_CP_SVC033F_LEN &&
+           r->rawlen >= A6700_CP_SVC033F_LEN &&
+           r->w[0] == 0x033F200DU &&        /* u16 0x200d | u16 0x033f << 16 */
+           r->w[1] == 0x80010008U;          /* u16 0x0008 | u16 0x8001 << 16 */
+}
+
+static void a6700_cp_svc033f_build_reply(uint8_t out[A6700_CP_SVC033F_REPLY_LEN])
+{
+    /* E9362: payload 8 bytes (boot-state zero, E9356 section 5), status u32 0
+     * at +0x08 (handler status r6 = 0), then zero padding to the 0x18 length. */
+    memset(out, 0, A6700_CP_SVC033F_REPLY_LEN);
+    stl_le_p(out + 0x08, 0);     /* [O] status 0 -> mapper A -> 0 */
+}
+
+/*
  * cp-vdf-timecode=on (stage 3): the 0x9059000E len 52 row, VDF service
  * cmd 0x0205 set_timecode.
  * Sender [O] (ap-send-trace run, frames matched to appFw.so code bytes):
@@ -7036,6 +7081,33 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                     r->why = "0x92840747 cmd 0x0330 (adf_set_volume): not the "
                              "decoded len 10 row 0d 20 30 03 0a 00 01 80 "
                              "{00..10} 00";
+                    break;
+                }
+            }
+            /*
+             * E9362: cp-adf-svc033f=on (needs cp-adf-status-reply=on): the
+             * 0x92840747 cmd 0x033f len 8 row (contract comment above).
+             * Stage 3 only.  With the property off this block is skipped.
+             */
+            if (r->dst == A6700_CP_ADF_QID && s->adf_svc033f &&
+                s->adf_status_reply && s->stage >= 3) {
+                if (a6700_cp_svc033f_is_request(r)) {
+                    if (r->src == 0) {
+                        r->why = "0x92840747 cmd 0x033f with reply qid 0 "
+                                 "(nowhere to publish the 24-byte reply)";
+                        break;
+                    }
+                    if (s->svc033f_acks >= A6700_CP_SVC033F_BOUND) {
+                        r->why = "0x92840747 cmd 0x033f: bounded at 8 replies, "
+                                 "no more";
+                        break;
+                    }
+                    return A6700_CP_ACT_SVC033F;
+                }
+                if ((r->w[0] >> 16) == 0x033FU) {
+                    r->why = "0x92840747 cmd 0x033f (sys_get_system_sound_"
+                             "address): not the decoded len 8 row "
+                             "0d 20 3f 03 08 00 01 80";
                     break;
                 }
             }
@@ -8290,6 +8362,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                    act == A6700_CP_ACT_SVC909A ||
                    act == A6700_CP_ACT_SVC9284 ||
                    act == A6700_CP_ACT_SVC0330 ||
+                   act == A6700_CP_ACT_SVC033F ||
                    act == A6700_CP_ACT_VDFTC ||
                    act == A6700_CP_ACT_SVC9004 ||
                    act == A6700_CP_ACT_CAPID_0102;
@@ -8322,6 +8395,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              "SVC 0x909A015A cmd 0x0127" :
                              act == A6700_CP_ACT_SVC9284 ? "SVC 0x92840747" :
                              act == A6700_CP_ACT_SVC0330 ? "SVC 0x92840747 cmd 0x0330" :
+                             act == A6700_CP_ACT_SVC033F ? "SVC 0x92840747 cmd 0x033f" :
                              act == A6700_CP_ACT_VDFTC ? "VDF 0x9059000E cmd 0x0205" :
                              act == A6700_CP_ACT_SVC9004 ? "SVC 0x90040193" :
                              "CAPID 0x1001/0x1002");
@@ -8527,6 +8601,14 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "shared publisher (acks %u/%u)\n", r.len,
                          s->svc0330_acks, A6700_CP_SVC0330_BOUND);
         }
+        if (act == A6700_CP_ACT_SVC033F) {
+            s->svc033f_acks++;
+            s->seen_svc033f = true;
+            error_printf("a6700-cp: svc 0x92840747 ack (cmd 0x033f, len %u): "
+                         "sys_get_system_sound_address row, 24-byte reply "
+                         "follows the shared publisher (acks %u/%u)\n", r.len,
+                         s->svc033f_acks, A6700_CP_SVC033F_BOUND);
+        }
         if (act == A6700_CP_ACT_VDFTC) {
             s->vdftc_acks++;
             error_printf("a6700-cp: vdf 0x9059000e ack (cmd 0x0205 "
@@ -8678,6 +8760,11 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                  * 0x81CFxxxx scoped qid (E9339 section 2).
                  */
                 a6700_cp_svc0330_build_reply(m->data);
+            } else if (act == A6700_CP_ACT_SVC033F) {
+                m->len = A6700_CP_SVC033F_REPLY_LEN;
+                m->src = A6700_CP_ADF_QID;
+                /* m->dst stays r.src (the scoped one-shot reply qid, E9356 3). */
+                a6700_cp_svc033f_build_reply(m->data);
             } else if (act == A6700_CP_ACT_VDFTC) {
                 m->len = A6700_CP_VDFTC_REPLY_LEN;
                 m->src = A6700_CP_VDFTC_QID;
@@ -8893,6 +8980,17 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              r.src, (unsigned)A6700_CP_SVC0330_REPLY_LEN,
                              ldl_le_p(m->data + 0x08), m->dst, ppa, new_tail,
                              p->msgs, s->svc0330_acks, s->svc0330_replies);
+            } else if (act == A6700_CP_ACT_SVC033F) {
+                s->svc033f_replies++;
+                s->seen_svc033f = true;
+                error_printf("a6700-cp: replied svc 0x92840747 cmd 0x033f "
+                             "(reply qid 0x%08x): message %u bytes {payload "
+                             "+0..7 zero, status +8=%u} to qid 0x%08x published "
+                             "(payload pool PA 0x%" PRIx64 ", ring tail %u, msgs "
+                             "%u, svc 0x92840747 cmd 0x033f acks %u replies "
+                             "%u)\n", r.src, (unsigned)A6700_CP_SVC033F_REPLY_LEN,
+                             ldl_le_p(m->data + 0x08), m->dst, ppa, new_tail,
+                             p->msgs, s->svc033f_acks, s->svc033f_replies);
             } else if (act == A6700_CP_ACT_VDFTC) {
                 s->vdftc_replies++;
                 error_printf("a6700-cp: replied vdf 0x9059000e cmd 0x0205 "
@@ -13070,6 +13168,20 @@ static void sony_a6700_set_cp_adf_svc0330(Object *obj, bool value, Error **errp)
     s->cp_adf_svc0330 = value;
 }
 
+static bool sony_a6700_get_cp_adf_svc033f(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->cp_adf_svc033f;
+}
+
+static void sony_a6700_set_cp_adf_svc033f(Object *obj, bool value, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->cp_adf_svc033f = value;
+}
+
 static bool sony_a6700_get_cp_adf_svc9004(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13526,6 +13638,12 @@ static void sony_a6700_init(MachineState *machine)
                      "row is answered by the cp-peer stub");
         exit(1);
     }
+    if (ms->cp_adf_svc033f && !ms->cp_adf_status_reply) {
+        error_report("cp-adf-svc033f requires cp-adf-status-reply=on: the "
+                     "0x92840747 cmd 0x033f row is an opt-in inside that "
+                     "property's gate");
+        exit(1);
+    }
     if (ms->cp_adf_svc0330 && !ms->cp_adf_status_reply) {
         error_report("cp-adf-svc0330 requires cp-adf-status-reply=on: the "
                      "0x92840747 cmd 0x0330 row is an opt-in inside that "
@@ -13779,6 +13897,7 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_svc909a = ms->cp_adf_svc909a;
                 cp->adf_svc9284 = ms->cp_adf_svc9284;
                 cp->adf_svc0330 = ms->cp_adf_svc0330;
+                cp->adf_svc033f = ms->cp_adf_svc033f;
                 cp->vdf_timecode = ms->cp_vdf_timecode;
                 cp->adf_svc9004 = ms->cp_adf_svc9004;
                 cp->adf_svc9004_4037 = ms->cp_adf_svc9004_4037;
@@ -14656,6 +14775,16 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "src: status 0 at +0x08 (mapper A "
                                           "-> 0). Needs cp-adf-status-reply=on "
                                           "(stage 3, cp-peer=on; default: off)");
+    object_class_property_add_bool(oc, "cp-adf-svc033f",
+                                   sony_a6700_get_cp_adf_svc033f,
+                                   sony_a6700_set_cp_adf_svc033f);
+    object_class_property_set_description(oc, "cp-adf-svc033f",
+                                          "E9362: 0x92840747 cmd 0x033f "
+                                          "SYS_GET_SYSTEM_SOUND_ADDRESS row, "
+                                          "24-byte status 0 and zero payload "
+                                          "(boot-state [O]/[A]). Needs "
+                                          "cp-adf-status-reply=on (stage 3; "
+                                          "default: off)");
     object_class_property_add_bool(oc, "cp-adf-svc0330",
                                    sony_a6700_get_cp_adf_svc0330,
                                    sony_a6700_set_cp_adf_svc0330);
