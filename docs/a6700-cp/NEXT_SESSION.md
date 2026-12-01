@@ -7,6 +7,12 @@ E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
+## STATIC NOTE (F12 head 28, no record, no code change)
+
+- Head 28 `dst=0x9059000e len=52` has no producer yet. Of the 26 direct callers of `FUN_035ce2bc` (AP `appFw.so`), none passes 0x34 or a computed length, and the three 0x9059000e senders send 16, 28 and 12 bytes. `FUN_035b14a8` (`vdf_srvc_set_timecode`, 28 bytes) waits for a reply through `FUN_035ce4e8`, which is `DataflowInfraReceiver::ReceiveASync`, not a second write as E9348 section 2 said. `FUN_035b141c` and `FUN_035b1860` show no receive. The dst-from-field wrappers (`FUN_035ce5b8`, `FUN_035ced74`, `FUN_035ce754`) use fixed lengths 0x18 and 0x28. `SendASync` has no other callers besides `mpr_PreProc`/`mpr_PostProc` (dst `0x805700f9`). The row's producer may be a pointer-table call that the direct graph cannot show [I].
+- The CP record `0x10c2728` and the idx 0xa handler are not decoded. Head 28 stays unanswered: no ack, no reply, no opt-in.
+- Next: find the sender through the pointer tables or a runtime-qid path, then decide the reply contract from its receive or send-only shape before any opt-in.
+
 ## HANDOFF (E9349): AP link-speed retries removed by an opt-in model; the boot end point is unchanged
 
 - **Done.** The `pcie_set_link` retries (`ERROR:pcie_set_link ... current=1, target=3`, 104 per boot) are decoded from the AP kernel: the poll reads LNKSTA CLS, and the set op writes LNKCTL2 and the retrain bit (tables are identities). Opt-in `pcie-link-gen3` (default off, needs `pcie-ep=on`): LNKCAP max 3, retrain sets CLS to min(target, max) and self-clears. Binary `qemu-system-aarch64-e58-linkgen3`. Flag-off control: 104 errors; flag-on: 0. Both stop at `uipc_stat_kernel.txt Created.` and the `pcieif-send` gate. Record: [E9349](../evidence/9349-a6700-pcie-link-gen3-opt-in.md), claim C983.
