@@ -1,8 +1,8 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9322 (E9322 is the newest a6700-CP record on disk, dated 2026-12-01; E9321 belongs to a
-strmap record). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
+E9230–E9323 (E9323 is the newest a6700-CP record on disk, dated 2026-12-01; E9321 belongs to a
+strmap record). E9323 adds exact pairs for the head-43 0x4037 and head-44 0x4023 rows; the next row is head 47 (see E9323 section 7). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
 navigation index.
 
 ## Repository state

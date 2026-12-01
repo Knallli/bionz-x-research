@@ -70,9 +70,9 @@ routines and `USER_TSK_INIT2`'s `tsk_init` calls `0x0010..0x0094`. The stock-Bac
 control leaves the registry/cfg zero. The frontier is now the same `pbl_adc`
 entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected.
 
-## ILCE-6700 CP technical reports as numbered evidence (E9230-E9322)
+## ILCE-6700 CP technical reports as numbered evidence (E9230-E9323)
 
-The CP technical reports are numbered evidence records E9230-E9322 under
+The CP technical reports are numbered evidence records E9230-E9323 under
 [docs/evidence/](evidence/): the loader stage, resource/unit-config, backup generation,
 stream-link/ADC/PL330/AIF, wait map, DMAC, AP link, protocol and harness, loader exec
 (E9230-E9244), then the AIF/CamCore/CamTdl/TdlAif/ZPD page chain, the CP link harness,
@@ -87,7 +87,9 @@ IDT block chain and the `sabin/idt_cam.bin` preload at `0x09139000` that opens t
 TOP gate (E9305-E9315), and the observer-free run of that preload configuration to 90 s
 (E9316). The newest registered record is
 [E9322](evidence/9322-a6700-img-4023-sender-and-opt-in.md) (the 0x4023 sender and the
-cp-adf-img4023 opt-in; E9320 is the previous step). The navigation index remains
+cp-adf-img4023 opt-in; E9320 is the previous step), and
+[E9323](evidence/9323-a6700-4037-4023-sequence-rows.md) (exact pairs for the head-43 0x4037 and
+head-44 0x4023 sequence rows; the boot runs to head 47). The navigation index remains
 [docs/a6700-cp/README.md](a6700-cp/README.md); the AP and CP addresses are converted with
 [docs/A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md). The numbered run receipts E9218-E9229 stay
 separate; this move does not change any claim or test result.

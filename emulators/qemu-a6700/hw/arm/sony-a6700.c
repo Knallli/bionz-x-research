@@ -5274,17 +5274,30 @@ static bool a6700_cp_img4022_is_request(const A6700CpReq *r)
 #define A6700_CP_IMG4023_W1          0x8000000dU /* [O] observed in[0] word */
 #define A6700_CP_IMG4023_W2          0x00000003U /* [O] observed +0x08 word */
 #define A6700_CP_IMG4023_BOUND       8U          /* [A] 9th match trips */
+/*
+ * E9323: the head-44 row of the flag-on run (r23-on, model.log idx 44):
+ *   dst=0x90030001 len=12 src=0x80020002, body 05 00 23 40 11 00 00 80 03 00 00 00
+ * Sender FUN_03600608 (the len-12 writer; the other 0x40230005 writer
+ * FUN_035f2680 builds a len-0x9f8 aggregate), send-only: FUN_035f2360(
+ * 0x90030001, body, 0xc, 0, 0, 0).  in[0] = 0x80000011 is the caller word
+ * (*param_1), the same 0x8000000n family as the 0x4037 rows, so the value is
+ * pinned exactly as a second pair, not generalised.  Bound stays 8 in total.
+ */
+#define A6700_CP_IMG4023_W1B         0x80000011U /* [O] head-44 row in[0] */
 
 static bool a6700_cp_img4023_is_request(const A6700CpReq *r)
 {
+    bool pair_a = r->w[1] == A6700_CP_IMG4023_W1 &&
+                  r->w[2] == A6700_CP_IMG4023_W2;
+    bool pair_b = r->w[1] == A6700_CP_IMG4023_W1B &&
+                  r->w[2] == A6700_CP_IMG4023_W2;
     return r->dst == A6700_CP_IMG_SET_QID &&
            r->len == A6700_CP_IMG4023_LEN &&
            r->rawlen >= A6700_CP_IMG4023_LEN &&
            r->src == A6700_CP_IMG_SET_SRC &&
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == 0x23U && r->raw[3] == 0x40U &&
-           r->w[1] == A6700_CP_IMG4023_W1 &&
-           r->w[2] == A6700_CP_IMG4023_W2;
+           (pair_a || pair_b);
 }
 
 /*
@@ -6026,15 +6039,30 @@ static void a6700_cp_svc9004_build_reply(uint8_t out[A6700_CP_SVC9004_REPLY_LEN]
 #define A6700_CP_SVC9004_4037_W2     0x00000012U /* [A] observed +0x08 (selector 2) */
 #define A6700_CP_SVC9004_4037_W3     0xffffffffU /* [A] observed +0x0c */
 #define A6700_CP_SVC9004_4037_BOUND  8U          /* [A] 9th match is refused */
+/*
+ * E9323: the second observed 0x4037 row (head 43 in E9322 flag-on runs):
+ *   05 00 37 40 0f 00 00 80 04 00 00 00 ff ff ff ff
+ * Same sender FUN_035f6864 (send-only: FUN_035f2360(0x90040193, body, 0x10,
+ * 0, 0, 0), `*out = 0`), in[0] = 0x8000000f, in[1] = 5 (selector table
+ * case 5 -> 0x04), in[2] = 0xffffffff.  in[0] is the per-call word of the
+ * caller state; the global source of the 0x8000000n family is the counter
+ * DAT_05481558 in FUN_035ed634 (starts at 0x80000001), so the value differs
+ * per call and is pinned exactly, not generalised.  Bound stays 8 in total.
+ */
+#define A6700_CP_SVC9004_4037_W1B    0x8000000fU /* [O] head-43 row in[0] */
+#define A6700_CP_SVC9004_4037_W2B    0x00000004U /* [O] selector 4 (in[1]=5) */
 
 static bool a6700_cp_svc9004_4037_is_request(const A6700CpReq *r)
 {
+    bool pair_a = r->w[1] == A6700_CP_SVC9004_4037_W1 &&
+                  r->w[2] == A6700_CP_SVC9004_4037_W2;
+    bool pair_b = r->w[1] == A6700_CP_SVC9004_4037_W1B &&
+                  r->w[2] == A6700_CP_SVC9004_4037_W2B;
     return r->len == A6700_CP_SVC9004_LEN &&
            r->rawlen >= A6700_CP_SVC9004_LEN &&
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == 0x37U && r->raw[3] == 0x40U &&
-           r->w[1] == A6700_CP_SVC9004_4037_W1 &&
-           r->w[2] == A6700_CP_SVC9004_4037_W2 &&
+           (pair_a || pair_b) &&
            r->w[3] == A6700_CP_SVC9004_4037_W3;
 }
 

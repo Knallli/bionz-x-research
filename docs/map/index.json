@@ -3912,7 +3912,8 @@
         "C72",
         "C70",
         "C133",
-        "C134"
+        "C134",
+        "C135"
       ],
       "inactive_claims": [
         "C30",
@@ -3953,7 +3954,8 @@
         "C73",
         "C74",
         "C133",
-        "C134"
+        "C134",
+        "C135"
       ],
       "inactive_claims": [
         "C44",
@@ -30819,6 +30821,21 @@
         "file": "9322-a6700-img-4023-sender-and-opt-in.md"
       }
     ],
+    "E9323": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C135",
+        "file": "9323-a6700-4037-4023-sequence-rows.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9323-a6700-4037-4023-sequence-rows.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -36950,6 +36967,9 @@
       "ghidra-a6700"
     ],
     "9322-a6700-img-4023-sender-and-opt-in.md": [
+      "qemu-a6700"
+    ],
+    "9323-a6700-4037-4023-sequence-rows.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
