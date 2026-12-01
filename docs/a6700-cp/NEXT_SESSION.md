@@ -46,9 +46,16 @@ receipts.
 Since the E9297 handoff: F24 is closed (ST5–ST7, E9298). F23 advanced (the
 `cp-rdcl0-groups=N` family is measured, E9299). F12 advanced (the ADF rows through
 `0x90040193` pid `0x4037`, E9304–E9314). F25 advanced (the preload run, E9315; its
-observer-free run to 20 s and 90 s, E9316). The ranking below is the handoff order.
+observer-free run to 20 s and 90 s, E9316; to 180 s and 300 s, E9342). The ranking below is the handoff order.
 
-1. **F25 next boundary after E9316.** The E9315 configuration run observer-free keeps gate
+1. **F25 next boundary after E9342.** E9342 runs the same configuration observer-free to 180 s
+   and 300 s: gate `0x17AF0D8` = 1, no `CAM_INIT` marker, no boot-time line after the
+   `ADAM_BOOT` end line, the same 64 UNMAPPED lines as E9316. The blocker after `ADAM_BOOT` end is
+   not located (no PC sampler; an observer run needs its own go-ahead). Earlier text, kept for
+   reference: the E9315 configuration run observer-free keeps gate
+   `0x17AF0D8` = 1 through 90 s and reaches the `ADAM_BOOT` end line, but no `CAM_INIT`
+   marker appears (absence through 90 s is not proof it never completes). Next: a longer
+   bound (180–300 s) or a guest-owned end condition (a data abort after the `0x7B` check, or The E9315 configuration run observer-free keeps gate
    `0x17AF0D8` = 1 through 90 s and reaches the `ADAM_BOOT` end line, but no `CAM_INIT`
    marker appears (absence through 90 s is not proof it never completes). Next: a longer
    bound (180–300 s) or a guest-owned end condition (a data abort after the `0x7B` check, or
