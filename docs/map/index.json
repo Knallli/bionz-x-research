@@ -31024,6 +31024,21 @@
         "status": "verified-offline"
       }
     ],
+    "E9330": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C105",
+        "file": "9330-a6700-f28-trace-control-run.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F28",
+        "file": "9330-a6700-f28-trace-control-run.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37177,6 +37192,9 @@
     ],
     "9329-a6700-strmap-query-cli.md": [
       "ghidra-a6700"
+    ],
+    "9330-a6700-f28-trace-control-run.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
