@@ -2,9 +2,8 @@
 
 Applies to work on `emulators/qemu-a6700/`, `tools/research/a6700_*.py`, `docs/a6700-cp/`,
 `docs/A6700_*.md`, `docs/map/qemu-a6700.md` and the a6700 evidence records. The root
-instruction file is tracked as `AGENTS.MD` (uppercase); refer to it by that exact name. Its
-rules still apply. This file adds the A6700-specific rules. Where a rule here conflicts with
-the root file, the root file wins and this file needs fixing.
+file `AGENTS.MD` (uppercase) applies too. Where a rule here conflicts with it, the root file
+wins and this file needs fixing.
 
 Start with [docs/A6700_SESSION_SETUP.md](../../docs/A6700_SESSION_SETUP.md) (checklist,
 Ghidra ports, strmap, probe conventions, parallel agents) and
@@ -127,7 +126,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   findings, limits, repeatability and next boundary, and commands (see E9340 or E9342 for the
   shape).
 - Workers write their own records; never copy another agent's numbers.
-- E-record only for a new build/run, a contract that changes the picture, or a retraction; partial static notes get one NEXT_SESSION bullet.
+- E-record only for a new build/run, a contract change, or a retraction. Partial, negative or intermediate static notes go to `artifacts/a6700-boot/analysis/notes/<finding-id>/` with a line in its `README.md` index, never the session scratchpad or `docs/evidence`. NEXT_SESSION gets one-line pointers only.
 - Preserve failed receipts. Mark superseded conclusions in place.
 - `artifacts/` is git-ignored: summarize artifact-based conclusions in tracked records.
 - No references to git-ignored artifacts in user-facing docs.
@@ -168,8 +167,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   files, artifacts, or `docs/map/index.json` unless you regenerated it yourself. Check
   `git diff --stat` before committing.
 - Size cap: keep this file under 12,288 bytes (`wc -c`). Move history to `docs/archives/`.
-- Instruction-file edits need no evidence record. Precedent: commit f43ae030 changed `AGENTS.MD`
-  and the A6700 docs with a descriptive message only.
+- Instruction-file edits need no evidence record (precedent: f43ae030).
 
 ## 9. Hardware waits: emulate the device
 
