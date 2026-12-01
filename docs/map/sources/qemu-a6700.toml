@@ -127,7 +127,16 @@ records = [
   "E9356",
   # E9357 builds the constructed NOR image (declared pformat layout, hash-checked members), decodes the STIG RDSR/RDID commands and the RDID capture-delay sweep, adds opt-in cp-ospi-flash (default off) that answers them with [A] device state, and finds a store loop outside OSPI whose file bytes are not stores (claim C991).
   "E9357",
+  # E9358 decodes the CP store loop at 0x612980 as a STRD memset (QEMU translation log), its span (0x10384B00..0x10FFFFFC) as outside the model DRAM that window table row 1 claims, and an opt-in cp-dram-window that removes the overrun; the boot then idles with no UART milestone (claim C992).
+  "E9358",
 ]
+
+[[claim]]
+id = "C992"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9358 (log-only sampler cp-pc-sample, QEMU -d in_asm translation log, opt-in cp-dram-window, default off): the store loop at 0x612980..0x6129CC is a real memset of 3,272,000 words, `strdge r2,r3,[ip],#8` x16 per 128-byte block, called from 0x46DB50 (blx 0x612934) after a 64-bit window walk over 0x20-byte records. Its span 0x10384B00..0x10FFFFFC lies above cp.dram [0,0x10000000); window row 1 (src 0x8_00000000, dst 0, len 0x80000000) names PA [0,0x80000000) as backed. Backing [0x10000000,0x80000000) as RAM removes the catch-all writes; the boot then idles (all four CPUs in wfi at 0x5E94F8, periodic wake-ups) with no UART line and no OSPI or NB access after the RDID sweep (~7 s). The awaited event is not identified [U]; the flag-off control is identical in the clear and the idle."
+evidence = ["E9358", "E9357", "E9350"]
 
 [[entity]]
 id = "qemu.a6700-board"

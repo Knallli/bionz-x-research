@@ -3747,6 +3747,7 @@
       ],
       "anchor": "qemu-a6700.md#qemu-a6700-cp-machine",
       "active_claims": [
+        "C992",
         "C50",
         "C51",
         "C52",
@@ -31373,6 +31374,13 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C992",
+        "file": "9350-a6700-cp-mmio-trace-catchall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C984",
         "file": "9350-a6700-cp-mmio-trace-catchall.md",
         "status": "open"
@@ -31499,8 +31507,24 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C992",
+        "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C991",
         "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        "status": "open"
+      }
+    ],
+    "E9358": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C992",
+        "file": "9358-a6700-cp-store-loop-window-overrun-and-idle.md",
         "status": "open"
       }
     ],
@@ -37740,6 +37764,9 @@
       "qemu-a6700"
     ],
     "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md": [
+      "qemu-a6700"
+    ],
+    "9358-a6700-cp-store-loop-window-overrun-and-idle.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -13,6 +13,12 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 - **Blocked.** No declared input is the OSPI flash image or a flash ID/status source, so the +0x90 status and the +0xBC PHY-ready bit have no producer (AGENTS section 9: no canned status). No model.
 - **Next (static).** Decode the caller graph of 0x161C8C and 0x161EC0 to list the flash opcodes. The data source needs a user-supplied flash dump with a hash before any model.
 
+## HANDOFF (E9358): the store loop is a STRD memset past cp.dram; the boot then idles
+
+- **Done.** The loop at 0x612980 is `strdge r2,r3,[ip],#8` x16 (my earlier branch reading was wrong; QEMU's translation log confirms it). Its span 0x10384B00..0x10FFFFFC is above the model DRAM, and window row 1 claims PA [0,0x80000000). Opt-in `cp-dram-window` (default off) backs that span; the overrun writes disappear. Log-only `cp-pc-sample`. Record: [E9358](evidence/9358-a6700-cp-store-loop-window-overrun-and-idle.md), claim C992.
+- **Blocked.** After the clear, all four CPUs idle in `wfi` (periodic wake-ups only), with no UART line and no OSPI or NB access. The awaited event is not identified.
+- **Next.** Decode the producer of queue `0x92F00954` (sequencer receive) and whether a standalone CP run ever sends to it; if only the AP link does, the next run needs the link peer.
+
 ## HANDOFF (E9357): F25 OSPI flash model on a constructed NOR image; the boot stops in a store loop outside OSPI
 
 - **Done.** `tools/research/a6700_nor_image.py` builds the NOR image from the update pformat (hash-checked, 5 members at sector offsets, LdrBkup unsourced). Opt-in `cp-ospi-flash` (default off; `a6700_cp_run --cp-ospi-flash IMAGE`) answers the controller init's RDSR (0x05) and RDID (0x9F; the driver's ID check constant `C2 80 3A`, [A]), and the RDID is a 256-step capture-delay sweep. PHY ready (+0xBC) follows the +0xB4 enable [A]. Record: [E9357](evidence/9357-a6700-cp-ospi-flash-stig-rdid-sweep.md), claim C991.

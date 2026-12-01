@@ -221,10 +221,10 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-02",
     latest=EvidenceRef(
-        evidence_id="E9357",
-        path="docs/evidence/9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        evidence_id="E9358",
+        path="docs/evidence/9358-a6700-cp-store-loop-window-overrun-and-idle.md",
         date="2026-12-02",
-        title="ILCE-6700 CP: an opt-in OSPI flash model on a constructed NOR image answers the init's RDSR, RDID and PHY-ready polls; the boot stops in a store loop outside OSPI",
+        title="ILCE-6700 CP: the store loop is a memset past the model's DRAM (window row 1); backing it removes the overrun, and the boot then idles with no UART milestone",
         demonstrated=(
             "The NOR image is built from the update's declared pformat layout with hash checks. The STIG engine answers RDSR and the "
             "256-step RDID capture-delay sweep (driver ID check), and PHY ready follows the PHY enable; the CSPI_SetConfig path passes. "

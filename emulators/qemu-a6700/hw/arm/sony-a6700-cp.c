@@ -604,6 +604,8 @@ typedef struct SonyA6700CpState {
     bool ospi_model;
     bool ospi_flash;
     char *ospi_flash_image;
+    bool pc_sample;
+    bool cp_dram_ext;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
@@ -917,6 +919,58 @@ static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
         fprintf(stderr, "a6700-cp: OSPI-STIG op=0x%02x cmd=0x%08x rd_lo=0x%08x\n",
                 op, cmd, cp_ospi_rd_lo);
     }
+}
+
+/*
+ * [O/log] (E9358) cp-pc-sample=on (default off, log only): a QEMU virtual-clock timer, not a
+ * gdb stub and not HMP, samples each CPU every 0.5 s of guest time. It prints the PC, LR, SP
+ * and the 16 bytes at PC read from guest memory with cpu_memory_rw_debug (no state change).
+ * It exists to see which code runs at the 0x612980 store loop (E9350, E9357). Timer events can
+ * shift the guest schedule slightly, so a sample is evidence of the PC, not a stop claim.
+ */
+#define CP_PC_SAMPLE_PERIOD_NS (500 * 1000 * 1000LL)
+static QEMUTimer *cp_pc_timer;
+static uint32_t cp_pc_samples;
+
+static void cp_pc_sample_cb(void *opaque)
+{
+    CPUState *cs;
+    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+
+    CPU_FOREACH(cs) {
+        ARMCPU *cpu = ARM_CPU(cs);
+        CPUARMState *env = &cpu->env;
+        uint32_t pc = is_a64(env) ? (uint32_t)env->pc : env->regs[15];
+        uint8_t w[16];
+        int i;
+
+        if (cpu_memory_rw_debug(cs, pc, w, sizeof(w), false) != 0) {
+            memset(w, 0xee, sizeof(w));
+        }
+        uint8_t flag[4] = { 0xee, 0xee, 0xee, 0xee };
+        uint32_t r6 = is_a64(env) ? 0 : env->regs[6];
+
+        if (!is_a64(env)) {
+            (void)cpu_memory_rw_debug(cs, r6, flag, sizeof(flag), false);
+        }
+        fprintf(stderr, "a6700-cp: PC-SAMPLE n=%u t_ns=%" PRId64 " cpu=%d pc=0x%08x lr=0x%08x"
+                " sp=0x%08x r6=0x%08x [r6]=0x%08x bytes=", cp_pc_samples, now, cs->cpu_index, pc,
+                is_a64(env) ? (uint32_t)env->xregs[30] : env->regs[14],
+                is_a64(env) ? (uint32_t)env->xregs[31] : env->regs[13], r6,
+                ldl_le_p(flag));
+        for (i = 0; i < (int)sizeof(w); i++) {
+            fprintf(stderr, "%02x", w[i]);
+        }
+        fprintf(stderr, "\n");
+    }
+    cp_pc_samples++;
+    timer_mod(cp_pc_timer, now + CP_PC_SAMPLE_PERIOD_NS);
+}
+
+static void cp_pc_sample_start(void)
+{
+    cp_pc_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_pc_sample_cb, NULL);
+    timer_mod(cp_pc_timer, CP_PC_SAMPLE_PERIOD_NS);
 }
 
 static void cp_ospi_flash_load(SonyA6700CpState *s)
@@ -2856,6 +2910,21 @@ static void sony_a6700_cp_init(MachineState *machine)
             low_dram = mr;
         }
     }
+    if (s->cp_dram_ext) {
+        /*
+         * [A] (E9358, log-decoded) cp-dram-window=on: the window table row 1 (image VA 0xCD0980,
+         * src 0x8_00000000, dst 0, len 0x80000000) backs PA [0, 0x80000000) as RAM, but the
+         * model backs only cp.dram [0, 0x10000000). The CP's clear (memset at 0x612934 called
+         * from 0x46DB50) runs past 0x10000000 to 0x10FFFFFC and its writes fall into the
+         * catch-all. This adds the [0x10000000, 0x80000000) span as RAM at overlap priority -1,
+         * so the existing regions keep their attributes and the catch-all is overridden only in
+         * the gap (cp.memcfg2 at 0x1B800000 is kept).
+         */
+        MemoryRegion *ext = g_new0(MemoryRegion, 1);
+
+        memory_region_init_ram(ext, NULL, "cp.dram-window", 0x70000000ULL, &error_fatal);
+        memory_region_add_subregion_overlap(sysmem, 0x10000000ULL, ext, -1);
+    }
     if (s->loader_exec) {
         /*
          * [O] The loader's EL3 tables map 0x8_00000000 (its stage-1 descriptor
@@ -2925,6 +2994,9 @@ static void sony_a6700_cp_init(MachineState *machine)
         dmac = cp_create_dmac_model(sysmem, qdev_get_gpio_in(gic, CP_DMAC_SPI));
     } else {
         cp_create_regs(sysmem, "cp-pcie-dmac", 0xF6780000, 0x1000, false);
+    }
+    if (s->pc_sample) {
+        cp_pc_sample_start();
     }
     if (s->ospi_flash && !s->ospi_model) {
         error_report("sony-a6700-cp: cp-ospi-flash=on needs cp-ospi-model=on");
@@ -3576,6 +3648,26 @@ static void cp_set_ospi_flash(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->ospi_flash = value;
 }
 
+static bool cp_get_dram_ext(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_dram_ext;
+}
+
+static void cp_set_dram_ext(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_dram_ext = value;
+}
+
+static bool cp_get_pc_sample(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->pc_sample;
+}
+
+static void cp_set_pc_sample(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->pc_sample = value;
+}
+
 static char *cp_get_ospi_flash_image(Object *obj, Error **errp)
 {
     SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
@@ -3651,6 +3743,8 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
     SONY_A6700_CP_MACHINE(obj)->ospi_model = false;
     SONY_A6700_CP_MACHINE(obj)->ospi_flash = false;
+    SONY_A6700_CP_MACHINE(obj)->pc_sample = false;
+    SONY_A6700_CP_MACHINE(obj)->cp_dram_ext = false;
     SONY_A6700_CP_MACHINE(obj)->ospi_flash_image = g_strdup("");
 }
 
@@ -3858,6 +3952,14 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "OctalSPI model (needs cp-ospi-model=on and "
                                           "cp-ospi-flash-image): STIG command engine at "
                                           "+0x90, RDSR result, PHY-ready at +0xBC; default: off");
+    object_class_property_add_bool(oc, "cp-dram-window", cp_get_dram_ext, cp_set_dram_ext);
+    object_class_property_set_description(oc, "cp-dram-window",
+                                          "E9358 opt-in: back PA [0x10000000, 0x80000000) as RAM "
+                                          "(window table row 1); default: off");
+    object_class_property_add_bool(oc, "cp-pc-sample", cp_get_pc_sample, cp_set_pc_sample);
+    object_class_property_set_description(oc, "cp-pc-sample",
+                                          "E9358 log only: print the PC, LR, SP and the 16 bytes at PC "
+                                          "of each CPU every 0.5 s of guest time; default: off");
     object_class_property_add_str(oc, "cp-ospi-flash-image", cp_get_ospi_flash_image,
                                   cp_set_ospi_flash_image);
     object_class_property_set_description(oc, "cp-ospi-flash-image",

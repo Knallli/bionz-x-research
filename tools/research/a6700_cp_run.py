@@ -318,7 +318,9 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               rdcl0_groups: int = 0,
               mmio_trace: bool = False,
               ospi_model: bool = False,
-              ospi_flash: Path | None = None) -> list[str]:
+              ospi_flash: Path | None = None,
+              pc_sample: bool = False,
+              dram_window: bool = False) -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -352,7 +354,9 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (",cp-dmac-model=on" if dmac_model else "")
             + (",mmio-trace=on" if mmio_trace else "")
             + (",cp-ospi-model=on" if ospi_model else "")
-            + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else ""))
+            + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else "")
+            + (",cp-pc-sample=on" if pc_sample else "")
+            + (",cp-dram-window=on" if dram_window else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -449,7 +453,9 @@ def run(args: argparse.Namespace) -> dict:
                     dma_window, aif_window, aif_window2, aif_family, dmac_model,
                     cp_link, f348_window, zpd_window, camtdl_window,
                     tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace,
-                    ospi_model=ospi_model, ospi_flash=ospi_flash)
+                    ospi_model=ospi_model, ospi_flash=ospi_flash,
+                    pc_sample=getattr(args, "cp_pc_sample", False),
+                    dram_window=getattr(args, "cp_dram_window", False))
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -685,6 +691,12 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-ospi-model", action="store_true",
                     help="pass cp-ospi-model=on: model the CONFIG word at 0xF1054000 "
                          "(bit 31 idle reads 1, other offsets fail-closed); default off")
+    ap.add_argument("--cp-pc-sample", action="store_true",
+                    help="E9358 log only: pass cp-pc-sample=on (PC, LR, SP and 16 bytes at PC "
+                         "per CPU every 0.5 s guest time); default off")
+    ap.add_argument("--cp-dram-window", action="store_true",
+                    help="E9358 opt-in: pass cp-dram-window=on (back PA [0x10000000, 0x80000000) "
+                         "as RAM, window table row 1); default off")
     ap.add_argument("--cp-ospi-flash", type=Path, metavar="IMAGE", default=None,
                     help="E9356: pass cp-ospi-flash=on with the constructed NOR image "
                          "(implies --cp-ospi-model): STIG RDSR, PHY-ready; default off")
