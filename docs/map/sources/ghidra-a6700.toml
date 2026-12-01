@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318, E9319, E9321"
+evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318", "E9319", "E9321"]
+records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -194,4 +194,25 @@ entities = ["ghidra.strmap-index"]
 status = "verified-offline"
 text = "A ghidra__a6700-headless__<name>.ko.sqlite strmap now exists for each of the 120 kernel modules (119 analysed, 1 raw). The raw label means 0 functions, not incomplete analysis; compass.ko has an empty .text section, so its 0 functions are correct."
 evidence = ["E9321"]
+
+[[claim]]
+id = "C16"
+entities = ["ghidra.cp-program"]
+status = "verified-offline"
+text = "The 8091 project a6700-cp holds /cpapp-b.bin, a raw CP image rebased to 0x00108000 and fully analysed (48,721 functions, 38,429 strings, 37,021 refs; strmap ghidra__a6700-cp__cpapp-b.bin.sqlite). It is 3 functions short of the shared /cp/cpapp-b.bin (48,724) and 2 strings over (38,427); the cause is not resolved. A first analysis attempt sat at 853 functions for about 20 minutes and was closed unsaved; the retry completed and was saved."
+evidence = ["E9325"]
+
+[[claim]]
+id = "C17"
+entities = ["ghidra.cp-program"]
+status = "verified-offline"
+text = "The 2026-12-01 unsaved /e9309-thumb/cpapp-b.bin state (872 functions, token 1796057735264:a7d7d210:200060) matches no documented record. E9309 documents only /cp/cpapp-b.bin, and its function at 0x1F146C had a junk body end. It was discarded unsaved; the saved disk version was a raw import with 0 functions, and it was re-analysed as Cortex base 0 to 34,884 functions, saved, with strmap ghidra__a6700-headless__e9309-thumb__cpapp-b.bin.sqlite (37,840 strings, 34,883 functions, 6,599 refs)."
+evidence = ["E9325"]
+
+[[claim]]
+id = "C18"
+entities = ["ghidra.cp-program"]
+status = "verified-offline"
+text = "After Cortex re-analysis of /e9309-thumb/cpapp-b.bin, the function starts 0x1F1634, 0x1F1890 and 0x1F1908 exist with the same sizes as /cp, but 0x1F1844, 0x1F146C, 0x1F1550 and 0x1F15E0 are not function starts. Any claim that cites an E9309 address on the Cortex copy must recheck it first."
+evidence = ["E9325"]
 
