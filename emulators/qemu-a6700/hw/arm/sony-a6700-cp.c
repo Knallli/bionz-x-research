@@ -600,6 +600,7 @@ typedef struct SonyA6700CpState {
     uint32_t rdcl0_groups;
     bool dmac_model;
     bool mmio_stop;
+    bool mmio_trace;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
@@ -634,9 +635,14 @@ static const struct { hwaddr base; uint64_t size; const char *name; } cp_loader_
     { 0xFE800000, 0x00500000, "cp.loader1" },
 };
 
+/* mmio-trace=on logs every catch-all access (not only the first 64); this cap bounds the file. */
+#define CP_MMIO_TRACE_MAX 4000000
+
 static struct {
     bool stop;
+    bool trace;
     unsigned logged;
+    uint64_t traced;
     hwaddr seen[CP_MAX_LOGGED];
 } cp_mmio;
 
@@ -680,8 +686,40 @@ static bool cp_first_seen(hwaddr addr)
     return true;
 }
 
+/*
+ * [I] mmio-trace=on (default off): one stderr line per catch-all access, with QEMU's
+ * virtual clock, direction, address, size, the value the access returns or stores, and
+ * the guest PC. It only logs; the access then takes the unchanged path below.
+ */
+static void cp_trace_access(hwaddr addr, unsigned size, bool is_write, uint64_t val)
+{
+    ARMCPU *cpu = ARM_CPU(current_cpu);
+    CPUARMState *env = cpu ? &cpu->env : NULL;
+    uint64_t pc = env ? (is_a64(env) ? env->pc : env->regs[15]) : 0;
+    char line[160];
+
+    if (cp_mmio.traced == CP_MMIO_TRACE_MAX) {
+        cp_mmio.traced++;
+        fputs("a6700-cp: MMIO-TRACE cap reached; later accesses are not logged\n", stderr);
+        return;
+    }
+    if (cp_mmio.traced > CP_MMIO_TRACE_MAX) {
+        return;
+    }
+    cp_mmio.traced++;
+    snprintf(line, sizeof(line),
+             "a6700-cp: MMIO-TRACE t_ns=%" PRId64 " op=%s addr=0x%08" HWADDR_PRIx
+             " size=%u val=0x%" PRIx64 " pc=0x%" PRIx64 "\n",
+             qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL), is_write ? "write" : "read",
+             addr, size, val, pc);
+    fputs(line, stderr);
+}
+
 static uint64_t cp_unmapped_read(void *opaque, hwaddr addr, unsigned size)
 {
+    if (cp_mmio.trace) {
+        cp_trace_access(addr, size, false, 0);
+    }
     if (cp_mmio.stop || cp_first_seen(addr)) {
         cp_unmapped(addr, size, "read", 0);
     }
@@ -690,6 +728,9 @@ static uint64_t cp_unmapped_read(void *opaque, hwaddr addr, unsigned size)
 
 static void cp_unmapped_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
 {
+    if (cp_mmio.trace) {
+        cp_trace_access(addr, size, true, val);
+    }
     if (cp_mmio.stop || cp_first_seen(addr)) {
         cp_unmapped(addr, size, "write", val);
     }
@@ -2513,6 +2554,7 @@ static void sony_a6700_cp_init(MachineState *machine)
     }
 
     cp_mmio.stop = s->mmio_stop;
+    cp_mmio.trace = s->mmio_trace;
     memory_region_init_io(catchall, NULL, &cp_unmapped_ops, NULL, "cp.unmapped",
                           4 * GiB);
     memory_region_add_subregion_overlap(sysmem, 0, catchall, -1000);
@@ -3029,6 +3071,16 @@ static void cp_set_mmio_stop(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = value;
 }
 
+static bool cp_get_mmio_trace(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->mmio_trace;
+}
+
+static void cp_set_mmio_trace(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->mmio_trace = value;
+}
+
 static bool cp_get_timer_irq(Object *obj, Error **errp)
 {
     return SONY_A6700_CP_MACHINE(obj)->timer_irq;
@@ -3254,6 +3306,7 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->dmac_model = false;
     SONY_A6700_CP_MACHINE(obj)->cp_link = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = true;
+    SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
 }
 
 static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
@@ -3313,6 +3366,12 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "Exit 2 on the first unmapped access (default: on); "
                                           "off logs the first 64 distinct addresses and "
                                           "returns 0 (diagnostic only)");
+    object_class_property_add_bool(oc, "mmio-trace", cp_get_mmio_trace,
+                                   cp_set_mmio_trace);
+    object_class_property_set_description(oc, "mmio-trace",
+                                          "Log every catch-all access to stderr as an "
+                                          "MMIO-TRACE line (default: off); logging only, the "
+                                          "access result is unchanged");
     object_class_property_add_bool(oc, "cp-timer-irq", cp_get_timer_irq,
                                    cp_set_timer_irq);
     object_class_property_set_description(oc, "cp-timer-irq",

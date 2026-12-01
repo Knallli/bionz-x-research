@@ -221,21 +221,19 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9349",
-        path="docs/evidence/9349-a6700-pcie-link-gen3-opt-in.md",
+        evidence_id="E9350",
+        path="docs/evidence/9350-a6700-cp-mmio-trace-catchall.md",
         date="2026-12-01",
-        title="ILCE-6700 AP: an opt-in pcie-link-gen3 (LNKCAP max 8 GT/s, retrain sets the link speed) removes the 104 pcie_set_link speed errors; the boot stops at the same UART line",
+        title="ILCE-6700 CP: an opt-in mmio-trace logs every catch-all MMIO access; one observer-free run shows a sustained poll of 0xF1054000 and a 13 s zero-clear of an unmapped span",
         demonstrated=(
-            "The AP kernel's pcie_set_link polls the LNKSTA current speed after a retrain and prints an error on "
-            "timeout; decoded from the driver, the default-off model answers that poll with the target speed. The "
-            "flag-off control prints 104 speed errors and the flag-on arm prints none, in one observer-free run "
-            "pair (E9349)."
+            "An observer-free CP run with the logging flag records 3.29 M catch-all accesses: a 8,953-read poll of "
+            "0xF1054000 that never sees its expected value, and a 3.27 M-write zero-clear of 0x10384B00..0x10FFFFFC. "
+            "The flag-off control has the same 64 UNMAPPED lines (E9350)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility. Both arms stop at the same UART line "
-            "(uipc_stat_kernel.txt Created.) and the same pcieif-send gate, so the F28 boundary does not move. "
-            "The 8 GT/s capability, the zero-delay training and the LNKSTA readback are assumptions or inferences. "
-            "No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
+            "Offline QEMU observation, not firmware compatibility. The poll's device, its producer and the boot-log "
+            "anchor (E ADAM_BOOT, needs an HMP dump) are not established, so the F25 blocker is narrowed, not located. "
+            "No device model is built; no visible UI, no pixels and no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

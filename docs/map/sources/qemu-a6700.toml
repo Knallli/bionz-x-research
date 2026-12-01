@@ -111,6 +111,8 @@ records = [
   "E9348",
   # E9349 decodes pcie_set_link (AP kernel) and registers the opt-in pcie-link-gen3 (LNKCAP max 3, retrain sets LNKSTA CLS): the 104 speed errors disappear, the boot stops at the same UART line (claim C983).
   "E9349",
+  # E9350 adds the opt-in CP mmio-trace (logging only) and one trace run with its flag-off control: a sustained 0xF1054000 poll and a 3.27 M-write zero-clear of the unmapped 0x10xxxxxx gap; no model (claim C984).
+  "E9350",
 ]
 
 [[entity]]
@@ -1770,3 +1772,10 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9349 (opt-in pcie-link-gen3, default off, requires pcie-ep=on, binary qemu-system-aarch64-e58-linkgen3, observer-free tools.research.a6700_run, stall gate 60 s, max wall 200 s, two runs): the AP kernel's pcie_set_link (0xffffff800839ce20) writes LNKCTL2 target and the LNKCTL retrain bit, then polls LNKSTA CLS until it equals the target, and prints the speed error on timeout; the decoded tables are identities. With the flag off the boot prints 104 speed errors and stops at uipc_stat_kernel.txt Created.; with the flag on it prints none and stops at the same UART line, so the F28 boundary does not move. The model is [A] for LNKCAP max 3 and for zero-delay training, and its LNKSTA readback is [I] (no observer)."
 evidence = ["E9349", "E9344"]
+
+[[claim]]
+id = "C984"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9350 (opt-in mmio-trace on the CP machine, default off, logging only; binary qemu-system-aarch64-fbf65970; observer-free tools.research.a6700_cp_run, no HMP, mmio-stop off, 200 s wall, one trace run and one flag-off control): the driver at 0x15F922..0x15F954 initialises the register block at 0xF1054000 (writes 0x41, then 1; the struct at 0x011E3170 holds the base) and a sustained poll of that block follows (8953 reads, value 0, PC 0x62D53E in the masked-wait routine 0x62D520, from 8.0 s to the end of the trace); a 3.27 M-write zero-clear of 0x10384B00..0x10FFFFFC runs from 8.07 s to 21.27 s (one loop). The awaited device behind 0xF1054000 and its producer are not identified, and no ADAM_BOOT anchor is available without an HMP dump. No device model is built."
+evidence = ["E9350", "E9342", "E9349"]

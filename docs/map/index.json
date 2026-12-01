@@ -3722,7 +3722,8 @@
         "C980",
         "C981",
         "C982",
-        "C983"
+        "C983",
+        "C984"
       ],
       "inactive_claims": [
         "C09"
@@ -31220,6 +31221,13 @@
         "id": "C976",
         "file": "9342-a6700-caminit-observer-free-180-300.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C984",
+        "file": "9342-a6700-caminit-observer-free-180-300.md",
+        "status": "open"
       }
     ],
     "E9343": [
@@ -31316,6 +31324,22 @@
         "kind": "claim",
         "id": "C983",
         "file": "9349-a6700-pcie-link-gen3-opt-in.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C984",
+        "file": "9349-a6700-pcie-link-gen3-opt-in.md",
+        "status": "open"
+      }
+    ],
+    "E9350": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C984",
+        "file": "9350-a6700-cp-mmio-trace-catchall.md",
         "status": "open"
       }
     ],
@@ -37531,6 +37555,9 @@
       "qemu-a6700"
     ],
     "9349-a6700-pcie-link-gen3-opt-in.md": [
+      "qemu-a6700"
+    ],
+    "9350-a6700-cp-mmio-trace-catchall.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

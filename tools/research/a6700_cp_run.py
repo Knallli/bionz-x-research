@@ -306,7 +306,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               camtdl_window: bool = False,
               tdlaif_ports: int = 0,
               camtdl_ports: int = 0,
-              rdcl0_groups: int = 0) -> list[str]:
+              rdcl0_groups: int = 0,
+              mmio_trace: bool = False) -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -337,7 +338,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (f",cp-tdlaif-ports={tdlaif_ports}" if tdlaif_ports else "")
             + (f",cp-camtdl-ports={camtdl_ports}" if camtdl_ports else "")
             + (f",cp-rdcl0-groups={rdcl0_groups}" if rdcl0_groups else "")
-            + (",cp-dmac-model=on" if dmac_model else ""))
+            + (",cp-dmac-model=on" if dmac_model else "")
+            + (",mmio-trace=on" if mmio_trace else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -386,6 +388,7 @@ def run(args: argparse.Namespace) -> dict:
     aif_window2 = getattr(args, "cp_aif_window2", False)
     aif_family = getattr(args, "cp_aif_family", 0)
     dmac_model = getattr(args, "cp_dmac_model", False)
+    mmio_trace = getattr(args, "mmio_trace", False)
     cp_link = getattr(args, "cp_link", None)
     f348_window = getattr(args, "cp_f348_window", False)
     zpd_window = getattr(args, "cp_zpd_window", False)
@@ -412,7 +415,7 @@ def run(args: argparse.Namespace) -> dict:
                     loader, preload, loader_exec, pcie_ep_respond, timer_irq,
                     dma_window, aif_window, aif_window2, aif_family, dmac_model,
                     cp_link, f348_window, zpd_window, camtdl_window,
-                    tdlaif_ports, camtdl_ports, rdcl0_groups)
+                    tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace)
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -482,6 +485,7 @@ def run(args: argparse.Namespace) -> dict:
                "cp_rdcl0_groups": rdcl0_groups,
                 "cp_backup_overlay": str(overlay) if overlay else None,
                "cp_dmac_model": dmac_model,
+               "mmio_trace": mmio_trace,
                "cp_link": cp_link,
                "cp_link_chardev": "chl_2" if cp_link else None,
                "preload": [{"addr": f"{addr:#x}", "path": str(path),
@@ -602,6 +606,10 @@ def main(argv=None) -> int:
                          "shadow separate from guest DRAM, INTID 403 "
                          "completions, fail-closed unmodelled words); default "
                          "off keeps the plain-storage path")
+    ap.add_argument("--mmio-trace", action="store_true",
+                    help="pass mmio-trace=on: log every catch-all access to stderr as an "
+                         "MMIO-TRACE line (virtual clock ns, op, address, size, value, PC); "
+                         "logging only, results are unchanged (default off)")
     ap.add_argument("--cp-link", metavar="SOCKET",
                     help="typed CP<->AP link peer: adds -chardev "
                          "socket,id=chl_2,path=SOCKET (server, wait=off) and "
