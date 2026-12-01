@@ -221,19 +221,20 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9350",
-        path="docs/evidence/9350-a6700-cp-mmio-trace-catchall.md",
+        evidence_id="E9352",
+        path="docs/evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         date="2026-12-01",
-        title="ILCE-6700 CP: an opt-in mmio-trace logs every catch-all MMIO access; one observer-free run shows a sustained poll of 0xF1054000 and a 13 s zero-clear of an unmapped span",
+        title="ILCE-6700 AP/CP: a log-only send trace names the 0x9059000E row's sender (VDF set_timecode, a blocking wait); an opt-in constant reply moves the CP ring head 27 -> 28",
         demonstrated=(
-            "An observer-free CP run with the logging flag records 3.29 M catch-all accesses: a 8,953-read poll of "
-            "0xF1054000 that never sees its expected value, and a 3.27 M-write zero-clear of 0x10384B00..0x10FFFFFC. "
-            "The flag-off control has the same 64 UNMAPPED lines (E9350)."
+            "A default-off, log-only trace of the AP ring sends and its user threads identifies the head-28 sender as "
+            "the boot sequence's vdf_srvc_set_timecode, which blocks for a reply. The CP handler replies with a "
+            "constant status 0; with the default-off cp-vdf-timecode reply the flag-on arm moves the head 27 -> 28, "
+            "and the flag-off control stays at head 27 (E9352)."
         ),
         boundary=(
-            "Offline QEMU observation, not firmware compatibility. The poll's device, its producer and the boot-log "
-            "anchor (E ADAM_BOOT, needs an HMP dump) are not established, so the F25 blocker is narrowed, not located. "
-            "No device model is built; no visible UI, no pixels and no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract, not firmware compatibility. The CP reply writer is not located, so the reply's "
+            "header fields are inferred. The new head-28 row (0x92840747 cmd 0x033F) is refused, the ring stays full "
+            "and the UART end line is unchanged. No visible UI, no pixels and no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
