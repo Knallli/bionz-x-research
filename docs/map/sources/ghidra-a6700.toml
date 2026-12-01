@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325"
+evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325, E9327"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325"]
+records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325", "E9327"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -216,3 +216,17 @@ status = "verified-offline"
 text = "After Cortex re-analysis of /e9309-thumb/cpapp-b.bin, the function starts 0x1F1634, 0x1F1890 and 0x1F1908 exist with the same sizes as /cp, but 0x1F1844, 0x1F146C, 0x1F1550 and 0x1F15E0 are not function starts. Any claim that cites an E9309 address on the Cortex copy must recheck it first."
 evidence = ["E9325"]
 
+
+[[entity]]
+id = "ghidra.appfw-program"
+kind = "module"
+name = "Shared AppFw program /appFw.so (a6700-appfw-full)"
+aliases = ["appFw.so", "/appFw.so", "a6700-appfw-full", "8090", "AARCH64:LE:64:v8A", "FUN_035f2360", "FUN_036015a4"]
+summary = "The AP appFw.so program open read-only in the a6700-appfw-full project (port 8090). ELF VA = file offset + 0x100000. The send primitive FUN_035f2360 and the per-pid senders of the F12 region are decoded in E9327. The language variant is a loader guess (v8A or AppleSilicon) and is not confirmed."
+
+[[claim]]
+id = "C19"
+entities = ["ghidra.appfw-program"]
+status = "inference"
+text = "STATIC PREDICTION, not validated by a run: the head-49 pid 0x4084 row (queue 0x90030001, len 12, w2 0) is sent by FUN_036015a4, reached from FUN_03548814 (aelock run) and from the touch-AE state-1 path, send-only (NULL reply). Its caller path does not send 0x4048 or 0x402e first, so the touch-AE order is not the one observed. The rows after the hold (0x4084, 0x40fb, 0x4084, 0x4084) are sent by the same family; the caller of FUN_03548814 is not decoded."
+evidence = ["E9327"]

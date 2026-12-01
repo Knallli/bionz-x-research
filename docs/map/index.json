@@ -29,7 +29,7 @@
       "title": "Ghidra a6700 shared projects and program manifest",
       "doc": "docs/map/ghidra-a6700.md",
       "reviewed": "2026-12-01",
-      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325"
+      "evidence_span": "E9301, E9309, E9318, E9319, E9321, E9325, E9327"
     },
     "hardware-live": {
       "title": "Live hardware observations and peripheral contracts",
@@ -480,6 +480,26 @@
         "C13",
         "C14",
         "C15"
+      ],
+      "inactive_claims": []
+    },
+    "ghidra.appfw-program": {
+      "area": "ghidra-a6700",
+      "name": "Shared AppFw program /appFw.so (a6700-appfw-full)",
+      "kind": "module",
+      "address": null,
+      "aliases": [
+        "appFw.so",
+        "/appFw.so",
+        "a6700-appfw-full",
+        "8090",
+        "AARCH64:LE:64:v8A",
+        "FUN_035f2360",
+        "FUN_036015a4"
+      ],
+      "anchor": "ghidra-a6700.md#ghidra-appfw-program",
+      "active_claims": [
+        "C19"
       ],
       "inactive_claims": []
     },
@@ -30911,6 +30931,15 @@
         "file": "9326-a6700-4037-head47-pair-c-and-head49-boundary.md"
       }
     ],
+    "E9327": [
+      {
+        "area": "ghidra-a6700",
+        "kind": "claim",
+        "id": "C19",
+        "file": "9327-a6700-f12-static-send-sequence-after-0x4084.md",
+        "status": "inference"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37055,6 +37084,9 @@
     ],
     "9326-a6700-4037-head47-pair-c-and-head49-boundary.md": [
       "qemu-a6700"
+    ],
+    "9327-a6700-f12-static-send-sequence-after-0x4084.md": [
+      "ghidra-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
