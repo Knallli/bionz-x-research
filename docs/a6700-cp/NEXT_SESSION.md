@@ -1,17 +1,17 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9351. The newest records are E9351 (opt-in `cp-ospi-model`: the CONFIG idle wait passes, the stall moves to the `+0x14` readback wait, claim C985), E9350 (F25 CP catch-all MMIO trace, opt-in `mmio-trace`: a sustained `0xF1054000` poll, no model; see the F25 pointer below), E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
+E9230–E9352. The newest records are E9352 (F12 head 28: log-only `ap-send-trace` names the `0x9059000e` sender, opt-in `cp-vdf-timecode` replies, head 27 -> 28, claim C986), E9351 (opt-in `cp-ospi-model`: the CONFIG idle wait passes, the stall moves to the `+0x14` readback wait, claim C985), E9350 (F25 CP catch-all MMIO trace, opt-in `mmio-trace`: a sustained `0xF1054000` poll, no model; see the F25 pointer below), E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
-## STATIC NOTE (F12 head 28, no record, no code change)
+## HANDOFF (E9352): F12 head 28 sender traced and answered; the boot stops at a new head 28
 
-- Head 28 `dst=0x9059000e len=52` has no producer yet. Of the 26 direct callers of `FUN_035ce2bc` (AP `appFw.so`), none passes 0x34 or a computed length, and the three 0x9059000e senders send 16, 28 and 12 bytes. `FUN_035b14a8` (`vdf_srvc_set_timecode`, 28 bytes) waits for a reply through `FUN_035ce4e8`, which is `DataflowInfraReceiver::ReceiveASync`, not a second write as E9348 section 2 said. `FUN_035b141c` and `FUN_035b1860` show no receive. The dst-from-field wrappers (`FUN_035ce5b8`, `FUN_035ced74`, `FUN_035ce754`) use fixed lengths 0x18 and 0x28. `SendASync` has no other callers besides `mpr_PreProc`/`mpr_PostProc` (dst `0x805700f9`). The row's producer may be a pointer-table call that the direct graph cannot show [I].
-- The CP record `0x10c2728` and the idx 0xa handler are not decoded. Head 28 stays unanswered: no ack, no reply, no opt-in.
-- Next: find the sender through the pointer tables or a runtime-qid path, then decide the reply contract from its receive or send-only shape before any opt-in.
+- **Done.** Log-only opt-ins `ap-send-trace` (A1 sends with vCPU, kernel and EL0 context) and `ap-send-trace-dst=<qid>` (user-thread dump plus EL0 stack scan) name the `0x9059000e len 52` sender: appFw `vdf_srvc_set_timecode` (Ghidra 0x35b14a8) from `model::sequence_boot::run_i` on thread `SeqQueueCommon`, blocked in `ReceiveASync` with no timeout (28-byte body + 0x18 DataflowInfra header = 52). CP `VDF::VdfSrvcCmdSetTimeCode` (Validate 0x6b8de2, Execute 0x6b8e48) replies id 0x1205 with constant status 0. Opt-in `cp-vdf-timecode` (default off, needs `cp-peer=on`, exact 52-byte template) acks and sends the 36-byte reply. Binary `qemu-system-aarch64-f12-vdftc` (SHA-256 `d4ebcff7...`). Runs `vt-on`/`vt-ontr`: head 27 -> 28; control `vt-ctl`: stays at 27. Record: [E9352](../evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md), claim C986.
+- **Still [I]/[A].** The CP reply writer `ctx->vtbl[0x88]` is not located; the reply header fields beyond the length and status are inferred.
+- **Next row (head 28).** `dst=0x92840747 len=8 src=<same qid>` payload `0d 20 3f 03 08 00 01 80` (ADF cmd 0x033f), refused by the SEQ tripwire. The ring is full (62 slots) in both arms. Next: run with `ap-send-trace=on,ap-send-trace-dst=0x92840747` to name the sender, then decode the CP ADF 0x033f handler before any opt-in.
 
 ## STATIC NOTE (F25 OSPI driver behind queue 0x92F0094C, no record, no model)
 
@@ -30,7 +30,7 @@ E9245–E9322. [`README.md`](README.md) is the navigation index.
 
 - **Done.** Opt-in `cp-adf-svc0330` (default off, needs `cp-adf-status-reply=on`, stage 3): exact row `0d 20 30 03 0a 00 01 80 {00..10} 00`, LOW ack and the 12-byte status-0 reply. Binary `qemu-system-aarch64-e57-svc0330` (SHA-256 `23f274e8...`). Flag-on run `r40-on`: head 27 -> 28, one reply published. Flag-off control `r40-ctl`: stays at head 27. Record: [E9348](../evidence/9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md), claim C982.
 - **Still [A].** The cmd 0x0330 -> `FUN_00653988` dispatch. Ghidra reports zero direct callers; the descriptor key table is not decoded.
-- **Next row (head 28).** `dst=0x9059000e len=52 src=0x81cf61cd`, refused by the peer allow-list. Its sender and reply requirement are not decoded.
+- **Next row (head 28).** `dst=0x9059000e len=52 src=0x81cf61cd`, refused by the peer allow-list. Superseded by E9352 (sender and reply decoded).
 - **Next (static).** Decode the sender of that row (read-only Ghidra `a6700-cp` or strmap). Ack only if it is send-only. If it is reply-required and the reply is not statically provable, stop and document. If the wait is a hardware register, plan the device model (AGENTS section 9).
 
 ## HANDOFF (E9347): F12 cmd 0x0330 SET_VOLUME reply is constant (static, no run)
