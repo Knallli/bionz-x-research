@@ -209,6 +209,7 @@ typedef struct A6700Regs {
     hwaddr base;
     bool setclr;
     bool pcie_rtsta_w1c;        /* opt-in pcie-rtsta-w1c, DBI root status only */
+    bool pcie_link_gen3;        /* opt-in pcie-link-gen3, DBI link cap/status only */
     uint32_t *r;
     A6700CryptWindow *crypt_window; /* non-NULL only for A6700_CRYPT_EMMC_BASE */
 } A6700Regs;
@@ -514,6 +515,46 @@ static void a6700_regs_write(void *opaque, hwaddr off, uint64_t val, unsigned si
             next |= old & pme_pending;        /* RO: writes ignored */
         }
         s->r[0x90 / 4] = next;
+        return;
+    }
+
+    /*
+     * [O] Opt-in pcie-link-gen3: the link-speed path of pcie_set_link
+     * (vmlinux 0xffffff800839ce20). change_link_speed (0xffffff800839d108)
+     * writes LNKCTL2 (DBI 0xA0) bits 3:0 = target (table16 at 0xffffff80084f74b8
+     * is the identity 1->1, 2->2, 3->3), then LNKCTL (DBI 0x80) with bit 5
+     * (0x0020, Retrain Link). pcie_set_link then polls read_link_speed (LNKSTA
+     * DBI 0x82, bits 3:0; table32 at 0xffffff80084f7498 is the identity) until it
+     * equals the target or the deadline passes, and prints the speed error on
+     * timeout (0xffffff800839d00c). Without this model the storage keeps CLS 1,
+     * so every call times out (E9259, E9344 survey).
+     * [A] The link trains to min(LNKCTL2 target, LNKCAP max speed) at once; the
+     * PCIe spec gives no delay for this in the model. Retrain self-clears (PCIe
+     * base spec, LNKCTL bit 5). A target of 0 is reserved and leaves CLS as it is.
+     * Every other bit of the word keeps storage semantics, so the guest's
+     * read-modify-write of the LNKCTL/LNKSTA halves is unchanged.
+     */
+    if (s->pcie_link_gen3 && s->base == 0xF7000000ULL &&
+        (off & ~3ULL) == 0x80) {
+        const uint32_t retrain = 1u << 5;          /* LNKCTL bit 5 */
+        const uint32_t cls_mask = 0xFu << 16;      /* LNKSTA CLS, DBI 0x82 bits 3:0 */
+        unsigned shift = (off & 3) * 8;
+        uint32_t lane = (uint32_t)(MAKE_64BIT_MASK(0, size * 8) << shift);
+        uint32_t in = ((uint32_t)val << shift) & lane;
+        uint32_t next = (s->r[0x80 / 4] & ~lane) | in;
+
+        if ((lane & retrain) && (in & retrain)) {
+            uint32_t target = s->r[0xA0 / 4] & 0xF;   /* LNKCTL2 bits 3:0 */
+            uint32_t max = s->r[0x7C / 4] & 0xF;      /* LNKCAP bits 3:0 */
+
+            next &= ~retrain;
+            if (target != 0) {
+                uint32_t cls = target < max ? target : max;
+
+                next = (next & ~cls_mask) | (cls << 16);
+            }
+        }
+        s->r[0x80 / 4] = next;
         return;
     }
 
@@ -3330,6 +3371,7 @@ typedef struct SonyA6700MachineState {
     bool pcie_ep;
     bool pciedma;
     bool pcie_rtsta_w1c;        /* default off: DBI 0x90 root status W1C (bit 16) */
+    bool pcie_link_gen3;        /* default off: LNKCAP max 8 GT/s, retrain sets LNKSTA CLS */
     bool cp_peer;
     uint32_t cp_peer_stage;     /* 0 = not given (default applies) */
     char *cp_link;              /* chardev id of the typed link peer; empty = off */
@@ -9163,6 +9205,7 @@ typedef struct A6700PcieEp {
     MemoryRegion mr;
     A6700Regs *dbi;     /* DBI storage, for the iATU window shadow */
     A6700PciePhy *phy;  /* the one link this endpoint lives on */
+    bool link_gen3;     /* opt-in pcie-link-gen3: LNKCAP max 8 GT/s, LNKSTA CLS mirrors dbi */
     uint32_t unowned;   /* config accesses that are not 0000:01:00.0 */
     uint32_t unimpl_reads;
     uint32_t unimpl_writes;
@@ -9182,10 +9225,17 @@ typedef struct A6700PcieEp {
  * speed/width and DLL inactive, the reading before the guest's PERST release.
  * read_link_speed rejects CLS 0 (val=0 cls=0 is the guest's current error), so
  * the trained value is the one that decodes to a known speed.
+ * Opt-in pcie-link-gen3: the endpoint shares the RC's link, so CLS is the
+ * RC's LNKSTA CLS (DBI 0x82 bits 3:0) instead of 1 [A].
  */
 static uint16_t a6700_pcie_ep_lnksta(A6700PcieEp *s)
 {
-    return (s->phy && !s->phy->l0) ? 0x0800 : 0x2011;
+    uint16_t cls = 1;
+
+    if (s->link_gen3 && s->dbi) {
+        cls = (s->dbi->r[0x80 / 4] >> 16) & 0xF;
+    }
+    return (s->phy && !s->phy->l0) ? 0x0800 : (0x2010 | cls);
 }
 
 static uint32_t a6700_pcie_ep_cap_read(A6700PcieEp *s, hwaddr reg)
@@ -9197,8 +9247,9 @@ static uint32_t a6700_pcie_ep_cap_read(A6700PcieEp *s, hwaddr reg)
         return 0;
     case 0x48:  /* device status (W1C) / device control (RW) */
         return ((uint32_t)s->dev_status << 16) | s->dev_ctl;
-    case 0x4C:  /* link capabilities: 2.5 GT/s x1, no ASPM support [I] */
-        return 0x00000011;
+    case 0x4C:  /* link capabilities: 2.5 GT/s x1, no ASPM support [I]; */
+                /* opt-in pcie-link-gen3 advertises 8 GT/s max [A] */
+        return s->link_gen3 ? 0x00000013 : 0x00000011;
     case 0x50:  /* link status (RO) / link control (RW) */
         return ((uint32_t)a6700_pcie_ep_lnksta(s) << 16) | s->lnk_ctl;
     case 0x54:  /* slot capabilities: endpoints have none */
@@ -9582,7 +9633,8 @@ static const MemoryRegionOps a6700_pcie_phy_ops = {
     .impl = { .min_access_size = 1, .max_access_size = 4 },
 };
 
-static void a6700_create_pcie_ep(MemoryRegion *sysmem, bool rtsta_w1c)
+static void a6700_create_pcie_ep(MemoryRegion *sysmem, bool rtsta_w1c,
+                                 bool link_gen3)
 {
     A6700PcieEp *s = g_new0(A6700PcieEp, 1);
     A6700PciePhy *phy = g_new0(A6700PciePhy, 1);
@@ -9591,6 +9643,8 @@ static void a6700_create_pcie_ep(MemoryRegion *sysmem, bool rtsta_w1c)
                                        A6700_PCIE_I_DBI_SIZE, false);
 
     dbi->pcie_rtsta_w1c = rtsta_w1c;   /* opt-in, default off */
+    dbi->pcie_link_gen3 = link_gen3;   /* opt-in, default off */
+    s->link_gen3 = link_gen3;
 
     /*
      * Preload only what the guest never writes. The guest itself writes
@@ -9604,7 +9658,8 @@ static void a6700_create_pcie_ep(MemoryRegion *sysmem, bool rtsta_w1c)
     dbi->r[0x34 / 4] = 0x70;            /* capabilities pointer [O a7c:1413] */
     dbi->r[0x70 / 4] = 0x01420010;      /* PCIe cap v2, root port [O a7c:1423] */
     dbi->r[0x74 / 4] = 0x00008000;      /* device cap: role-based err report [O a7c:1434] */
-    dbi->r[0x7C / 4] = 0x00100011;      /* link cap: 2.5 GT/s x1, DLL report [O a7c:1435] */
+    /* link cap: 2.5 GT/s x1, DLL report [O a7c:1435]; pcie-link-gen3 max 8 GT/s [A] */
+    dbi->r[0x7C / 4] = link_gen3 ? 0x00100013 : 0x00100011;
     dbi->r[0x80 / 4] = 0x20110000;      /* link status: x1 2.5 GT/s, DLL active [O a7c:1436] */
     /*
      * Link-up gates bus-1 config: dw_pcie_valid_config refuses every bus other
@@ -11796,6 +11851,20 @@ static void sony_a6700_set_pcie_rtsta_w1c(Object *obj, bool value, Error **errp)
     s->pcie_rtsta_w1c = value;
 }
 
+static bool sony_a6700_get_pcie_link_gen3(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->pcie_link_gen3;
+}
+
+static void sony_a6700_set_pcie_link_gen3(Object *obj, bool value, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->pcie_link_gen3 = value;
+}
+
 static bool sony_a6700_get_pciedma(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13180,8 +13249,13 @@ static void sony_a6700_init(MachineState *machine)
                      "register lives in the pcie_i DBI window that pcie-ep backs");
         exit(1);
     }
+    if (ms->pcie_link_gen3 && !ms->pcie_ep) {
+        error_report("pcie-link-gen3 requires pcie-ep=on: the link speed "
+                     "registers live in the pcie_i DBI window that pcie-ep backs");
+        exit(1);
+    }
     if (ms->pcie_ep) {
-        a6700_create_pcie_ep(sysmem, ms->pcie_rtsta_w1c);
+        a6700_create_pcie_ep(sysmem, ms->pcie_rtsta_w1c, ms->pcie_link_gen3);
         if (ms->pciedma) {
             A6700Pciedma *dma = a6700_create_pciedma(sysmem, gic,
                                                      machine->ram_size);
@@ -13505,6 +13579,16 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "is write-1-to-clear, bit 17 PME Pending is read-only; "
                                           "no PME is ever latched and no other DBI word changes "
                                           "(requires pcie-ep=on; default: off)");
+    object_class_property_add_bool(oc, "pcie-link-gen3",
+                                   sony_a6700_get_pcie_link_gen3,
+                                   sony_a6700_set_pcie_link_gen3);
+    object_class_property_set_description(oc, "pcie-link-gen3",
+                                          "With pcie-ep=on, let the pcie_i root port advertise "
+                                          "8 GT/s (LNKCAP max speed 3); a retrain (LNKCTL bit 5) "
+                                          "sets the current speed (LNKSTA) to the lower of the "
+                                          "LNKCTL2 target and the max, and the bit self-clears; "
+                                          "the endpoint reports the same speed (requires "
+                                          "pcie-ep=on; default: off)");
     object_class_property_add(oc, "cp-peer-stage", "uint32",
                               sony_a6700_get_cp_peer_stage,
                               sony_a6700_set_cp_peer_stage, NULL, NULL);
