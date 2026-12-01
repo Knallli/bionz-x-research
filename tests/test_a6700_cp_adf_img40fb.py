@@ -21,9 +21,11 @@ QID = 0x90030001
 SRC = 0x80020002
 LEN = 12
 W1 = 0x80000017
+W1B = 0x8000001A  # E9332 section 4 (pair E): head-54 row of run r28-on
 W2 = 0x00000000
 
 LIVE = bytes.fromhex("05 00 fb 40 17 00 00 80 00 00 00 00")
+LIVE_B = bytes.fromhex("05 00 fb 40 1a 00 00 80 00 00 00 00")
 
 
 def _is_request(raw: bytes, length: int, dst: int = QID, src: int = SRC) -> bool:
@@ -33,15 +35,19 @@ def _is_request(raw: bytes, length: int, dst: int = QID, src: int = SRC) -> bool
         return False
     w1 = int.from_bytes(raw[4:8], "little")
     w2 = int.from_bytes(raw[8:12], "little")
-    return w1 == W1 and w2 == W2
+    return (w1 == W1 or w1 == W1B) and w2 == W2
 
 
 class Img40fbRow(unittest.TestCase):
     def test_live_row_matches(self) -> None:
         self.assertTrue(_is_request(LIVE, LEN))
 
+    def test_live_pair_e_row_matches(self) -> None:
+        self.assertTrue(_is_request(LIVE_B, LEN))
+
     def test_neighbouring_w1_never_matches(self) -> None:
-        for w1 in (0x80000015, 0x80000016, 0x80000018, 0x80000019, 0x80000005, 0):
+        for w1 in (0x80000015, 0x80000016, 0x80000018, 0x80000019, 0x8000001B,
+                   0x80000005, 0):
             raw = bytes([5, 0, 0xFB, 0x40]) + w1.to_bytes(4, "little") \
                 + W2.to_bytes(4, "little")
             self.assertFalse(_is_request(raw, LEN), hex(w1))
@@ -75,6 +81,7 @@ class Img40fbRowSource(unittest.TestCase):
     def test_matcher_constants_pinned(self) -> None:
         self._has("#define A6700_CP_IMG40FB_PID         0x40fbU")
         self._has("#define A6700_CP_IMG40FB_W1          0x80000017U")
+        self._has("#define A6700_CP_IMG40FB_W1B         0x8000001aU")
         self._has("#define A6700_CP_IMG40FB_W2          0x00000000U")
         self._has("#define A6700_CP_IMG40FB_BOUND       8U")
 

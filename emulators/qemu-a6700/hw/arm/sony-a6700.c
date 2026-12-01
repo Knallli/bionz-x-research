@@ -5410,18 +5410,26 @@ static bool a6700_cp_img4084_is_request(const A6700CpReq *r)
 #define A6700_CP_IMG40FB_PID         0x40fbU     /* [O] send-only set, head 51 */
 #define A6700_CP_IMG40FB_LEN         12U         /* [O] observed len */
 #define A6700_CP_IMG40FB_W1          0x80000017U /* [O] head-51 row in[0] */
+/*
+ * E9332 section 4 (pair E): the head-54 row of run r28-on (tripwire at head
+ * 54): dst=0x90030001 len=12 src=0x80020002, body 05 00 fb 40 1a 00 00 80
+ * 00 00 00 00.  Same sender FUN_0360151c as the head-51 row; pinned exactly.
+ */
+#define A6700_CP_IMG40FB_W1B         0x8000001aU /* [O] head-54 row in[0] */
 #define A6700_CP_IMG40FB_W2          0x00000000U /* [O] mode 0 (observed) */
 #define A6700_CP_IMG40FB_BOUND       8U          /* [A] 9th match trips */
 
 static bool a6700_cp_img40fb_is_request(const A6700CpReq *r)
 {
+    bool pair_a = r->w[1] == A6700_CP_IMG40FB_W1;
+    bool pair_b = r->w[1] == A6700_CP_IMG40FB_W1B;
     return r->dst == A6700_CP_IMG_SET_QID &&
            r->len == A6700_CP_IMG40FB_LEN &&
            r->rawlen >= A6700_CP_IMG40FB_LEN &&
            r->src == A6700_CP_IMG_SET_SRC &&
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == 0xfbU && r->raw[3] == 0x40U &&
-           r->w[1] == A6700_CP_IMG40FB_W1 &&
+           (pair_a || pair_b) &&
            r->w[2] == A6700_CP_IMG40FB_W2;
 }
 
@@ -13684,7 +13692,8 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "E9328: ack the 0x90030001 pid "
                                           "0x40fb len 12 send-only PID set "
                                           "(FUN_0360151c; header 05 00 fb 40, "
-                                          "w1 0x80000017, w2 0x00000000, src "
+                                          "w1 0x80000017 or 0x8000001a, w2 "
+                                          "0x00000000, src "
                                           "0x80020002) with the LOW send-ack "
                                           "only; the sender passes a NULL "
                                           "reply buffer, so no reply exists "
