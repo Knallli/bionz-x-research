@@ -346,7 +346,7 @@ per machine with the recipe below; never copy the `.sqlite` files between hosts 
 | What strings does this function reference? | `a6700_strmap func` | Reads `refs` by function start; no server call |
 | Which functions reference the string at this address? | `a6700_strmap refs` | Reverse lookup, same tables |
 | What is the decompile of this function? | Ghidra MCP `decompile` on the program's port | Only Ghidra decompiles |
-| Who calls this function (BL/B)? | `a6700_disasm xrefs` | The strmap has no call graph |
+| Who calls this function, or what does it call (BL/B, depth N)? | `a6700_strmap callers` / `callees` | Reads the call-graph side-car next to the strmap (section 2.10 below); each hit has a disasm command |
 | What is at this file or Ghidra address? | `a6700_disasm disasm` (use `--arch thumb` for the CP image, `arm64` for AppFw) | Byte-level, read-only |
 
 Query (run from the repository root; `venv/bin/python` on macOS and Linux, `venv\Scripts\python.exe`
@@ -359,7 +359,71 @@ venv/bin/python -m tools.research.a6700_strmap search "^dmm_module_" --regex --p
 venv/bin/python -m tools.research.a6700_strmap func FUN_00264530 --program a6700-cp:/cpapp-b.bin
 venv/bin/python -m tools.research.a6700_strmap refs 0x2645f4 --program a6700-cp:/cpapp-b.bin
 venv/bin/python -m tools.research.a6700_strmap export --json "Sugilite" > hits.json   # for agents
+venv/bin/python -m tools.research.a6700_strmap callers FUN_036015a4 --program a6700-appfw-full:/appFw.so --depth 3
+venv/bin/python -m tools.research.a6700_strmap callees FUN_03599144 --program a6700-appfw-full:/appFw.so --compact
 ```
+
+**Call graph (`callers` / `callees`).** The strmap stores function starts and string references only.
+A call graph is a side-car `<strmap>.calls.sqlite` next to each `ghidra__*.sqlite` (`tools.research.a6700_calls`,
+local-only like the strmaps). The strmap is never rewritten; a strmap without a side-car still answers its
+string queries and `callers`/`callees` say `no call graph in this strmap, rebuild or use a6700_disasm xrefs`.
+A side-car is refused when its recorded strmap build time differs from the strmap (rebuild it).
+
+- `callers <name|0xstart>`: every direct call (`bl`, `blx imm`, and for the Ghidra method also
+  computed refs) whose target is the function, with the caller, the site, the placement in Ghidra and
+  file-offset space, a runnable `a6700_disasm disasm` command at the site, and the number of indirect
+  sites in the program.
+- `callees <name|0xstart>`: the same edges from the function's side, with the callee name and whether the
+  target is a function start.
+- `--depth N` (1 to 5, default 1) walks breadth-first, `--limit` (default 60) bounds the edges, `--compact`
+  prints one line per edge. Without `--program`, every strmap with a side-car that has the name answers.
+
+Methods (recorded in each side-car's `meta`, `method_source`):
+
+| Program | Method | Rows (this machine) | Check against Ghidra bodies (200 seeded functions, seed 1) |
+| --- | --- | --- | --- |
+| `a6700-appfw-full:/appFw.so` (AArch64) | `capstone` offline linear sweep of the executable sections; caller = nearest preceding start in the section | 1,139,043 `call`, 181,628 `branch`, 27,077 indirect sites; 44.6 s; 0 undecodable steps | 0 Ghidra call sites to starts missing; 162 attributed sites that Ghidra's body does not own (attribution limit) |
+| `a6700-headless:/cp/cpapp-b.bin` (ARM image, mixed ARM and Thumb) | `ghidra-xrefs`: batched read-only `get_xrefs_to` on every function start | 211,750 edges (`call`, `branch`, `data`); 12.0 s; 27,518 references with no containing function | 0 missing; 39 attributed sites Ghidra's body does not own |
+
+The CP image cannot be swept offline: its function starts mix 4-byte ARM and 2-byte Thumb code, so one
+Capstone mode gives 0 of 20 functions agreeing with Ghidra (a failed first attempt, not kept). Rebuild the
+side-cars with the builders below; the sweep needs the image bytes (`--binary`, SHA-256 checked against the
+strmap), the Ghidra method needs the program open on its port (`build-ghidra` never opens programs).
+
+```sh
+venv/bin/python -m tools.research.a6700_calls build --strmap artifacts/a6700-boot/analysis/strmap/ghidra__a6700-appfw-full__appFw.so.sqlite --binary artifacts/a6700-boot/analysis/usr_full/lib/appFw.so --arch arm64
+venv/bin/python -m tools.research.a6700_calls build-ghidra --strmap artifacts/a6700-boot/analysis/strmap/ghidra__a6700-headless__cp__cpapp-b.bin.sqlite --port 8089 --program /cp/cpapp-b.bin
+venv/bin/python -m tools.research.a6700_calls summary --strmap <strmap>          # counts, method, limits
+venv/bin/python -m tools.research.a6700_calls sample --strmap <strmap> --port 8090 --program /appFw.so --n 200 --seed 1
+```
+
+Add `--replace` to rebuild a side-car (the builders refuse to overwrite one; the strmap is never touched).
+`sample` compares a seeded random set of functions with Ghidra's `disassemble_function` bodies, counting
+only Ghidra call sites before the next start (the side-car's own attribution rule).
+
+**Sender-hunting with the call graph (string to function to callers to disasm).**
+1. `a6700_strmap search "<text>" --program <label>` gives the string, and `a6700_strmap refs 0x<string>` the
+   function that references it.
+2. `a6700_strmap callers FUN_<function> --program <label> --depth 3 --compact` walks up the callers. Each
+   hit prints its `disasm:` command; run it to see the call site and the argument setup.
+3. At each caller, `a6700_strmap callees FUN_<caller> --program <label> --compact` shows the sibling calls
+   that build the message.
+4. If `callers` returns nothing, do not conclude there is no caller (H24). Query Ghidra
+   `get_xrefs_to <start>` on the program's port: a `DATA` reference is a pointer-table entry (a dispatch
+   table), which no direct-call graph can show.
+
+Worked example (appFw, `callers --depth 3`; agrees with the F12 records E9327 and E9328):
+`FUN_036015a4` (0x4084 sender) <- `FUN_03599144` (site 0x359916c) <- `FUN_03548814` (site 0x3548834) and
+`FUN_0358f2e8` (site 0x358f300) <- `FUN_0358f30c` (site 0x358f454). `FUN_0360151c` (0x40fb sender) <-
+`FUN_03599184` (site 0x35991ac) <- `FUN_0354d984` (site 0x354d9a0). `FUN_03548814` and `FUN_0354d984` have no
+direct caller: Ghidra's only reference to each is a `DATA` reference (0x4f3d770 and 0x4f3e670, function-pointer
+tables), so the walk ends there by design.
+
+Limits of the call graph: indirect calls (`blr`, `br`, `blx reg`, `bx` other than `lr`, `tbb`/`tbh`) and
+function pointers (vtables, dispatch tables, literal-pool or ADRP+ADD addresses taken as data) are not edges;
+the Capstone method attributes a site to the nearest preceding start, which can be wrong at a body boundary
+Ghidra drew differently; the Ghidra method records only edges whose target is a function start and does not
+enumerate indirect sites; conditional branches are not edges. Zero edges is not proof of no call (H24).
 
 Add `--compact` (before or after the subcommand) for one line per hit. Every hit names its program
 by label (`<project>:<program path>` for Ghidra strmaps, `legacy:<input path>` for the older
@@ -386,8 +450,10 @@ by identity (same project and base, or same bytes), never by name alone.
    artifacts/a6700-boot/cp-fw/cpapp-b.bin --space ghidra --arch thumb --addr 0x<ghidra> --count 16`.
 4. Name the containing function and the strings it references: `a6700_strmap func 0x<function start>
    --program a6700-cp:/cpapp-b.bin`. Use `search` for the strings you already know.
-5. Find the callers with `a6700_disasm xrefs <file> 0x<function start> --space ghidra --arch thumb`
-   (direct BL/B only; a register-indirect call is not seen).
+5. Find the callers with `a6700_strmap callers FUN_<start> --program <label> --depth 3 --compact`. It
+   reads the call-graph side-car (below). If the answer is zero edges, check Ghidra `get_xrefs_to` on the
+   function start for `DATA` references: a function reached only through a pointer table has no direct
+   caller in any call graph (see the worked example below).
 
 **Rebuild all strmaps on this machine.** Do this only with the shared servers running and after
 coordinating with other agents (section 5). The Ghidra builder never overwrites a file; it refuses.

@@ -30,8 +30,10 @@ Addresses: a Ghidra strmap's addresses are Ghidra addresses; a legacy strmap's a
 addresses. Each hit is converted with ``tools.research.a6700_address_map`` only when the program is in
 that table for the same project and image base. Otherwise the hit says why it is unmapped.
 
-A zero-reference string is not proof that nothing references it (H24). The strmap has no call graph:
-callers are found with ``a6700_disasm xrefs`` (direct BL/B and ADRP+ADD), not with this tool.
+A zero-reference string is not proof that nothing references it (H24). The strmap itself has no call
+graph; ``callers`` and ``callees`` read the ``<strmap>.calls.sqlite`` side-car built by
+``tools.research.a6700_calls`` and say so when it is missing. ``a6700_disasm xrefs`` remains the
+byte-level check (direct BL/B and ADRP+ADD) for one target.
 """
 from __future__ import annotations
 
@@ -134,6 +136,8 @@ def discover(directory: Path) -> tuple[list[Program], list[str]]:
     programs: list[Program] = []
     problems: list[str] = []
     for path in sorted(directory.glob("*.sqlite")):
+        if path.name.endswith(".calls.sqlite"):  # call-graph side-car, read by callers/callees only
+            continue
         try:
             conn = open_ro(path)
             try:
@@ -538,6 +542,135 @@ def _limit(text: str) -> int:
     return value
 
 
+# ---- call graph (side-car, built by tools.research.a6700_calls) ------------
+
+CALLS_LIMIT = 60
+CALLS_DEPTH_MAX = 5
+
+
+def _resolve_function(program: Program, text: str) -> tuple[int, str]:
+    """(start, name) of a function named ``text`` or starting at the address ``text``."""
+    addr = _parse_addr(text)
+    conn = open_ro(program.file)
+    try:
+        if addr is not None:
+            row = conn.execute("SELECT start, name FROM functions WHERE start = ?", (addr,)).fetchone()
+            if row is None:
+                raise StrmapError(f"0x{addr:x} is not a function start in {program.label} "
+                                  "(the strmap stores Ghidra function starts only)")
+            return row[0], row[1]
+        rows = conn.execute("SELECT start, name FROM functions WHERE lower(name) = lower(?)",
+                            (text,)).fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        raise StrmapError(f"no function named {text!r} in {program.label}")
+    if len(rows) > 1:
+        raise StrmapError(f"{text!r} names {len(rows)} functions in {program.label}; pass the address")
+    return rows[0][0], rows[0][1]
+
+
+def _function_names(program: Program, starts: set[int]) -> dict[int, str]:
+    if not starts:
+        return {}
+    conn = open_ro(program.file)
+    try:
+        marks = ",".join("?" * len(starts))
+        return dict(conn.execute(f"SELECT start, name FROM functions WHERE start IN ({marks})",
+                                 tuple(starts)).fetchall())
+    finally:
+        conn.close()
+
+
+def callgraph(programs: list[Program], target: str, *, direction: str, depth: int, limit: int,
+              program_text: str | None) -> list[dict]:
+    """Callers or callees of ``target`` per strmap. A strmap without a side-car is reported, not skipped."""
+    from tools.research import a6700_calls as calls  # lazy: capstone/pyelftools only when used
+
+    if not 1 <= depth <= CALLS_DEPTH_MAX:
+        raise StrmapError(f"--depth must be 1..{CALLS_DEPTH_MAX}")
+    if limit < 1:
+        raise StrmapError("--limit must be at least 1")
+    candidates = select(programs, program_text) if program_text else programs
+    out: list[dict] = []
+    for program in candidates:
+        side = calls.open_calls(program.file)
+        if side is None:
+            if program_text:
+                out.append({"label": program.label, "error": calls.NO_GRAPH})
+            continue
+        try:
+            reason = calls.stale_reason(program.file, side)
+            if reason:
+                out.append({"label": program.label, "error": f"{reason}; rebuild the side-car"})
+                continue
+            try:
+                start, name = _resolve_function(program, target)
+            except StrmapError:
+                if program_text:
+                    raise
+                continue
+            edges, truncated = calls.callers_or_callees(side, start, direction, depth, limit)
+            names = _function_names(program, {e["caller"] for e in edges if e["caller"] is not None}
+                                    | {e["callee"] for e in edges})
+            for edge in edges:
+                edge["placed"] = locate(program, edge["site"])
+                edge["next"] = next_step(program, edge["site"], edge["placed"])
+                edge["caller_name"] = names.get(edge["caller"]) if edge["caller"] is not None else None
+                edge["callee_name"] = names.get(edge["callee"])
+            indirect_here = calls.indirect_count(side, start) if direction == "callees" else None
+            side_meta = dict(side.execute("SELECT key, value FROM meta WHERE key IN "
+                                          "('method_source', 'limits', 'built_utc')").fetchall())
+            out.append({"label": program.label, "target": {"start": start, "name": name},
+                        "direction": direction, "depth": depth, "edges": edges, "truncated": truncated,
+                        "indirect_program_wide": calls.indirect_count(side),
+                        "indirect_in_target": indirect_here, "method": side_meta.get("method_source"),
+                        "limits": side_meta.get("limits", "")})
+        finally:
+            side.close()
+    if not out:
+        raise StrmapError(f"no strmap with a call graph has a function {target!r}; "
+                          f"{calls.NO_GRAPH}")
+    return out
+
+
+def format_callgraph(results: list[dict], *, compact: bool) -> str:
+    lines: list[str] = []
+    for result in results:
+        if "error" in result:
+            lines.append(f"[{result['label']}] {result['error']}")
+            continue
+        target = result["target"]
+        verb = "callers of" if result["direction"] == "callers" else "callees of"
+        lines.append(f"[{result['label']}] {verb} {target['name']} @0x{target['start']:x} "
+                     f"(depth {result['depth']}, {len(result['edges'])} edge(s)"
+                     f"{', TRUNCATED at --limit' if result['truncated'] else ''})")
+        for edge in result["edges"]:
+            if result["direction"] == "callees":
+                other = edge["callee"]
+                other_label = f"-> {edge['callee_name'] or 'not a function start'} @0x{other:x}"
+                if not edge["callee_is_start"]:
+                    other_label += " (mid-function or unnamed target)"
+            else:
+                other = edge["caller"]
+                other_label = (f"<- {edge['caller_name']} @0x{other:x}" if other is not None
+                               else "<- no containing function in Ghidra (data or entry)")
+            if compact:
+                lines.append(f"  d{edge['depth']}	site 0x{edge['site']:x}	{edge['kind']}	{other_label}")
+                continue
+            lines.append(f"  d{edge['depth']} site 0x{edge['site']:x} {edge['kind']} ({edge['mnemonic']}) {other_label}")
+            lines.append(f"      map: {_placed_line(edge['placed'])}")
+            lines.append(f"      disasm: {edge['next']}")
+        if result["direction"] == "callers" and not result["edges"]:
+            lines.append("  no direct call edge (not proof of none, H24): the target may be reached through a "
+                         "pointer table; check Ghidra get_xrefs_to on the port for DATA references")
+        lines.append(f"  indirect sites: {result['indirect_program_wide']} program-wide"
+                     + (f", {result['indirect_in_target']} in target" if result["indirect_in_target"] is not None else "")
+                     + " (calls through pointers are not in this graph)")
+        lines.append(f"  limits: {result['limits']}")
+    return "\n".join(lines) if lines else "no call-graph results"
+
+
 def main(argv=None) -> int:
     # The same two options work before or after the subcommand. Subparsers use SUPPRESS so their
     # defaults cannot overwrite a value given before the subcommand.
@@ -569,6 +702,13 @@ def main(argv=None) -> int:
     r.add_argument("--limit", type=_limit, default=DEFAULT_LIMIT)
 
     sub.add_parser("programs", parents=[after], help="list strmaps with identity, counts and warnings")
+    for name, text in (("callers", "functions that call (BL/B) the target, with depth"),
+                       ("callees", "functions the target calls (BL/B), with depth")):
+        g = sub.add_parser(name, parents=[after], help=text)
+        g.add_argument("target", help="function name (FUN_...) or its 0x start address")
+        g.add_argument("--depth", type=int, default=1)
+        g.add_argument("--limit", type=int, default=CALLS_LIMIT)
+        g.add_argument("--program", help="label, file name or bare name; omitted = every strmap with a side-car")
 
     e = sub.add_parser("export", parents=[after], help="JSON for agents: the catalog, or the hits of a search")
     e.add_argument("pattern", nargs="?")
@@ -598,6 +738,10 @@ def main(argv=None) -> int:
                 raise StrmapError("refs takes a 0x-prefixed string address")
             hits = string_refs(select(programs, args.program), addr, limit=args.limit)
             print(format_hits(hits, compact=args.compact, truncated=False, limit=args.limit, kind="string"))
+        elif args.cmd in ("callers", "callees"):
+            results = callgraph(programs, args.target, direction=args.cmd, depth=args.depth,
+                                limit=args.limit, program_text=args.program)
+            print(format_callgraph(results, compact=args.compact))
         elif args.cmd == "export":
             if args.pattern is None:
                 payload = {"tool_version": TOOL_VERSION, "dir": str(args.dir),

@@ -19,9 +19,9 @@ tools/research/ghidra_mcp.py (a dry run unless --run; E9318 verifies a real impo
 the Linux container). Machine evidence is in the qemu-a6700 area.
 The 8092 loader project is outside the default manifest.
 """
-evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329"
+evidence_span = "E9301, E9309, E9318, E9319, E9321, E9325, E9327, E9329, E9331"
 reviewed = "2026-12-01"
-records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325", "E9327", "E9329"]
+records = ["E9301", "E9309", "E9318", "E9319", "E9321", "E9325", "E9327", "E9329", "E9331"]
 
 [[entity]]
 id = "ghidra.a6700-shared-server"
@@ -263,5 +263,12 @@ evidence = ["E9329"]
 id = "C23"
 entities = ["ghidra.a6700-strmap-tool"]
 status = "verified-offline"
-text = "A strmap has no call graph and records no reference for many strings. Zero references are not evidence of absence (H24), and callers must come from a6700_disasm xrefs (direct BL/B and ADRP+ADD only), not from the strmap."
-evidence = ["E9329"]
+text = "A strmap stores strings, function starts and string references, and records no reference for many strings. Zero references are not evidence of absence (H24). Callers and callees come from the call-graph side-car built by tools.research.a6700_calls (appFw: offline Capstone sweep; CP: read-only Ghidra xrefs), not from the strmap itself, and the side-car has no DATA or indirect edges for appFw."
+evidence = ["E9329", "E9331"]
+
+[[claim]]
+id = "C24"
+entities = ["ghidra.a6700-strmap-tool"]
+status = "verified-offline"
+text = "On a seeded sample of 200 functions, the side-car call edges to function starts match Ghidra function bodies: 0 Ghidra call sites missing for appFw (Capstone) and for the CP image (Ghidra xrefs); the remaining differences are attribution at body boundaries. Sender chains in appFw (FUN_036015a4 and FUN_0360151c) agree with E9327 and E9328; the aelock routine FUN_03548814 has only a DATA (pointer-table) reference."
+evidence = ["E9331"]

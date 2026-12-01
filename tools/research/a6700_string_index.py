@@ -460,6 +460,8 @@ def _close_if_safe(client: Client, program: str, *, analysed: bool) -> None:
 def summary(out_dir: Path) -> list[dict]:
     rows = []
     for path in sorted(out_dir.glob("ghidra__*.sqlite")):
+        if path.name.endswith(".calls.sqlite"):  # call-graph side-car (tools.research.a6700_calls)
+            continue
         connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
         try:
             meta = dict(connection.execute("SELECT key, value FROM meta").fetchall())
