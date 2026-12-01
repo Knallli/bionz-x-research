@@ -715,7 +715,17 @@ typedef struct A6700Scanout {
     struct {
         uint64_t bpp, span, range, window, third;
     } refused;
+    /*
+     * Per-draw log (M0, E9392): one JSON line per accepted draw in
+     * <scanout-dir>/draws.jsonl, independent of max-frames. Log-only.
+     */
+    FILE *draw_log;
+    bool draw_log_failed;
+    uint64_t draw_log_lines;
+    char last_sha[A6700_SCANOUT_MAX_SURFACES][65];
 } A6700Scanout;
+
+#define A6700_SCANOUT_DRAW_LOG_MAX 65536
 
 static void a6700_scanout_draw(A6700Scanout *tap, unsigned gpe,
                                uint64_t draw_count, uint32_t op,
@@ -1820,6 +1830,80 @@ static void a6700_scanout_snapshot(A6700Scanout *tap, int idx, unsigned gpe,
     tap->active = idx;
 }
 
+/*
+ * M0 (E9392): one line per accepted draw in <scanout-dir>/draws.jsonl. The window is
+ * read back (read-only) and hashed after every draw, so the first draw whose window
+ * is not a uniform fill can be found without keeping a raw dump per draw. `clear` is
+ * a fill whose rectangle is the whole latched window; `changed` compares the window
+ * hash with the previous accepted draw into the same window. Pure log: no guest
+ * state, no extra file when the draw is refused, exclusive create so an existing file
+ * is never overwritten.
+ */
+static void a6700_scanout_record(A6700Scanout *tap, int idx, unsigned gpe,
+                                 uint64_t draw_count, uint32_t op,
+                                 const char *kind, uint32_t dst, uint32_t w,
+                                 uint32_t h)
+{
+    A6700ScanoutSurface *surf = &tap->surf[idx];
+    g_autofree uint8_t *buf = NULL;
+    g_autofree gchar *sha = NULL;
+    g_autofree gchar *path = NULL;
+    bool all_zero, uniform, clear, changed;
+    uint32_t first;
+    uint64_t nonzero;
+
+    if (tap->draw_log_failed) {
+        return;
+    }
+    if (tap->draw_log_lines >= A6700_SCANOUT_DRAW_LOG_MAX) {
+        if (tap->draw_log_lines == A6700_SCANOUT_DRAW_LOG_MAX) {
+            tap->draw_log_lines++;
+            error_printf("a6700-scanout: draw log limit reached (%u lines): "
+                         "later draws are not logged\n",
+                         A6700_SCANOUT_DRAW_LOG_MAX);
+        }
+        return;
+    }
+    if (!tap->draw_log) {
+        path = g_build_filename(tap->dir, "draws.jsonl", NULL);
+        tap->draw_log = fopen(path, "wx");
+        if (!tap->draw_log) {
+            error_printf("a6700-scanout: cannot create %s (%s): draw log "
+                         "disabled\n", path, g_strerror(errno));
+            tap->draw_log_failed = true;
+            return;
+        }
+    }
+    buf = g_try_malloc(surf->bytes);
+    if (!buf || !a6700_scanout_read(tap, surf, buf)) {
+        error_printf("a6700-scanout: draw log: window read failed, log "
+                     "disabled\n");
+        tap->draw_log_failed = true;
+        return;
+    }
+    sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, buf, surf->bytes);
+    a6700_scanout_analyse(surf, buf, &all_zero, &uniform, &first, &nonzero);
+    clear = g_str_has_prefix(kind, "fill") && dst == surf->base &&
+            w == surf->width && h == surf->height;
+    changed = strcmp(tap->last_sha[idx], sha) != 0;
+    g_strlcpy(tap->last_sha[idx], sha, sizeof(tap->last_sha[idx]));
+    fprintf(tap->draw_log,
+            "{\"seq\": %" PRIu64 ", \"gpe\": %u, \"draw_count\": %" PRIu64
+            ", \"surface\": %d, \"base_pa\": \"0x%08x\", \"width\": %u, "
+            "\"height\": %u, \"op\": \"0x%02x\", \"kind\": \"%s\", "
+            "\"dst_pa\": \"0x%08x\", \"w\": %u, \"h\": %u, \"clear\": %s, "
+            "\"changed\": %s, \"all_zero\": %s, \"uniform\": %s, "
+            "\"nonzero_pixels\": %" PRIu64 ", \"sha256\": \"%s\", "
+            "\"guest_time_ns\": %" PRId64 "}\n",
+            tap->draw_log_lines, gpe, draw_count, idx, surf->base, surf->width,
+            surf->height, op, kind, dst, w, h, a6700_scanout_json_bool(clear),
+            a6700_scanout_json_bool(changed), a6700_scanout_json_bool(all_zero),
+            a6700_scanout_json_bool(uniform), nonzero, sha,
+            qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL));
+    fflush(tap->draw_log);
+    tap->draw_log_lines++;
+}
+
 static void a6700_scanout_draw(A6700Scanout *tap, unsigned gpe,
                                uint64_t draw_count, uint32_t op,
                                const char *kind, uint32_t dst, uint32_t w,
@@ -1962,6 +2046,7 @@ static void a6700_scanout_draw(A6700Scanout *tap, unsigned gpe,
     surf->draws++;
     tap->active = idx;
 
+    a6700_scanout_record(tap, idx, gpe, draw_count, op, kind, dst, w, h);
     if (tap->io_failed) {
         return;
     }

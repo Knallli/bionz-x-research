@@ -449,7 +449,17 @@ def run(args: argparse.Namespace) -> dict:
     if args.cp_link:
         Path(args.cp_link).unlink(missing_ok=True)
     tag = f"t{int(args.snapshot_at)}" if args.snapshot_at is not None else None
-    cmd = build_qemu_cmd(rundir, overlay, args.machine_opts, args.unimp,
+    machine_opts = args.machine_opts
+    scanout_dir = rundir / "scanout"
+    if args.scanout:
+        # Log-only display-scanout tap (E9271, per-draw log E9392); never reuse a directory.
+        if "display-scanout" in machine_opts or "scanout-" in machine_opts:
+            raise SystemExit("--scanout adds display-scanout; do not pass it in --machine-opts")
+        if scanout_dir.exists():
+            raise SystemExit(f"{scanout_dir} exists; refusing to reuse a scanout directory")
+        scanout_dir.mkdir()
+        machine_opts += f",display-scanout=on,scanout-dir={scanout_dir},scanout-console=off"
+    cmd = build_qemu_cmd(rundir, overlay, machine_opts, args.unimp,
                          hmp=tag is not None or bool(args.load_snapshot),
                          load_tag=args.load_snapshot, cp_link=args.cp_link)
     qsha = hashlib.sha256(QBIN.read_bytes()).hexdigest()
@@ -485,6 +495,11 @@ def run(args: argparse.Namespace) -> dict:
             "gates": write_gates_json(rundir, watch)}
     if snap or tag:
         info["snapshot"] = dict(snap, tag=tag)
+    if args.scanout:
+        from tools.research import a6700_scanout
+        info["scanout"] = a6700_scanout.summarize(scanout_dir)
+        if args.scanout_png:
+            info["scanout"]["png"] = a6700_scanout.write_pngs(scanout_dir, info["scanout"])
     return write_summary(rundir, info, args.keep_big_logs)
 
 
@@ -515,10 +530,19 @@ def main(argv=None) -> int:
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--snapshot-at", type=float, metavar="GUEST_SECONDS")
     g.add_argument("--load-snapshot", metavar="TAG")
+    ap.add_argument("--scanout", action="store_true",
+                    help="log-only display-scanout tap: <rundir>/scanout/draws.jsonl and "
+                         "snapshots; summary.json gets a `scanout` block (draws_logged, "
+                         "non_clear_draws, content_frame_reached, ...)")
+    ap.add_argument("--scanout-png", action="store_true",
+                    help="with --scanout: PNGs for the first non-clear, first content and "
+                         "last snapshots")
     ap.add_argument("--keep-big-logs", action="store_true")
     ap.add_argument("--stall-kill", action="store_true",
                     help="head-freeze stop: end QEMU when a gate misses its guest-time deadline")
     args = ap.parse_args(argv)
+    if args.scanout_png and not args.scanout:
+        ap.error("--scanout-png needs --scanout")
     install_term_handler()
     s = run(args)
     print(f"verdict={s['verdict']} ({s['verdict_reason']}); {s['exit_status']}; "
