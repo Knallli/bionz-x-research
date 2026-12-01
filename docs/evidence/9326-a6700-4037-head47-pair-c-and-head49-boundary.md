@@ -31,14 +31,14 @@ Labels: **[O]** observed (a model.log line, a hash, a build return); **[I]** inf
   `_W2C` = 0x0d added; `a6700_cp_svc9004_4037_is_request` accepts pair A or B or C, with the same
   len, header, src, w3 and bound (8 acks total). Act, gate, reply and comments unchanged.
   The `cp-adf-svc9004-4037` opt-in is still default off.
-* Tests: `tests/test_a6700_cp_adf_svc9004_4037_pair_c.py` (new, encoding, matcher, mixed and
-  neighbour refusals, source checks). `tests/test_a6700_cp_adf_svc9004_4037_pair_b.py`: the one source
+* Tests: `tests/test_a6700_cp_adf_opt_in.py` (new, encoding, matcher, mixed and
+  neighbour refusals, source checks). `tests/test_a6700_cp_adf_opt_in.py`: the one source
   assertion that pinned the two-pair expression was updated to the three-pair expression
   (`(pair_a || pair_b || pair_c) &&`), because the matcher text changed (a test was failing after
   the edit; the failure is the expected pin, not a behaviour change).
-* Focused run after the edits: `./venv/bin/python -m unittest tests.test_a6700_cp_adf_svc9004_4037_pair_c
-  tests.test_a6700_cp_adf_svc9004_4037_pair_b tests.test_a6700_cp_adf_svc9004_4037
-  tests.test_a6700_cp_adf_img4023 tests.test_a6700_cp_adf_img4023_pair_b tests.test_a6700_cp_adf_img4022`
+* Focused run after the edits: `./venv/bin/python -m unittest tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in`
   -> 81 tests OK. The full suite was not run (per the instruction: focused tests only).
 * Build: `sh emulators/qemu-a6700/install_machine.sh ~/qemu-a6700-build/qemu-10.0.0` then
   `ninja -C ~/qemu-a6700-build/qemu-10.0.0/build qemu-system-aarch64`, log

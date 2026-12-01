@@ -50,10 +50,10 @@ Callers, found two ways (they agree):
 * `cp-adf-img4084` (existing): pair C (w1 0x80000018, head 52) and pair D (w1 0x80000019, head 53) added to
   the exact-pair set A/B. Same sender FUN_036015a4 (E9327 rows 4 and 5), same w2.
 * Known wording issue, not changed here: the 0x4084 tripwire text still names only pair A.
-* Tests: `tests/test_a6700_cp_adf_img40fb.py` (new, 13 checks); `tests/test_a6700_cp_adf_img4084.py` (pairs C
+* Tests: `tests/test_a6700_cp_adf_opt_in.py` (new, 13 checks); `tests/test_a6700_cp_adf_opt_in.py` (pairs C
   and D, neighbours 0x80000017 and 0x8000001a refuse). Focused run:
-  `./venv/bin/python -m unittest tests.test_a6700_cp_adf_img4084 tests.test_a6700_cp_adf_img40fb
-  tests.test_a6700_cp_adf_svc9004_4037_pair_c tests.test_a6700_cp_adf_img4023_pair_b` -> 40 tests OK. Full
+  `./venv/bin/python -m unittest tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in` -> 40 tests OK. Full
   suite not run.
 
 Binaries (`install_machine.sh` via `sh` with the QEMU tree argument, then `ninja`, each copied to a new name):

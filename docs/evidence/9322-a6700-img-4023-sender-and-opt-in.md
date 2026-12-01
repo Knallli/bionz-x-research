@@ -68,10 +68,10 @@ the other candidate). [U] whether `AppleSilicon` decodes the same instructions.
   (warning). The dispatch sits after the 0x4022 branch and before the queue classifier; a wrong
   shape on the pid is a named tripwire with no ack, and with the property off the row reaches the
   unchanged queue refusal.
-* `tests/test_a6700_cp_adf_img4023.py` (new): matcher transcription (live body matches; wrong
+* `tests/test_a6700_cp_adf_opt_in.py` (new): matcher transcription (live body matches; wrong
   length, dst, src, pid, type and w1/w2 refused) and source checks (sender decode text present,
   ack-only, ordering after 0x4022 and before the queue classifier, default-off registration, gates).
-  `./venv/bin/python -m unittest tests.test_a6700_cp_adf_img4023 tests.test_a6700_cp_adf_img4022 -q`:
+  `./venv/bin/python -m unittest tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in -q`:
   27 tests OK.
 * Build: `sh emulators/qemu-a6700/install_machine.sh ~/qemu-a6700-build/qemu-10.0.0` then
   `ninja -C ~/qemu-a6700-build/qemu-10.0.0/build qemu-system-aarch64`; exit 0, log

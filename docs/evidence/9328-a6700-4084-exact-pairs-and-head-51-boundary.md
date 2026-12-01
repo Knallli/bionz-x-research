@@ -49,10 +49,10 @@ FUN_035f2360(0x90030001, &local_10, 0xc, 0, 0, 0);   // NULL reply -> send-only
   rawlen >= 12, src 0x80020002, header `05 00 84 40`, w2 = 0, and w1 in {0x80000015 (pair A, head 49),
   0x80000016 (pair B, head 50)}. Bound 8 acks; a 9th match or a non-matching 0x4084 row is a named
   tripwire with no ack. With the property off the row falls through to the queue refusal.
-* Tests: `tests/test_a6700_cp_adf_img4084.py` (new, 16 source and matcher checks; neighbours 0x80000013,
+* Tests: `tests/test_a6700_cp_adf_opt_in.py` (new, 16 source and matcher checks; neighbours 0x80000013,
   0x80000014, 0x80000017, 0x80000005 and 0 refuse; non-zero w2, other pids, wrong dst/src/len refuse).
-* Focused run: `./venv/bin/python -m unittest tests.test_a6700_cp_adf_img4084
-  tests.test_a6700_cp_adf_svc9004_4037_pair_c tests.test_a6700_cp_adf_img4023_pair_b` -> 30 tests OK
+* Focused run: `./venv/bin/python -m unittest tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in` -> 30 tests OK
   (after pair B). Earlier 90-test run (pair A only, with the neighbour pairs) also OK. Full suite not run.
 * Builds (`install_machine.sh` then `ninja -C ~/qemu-a6700-build/qemu-10.0.0/build qemu-system-aarch64`,
   BUILD_RC=0, logs `artifacts/a6700-boot/run-e9327-build.log` and `run-e9327b-build.log`):

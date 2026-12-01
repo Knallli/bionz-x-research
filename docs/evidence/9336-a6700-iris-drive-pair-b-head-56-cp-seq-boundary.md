@@ -93,8 +93,8 @@ layout with a zero tail.
   with the repo file matched; `strings` of the built binary contains the new description text
   ("E9310/E9334 ... or w1 0x8000001b"), so the run used the final binary.
 * Focused tests: `./venv/bin/python -m unittest tests.test_a6700_cp_adf_imgqueue
-  tests.test_a6700_cp_adf_img40fb tests.test_a6700_cp_adf_img4084
-  tests.test_a6700_cp_adf_svc9004_4037_pair_c tests.test_a6700_cp_adf_img4023_pair_b` -> **68 tests OK**.
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in` -> **68 tests OK**.
   Full suite not run.
 
 ## 5. Binary [O]

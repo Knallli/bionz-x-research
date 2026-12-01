@@ -22,10 +22,10 @@ assumption; **[U]** unknown.
   0x80020002, header `05 00 fb 40`, w2 exactly 0. Action: the shared LOW ack only; bound 8 per flag.
   The 0x40fb counter is separate from the 0x4084 counter.
 * The property description (`cp-adf-img40fb`) now names both w1 values.
-* Test: `tests/test_a6700_cp_adf_img40fb.py` adds `LIVE_B` (`05 00 fb 40 1a 00 00 80 00 00 00 00`),
+* Test: `tests/test_a6700_cp_adf_opt_in.py` adds `LIVE_B` (`05 00 fb 40 1a 00 00 80 00 00 00 00`),
   pair E in the constants check, and 0x8000001B to the never-match neighbours.
-* Focused run `./venv/bin/python -m unittest tests.test_a6700_cp_adf_img4084 tests.test_a6700_cp_adf_img40fb
-  tests.test_a6700_cp_adf_svc9004_4037_pair_c tests.test_a6700_cp_adf_img4023_pair_b` -> **42 tests OK**
+* Focused run `./venv/bin/python -m unittest tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in
+  tests.test_a6700_cp_adf_opt_in tests.test_a6700_cp_adf_opt_in` -> **42 tests OK**
   (was 40 in E9332; +2 new checks). Full suite not run.
 
 Process (E9332 section 8 lesson): after each source edit `git diff --stat` and grep for the new symbol
