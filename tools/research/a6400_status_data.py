@@ -219,21 +219,19 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-02",
+    as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9353",
-        path="docs/evidence/9353-a6700-cp-ospi-readback-and-status-refusal.md",
-        date="2026-12-02",
-        title="ILCE-6700 CP: OSPI read-back waits pass with plain storage; the boot stops at the undecoded command status +0x90 (refused, no flash status producer)",
+        evidence_id="E9354",
+        path="docs/evidence/9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
+        date="2026-12-01",
+        title="ILCE-6700 CP: the head-28 row 0x92840747 cmd 0x033f stays refused; its AP sender is not identified at the send and its reply is data-returning (no opt-in)",
         demonstrated=(
-            "An opt-in cp-ospi-model stores the ten read-back-verified OSPI words, and all ten read-back waits match. "
-            "The next polled status is the +0x90 command bit after an RDSR-type start; the undecoded read refuses and "
-            "ends the run (exit 2). The flag-off control stops at the CONFIG idle poll as before (E9353)."
+            "A log-only filter (ap-send-trace-dst-w0) reaches the row's dump, but no thread waits on its qid at the send. "
+            "The head stops at 28 in every run; the flag-off control stays at 27 and the flag-on control at 28 (E9354)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility. The command opcode 0x05 and the Cadence-style layout are "
-            "inferred; no flash status producer is declared, so the boot is not answered past +0x90. The PHY-ready bit "
-            "behind it is undecoded. No UART milestone, no camera, USB, SD or /dev/mem access."
+            "Offline QEMU trace, not firmware compatibility. The sender and the CP handler for cmd 0x033f are undecoded; "
+            "a constant reply is not provable, so no reply is sent. No UART milestone, no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

@@ -119,6 +119,8 @@ records = [
   "E9352",
   # E9353 adds plain read-back storage for the ten OSPI read-back waits (cp-ospi-model) and refuses the undecoded polled command status +0x90 (STIG start, RDSR [I]); the E9351 +0x90 "want 1" is corrected to want 0.
   "E9353",
+  # E9354 registers the log-only ap-send-trace-dst-w0 filter and the flag-off / flag-on controls on its binary; the 0x033f (cmd) row sender is not identified at the send, its reply is data-returning, no opt-in (claim C988).
+  "E9354",
 ]
 
 [[entity]]
@@ -1806,3 +1808,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9353 (opt-in cp-ospi-model, default off; binary SHA-256 8a56f9e7...; observer-free tools.research.a6700_cp_run, gates stall 60 s, max wall 200 s, mmio-trace on, no HMP): the ten OSPI read-back waits (0x62D584) are satisfied by plain storage for +0x04/+0x08/+0x10/+0x14/+0x20/+0x38/+0x58, all ten reads match. The next polled status is +0x90 bit 1 after the STIG start (Adam_ExecStigCmd 0x161D90, command 0x05800601, opcode 0x05 [I] RDSR), waited for clear; an undecoded read refuses (exit 2, OSPI-REFUSE) because no flash status producer is declared. The E9351 want=1 is corrected to want=0. Flag-off control stops at the CONFIG idle poll as before. The later PHY-ready wait +0xBC bit 15 (CSPI_PHY_Init 0x15FCDC) is reached only if the +0x90 status is answered, which the model does not do."
 evidence = ["E9353", "E9351"]
+
+[[claim]]
+id = "C988"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9354 (log-only opt-in ap-send-trace-dst-w0, default 0; binary qemu-system-aarch64-h28-w0 SHA-256 5643a179...; observer-free tools.research.a6700_run, stall gate 60 s, max wall 200 s): the 0x92840747 len 8 cmd 0x033f row (0d 20 3f 03 08 00 01 80, src 0x81cf61cd) is refused with head 28 in every run; its sender is not identified at the send (no thread waits on the qid in the dump) and its reply is data-returning, so no opt-in. Flag-off control cp-vdf-timecode=off stays at head 27; flag-on without trace stays at head 28 (one 0x9059000e ack)."
+evidence = ["E9354", "E9352", "E9348"]

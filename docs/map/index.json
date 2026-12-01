@@ -3725,7 +3725,8 @@
         "C983",
         "C984",
         "C985",
-        "C986"
+        "C986",
+        "C988"
       ],
       "inactive_claims": [
         "C09"
@@ -31326,6 +31327,13 @@
         "id": "C986",
         "file": "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C988",
+        "file": "9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
+        "status": "open"
       }
     ],
     "E9349": [
@@ -31397,6 +31405,13 @@
         "id": "C986",
         "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C988",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
       }
     ],
     "E9353": [
@@ -31405,6 +31420,15 @@
         "kind": "claim",
         "id": "C987",
         "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
+        "status": "open"
+      }
+    ],
+    "E9354": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C988",
+        "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
         "status": "open"
       }
     ],
@@ -37632,6 +37656,9 @@
       "qemu-a6700"
     ],
     "9353-a6700-cp-ospi-readback-and-status-refusal.md": [
+      "qemu-a6700"
+    ],
+    "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

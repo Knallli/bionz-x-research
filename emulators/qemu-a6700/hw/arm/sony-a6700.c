@@ -3374,6 +3374,7 @@ typedef struct SonyA6700MachineState {
     bool pcie_link_gen3;        /* default off: LNKCAP max 8 GT/s, retrain sets LNKSTA CLS */
     bool ap_send_trace;         /* default off: log-only A1 sender context */
     uint32_t ap_send_trace_dst; /* 0 = no thread dump */
+    uint32_t ap_send_trace_dst_w0; /* 0 = any payload; else payload word 0 must match */
     bool cp_peer;
     uint32_t cp_peer_stage;     /* 0 = not given (default applies) */
     char *cp_link;              /* chardev id of the typed link peer; empty = off */
@@ -9947,6 +9948,7 @@ typedef struct A6700Pciedma {
     bool send_trace;
     uint32_t send_trace_n;
     uint32_t send_trace_dst;    /* ap-send-trace-dst: thread dump on this dst */
+    uint32_t send_trace_w0;     /* ap-send-trace-dst-w0: payload word 0 filter, 0 = any */
     uint32_t send_trace_dumps;
     uint64_t st_ttbr0;          /* walk override for a dumped thread; 0 = live */
     bool st_elf_scan;           /* per-frame ELF header scan (off in dumps) */
@@ -10705,7 +10707,7 @@ static void a6700_st_log(A6700Pciedma *s, int slot, uint64_t slot_src)
 {
     CPUState *cs = current_cpu;
     CPUARMState *env;
-    uint8_t d[0x20], pay[64], comm[17];
+    uint8_t d[0x20], pay[64] = { 0 }, comm[17];
     uint64_t pc = 0, data[8];   /* >= TARGET_INSN_START_WORDS (3 on ARM) */
     uint64_t sp, fp, task, stk_lo, stk_top;
     uint32_t len, n_pay, i;
@@ -10802,6 +10804,8 @@ static void a6700_st_log(A6700Pciedma *s, int slot, uint64_t slot_src)
     }
     a6700_st_ptregs(s, env, stk_top, 0);
     if (s->send_trace_dst && ldl_le_p(d + 0x0c) == s->send_trace_dst &&
+        (!s->send_trace_w0 ||
+         (n_pay >= 4 && ldl_le_p(pay) == s->send_trace_w0)) &&
         s->send_trace_dumps < A6700_ST_DUMPS) {
         s->send_trace_dumps++;
         a6700_st_dump_threads(s, env, ldl_le_p(d + 0x10));
@@ -12506,6 +12510,29 @@ static void sony_a6700_set_ap_send_trace_dst(Object *obj, Visitor *v,
     s->ap_send_trace_dst = value;
 }
 
+static void sony_a6700_get_ap_send_trace_dst_w0(Object *obj, Visitor *v,
+                                                const char *name, void *opaque,
+                                                Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+    uint32_t value = s->ap_send_trace_dst_w0;
+
+    visit_type_uint32(v, name, &value, errp);
+}
+
+static void sony_a6700_set_ap_send_trace_dst_w0(Object *obj, Visitor *v,
+                                                const char *name, void *opaque,
+                                                Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+    uint32_t value;
+
+    if (!visit_type_uint32(v, name, &value, errp)) {
+        return;
+    }
+    s->ap_send_trace_dst_w0 = value;
+}
+
 static bool sony_a6700_get_ap_send_trace(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13943,6 +13970,10 @@ static void sony_a6700_init(MachineState *machine)
         error_report("ap-send-trace-dst requires ap-send-trace=on");
         exit(1);
     }
+    if (ms->ap_send_trace_dst_w0 && !ms->ap_send_trace_dst) {
+        error_report("ap-send-trace-dst-w0 requires ap-send-trace-dst=<qid>");
+        exit(1);
+    }
     if (ms->ap_send_trace && !(ms->pcie_ep && ms->pciedma && ms->cp_peer)) {
         error_report("ap-send-trace requires pcie-ep=on, pciedma=on and "
                      "cp-peer=on: it logs the A1 ring sends of the cp-peer "
@@ -13964,6 +13995,7 @@ static void sony_a6700_init(MachineState *machine)
                 dma->peer = cp_state;
                 dma->send_trace = ms->ap_send_trace;    /* log-only */
                 dma->send_trace_dst = ms->ap_send_trace_dst;
+                dma->send_trace_w0 = ms->ap_send_trace_dst_w0;
                 dma->st_elf_scan = true;
                 /*
                  * The local backend implements the same typed-link interface
@@ -14303,6 +14335,15 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "kernel entry, EL0 frame chain read through its "
                                           "own page tables); at most 4 dumps per run "
                                           "(default: 0, no dump)");
+    object_class_property_add(oc, "ap-send-trace-dst-w0", "uint32",
+                              sony_a6700_get_ap_send_trace_dst_w0,
+                              sony_a6700_set_ap_send_trace_dst_w0, NULL, NULL);
+    object_class_property_set_description(oc, "ap-send-trace-dst-w0",
+                                          "Log-only, with ap-send-trace-dst: dump threads "
+                                          "only for sends whose payload word 0 (little "
+                                          "endian, first four payload bytes) equals this "
+                                          "value; the 4-dump bound is then spent on the "
+                                          "wanted row (default: 0, any payload)");
     object_class_property_add_bool(oc, "pcie-link-gen3",
                                    sony_a6700_get_pcie_link_gen3,
                                    sony_a6700_set_pcie_link_gen3);

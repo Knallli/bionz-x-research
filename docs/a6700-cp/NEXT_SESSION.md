@@ -7,6 +7,12 @@ E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
+## HANDOFF (E9354): F12 head 28 row 0x033f: sender not identified, no reply opt-in
+
+- **Done.** Log-only opt-in `ap-send-trace-dst-w0` (default 0, needs `ap-send-trace-dst`) limits the thread dump to sends with a given payload word 0. Run `h28-st2` on `qemu-system-aarch64-h28-w0` dumps the 0x033f send, but no thread waits on the qid 0x81cf61cd at send time, so the sender is not named. Controls: `cp-vdf-timecode=off` stays at head 27, flag-on without trace stays at head 28. Record: [E9354](../evidence/9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md), claim C988. Partial notes: `artifacts/a6700-boot/analysis/notes/f12/2026-12-01_head28_0x033f_sender.md`.
+- **Not decided.** `0x033f` is data-returning (sony-a6700.c section 9.1), so a constant reply is not provable. No opt-in.
+- **Next.** Trace the 0x033f waiter with a dump taken while the thread is blocked (a later row, or the reply side), or decode the CP ADF handler for cmd 0x033f. A constant reply is an opt-in only if the CP handler is hardware-independent; device reads need a register model (AGENTS section 9).
+
 ## HANDOFF (E9352): F12 head 28 sender traced and answered; the boot stops at a new head 28
 
 - **Done.** Log-only opt-ins `ap-send-trace` (A1 sends with vCPU, kernel and EL0 context) and `ap-send-trace-dst=<qid>` (user-thread dump plus EL0 stack scan) name the `0x9059000e len 52` sender: appFw `vdf_srvc_set_timecode` (Ghidra 0x35b14a8) from `model::sequence_boot::run_i` on thread `SeqQueueCommon`, blocked in `ReceiveASync` with no timeout (28-byte body + 0x18 DataflowInfra header = 52). CP `VDF::VdfSrvcCmdSetTimeCode` (Validate 0x6b8de2, Execute 0x6b8e48) replies id 0x1205 with constant status 0. Opt-in `cp-vdf-timecode` (default off, needs `cp-peer=on`, exact 52-byte template) acks and sends the 36-byte reply. Binary `qemu-system-aarch64-f12-vdftc` (SHA-256 `d4ebcff7...`). Runs `vt-on`/`vt-ontr`: head 27 -> 28; control `vt-ctl`: stays at 27. Record: [E9352](../evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md), claim C986.
