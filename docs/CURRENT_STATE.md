@@ -72,7 +72,7 @@ entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected
 
 ## ILCE-6700 CP technical reports as numbered evidence (E9230-E9339)
 
-Newest F12 record: [E9339](evidence/9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md). The head-27 `0x92840747` cmd `0x0330` sender (`adf_set_volume`) is a verified blocking RPC (12-byte reply, unbounded wait, status `u32[+0x08]`, 0 = success); the CP handler is not located in `cpapp-b`, so no ACK is added and the boot stays at head 27.
+Newest F12 record: [E9341](evidence/9341-a6700-svc92840747-cmd-0330-cp-handler-ownership.md). The head-27 `0x92840747` cmd `0x0330` sender (`adf_set_volume`, verified in [E9339](evidence/9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md)) feeds a CP-side ADF audio output path in `cpapp-b` (the `[ADF]SET_VOLUME` string at `0x1762e8`); its status path is not decoded and reaches audio hardware, so no reply or ACK is added and the boot stays at head 27.
 
 Previous F12 record: [E9338](evidence/9338-a6700-svc909a-cmd-0127-send-only-ack.md). The 0x909A015A cmd 0x0127 row at head 56 is send-only and is acked as an opt-in ACK (`cp-adf-svc909a-0127`, default off); the boot then stops at a reply-required 0x92840747 cmd 0x0330 row on the second lap (head 27), refused and not acked.
 
