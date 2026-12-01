@@ -2,7 +2,7 @@
 
 For the full documentation index see [docs/INDEX.md](INDEX.md). For the verified test count and latest evidence snapshot, see [README.md](../README.md) and [UVC/PTP Status](UVC_PTP_STATUS.md).
 
-## Active Track Summary (as of 2026-11-30 / E9316)
+## Active Track Summary (as of 2026-12-01 / E9344)
 
 | Track | Current Frontier | Latest Evidence | Next Step |
 | --- | --- | --- | --- |
@@ -70,13 +70,15 @@ routines and `USER_TSK_INIT2`'s `tsk_init` calls `0x0010..0x0094`. The stock-Bac
 control leaves the registry/cfg zero. The frontier is now the same `pbl_adc`
 entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected.
 
-## ILCE-6700 CP technical reports as numbered evidence (E9230-E9339)
+## ILCE-6700 CP technical reports as numbered evidence (E9230-E9344)
+
+Newest records (2026-12-01): [E9344](evidence/9344-a6700-f28-pcie-rtsta-w1c-opt-in.md) adds the F28 opt-in `pcie-rtsta-w1c` (default off; DBI 0x90 bit 16 write-1-to-clear, bit 17 read-only). The kernel's PME poll loop is gone and the boot moves one uart line past `[UDTR_MEDIA] end` to `uipc_stat_kernel.txt Created.` (guest 168.73 s), then stays flat for 40 s wall: a gate, not a fix. [E9343](evidence/9343-a6700-run-early-exit-gates.md) adds observer-free stop gates to `a6700_run` (`--stop-on-uart`, `--stall-after`, a verdict field); a 20 s stall window is too short because the boot pauses at least 20 s. [E9342](evidence/9342-a6700-caminit-observer-free-180-300.md) runs the F25 CAM_INIT preload configuration observer-free to 180 s and 300 s: the IDT TOP gate `0x17AF0D8` stays 1, the log is byte-identical to E9316, CAM_INIT completion is not observed, and the blocker after the `ADAM_BOOT` end is not located.
 
 Newest F12 record: [E9341](evidence/9341-a6700-svc92840747-cmd-0330-cp-handler-ownership.md). The head-27 `0x92840747` cmd `0x0330` sender (`adf_set_volume`, verified in [E9339](evidence/9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md)) feeds a CP-side ADF audio output path in `cpapp-b` (the `[ADF]SET_VOLUME` string at `0x1762e8`); its status path is not decoded and reaches audio hardware, so no reply or ACK is added and the boot stays at head 27.
 
 Previous F12 record: [E9338](evidence/9338-a6700-svc909a-cmd-0127-send-only-ack.md). The 0x909A015A cmd 0x0127 row at head 56 is send-only and is acked as an opt-in ACK (`cp-adf-svc909a-0127`, default off); the boot then stops at a reply-required 0x92840747 cmd 0x0330 row on the second lap (head 27), refused and not acked.
 
-The CP technical reports are numbered evidence records E9230-E9339 under
+The CP technical reports are numbered evidence records E9230-E9344 under
 [docs/evidence/](evidence/): the loader stage, resource/unit-config, backup generation,
 stream-link/ADC/PL330/AIF, wait map, DMAC, AP link, protocol and harness, loader exec
 (E9230-E9244), then the AIF/CamCore/CamTdl/TdlAif/ZPD page chain, the CP link harness,
@@ -89,7 +91,7 @@ CAM_INIT NULL-store diagnosis (E9245-E9297), the counted `cp-rdcl0-groups` measu
 display head to idx 30 (E9298-E9304), then the imaging PID sets, the BK4 item `0x7B`
 IDT block chain and the `sabin/idt_cam.bin` preload at `0x09139000` that opens the IDT
 TOP gate (E9305-E9315), and the observer-free run of that preload configuration to 90 s
-(E9316). The newest registered record is
+(E9316). An earlier newest record was
 [E9322](evidence/9322-a6700-img-4023-sender-and-opt-in.md) (the 0x4023 sender and the
 cp-adf-img4023 opt-in; E9320 is the previous step), and
 [E9323](evidence/9323-a6700-4037-4023-sequence-rows.md) (exact pairs for the head-43 0x4037 and

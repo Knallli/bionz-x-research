@@ -1,76 +1,69 @@
-# ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
+# ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9339 (E9339 is the newest a6700-CP record on disk for F12, dated 2026-12-01, the static decode of the head-27 0x0330 sender; E9338 is the record before it; E9336 is the record before it, dated 2026-12-01; E9333 is before that, dated 2026-12-01; E9332 is before that; E9321 belongs to a
-strmap record; E9327 is the static send-sequence record). E9323 adds exact pairs for the head-43 0x4037 and head-44 0x4023 rows. E9326 adds the
-third exact 0x4037 pair (head 47). E9328 decodes the pid 0x4084 sender (send-only, AE-lock mode w2) and adds
-exact pairs for its rows at head 49 and 50 (default-off `cp-adf-img4084`); the boot now stops at head 51, a
-pid 0x40fb row whose w2 caller is not decoded (see E9328 sections 4 and 7). E9332 pins the 0x40fb row at head 51 (default-off `cp-adf-img40fb`, w2 = caller field `*(this+0x1c0)`, observed 0), exact pairs C and D for the 0x4084 rows at heads 52 and 53, and stops at head 54: pid 0x40fb w1 0x8000001a w2 0 (E9332 sections 5 and 7). E9333 acks that row as exact pair E (binary e10f-img40fb54) and stops at head 55: a pid 0x4028 len-16 iris-drive row (w1 0x8000001b), refused and not acked (E9333 sections 5 and 9). E9336 decodes the iris sender as send-only (FUN_035f5f78, NULL reply), acks that row as exact pair B under `cp-adf-img4028` (binary e10g-img4028b), and stops at head 56 on a `0x909A015A` cp-seq row (len 12, w0 0x01272500), refused and not decoded (E9336 sections 3, 6 and 12). The run receipts are E9218–E9229 and the boot lines cited inside E9245–E9322. [`README.md`](README.md) is the
-navigation index.
+E9230–E9344. The newest records are E9344 (F28 opt-in root-status model, 2026-12-01),
+E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
+(0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
+and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
+E9245–E9322. [`README.md`](README.md) is the navigation index.
 
-## HANDOFF (E9339): F12 resumes at the second-lap head 27
+## HANDOFF (E9344): F28 root-status W1C moves the boot one line
 
-- **Decoded (E9339).** The `0x0330` `adf_set_volume` sender (ELF `0x34b2604`) is a verified blocking RPC: a non-NULL 12-byte reply buffer, an unbounded wait (`0x176b500`, timeout -1) on the scoped reply qid, and status `u32[+0x08]` mapped by `0x34aada8` with `0` = success. The CP handler for `0x0330` is **not** located in `cpapp-b.bin` (no volume or codec strings, no byte or immediate match), so the reply status is undecided. No ACK was added and no run was made. Do not send a zero reply.
-- **Next.** Locate the CP-side `0x0330` handler (Ghidra `a6700-cp` on 8091, or the cmd dispatch of the ADF family) and decide whether its status is a deterministic `0` independent of codec or DSP state. Only then add a default-off exact opt-in. Otherwise stop at head 27. Record: [E9339](evidence/9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md).
+- **Done.** The opt-in `pcie-rtsta-w1c` (default off, requires `pcie-ep=on`) makes DBI
+  0x90 bit 16 (PME Status) write-1-to-clear and bit 17 (PME Pending) read-only. The
+  `pcie_pme_work_fn` poll loop is gone with the flag. The boot moves one uart line past
+  `[UDTR_MEDIA] end` to `uipc_stat_kernel.txt Created.` (guest 168.73 s), then stays flat
+  for 40 s wall. The control stops at the 454-line, 34,916-byte endpoint. Record: [E9344](../evidence/9344-a6700-f28-pcie-rtsta-w1c-opt-in.md), claim C977.
+- **Caveat.** A 40 s flat window is a gate, not proof of a fix or of a hang. The awaited
+  condition after `uipc_stat_kernel.txt Created.` is not identified.
+- **Next.** Identify the code that prints `uipc_stat_kernel.txt Created.` and the next
+  awaited step (static: Image and model logs, no run). Then rerun with
+  `tools.research.a6700_run --stop-on-uart <marker> --stall-after 60` or longer, because
+  the boot pauses at least 20 s (E9343).
 
-## Previous handoff (E9338)
+## Recent handoffs (E9336–E9343)
 
-- **Done.** The head-56 `0x909A015A` cmd `0x0127` row is send-only (sender `FUN_035b45cc` -> `FUN_035ac8e8`, no wait; thread B takes only cmds 0x8123/0x8124 as completions). It is acked as an ACK-only row behind the default-off `cp-adf-svc909a-0127` (binary `e10h-svc0127`, run r31-on: head 56 -> 57). The same binary with the flag off stops at head 56 (r32-ctl).
-- **Stop.** The ring has 62 slots; the run wraps and stops at head 27 (second lap) on a `0x92840747` cmd `0x0330` row (len 10, src `0x81cf61d0`, `adf_set_volume`, WAIT with a 12-byte reply per the decode table). It is refused and **not acked**.
-- **Next.** Decode the `0x0330` sender (ELF `0x34b2604`, Ghidra `0x35b2604`) read-only in `a6700-appfw-full` and record its reply contract. Ack only if send-only; otherwise record the reply contract (12 bytes to the request src, status at `+0x08`, CP volume state undecided) and stop. Do not send a zero reply to a reply-required row.
-- **Caveat.** The receipt binary `e10h` still carries the E9337 wording in its description string (the ID was renamed to E9338 in source after the run); the logic is unchanged. See E9338 section 3.
-- Record: [E9338](evidence/9338-a6700-svc909a-cmd-0127-send-only-ack.md).
+- **F12, 0x0330 (E9341).** The head-27 `0x92840747` cmd `0x0330` receiver is the CP-side
+  ADF audio output path in `cpapp-b`: the string `[ADF]SET_VOLUME Err msg->vol` sits at
+  `0x1762e8`, next to the SET_OUTPUT error strings and `SendComp replyId`. The status
+  path is not decoded (no function boundary at `0x1762e8` in the raw image). No ACK was
+  added. Do not send a zero reply to a reply-required row. Sender and reply contract:
+  [E9339](../evidence/9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md); receiver:
+  [E9341](../evidence/9341-a6700-svc92840747-cmd-0330-cp-handler-ownership.md).
+- **F25, CAM_INIT (E9342).** Observer-free runs to 180 s and 300 s keep the IDT TOP gate
+  `0x17AF0D8` at 1. The boot log is byte-identical to E9316 and ends at `ADAM_BOOT`. No
+  CAM_INIT completion is observed. The blocker after the `ADAM_BOOT` end is not located:
+  it needs a PC-sampling observer, which needs its own go-ahead. Record: [E9342](../evidence/9342-a6700-caminit-observer-free-180-300.md), claim C976.
+- **Tooling (E9343).** `tools/research/a6700_run.py` gains `--stop-on-uart`, `--fail-on-uart`,
+  `--stall-after`, `--max-wall` (default 120 s) and a `verdict` field in `summary.json`.
+  The 20 s stall gate fired at guest 15.44 s while the guest continued, so 20 s is too
+  short. Record: [E9343](../evidence/9343-a6700-run-early-exit-gates.md), claim C978.
+- **F12, earlier (E9338–E9339).** The head-56 `0x909A015A` cmd `0x0127` row is acked as an
+  opt-in ACK under `cp-adf-svc909a-0127`. The head-27 `0x0330` sender is a verified blocking
+  RPC with a 12-byte reply and status `u32[+0x08]` (0 = success).
 
 ## Repository state
 
 | Item | Value |
 | --- | --- |
-| Branch | `main`. The `feat/a6700-cp-sim-e9245` branch no longer exists, locally or on a remote |
-| Commit | the E9245–E9315 records are on `main` (E9297 at `0080016a`, E9315 at `bbba746b`) |
-| Map | newest registered record E9316; evidence span E9201-E9202, E9205-E9316 (`docs/map/sources/qemu-a6700.toml`) |
-| Full suite | **green.** Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. The log does not record its interpreter. The earlier red run `full-suite-e9304-dev.log` (`FAILED (failures=1, skipped=500)`) is kept as history. The E9297 receipt is `full-suite-e9297-green.log` (`Ran 4053 tests`, `OK (skipped=431)`) |
-| QEMU snapshots | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record |
+| Branch | `feat/a6700-tooling-crossplatform` (not pushed) |
+| Map | newest registered record E9344; records E9340–E9344 are registered in `docs/map/sources/qemu-a6700.toml` (claims C975–C978) |
+| Full suite | Not re-run for E9340–E9344. Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. Guardrails green: `tests.test_knowledge_map`, `tests.test_research_status_sync`, `tests.test_agents_md_archive_integrity`, `tests.test_repository_layout` |
+| QEMU binaries | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record. The E9344 build is `qemu-system-aarch64-rtsta-w1c` |
 
 `artifacts/` is git-ignored. The run directories and snapshots on this host are the
 receipts.
 
-## Resolved: stale heartbeat pin
+## Ranked next steps
 
-- `tests/test_a6700_cp_dmatx.py:339` (`test_heartbeat_suffix_is_flag_gated`) asserted
-  the heartbeat format ends `imgset, dmatx);`, which predated E9275's `adfstatus`
-  field in `emulators/qemu-a6700/hw/arm/sony-a6700.c:7282`. The pin now reads
-  `imgset, adfstatus, dmatx);`. The green run above includes it.
-
-## Ranked next steps (E9316 frontier)
-
-Since the E9297 handoff: F24 is closed (ST5–ST7, E9298). F23 advanced (the
-`cp-rdcl0-groups=N` family is measured, E9299). F12 advanced (the ADF rows through
-`0x90040193` pid `0x4037`, E9304–E9314). F25 advanced (the preload run, E9315; its
-observer-free run to 20 s and 90 s, E9316; to 180 s and 300 s, E9342). The ranking below is the handoff order.
-
-1. **F25 next boundary after E9342.** E9342 runs the same configuration observer-free to 180 s
-   and 300 s: gate `0x17AF0D8` = 1, no `CAM_INIT` marker, no boot-time line after the
-   `ADAM_BOOT` end line, the same 64 UNMAPPED lines as E9316. The blocker after `ADAM_BOOT` end is
-   not located (no PC sampler; an observer run needs its own go-ahead). Earlier text, kept for
-   reference: the E9315 configuration run observer-free keeps gate
-   `0x17AF0D8` = 1 through 90 s and reaches the `ADAM_BOOT` end line, but no `CAM_INIT`
-   marker appears (absence through 90 s is not proof it never completes). Next: a longer
-   bound (180–300 s) or a guest-owned end condition (a data abort after the `0x7B` check, or The E9315 configuration run observer-free keeps gate
-   `0x17AF0D8` = 1 through 90 s and reaches the `ADAM_BOOT` end line, but no `CAM_INIT`
-   marker appears (absence through 90 s is not proof it never completes). Next: a longer
-   bound (180–300 s) or a guest-owned end condition (a data abort after the `0x7B` check, or
-   the first post-check `IdtTopSetStateCommand` that reads gate `0x17AF0D8`). The dump-then-quit
-   window is not an execution stop. The E9315 control (no preload) stays gate 0 with a zero page.
-2. **F12 decode and framebuffer tap.** Decode `0x90030001` pid `0x4022` (len 32,
-   w2 `0x01400000`), the len-12 pid `0x4023` behind it, and the meaning of the third
-   `0x403d` value `0x0b`; the head freezes at 39 in `run-9314-on-b`. Then add the F20
-   framebuffer tap (designed in E9253, not implemented) and run its A2 control: the tap
-   hash is compared with an independent same-run `pmemsave`, which settles E9216
-   section 7. Stop on the generic head-freeze watcher, never on a blanket timeout (H21).
-3. **F28 control run first.** Run a PC known to execute at boot to show that `-dfilter`
-   emits Trace lines before any reading of the OSD completion path (R2/R3). No completion
-   contract until the done source of the port GO bit is decoded; the `a6700-f2`
-   catch-all stays the default. The VFX control run needs a go-ahead.
+1. **F28 boundary after `uipc_stat_kernel.txt Created.`** Static first (Image, model logs,
+   no run). Then one observer-free run with `--stop-on-uart` and `--stall-after 60` or
+   longer. Never accept a flat window as a stop without that run.
+2. **F12 reply status.** Decode the `0x0330` status path from the `0x1762e8` handler
+   string (E9341). Only with a deterministic, codec-independent status may a default-off
+   exact opt-in be added. Otherwise stop at head 27.
+3. **F25 blocker after `ADAM_BOOT`.** Locate it statically first. A PC-sampling run needs
+   a go-ahead, because the observer perturbs the guest (E9211).
 4. **F17 two-side link run.** A real `--side both` run on a host with at least 8 GiB
    free, or with reduced machine RAM: the E9255 refusal was 6.02 GiB of guest RAM against
    5.59 GiB reclaimable. Keep the CP guest alive past the first AP bank-A publish, then
@@ -85,25 +78,25 @@ census. Do not start M2 before the go-ahead.
 
 - The map's `deep_reviewed` list (`docs/map/sources/qemu-a6700.toml`) covers E9205–E9244,
   E9259, E9290–E9304 and E9308–E9316. E9245–E9258, E9260–E9289 and E9305–E9307 were
-  registered from their opening, result and correction passages only. An earlier revision
-  of the map comment claimed full reads for E9245–E9260; that claim is withdrawn.
+  registered from their opening, result and correction passages only.
 - The E9295 WRITE frames show that the link received them. They do not show AP
   acceptance or ordering (H20).
-- The E9293 bit-5 set and clear writes are not logged, so bit 5 latching is `[U]`.
 - The eMMC CID value and the rm2 root binding are simulator stand-ins `[A]`, not
   hardware evidence.
 - The VFX completion source has no receipt; the earlier 'blocked on VFX' claim
   (E9286) is not backed by a run (E9290 section 3.3).
 - The `sabin/idt_cam.bin` preload is loaded from the pinned `/system` file, not a CP
   store. It is an AP/loader input and the E9315 result holds only for that input.
+- The F28 PME model (E9344) is an opt-in contract for the root-status word only. It is
+  not a claim about real PCIe hardware.
 
 ## Reproduce the current CP state
 
-Use a fresh run directory. Exact flags and hashes are in each record: E9315 (the preload
-run and its no-preload control), E9295 (the link bell run with `--cp-link`), E9291 (the
-RdcL0 census order), E9297 (the CAM_INIT static check). The expected fail-closed stop with
-the E9281 flag set and no `cp-rdcl0-groups` is `0xF3410158` at PC `0x0076CA86` (the RdcL0
-group, not an AIF block).
+Use a fresh run directory. Exact flags and hashes are in each record: E9344 (the
+`pcie-rtsta-w1c` runs), E9315 (the preload run and its no-preload control), E9295 (the
+link bell run with `--cp-link`), E9291 (the RdcL0 census order), E9297 (the CAM_INIT
+static check). The expected fail-closed stop with the E9281 flag set and no
+`cp-rdcl0-groups` is `0xF3410158` at PC `0x0076CA86` (the RdcL0 group, not an AIF block).
 
 ## Session hygiene
 
