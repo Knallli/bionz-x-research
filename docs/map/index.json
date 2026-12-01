@@ -3719,7 +3719,8 @@
         "C112",
         "C978",
         "C979",
-        "C980"
+        "C980",
+        "C981"
       ],
       "inactive_claims": [
         "C09"
@@ -31161,6 +31162,13 @@
     "E9339": [
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C981",
+        "file": "9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F12",
         "file": "9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md"
@@ -31189,6 +31197,13 @@
       }
     ],
     "E9341": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C981",
+        "file": "9341-a6700-svc92840747-cmd-0330-cp-handler-ownership.md",
+        "status": "open"
+      },
       {
         "area": "qemu-a6700",
         "kind": "frontier",
@@ -31253,6 +31268,21 @@
         "id": "C980",
         "file": "9346-a6700-f28-proc-osal-uipc-read-handler-static.md",
         "status": "open"
+      }
+    ],
+    "E9347": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C981",
+        "file": "9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md"
       }
     ],
     "README": [
@@ -37458,6 +37488,9 @@
       "qemu-a6700"
     ],
     "9346-a6700-f28-proc-osal-uipc-read-handler-static.md": [
+      "qemu-a6700"
+    ],
+    "9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

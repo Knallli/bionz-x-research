@@ -1,11 +1,17 @@
 # ILCE-6700 CP simulator: next-session handoff
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9346. The newest records are E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
+E9230–E9347. The newest records are E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
 E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
 (0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
+
+## HANDOFF (E9347): F12 cmd 0x0330 SET_VOLUME reply is constant (static, no run)
+
+- **Found.** The CP volume function `FUN_00176240` (string `[ADF]SET_VOLUME Err msg->vol` at `0x1762e8`) is called only by `FUN_00653988`, which then always calls `FUN_006539A0`. That sends a 12-byte reply `04 20 11 83 0c 00 01 00 00 00 00 00` to the request reply id; status `u32[+8] = 0` on every path. The audio/vtable call inside the volume function does not reach the reply. Record: [E9347](../evidence/9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md), claim C981. Decision (a) of the F12 rule.
+- **Inferred, not proven.** The dispatch of cmd `0x0330` to `FUN_00653988` (only pointer `0xcf0908`, in an undecoded 0x1c-byte record table).
+- **Next (code, one change).** Add `cp-adf-svc0330` (default off, requires `cp-adf-status-reply=on`), mirroring `cp-adf-svc9284` in `sony-a6700.c`: exact `w0 = 0x0330200D`, `w1 = 0x8001000A`, `raw[8] <= 0x10` [A], `raw[9] == 0`, stage 3, bound 8, reply words `0x83112004`, `0x0001000C`, `0`. Rebuild, then one observer-free `tools.research.a6700_run --stop-on-uart <marker> --stall-after 60 --max-wall 200` on the flag-on binary, plus a flag-off control. Record the head past 27 and the next refused row.
 
 ## HANDOFF (E9346): the `/proc/osal/uipc` read handler (static, no run)
 
