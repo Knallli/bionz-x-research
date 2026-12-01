@@ -3775,7 +3775,8 @@
         "C991",
         "C993",
         "C995",
-        "C997"
+        "C997",
+        "C1004"
       ],
       "inactive_claims": [
         "C49",
@@ -31637,6 +31638,13 @@
         "id": "C997",
         "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1004",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
       }
     ],
     "E9363": [
@@ -31645,6 +31653,22 @@
         "kind": "claim",
         "id": "C997",
         "file": "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1004",
+        "file": "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
+        "status": "open"
+      }
+    ],
+    "E9368": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1004",
+        "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
         "status": "open"
       }
     ],
@@ -37902,6 +37926,9 @@
       "qemu-a6700"
     ],
     "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md": [
+      "qemu-a6700"
+    ],
+    "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

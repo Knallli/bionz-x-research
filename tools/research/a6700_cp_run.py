@@ -321,7 +321,7 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               ospi_flash: Path | None = None,
               pc_sample: bool = False,
               dram_window: bool = False,
-              qemu_args: tuple = ()) -> list[str]:
+              qemu_args: tuple = (), pc_probe: str = "") -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -357,7 +357,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (",cp-ospi-model=on" if ospi_model else "")
             + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else "")
             + (",cp-pc-sample=on" if pc_sample else "")
-            + (",cp-dram-window=on" if dram_window else ""))
+            + (",cp-dram-window=on" if dram_window else "")
+            + (f",cp-pc-sample-probe={pc_probe}" if pc_probe else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -459,7 +460,8 @@ def run(args: argparse.Namespace) -> dict:
                     ospi_model=ospi_model, ospi_flash=ospi_flash,
                     pc_sample=getattr(args, "cp_pc_sample", False),
                     dram_window=getattr(args, "cp_dram_window", False),
-                    qemu_args=tuple(getattr(args, "qemu_arg", None) or ()))
+                    qemu_args=tuple(getattr(args, "qemu_arg", None) or ()),
+                    pc_probe=getattr(args, "cp_pc_sample_probe", "") or "")
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -698,6 +700,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-pc-sample", action="store_true",
                     help="E9358 log only: pass cp-pc-sample=on (PC, LR, SP and 16 bytes at PC "
                          "per CPU every 0.5 s guest time); default off")
+    ap.add_argument("--cp-pc-sample-probe", default="", metavar="A;B;...",
+                    help="E9364 log only: semicolon list of guest addresses printed at each "
+                         "--cp-pc-sample tick (needs --cp-pc-sample); default none")
     ap.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
                     help="E9362: raw extra QEMU command-line argument (repeatable); log-only use, "
                          "e.g. --qemu-arg=-trace --qemu-arg=gic_*; default none")

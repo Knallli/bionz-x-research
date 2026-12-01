@@ -139,6 +139,8 @@ records = [
   "E9362",
   # E9363 (F25): the INTID 290 bell is latched but not taken; a publish plus bell gives a NULL data abort on CPU 2 and an exception halt (claim C997).
   "E9363",
+  # E9368 (F25): the GIC CPU interface is consistent (PMR toggles are guest critical sections, EOIR balanced, INTID 290 enabled and latched); the CPU 2 abort is a NULL-source memcpy (FUN_00612240) triggered by the link attachment, not the bell (claim C1004).
+  "E9368",
 ]
 
 [[claim]]
@@ -1896,3 +1898,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9363 (F25; log-only QEMU traces, --trace-int, and the --qemu-arg pass-through): the INTID 290 bell reaches the GIC and is selected but not taken (CPU 0 priority mask 0). A publish plus bell gives a NULL data abort on CPU 2 (ESR 0x25/0x9600007F, DFSR 0x807, DFAR 0x0) and the other cores halt in the exception-halt loop at 0x62556C. Without link traffic there is no abort in 150 s. The bell is not the trigger that leaves idle; the consumer needs state the standalone publish does not set."
 evidence = ["E9363", "E9362", "E9361"]
+
+[[claim]]
+id = "C1004"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9368 (F25; log-only probes and a post-bell sampler window, default off): the CP GIC (GICv2 revision 2, four CPUs) is consistent with the guest: PMR toggles (0x00/0xF8) are critical sections, every EOIR matches an acknowledge, INTID 290 is enabled and latched by the bell but never acknowledged because the cores halt. The data abort on CPU 2 (ESR 0x25, DFSR 0x807, DFAR 0x0) is a read of address 0 inside the memcpy FUN_00612240 at about 17 s (lr loaded as 0 from a zeroed source). It appears with the link attached and no publish or bell, and is absent with no link (three runs). The bell is not the trigger. The caller that passes the null source is not identified [U]."
+evidence = ["E9368", "E9363", "E9362"]

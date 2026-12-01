@@ -606,6 +606,7 @@ typedef struct SonyA6700CpState {
     char *ospi_flash_image;
     bool pc_sample;
     bool cp_dram_ext;
+    char *pc_sample_probe;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     uint32_t cp_cores;
@@ -931,6 +932,17 @@ static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
 #define CP_PC_SAMPLE_PERIOD_NS (500 * 1000 * 1000LL)
 static QEMUTimer *cp_pc_timer;
 static uint32_t cp_pc_samples;
+/* E9364 log-only: guest words printed at every sample (cp-pc-sample-probe=0xA;0xB;...). */
+static uint32_t cp_pc_probe_addr[16];
+/* E9364 log-only: after the first BELL the sampler runs every 1 ms of guest time for 2 s. */
+static bool cp_pc_sampler_on;
+static int64_t cp_pc_fast_until = -1;
+static unsigned cp_pc_probe_n;
+
+static CPUState *first_cpu_for_probe(void)
+{
+    return first_cpu;
+}
 
 static void cp_pc_sample_cb(void *opaque)
 {
@@ -963,12 +975,29 @@ static void cp_pc_sample_cb(void *opaque)
         }
         fprintf(stderr, "\n");
     }
+    for (unsigned k = 0; k < cp_pc_probe_n; k++) {
+        uint8_t pw[4] = { 0xee, 0xee, 0xee, 0xee };
+
+        (void)cpu_memory_rw_debug(first_cpu_for_probe(), cp_pc_probe_addr[k], pw, 4, false);
+        fprintf(stderr, "a6700-cp: PC-PROBE n=%u t_ns=%" PRId64 " addr=0x%08x word=0x%08x\n",
+                cp_pc_samples, now, cp_pc_probe_addr[k], ldl_le_p(pw));
+    }
     cp_pc_samples++;
-    timer_mod(cp_pc_timer, now + CP_PC_SAMPLE_PERIOD_NS);
+    timer_mod(cp_pc_timer, now + ((now < cp_pc_fast_until) ? 1000000LL : CP_PC_SAMPLE_PERIOD_NS));
 }
 
-static void cp_pc_sample_start(void)
+static void cp_pc_sample_start(const char *probe)
 {
+    cp_pc_sampler_on = true;
+    if (probe && *probe) {
+        char *dup = g_strdup(probe), *save = NULL, *tok;
+
+        for (tok = strtok_r(dup, ";", &save); tok && cp_pc_probe_n < 16;
+             tok = strtok_r(NULL, ";", &save)) {
+            cp_pc_probe_addr[cp_pc_probe_n++] = (uint32_t)strtoul(tok, NULL, 0);
+        }
+        g_free(dup);
+    }
     cp_pc_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_pc_sample_cb, NULL);
     timer_mod(cp_pc_timer, CP_PC_SAMPLE_PERIOD_NS);
 }
@@ -2278,6 +2307,13 @@ static void cp_link_bell_lower(void *opaque)
 static void cp_link_bell(CpLinkChardev *l, unsigned ch)
 {
     l->bell_count[ch]++;
+    if (cp_pc_sampler_on && cp_pc_fast_until < 0) {
+        /* E9364 log only: a 1 ms sampler window after the first bell. */
+        int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+
+        cp_pc_fast_until = now + 2000000000LL;
+        timer_mod(cp_pc_timer, now + 1000000LL);
+    }
     /*
      * One rising edge per BELL frame.  The line is held 1 ms of virtual time
      * so a level-configured input would also see it; the decoded contract is
@@ -2996,7 +3032,7 @@ static void sony_a6700_cp_init(MachineState *machine)
         cp_create_regs(sysmem, "cp-pcie-dmac", 0xF6780000, 0x1000, false);
     }
     if (s->pc_sample) {
-        cp_pc_sample_start();
+        cp_pc_sample_start(s->pc_sample_probe);
     }
     if (s->ospi_flash && !s->ospi_model) {
         error_report("sony-a6700-cp: cp-ospi-flash=on needs cp-ospi-model=on");
@@ -3648,6 +3684,21 @@ static void cp_set_ospi_flash(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->ospi_flash = value;
 }
 
+static char *cp_get_pc_sample_probe(Object *obj, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    return g_strdup(s->pc_sample_probe ? s->pc_sample_probe : "");
+}
+
+static void cp_set_pc_sample_probe(Object *obj, const char *value, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    g_free(s->pc_sample_probe);
+    s->pc_sample_probe = g_strdup(value);
+}
+
 static bool cp_get_dram_ext(Object *obj, Error **errp)
 {
     return SONY_A6700_CP_MACHINE(obj)->cp_dram_ext;
@@ -3745,6 +3796,7 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->ospi_flash = false;
     SONY_A6700_CP_MACHINE(obj)->pc_sample = false;
     SONY_A6700_CP_MACHINE(obj)->cp_dram_ext = false;
+    SONY_A6700_CP_MACHINE(obj)->pc_sample_probe = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->ospi_flash_image = g_strdup("");
 }
 
@@ -3952,6 +4004,10 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "OctalSPI model (needs cp-ospi-model=on and "
                                           "cp-ospi-flash-image): STIG command engine at "
                                           "+0x90, RDSR result, PHY-ready at +0xBC; default: off");
+    object_class_property_add_str(oc, "cp-pc-sample-probe", cp_get_pc_sample_probe,
+                                  cp_set_pc_sample_probe);
+    object_class_property_set_description(oc, "cp-pc-sample-probe",
+                                          "E9364 log only: semicolon list of guest addresses whose words are printed at each cp-pc-sample tick");
     object_class_property_add_bool(oc, "cp-dram-window", cp_get_dram_ext, cp_set_dram_ext);
     object_class_property_set_description(oc, "cp-dram-window",
                                           "E9358 opt-in: back PA [0x10000000, 0x80000000) as RAM "
