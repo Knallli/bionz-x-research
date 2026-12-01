@@ -322,7 +322,7 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               ospi_flash: Path | None = None,
               pc_sample: bool = False,
               dram_window: bool = False,
-              qemu_args: tuple = (), pc_probe: str = "") -> list[str]:
+              qemu_args: tuple = (), pc_probe: str = "", pc_window: str = "") -> list[str]:
     uart = uart or Path(os.devnull)
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -359,7 +359,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else "")
             + (",cp-pc-sample=on" if pc_sample else "")
             + (",cp-dram-window=on" if dram_window else "")
-            + (f",cp-pc-sample-probe={pc_probe}" if pc_probe else ""))
+            + (f",cp-pc-sample-probe={pc_probe}" if pc_probe else "")
+            + (f",cp-pc-sample-window={pc_window}" if pc_window else ""))
     if cp_link:
         opts = append_cp_link(opts, cp_link)
     if preload:
@@ -468,7 +469,8 @@ def run(args: argparse.Namespace) -> dict:
                     pc_sample=getattr(args, "cp_pc_sample", False),
                     dram_window=getattr(args, "cp_dram_window", False),
                     qemu_args=tuple(getattr(args, "qemu_arg", None) or ()),
-                    pc_probe=getattr(args, "cp_pc_sample_probe", "") or "")
+                    pc_probe=getattr(args, "cp_pc_sample_probe", "") or "",
+                    pc_window=getattr(args, "cp_pc_sample_window", "") or "")
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -706,6 +708,8 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-pc-sample", action="store_true",
                     help="E9358 log only: pass cp-pc-sample=on (PC, LR, SP and 16 bytes at PC "
                          "per CPU every 0.5 s guest time); default off")
+    ap.add_argument("--cp-pc-sample-window", default="", metavar="START:END",
+                    help="E9369 log only: guest ns window sampled every 1 ms (needs --cp-pc-sample)")
     ap.add_argument("--cp-pc-sample-probe", default="", metavar="A;B;...",
                     help="E9364 log only: semicolon list of guest addresses printed at each "
                          "--cp-pc-sample tick (needs --cp-pc-sample); default none")
