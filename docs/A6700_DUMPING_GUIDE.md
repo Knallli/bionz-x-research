@@ -22,7 +22,7 @@ Every step carries one status tag:
 - [ ] Set up the Python environment (section 3, step 1) and install `libusb-package`.
 - [ ] Check out Sony-PMCA-RE at commit `a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0` (step 2).
 - [ ] Build the small AArch64 loader `libJit.so` (step 3).
-- [ ] Put the camera in the state the tool expects. The repository does not document how (step 4).
+- [ ] Set the camera's USB connection mode: the second entry from the top, owner-reported as Mass Storage, not verified (step 4). Check that your host shows `054C:0E76`.
 - [ ] Run the tool's `--help` and read its refusal message. This needs no camera (step 6).
 - [ ] Run the full capture once, into a new empty folder (step 8).
 - [ ] Check that the completeness file says `"complete": true` and that cleanup reports no error (step 9).
@@ -206,20 +206,49 @@ header, is AArch64 (machine type 0xB7), and is at most 16,000 bytes. Record your
 
 **If not:** Confirm the compiler is an AArch64 cross compiler. Build again from the tracked source.
 
-### Step 4. Put the camera in the state the tool expects
+### Step 4. Set the camera's USB connection mode (owner-reported)
 
-**What you do:** Nothing in this step is documented. The tool expects the camera to present
-USB identity `054C:0E76` first. After its authentication it re-enumerates as `054C:0336`
-(E9201 section 4).
+**What you do (owner-reported, not verified):** On the camera, open the USB connection setting
+and pick the **second entry from the top**. The owner believes this entry is Mass Storage. The
+menu wording and position are **not verified** from any tracked source, and they can differ by
+firmware version and menu language. Do not pick another entry because the wording looks
+different. Check the USB identity your host reports instead (see the check below).
 
-**Status:** **NOT DOCUMENTED.** The repository does not record how to enter the required mode,
-with which menu, button or command. Do not improvise a mode change. Any mode switch is a camera
-action. Ask the repository owner, or look up the Sony-PMCA-RE documentation yourself.
+**What the tracked sources establish about the host side:**
 
-**Check it worked (before you go on):** Your host lists a device `054C:0E76`. Nothing else has
-changed on the camera.
+- The dump tool's first identity is `054C:0E76`. When that device is present, the tool claims it
+  and authenticates (`tools/research/a6700_jiritsu_dump.py`, the entry block around lines
+  245-248). It then waits for `054C:0336` (same file, around lines 255-263).
+- `054C:0E76` is the ILCE-6700 Mass Storage product ID. E9200 (the UDID chunk, and section 5)
+  records that `pmca-console.py info` over Mass Storage returned model ILCE-6700, firmware 2.00,
+  at upstream Sony-PMCA-RE commit `a82f5ba`. E9201 section 4 step 1 records the same `0E76`
+  identity query.
+- Upstream Sony-PMCA-RE classifies cameras by USB class and manufacturer/model strings, not by
+  product ID (`pmca/usb/sony.py`, `isSonyMscCamera`). Its Windows steps for the USB route say:
+  "Make sure the camera is connected in mass storage mode" (`README.md`, Windows Drivers).
+  Its code also treats a camera found in mass storage mode as the starting point of that route
+  (`pmca/commands/usb.py`, `senserShellCommand`).
+- The tools do not expect MTP, PTP, updater mode or any "PC Remote" entry for this route. No
+  tracked source names a PC Remote mode for the ILCE-6700.
 
-**If not:** Stop. Do not continue to step 8.
+**Discrepancies (reported, not resolved here):**
+
+- Identity: none found. The tool's entry ID (`0E76`), the Mass Storage identity in E9200, and the
+  owner's believed menu entry agree. The menu entry itself is still unverified.
+- Windows driver: E9201 bound WinUSB to `0E76` and `0336`. Upstream README says to use
+  libusb-win32 through Zadig for the same two steps (`README.md`, Windows Drivers). The tracked
+  records do not reconcile the two. This is an owner decision (section 5, open point 10).
+
+**Check it worked (before you go on):** Your host lists a device `054C:0E76`. Use your OS's USB
+tool (for example Device Manager on Windows, `lsusb` on Linux, System Information on macOS).
+These are generic host tools, not from tracked sources. Nothing else has changed on the camera.
+
+**Status:** The `0E76` identity: VERIFIED as the ILCE-6700 Mass Storage ID (E9200, E9201). The
+camera menu entry that produces it: **NOT VERIFIED** (owner-reported). The tool's use of `0E76`:
+SOURCE ONLY (`a6700_jiritsu_dump.py`).
+
+**If not:** Stop. Do not continue to step 8. Do not try other menu entries to force a different
+identity. Record which entry you chose and what the host showed, then ask the repository owner.
 
 ### Step 5. Give your host USB access
 
@@ -229,9 +258,14 @@ does not install drivers. Binding WinUSB stops the OS from seeing the camera as 
 it is bound. Unbind it afterwards using the same tool you used to bind it.
 
 On Linux and macOS, USB access for libusb is **NOT DOCUMENTED** in this repository. Do not guess
-permissions or kernel settings. Look them up for your own OS.
+permissions or kernel settings. Look them up for your own OS. Upstream notes exist but are not
+verified for the A6700: the Sony-PMCA-RE README says libusb "should work fine on Linux", and that
+on macOS mass storage access needs Sony's Camera Driver and "may require some fiddling"
+(upstream `README.md`, Linux and macOS sections). The Windows route in the README (libusb-win32
+through Zadig) differs from the E9201 WinUSB route. See the discrepancy in step 4.
 
-**Status:** Windows route VERIFIED once (E9201). Linux and macOS: **NOT DOCUMENTED**.
+**Status:** Windows route VERIFIED once (E9201). Linux and macOS: **NOT DOCUMENTED** for the
+A6700 (upstream README notes only).
 
 **If not:** The tool stops with an error when it cannot find `054C:0E76` or `054C:0336`. Read
 section 5.
@@ -580,6 +614,35 @@ Do not publish it. Share hashes, sizes and your observations (section 4.8).
 A full run exists, but it has **no evidence record yet**. Its procedure is reconstructed from the
 tool source. Do not cite it as evidence. A record will be added by the repository owner.
 
+**The camera shows no USB menu. What now?**
+Not documented. No tracked source records where the USB connection setting is on the ILCE-6700 or
+what it looks like. Look it up in the camera's manual for your firmware version and language. While
+you search, do not select any format, reset, update or factory entry. If you cannot find a USB
+connection setting, stop. Do not go on to step 8.
+
+**The host does not see the device (no `054C:0E76`).**
+Check the cable first: it must be a data cable, not charge-only (section 1.3). Check that the battery
+is charged. Then confirm the entry you chose in step 4 and look at the host's USB list again. The
+host tools are generic (Device Manager, `lsusb`, System Information), not from tracked sources.
+Do not run step 8 until `054C:0E76` shows.
+
+**Which mode name is it in my language?**
+Not documented. The repository is English-only, so no non-English menu wording is recorded. Match
+the entry by the host's identity, not by its name: the Mass Storage identity is `054C:0E76` (E9200,
+section 5). The owner believes the second entry from the top is Mass Storage (step 4). That belief
+is not verified.
+
+**How do I leave the mode? Can I just remove the cable?**
+Tracked sources: the tool sends a stop, the worker removes its helper files, and the camera returns
+to `054C:0E76` and runs normally by itself (E9201 section 4 step 5 and section 5, observed once).
+Check that files are gone and the camera shows `054C:0E76` again before you unplug. Before
+unplugging, eject the camera's drive in your OS. Safe eject is generic OS practice, not an
+ILCE-6700 procedure in tracked sources. Never pull the cable while the tool runs (section 1). On
+Windows, remove the WinUSB bindings with the same tool you used to bind them (step 5). The upstream
+README says to uninstall the libusb drivers in Device Manager (`README.md`, Windows Drivers).
+If the camera does not come back normally, power it off properly and follow step 10.
+Do not run the capture again until the owner has answered.
+
 ### 5.2 Troubleshooting
 
 | Symptom | Likely cause | What to do |
@@ -588,7 +651,7 @@ tool source. Do not cite it as evidence. A record will be added by the repositor
 | `Refusing to contact the camera without --confirm-helper-upload` | You left the flag out | Add `--confirm-helper-upload`, but only after step 8's checks |
 | `--output-dir` error or "already exists" | The folder exists | Use a new folder name |
 | `Pre-existing /tmp/jiritsu/run.sh; refusing to overwrite` | A helper file is on the camera from an earlier run | Stop. Ask the owner before touching the camera |
-| `054C:0E76 did not appear` or no device | Camera not in the required state (step 4), or USB access missing (step 5) | Check the USB identity. Do not improvise a mode change |
+| `054C:0E76 did not appear` or no device | USB connection mode not set as step 4 describes, or USB access missing (step 5) | Check the USB identity and the cable. Do not try other menu entries to force an identity (see FAQ 5.1) |
 | `054C:0336 did not appear` | Service identity did not come up in time | Power-cycle the camera, then check step 4 |
 | `MemFree below guard` | Camera memory is under 8 MiB | Stop. Do not retry at once. Power-cycle and check again |
 | `loader must be a small AArch64 ELF` | Wrong loader file | Rebuild `libJit.so` (step 3) |
@@ -629,3 +692,6 @@ The records below are tracked. Open them to check each claim.
 8. **libusb-package.** Not in `requirements-tools.txt`, which the bootstrap installs.
 9. **The full run** exists, but has no evidence record yet. It will be documented in an evidence
    record, which another agent will add.
+10. **Step 4 menu entry.** The owner's report (second entry from the top, believed Mass Storage) is
+   not verified. The Windows driver route differs between E9201 (WinUSB) and the upstream README
+   (libusb-win32 through Zadig).
