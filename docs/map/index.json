@@ -4261,7 +4261,8 @@
       "anchor": "qemu-a6700.md#qemu-a6700-vfx",
       "active_claims": [
         "C104",
-        "C105"
+        "C105",
+        "C138"
       ],
       "inactive_claims": []
     },
@@ -31072,6 +31073,21 @@
         "file": "9333-a6700-40fb-pair-e-head-55-iris-drive-boundary.md"
       }
     ],
+    "E9334": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C138",
+        "file": "9334-a6700-f28-stall-pen-loop-identified.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F28",
+        "file": "9334-a6700-f28-stall-pen-loop-identified.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37236,6 +37252,9 @@
       "qemu-a6700"
     ],
     "9333-a6700-40fb-pair-e-head-55-iris-drive-boundary.md": [
+      "qemu-a6700"
+    ],
+    "9334-a6700-f28-stall-pen-loop-identified.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
