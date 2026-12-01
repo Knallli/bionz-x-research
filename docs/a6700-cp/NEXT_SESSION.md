@@ -7,6 +7,12 @@ E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E
 and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
 E9245–E9322. [`README.md`](README.md) is the navigation index.
 
+## HANDOFF (E9355): F25 STIG status wait stops at the flash data source; no model
+
+- **Done.** Offline decode corrects the E9353 label: 0x161D90 is a mid-function block; the probable executor is 0x161C8C (wrapper 0x161EC0). Observer-free runs reproduce the boundary (flag-on refuses +0x90 after the RDSR start; flag-off stalls on the CONFIG idle poll). Record: [E9355](evidence/9355-a6700-cp-stig-status-data-source-boundary.md), claim C989.
+- **Blocked.** No declared input is the OSPI flash image or a flash ID/status source, so the +0x90 status and the +0xBC PHY-ready bit have no producer (AGENTS section 9: no canned status). No model.
+- **Next (static).** Decode the caller graph of 0x161C8C and 0x161EC0 to list the flash opcodes. The data source needs a user-supplied flash dump with a hash before any model.
+
 ## HANDOFF (E9354): F12 head 28 row 0x033f: sender not identified, no reply opt-in
 
 - **Done.** Log-only opt-in `ap-send-trace-dst-w0` (default 0, needs `ap-send-trace-dst`) limits the thread dump to sends with a given payload word 0. Run `h28-st2` on `qemu-system-aarch64-h28-w0` dumps the 0x033f send, but no thread waits on the qid 0x81cf61cd at send time, so the sender is not named. Controls: `cp-vdf-timecode=off` stays at head 27, flag-on without trace stays at head 28. Record: [E9354](../evidence/9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md), claim C988. Partial notes: `artifacts/a6700-boot/analysis/notes/f12/2026-12-01_head28_0x033f_sender.md`.

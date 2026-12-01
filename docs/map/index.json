@@ -3766,7 +3766,8 @@
         "C78",
         "C119",
         "C121",
-        "C987"
+        "C987",
+        "C989"
       ],
       "inactive_claims": [
         "C49",
@@ -31396,6 +31397,13 @@
         "id": "C987",
         "file": "9351-a6700-cp-ospi-config-model.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C989",
+        "file": "9351-a6700-cp-ospi-config-model.md",
+        "status": "open"
       }
     ],
     "E9352": [
@@ -31421,6 +31429,13 @@
         "id": "C987",
         "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C989",
+        "file": "9353-a6700-cp-ospi-readback-and-status-refusal.md",
+        "status": "open"
       }
     ],
     "E9354": [
@@ -31429,6 +31444,15 @@
         "kind": "claim",
         "id": "C988",
         "file": "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md",
+        "status": "open"
+      }
+    ],
+    "E9355": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C989",
+        "file": "9355-a6700-cp-stig-status-data-source-boundary.md",
         "status": "open"
       }
     ],
@@ -37659,6 +37683,9 @@
       "qemu-a6700"
     ],
     "9354-a6700-f12-head28-0x033f-sender-and-trace-filter.md": [
+      "qemu-a6700"
+    ],
+    "9355-a6700-cp-stig-status-data-source-boundary.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

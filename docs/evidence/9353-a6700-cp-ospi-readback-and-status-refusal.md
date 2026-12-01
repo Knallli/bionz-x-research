@@ -2,6 +2,8 @@
 
 Date: 2026-12-02. Scope: the F25 loop after E9351 (CONFIG idle model). Goal: decode the next awaited OSPI contract, extend the opt-in `cp-ospi-model`, run flag-on and flag-off with observer-free gates, and stop at the next real boundary.
 
+> **Partly superseded by E9355 (2026-12-02).** The label `Adam_ExecStigCmd 0x161D90` is a mid-function block; the probable executor entry is 0x161C8C, and the wrapper and opcode source are in E9355. The refusal at +0x90 and the flag-off control are reproduced there.
+
 Labels: **[O]** observed (bytes, disassembly, trace lines, receipts); **[I]** inference; **[A]** assumption; **[U]** unknown; **[O-neg]** negative observation.
 
 ## 1. Identity and inputs
