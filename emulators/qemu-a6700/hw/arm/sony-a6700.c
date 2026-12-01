@@ -3087,6 +3087,8 @@ struct A6700GpioState {
     uint32_t ext_reset[A6700_GPIO_NPORT];
     bool rdata_logged[A6700_GPIO_NPORT];
     bool doorbell_logged;
+    unsigned p18_trace;
+    bool p18_latch_rdata;       /* F17 cp-link-bell: P18.8/9 RDATA reads the latch */
 };
 
 static uint32_t a6700_gpio_pin_in(A6700GpioState *s, unsigned p)
@@ -3147,6 +3149,17 @@ static uint64_t a6700_gpio_read(void *opaque, hwaddr off, unsigned size)
     }
     if (o == 0x10) {           /* RDATA */
         uint32_t v = a6700_gpio_pin_in(s, p);
+
+        if (p == 18 && s->p18_latch_rdata) {
+            /*
+             * [A] cp-link-bell: pcie-if's pcieif_set_interrupt reads the pin
+             * through RDATA and writes the inverse (SET or CLR), so it is a
+             * toggle only if RDATA returns what it drove.  Nothing in the
+             * boot sets the P18 direction bit, so the plain model reads the
+             * external input (0) and the driver would only ever SET.
+             */
+            v = (v & ~(BIT(8) | BIT(9))) | (s->out[p] & (BIT(8) | BIT(9)));
+        }
 
         /*
          * Port 17 alone is polled tens of thousands of times per boot.  Log
@@ -3215,6 +3228,14 @@ static void a6700_gpio_write(void *opaque, hwaddr off, uint64_t val,
                 qemu_log_mask(LOG_UNIMP, "a6700-gpio18: first P18.%u doorbell "
                               "toggle (pcie-if send attempt)\n", bit);
             }
+        }
+        if (p == 18 && o >= 0x40 && o <= 0x48 && (v & (BIT(8) | BIT(9))) &&
+            s->p18_trace < 24) {
+            /* F17 log-only: every P18.8/9 latch write with the direction word. */
+            s->p18_trace++;
+            error_printf("a6700-gpio18: latch write +0x%x val 0x%x dir 0x%x "
+                         "out 0x%x -> 0x%x (#%u)\n", (unsigned)o, v,
+                         s->dir[p], out_before, s->out[p], s->p18_trace);
         }
         a6700_gpio_update(s, p, out_before);
         return;
@@ -3465,6 +3486,8 @@ typedef struct SonyA6700MachineState {
     uint32_t cp_peer_stage;     /* 0 = not given (default applies) */
     char *cp_link;              /* chardev id of the typed link peer; empty = off */
     A6700LinkChardev *cp_link_dev;
+    bool cp_link_bell;          /* F17: P18.9/P18.8 toggles become link BELL frames */
+    DeviceState *gpio_dev;
     bool cp_dmm_reply;
     bool cp_opt_reply;
     bool cp_capid_reply;
@@ -3514,6 +3537,7 @@ typedef struct SonyA6700MachineState {
     uint32_t scanout_stride;
     char *scanout_format;
     A6700Scanout scanout;
+    A6700Timebase tb;        /* M1 lockstep time base, off by default */
 } SonyA6700MachineState;
 
 /*
@@ -3525,7 +3549,6 @@ typedef struct SonyA6700MachineState {
  *
  *  - pulses GPIO P17.4 shortly after start so pcie-if's INTID 92 handler
  *    runs pcieif_snd_init_done ("PCIeIF Trigger from other chip");
-    A6700Timebase tb;        /* M1 lockstep time base, off by default */
  *  - polls the four ring pages (ch 0/1 x mode 0/1; async page 0x403F80000 is
  *    the one pcieif_send_thread publishes to) and, when the observed
  *    (flag +0x3CE8, head +0x2000, tail +0x2004) triple of a page changes,
@@ -11909,6 +11932,62 @@ static void a6700_link_chardev_bind_dma(A6700LinkChardev *l, void *dma)
 }
 
 /*
+ * F17 (cp-link-bell): the AP's pcie-if rings the peer through the P18.9
+ * (channel 0) / P18.8 (channel 1) output latch, one toggle per doorbell
+ * (pcieif_set_interrupt, pcieif-ring-protocol.md 2: SET 0xF1030044 / CLR
+ * 0xF1030048).  [O] the AP never calls the link BELL on its own.  [I] the
+ * wire from that pin to the CP's INTID 290 (ch 0) / 289 (ch 1) is not declared
+ * by any image; a toggle protocol needs a both-edge receiver, so every level
+ * change sends one BELL frame.  A change while the peer is not ready is
+ * counted and dropped, never queued.
+ */
+typedef struct A6700LinkBellWire {
+    A6700LinkChardev *l;
+    unsigned ch;
+    uint32_t sent;
+    uint32_t dropped;
+    int last;                   /* reset re-drives the line low: not a toggle */
+} A6700LinkBellWire;
+
+static void a6700_link_bell_wire(void *opaque, int n, int level)
+{
+    A6700LinkBellWire *w = opaque;
+    A6700LinkBackend *link = &w->l->link;
+
+    if (!!level == w->last) {
+        return;
+    }
+    w->last = !!level;
+    if (!link->ops->ready(link->opaque)) {
+        w->dropped++;
+        error_printf("a6700-cp-link: AP doorbell P18.%u -> %d with the peer "
+                     "not ready: no BELL (dropped %u)\n", w->ch ? 8 : 9,
+                     level, w->dropped);
+        return;
+    }
+    w->sent++;
+    error_printf("a6700-cp-link: AP doorbell P18.%u -> %d: BELL ch %u -> peer "
+                 "(sent %u)\n", w->ch ? 8 : 9, level, w->ch, w->sent);
+    link->ops->bell(link->opaque, w->ch);
+}
+
+static void a6700_link_bell_connect(DeviceState *gpio, A6700LinkChardev *l)
+{
+    unsigned ch;
+
+    for (ch = 0; ch < 2; ch++) {
+        A6700LinkBellWire *w = g_new0(A6700LinkBellWire, 1);
+
+        w->l = l;
+        w->ch = ch;
+        qdev_connect_gpio_out_named(gpio, "out", 18 * A6700_GPIO_NPIN +
+                                    (ch ? 8 : 9),
+                                    qemu_allocate_irq(a6700_link_bell_wire, w,
+                                                      0));
+    }
+}
+
+/*
  * The local backend: the same interface implemented over the in-process
  * A6700CpStub.  It exists so the routing layer can be exercised without a
  * chardev (and so the backend contract has a reference implementation); the
@@ -12883,6 +12962,16 @@ static void sony_a6700_set_cp_link(Object *obj, const char *value,
 
     g_free(s->cp_link);
     s->cp_link = g_strdup(value ? value : "");
+}
+
+static bool sony_a6700_get_cp_link_bell(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_link_bell;
+}
+
+static void sony_a6700_set_cp_link_bell(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_link_bell = value;
 }
 
 static bool sony_a6700_get_cp_peer(Object *obj, Error **errp)
@@ -14068,6 +14157,7 @@ static void sony_a6700_init(MachineState *machine)
     if (ms->gpio_model) {
         DeviceState *gpio = a6700_create_gpio(sysmem, gic, ms->gpio_reset_high);
 
+        ms->gpio_dev = gpio;
         if (ms->cp_stub) {
             A6700CpStub *cp = g_new0(A6700CpStub, 1);
 
@@ -14269,6 +14359,12 @@ static void sony_a6700_init(MachineState *machine)
         error_printf("a6700-cp-link: enabled (chardev '%s'): pciedma bank A "
                      "publishes leave as one WRITE frame, bank B pulls await "
                      "READ_RESP; snapshots blocked\n", ms->cp_link);
+        if (ms->cp_link_bell) {
+            A6700_GPIO(ms->gpio_dev)->p18_latch_rdata = true;
+            a6700_link_bell_connect(ms->gpio_dev, ms->cp_link_dev);
+            error_printf("a6700-cp-link: cp-link-bell=on: every P18.9 (ch 0) "
+                         "and P18.8 (ch 1) level change sends one BELL frame\n");
+        }
         if (!ms->pciedma || !ms->pcie_ep) {
             error_printf("a6700-cp-link: note: pciedma/pcie-ep are off, so no "
                          "AP traffic is routed\n");
@@ -14506,7 +14602,10 @@ static void sony_a6700_init(MachineState *machine)
     }
 
     a6700_load_boot(machine);
+    a6700_timebase_start(&ms->tb, "sony-a6700");
 }
+
+A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
 
 static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
 {
@@ -14589,11 +14688,8 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                   sony_a6700_get_gpio_reset_high,
                                   sony_a6700_set_gpio_reset_high);
     object_class_property_set_description(oc, "gpio-reset-high",
-    a6700_timebase_start(&ms->tb, "sony-a6700");
                                           "port.pin list driven high at GPIO reset; operator input "
                                           "from a decoded key table, not a decoded table");
-A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
-
     object_class_property_add_bool(oc, "dwc3-gadget",
                                    sony_a6700_get_dwc3_gadget,
                                    sony_a6700_set_dwc3_gadget);
@@ -14716,6 +14812,14 @@ A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
                                           "cp-peer AP-page allow-list (requires cp-stub=on "
                                           "and gpio-model=on; mutually exclusive with "
                                           "cp-peer=on; blocks snapshots)");
+    object_class_property_add_bool(oc, "cp-link-bell",
+                                   sony_a6700_get_cp_link_bell,
+                                   sony_a6700_set_cp_link_bell);
+    object_class_property_set_description(oc, "cp-link-bell",
+                                          "With cp-link: the AP's pcie-if doorbell (P18.9 ch 0 / "
+                                          "P18.8 ch 1 output toggle) sends one link BELL frame per "
+                                          "level change; dropped while the peer is not ready "
+                                          "(default off)");
     object_class_property_add_bool(oc, "cp-peer",
                                    sony_a6700_get_cp_peer,
                                    sony_a6700_set_cp_peer);
@@ -15336,6 +15440,7 @@ A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
                                           "or rgba8888/rrggbbaa32 (32 bpp "
                                           "0xRRGGBBAA little-endian); selects "
                                           "the fixed window when set");
+    sony_a6700_tb_class_props(oc);
 }
 
 static const TypeInfo sony_a6700_machine_type = {
@@ -15352,4 +15457,3 @@ static void sony_a6700_machine_register(void)
 }
 
 type_init(sony_a6700_machine_register)
-    sony_a6700_tb_class_props(oc);
