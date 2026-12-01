@@ -3716,7 +3716,8 @@
         "C104",
         "C110",
         "C111",
-        "C112"
+        "C112",
+        "C978"
       ],
       "inactive_claims": [
         "C09"
@@ -4266,7 +4267,8 @@
         "C105",
         "C138",
         "C139",
-        "C975"
+        "C975",
+        "C977"
       ],
       "inactive_claims": []
     },
@@ -31134,6 +31136,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C978",
+        "file": "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F28",
         "file": "9337-a6700-f28-boot-cpu-dw-pcie-config-spin.md"
@@ -31165,9 +31174,24 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C977",
+        "file": "9340-a6700-f28-boot-cpu-pme-root-status-poll.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F28",
         "file": "9340-a6700-f28-boot-cpu-pme-root-status-poll.md"
+      }
+    ],
+    "E9341": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9341-a6700-svc92840747-cmd-0330-cp-handler-ownership.md"
       }
     ],
     "E9342": [
@@ -31176,6 +31200,24 @@
         "kind": "claim",
         "id": "C976",
         "file": "9342-a6700-caminit-observer-free-180-300.md",
+        "status": "open"
+      }
+    ],
+    "E9343": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C978",
+        "file": "9343-a6700-run-early-exit-gates.md",
+        "status": "open"
+      }
+    ],
+    "E9344": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C977",
+        "file": "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
         "status": "open"
       }
     ],
@@ -37370,6 +37412,12 @@
       "qemu-a6700"
     ],
     "9342-a6700-caminit-observer-free-180-300.md": [
+      "qemu-a6700"
+    ],
+    "9343-a6700-run-early-exit-gates.md": [
+      "qemu-a6700"
+    ],
+    "9344-a6700-f28-pcie-rtsta-w1c-opt-in.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

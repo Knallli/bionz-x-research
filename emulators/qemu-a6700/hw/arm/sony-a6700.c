@@ -208,6 +208,7 @@ typedef struct A6700Regs {
     MemoryRegion mr;
     hwaddr base;
     bool setclr;
+    bool pcie_rtsta_w1c;        /* opt-in pcie-rtsta-w1c, DBI root status only */
     uint32_t *r;
     A6700CryptWindow *crypt_window; /* non-NULL only for A6700_CRYPT_EMMC_BASE */
 } A6700Regs;
@@ -479,6 +480,40 @@ static void a6700_regs_write(void *opaque, hwaddr off, uint64_t val, unsigned si
             bits &= MAKE_64BIT_MASK(0, size * 8) << shift;
         }
         s->r[off >> 2] &= ~bits;
+        return;
+    }
+
+    /*
+     * [O] Root Status, DBI 0x90 = PCIe capability (0x70, see the root-port
+     * block in a6700_create_pcie_ep) + 0x20. pcie_pme_work_fn (vmlinux
+     * 0xffffff80082c0a88) re-reads it with pcie_capability_read_dword(port,
+     * 0x20) and leaves its loop only when bit 16 (PME Status) and bit 17
+     * (PME Pending) are both clear (tbz #0x10 at 0xffffff80082c0b04, tbz
+     * #0x11 at 0xffffff80082c0ac8). pcie_clear_root_pme_status
+     * (0xffffff80082be8a0) is a read-modify-write that sets bit 16. The
+     * storage default keeps that bit set, so the loop never exits (E9340).
+     * Opt-in pcie-rtsta-w1c: bit 16 is RW1C and bit 17 is RO (PCIe base
+     * specification, Root Status register). Nothing latches a PME, so bit 17
+     * stays 0 and bit 16 can only be set by the model, never by a guest
+     * write. Every other bit keeps storage semantics.
+     */
+    if (s->pcie_rtsta_w1c && s->base == 0xF7000000ULL &&
+        (off & ~3ULL) == 0x90) {
+        const uint32_t pme_status = 1u << 16;
+        const uint32_t pme_pending = 1u << 17;
+        unsigned shift = (off & 3) * 8;
+        uint32_t lane = (uint32_t)(MAKE_64BIT_MASK(0, size * 8) << shift);
+        uint32_t in = ((uint32_t)val << shift) & lane;
+        uint32_t old = s->r[0x90 / 4];
+        uint32_t next = (old & ~lane) | (in & lane & ~(pme_status | pme_pending));
+
+        if (lane & pme_status) {
+            next |= old & ~in & pme_status;   /* W1C: a 1 clears, a 0 keeps */
+        }
+        if (lane & pme_pending) {
+            next |= old & pme_pending;        /* RO: writes ignored */
+        }
+        s->r[0x90 / 4] = next;
         return;
     }
 
@@ -3294,6 +3329,7 @@ typedef struct SonyA6700MachineState {
     bool cp_stub;
     bool pcie_ep;
     bool pciedma;
+    bool pcie_rtsta_w1c;        /* default off: DBI 0x90 root status W1C (bit 16) */
     bool cp_peer;
     uint32_t cp_peer_stage;     /* 0 = not given (default applies) */
     char *cp_link;              /* chardev id of the typed link peer; empty = off */
@@ -9444,13 +9480,15 @@ static const MemoryRegionOps a6700_pcie_phy_ops = {
     .impl = { .min_access_size = 1, .max_access_size = 4 },
 };
 
-static void a6700_create_pcie_ep(MemoryRegion *sysmem)
+static void a6700_create_pcie_ep(MemoryRegion *sysmem, bool rtsta_w1c)
 {
     A6700PcieEp *s = g_new0(A6700PcieEp, 1);
     A6700PciePhy *phy = g_new0(A6700PciePhy, 1);
     A6700Regs *dbi = a6700_create_regs(sysmem, "a6700-pcie-i-dbi",
                                        A6700_PCIE_I_DBI_BASE,
                                        A6700_PCIE_I_DBI_SIZE, false);
+
+    dbi->pcie_rtsta_w1c = rtsta_w1c;   /* opt-in, default off */
 
     /*
      * Preload only what the guest never writes. The guest itself writes
@@ -11642,6 +11680,20 @@ static void sony_a6700_set_pcie_ep(Object *obj, bool value, Error **errp)
     s->pcie_ep = value;
 }
 
+static bool sony_a6700_get_pcie_rtsta_w1c(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->pcie_rtsta_w1c;
+}
+
+static void sony_a6700_set_pcie_rtsta_w1c(Object *obj, bool value, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->pcie_rtsta_w1c = value;
+}
+
 static bool sony_a6700_get_pciedma(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13000,8 +13052,13 @@ static void sony_a6700_init(MachineState *machine)
                      "pci_ep_cp's probe of the 1556:1100 endpoint on bus 1");
         exit(1);
     }
+    if (ms->pcie_rtsta_w1c && !ms->pcie_ep) {
+        error_report("pcie-rtsta-w1c requires pcie-ep=on: the root status "
+                     "register lives in the pcie_i DBI window that pcie-ep backs");
+        exit(1);
+    }
     if (ms->pcie_ep) {
-        a6700_create_pcie_ep(sysmem);
+        a6700_create_pcie_ep(sysmem, ms->pcie_rtsta_w1c);
         if (ms->pciedma) {
             A6700Pciedma *dma = a6700_create_pciedma(sysmem, gic,
                                                      machine->ram_size);
@@ -13315,6 +13372,15 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "as synchronous DRAM copies and latch 0x04C with "
                                           "INTID 198; out-of-range segments and unknown "
                                           "commands set the error bit and copy nothing "
+                                          "(requires pcie-ep=on; default: off)");
+    object_class_property_add_bool(oc, "pcie-rtsta-w1c",
+                                   sony_a6700_get_pcie_rtsta_w1c,
+                                   sony_a6700_set_pcie_rtsta_w1c);
+    object_class_property_set_description(oc, "pcie-rtsta-w1c",
+                                          "With pcie-ep=on, make the pcie_i root-port Root "
+                                          "Status word (DBI 0x90) PCIe-spec: bit 16 PME Status "
+                                          "is write-1-to-clear, bit 17 PME Pending is read-only; "
+                                          "no PME is ever latched and no other DBI word changes "
                                           "(requires pcie-ep=on; default: off)");
     object_class_property_add(oc, "cp-peer-stage", "uint32",
                               sony_a6700_get_cp_peer_stage,
