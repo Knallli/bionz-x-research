@@ -465,3 +465,7 @@ hash.
   can decode as instructions. Treat every start as a candidate.
 - `avcam_progress.md` at 0.00 % is correct: Phase 0 delivered instrumentation,
   not coverage.
+
+## Phase 0 summary (moved from AGENTS.md)
+
+- `tools/research/avcam_indexer.py` builds a SQLite map of the flat ORIL image (58,144 candidate functions, 301,722 calls, 21,046 strings, 748 tags, 1,220 MMIO pages, 285 commands); `avcam_xrefs.py` resolves 10,837 function→string references over 7,625 strings (511/748 tags); `avcam_ghidra.py` + `ghidra/AvcamOrilImport.java` import it into Ghidra 12.1.4 as `ARM:LE:32:v7` at `0x635c6000` (8 measured blocks, 512 bounded functions, 16 decompiles, `BoundedThumbProcedures` 2/2); `avcam_shards.py` writes ten domain shards and `avcam_dashboard.py` reads the five weighted metrics at 0.00 % (nothing mapped yet).

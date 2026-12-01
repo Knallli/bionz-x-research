@@ -208,6 +208,36 @@ The scoped doctor must report `healthy: true` and no failed `scope_checks`. Miss
 
 Confirm that this is the distribution selected by `wsl.exe --list --verbose`: the Windows launcher uses WSL's default distribution. Do not silently change another working default. Finally, run the bounded example below with a locally supplied, inventoried target and a new report directory, without `--reuse-evidence`, to verify actual decompilation and unchanged input hashes. Ghidra's GUI can be started through WSLg using `"$GHIDRA_INSTALL_DIR/ghidraRun"` from the configured Linux shell.
 
+### macOS host (Homebrew, checked 2026-12-01)
+
+The WSL REA stack above is not installed here: `~/a6400-rea-tools` and the Linux
+`~/.local/bin/rea` launcher are absent. `tools/toolchain.json` holds Linux paths. On macOS:
+
+- Ghidra and Java: use Homebrew Ghidra 12.2 with `openjdk@25` (system Java 17 is too old),
+  and call `analyzeHeadless` by its full path. Paths are in
+  [A6700_SESSION_SETUP.md](A6700_SESSION_SETUP.md) section 2.8.
+- `tools.research.rea_wsl_batch` runs natively on POSIX, but it needs
+  `A6400_REA_TOOLS_ROOT` (an absolute REA tools root) or `A6400_REA_LAUNCHER` (an absolute
+  launcher). Neither is configured or has been run on this host.
+- `tools.research.symbol_index` defaults to `/home/administrator/a6400-ghidra-index` on POSIX.
+  Set `A6400_SYMBOL_INDEX_DIR` before use.
+- No gdb is installed; use `tools/research/gdb_rsp.py` for gdbstub work.
+
+### Linux host (native, no WSL)
+
+- The WSL layout above (`/home/administrator/...` paths, `tools/toolchain.json`) runs as-is on
+  a native Linux account with the same layout; `wsl.exe` is not needed there.
+- Set `A6400_REA_TOOLS_ROOT` and `A6400_SYMBOL_INDEX_DIR` as on macOS when the tree lives
+  elsewhere. Use a full JDK 21 with `JAVA_HOME` for the REA 6.7.0 stack, as above.
+- Ghidra needs `ps` for `host_check`; no gdb is assumed, so use `tools/research/gdb_rsp.py`.
+
+### Windows host (native, PowerShell)
+
+- The qualified REA route is WSL (see the sections above). A native Windows REA/Ghidra trial
+  rejected the recorded ARM ELF, so do not assume native parity for `rea_wsl_batch`.
+- Use `scripts\bootstrap.ps1`, set `GHIDRA_HOME` (no default on Windows), and check the Java
+  and Ghidra resolution with `python -m tools.research.ghidra_mcp env`.
+
 ### Query and evidence workflow
 
 Use `python -m tools.research.dependency_plan --target <inventoried-module> --function <name> --depth 1 --max-nodes 32 --report-dir artifacts/analysis/<new-directory>` to prepare targeted queries and reuse verified analysis. `--pc-offset` accepts .text-relative offsets only; `--cross-module` follows unique static symbol candidates, not proven loaded exports. Follow `docs/DEPENDENCY_WORKFLOW.md`; keep unsupported/indirect/IPC dependencies explicit. Generated batches use native WSL and `rea_wsl_batch --reuse-evidence`; failed, mismatched, changed or incompatible-profile evidence must not be reused.

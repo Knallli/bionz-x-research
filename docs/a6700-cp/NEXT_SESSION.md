@@ -1,18 +1,18 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9297 (E9297 is the newest record on disk). The run receipts are E9218–E9229
-and the boot lines cited inside E9245–E9297. [`README.md`](README.md) is the
+E9230–E9315 (E9315 is the newest record on disk, dated 2026-11-30). The run receipts are
+E9218–E9229 and the boot lines cited inside E9245–E9315. [`README.md`](README.md) is the
 navigation index.
 
 ## Repository state
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/a6700-cp-sim-e9245` |
-| Commit | the E9245–E9297 work is committed on `feat/a6700-cp-sim-e9245` as thematic commits (`git log origin/main..HEAD`), rebased onto `origin/main`; it is the PR head |
-| Map | `knowledge_map build` and `check` pass; newest registered record E9297 |
-| Full suite | **green.** The receipted run is `artifacts/a6700-boot/analysis/full-suite-e9297-green.log`: `Ran 4053 tests`, `OK (skipped=431)`. The earlier red run `full-suite-e9297.log` (`FAILED (failures=8, skipped=431)`) is kept as history; its seven generated-doc drift failures were fixed by `render_research_status --write`, and the stale `adfstatus` pin below was corrected. The status count is updated from the last green value (3794) to 4053 |
+| Branch | `main`. The `feat/a6700-cp-sim-e9245` branch no longer exists, locally or on a remote |
+| Commit | the E9245–E9315 records are on `main` (E9297 at `0080016a`, E9315 at `bbba746b`) |
+| Map | newest registered record E9315; evidence span E9201-E9202, E9205-E9315 (`docs/map/sources/qemu-a6700.toml`) |
+| Full suite | **green.** Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. The log does not record its interpreter. The earlier red run `full-suite-e9304-dev.log` (`FAILED (failures=1, skipped=500)`) is kept as history. The E9297 receipt is `full-suite-e9297-green.log` (`Ran 4053 tests`, `OK (skipped=431)`) |
 | QEMU snapshots | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record |
 
 `artifacts/` is git-ignored. The run directories and snapshots on this host are the
@@ -25,40 +25,45 @@ receipts.
   field in `emulators/qemu-a6700/hw/arm/sony-a6700.c:7282`. The pin now reads
   `imgset, adfstatus, dmatx);`. The green run above includes it.
 
-## Post-PR backlog (ordered)
+## Ranked next steps (E9315 frontier)
 
-1. **ST5–ST7 implementation (F24, C108).** Implement the three rows from E9292
-   (`0x0429` ACK-only, `0x0500` ACK-only, `0x0147` ACK + 12-byte status-0 reply) in
-   the `cp-adf-status-reply` gate, with the matchers and tripwires of E9292 section 6.
-   Acceptance is the E9292 section 7 head walk (22 → 25, then the `0x912503D0` row).
-2. **`cp-rdcl0-groups=N` (F23, C107).** Implement the counted family from E9291
-   section 8 (two pages per group, never the AIF page `B+0x1000`). Expected stops are
-   recorded in E9291 section 9; the flag set must include `--cp-camtdl-window`.
-3. **CAM_INIT overlay (F25, C116).** Build the overlay Backup with the type-8 payload
-   for item `0x6C` (candidate `0x5_00000000`, stock file untouched), run the static
-   check, then one overlay run that records the store to `0x80000000`. Open question
-   Q1 (the retail map-A value) needs the unit's own BK4 dump, which is not available.
-4. **CID patch and rm2 binding (F27, C111).** Decode `Backup_read_multi` and the
-   `0xF968` default (E9294 M1c), write the root-`0x20` stand-in record as a documented
-   `[A]` record, then the eMMC CID patch of E9289 section 3 with its acceptance rows.
-5. **W-family roadmap (F23, C101).** Continue the windows W1–W25 of E9280 one page per
-   stop. W12, W18 and W24 need their `+0x810` contract first; W22 needs a census.
-6. **DWC3 M2 (F26, C114) — needs a go-ahead.** The identity stage passes and A-04 fails
-   at `setup_cxd_uphy` (-110). Identifying the PHY poll needs either the Sony
-   disassembly or one diagnostic run with `-d unimp` and a read trace, which changes the
-   observer. Do not start M2 before that call.
-7. **VFX completion (F28, C104–C105) — needs a control run.** E9290's TB trace is
-   inconclusive. A control run with a PC known to execute at boot must show that
-   `-dfilter` emits lines before any reading of the comp handler can be trusted.
-8. **F17 ordering stamp (H20, C113).** The first bank-A publish is observed. Add an
-   ordering stamp to decide whether the send threads run past the CAM_INIT fault, and
-   record AP-side acceptance separately.
+Since the E9297 handoff: F24 is closed (ST5–ST7, E9298). F23 advanced (the
+`cp-rdcl0-groups=N` family is measured, E9299). F12 advanced (the ADF rows through
+`0x90040193` pid `0x4037`, E9304–E9314). F25 advanced (the preload run, E9315). The
+ranking below is the handoff order.
+
+1. **F25 observer-free run of the E9315 configuration.** Run the 6C+7B overlay with
+   `cp-preload=0x9139000=<sabin/idt_cam.bin>` once with no gdbstub and no single-stepping
+   (`tools/research/a6700_cp_run.py`). End the run on a guest-owned condition: the first
+   post-check `IdtTopSetStateCommand` that uses gate `0x17AF0D8`, or a data abort. A
+   dump-then-quit window is not an execution stop. The E9315 control (no preload) stays
+   gate 0 with a zero page.
+2. **F12 decode and framebuffer tap.** Decode `0x90030001` pid `0x4022` (len 32,
+   w2 `0x01400000`), the len-12 pid `0x4023` behind it, and the meaning of the third
+   `0x403d` value `0x0b`; the head freezes at 39 in `run-9314-on-b`. Then add the F20
+   framebuffer tap (designed in E9253, not implemented) and run its A2 control: the tap
+   hash is compared with an independent same-run `pmemsave`, which settles E9216
+   section 7. Stop on the generic head-freeze watcher, never on a blanket timeout (H21).
+3. **F28 control run first.** Run a PC known to execute at boot to show that `-dfilter`
+   emits Trace lines before any reading of the OSD completion path (R2/R3). No completion
+   contract until the done source of the port GO bit is decoded; the `a6700-f2`
+   catch-all stays the default. The VFX control run needs a go-ahead.
+4. **F17 two-side link run.** A real `--side both` run on a host with at least 8 GiB
+   free, or with reduced machine RAM: the E9255 refusal was 6.02 GiB of guest RAM against
+   5.59 GiB reclaimable. Keep the CP guest alive past the first AP bank-A publish, then
+   record the relocated WRITE, the CP `READ_RESP` and the lockstep ack.
+
+Still open, not ranked here: F26 DWC3 M2 needs a diagnostic go-ahead (`-d unimp` plus a
+read trace changes the observer); F27 needs the `Backup_read_multi` decode and the
+root-`0x20` stand-in record; F23 continues the W1–W25 windows from the `0xF3820000`
+census. Do not start M2 before the go-ahead.
 
 ## Known limits to keep visible
 
-- E9261–E9289 were registered from their opening, result and correction passages. Only
-  E9259, E9290–E9297 and E9205–E9244 are in `deep_reviewed`. An earlier revision of the
-  map comment claimed full reads for E9245–E9260; that claim is withdrawn.
+- The map's `deep_reviewed` list (`docs/map/sources/qemu-a6700.toml`) covers E9205–E9244,
+  E9259, E9290–E9304 and E9308–E9315. E9245–E9258, E9260–E9289 and E9305–E9307 were
+  registered from their opening, result and correction passages only. An earlier revision
+  of the map comment claimed full reads for E9245–E9260; that claim is withdrawn.
 - The E9295 WRITE frames show that the link received them. They do not show AP
   acceptance or ordering (H20).
 - The E9293 bit-5 set and clear writes are not logged, so bit 5 latching is `[U]`.
@@ -66,13 +71,16 @@ receipts.
   hardware evidence.
 - The VFX completion source has no receipt; the earlier 'blocked on VFX' claim
   (E9286) is not backed by a run (E9290 section 3.3).
+- The `sabin/idt_cam.bin` preload is loaded from the pinned `/system` file, not a CP
+  store. It is an AP/loader input and the E9315 result holds only for that input.
 
 ## Reproduce the current CP state
 
-Use a fresh run directory. Exact flags and hashes are in each record: E9295 (the link
-bell run with `--cp-link`), E9291 (the RdcL0 census order), E9297 (the CAM_INIT static
-check). The expected fail-closed stop with the E9281 flag set is `0xF3410158` at PC
-`0x0076CA86` (the RdcL0 group, not an AIF block).
+Use a fresh run directory. Exact flags and hashes are in each record: E9315 (the preload
+run and its no-preload control), E9295 (the link bell run with `--cp-link`), E9291 (the
+RdcL0 census order), E9297 (the CAM_INIT static check). The expected fail-closed stop with
+the E9281 flag set and no `cp-rdcl0-groups` is `0xF3410158` at PC `0x0076CA86` (the RdcL0
+group, not an AIF block).
 
 ## Session hygiene
 

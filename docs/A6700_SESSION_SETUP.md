@@ -27,12 +27,15 @@ evidence records and the [qemu-a6700 map page](map/qemu-a6700.md), not here.
    [map/qemu-a6700.md](map/qemu-a6700.md), then the newest handoff and reports (section 4).
 4. Check the Ghidra MCP server state (section 2) before planning static work.
 
-This host has no repository `.venv`/`venv`; the preflight reports the interpreter it ran
-under. `capstone` is needed by several disassembly helpers; a WARN for it is expected
-until it is installed into the interpreter you use. Homebrew `python3` lacks `unicorn`,
-`capstone` and `pyelftools`, so about 150 test modules fail to import under it; run the full
-suite with the QEMU build venv instead (3,030 tests OK, 366 skipped on 2026-11-29):
-`~/qemu-a6700-build/venv/bin/python -m unittest discover -s tests -q`.
+The repository `venv/` exists on the macOS checkout (Homebrew Python 3.15.2, unicorn 2.1.4,
+capstone 5.0.9, pyelftools); the preflight reports the interpreter it ran under. `capstone`
+is needed by several disassembly helpers; a WARN for it is expected in any interpreter that
+lacks it. Bare Homebrew `python3` (3.15.2) lacks `unicorn`, `capstone` and `pyelftools`, so
+test modules that import them fail under it. Run the suite with
+`./venv/bin/python -m unittest discover -s tests -q`. The newest full-suite receipt is
+`artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log` (`Ran 4537 tests`,
+`OK (skipped=500)`, 2026-11-30; its interpreter is not recorded). The earlier
+`3,030 tests` figure (QEMU build venv, 2026-11-29) is superseded.
 
 ## 2. Ghidra MCP
 
@@ -90,7 +93,9 @@ slides and drift check are in [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md).
 
 ### 2.4 Programs and analysis state (2026-11-29)
 
-The project holds 144 programs: `im.elf`, `bootin.elf`, `sen.elf`, `ulogio.elf`,
+The 2026-11-29 audit recorded 144 programs in the project; section 2.6 records 135 for the
+shared server on the same date. The two counts are not reconciled, so re-count with the MCP
+before quoting either. The named programs include `im.elf`, `bootin.elf`, `sen.elf`, `ulogio.elf`,
 `vmlinux.bin`, `vmlinux-kallsyms.elf`, both `av-cam-a6700*.elf`, the standalone CP image
 `/cp/cpapp-b.bin` (section 2.7), the libraries `appFw.so`,
 `AdjChkConfig.so`, `libObj.so`, `libgpe.so`, `libIMDB.so`, `libmpr.so`, `libosal_uipc.so`,
@@ -130,7 +135,7 @@ Audited 2026-11-29 (GhidraMCP 7.1.0, Ghidra via Homebrew).
 
 | Item | State | Use |
 | --- | --- | --- |
-| Shared server | `run-headless.sh`, `-Xmx4g`, TCP 8089 + unix socket, project `a6700-headless` (135 programs) | All agents; never restart it while others work |
+| Shared server | `run-headless.sh`, `-Xmx4g`, TCP 8089 + unix socket, project `a6700-headless` (135 programs at the 2026-11-29 audit; unreconciled with 144 in 2.4) | All agents; never restart it while others work |
 | Tool groups | only `function`, `listing`, `program` load at server start | Load `xref`, `analysis`, `datatype`, `symbol`, `comment` first (section 2.2) |
 | `/appFw.so` (shared) | not analysed, ~1,948 functions | Bounded work only; never `reanalyze` here (~29 min in the shared heap) |
 | `~/ghidra-projects/a6700-appfw-full.gpr` | `/appFw.so` fully analysed: 93,477 functions, 469,560 symbols | Open it in a **second** server (below) for appFw xrefs/decompiles |
@@ -168,8 +173,10 @@ prefer the pid from `ghidra-appfw-full.log`.
 installs `requirements-tools.txt` and pins the host paths (see
 [HOST_SWITCHING.md](HOST_SWITCHING.md)). `python -m tools.research.host_check` prints the
 resolved interpreter and tool roots. The QEMU build venv
-(`~/qemu-a6700-build/venv` on the reference host) has capstone 5.0.7, unicorn 2.1.4 and
-pyelftools (the repository pins capstone 5.0.9). `vmlinux-to-elf` lives in its own venv under
+(`~/qemu-a6700-build/venv` on the reference host) has unicorn 2.1.4 and pyelftools. Its
+capstone reports `capstone.__version__` 5.0.7, but pip metadata for capstone is 5.0.9 in both
+this venv and `./venv`, matching the repository pin (`pyproject.toml`, `requirements.txt`).
+So the 5.0.7 value is the binding's attribute, not a version drift. `vmlinux-to-elf` lives in its own venv under
 `artifacts/tools/vmlinux-to-elf-venv`. `llvm-objdump`/`llvm-nm`/`llvm-readelf` are in
 `/opt/homebrew/opt/llvm/bin` (not on `PATH`); `dtc` and `lldb` are available; there is no
 `aarch64-linux-gnu-objdump` and no gdb, so use `tools/research/gdb_rsp.py` for the gdbstub.
@@ -242,6 +249,66 @@ It is served on `http://127.0.0.1:8092` by
 container (`MIS_HEAD`), not code, and is not imported. If you create another raw import,
 use `-processor AARCH64:LE:64:v8A -loader BinaryLoader`; never import these files as
 `ARM:LE:32:*`.
+
+### 2.8 Host notes: macOS, Linux and Windows
+
+**macOS (Homebrew).** Checked 2026-12-01 on this checkout. The paths are the Homebrew defaults in
+[HOST_SWITCHING.md](HOST_SWITCHING.md).
+
+- **Ghidra:** Homebrew `ghidra` 12.2 (`/opt/homebrew/opt/ghidra` links to
+  `Cellar/ghidra/12.2`); `GHIDRA_HOME` is `/opt/homebrew/opt/ghidra/libexec`. Ghidra 12.2
+  declares `application.java.min=25`.
+- **analyzeHeadless:** `/opt/homebrew/opt/ghidra/libexec/support/analyzeHeadless`. It is not
+  on `PATH`; call it by full path.
+- **Java:** the system `java` is OpenJDK 17.0.21 and is too old. Select Homebrew `openjdk@25`
+  (25.0.5): `JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`.
+- **LLVM:** `llvm-objdump`, `llvm-nm` and `llvm-readelf` are in `/opt/homebrew/opt/llvm/bin`
+  (not on `PATH`).
+- **gdb:** not installed. Use `tools/research/gdb_rsp.py` for the QEMU gdbstub.
+- **WSL-oriented tools:** `tools.research.rea_wsl_batch` and the `symbol_index` Tier-2 daemon
+  default to Linux/WSL paths (`symbol_index` index dir `/home/administrator/a6400-ghidra-index`;
+  REA profile from `tools/toolchain.json`). On POSIX they run without `wsl.exe`, but no macOS
+  run of either is recorded. Set `A6400_REA_TOOLS_ROOT` (or `A6400_REA_LAUNCHER`) and
+  `A6400_SYMBOL_INDEX_DIR` before use; otherwise treat them as unconfigured on this host.
+- **Ghidra jar output:** no `buildGhidraJar` target exists in the working tree (searched
+  2026-12-01). An uncommitted `.gitignore` entry describes `/ghidra.jar` as build output copied
+  to the repository root; no tool in the tree writes it. The MCP jar builds to
+  `artifacts/tools/ghidra-mcp/src/target/GhidraMCP-7.1.0.jar`. Keep build output out of the
+  repository root.
+
+**Linux (native, no WSL).** `bash scripts/bootstrap.sh` creates `venv/` and pins the defaults
+from `project_paths` (`~/ghidra_12.2_PUBLIC`, `~/sony-a6400-qemu-11.1.3`). Ghidra 12.2 declares
+`application.java.min=25`: install a full JDK 25 (for example the `openjdk-25-jdk` package) and
+set `JAVA_HOME`. The launcher tries `A6400_GHIDRA_MCP_JAVA`, `JAVA_HOME`, `JAVA`, `java` on
+`PATH`, then the newest JDK under `/usr/lib/jvm`. `host_check` and `a6700_preflight` list
+processes with `ps` (install procps if it is missing). `analyzeHeadless` is
+`<ghidra_home>/support/analyzeHeadless`.
+
+**Windows (native, PowerShell).** Run `scripts\bootstrap.ps1`; the interpreter is
+`venv\Scripts\python.exe`. Windows has no default `GHIDRA_HOME`, so set it to the Ghidra folder
+(the launcher calls `support\analyzeHeadless.bat`). Java comes from `JAVA_HOME`, or from a JDK
+under `%ProgramFiles%\Java`, `Eclipse Adoptium` or `Microsoft` as a fallback. `ghidra_mcp stop`
+terminates the process without a graceful shutdown; liveness uses `tasklist` and process
+listing uses PowerShell CIM. The REA/Ghidra ARM ELF route still runs through WSL (see
+[REA_WORKFLOW.md](REA_WORKFLOW.md)).
+
+### 2.9 Ghidra program manifest
+
+`python -m tools.research.a6700_ghidra_manifest` lists every program on the running shared
+servers (8089 `a6700-headless`, 8090 `a6700-appfw-full`, 8091 `a6700-cp`) by project and folder.
+It writes a new file to `artifacts/a6700-boot/analysis/ghidra-manifest/<UTC timestamp>.json`
+and never overwrites one. It calls three read-only endpoints (`get_project_info`,
+`list_open_programs`, `list_project_files`) and never `get_metadata`, which opens a program on
+first use. Language and image base appear only for programs already open; every other program
+gets null metadata and `needs_open: true`. Each row also says whether a strmap SQLite named after
+the program exists under `artifacts/a6700-boot/analysis/strmap/`.
+
+Options: `--stdout` prints the JSON, `--port` overrides the servers, and `--offline <manifest>`
+rebuilds from the saved `raw` listings with no network. With no server answering it exits 2 and
+writes nothing; a server that answers with an error or is missing is recorded as such and the
+exit code is 1. The 2026-12-01 run reported 147 files on `a6700-headless` and walked 147 (143 in
+the root, one in each of `/cp`, `/e9301-cortex`, `/e9308-thumb`, `/e9309-thumb`). The 144 and 135
+figures in sections 2.4 and 2.6 are 2026-11-29 numbers that this listing does not reproduce.
 
 ## 3. Probe conventions
 
