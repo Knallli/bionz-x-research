@@ -347,7 +347,7 @@ per machine with the recipe below; never copy the `.sqlite` files between hosts 
 | Which functions reference the string at this address? | `a6700_strmap refs` | Reverse lookup, same tables |
 | What is the decompile of this function? | Ghidra MCP `decompile` on the program's port | Only Ghidra decompiles |
 | Who calls this function, or what does it call (BL/B, depth N)? | `a6700_strmap callers` / `callees` | Reads the call-graph side-car next to the strmap (section 2.10 below); each hit has a disasm command |
-| What is at this file or Ghidra address? | `a6700_disasm disasm` (use `--arch thumb` for the CP image, `arm64` for AppFw) | Byte-level, read-only |
+| What is at this file or Ghidra address? | `a6700_disasm disasm` (`--arch arm` for `/cp/cpapp-b.bin`, which is ARM code with some Thumb functions mixed in; `--arch thumb` only for the `/e9309-thumb/` copy; `arm64` for AppFw) | Byte-level, read-only; the ARM/Thumb mode per function must come from Ghidra |
 
 Query (run from the repository root; `venv/bin/python` on macOS and Linux, `venv\Scripts\python.exe`
 on Windows):
@@ -447,7 +447,7 @@ by identity (same project and base, or same bytes), never by name alone.
 2. Convert each offset to Ghidra space: `venv/bin/python -m tools.research.a6700_address_map convert
    --program cpapp-b.bin --from file-offset --value 0x<offset>`.
 3. Disassemble around it: `venv/bin/python -m tools.research.a6700_disasm disasm
-   artifacts/a6700-boot/cp-fw/cpapp-b.bin --space ghidra --arch thumb --addr 0x<ghidra> --count 16`.
+   artifacts/a6700-boot/cp-fw/cpapp-b.bin --space ghidra --arch arm --addr 0x<ghidra> --count 16` (a Thumb function needs `--arch thumb`; check its mode in Ghidra first).
 4. Name the containing function and the strings it references: `a6700_strmap func 0x<function start>
    --program a6700-cp:/cpapp-b.bin`. Use `search` for the strings you already know.
 5. Find the callers with `a6700_strmap callers FUN_<start> --program <label> --depth 3 --compact`. It
