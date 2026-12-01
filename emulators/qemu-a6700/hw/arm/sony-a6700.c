@@ -3412,7 +3412,8 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_svc9284;        /* E9304: 0x92840747 cmd 0x0161 status row */
     bool cp_adf_svc0330;        /* E9348: 0x92840747 cmd 0x0330 SET_VOLUME status row */
     bool cp_adf_svc033f;        /* E9362: 0x92840747 cmd 0x033f SYS_GET_SYSTEM_SOUND_ADDRESS row */
-    bool cp_vdf_timecode;       /* 0x9059000E cmd 0x0205 VDF set_timecode row */
+    bool cp_adf_so10;           /* F12: 0x92840747 send-only len-10 rows cmd 0x0142/0x015a/0x0145 (ack only) */
+    bool cp_vdf_timecode;      /* 0x9059000E cmd 0x0205 VDF set_timecode row */
     bool cp_adf_svc9004;        /* E9305: 0x90040193 cmd 0x403d imaging row */
     bool cp_adf_svc9004_4037;   /* E9314: 0x90040193 pid 0x4037 send-only row */
     bool cp_dmatx;
@@ -3700,7 +3701,11 @@ typedef struct A6700CpStub {
     bool seen_svc033f;
     unsigned svc033f_acks;          /* 0..A6700_CP_SVC033F_BOUND */
     unsigned svc033f_replies;
-    /* cp-vdf-timecode: the 0x9059000E cmd 0x0205 set_timecode row */
+    /* F12: 0x92840747 send-only len-10 rows (cmd 0x0142, 0x015a) and len-24 0x0145, ack only */
+    bool adf_so10;
+    bool seen_so10;
+    unsigned so10_acks[3];      /* per cmd, 0..A6700_CP_SO10_BOUND */
+    /* cp-vdf-timecode:the 0x9059000E cmd 0x0205 set_timecode row */
     bool vdf_timecode;
     unsigned vdftc_acks;            /* 0..8 (A6700_CP_VDFTC_BOUND) */
     unsigned vdftc_replies;
@@ -4412,6 +4417,7 @@ typedef enum {
     A6700_CP_ACT_SVC9284,       /* consume + ack + CP->AP 12-byte 0x0161 status */
     A6700_CP_ACT_SVC0330,       /* consume + ack + CP->AP 12-byte 0x0330 status (E9348) */
     A6700_CP_ACT_SVC033F,       /* consume + ack + CP->AP 24-byte 0x033f system-sound reply (E9362) */
+    A6700_CP_ACT_SO10,        /* consume + ack only: send-only 0x92840747 len-10 cmd 0x0142/0x015a/0x0145 */
     A6700_CP_ACT_VDFTC,        /* consume + ack + CP->AP 0x9059000E cmd 0x1205 reply */
     A6700_CP_ACT_SVC9004,       /* consume + ack + CP->AP 12-byte 0x403d completion */
     A6700_CP_ACT_SVC9004_4037,  /* consume + ack only (E9314 0x4037 send-only) */
@@ -6264,6 +6270,73 @@ static bool a6700_cp_svc033f_is_request(const A6700CpReq *r)
            r->w[1] == 0x80010008U;          /* u16 0x0008 | u16 0x8001 << 16 */
 }
 
+/*
+ * cp-adf-so10=on (F12; needs cp-adf-status-reply=on, stage 3): the
+ * 0x92840747 len-10 rows cmd 0x0142 and 0x015a, ACK ONLY.
+ * Sender decodes, all [O] (appFw, Ghidra :8090 read-only, VA = ELF + 0x100000):
+ *   FUN_035b111c (cmd 0x0142), FUN_035b117c (cmd 0x015a) are identical wrappers: header {0x200d, cmd, 0x000a, 0x8001},
+ *   u16 arg = (*in != 0), then FUN_035acb20(&hdr, 10) and `*out = 0`.
+ *   FUN_035acb20 is infra_wrapper_bb::detail::send_no_wait_with_main_thread_i
+ *   (its own assert string): osal_valloc_msg_wait + memcpy + osal_set_msg_src
+ *   + osal_snd_msg(0x92840747); it never receives, so no reply is awaited.
+ *   The wrappers never read a CP value (`*out = 0` is a constant).
+ * So the rows are send-only and the AP-side ack is the only thing the sender
+ * needs from the ring (a free slot).  The CP-side effect (what the CP does
+ * with the setting) is NOT modelled [A]; the message is dropped after the ack.
+ * Exact match: dst 0x92840747, len 10, w0 = (cmd << 16) | 0x200d, w1 =
+ * 0x8001000a, raw[8] in {0, 1} (the bool arg), raw[9] == 0.  Bound [A]: 8 acks
+ * per cmd; the 9th match is refused.  Any other shape of these cmds is refused.
+ *
+ * Second step (same property): cmd 0x0145 (FUN_035b11dc / FUN_035b124c, via
+ * send_no_wait_i FUN_035ade48, its own assert string): len 24, header w1
+ * 0x80010018, raw[8..15] one of the two constants the wrappers build
+ * (0x0000000101000000 or 0x0101010000010101, little endian), raw[16..23] is
+ * the sender's own id (DAT_142640f8) and is not constrained [A].  Same
+ * send-only contract: no receive, `*out = 0`.  Cmd 0x0160 (FUN_035b13bc) and
+ * cmd 0x011b (FUN_035b12cc) are decoded send-only too but are deliberately
+ * not in this table: no run has reached them.
+ */
+#define A6700_CP_SO10_LEN            10U         /* [O] request len 0xa */
+#define A6700_CP_SO10_BOUND          8U          /* [A] 9th match per cmd is refused */
+
+static const uint16_t a6700_cp_so10_cmds[3] = {
+    0x0142, 0x015a, 0x0145
+};
+
+/* index of the matching cmd in a6700_cp_so10_cmds, or -1 */
+static int a6700_cp_so10_cmd_index(const A6700CpReq *r)
+{
+    unsigned i;
+
+    for (i = 0; i < ARRAY_SIZE(a6700_cp_so10_cmds); i++) {
+        if ((r->w[0] >> 16) == a6700_cp_so10_cmds[i]) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static bool a6700_cp_so10_is_request(const A6700CpReq *r)
+{
+    uint16_t cmd = r->w[0] >> 16;
+
+    if (cmd == 0x0145) {
+        static const uint8_t k0[8] = { 0, 0, 0, 1, 1, 0, 0, 0 };
+        static const uint8_t k1[8] = { 1, 1, 1, 0, 0, 1, 1, 1 };
+
+        return r->len == 24U && r->rawlen >= 24U &&
+               (r->w[0] & 0xFFFFU) == 0x200DU &&
+               r->w[1] == 0x80010018U &&
+               (!memcmp(r->raw + 8, k0, 8) || !memcmp(r->raw + 8, k1, 8));
+    }
+    return r->len == A6700_CP_SO10_LEN &&
+           r->rawlen >= A6700_CP_SO10_LEN &&
+           (r->w[0] & 0xFFFFU) == 0x200DU &&
+           r->w[1] == 0x8001000AU &&        /* u16 0x000a | u16 0x8001 << 16 */
+           r->raw[8] <= 0x01U &&            /* bool arg [O] */
+           r->raw[9] == 0x00U;
+}
+
 static void a6700_cp_svc033f_build_reply(uint8_t out[A6700_CP_SVC033F_REPLY_LEN])
 {
     /* E9362: payload 8 bytes (boot-state zero, E9356 section 5), status u32 0
@@ -7109,6 +7182,31 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                              "address): not the decoded len 8 row "
                              "0d 20 3f 03 08 00 01 80";
                     break;
+                }
+            }
+            /*
+             * F12: cp-adf-so10=on (needs cp-adf-status-reply=on): the
+             * 0x92840747 len-10 send-only rows cmd 0x0142/0x015a/0x0145
+             * (contract comment above).  ACK ONLY, no reply.  Stage 3 only.
+             * With the property off this block is skipped.
+             */
+            if (r->dst == A6700_CP_ADF_QID && s->adf_so10 &&
+                s->adf_status_reply && s->stage >= 3) {
+                int so = a6700_cp_so10_cmd_index(r);
+
+                if (so >= 0) {
+                    if (!a6700_cp_so10_is_request(r)) {
+                        r->why = "0x92840747 cmd 0x0142/0x015a/0x0145: not the "
+                                 "decoded send-only len 10 row 0d 20 {cmd} 0a "
+                                 "00 01 80 {00|01} 00";
+                        break;
+                    }
+                    if (s->so10_acks[so] >= A6700_CP_SO10_BOUND) {
+                        r->why = "0x92840747 send-only len-10 cmd: bounded at "
+                                 "8 acks per cmd, no more";
+                        break;
+                    }
+                    return A6700_CP_ACT_SO10;
                 }
             }
             /*
@@ -8608,6 +8706,17 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "sys_get_system_sound_address row, 24-byte reply "
                          "follows the shared publisher (acks %u/%u)\n", r.len,
                          s->svc033f_acks, A6700_CP_SVC033F_BOUND);
+        }
+        if (act == A6700_CP_ACT_SO10) {
+            int so = a6700_cp_so10_cmd_index(&r);
+
+            s->so10_acks[so]++;
+            s->seen_so10 = true;
+            error_printf("a6700-cp: svc 0x92840747 ack (cmd 0x%04x, len %u, "
+                         "arg %u): send-only send_no_wait row, ack only, "
+                         "nothing published (acks %u/%u)\n",
+                         a6700_cp_so10_cmds[so], r.len, r.raw[8],
+                         s->so10_acks[so], A6700_CP_SO10_BOUND);
         }
         if (act == A6700_CP_ACT_VDFTC) {
             s->vdftc_acks++;
@@ -13168,6 +13277,20 @@ static void sony_a6700_set_cp_adf_svc0330(Object *obj, bool value, Error **errp)
     s->cp_adf_svc0330 = value;
 }
 
+static bool sony_a6700_get_cp_adf_so10(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->cp_adf_so10;
+}
+
+static void sony_a6700_set_cp_adf_so10(Object *obj, bool value, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->cp_adf_so10 = value;
+}
+
 static bool sony_a6700_get_cp_adf_svc033f(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13638,6 +13761,12 @@ static void sony_a6700_init(MachineState *machine)
                      "row is answered by the cp-peer stub");
         exit(1);
     }
+    if (ms->cp_adf_so10 && !ms->cp_adf_status_reply) {
+        error_report("cp-adf-so10 requires cp-adf-status-reply=on: the "
+                     "0x92840747 send-only len-10 rows are an opt-in inside "
+                     "that property's gate");
+        exit(1);
+    }
     if (ms->cp_adf_svc033f && !ms->cp_adf_status_reply) {
         error_report("cp-adf-svc033f requires cp-adf-status-reply=on: the "
                      "0x92840747 cmd 0x033f row is an opt-in inside that "
@@ -13898,6 +14027,7 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_svc9284 = ms->cp_adf_svc9284;
                 cp->adf_svc0330 = ms->cp_adf_svc0330;
                 cp->adf_svc033f = ms->cp_adf_svc033f;
+                cp->adf_so10 = ms->cp_adf_so10;
                 cp->vdf_timecode = ms->cp_vdf_timecode;
                 cp->adf_svc9004 = ms->cp_adf_svc9004;
                 cp->adf_svc9004_4037 = ms->cp_adf_svc9004_4037;
@@ -14775,6 +14905,17 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "src: status 0 at +0x08 (mapper A "
                                           "-> 0). Needs cp-adf-status-reply=on "
                                           "(stage 3, cp-peer=on; default: off)");
+    object_class_property_add_bool(oc, "cp-adf-so10",
+                                   sony_a6700_get_cp_adf_so10,
+                                   sony_a6700_set_cp_adf_so10);
+    object_class_property_set_description(oc, "cp-adf-so10",
+                                          "F12: ack only the 0x92840747 "
+                                          "send-only len-10 rows cmd "
+                                          "0x0142/0x015a/0x0145 (sender "
+                                          "send_no_wait, decoded [O]); "
+                                          "CP-side effect not modelled [A]. "
+                                          "Needs cp-adf-status-reply=on "
+                                          "(stage 3; default: off)");
     object_class_property_add_bool(oc, "cp-adf-svc033f",
                                    sony_a6700_get_cp_adf_svc033f,
                                    sony_a6700_set_cp_adf_svc033f);

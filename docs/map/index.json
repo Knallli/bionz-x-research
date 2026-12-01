@@ -3729,7 +3729,8 @@
         "C988",
         "C990",
         "C994",
-        "C996"
+        "C996",
+        "C999"
       ],
       "inactive_claims": [
         "C09"
@@ -3776,7 +3777,8 @@
         "C993",
         "C995",
         "C997",
-        "C1004"
+        "C1004",
+        "C998"
       ],
       "inactive_claims": [
         "C49",
@@ -31443,6 +31445,13 @@
         "id": "C990",
         "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C998",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
       }
     ],
     "E9353": [
@@ -31622,6 +31631,13 @@
         "id": "C997",
         "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C999",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
+        "status": "open"
       }
     ],
     "E9362": [
@@ -31645,6 +31661,13 @@
         "id": "C1004",
         "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C998",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
       }
     ],
     "E9363": [
@@ -31660,6 +31683,31 @@
         "kind": "claim",
         "id": "C1004",
         "file": "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
+        "status": "open"
+      }
+    ],
+    "E9364": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C998",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C999",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "open"
+      }
+    ],
+    "E9365": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C999",
+        "file": "9365-a6700-cosim-per-row-checker-and-expected-cp-behaviour.md",
         "status": "open"
       }
     ],
@@ -37926,6 +37974,12 @@
       "qemu-a6700"
     ],
     "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md": [
+      "qemu-a6700"
+    ],
+    "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md": [
+      "qemu-a6700"
+    ],
+    "9365-a6700-cosim-per-row-checker-and-expected-cp-behaviour.md": [
       "qemu-a6700"
     ],
     "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md": [

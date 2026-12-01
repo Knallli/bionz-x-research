@@ -137,6 +137,10 @@ records = [
   "E9361",
   # E9362: opt-in cp-adf-svc033f answers the 0x033f row (24-byte status 0 reply); the flag-on AP arm moves the ring head 28 -> 29 (claim C994).
   "E9362",
+  # E9364 (F12): head 29 is the send-only row 0x0142 (not the 1504-byte stream); 0x558AC4 is osal_snd_msg; opt-in cp-adf-so10 moves the head 29 -> 32 (claim C998).
+  "E9364",
+  # E9365 (F12): expected CP behaviour per decoded row and the log-only per-row co-sim checker a6700_cosim_rowcheck (claim C999).
+  "E9365",
   # E9363 (F25): the INTID 290 bell is latched but not taken; a publish plus bell gives a NULL data abort on CPU 2 and an exception halt (claim C997).
   "E9363",
   # E9368 (F25): the GIC CPU interface is consistent (PMR toggles are guest critical sections, EOIR balanced, INTID 290 enabled and latched); the CPU 2 abort is a NULL-source memcpy (FUN_00612240) triggered by the link attachment, not the bell (claim C1004).
@@ -1905,3 +1909,17 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9368 (F25; log-only probes and a post-bell sampler window, default off): the CP GIC (GICv2 revision 2, four CPUs) is consistent with the guest: PMR toggles (0x00/0xF8) are critical sections, every EOIR matches an acknowledge, INTID 290 is enabled and latched by the bell but never acknowledged because the cores halt. The data abort on CPU 2 (ESR 0x25, DFSR 0x807, DFAR 0x0) is a read of address 0 inside the memcpy FUN_00612240 at about 17 s (lr loaded as 0 from a zeroed source). It appears with the link attached and no publish or bell, and is absent with no link (three runs). The bell is not the trigger. The caller that passes the null source is not identified [U]."
 evidence = ["E9368", "E9363", "E9362"]
+
+[[claim]]
+id = "C998"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9364 (F12; static decode plus observer-free single-machine AP+peer-stub runs): CP 0x558AC4 is osal_snd_msg (a local, non-waiting enqueue), and 0xBE534C is not a consumer loop but a routine that drains queue 0x92B40870 and sends one 0x5D8-byte tagged record into 0x92B4086F. The row that blocks the AP ring at head 29 is the send-only 0x92840747 cmd 0x0142 (len 10), not the 1504-byte stream, which sits behind it. The AP senders of cmd 0x0142, 0x015a, 0x0160, 0x0145, 0x011b and the VDF cmd 0x020b are send-only (send_no_wait_i, send_no_wait_with_main_thread_i, SendAsync without ReceiveASync). Opt-in cp-adf-so10 (default off, needs cp-adf-status-reply=on) acks 0x0142, 0x015a and the len-24 0x0145: head 29 -> 32; the next refused row is 0x9059000e cmd 0x020b. The CP-side effects are not modelled [A]."
+evidence = ["E9364", "E9362", "E9352"]
+
+[[claim]]
+id = "C999"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9365 (F12; offline, no QEMU run): tools.research.a6700_cosim_rowcheck reports per AP ring row written, bell, CP READ_REQ, CP->AP reply write, AP head-word update and run-level handler reach from a two-machine harness run directory (harness decision stream, AP model.log with ap-send-trace, CP pc-sample/mmio-trace), against a table of the expected CP handlers and reply layouts of the decoded rows (0x0330, 0x033f, vdf 0x0205, send-only rows, the 0x92B4086F stream). On the E9361 run it reports 26 rows with no bell, fetch, reply or head update, matching E9361."
+evidence = ["E9365", "E9361", "E9364"]
