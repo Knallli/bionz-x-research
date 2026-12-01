@@ -221,21 +221,20 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-01",
     latest=EvidenceRef(
-        evidence_id="E9344",
-        path="docs/evidence/9344-a6700-f28-pcie-rtsta-w1c-opt-in.md",
+        evidence_id="E9348",
+        path="docs/evidence/9348-a6700-svc92840747-cmd-0330-opt-in-head-28-boundary.md",
         date="2026-12-01",
-        title="ILCE-6700 AP: an opt-in PCIe-spec W1C root status (DBI 0x90) removes the F28 PME poll loop; the boot moves one line past the stall endpoint",
+        title="ILCE-6700 CP: an opt-in cp-adf-svc0330 acks and replies to the 0x92840747 cmd 0x0330 row; the boot passes head 27 and stops at head 28 on an undecoded 0x9059000E row",
         demonstrated=(
-            "The kernel's pcie_pme_work_fn loops on PME Status (bit 16) and PME Pending (bit 17) of the root "
-            "status at DBI 0x90, which the default model stores as plain RAM. With the default-off "
-            "pcie-rtsta-w1c=on flag the loop is gone and the boot prints one more line past [UDTR_MEDIA] end "
-            "(uipc_stat_kernel.txt Created. at guest 168.73 s) (E9344)."
+            "The decoded 0x0330 SET_VOLUME row is acked and answered by a default-off opt-in with a constant "
+            "12-byte status reply. In one observer-free run pair the flag-on arm moves the CP ring head 27 -> 28, "
+            "and the flag-off control stays at head 27 with the row refused (E9348)."
         ),
         boundary=(
-            "Offline QEMU contract, not firmware compatibility. The boot then stays flat for 40 s wall; that is a "
-            "gate, not proof of a fix or of a hang. The awaited condition after that line is not identified, "
-            "and F25 CAM_INIT completion is not observed (E9342). No visible UI, no pixels and no camera, USB, "
-            "SD or /dev/mem access."
+            "Offline QEMU contract, not firmware compatibility. Head 28 (dst 0x9059000E, len 52) has no decoded "
+            "sender or reply contract and is refused; the dispatch key from cmd 0x0330 to its handler is an "
+            "assumption. Both runs end by the stall gate, which is not proof of a hang. No visible UI, no pixels "
+            "and no camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
