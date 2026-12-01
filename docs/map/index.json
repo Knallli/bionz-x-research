@@ -3940,7 +3940,8 @@
         "C133",
         "C134",
         "C135",
-        "C136"
+        "C136",
+        "C137"
       ],
       "inactive_claims": [
         "C30",
@@ -3983,7 +3984,8 @@
         "C133",
         "C134",
         "C135",
-        "C136"
+        "C136",
+        "C137"
       ],
       "inactive_claims": [
         "C44",
@@ -30938,6 +30940,34 @@
         "id": "C19",
         "file": "9327-a6700-f12-static-send-sequence-after-0x4084.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C137",
+        "file": "9327-a6700-f12-static-send-sequence-after-0x4084.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9327-a6700-f12-static-send-sequence-after-0x4084.md"
+      }
+    ],
+    "E9328": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C137",
+        "file": "9328-a6700-4084-exact-pairs-and-head-51-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9328-a6700-4084-exact-pairs-and-head-51-boundary.md"
       }
     ],
     "README": [
@@ -37087,6 +37117,9 @@
     ],
     "9327-a6700-f12-static-send-sequence-after-0x4084.md": [
       "ghidra-a6700"
+    ],
+    "9328-a6700-4084-exact-pairs-and-head-51-boundary.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

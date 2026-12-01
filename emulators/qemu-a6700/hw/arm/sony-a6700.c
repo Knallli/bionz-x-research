@@ -3318,6 +3318,7 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_img409c;
     bool cp_adf_img4022;        /* E9316: the 0x90030001 pid 0x4022 AF-area row */
     bool cp_adf_img4023;        /* E9322: the 0x90030001 pid 0x4023 mode row (len 12) */
+    bool cp_adf_img4084;        /* E9327: the 0x90030001 pid 0x4084 AE-lock row (len 12) */
     bool cp_adf_status_reply;
     /* E9292/E9298: per-row opt-ins behind cp-adf-status-reply (default off) */
     bool cp_adf_st5;            /* 0x0429 ACK-only row */
@@ -3571,6 +3572,10 @@ typedef struct A6700CpStub {
     bool adf_img4023;
     bool seen_img4023;
     unsigned img4023_acks;      /* 0..8 (A6700_CP_IMG4023_BOUND) */
+    /* E9327: the 0x90030001 pid 0x4084 row (len 12), own opt-in */
+    bool adf_img4084;
+    bool seen_img4084;
+    unsigned img4084_acks;      /* 0..8 (A6700_CP_IMG4084_BOUND) */
     /* cp-adf-status-reply=on: the 0x0159 / 0x013d / 0x014c / 0x011a ADF status rows */
     bool adf_status_reply;
     /* E9298: the ST5..ST7 rows (0x0429, 0x0500, 0x0147), each its own opt-in */
@@ -4289,6 +4294,7 @@ typedef enum {
     A6700_CP_ACT_IMG_401C,      /* consume + ack only (send-only 0x401c set) */
     A6700_CP_ACT_IMG_4022,      /* consume + ack only (E9316 send-only 0x4022 set) */
     A6700_CP_ACT_IMG_4023,      /* consume + ack only (E9322 send-only 0x4023 set) */
+    A6700_CP_ACT_IMG_4084,      /* consume + ack only (E9327 send-only 0x4084 set) */
     A6700_CP_ACT_IMG_QUEUE,     /* consume + ack only (E9310 queue row) */
     A6700_CP_ACT_ADF_STATUS,    /* consume + ack + CP->AP 12-byte status */
     A6700_CP_ACT_ADF_STATUS_ACK,/* consume + ack only (send-only row ST1) */
@@ -5298,6 +5304,61 @@ static bool a6700_cp_img4023_is_request(const A6700CpReq *r)
            r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
            r->raw[2] == 0x23U && r->raw[3] == 0x40U &&
            (pair_a || pair_b);
+}
+
+/*
+ * cp-adf-img4084=on (E9327; needs cp-adf-status-reply=on and cp-img-set-ack=on,
+ * stage 3): the 0x90030001 pid 0x4084 row that the cp-adf-svc9004-4037 boot
+ * refuses at head 49 (E9326 section 4).  Live request (len 12, src 0x80020002):
+ *   05 00 84 40 15 00 00 80 00 00 00 00
+ * = {u16 0x0005 TYPE_PARAM_SET, u16 0x4084, u32 0x80000015, u32 0x00000000};
+ * w0 = 0x40840005, w1 = 0x80000015, w2 = 0x00000000.
+ *
+ * Decode [O] (read-only Ghidra on appFw.so, E9327 section 2): the sender is
+ *   FUN_036015a4 (one caller FUN_03599144, which is the wrapper that the
+ *   0x4084 set_aelock_mode path calls).  It builds {0x40840005, *param_1,
+ *   local_8[0]}; local_8[0] is the output of FUN_035e0e3c(param_1[1]), which
+ *   maps the AE-lock mode 0 -> 0, 1 -> 1, 2 -> 2 and asserts for any other
+ *   value.  It logs through FUN_0371766c(0x4084, buf, 4) (a local trace record
+ *   through FUN_037175d4, no wait) and sends FUN_035f2360(0x90030001, buf, 0xc,
+ *   0, 0, 0) with a NULL reply buffer, then stores 0 to its status
+ *   out-parameter.  The generic send only enqueues when the reply buffer is
+ *   NULL, so the row is send-only [I].  w1 is the global sequence word
+ *   (*param_1, the 0x8000000n family of E9323), so the value is pinned exactly.
+ *
+ * Strict matcher: dst 0x90030001, len exact (12), rawlen >= 12, src 0x80020002,
+ *   header 05 00 84 40, and the observed w1 (0x80000015) and w2 (0x00000000).
+ * Action: the shared LOW ack only, no reply and no CP->AP message.
+ * Bound [A]: 8 acks; the 9th exact match, a wrong body on the same pid and a
+ *   different length are named cp-img-set tripwires with no ack.  With the
+ *   property off the row falls through to the queue matcher and keeps the
+ *   byte-identical refusal.
+ */
+#define A6700_CP_IMG4084_PID         0x4084U     /* [O] AE-lock mode set */
+#define A6700_CP_IMG4084_LEN         12U         /* [O] observed len */
+#define A6700_CP_IMG4084_W1          0x80000015U /* [O] head-49 row in[0] */
+/*
+ * E9327 (pair B): the head-50 row of the flag-on run (r25-on, model.log idx 50):
+ *   dst=0x90030001 len=12 src=0x80020002, body 05 00 84 40 16 00 00 80 00 00 00 00
+ * Same sender FUN_036015a4 and the same w2 (AE-lock mode 0), so the in[0] word is
+ * pinned as a second exact pair, not generalised. Bound stays 8 in total.
+ */
+#define A6700_CP_IMG4084_W1B         0x80000016U /* [O] head-50 row in[0] */
+#define A6700_CP_IMG4084_W2          0x00000000U /* [O] AE-lock mode 0 (off) */
+#define A6700_CP_IMG4084_BOUND       8U          /* [A] 9th match trips */
+
+static bool a6700_cp_img4084_is_request(const A6700CpReq *r)
+{
+    bool pair_a = r->w[1] == A6700_CP_IMG4084_W1;
+    bool pair_b = r->w[1] == A6700_CP_IMG4084_W1B;
+    return r->dst == A6700_CP_IMG_SET_QID &&
+           r->len == A6700_CP_IMG4084_LEN &&
+           r->rawlen >= A6700_CP_IMG4084_LEN &&
+           r->src == A6700_CP_IMG_SET_SRC &&
+           r->raw[0] == 0x05U && r->raw[1] == 0x00U &&
+           r->raw[2] == 0x84U && r->raw[3] == 0x40U &&
+           (pair_a || pair_b) &&
+           r->w[2] == A6700_CP_IMG4084_W2;
 }
 
 /*
@@ -6829,6 +6890,33 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                     return A6700_CP_ACT_IMG_4023;
                 }
                 /*
+                 * E9327: the pid 0x4084 AE-lock row (len 12), its own opt-in,
+                 * same fail-closed shape as the 0x4023 branch above.
+                 */
+                if (s->adf_img4084 &&
+                    (r->w[0] >> 16) == A6700_CP_IMG4084_PID) {
+                    if (!a6700_cp_img4084_is_request(r)) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4084 (ae lock): not the "
+                                 "decoded len 12 row 05 00 84 40 15 00 00 80 "
+                                 "00 00 00 00 (src 0x80020002)";
+                        break;
+                    }
+                    if (!s->adf_status_reply) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4084 (ae lock): "
+                                 "cp-adf-img4084 needs cp-adf-status-reply=on";
+                        break;
+                    }
+                    if (s->img4084_acks >= A6700_CP_IMG4084_BOUND) {
+                        r->img_set_tripwire = true;
+                        r->why = "0x90030001 pid 0x4084 (ae lock): bounded at "
+                                 "8 acks, no more";
+                        break;
+                    }
+                    return A6700_CP_ACT_IMG_4084;
+                }
+                /*
                  * E9310: the five PID sets behind the 0x401c row, one flag
                  * each.  With every flag off this helper returns REFUSE and
                  * leaves r->why NULL, so the byte-identical generic refusal
@@ -7846,6 +7934,9 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                      act == A6700_CP_ACT_IMG_4023 ?
                      " (img-4023: send-only PID set 0x4023 AF mode, ack "
                      "only; CP-side store not modelled)" :
+                     act == A6700_CP_ACT_IMG_4084 ?
+                     " (img-4084: send-only PID set 0x4084 AE lock, ack "
+                     "only; CP-side store not modelled)" :
                      act == A6700_CP_ACT_SVC9004_4037 ?
                      " (svc9004-4037: send-only PID set 0x4037 "
                      "set_still_unlock, ack only; CP-side store not modelled)" :
@@ -7905,6 +7996,15 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "nothing published (img-4023 acks %u/%u)\n", r.len,
                          r.w[1], r.w[2], s->img4023_acks,
                          A6700_CP_IMG4023_BOUND);
+        }
+        if (act == A6700_CP_ACT_IMG_4084) {
+            s->img4084_acks++;
+            s->seen_img4084 = true;
+            error_printf("a6700-cp: img-4084 ack (PID 0x4084 AE lock, len %u, "
+                         "w1=0x%08x w2=0x%08x): send-only PID set consumed, "
+                         "nothing published (img-4084 acks %u/%u)\n", r.len,
+                         r.w[1], r.w[2], s->img4084_acks,
+                         A6700_CP_IMG4084_BOUND);
         }
         if (act == A6700_CP_ACT_IMG_QUEUE) {
             const A6700CpImgQueueRow *q =
@@ -11699,6 +11799,21 @@ static void sony_a6700_set_cp_adf_img4023(Object *obj, bool value,
     s->cp_adf_img4023 = value;
 }
 
+static bool sony_a6700_get_cp_adf_img4084(Object *obj, Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    return s->cp_adf_img4084;
+}
+
+static void sony_a6700_set_cp_adf_img4084(Object *obj, bool value,
+                                          Error **errp)
+{
+    SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
+
+    s->cp_adf_img4084 = value;
+}
+
 static bool sony_a6700_get_cp_adf_status_reply(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -12250,6 +12365,13 @@ static void sony_a6700_init(MachineState *machine)
                      "set_shut_drive row is an opt-in inside both gates");
         exit(1);
     }
+    if (ms->cp_adf_img4084 &&
+        (!ms->cp_adf_status_reply || !ms->cp_img_set_ack)) {
+        error_report("cp-adf-img4084 requires cp-adf-status-reply=on and "
+                     "cp-img-set-ack=on: the 0x90030001 pid 0x4084 AE-lock "
+                     "row is an opt-in inside both gates");
+        exit(1);
+    }
     if (ms->cp_adf_img4023 &&
         (!ms->cp_adf_status_reply || !ms->cp_img_set_ack)) {
         error_report("cp-adf-img4023 requires cp-adf-status-reply=on and "
@@ -12466,6 +12588,7 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_imgq[4] = ms->cp_adf_img409c;
                 cp->adf_img4022 = ms->cp_adf_img4022;
                 cp->adf_img4023 = ms->cp_adf_img4023;
+                cp->adf_img4084 = ms->cp_adf_img4084;
                 cp->adf_status_reply = ms->cp_adf_status_reply;
                 cp->adf_st5 = ms->cp_adf_st5;
                 cp->adf_st6 = ms->cp_adf_st6;
@@ -12542,6 +12665,12 @@ static void sony_a6700_init(MachineState *machine)
                 if (cp->adf_img4023 && cp->stage < 3) {
                     error_printf("a6700-cp: cp-adf-img4023=on but stage %u < "
                                  "3: the 0x90030001 pid 0x4023 ack stays "
+                                 "disabled (the cmd-4 reply gate comes "
+                                 "first)\n", cp->stage);
+                }
+                if (cp->adf_img4084 && cp->stage < 3) {
+                    error_printf("a6700-cp: cp-adf-img4084=on but stage %u < "
+                                 "3: the 0x90030001 pid 0x4084 ack stays "
                                  "disabled (the cmd-4 reply gate comes "
                                  "first)\n", cp->stage);
                 }
@@ -13395,6 +13524,21 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "AF mode (set_af_mode_i via "
                                           "FUN_03600608; header 05 00 23 40, "
                                           "w1 0x8000000d, w2 0x00000003, src "
+                                          "0x80020002) with the LOW send-ack "
+                                          "only; the sender passes a NULL "
+                                          "reply buffer, so no reply exists "
+                                          "or is invented. Needs "
+                                          "cp-adf-status-reply=on and "
+                                          "cp-img-set-ack=on; default: off)");
+    object_class_property_add_bool(oc, "cp-adf-img4084",
+                                   sony_a6700_get_cp_adf_img4084,
+                                   sony_a6700_set_cp_adf_img4084);
+    object_class_property_set_description(oc, "cp-adf-img4084",
+                                          "E9327: ack the 0x90030001 pid "
+                                          "0x4084 len 12 send-only PID set "
+                                          "AE lock (set_aelock_mode via "
+                                          "FUN_036015a4; header 05 00 84 40, "
+                                          "w1 0x80000015, w2 0x00000000, src "
                                           "0x80020002) with the LOW send-ack "
                                           "only; the sender passes a NULL "
                                           "reply buffer, so no reply exists "
