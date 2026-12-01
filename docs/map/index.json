@@ -3991,7 +3991,9 @@
         "C134",
         "C135",
         "C136",
-        "C137"
+        "C137",
+        "C1041",
+        "C1042"
       ],
       "inactive_claims": [
         "C30",
@@ -4495,7 +4497,8 @@
       "active_claims": [
         "C71",
         "C90",
-        "C92"
+        "C92",
+        "C1040"
       ],
       "inactive_claims": []
     },
@@ -29763,6 +29766,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1040",
+        "file": "9253-a6700-scanout-stage1.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F20",
         "file": "9253-a6700-scanout-stage1.md"
@@ -30029,6 +30039,19 @@
         "id": "C90",
         "file": "9271-a6700-display-scanout.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1040",
+        "file": "9271-a6700-display-scanout.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F20",
+        "file": "9271-a6700-display-scanout.md"
       }
     ],
     "E9272": [
@@ -31449,6 +31472,20 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C1041",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1042",
+        "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C998",
         "file": "9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
         "status": "open"
@@ -31535,6 +31572,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C995",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1041",
         "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
         "status": "open"
       }
@@ -31718,6 +31762,35 @@
         "id": "C1004",
         "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
         "status": "open"
+      }
+    ],
+    "E9392": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1040",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1041",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1042",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F20",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md"
       }
     ],
     "README": [
@@ -37983,6 +38056,9 @@
       "qemu-a6700"
     ],
     "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md": [
+      "qemu-a6700"
+    ],
+    "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

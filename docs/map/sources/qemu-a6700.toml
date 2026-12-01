@@ -145,6 +145,8 @@ records = [
   "E9363",
   # E9368 (F25): the GIC CPU interface is consistent (PMR toggles are guest critical sections, EOIR balanced, INTID 290 enabled and latched); the CPU 2 abort is a NULL-source memcpy (FUN_00612240) triggered by the link attachment, not the bell (claim C1004).
   "E9368",
+  # E9392 (M0): per-draw scanout log and runner summary (content draw = non-clear draw with a non-uniform window), plus the static run_i gate list (claims C1040-C1042).
+  "E9392",
 ]
 
 [[claim]]
@@ -1531,11 +1533,11 @@ next = "E9225/E9229 prove the AP side: cp-link chardev, atomic bank-A WRITE, ack
 
 [[frontier]]
 id = "F20"
-title = "Stage-1 display-scanout tap: design accepted, not implemented"
+title = "Stage-1 display-scanout tap: implemented (E9271), per-draw log and runner summary added (E9392)"
 state = "open"
 entities = ["qemu.a6700-scanout", "qemu.a6700-gpe"]
-evidence = ["E9253"]
-next = "E9253 designs a fail-closed GPE draw-destination tap (C71): display-scanout=on with a required scanout-dir, at most two latched surface windows, whole-window snapshots with SHA-256 and a recorded draw count, a console that only views the same bytes, and no file for any refused draw. Next receipts: implement the device and the runner directory creation, then run A0/A1/A2/A4/A5 observer-free; A2 settles E9216 section 7 (zero-colour clear vs untouched DRAM) by comparing the tap hash with an independent same-run pmemsave. A3/A6-with-content wait for F12. Not a panel/EVIF scanout model: libDpro_EVF.so is absent, the VFX/AIF layer registers are undecoded drop pages, and no host-drawn pixel or compatibility claim is allowed."
+evidence = ["E9253", "E9271", "E9392"]
+next = "Update (E9392, C1040): the tap is implemented (E9271) and now writes draws.jsonl (one line per accepted draw with draw count, window SHA-256, clear/changed/uniform flags) and a6700_run --scanout puts non_clear_draws and content_frame_reached into summary.json; first content frame = first non-clear draw whose window is not uniform. No run yet: the flag-off/flag-on pair is prepared in E9392 section 4. Earlier design text: E9253 designs a fail-closed GPE draw-destination tap (C71): display-scanout=on with a required scanout-dir, at most two latched surface windows, whole-window snapshots with SHA-256 and a recorded draw count, a console that only views the same bytes, and no file for any refused draw. Next receipts: implement the device and the runner directory creation, then run A0/A1/A2/A4/A5 observer-free; A2 settles E9216 section 7 (zero-colour clear vs untouched DRAM) by comparing the tap hash with an independent same-run pmemsave. A3/A6-with-content wait for F12. Not a panel/EVIF scanout model: libDpro_EVF.so is absent, the VFX/AIF layer registers are undecoded drop pages, and no host-drawn pixel or compatibility claim is allowed."
 
 [[frontier]]
 id = "F09"
@@ -1909,6 +1911,27 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9368 (F25; log-only probes and a post-bell sampler window, default off): the CP GIC (GICv2 revision 2, four CPUs) is consistent with the guest: PMR toggles (0x00/0xF8) are critical sections, every EOIR matches an acknowledge, INTID 290 is enabled and latched by the bell but never acknowledged because the cores halt. The data abort on CPU 2 (ESR 0x25, DFSR 0x807, DFAR 0x0) is a read of address 0 inside the memcpy FUN_00612240 at about 17 s (lr loaded as 0 from a zeroed source). It appears with the link attached and no publish or bell, and is absent with no link (three runs). The bell is not the trigger. The caller that passes the null source is not identified [U]."
 evidence = ["E9368", "E9363", "E9362"]
+
+[[claim]]
+id = "C1040"
+entities = ["qemu.a6700-scanout"]
+status = "open"
+text = "E9392 (M0, source change compiled, no run): the display-scanout tap gains a log-only per-draw file draws.jsonl (every accepted GPE draw: draw count, window SHA-256, clear = whole-window fill, changed, uniform, all_zero) and a6700_run --scanout summarises it. The end condition of the co-sim milestone is defined as the first content draw: a draw that is not a whole-window fill and leaves a non-uniform window [I measurement rule, not a compatibility claim]. Acceptance (flag-off vs flag-on identical UART and ring head; one clear draw today) is prepared but not measured."
+evidence = ["E9392", "E9271", "E9253"]
+
+[[claim]]
+id = "C1041"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9392 (static, Ghidra /appFw.so read-only): model::sequence_boot::run_i (FUN_0332dfa4) is a straight line of about 50 synchronous infra calls plus four async sub-sequences (license_get_i, adf_set_volume_i, regist_beep_signals_i, adf_get_func_i) awaited through i_sequence::await; every failure is a SEQUENCE FATAL ERROR (log, usleep, return) and the CP-bound senders have no timeout. CP-bound qids seen: 0x9059000e (VDF set_timecode, answered by cp-vdf-timecode), 0x92840747 (ADF: set_path 0x32a, beep volume 0x347, 0x32b, 0x165, SET_VOLUME 0x0330, system-sound address 0x033f), 0x909a015a (HDMI 0x10a/0x101/0x117), 0x912f0335 (digital level, data-returning), 0x91170319 and 0x90030001 (send-only). AP-local: 0x8092xxxx, 0x807b002b, 0x807d0035. Data-returning replies still [U]: adf_get_func table, system-sound address, digital level."
+evidence = ["E9392", "E9352", "E9356"]
+
+[[claim]]
+id = "C1042"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9392 [O-neg]: the A6700 appFw has no DefRootView, CheckerBoot or RootView strings; its UI is the monolithic UIBiz appFw (model:: and view::create_screen, virtual, vtable slot VA 0x49faca8), so the A6400 gate has no named A6700 analogue and run_i is not shown to be it. The first draw (one clear) does not wait on run_i; which model ids or events release the first screen is [U], and the xref-invisible virtual create_screen caller (H24) is the cheapest next decode."
+evidence = ["E9392", "E9352"]
 
 [[claim]]
 id = "C998"
