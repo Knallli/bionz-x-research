@@ -320,7 +320,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               ospi_model: bool = False,
               ospi_flash: Path | None = None,
               pc_sample: bool = False,
-              dram_window: bool = False) -> list[str]:
+              dram_window: bool = False,
+              qemu_args: tuple = ()) -> list[str]:
     uart = uart or Path("/dev/null")
     if not 0 <= aif_family <= 9:
         raise SystemExit(f"--cp-aif-family must be 0..9, not {aif_family}")
@@ -368,6 +369,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
     if cp_link:
         cmd += ["-chardev",
                 f"socket,id=chl_2,path={cp_link},server=on,wait=off,telnet=off"]
+    if qemu_args:
+        cmd += list(qemu_args)  # E9362: raw QEMU options, log-only use (e.g. -trace events)
     return cmd
 
 
@@ -455,7 +458,8 @@ def run(args: argparse.Namespace) -> dict:
                     tdlaif_ports, camtdl_ports, rdcl0_groups, mmio_trace,
                     ospi_model=ospi_model, ospi_flash=ospi_flash,
                     pc_sample=getattr(args, "cp_pc_sample", False),
-                    dram_window=getattr(args, "cp_dram_window", False))
+                    dram_window=getattr(args, "cp_dram_window", False),
+                    qemu_args=tuple(getattr(args, "qemu_arg", None) or ()))
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -694,6 +698,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-pc-sample", action="store_true",
                     help="E9358 log only: pass cp-pc-sample=on (PC, LR, SP and 16 bytes at PC "
                          "per CPU every 0.5 s guest time); default off")
+    ap.add_argument("--qemu-arg", action="append", default=[], metavar="ARG",
+                    help="E9362: raw extra QEMU command-line argument (repeatable); log-only use, "
+                         "e.g. --qemu-arg=-trace --qemu-arg=gic_*; default none")
     ap.add_argument("--cp-dram-window", action="store_true",
                     help="E9358 opt-in: pass cp-dram-window=on (back PA [0x10000000, 0x80000000) "
                          "as RAM, window table row 1); default off")
