@@ -299,7 +299,8 @@ def _check_socket_path_length(path: Path) -> None:
             "directory name")
 
 
-def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float) -> list:
+def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float,
+                       extra: tuple = ()) -> list:
     """The exact ``a6700_cp_run`` command of the E9254 receipt, plus the link."""
     cmd = [sys.executable, "-m", "tools.research.a6700_cp_run", str(rundir),
            "--image", str(CP_IMAGE),
@@ -315,6 +316,8 @@ def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float) -> 
     for addr, path in CP_PRELOADS:
         cmd += ["--preload", f"{addr:#x}={path}"]
     cmd += ["--cp-dmac-model", "--cp-link", str(socket_path)]
+    # E9361: extra CP runner arguments, appended last (argparse keeps the last value).
+    cmd += list(extra)
     return cmd
 
 
@@ -347,7 +350,7 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                qemu_timeout: float = DEFAULT_QEMU_TIMEOUT,
                connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
                peer_timeout: float = DEFAULT_PEER_TIMEOUT,
-               dry_run: bool = False) -> HarnessPlan:
+               dry_run: bool = False, cp_extra: tuple = ()) -> HarnessPlan:
     """Validate the configuration and build every command, starting nothing.
 
     Raises :class:`HarnessError` (pre-flight refusal, exit 2) for an
@@ -438,7 +441,7 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         rundir = harness_dir / "cp"
         cp_plan = SidePlan(name="cp", rundir=rundir, socket_path=socket_cp_path,
                            runner_command=_cp_runner_command(
-                               rundir, socket_cp_path, qemu_timeout),
+                               rundir, socket_cp_path, qemu_timeout, cp_extra),
                            qemu_command=_cp_qemu_command(rundir, socket_cp_path),
                            expected_hello_role=link.Role.CP)
 
@@ -1894,11 +1897,16 @@ def main(argv=None) -> int:
     ap.add_argument("--connect-timeout", type=float, default=DEFAULT_CONNECT_TIMEOUT)
     ap.add_argument("--peer-timeout", type=float, default=DEFAULT_PEER_TIMEOUT,
                     help="fake peer frame window (--peer fake only)")
+    ap.add_argument("--cp-extra", default="", metavar="ARGS",
+                    help="E9361: extra a6700_cp_run arguments (shell-split), appended after "
+                         "the harness CP set; the QEMU command receipt does not show them")
     ap.add_argument("--dry-run", action="store_true",
                     help="write the plan receipt without starting any process")
     args = ap.parse_args(argv)
     try:
+        import shlex
         plan = build_plan(Path(args.harness_dir), side=args.side, peer_mode=args.peer,
+                          cp_extra=tuple(shlex.split(args.cp_extra)),
                           machine_opts=args.machine_opts, socket_path=args.socket,
                           socket_cp=args.socket_cp,
                           qemu_timeout=args.qemu_timeout,
