@@ -3911,7 +3911,8 @@
         "C68",
         "C72",
         "C70",
-        "C133"
+        "C133",
+        "C134"
       ],
       "inactive_claims": [
         "C30",
@@ -3951,7 +3952,8 @@
         "C67",
         "C73",
         "C74",
-        "C133"
+        "C133",
+        "C134"
       ],
       "inactive_claims": [
         "C44",
@@ -30802,6 +30804,21 @@
         "status": "verified-offline"
       }
     ],
+    "E9322": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C134",
+        "file": "9322-a6700-img-4023-sender-and-opt-in.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9322-a6700-img-4023-sender-and-opt-in.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -36931,6 +36948,9 @@
     ],
     "9321-a6700-kmod-analysis-state-and-strmaps.md": [
       "ghidra-a6700"
+    ],
+    "9322-a6700-img-4023-sender-and-opt-in.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"

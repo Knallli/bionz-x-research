@@ -45,6 +45,7 @@ For subject lookups (an address, symbol, device, or "is E0xxx still valid?") use
 | [TOOLCHAIN.md](TOOLCHAIN.md) | Qualified current/legacy research tools, dependency pins, QEMU compatibility checks and rollback |
 | [DEPENDENCY_WORKFLOW.md](DEPENDENCY_WORKFLOW.md) | Dependency and call-chain tracing workflow |
 | [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md) | Canonical table translating ELF virtual addresses, file offsets and Ghidra addresses for the ILCE-6700 artifacts; converter `tools.research.a6700_address_map`. |
+| [A6700_DUMPING_GUIDE.md](A6700_DUMPING_GUIDE.md) | How ILCE-6700 (CXD90057) firmware and partitions are obtained (offline update decrypt, the one approved camera read), what each artifact is, where it is placed, hash rules, safety limits, troubleshooting and known gaps |
 | [A6700_SESSION_SETUP.md](A6700_SESSION_SETUP.md) | Start-of-session checklist for ILCE-6700 (`sony-a6700`) work: `a6700_preflight`, shared Ghidra MCP usage and address conventions, gdb-port and probe rules, where the current reports live |
 | ILCE-6700 CP reports | [index](a6700-cp/README.md): loader stage, resource/unit-config, stream link, backup generation, wait map, AP link, loader exec, link protocol, CP DMAC, PL330, display/audio, link harness |
 | [TCG_TRACE_WORKFLOW.md](TCG_TRACE_WORKFLOW.md) | Standard workflow: QEMU `savevm`/`loadvm` instant-resume, parameterized TCG tracing (`qemu_tcg_trace`), persistent SQLite/Ghidra symbol index (`symbol_index`), and 13-body signature scanner (`signature_scanner`) |

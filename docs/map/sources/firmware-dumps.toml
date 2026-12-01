@@ -8,7 +8,9 @@ title = "Firmware dump sets and partition identity"
 scope = """
 The local ILCE-6100 and ILCE-6400 partition sets, their integrity against stored
 manifests, the build identity each set carries, and which partitions are byte-identical
-across the two bodies."""
+across the two bodies. The ILCE-6700 (CXD90057) partition sets, their origin (offline update
+decrypt and the one approved camera read) and their placement for the emulator are summarised
+in docs/A6700_DUMPING_GUIDE.md; that guide is procedure, not evidence."""
 evidence_span = "see record index"
 reviewed = "2026-11-26"
 records = [
