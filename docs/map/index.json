@@ -89,7 +89,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9315"
+      "evidence_span": "E9201-E9202, E9205-E9316"
     },
     "storage-sd-backup": {
       "title": "Storage, SD card and backup service",
@@ -4229,7 +4229,8 @@
         "C127",
         "C128",
         "C129",
-        "C131"
+        "C131",
+        "C132"
       ],
       "inactive_claims": []
     },
@@ -30636,6 +30637,21 @@
         "file": "9315-a6700-bk4-idt-cam-preload.md"
       }
     ],
+    "E9316": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C132",
+        "file": "9316-a6700-bk4-idt-cam-observer-free.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F25",
+        "file": "9316-a6700-bk4-idt-cam-observer-free.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -36746,6 +36762,9 @@
       "qemu-a6700"
     ],
     "9315-a6700-bk4-idt-cam-preload.md": [
+      "qemu-a6700"
+    ],
+    "9316-a6700-bk4-idt-cam-observer-free.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

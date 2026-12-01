@@ -1,8 +1,8 @@
 # ILCE-6700 CP simulator — next-session handoff (post-registration backlog)
 
 This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9315 (E9315 is the newest record on disk, dated 2026-11-30). The run receipts are
-E9218–E9229 and the boot lines cited inside E9245–E9315. [`README.md`](README.md) is the
+E9230–E9316 (E9316 is the newest record on disk, dated 2026-12-01). The run receipts are
+E9218–E9229 and the boot lines cited inside E9245–E9316. [`README.md`](README.md) is the
 navigation index.
 
 ## Repository state
@@ -11,7 +11,7 @@ navigation index.
 | --- | --- |
 | Branch | `main`. The `feat/a6700-cp-sim-e9245` branch no longer exists, locally or on a remote |
 | Commit | the E9245–E9315 records are on `main` (E9297 at `0080016a`, E9315 at `bbba746b`) |
-| Map | newest registered record E9315; evidence span E9201-E9202, E9205-E9315 (`docs/map/sources/qemu-a6700.toml`) |
+| Map | newest registered record E9316; evidence span E9201-E9202, E9205-E9316 (`docs/map/sources/qemu-a6700.toml`) |
 | Full suite | **green.** Newest green receipt: `artifacts/a6700-boot/analysis/full-suite-e9304-dev-rerun.log`, `Ran 4537 tests`, `OK (skipped=500)`. The log does not record its interpreter. The earlier red run `full-suite-e9304-dev.log` (`FAILED (failures=1, skipped=500)`) is kept as history. The E9297 receipt is `full-suite-e9297-green.log` (`Ran 4053 tests`, `OK (skipped=431)`) |
 | QEMU snapshots | `artifacts/a6700-boot/qemu-snapshots/`. Each receipt pins its binary hash in its own record |
 
@@ -25,19 +25,19 @@ receipts.
   field in `emulators/qemu-a6700/hw/arm/sony-a6700.c:7282`. The pin now reads
   `imgset, adfstatus, dmatx);`. The green run above includes it.
 
-## Ranked next steps (E9315 frontier)
+## Ranked next steps (E9316 frontier)
 
 Since the E9297 handoff: F24 is closed (ST5–ST7, E9298). F23 advanced (the
 `cp-rdcl0-groups=N` family is measured, E9299). F12 advanced (the ADF rows through
-`0x90040193` pid `0x4037`, E9304–E9314). F25 advanced (the preload run, E9315). The
-ranking below is the handoff order.
+`0x90040193` pid `0x4037`, E9304–E9314). F25 advanced (the preload run, E9315; its
+observer-free run to 20 s and 90 s, E9316). The ranking below is the handoff order.
 
-1. **F25 observer-free run of the E9315 configuration.** Run the 6C+7B overlay with
-   `cp-preload=0x9139000=<sabin/idt_cam.bin>` once with no gdbstub and no single-stepping
-   (`tools/research/a6700_cp_run.py`). End the run on a guest-owned condition: the first
-   post-check `IdtTopSetStateCommand` that uses gate `0x17AF0D8`, or a data abort. A
-   dump-then-quit window is not an execution stop. The E9315 control (no preload) stays
-   gate 0 with a zero page.
+1. **F25 next boundary after E9316.** The E9315 configuration run observer-free keeps gate
+   `0x17AF0D8` = 1 through 90 s and reaches the `ADAM_BOOT` end line, but no `CAM_INIT`
+   marker appears (absence through 90 s is not proof it never completes). Next: a longer
+   bound (180–300 s) or a guest-owned end condition (a data abort after the `0x7B` check, or
+   the first post-check `IdtTopSetStateCommand` that reads gate `0x17AF0D8`). The dump-then-quit
+   window is not an execution stop. The E9315 control (no preload) stays gate 0 with a zero page.
 2. **F12 decode and framebuffer tap.** Decode `0x90030001` pid `0x4022` (len 32,
    w2 `0x01400000`), the len-12 pid `0x4023` behind it, and the meaning of the third
    `0x403d` value `0x0b`; the head freezes at 39 in `run-9314-on-b`. Then add the F20
@@ -61,7 +61,7 @@ census. Do not start M2 before the go-ahead.
 ## Known limits to keep visible
 
 - The map's `deep_reviewed` list (`docs/map/sources/qemu-a6700.toml`) covers E9205–E9244,
-  E9259, E9290–E9304 and E9308–E9315. E9245–E9258, E9260–E9289 and E9305–E9307 were
+  E9259, E9290–E9304 and E9308–E9316. E9245–E9258, E9260–E9289 and E9305–E9307 were
   registered from their opening, result and correction passages only. An earlier revision
   of the map comment claimed full reads for E9245–E9260; that claim is withdrawn.
 - The E9295 WRITE frames show that the link received them. They do not show AP

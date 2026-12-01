@@ -25,16 +25,16 @@ item 0x7B consumer contract, the IDT TOP SA-version state machine that is gated 
 0x003D block, and the retail BK4 volume measurement (map-A all-ones sentinel versus the
 map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run,
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
-the IDT TOP gate `0x17AF0D8`, and the E9314 send-only
+the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9315"
+evidence_span = "E9201-E9202, E9205-E9316"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
 # E9305-E9307 were registered from their opening, result and correction passages only; an
 # earlier revision of this comment claimed full reads for E9245-E9260, which was an
 # overstatement and is withdrawn here.
-deep_reviewed = ["E9205-E9244", "E9259", "E9290-E9304", "E9308-E9315"]
+deep_reviewed = ["E9205-E9244", "E9259", "E9290-E9304", "E9308-E9316"]
 records = [
   "E9201",
   "E9202",
@@ -56,11 +56,11 @@ records = [
   "E9230-E9244",
   "E9245-E9297",
   "E9298-E9304",
-  # E9305-E9315 are the imaging/ADF and BK4-IDT rounds that share this machine;
+  # E9305-E9316 are the imaging/ADF and BK4-IDT rounds that share this machine;
   # E9305-E9310 are registered by their own updates, E9312/E9313 by the C128/C129 update,
-  # and E9315 by the C131 update.
+  # E9315 by the C131 update, and E9316 by the C132 update.
   "E9305-E9311",
-  "E9312-E9315",
+  "E9312-E9316",
 ]
 
 [[entity]]
@@ -1203,6 +1203,13 @@ status = "verified-offline"
 text = "E9315 runs the E9313 input pair observer-free: the E9312 6C+7B overlay (3b6c1c4dcc8ddb91b30df25462bed182bd17bc2eb7bec3aa2cf50944b77d729e) plus cp-preload=0x9139000=sabin/idt_cam.bin (167,312 B, a418791bdaabde26582ff1ce3e3d2c68beb9282ba7da91d1ec14be73cd3d485b; extracted read-only from nflasha3.bin, git-ignored, not committed). In run-idtcam-01 (dump after 20 s, qemu snapshot 226a2520) the CP BSS gate 0x17AF0D8 dumps 1 and the cached word 0x17AF0E0 dumps 0xB03B003D, the idt_cam.bin first word (3d 00 3b b0): the resolver 0x002F9550 ran, window row 1 mapped V=0x8_09139000 to P=0x09139000, FUN_005F278C accepted P, and u16[P]==0x003D returned 1. p09139000.bin is byte-equal to idt_cam.bin[:4096]. The E9300/E9312 NULL read at 0x002F95A6 does not recur: klog.bin is the early-only 481-byte buffer with no register dump, stderr.log has no 2f95/IDT line, and the first UNMAPPED access is still the CAM0 RdcL0 write 0xF3410158 at PC 0x0076CA86 (64 lines, identical to baseline). No new data abort appears in the 20 s run or the 40 s repeat run-idtcam-02 (gate still 1, boottime reaches '2F0 E ADAM_BOOT'). The no-preload control run-idtcam-ctl-01 dumps gate 0, cached word 0 and a 4096-zero page, and also does not fault, which is itself evidence that FUN_005F278C accepts 0x09139000 (a failed walk would NULL-read at 0x2F95A6); only the page content differs between arms. All three runs end on the runner's own pmemsave-then-HMP-quit window (wall 20.930/40.716/20.920 s, exit_status 0), not a blanket timeout (H21); numeric virtual t is not exposed by the runner [U]. Whether CAM_INIT completes is [U] but not contradicted (no abort by 40 s). [O] for the dumps and receipts; [I] for the FUN_005F278C acceptance; [U] for the retail hardware placement."
 evidence = ["E9315"]
 
+[[claim]]
+id = "C132"
+entities = ["qemu.a6700-cp-caminit"]
+status = "verified-offline"
+text = "E9316 repeats the E9315 preload configuration observer-free (tools.research.a6700_cp_run, no gdbstub, no single-stepping) in two arms on qemu snapshot 226a2520 with the 6C+7B overlay and cp-preload=0x9139000=sabin/idt_cam.bin: dump after 20 s and dump after 90 s. Both arms dump the IDT TOP gate 0x17AF0D8 = 1 and the cached word 0x17AF0E0 = 0xB03B003D, with a 0x09139000 page byte-equal to idt_cam.bin[:4096]; the gate and page bytes are identical across the arms and to E9315 run-idtcam-01. Neither arm has a register dump, an exception or a 2f95/IDT line, and the first UNMAPPED access is still 0xF3410158 at PC 0x0076CA86 (64 lines, identical across arms). The boot-time log reaches '1: 2F0 E ADAM_BOOT' by 90 s (the 20 s arm ends at the B line). No CAM_INIT marker appears in the boot-time log, the klog or cp-uart.log (0 bytes), so CAM_INIT completion is not observed; this is not proof that it never completes (marker source and log path are [U]). Both arms end on the runner's dump-then-quit window (exit_status 0, verdict exited); the summary stop field is the first UNMAPPED write, not an execution stop. The early klog differs between arms (156 bytes; the ADC timeout values differ), so it is not a deterministic receipt. [O] for the dumps, receipts and UNMAPPED list; [O-neg] for the absence of a fault and of a marker; [I] for the ADAM_BOOT end being guest progress; [U] for CAM_INIT completion and the retail placement."
+evidence = ["E9316"]
+
 [[frontier]]
 id = "F23"
 title = "CP first-touch chain after 0xF34000A0: CamTdl, TdlAif, CAMTDL0/1/2 AIC ports, group-2 pages and the W1-W25 roadmap"
@@ -1224,8 +1231,8 @@ id = "F25"
 title = "CP CAM_INIT NULL store (tid 0x9a): item 0x6C fixed through both gates by an overlay; the abort moved to item 0x00FA007B"
 state = "open"
 entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
-evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315"]
-next = "Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
+evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315", "E9316"]
+next = "Update (E9316): the E9315 preload configuration run observer-free (no gdbstub, no single-stepping) in two arms, dump after 20 s and after 90 s (C132): the IDT TOP gate 0x17AF0D8 stays 1 and the cached word 0x17AF0E0 stays 0xB03B003D with the 0x09139000 page byte-equal to idt_cam.bin[:4096] in both arms, no 0x002F95A6 NULL read or exception appears, and the boot-time log reaches the ADAM_BOOT end line by 90 s. CAM_INIT completion is not observed: no CAM_INIT marker appears in the boot-time log, klog or cp-uart.log, which is not proof it never completes (marker source and log path [U]). The next boundary is a longer bound (180 to 300 s) or a guest-owned end condition (a data abort after the 0x7B check, or the first post-check IdtTopSetStateCommand that reads the gate); the first UNMAPPED access 0xF3410158 precedes the check, so --mmio-stop on there would not be an after-check stop. Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
 
 [[frontier]]
 id = "F26"
