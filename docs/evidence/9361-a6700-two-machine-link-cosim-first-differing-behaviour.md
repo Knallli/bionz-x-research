@@ -1,5 +1,7 @@
 # E9361 - ILCE-6700 two-machine co-sim: the AP sends 26 bank-A WRITEs into the CP ring and never rings the CP bell; the CP applies the writes and never enters its INTID 290 handler
 
+> **Correction (2026-12-03, E9376, claim C1016):** "the AP never rings the CP bell" was an emulator gap (no GPIO-to-link wire, P18 RDATA read the external input), not firmware behaviour. With the opt-in `cp-link-bell` the AP rings the bell (36 doorbells, 36 CP INTID 290 bells).
+
 Date: 2026-12-02. Scope: the first real AP+CP run through `tools.research.a6700_link_harness --side both` (observer-free, `mmio-stop off` on the CP, gates `--stall-after 60 --max-wall 200`). Question: what the first frames are in each direction, whether the CP consumes AP rows, and the next awaited condition.
 
 Outcome: the two machines link and exchange data. The AP's publish path writes its ring, the CP accepts every row, and no reply comes back. The first differing behaviour is at the doorbell: the AP's bank-A route never issues a BELL, so the CP's INTID 290 line is not raised and its consumer handler `0xBD2330` is not entered. Log-sink identification (step 2) and the AP start command (step 3) are not done in this record.

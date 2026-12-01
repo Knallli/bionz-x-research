@@ -1,11 +1,47 @@
-# ILCE-6700 CP simulator: next-session handoff
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-03)
 
-This is a handoff, not a result. The technical contracts are numbered evidence
-E9230–E9352. The newest records are E9352 (F12 head 28: log-only `ap-send-trace` names the `0x9059000e` sender, opt-in `cp-vdf-timecode` replies, head 27 -> 28, claim C986), E9351 (opt-in `cp-ospi-model`: the CONFIG idle wait passes, the stall moves to the `+0x14` readback wait, claim C985), E9350 (F25 CP catch-all MMIO trace, opt-in `mmio-trace`: a sustained `0xF1054000` poll, no model; see the F25 pointer below), E9349 (AP link-speed contract, opt-in `pcie-link-gen3`), E9348 (opt-in cp-adf-svc0330 ack), E9347 (F12 cmd 0x0330 CP reply, static), E9346 (the /proc/osal/uipc read handler and the dumper caller, static), E9345 (static decode after the F28 uipc line, 2026-12-01), E9344 (F28 opt-in root-status model),
-E9343 (`a6700_run` early-exit gates), E9342 (F25 observer-free CAM_INIT runs), E9341
-(0x0330 receiver ownership), E9340 (F28 stall caller) and E9336–E9339 (F12 ADF rows
-and the 0x0330 sender). The run receipts are E9218–E9229 and the boot lines cited inside
-E9245–E9322. [`README.md`](README.md) is the navigation index.
+This is a handoff, not a result. Strategy: two-process AP+CP co-sim (option B of
+`artifacts/a6700-boot/analysis/notes/strategy/2026-12-02_a6400_vs_a6700_approach_review.md`) with the
+critical path M0..M9 below. Progress metric: the M0 gate list and the scanout draw count, not the ring
+head. Newest records: E9392 (M0), E9376 (F17 bell), E9373 (log plugin and CP milestones), E9372 (abort
+input matrix), E9365 (rowcheck), E9364 (cp-adf-so10). [`README.md`](README.md) is the navigation index.
+Evidence labels: [O] observed, [I] inference, [A] assumption, [U] unknown.
+
+## Owner rules for the next session
+- At most 2 swarm agents run QEMU at once; the orchestrator assigns slots.
+- Subagents are Sonnet 5.5 at medium effort.
+- Never run the full test suite; focused test modules only.
+- No real camera access for now.
+- RAM is not a blocker: never limit or skip QEMU runs over memory.
+- Clean up QEMU: SIGTERM the runners (never SIGKILL), verify with `ps`.
+- Each parallel agent gets a reserved E-ID/claim range; only the consolidation agent writes status and this file.
+- Tooling approved, not yet done: `a6700_run` exits nonzero on fail verdicts and uses the same verdict names as `a6700_cp_run`.
+
+## Milestones (M0..M9)
+| M | State | Next concrete step |
+| --- | --- | --- |
+| M0 end condition | Done (342a9118, 09f09b0e, E9392): per-draw scanout log, `a6700_run --scanout` summary, run_i gate list. Flag-off/flag-on validation pair pending. | Constructor scan for `view`: ADRP+ADD to vtable words 0x49fac88 / 0x49fac90 (vptr = vtable + 16), then decode `FUN_01a453d4` (view::create_screen, vtable slot 0x49faca8); build the ordered id/event list. |
+| M1 one time base | Lockstep done (81c13fbd, `--timebase host\|icount\|lockstep`); validation pending (two lockstep runs, equal digest, skew 0; command in `notes/m1/2026-12-02_m1_timebase_decision.md`). | Run the validation, then flip the harness default after two passes; label host-time results [U]. |
+| M2 audit HELLO | Abort is NOT caused by the link (E9372, C1004 refuted): it follows the missing overlay backup or `idt_cam.bin` preload; attach changes no CP-visible state. | Config D (missing inputs, no link) with `--cp-pc-sample-window 15000000000:18000000000 --cp-pc-sample`: abort PC and r1; then find which input data the table read uses. |
+| M3 AP doorbell | Bell wired (0af515a1, E9376): 36 doorbells -> 36 CP INTID 290 bells, 35 WRITEs, harness 12/12; no flag-off control on the final binary. | Rerun the c9376f recipe with complete CP inputs (overlay backup + `idt_cam.bin` preload) + `--timebase lockstep` + `--cp-pc-sample`; check the INTID 290 handler 0xBD2330 and READ_REQ; flag-off control. |
+| M4 CP ready | ADAM_BOOT reached, ADAM_READY (0x1548EC) not within 60 s; log channel 0x8F013A has no registered callback (E9373); plugin fixed (dab432b3). NB archive source open. | Rerun the plugin without the 558cec flood on full inputs for 150 s; settle the NB archive source (hash-pinned input or updater-derived NOR image, E9357). |
+| M5 first CP-consumed row | Not started (needs M3/M4): CP READ_REQ for a published descriptor, handler runs, reply lands in the AP bank. | Pick a row with a statically known reply (head-27 0x0330 SET_VOLUME, 12 bytes) with every AP `cp-*` reply opt-in off. |
+| M6 parity | Not started. | Diff each existing opt-in reply against the CP's real reply (E9362 zero payload first). Stop adding AP-side reply opt-ins for data-returning rows. |
+| M7 snapshot | Not started. | Quiesced-link snapshot (or option C) once M6 holds. |
+| M8 CP device waits | Not started. | Model only devices the co-sim CP blocks on, in the M0 gate order. |
+| M9 first content frame | Not reached: one clear draw only. | Tap shows draw count > 1 with a non-uniform window from original appFw, observer-free, with flag-off control. |
+
+## Other open frontiers
+- F12 per-row opt-ins are frozen. `cp-adf-so10` (E9364) was only tested on superset builds. Checker `a6700_cosim_rowcheck` (E9365): rowcheck identities need `ap-send-trace`, which needs cp-peer and conflicts with cp-link.
+- F28: the last UART line follows `uipc_oom` from `osal_valloc_msg_wait`/`osal_dynamic_id` (message-pool exhaustion, [I]); revisit after the co-sim drains messages (`notes/f28/2026-12-01_f28_stall_wait_static.md`).
+- F27 paused: rm2 binding closed, SD-slot plan (not applied) in `notes/f27/2026-12-01-sd-slot-plan.md`.
+- F26 (DWC3 M2) needs the owner's explicit go-ahead.
+
+## Uncommitted work at consolidation
+- `.mcp.json.bak-2026-12-01` (untracked, device-local backup, owner: Simon, leave untracked). Nothing else was uncommitted.
+- QEMU build check: `emulators/qemu-a6700` HEAD builds in a private tree (see the consolidation report); the shared `~/qemu-a6700-build/qemu-10.0.0` holds older installed machine sources but remains a usable clone source.
+
+# Older handoffs (history, newest first)
 
 ## HANDOFF (E9362): F12 head 28 -> 29 with the 0x033f opt-in; next row is the 1504-byte stream to 0x92B4086F
 
@@ -203,3 +239,4 @@ static check). The expected fail-closed stop with the E9281 flag set and no
   `ghidra-cp`.
 - Preserve failed receipts. No camera, USB, SD or host `/dev/mem` access in ordinary
   simulator work.
+

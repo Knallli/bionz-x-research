@@ -89,7 +89,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9316"
+      "evidence_span": "E9201-E9202, E9205-E9392"
     },
     "storage-sd-backup": {
       "title": "Storage, SD card and backup service",
@@ -3730,7 +3730,9 @@
         "C990",
         "C994",
         "C996",
-        "C999"
+        "C999",
+        "C1016",
+        "C1017"
       ],
       "inactive_claims": [
         "C09"
@@ -3777,13 +3779,16 @@
         "C993",
         "C995",
         "C997",
-        "C1004",
-        "C998"
+        "C998",
+        "C1010",
+        "C1012",
+        "C1013"
       ],
       "inactive_claims": [
         "C49",
         "C53",
-        "C54"
+        "C54",
+        "C1004"
       ]
     },
     "qemu.a6700-gpe": {
@@ -4037,7 +4042,10 @@
         "C134",
         "C135",
         "C136",
-        "C137"
+        "C137",
+        "C1011",
+        "C1016",
+        "C1017"
       ],
       "inactive_claims": [
         "C44",
@@ -30789,6 +30797,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1010",
+        "file": "9315-a6700-bk4-idt-cam-preload.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F25",
         "file": "9315-a6700-bk4-idt-cam-preload.md"
@@ -31643,6 +31658,20 @@
         "id": "C996",
         "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1012",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1013",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
       }
     ],
     "E9360": [
@@ -31682,6 +31711,26 @@
         "id": "C999",
         "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1016",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1017",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F17",
+        "file": "9361-a6700-two-machine-link-cosim-first-differing-behaviour.md"
       }
     ],
     "E9362": [
@@ -31704,7 +31753,7 @@
         "kind": "claim",
         "id": "C1004",
         "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
-        "status": "open"
+        "status": "refuted"
       },
       {
         "area": "qemu-a6700",
@@ -31727,7 +31776,7 @@
         "kind": "claim",
         "id": "C1004",
         "file": "9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
-        "status": "open"
+        "status": "refuted"
       }
     ],
     "E9364": [
@@ -31761,7 +31810,100 @@
         "kind": "claim",
         "id": "C1004",
         "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1010",
+        "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
         "status": "open"
+      }
+    ],
+    "E9372": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1004",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1010",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1011",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1017",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F25",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F17",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md"
+      }
+    ],
+    "E9373": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1012",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1013",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F25",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md"
+      }
+    ],
+    "E9376": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1016",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1017",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F17",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md"
       }
     ],
     "E9392": [
@@ -38056,6 +38198,15 @@
       "qemu-a6700"
     ],
     "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md": [
+      "qemu-a6700"
+    ],
+    "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md": [
+      "qemu-a6700"
+    ],
+    "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md": [
+      "qemu-a6700"
+    ],
+    "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md": [
       "qemu-a6700"
     ],
     "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md": [

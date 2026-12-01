@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9316"
+evidence_span = "E9201-E9202, E9205-E9392"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -147,6 +147,12 @@ records = [
   "E9368",
   # E9392 (M0): per-draw scanout log and runner summary (content draw = non-clear draw with a non-uniform window), plus the static run_i gate list (claims C1040-C1042).
   "E9392",
+  # E9372 (F25 successor): eight-run matrix; the CPU 2 abort follows the missing overlay backup / idt_cam preload, not the link (claims C1010-C1011; C1004 refuted).
+  "E9372",
+  # E9373 (M4): cp_log_trace plugin fix (AArch64 register view only), ADAM_BOOT reached and ADAM_READY not in 60 s, log channel 0x8F013A has no static consumer (claims C1012-C1013).
+  "E9373",
+  # E9376 (F17): opt-in cp-link-bell wires the AP pcie-if GPIO doorbell to the link; E9361's "AP never rings the bell" was an emulator gap (claims C1016-C1017).
+  "E9376",
 ]
 
 [[claim]]
@@ -1359,8 +1365,8 @@ id = "F25"
 title = "CP CAM_INIT NULL store (tid 0x9a): item 0x6C fixed through both gates by an overlay; the abort moved to item 0x00FA007B"
 state = "open"
 entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
-evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315", "E9316"]
-next = "Update (E9316): the E9315 preload configuration run observer-free (no gdbstub, no single-stepping) in two arms, dump after 20 s and after 90 s (C132): the IDT TOP gate 0x17AF0D8 stays 1 and the cached word 0x17AF0E0 stays 0xB03B003D with the 0x09139000 page byte-equal to idt_cam.bin[:4096] in both arms, no 0x002F95A6 NULL read or exception appears, and the boot-time log reaches the ADAM_BOOT end line by 90 s. CAM_INIT completion is not observed: no CAM_INIT marker appears in the boot-time log, klog or cp-uart.log, which is not proof it never completes (marker source and log path [U]). The next boundary is a longer bound (180 to 300 s) or a guest-owned end condition (a data abort after the 0x7B check, or the first post-check IdtTopSetStateCommand that reads the gate); the first UNMAPPED access 0xF3410158 precedes the check, so --mmio-stop on there would not be an after-check stop. Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
+evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315", "E9316", "E9372", "E9373"]
+next = "Update (E9372, E9373; M2/M4): the CPU 2 NULL abort follows the missing overlay backup or idt_cam preload, not the link; ADAM_BOOT is reached and ADAM_READY (0x1548EC) is not within 60 s; the log channel 0x8F013A has no static consumer. Next: abort PC and r1 via --cp-pc-sample-window 15000000000:18000000000 on the missing-input case, then the NB archive source. Earlier text: Update (E9316): the E9315 preload configuration run observer-free (no gdbstub, no single-stepping) in two arms, dump after 20 s and after 90 s (C132): the IDT TOP gate 0x17AF0D8 stays 1 and the cached word 0x17AF0E0 stays 0xB03B003D with the 0x09139000 page byte-equal to idt_cam.bin[:4096] in both arms, no 0x002F95A6 NULL read or exception appears, and the boot-time log reaches the ADAM_BOOT end line by 90 s. CAM_INIT completion is not observed: no CAM_INIT marker appears in the boot-time log, klog or cp-uart.log, which is not proof it never completes (marker source and log path [U]). The next boundary is a longer bound (180 to 300 s) or a guest-owned end condition (a data abort after the 0x7B check, or the first post-check IdtTopSetStateCommand that reads the gate); the first UNMAPPED access 0xF3410158 precedes the check, so --mmio-stop on there would not be an after-check stop. Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
 
 [[frontier]]
 id = "F26"
@@ -1528,8 +1534,8 @@ id = "F17"
 title = "AP-CP link: first CP bank-A publish DONE (E9295, 10 WRITE frames); AP-side consumption, ordering and the relay are open"
 state = "in-progress"
 entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link", "qemu.a6700-cp-dmac", "qemu.a6700-cp-link-transport"]
-evidence = ["E9225", "E9246", "E9254", "E9255"]
-next = "E9225/E9229 prove the AP side: cp-link chardev, atomic bank-A WRITE, ack, BELL(P17.4/INTID 92), 27 frames, fail-closed out-of-range probe, and the bank-B READ_REQ/READ_RESP end-to-end (reads_served 1, AP DRAM 0x4081fd140 len 8). E9246 adds the fail-closed CP DMAC model (C63), E9254 the CP-side cp-link transport (C73), and E9255 the both-side harness bridge with an explicit space/PA routing table (C74): typed frames, CP-owned ring words refused all-or-nothing, space-AP writes into the DMAC shadow only, READ_REQ from CP DRAM, BELL -> INTID 290/289, and a BELL 1.5 s after the handshake sets 0x019CA570 snd_init_done = 1 with 'PCIeIF Trigger from other chip'. Next receipts: (1) a real --side both run on a host with >= 8 GiB free (or reduced machine RAM) - the E9255 refusal was 6.02 GiB of guest RAM against 5.59 GiB reclaimable; (2) keep the CP guest alive past the first AP bank-A publish so the bridge records the relocated WRITE, the CP transport's own READ_RESP and the E9240 section 5.4 lockstep ack; (3) with a live link, drive the first guest-driven bank-A publish (kick +0x128, llp 0x011DFA00, control 0x300, issue +0x010) and assert the three ordered copies -> one WRITE frame -> bit 0 of +0x4C -> INTID 403 -> the ISR W1C; (4) decide the CP_POOL address naming (AP 0x6_... vs CP DRAM) from an identity-matched bank-B receipt; (5) retire the [A] STBY/JUMP cell with the real producer. The AP-side cp-peer remains the default backend and its E9214-E9216 receipts are unchanged."
+evidence = ["E9225", "E9246", "E9254", "E9255", "E9361", "E9372", "E9376"]
+next = "Update (E9376, E9372; M3): the AP bell is wired (opt-in cp-link-bell, 36 doorbells -> 36 CP INTID 290 bells, 35 WRITEs); CP READ_REQ and replies are still 0 and the INTID 290 handler 0xBD2330 entry is unverified. The CPU 2 abort is tied to missing CP inputs, not the link (E9372). Next: rerun the c9376f recipe with complete CP inputs (overlay backup and idt_cam.bin preload), --timebase lockstep and --cp-pc-sample, then a flag-off control. Earlier text: E9225/E9229 prove the AP side: cp-link chardev, atomic bank-A WRITE, ack, BELL(P17.4/INTID 92), 27 frames, fail-closed out-of-range probe, and the bank-B READ_REQ/READ_RESP end-to-end (reads_served 1, AP DRAM 0x4081fd140 len 8). E9246 adds the fail-closed CP DMAC model (C63), E9254 the CP-side cp-link transport (C73), and E9255 the both-side harness bridge with an explicit space/PA routing table (C74): typed frames, CP-owned ring words refused all-or-nothing, space-AP writes into the DMAC shadow only, READ_REQ from CP DRAM, BELL -> INTID 290/289, and a BELL 1.5 s after the handshake sets 0x019CA570 snd_init_done = 1 with 'PCIeIF Trigger from other chip'. Next receipts: (1) a real --side both run on a host with >= 8 GiB free (or reduced machine RAM) - the E9255 refusal was 6.02 GiB of guest RAM against 5.59 GiB reclaimable; (2) keep the CP guest alive past the first AP bank-A publish so the bridge records the relocated WRITE, the CP transport's own READ_RESP and the E9240 section 5.4 lockstep ack; (3) with a live link, drive the first guest-driven bank-A publish (kick +0x128, llp 0x011DFA00, control 0x300, issue +0x010) and assert the three ordered copies -> one WRITE frame -> bit 0 of +0x4C -> INTID 403 -> the ISR W1C; (4) decide the CP_POOL address naming (AP 0x6_... vs CP DRAM) from an identity-matched bank-B receipt; (5) retire the [A] STBY/JUMP cell with the real producer. The AP-side cp-peer remains the default backend and its E9214-E9216 receipts are unchanged."
 
 [[frontier]]
 id = "F20"
@@ -1908,9 +1914,10 @@ evidence = ["E9363", "E9362", "E9361"]
 [[claim]]
 id = "C1004"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
-text = "E9368 (F25; log-only probes and a post-bell sampler window, default off): the CP GIC (GICv2 revision 2, four CPUs) is consistent with the guest: PMR toggles (0x00/0xF8) are critical sections, every EOIR matches an acknowledge, INTID 290 is enabled and latched by the bell but never acknowledged because the cores halt. The data abort on CPU 2 (ESR 0x25, DFSR 0x807, DFAR 0x0) is a read of address 0 inside the memcpy FUN_00612240 at about 17 s (lr loaded as 0 from a zeroed source). It appears with the link attached and no publish or bell, and is absent with no link (three runs). The bell is not the trigger. The caller that passes the null source is not identified [U]."
-evidence = ["E9368", "E9363", "E9362"]
+status = "refuted"
+superseded_by = "C1010"
+text = "E9368 (F25; log-only probes and a post-bell sampler window, default off): the CP GIC (GICv2 revision 2, four CPUs) is consistent with the guest: PMR toggles (0x00/0xF8) are critical sections, every EOIR matches an acknowledge, INTID 290 is enabled and latched by the bell but never acknowledged because the cores halt. The data abort on CPU 2 (ESR 0x25, DFSR 0x807, DFAR 0x0) is a read of address 0 inside the memcpy FUN_00612240 at about 17 s (lr loaded as 0 from a zeroed source). It appears with the link attached and no publish or bell, and is absent with no link (three runs). The bell is not the trigger. The caller that passes the null source is not identified [U]. SUPERSEDED (refuted in part): the claim that link attachment triggers the abort compared runs with different CP inputs; E9372 shows the abort follows the missing overlay backup / idt_cam preload (C1010). The GIC-consistency part stands."
+evidence = ["E9368", "E9363", "E9362", "E9372"]
 
 [[claim]]
 id = "C1040"
@@ -1946,3 +1953,45 @@ entities = ["qemu.a6700-board"]
 status = "open"
 text = "E9365 (F12; offline, no QEMU run): tools.research.a6700_cosim_rowcheck reports per AP ring row written, bell, CP READ_REQ, CP->AP reply write, AP head-word update and run-level handler reach from a two-machine harness run directory (harness decision stream, AP model.log with ap-send-trace, CP pc-sample/mmio-trace), against a table of the expected CP handlers and reply layouts of the decoded rows (0x0330, 0x033f, vdf 0x0205, send-only rows, the 0x92B4086F stream). On the E9361 run it reports 26 rows with no bell, fetch, reply or head update, matching E9361."
 evidence = ["E9365", "E9361", "E9364"]
+
+[[claim]]
+id = "C1010"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9372 (F25 successor, standalone sony-a6700-cp, eight runs f25b-A..H, host-time clock): the CPU 2 data abort (ESR 0x25, DFAR 0) occurs with NO link whenever either the caminit overlay backup or the idt_cam.bin preload at 0x9139000 is missing (runs B, D, G, H) and is absent with both, with or without the HELLO link (runs E, F). The earlier link-trigger conclusion (E9368, C1004) was confounded by different CP inputs. The faulting PC and the zero table are [U]; the memcpy attribution is unproven."
+evidence = ["E9372", "E9368", "E9315"]
+
+[[claim]]
+id = "C1011"
+entities = ["qemu.a6700-cp-link"]
+status = "open"
+text = "E9372 (code audit of sony-a6700-cp.c): link attach and HELLO acceptance change no CP-visible memory, register or interrupt line; only publish, WRITE, READ_REQ and BELL traffic is guest-visible. Host chardev timing is the only attach-time difference [I]."
+evidence = ["E9372"]
+
+[[claim]]
+id = "C1012"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9373 (M4): the cp_log_trace plugin reported 0 events because this QEMU build offers only the AArch64 register view for the CP vCPUs; fixed to report hits with regs=unavailable (validated at 0x612240 and 0x558cec). On config D (60 s, no link) ADAM_BOOT 0x153E84, the printer 0x153F90 and the send site 0x153FF2 are hit; ADAM_READY 0x1548EC is not hit in 60 s. Return value of the send not readable."
+evidence = ["E9373", "E9359"]
+
+[[claim]]
+id = "C1013"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9373 (static, Ghidra read-only): the milestone printer 0x153F90 calls the synchronous osal_snd_sync_msg (0x558CEC) on qid 0x8F013A; no registrant with low half-word 0x013A exists among the decoded registrant callers, so the text is dropped (return 0xFFFFFC04), not queued [I]; this supersedes the E9359 reading. ADAM_READY is the NB transfer completion callback and signals nothing to the AP; the NB archive source is open [U]."
+evidence = ["E9373", "E9359"]
+
+[[claim]]
+id = "C1016"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-board"]
+status = "open"
+text = "E9376 (F17, static decode): the E9361 statement that the AP never rings the CP bell was an emulator gap: the AP model had no GPIO-to-link wire and P18 RDATA read the external input, so pcie-if.ko pcieif_set_interrupt (0x3e20, read P18.9/P18.8, write the inverse) never toggled. Firmware gates the toggle only on the send thread running. The pin-to-INTID 290/289 wire is undeclared in any image [I]."
+evidence = ["E9376", "E9361"]
+
+[[claim]]
+id = "C1017"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-board"]
+status = "open"
+text = "E9376 (run c9376f, opt-in cp-link-bell=on, host timebase so timing is [U], latch RDATA is an [A]): 36 AP doorbells, 36 BELL frames, CP log 36 x 'BELL ch 0 -> INTID 290', 35 WRITEs applied, harness 12/12. CP READ_REQ 0, replies 0, handler entry unverified; no flag-off control on the final binary (E9361 is the behavioural control)."
+evidence = ["E9376", "E9361", "E9372"]

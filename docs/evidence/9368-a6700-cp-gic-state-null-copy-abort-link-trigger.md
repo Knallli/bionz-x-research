@@ -1,5 +1,7 @@
 # E9368 - ILCE-6700 CP: the GIC CPU interface is not stuck; the data abort on CPU 2 is a NULL-source copy that the link attachment triggers, not the bell
 
+> **SUPERSEDED in part (2026-12-03, E9372, claim C1004 refuted):** section 4 and the title claim "the link attachment triggers the abort" are refuted. The compared runs used different CP inputs; an eight-run matrix (`artifacts/a6700-boot/f25b-A..H`) shows the abort whenever the caminit overlay backup or the `idt_cam.bin` preload is missing, with or without the link. The GIC-consistency findings (sections 1-2) stand. The memcpy attribution is also unproven (E9369 window run: CPU 2 in a table lookup at 0x5FB4xx).
+
 Date: 2026-12-02. Scope: the question after E9363 (INTID 290 latched but never dispatched; a NULL data abort on CPU 2): whether the GIC state is the guest's real state or a model bug, what the abort is, and whether the bell causes it. Map entry C1004 (see section 6).
 
 Outcome: (1) the GIC is consistent: the priority mask toggles are the guest's critical sections, every EOIR matches an acknowledge, and INTID 290 is enabled and latched. It is simply never acknowledged because the cores halt before the bell can be taken. (2) The data abort is a read of address 0 from a memcpy whose source is null. It appears with the link attached, with or without a publish and bell, and it is absent in the three runs with no link. The bell does not cause it. (3) The caller that passes the null source is not identified yet.

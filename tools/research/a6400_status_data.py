@@ -221,19 +221,20 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-02",
     latest=EvidenceRef(
-        evidence_id="E9363",
-        path="docs/evidence/9363-a6700-cp-bell-latched-then-data-abort-and-exception-halt.md",
+        evidence_id="E9392",
+        path="docs/evidence/9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
         date="2026-12-02",
-        title="ILCE-6700 CP: the INTID 290 bell is latched but not taken; a publish plus bell gives a NULL data abort on CPU 2 and an exception halt",
+        title="ILCE-6700 M0: first UI content frame defined and measured (per-draw scanout log), and the appFw sequence_boot::run_i gate list",
         demonstrated=(
-            "Log-only GIC and interrupt traces show the bell is latched and selected on the standalone CP, not taken (priority mask 0). "
-            "A publish plus bell gives a NULL data abort (DFAR 0) and the other cores halt in the exception-halt loop. Without link traffic "
-            "there is no abort (E9363). The AP side opt-in cp-adf-svc033f answers the 0x033f row with a 24-byte reply and moves the ring head 28 -> 29 (E9362)."
+            "The display-scanout tap gains a per-draw log and the runner summarises it, so the first content frame is defined as the first non-clear "
+            "draw with a non-uniform window (E9392). Static decode lists the run_i gate sequence. Co-sim state: the AP bell is wired and the CP gets "
+            "36 INTID 290 bells for 35 WRITEs (E9376); the CPU 2 abort follows missing CP inputs, not the link (E9372); the CP reaches ADAM_BOOT "
+            "but not ADAM_READY (E9373)."
         ),
         boundary=(
-            "Offline QEMU contract with opt-in models, not firmware compatibility. The CP abort's faulting PC is not located, and the consumer "
-            "state the bell needs is not identified. The 0x033f payload is a boot-state observation (zero), and the 1504-byte stream to 0x92B4086F "
-            "is not decoded. No UART milestone, no camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract with opt-in models, not firmware compatibility. No content frame yet (one clear draw); the M0 flag-off/flag-on "
+            "validation pair and the M1 lockstep validation are not run; the CP abort PC, the CP consumer and the NB archive source are open. "
+            "No camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
