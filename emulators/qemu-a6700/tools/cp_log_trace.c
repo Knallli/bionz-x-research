@@ -13,6 +13,9 @@
  *   qid=<hex>         queue id low half-word filter for send= (default 0x13A)
  *   msglen=<n>        bytes of the message to dump (default 64, max 256)
  *   at=<va>           plain probe: r0..r3, lr (repeatable, max 16)
+ *   nullrange=<lo>-<hi>  (hex, repeatable, max 8) for instructions in [lo,hi): a data access whose
+ *                     address is below 0x1000 prints cpu, pc, r0..r12, sp, lr and the access address
+ *                     (log-only; locates a NULL dereference before the guest takes the abort)
  *   max=<n>           hard event bound (default 100000)
  */
 #include <glib.h>
@@ -34,6 +37,9 @@ static uint32_t qid = 0x13A;
 static unsigned msglen = 64;
 static uint64_t at_va[MAX_AT];
 static int n_at;
+#define MAX_NR 8
+static uint64_t nr_lo[MAX_NR], nr_hi[MAX_NR];
+static int n_nr;
 static uint64_t max_events = 100000;
 static uint64_t events;
 static uint64_t seq;
@@ -63,6 +69,14 @@ static void vcpu_init(qemu_plugin_id_t id, unsigned int vcpu_index)
         }
     }
     reg_ok[vcpu_index] = reg_h[vcpu_index][0] && reg_h[vcpu_index][1] && reg_h[vcpu_index][14];
+    if (!reg_ok[vcpu_index]) {
+        /* Diagnostic: the guest register view has no r0/r1/lr (AArch64 gdb view of an AArch32 CPU?). */
+        fprintf(stderr, "cp_log_trace: vcpu %u has no r0/r1/lr; registers offered:", vcpu_index);
+        for (guint i = 0; i < regs->len && i < 12; i++) {
+            fprintf(stderr, " %s", g_array_index(regs, qemu_plugin_reg_descriptor, i).name);
+        }
+        fprintf(stderr, " (%u total)\n", regs->len);
+    }
     g_array_free(regs, TRUE);
 }
 
@@ -116,13 +130,37 @@ static void cb_send(unsigned int cpu, void *udata)
 
 static void cb_at(unsigned int cpu, void *udata)
 {
-    if (!reg_ok[cpu] || events >= max_events) {
+    if (events >= max_events) {
         return;
     }
     events++;
+    if (!reg_ok[cpu]) {
+        /* The plugin API offers only the AArch64 view here: report the hit, no register values. */
+        fprintf(out, "AT 0x%08" PRIx64 " seq=%" PRIu64 " cpu=%u regs=unavailable\n",
+                (uint64_t)(uintptr_t)udata, seq++, cpu);
+        fflush(out);
+        return;
+    }
     fprintf(out, "AT 0x%08" PRIx64 " seq=%" PRIu64 " cpu=%u r0=0x%08x r1=0x%08x r2=0x%08x r3=0x%08x lr=0x%08x\n",
             (uint64_t)(uintptr_t)udata, seq++, cpu, rd(cpu, 0), rd(cpu, 1), rd(cpu, 2),
             rd(cpu, 3), rd(cpu, 14));
+    fflush(out);
+}
+
+static void cb_mem(unsigned int cpu, qemu_plugin_meminfo_t info, uint64_t vaddr, void *udata)
+{
+    if (vaddr >= 0x1000 || !reg_ok[cpu] || events >= max_events) {
+        return;
+    }
+    events++;
+    fprintf(out, "NULLACC seq=%" PRIu64 " cpu=%u pc=0x%08" PRIx64 " %s vaddr=0x%08" PRIx64 "\n",
+            seq++, cpu, (uint64_t)(uintptr_t)udata,
+            qemu_plugin_mem_is_store(info) ? "store" : "load", vaddr);
+    fprintf(out, "  ");
+    for (int k = 0; k < 15; k++) {
+        fprintf(out, "%s=%08x ", REGN[k], rd(cpu, k));
+    }
+    fputc('\n', out);
     fflush(out);
 }
 
@@ -134,6 +172,12 @@ static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
         uint64_t va = qemu_plugin_insn_vaddr(insn) & ~1ULL;
         if (send_va && va == send_va) {
             qemu_plugin_register_vcpu_insn_exec_cb(insn, cb_send, QEMU_PLUGIN_CB_R_REGS, NULL);
+        }
+        for (int k = 0; k < n_nr; k++) {
+            if (va >= nr_lo[k] && va < nr_hi[k]) {
+                qemu_plugin_register_vcpu_mem_cb(insn, cb_mem, QEMU_PLUGIN_CB_R_REGS,
+                                                 QEMU_PLUGIN_MEM_RW, (void *)(uintptr_t)va);
+            }
         }
         for (int k = 0; k < n_at; k++) {
             if (va == at_va[k]) {
@@ -181,6 +225,13 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
                 return -1;
             }
             at_va[n_at++] = strtoull(v, NULL, 16);
+        } else if (!strcmp(k, "nullrange")) {
+            char *dash = strchr(v, '-');
+            if (!dash || n_nr >= MAX_NR) {
+                return -1;
+            }
+            nr_lo[n_nr] = strtoull(v, NULL, 16);
+            nr_hi[n_nr++] = strtoull(dash + 1, NULL, 16);
         } else if (!strcmp(k, "max")) {
             max_events = strtoull(v, NULL, 0);
         } else {
