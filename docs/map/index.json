@@ -31138,6 +31138,14 @@
         "file": "9338-a6700-svc909a-cmd-0127-send-only-ack.md"
       }
     ],
+    "E9339": [
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F12",
+        "file": "9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -37317,6 +37325,9 @@
       "qemu-a6700"
     ],
     "9338-a6700-svc909a-cmd-0127-send-only-ack.md": [
+      "qemu-a6700"
+    ],
+    "9339-a6700-svc92840747-cmd-0330-set-volume-reply-contract.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
