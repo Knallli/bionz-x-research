@@ -178,6 +178,39 @@ class MakeMapbOverlay(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "map B holds no value"):
             ov.make_mapb_overlay(self.base, (0x00100000,))
 
+    def _full_block0_volume(self) -> bytes:
+        """Fixture whose block-0 payload end sits just below a 4 KiB boundary (E9441)."""
+        old = Volume(self.base).blocks[0].header
+        old_end = old.size_lo + old.size_hi
+        k = (((old_end + 0xFFF) & ~0xFFF) - old_end) // 4
+        def vol(filler: int) -> bytes:
+            f9_b = [(0, b"\x11\x22\x33\x44")] * 0xB0C + [(0, bytes([8, 0, 0, 0]))] * 10
+            m2f1 = [(8, bytes(range(64))), (8, b"\x01\x64" + b"\0" * 14)] + [(0, ABSENT)] * 14 + [
+                (8, b"\x00\x01" + b"\0" * 14), (8, b"\x00\x01\x01" + b"\0" * 13), (8, b"\x30" * 32)]
+            a = _block({0x10: [(0, b"\xaa" * 8)], 0xF9: [(0, b"\x11\x22\x33\x44")] * 0xB0C
+                        + [(0, b"\xff" * 4)] * 10, 0x2F0: [], 0x2F1: [], 0x30C: []}, filler=filler)
+            b = _block({0xF9: f9_b, 0x2F0: [(8, b"\x02" * 64)], 0x2F1: m2f1, 0x30C: [(8, b"\x24")]})
+            return a + b
+        return vol(8 + k)
+
+    def test_overflow_is_refused_unless_grow_block0(self) -> None:
+        base = self._full_block0_volume()
+        with self.assertRaisesRegex(ValueError, "span is"):
+            ov.make_mapb_overlay(base, ov.ADAM_IDS)
+        out, info = ov.make_mapb_overlay(base, ov.ADAM_IDS, grow_block0=True)
+        span = Volume(base).blocks[0].header.span
+        self.assertEqual(info["span"], span)
+        self.assertEqual(info["new_span"], span + 0x1000)
+        self.assertEqual(out[info["new_span"]:], base[span:])        # block 1 moved unchanged
+        vol = Volume(out)
+        self.assertEqual(vol.blocks[1].offset, info["new_span"])
+        for rid in ov.ADAM_IDS:
+            self.assertEqual(ov.classify_mapb(out, rid), "already")
+
+    def test_grow_block0_keeps_fitting_outputs_identical(self) -> None:
+        self.assertEqual(ov.make_mapb_overlay(self.base, ov.ADAM_IDS)[0],
+                         ov.make_mapb_overlay(self.base, ov.ADAM_IDS, grow_block0=True)[0])
+
     def test_parse_ids_expands_adam(self) -> None:
         ids = ov.parse_ids("adam,0x01250003")
         self.assertEqual(ids[:len(ov.ADAM_IDS)], ov.ADAM_IDS)

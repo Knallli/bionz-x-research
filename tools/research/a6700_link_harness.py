@@ -35,6 +35,9 @@ E9215 8 stays forbidden)::
       CP  WRITE space CP_RING                          -> refused (CP self-DRAM loop)
       AP  READ_REQ CP_RING/CP_POOL -> CP transport answers READ_RESP -> AP
       CP  READ_RESP -> the AP request it answers; no outstanding id is refused
+      CP  READ_REQ AP_DRAM -> AP serve-pull answers READ_RESP -> CP (E9422 4;
+          the AP validates the PA, every other CP READ_REQ is refused)
+      AP  READ_RESP -> the outstanding CP AP_DRAM read it answers, else refused
       BELL -> the opposite machine's bell input
               (CP: INTID 290 ch 0 / 289 ch 1 edge; AP: P17.4/INTID 92 event)
 
@@ -1224,8 +1227,13 @@ class RouteDecision:
     translation: Optional[str] = None
 
 
-def classify_route(source: str, body, pending_reads=()) -> RouteDecision:
+def classify_route(source: str, body, pending_reads=(),
+                   pending_cp_reads=()) -> RouteDecision:
     """Decide where one machine's frame goes.  Pure; never sends anything.
+
+    ``pending_reads`` are the outstanding AP READ_REQ ids (answered by the CP),
+    ``pending_cp_reads`` the outstanding CP READ_REQ ids in space ``AP_DRAM``
+    (answered by the AP, E9422 section 4); the two id spaces are separate.
 
     The wire space names the *receiver's* memory (E9241 3.4, E9254 3):
     ``CP_RING`` is CP guest DRAM, ``AP`` is the AP peer shadow.  A frame is
@@ -1275,6 +1283,19 @@ def classify_route(source: str, body, pending_reads=()) -> RouteDecision:
                              "CP WRITE into CP_POOL has no decoded route")
 
     if isinstance(body, link.ReadReq):
+        if source == "cp" and body.space is link.Space.AP_DRAM:
+            # E9422 section 4: the CP peer-pull reads an AP request body.  The
+            # AP endpoint (cp-link-serve-pull) is the address authority: it
+            # answers only an exact (pa, len) it published, else a refusal.
+            if body.request_id in pending_cp_reads:
+                return RouteDecision(
+                    "refuse", kind, source, None,
+                    f"duplicate CP READ_REQ id {body.request_id} while it is "
+                    "outstanding")
+            return RouteDecision(
+                "forward", kind, source, "ap",
+                "CP bank-B peer pull -> AP DRAM",
+                "space AP_DRAM; answered by the AP machine's serve-pull")
         if source != "ap":
             return RouteDecision(
                 "refuse", kind, source, None,
@@ -1297,6 +1318,11 @@ def classify_route(source: str, body, pending_reads=()) -> RouteDecision:
             f"AP READ_REQ space {body.space.name} is not a CP memory space")
 
     if isinstance(body, link.ReadResp):
+        if source == "ap" and body.request_id in pending_cp_reads:
+            return RouteDecision(
+                "forward", kind, source, "cp",
+                "AP serve-pull answer -> the CP peer pull it serves",
+                "request id kept; status and length carried verbatim")
         if source != "cp":
             return RouteDecision(
                 "refuse", kind, source, None,
@@ -1345,6 +1371,8 @@ class BridgeRouter:
         self.endpoints = {"ap": ap_endpoint, "cp": cp_endpoint}
         self._log = log or (lambda message: None)
         self.pending_reads: dict = {}
+        # E9422 section 4: CP READ_REQs in space AP_DRAM (own id space).
+        self.pending_cp_reads: dict = {}
         self.decisions: list = []
         self.refusals: list = []
         self.error: Optional[str] = None
@@ -1354,6 +1382,8 @@ class BridgeRouter:
             "writes": {"ap->cp": 0, "cp->ap": 0},
             "reads": {"ap->cp": 0, "cp->ap": 0},
             "bells": {"ap->cp": 0, "cp->ap": 0},
+            # CP peer pulls: READ_REQ cp->ap, READ_RESP ap->cp
+            "peer_pulls": {"cp->ap": 0, "ap->cp": 0},
             "ignored": 0,
         }
 
@@ -1362,13 +1392,16 @@ class BridgeRouter:
             self.decisions.append(dataclasses.asdict(decision))
 
     def unserved_reads(self) -> list:
-        return [{"request_id": rid, **info}
-                for rid, info in sorted(self.pending_reads.items())]
+        return ([{"request_id": rid, **info}
+                 for rid, info in sorted(self.pending_reads.items())]
+                + [{"request_id": rid, "from": "cp", **info}
+                   for rid, info in sorted(self.pending_cp_reads.items())])
 
     def handle(self, source: str, body) -> RouteDecision:
         self.counters["frames_in"][source] = (
             self.counters["frames_in"].get(source, 0) + 1)
-        decision = classify_route(source, body, self.pending_reads.keys())
+        decision = classify_route(source, body, self.pending_reads.keys(),
+                                  self.pending_cp_reads.keys())
         if decision.action == "refuse":
             self.refusals.append(dataclasses.asdict(decision))
             self.error = f"{decision.kind} from {source}: {decision.reason}"
@@ -1384,11 +1417,20 @@ class BridgeRouter:
             if isinstance(body, link.Write):
                 target.write(body.space, body.parts)
                 self.counters["writes"][f"{source}->{decision.target}"] += 1
+            elif isinstance(body, link.ReadReq) and source == "cp":
+                target.read_req(body.request_id, body.space, body.pa, body.length)
+                self.pending_cp_reads[body.request_id] = {
+                    "space": body.space.name, "pa": body.pa, "length": body.length}
+                self.counters["peer_pulls"]["cp->ap"] += 1
             elif isinstance(body, link.ReadReq):
                 target.read_req(body.request_id, body.space, body.pa, body.length)
                 self.pending_reads[body.request_id] = {
                     "space": body.space.name, "pa": body.pa, "length": body.length}
                 self.counters["reads"][f"{source}->{decision.target}"] += 1
+            elif isinstance(body, link.ReadResp) and source == "ap":
+                target.read_resp(body.request_id, body.data, body.status)
+                self.pending_cp_reads.pop(body.request_id, None)
+                self.counters["peer_pulls"]["ap->cp"] += 1
             elif isinstance(body, link.ReadResp):
                 target.read_resp(body.request_id, body.data, body.status)
                 self.pending_reads.pop(body.request_id, None)
@@ -1662,6 +1704,10 @@ class BridgeSession:
 
     def _on_boundary(self, epoch: int) -> None:
         """E9413 hook inside ``LockstepClock.advance`` (both machines paused at ``epoch``)."""
+        if self.cross is not None:
+            # Record this boundary's cross events before the save, so the rung's hit list is
+            # complete (the stop check after the hook sees the same hits; observe is idempotent).
+            self._cross_stop()
         try:
             self.saver(epoch)
         except pairsnap.PairSnapshotError as exc:
@@ -2492,6 +2538,18 @@ def run_harness(plan: HarnessPlan) -> dict:
             validate_cp_run(receipt, plan)
 
         else:  # both
+            if pair.get("load"):
+                # E9413: the CP runner loads from a run-local clone of the rung's CP state drive
+                # (the rung stays immutable; a load-only run never writes it).
+                src = Path(pair["load"]["rung"]) / "cp" / pairsnap.CP_DRIVE_NAME
+                try:
+                    method = _clone_file(src, Path(pair["cp_drive"]))
+                except pairsnap.PairSnapshotError as exc:
+                    raise HarnessError(f"pair load: CP drive clone refused: {exc}") from exc
+                receipt["pair_snapshot"]["cp_drive_clone"] = {"source": str(src),
+                                                              "path": pair["cp_drive"],
+                                                              "method": method}
+                log(f"pair load: CP state drive cloned ({method}) from {src}")
             ap_proc = procs.spawn("runner", plan.ap.runner_command,
                                   plan.harness_dir / "runner.out")
             log("AP runner spawned; QEMU owns the AP listening socket")
@@ -2657,7 +2715,7 @@ def choose_pair_start(plan: HarnessPlan, kwargs: dict, args) -> HarnessPlan:
         except pairsnap.PairSnapshotError as exc:
             raise HarnessError(str(exc)) from exc
         hit = [t for t in rc.get("cross_targets") or ()
-               if t in ((manifest.get("bridge") or {}).get("cross_hits") or {})]
+               if pairsnap._hit_at_rung(manifest, t)]
         if hit:
             raise HarnessError(f"--load-pair {args.load_pair}: target(s) {hit} were already hit "
                                "at the rung")

@@ -526,8 +526,16 @@ def list_missing(data: bytes) -> list[tuple[int, str, int]]:
     return out
 
 
-def make_mapb_overlay(base: bytes, ids: tuple[int, ...]) -> tuple[bytes, dict]:
-    """Rebuild block 0 so every listed id resolves through map A to its map-B bytes. Fail-closed."""
+def make_mapb_overlay(base: bytes, ids: tuple[int, ...],
+                      grow_block0: bool = False) -> tuple[bytes, dict]:
+    """Rebuild block 0 so every listed id resolves through map A to its map-B bytes. Fail-closed.
+
+    grow_block0 (E9441, opt-in): when the rebuilt block 0 does not fit its span, round its size
+    up to the next 4 KiB and move every later block by the difference, unchanged. The CP chains
+    blocks by round4k(+0x18 + +0x1C) (cp_volume Header.span), and record offsets are
+    block-relative, so the moved blocks resolve as before. Default off: earlier outputs stay
+    byte-identical.
+    """
     from tools.research.cp_volume import Volume
     vol = Volume(base)
     if len(vol.blocks) < 2:
@@ -602,9 +610,12 @@ def make_mapb_overlay(base: bytes, ids: tuple[int, ...]) -> tuple[bytes, dict]:
         new_offs.append(pos)
         pos += len(pb)
     end = pos
+    new_span = span
     if end > span:
-        raise ValueError(f"rebuilt block 0 needs {end:#x} bytes, span is {span:#x}")
-    blk0 = bytearray(span)
+        if not grow_block0:
+            raise ValueError(f"rebuilt block 0 needs {end:#x} bytes, span is {span:#x}")
+        new_span = (end + 0xFFF) & ~0xFFF
+    blk0 = bytearray(new_span)
     blk0[:a.records_offset] = work[:a.records_offset]
     struct.pack_into("<II", blk0, 0x18, new_lo, end - new_lo)
     for mod, first in run_first.items():
@@ -620,10 +631,11 @@ def make_mapb_overlay(base: bytes, ids: tuple[int, ...]) -> tuple[bytes, dict]:
     blk0[new_lo:new_lo + old_hi] = work[old_lo:old_lo + old_hi]
     for k, pb in enumerate(appended):
         blk0[new_offs[k]:new_offs[k] + len(pb)] = pb
-    out = bytearray(base)
-    out[:span] = blk0
-    if out[span:] != base[span:]:
+    out = bytearray(blk0) + base[span:]
+    if out[new_span:] != base[span:]:
         raise ValueError("bytes outside block 0 changed")
+    if Volume(bytes(out)).blocks[0].header.span != new_span:
+        raise ValueError("rebuilt block-0 size words do not chain to the moved block 1")
     na = Volume(bytes(out)).blocks[0]
     for i in range(a.record_count):
         o, n = a.record(i), na.record(i)
@@ -636,7 +648,7 @@ def make_mapb_overlay(base: bytes, ids: tuple[int, ...]) -> tuple[bytes, dict]:
             raise ValueError(f"id {rid:#x}: rebuilt map A does not equal map B")
     return bytes(out), {"log": log, "shift": shift, "records_added": len(recs) - a.record_count,
                         "old_size": (old_lo, old_hi), "new_size": (new_lo, end - new_lo),
-                        "span": span, "relocated_modules": sorted(runs)}
+                        "span": span, "new_span": new_span, "relocated_modules": sorted(runs)}
 
 
 def parse_ids(text: str) -> tuple[int, ...]:
@@ -673,7 +685,7 @@ def _cmd_make_mapb(args: argparse.Namespace) -> int:
         raise SystemExit(f"base sha256 {base_sha} is not a pinned Backup "
                          f"({', '.join(ADAM_BASES)}); refusing")
     print(f"base    sha256 {base_sha}  {label}  {base_path}")
-    overlay, info = make_mapb_overlay(base, ids)
+    overlay, info = make_mapb_overlay(base, ids, grow_block0=args.grow_block0)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "xb") as f:
         f.write(overlay)
@@ -685,6 +697,9 @@ def _cmd_make_mapb(args: argparse.Namespace) -> int:
           f"{', '.join(f'{m:#x}' for m in info['relocated_modules']) or 'none'}); shift "
           f"0x{info['shift']:x}; size words 0x{info['old_size'][0]:x}/0x{info['old_size'][1]:x}"
           f" -> 0x{info['new_size'][0]:x}/0x{info['new_size'][1]:x} (span 0x{info['span']:x})")
+    if info["new_span"] != info["span"]:
+        print(f"block 0 grown: span 0x{info['span']:x} -> 0x{info['new_span']:x}; later blocks "
+              f"moved by 0x{info['new_span'] - info['span']:x}, unchanged (--grow-block0, [A])")
     if sha256(base_path.read_bytes()) != base_sha:
         raise SystemExit(f"base {base_path} changed during the overlay write")
     print(f"base unchanged sha256 {base_sha}  {base_path}")
@@ -792,6 +807,9 @@ def main(argv: list[str] | None = None) -> int:
     mb.add_argument("--ids", required=True,
                     help="comma list of hex ids; 'adam' = the 13 Adam ids (e.g. adam,0x01250003)")
     mb.add_argument("--out", default=None, help=f"output (default {DEFAULT_OUT_MAPB.name})")
+    mb.add_argument("--grow-block0", action="store_true",
+                    help="E9441 opt-in: if block 0 overflows its span, grow it to the next 4 KiB "
+                         "and move later blocks unchanged (the CP chains blocks by size words)")
     mb.set_defaults(func=_cmd_make_mapb)
     lm = sub.add_parser("list-missing", help="every map-B item absent from map A "
                                              "(no-record, absent-word, all-ones sentinel)")

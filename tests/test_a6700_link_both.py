@@ -168,6 +168,38 @@ class BridgeRouterTests(unittest.TestCase):
         self.assertEqual(decision.action, "refuse")
         self.assertIn("sends no READ_REQ", decision.reason)
 
+    def test_cp_ap_dram_peer_pull_round_trip(self):
+        # E9422 section 4: CP READ_REQ AP_DRAM -> AP, AP READ_RESP -> CP; the
+        # CP id space is separate from the AP pulls (same id 1 in both).
+        router, ap, cp = self._router()
+        router.handle("ap", link.ReadReq(1, link.Space.CP_RING, 0x03F82020, 32))
+        request = link.ReadReq(1, link.Space.AP_DRAM, 0x4081FF5C0, 0x60)
+        decision = router.handle("cp", request)
+        self.assertEqual((decision.action, decision.target), ("forward", "ap"))
+        self.assertEqual(ap.calls[0], ("read_req", 1, link.Space.AP_DRAM,
+                                       0x4081FF5C0, 0x60))
+        decision = router.handle("cp", request)
+        self.assertEqual(decision.action, "refuse")
+        self.assertIn("duplicate CP READ_REQ", decision.reason)
+        router.error = None
+        decision = router.handle("ap", link.ReadResp(1, 0, b"\x00" * 0x60))
+        self.assertEqual((decision.action, decision.target), ("forward", "cp"))
+        self.assertEqual(router.pending_cp_reads, {})
+        self.assertIn(1, router.pending_reads)          # the AP pull is untouched
+        self.assertEqual(router.counters["peer_pulls"], {"cp->ap": 1, "ap->cp": 1})
+        decision = router.handle("ap", link.ReadResp(1, 0, b"x"))
+        self.assertEqual(decision.action, "refuse")
+
+    def test_ap_dram_read_req_from_the_ap_is_refused(self):
+        router, ap, cp = self._router()
+        decision = router.handle(
+            "ap", link.ReadReq(2, link.Space.AP_DRAM, 0x4081FF5C0, 0x60))
+        self.assertEqual(decision.action, "refuse")
+        self.assertIn("not a CP memory space", decision.reason)
+        self.assertEqual(link.ReadReq.from_bytes(
+            link.ReadReq(5, link.Space.AP_DRAM, 0x4081FF5C0, 8).to_bytes()).space,
+            link.Space.AP_DRAM)
+
     def test_bells_route_to_the_opposite_machine(self):
         router, ap, cp = self._router()
         decision = router.handle(
