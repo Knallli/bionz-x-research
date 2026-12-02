@@ -102,6 +102,8 @@
 
 #include <qemu-plugin.h>
 
+#include "a6700-plugin-compat.h"
+
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 
 #define MAX_GATES 64
@@ -154,7 +156,7 @@ static bool gate_dumps(const Gate *g)
 typedef void (*runctl_event_fn)(const char *name, int kind, uint64_t icount, uint64_t pc,
                                 unsigned tail_insns);
 static runctl_event_fn runctl_event;
-static void plugin_exit(qemu_plugin_id_t id, void *p);
+static void plugin_exit A6700_EXIT_CB_PARAMS(p);
 
 static FILE *out;
 static Gate gates[MAX_GATES];
@@ -211,7 +213,7 @@ static struct qemu_plugin_register *tkey_h[MAX_TKEY];
 static char tkey_name[MAX_TKEY][24];
 static int n_tkey;
 
-static void vcpu_init_cb(qemu_plugin_id_t id, unsigned int vcpu_index)
+static void vcpu_init_cb A6700_VCPU_CB_PARAMS(vcpu_index)
 {
     if (regs_resolved) {
         return;
@@ -259,7 +261,7 @@ static void vcpu_init_cb(qemu_plugin_id_t id, unsigned int vcpu_index)
 static bool read_reg_u64(struct qemu_plugin_register *h, uint64_t *v)
 {
     GByteArray *b = g_byte_array_new();
-    bool ok = h && qemu_plugin_read_register(h, b) > 0;
+    bool ok = h && A6700_READ_REG_OK(h, b);
     *v = 0;
     if (ok) {
         for (guint i = 0; i < b->len && i < 8; i++) {
@@ -424,13 +426,13 @@ static void cb_site(unsigned int cpu, void *udata)
         if (runctl_event) {
             runctl_event(g->name, g->stop_kind, ic == UINT64_MAX ? 0 : ic, s->pc, s->tail);
         } else {
-            plugin_exit(0, NULL);
+            A6700_EXIT_CB_CALL(plugin_exit, NULL);
             exit(g->stop_kind == 2 ? 20 : 0);
         }
     }
 }
 
-static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
+static void tb_trans A6700_TB_CB_PARAMS(tb)
 {
     if (want_icount) {
         qemu_plugin_register_vcpu_tb_exec_inline_per_vcpu(
@@ -469,7 +471,7 @@ static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
     }
 }
 
-static void plugin_exit(qemu_plugin_id_t id, void *p)
+static void plugin_exit A6700_EXIT_CB_PARAMS(p)
 {
     int reached = 0;
     for (int k = 0; k < n_gates; k++) {
@@ -724,8 +726,8 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
     if (want_icount) {
         icount = qemu_plugin_scoreboard_u64(qemu_plugin_scoreboard_new(sizeof(uint64_t)));
     }
-    qemu_plugin_register_vcpu_init_cb(id, vcpu_init_cb);
-    qemu_plugin_register_vcpu_tb_trans_cb(id, tb_trans);
+    qemu_plugin_register_vcpu_init_cb(id, vcpu_init_cb A6700_REG_UDATA);
+    qemu_plugin_register_vcpu_tb_trans_cb(id, tb_trans A6700_REG_UDATA);
     qemu_plugin_register_atexit_cb(id, plugin_exit, NULL);
     return 0;
 }

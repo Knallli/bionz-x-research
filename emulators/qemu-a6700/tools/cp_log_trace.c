@@ -26,6 +26,8 @@
 
 #include <qemu-plugin.h>
 
+#include "a6700-plugin-compat.h"
+
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 
 #define MAX_AT 16
@@ -52,7 +54,7 @@ static const char *const REGN[16] = {
     "r8", "r9", "r10", "r11", "r12", "sp", "lr", "pc",
 };
 
-static void vcpu_init(qemu_plugin_id_t id, unsigned int vcpu_index)
+static void vcpu_init A6700_VCPU_CB_PARAMS(vcpu_index)
 {
     GArray *regs = qemu_plugin_get_registers();
     if (vcpu_index >= MAX_CPUS) {
@@ -84,7 +86,7 @@ static uint32_t rd(unsigned cpu, int k)
 {
     GByteArray *b = g_byte_array_new();
     uint32_t v = 0;
-    if (cpu < MAX_CPUS && reg_h[cpu][k] && qemu_plugin_read_register(reg_h[cpu][k], b) == 4) {
+    if (cpu < MAX_CPUS && reg_h[cpu][k] && A6700_READ_REG_OK(reg_h[cpu][k], b) && b->len == 4) {
         memcpy(&v, b->data, 4);
     }
     g_byte_array_free(b, TRUE);
@@ -164,7 +166,7 @@ static void cb_mem(unsigned int cpu, qemu_plugin_meminfo_t info, uint64_t vaddr,
     fflush(out);
 }
 
-static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
+static void tb_trans A6700_TB_CB_PARAMS(tb)
 {
     size_t n = qemu_plugin_tb_n_insns(tb);
     for (size_t i = 0; i < n; i++) {
@@ -188,7 +190,7 @@ static void tb_trans(qemu_plugin_id_t id, struct qemu_plugin_tb *tb)
     }
 }
 
-static void plugin_exit(qemu_plugin_id_t id, void *p)
+static void plugin_exit A6700_EXIT_CB_PARAMS(p)
 {
     fprintf(out, "EXIT events=%" PRIu64 "\n", events);
     fflush(out);
@@ -239,8 +241,8 @@ QEMU_PLUGIN_EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_
             return -1;
         }
     }
-    qemu_plugin_register_vcpu_init_cb(id, vcpu_init);
-    qemu_plugin_register_vcpu_tb_trans_cb(id, tb_trans);
+    qemu_plugin_register_vcpu_init_cb(id, vcpu_init A6700_REG_UDATA);
+    qemu_plugin_register_vcpu_tb_trans_cb(id, tb_trans A6700_REG_UDATA);
     qemu_plugin_register_atexit_cb(id, plugin_exit, NULL);
     return 0;
 }

@@ -54,14 +54,15 @@ def sha256_file(path: Path | str) -> str:
 # --- plugin location -------------------------------------------------------------------------
 
 def build_id_of(qbin: Path | str) -> str:
-    """Build id of a QEMU binary: the private dir name (``~/qemu-a6700-build/<id>/qemu-10.0.0/build/...``),
-    else ``shared`` (``build_qemu.sh`` writes plugins to ``plugins/<build-id>/``)."""
+    """Build id of a QEMU binary: the private dir name (``~/qemu-a6700-build/<id>/qemu-<version>/build/...``,
+    for example ``qemu-10.0.0`` or ``qemu-11.1.4``), else ``shared`` (``build_qemu.sh`` writes plugins to
+    ``plugins/<build-id>/``)."""
     parts = Path(qbin).parts
     # frozen copy ``~/qemu-a6700-build/bins/<id>/qemu-system-aarch64``: plugins/<id>/ beside it
     # (the plugin built against that binary's source tree is placed there; no fallback, fail closed)
     if len(parts) >= 4 and parts[-3] == "bins" and parts[-4] == "qemu-a6700-build":
         return parts[-2]
-    if len(parts) >= 4 and parts[-2] == "build" and parts[-3] == "qemu-10.0.0":
+    if len(parts) >= 4 and parts[-2] == "build" and re.fullmatch(r"qemu-\d+\.\d+\.\d+", parts[-3]):
         owner = parts[-4]
         if owner != "qemu-a6700-build" and len(parts) >= 5 and parts[-5] == "qemu-a6700-build":
             return owner

@@ -119,6 +119,30 @@ class PluginRunctlPatchTests(unittest.TestCase):
             self.assertEqual(run_patch(root).returncode, 0)
             self.assertEqual(fixed, target.read_text())
 
+    def test_qemu_11_header_location(self):
+        # QEMU 11.x moved the public plugin header to include/plugins/; the internal header stays.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "include" / "plugins").mkdir(parents=True)
+            (root / "include" / "qemu").mkdir(parents=True)
+            (root / "plugins").mkdir()
+            (root / "include" / "plugins" / "qemu-plugin.h").write_text(PLUGIN_H)
+            (root / "plugins" / "api.c").write_text(API_C)
+            result = run_patch(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            header = (root / "include" / "plugins" / "qemu-plugin.h").read_text()
+            self.assertIn("void qemu_plugin_runctl_event(", header)
+            self.assertFalse((root / "include" / "qemu" / "qemu-plugin.h").exists())
+            self.assertTrue((root / "include" / "qemu" / "plugin-runctl.h").is_file())
+
+    def test_unsupported_qemu_version_is_refused(self):
+        sd_patch = ROOT / "emulators" / "qemu-a6700" / "patch_sd_emmc.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "VERSION").write_text("10.2.0\n")
+            result = subprocess.run([sys.executable, str(sd_patch), tmp], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unsupported QEMU version", result.stderr)
+
     def test_not_a_qemu_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertNotEqual(run_patch(Path(tmp)).returncode, 0)

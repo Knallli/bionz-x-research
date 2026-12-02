@@ -22,8 +22,9 @@ no hook registered the call is a no-op. Without CONFIG_PLUGIN the header offers 
 set_hook, so machine code builds either way.
 
 usage: patch_plugin_runctl.py <qemu-source-root>
-Only QEMU 10.0.0 is supported: every anchor must occur exactly once, otherwise the script exits non-zero
-and changes nothing. The patched files stay under QEMU's GPL-2.0-or-later; only this script is in the
+Supported: QEMU 10.0.0 (public header include/qemu/qemu-plugin.h) and QEMU 11.1.x (header moved to
+include/plugins/qemu-plugin.h by upstream; the script picks whichever exists). Every anchor must occur
+exactly once, otherwise the script exits non-zero and changes nothing. The patched files stay under QEMU's GPL-2.0-or-later; only this script is in the
 repository.
 """
 import os
@@ -110,8 +111,17 @@ void qemu_plugin_runctl_event(const char *name, int kind, uint64_t icount,
 
 bool qemu_plugin_bool_parse('''
 
+# Public plugin header: include/qemu/ up to QEMU 10.x, include/plugins/ from QEMU 11.x on.
+HEADER_OLD = "include/qemu/qemu-plugin.h"
+HEADER_NEW = "include/plugins/qemu-plugin.h"
+
+
+def plugin_header(root):
+    return HEADER_NEW if os.path.isfile(os.path.join(root, HEADER_NEW)) else HEADER_OLD
+
+
 EDITS = [
-    ("include/qemu/qemu-plugin.h",
+    (HEADER_OLD,
      "#endif /* QEMU_QEMU_PLUGIN_H */",
      HEADER_DECL),
     ("plugins/api.c",
@@ -123,7 +133,8 @@ EDITS = [
 ]
 
 
-# Second, independent core fix (QEMU 10.0.0 plugin-gen.c). Without CF_PARALLEL (every -icount run) gen_cpu_index()
+# Second, independent core fix (QEMU 10.0.0 plugin-gen.c; the same code is still in 11.1.4 and in upstream master
+# as of 2026-12-02, so the fix is applied on both versions). Without CF_PARALLEL (every -icount run) gen_cpu_index()
 # returns a SHARED TCG constant temp and gen_plugin_u64_ptr() multiplies it IN PLACE: for vCPU 1 the shared constant 1
 # becomes entry_size (8), so any other use of constant 1 in the same TB (for example the EL argument of
 # helper_rebuild_hflags_a64) is corrupted: "arm_mmu_idx_el: code should not be reached" (E9402; found with lldb on rc5).
@@ -153,7 +164,7 @@ def apply_gen_fix(root):
     if "a6700 patch: never write" in text:
         return
     if text.count(GEN_OLD) != 1:
-        sys.exit("unexpected layout (QEMU 10.0.0 only), cpu_index fix not applied: " + GEN_FILE)
+        sys.exit("unexpected layout (QEMU 10.0.0 / 11.1.x only), cpu_index fix not applied: " + GEN_FILE)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(text.replace(GEN_OLD, GEN_NEW, 1))
     print("plugin runctl: patched " + GEN_FILE + " (cpu_index constant temp fix)")
@@ -165,8 +176,10 @@ def main():
     root = sys.argv[1]
     if not os.path.isfile(os.path.join(root, "plugins", "api.c")):
         sys.exit("not a QEMU tree: " + root)
+    header = plugin_header(root)
+    edits = [(header if rel == HEADER_OLD else rel, old, new) for rel, old, new in EDITS]
     texts = {}
-    for rel in sorted({rel for rel, _, _ in EDITS}):
+    for rel in sorted({rel for rel, _, _ in edits}):
         with open(os.path.join(root, rel), encoding="utf-8") as handle:
             texts[rel] = handle.read()
     patched = {rel: MARK in text for rel, text in texts.items()}
@@ -180,9 +193,9 @@ def main():
                  "original source, then run this script again: " + root)
     header_path = os.path.join(root, "include", "qemu", "plugin-runctl.h")
     if not all(patched.values()):
-        for rel, old, new in EDITS:
+        for rel, old, new in edits:
             if texts[rel].count(old) != 1:
-                sys.exit("unexpected layout (QEMU 10.0.0 only), nothing patched: %s: %r"
+                sys.exit("unexpected layout (QEMU 10.0.0 / 11.1.x only), nothing patched: %s: %r"
                          % (rel, old.strip()[:60]))
             texts[rel] = texts[rel].replace(old, new, 1)
         for rel, text in texts.items():

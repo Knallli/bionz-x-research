@@ -29,6 +29,7 @@
 #define A6700_UART_TAP_H
 
 #include "qemu/osdep.h"
+#include "a6700-qemu-compat.h"
 #include "qapi/error.h"
 #include "qom/object.h"
 #include "chardev/char.h"
@@ -104,11 +105,19 @@ static int a6700_tap_chr_write(Chardev *chr, const uint8_t *buf, int len)
     return ret;
 }
 
+#if A6700_QEMU_11
+/* 11.1: returning true without CHR_EVENT_OPENED is the old be_opened = false */
+static bool a6700_tap_chr_open(Chardev *chr, ChardevBackend *backend, Error **errp)
+{
+    return true;
+}
+#else
 static void a6700_tap_chr_open(Chardev *chr, ChardevBackend *backend, bool *be_opened,
                                Error **errp)
 {
     *be_opened = false;
 }
+#endif
 
 /* backend -> guest direction */
 static int a6700_tap_be_can_read(void *opaque)
@@ -144,11 +153,15 @@ static void a6700_tap_chr_set_fe_open(Chardev *chr, int fe_open)
     }
 }
 
-static void a6700_tap_class_init(ObjectClass *oc, void *data)
+static void a6700_tap_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
 {
     ChardevClass *cc = CHARDEV_CLASS(oc);
 
+#if A6700_QEMU_11
+    cc->chr_open = a6700_tap_chr_open;
+#else
     cc->open = a6700_tap_chr_open;
+#endif
     cc->chr_write = a6700_tap_chr_write;
     cc->chr_accept_input = a6700_tap_chr_accept_input;
     cc->chr_set_fe_open = a6700_tap_chr_set_fe_open;

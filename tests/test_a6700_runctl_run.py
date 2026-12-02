@@ -236,6 +236,7 @@ class HelperTests(unittest.TestCase):
     def test_build_id_and_plugin_lookup(self):
         home = Path("/h/qemu-a6700-build")
         self.assertEqual(rcr.build_id_of(home / "rc3/qemu-10.0.0/build/qemu-system-aarch64"), "rc3")
+        self.assertEqual(rcr.build_id_of(home / "q11.1.4/qemu-11.1.4/build/qemu-system-aarch64"), "q11.1.4")
         self.assertEqual(rcr.build_id_of(home / "qemu-10.0.0/build/qemu-system-aarch64"), "shared")
         self.assertEqual(rcr.build_id_of(Path("/x/qemu-system-aarch64")), "shared")
         q_bins = home / "bins/snap-4c61eada/qemu-system-aarch64"

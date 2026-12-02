@@ -88,6 +88,7 @@
 #define A6700_RUNCTL_H
 
 #include "qemu/osdep.h"
+#include "a6700-qemu-compat.h"
 #include "qemu/error-report.h"
 #include "qemu/timer.h"
 #include "qemu/thread.h"

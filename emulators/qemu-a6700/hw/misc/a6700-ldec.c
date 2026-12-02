@@ -36,6 +36,7 @@
  */
 
 #include "qemu/osdep.h"
+#include "../arm/a6700-qemu-compat.h"
 #include "hw/sysbus.h"
 #include "hw/irq.h"
 #include "hw/qdev-properties.h"
@@ -457,7 +458,7 @@ static void ldec_init(Object *obj)
                              OBJ_PROP_LINK_STRONG);
 }
 
-static void ldec_class_init(ObjectClass *klass, void *data)
+static void ldec_class_init(ObjectClass *klass, A6700_CLASS_DATA *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
