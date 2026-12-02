@@ -4,7 +4,7 @@
 emulator status, opt-ins, E-IDs and needed-for). Handoff and exact next steps: [NEXT_SESSION.md](NEXT_SESSION.md).
 
 This page is the single place where everything found on the ILCE-6700 (`sony-a6700`, `sony-a6700-cp`) is summarised.
-Consolidated on 2026-12-02 through E9422 (E9413 and E9420 do not exist yet).
+Consolidated on 2026-12-02 through E9422 plus E9413, E9420 and E9427 (E9423-E9426 are in flight and not yet recorded here).
 Facts come only from the records; labels [O] observed, [I] inference, [A] assumption, [U] unknown, [O-neg] negative
 observation are kept as written there. Research notes R1-R5 use [W] web and [L] local static read.
 
@@ -45,6 +45,7 @@ labelled stand-ins, not fidelity claims (AGENTS section 3: no canned replies for
 | `cp-adf-so10-vdf` | AP cp-peer (acks `0x011b`, `0x0160`, `0x0150`) | `cp-adf-so10` (E9364) | E9418 | **verified in a run** (1 PROBE run) | `cp-adf-so10=on,cp-adf-so10-vdf=on` |
 | `cp-adf-svc0165-zero` | AP cp-peer (12-byte zero-status reply) | `cp-adf-status-reply` | E9418 | **verified in a run** (PROBE stand-in) | `cp-adf-status-reply=on,cp-adf-svc0165-zero=on` |
 | `cp-seq-probe-ackall` | AP cp-peer (acks every refused async row, no reply; tags sync rows) | cp-peer stage 3 | E9419 | **verified in a run** (lookahead PROBE, explicitly not a contract) | `cp-seq-probe-ackall=on` |
+| `cp-link-snap` | AP and CP (migration blocker lifted only when on; read-only `cp-link-status` JSON; CP device vmstate blobs; shared `a6700-timebase` section with a no-warp `pre_save` guard) | `cp-link` (lockstep co-sim) | E9413 | **verified in a run** (rung `cosnap1` saved at epoch 5052; loaded run identical to the cold run at epoch 6000: both icounts, trace digest, AP UART; flag-off keeps the blocker) | AP `cp-link-snap=on` (appended by the harness to every lockstep plan); CP `a6700_cp_run --cp-link-snap --snapshot-drive` |
 | `ldec` | AP (`a6700-ldec` at `0xF1055000`, INTID 224, window `0xFC000000`) | - | E9421 | **built, unrun** (binary `ldec-61e908e6`; port of the A6000/A6400 LZ77 model) | `ldec=on` |
 | `timebase-quantum-ns` (M1 lockstep) | both | harness `--timebase lockstep --quantum-us N` | E9393 | **verified** (skew 0; 13/15 identical) | harness option, not a `-M` string |
 | Plugin gate suffixes (`pc_gate_trace.c`) | plugin | per build id | E9415 (`regs=`, `deref=`, `deref2=`), E9418 (`deref=rel:<ELFVA>:LEN`), E9419 (`tkey`, `skip=N`, `after=GATE`, `max=N`, arg `reglist=on`) | **verified in runs** (E9415, E9418, E9419); no flag-off diff run for the E9419 suffixes [U] | gate line e.g. `X_027cde0c rel 26cde0c <sig> regs=x0,x1,x30 deref=x0+0x0:48`; `LOCK_* ... regs=x0 tkey deref=rel:0x138bf6e8:8 max=3000` |
@@ -57,7 +58,7 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 
 | M | Current stop point | Next boundary |
 | --- | --- | --- |
-| **M0, AP-only (cp-peer stand-ins)** | G1..G7b hit, one redraw, one all-zero clear draw at 27.45 s (E9402, E9404). The frame-loop thread blocks in the `std::function` handler `FUN_029d79cc` = `scr0039_boot_controller::process_power_on` (E9405, E9415), a `condition_variable::wait` that no notify ends; the model lock is free at the end (E9419) [I]. With stand-ins `run_i` passes `0x0165` and sends `0x0150`; `process_power_on` never returns; the first blocking sync row is `0x0329` (`regist_beep_signals_i`, acked without reply by ackall), `0x0327` the second candidate [U] (E9419). | Decode and reply contract for `0x0329` (and `0x0327`); gate `FUN_035b3a38` / `run_i` return with `tkey` to see which thread the PPO condvar waits for (E9419 section 6). |
+| **M0, AP-only (cp-peer stand-ins)** | G1..G7b hit, one redraw, one all-zero clear draw at 27.45 s (E9402, E9404). The frame-loop thread blocks in the `std::function` handler `FUN_029d79cc` = `scr0039_boot_controller::process_power_on` (E9405, E9415), a `condition_variable::wait` that no notify ends; the model lock is free at the end (E9419) [I]. With stand-ins `run_i` passes `0x0165` and sends `0x0150`; `process_power_on` never returns (E9419). **Wait object (E9420):** `process_power_on` -> `boot_start_seq` waits in `model_future::wait()` (bare condvar on a stack promise) for sequence id `0x20` = `model::sequence_boot`; the notifier is the end of `sequence_boot::run` (after `run_i` returns), no device input on that path [O static, I site]. **`run_i` first stops at the sync HDMI row `0x909a015a` cmd `0x010a`** (`hdmi_set_definition_hd`, acked without reply by ackall) [I strong]; then `0x0101` (`hdmi_init_resolution`), `0x0117` x5, `0x0329` (`regist_beep_signals_i`) and `0x0327` (`adf_get_func_i`) follow in code order [O decompile]. | Decode the reply contracts of `0x010a`, `0x0101`, `0x0117` (HDMI, row layout `u16 cmd at +2`), then `0x0329`/`0x0327`; one probe run per E9420 section 5 (needs one incremental build). |
 | **M0, co-sim (real CP)** | G1 hit once (12.15 G insns), G2 never, 0 GPE doorbells, 0 draws; `0x033f` never sent over the link; blocked upstream of G2 on CP replies (E9412). **Cause (E9422):** `cmd=0x300` is the eDMA start word (`LLE|CCS`), not a message; the 101 AP sends are 46 receive-acks + 55 AP requests; the CP runs ISR -> ring scan -> payload pull for each, but the CP DMAC model aborts all 55 bank-B pulls (AP DRAM source outside the peer ring pages), the firmware ignores the pull status, and the link has no CP->AP read path, so no AP request body reaches a CP service [O/I]. | Implement the opt-in CP->AP payload pull (E9422 section 4: deferred CP bank B, `READ_REQ` space `AP_DRAM`, AP serves only its own published descriptors); one co-sim run verifies it. `ADAM_READY` preconditions only after that. |
 | M1 time base | Lockstep build B3: skew 0 at every boundary; 13/15 runs identical, 2 slow runs diverge (host-time input [I], source [U]); harness default stays `host` (E9393). Used for every co-sim since. | Find the CP host-time input (around epoch 268); then flip the default after two equal-digest runs. |
 | M2 abort | The ~17 s CPU 2 abort is the deliberate NULL store at `0x0044C536` after Backup item `0xFA006C` fails the window table `0x00CD0960` (config D); config E: no abort in 3 x 150 s (E9397, E9398). | Second candidate `0x8C1456` (seen once with `-d cpu`, not in 3 later runs): do not chase before the Adam gates. |
@@ -65,7 +66,7 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 | M4 CP ready | `0x010BC9EC = 5` = G2 BOOT_ERR (standalone E9398 at 150 s, co-sim E9394 at 24.6 s) [I via the E9409 table]; G3 flag `0x01A12471 = 1` is the next blocker; NB archive = `default.nab` via the AP file service (E9409). No Adam model. | Name the pins behind G2 (code 5 vs 4) and the writer of `0x01A12471`; then an opt-in Adam GPIO contract with every value [A] (INVENTORY AD2). |
 | **M5 first CP-consumed row** | **Link transport closed (E9412):** pull + defer + CP bell-out + latch carry the AP to head 35 with 46 pulls, 0 Oops, 0 REFUSE, 0 dropped, to 40 s. History: paired pull = early done in the model, not the driver (E9406); BUG `pcie_dma.c:341` = early done (E9408, E9411); head 9 -> 12 with bell-out (E9410); model vs GPL audit and three fixes built (E9417). | Add the CP->AP payload pull (E9422) and run it together with the E9417 trio in the next combined co-sim (BUG via non-validated pulls and the error-only stall are [I], unexercised). The harness check `ap-first-publish` fails since `m5c-b1` [U]. |
 | M6 parity | Not started. E9407: the real `0x033f` reply equals the stand-in for a zero payload [I]; E9416: CP handler table for the queued rows. | Diff each stand-in against the real CP reply once the real CP answers rows. |
-| M7 snapshot | AP-only snapshots exact (E9396); co-sim stays cold (cp-link migration blocker); E9413 (co-sim snapshots) has not landed. | Quiesced-link snapshot. |
+| M7 snapshot (**pulled forward, done**) | AP-only snapshots exact (E9396). **Co-sim pair snapshots (E9413):** saved at a quiescent lockstep boundary (epoch 5052, after the first AP publish); the loaded pair is identical to the cold run at epoch 6000 (AP icount 2,892,400,329, CP 195,570,228, trace digest, AP UART) [O]; about 102 s wall saved per co-sim run. Identity is per QEMU build, so each build needs one cold save run (about 2.3 min); a rung built before a new link flag cannot serve a run that needs that flag (E9422). | Longer windows and other rung points [U]; rebuild the rung after the E9422 pull and the E9417 trio land. |
 | M8 CP device waits | Adam boot GPIOs (G2), OSPI DMA completion (G5), Adam status registers (G11, G17) named, none modelled (E9409, INVENTORY section 3). | After M4. |
 | M9 first content frame | Not reached: at most one clear draw. The LDEC device (E9421, built, unrun) will be needed for atlas art [I]. | Draw count > 1 with a non-uniform window, observer-free, with a flag-off control. |
 
@@ -74,7 +75,10 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 | Superseded reading | Correction | Map |
 | --- | --- | --- |
 | E9404/C1083: the frame loop blocks on the `0x033f` reply | E9405 (C1106): two separate stops; E9414: the zero reply releases the sequence, not the frame loop | C1083 marked |
-| E9415/C1111: `run_i` holds the model lock | E9418 (C1127): `process_power_on` blocked before `run_i` ran; E9419 (C1130): the owner moves across at least six threads and the lock is free at the end | C1111 marked |
+| E9415/C1111: `run_i` holds the model lock | E9418 (C1127): `process_power_on` blocked before `run_i` ran; E9419 (C1130): the owner moves across at least six threads and the lock is free at the end; **E9420 (C1141): refuted as the wait object** (`model_future::wait()` releases the model lock and waits on the `sequence_boot` promise) | C1111 marked |
+| E9419: the first blocking sync row of `run_i` is `0x0329` (`regist_beep_signals_i`) | E9420: `run_i` first stops at the HDMI sync row `0x010a` (`0x909a015a`, ring idx 38, the exact `hdmi_set_definition_hd` bytes); `0x0329` is later in the sequence | E9419 note |
+| E9356: PRC_GET_FUNC is cmd `0x0328` | E9420: `adf_get_func_i` sends `0x0327` | E9356 note |
+| E9412 section on the cold co-sim ("co-sim snapshot pending", E9396 "co-sim is cold") | E9413: co-sim pair snapshots exist behind `cp-link-snap`; auto start from pair rungs | - |
 | E9395/C1081: head-9 stop = missing CP bell; "paired" pulls need a FIFO | E9406 (C1097): the model raised the done bit at issue, the driver serialises (no queue needed); E9411 (C1100/C1101): `m5-p1` has the BUG `pcie_dma.c:341` at 5.061 s | C1081 marked |
 | E9410/C1095: 33 BELLs, 7 raises "coalesced"; stop = AP flag left set | E9411 (C1101): 26 BELLs discarded before `handshake_pulsed`, 0 coalesced; the stop is the AP Oops at 6.312 s | C1095 marked |
 | E9411/C1100: Oops status `0x10001` = done + error | E9417 (C1118): `x26` is the driver's channel-0 mask; the BUG pass status is `stat_rd = 1` (a second RD done) | C1100 already carries the correction |
@@ -105,14 +109,24 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
   machine options (strict; the cp-stub flags live in the saved device struct), plugin SHA (`plugin_strict`, no override):
   any option or plugin change needs a new ladder (E9414, E9415, E9418, E9419); a savevm layout change refuses older snapshots
   (E9417 `A6700Pciedma` grew). Do not build a ladder while auto-start runs clone it.
-- **Co-sim is cold** (`start: cold (co-sim, M7 pending)`): the cp-link migration blocker stays; E9413 (co-sim snapshots) has
-  not landed.
+- **Co-sim pair snapshots** (E9413, `a6700_cosim_snapshot`): lockstep plans always carry `cp-link-snap=on` (AP) and
+  `--cp-link-snap --snapshot-drive` (CP) so every run shares one pair identity. Save with `--pair-save TAG` plus
+  `--snapshot-at-epoch N` or `--snapshot-on <cross event>`; load with `--load-pair TAG`; by default a co-sim auto-starts from
+  the latest pair rung whose identity matches and that lies before `--stop-at-epoch`, the budget end and every cross target
+  (`--cold REASON` forces cold, `--require-snapshot` refuses cold). `--stop-at-epoch X` ends a run at boundary X (`reached`).
+  Rungs live in `artifacts/a6700-boot/snapshots/cosim/TAG/`; `python -m tools.research.a6700_cosim_snapshot compare|list`.
+  **One cold save run per QEMU build** (identity binds the QEMU SHA, runner arguments and input hashes). The save refuses a
+  non-quiescent link (both sides), and a boundary where either clock is not `epoch * quantum`. Rung `cosnap1` (epoch 5052,
+  binary `cosnap-b034b1a4`) predates the E9422 pull and the E9417 trio: build a new rung with the new binary.
 - **Builds:** incremental in an existing private tree (`sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0
   ~/qemu-a6700-build/<existing>`), never a fresh tree without reason; then an immutable copy
   `~/qemu-a6700-build/bins/<id>-<sha8>/qemu-system-aarch64`; plugins in `artifacts/a6700-boot/plugins/<id>-<sha8>/`, found by
   build id (`build_id_of`, E9415; no flat fallback). A tree carrying the old 4-argument runctl patch is refused: restore
   `include/qemu/qemu-plugin.h` and `plugins/api.c` from the tarball first (E9417, E9418). Confirm a new property with
   `strings`. `install_machine.sh` applies `patch_plugin_runctl.py` (plugin-gen fix) and `patch_rr_resume.py`.
+- **GIC debug prints are opt-in via `A6700_GICDBG=1`** (default off; E9427): `patch_gic_dbg.py`, applied by
+  `install_machine.sh`, gates the old `A6700GICDBG` stderr prints in `arm_gic.c`. Binary `bins/gicq-603a7935` (built in `rc4`,
+  unrun); a new ladder is needed for it. TCG cache: no `tb-size` is set; the default is 1 GiB on this host, independent of guest RAM.
 - **Minimum QEMU runs:** static first; one run per question; no routine flag-off controls or second seeds (owner order,
   stated in E9405-E9419); every rerun gets a one-line reason in the record.
 - **Detached runs with a wall cap:** a lockstep co-sim with traffic takes about 50-60 s wall per guest second (E9412:
@@ -133,14 +147,14 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 1. **Which CP reply does the real-CP co-sim need before G2** (E9412)? Partly answered by E9422: the real CP does fetch every
    AP request body (55 bank-B pulls), but the model aborts them all (no CP->AP read path), so no reply can exist yet. Open: which
    reply gates G2 once the bodies arrive, and whether `ADAM_BOOT` suffices.
-2. **`0x0329` / `0x0327` contracts** and the thread that should notify the `process_power_on` condvar (E9419).
+2. **HDMI `0x010a`/`0x0101`/`0x0117` and `0x0329`/`0x0327` contracts**: `run_i` must return to notify the `process_power_on` future (E9420).
 3. **Adam G2 pins** (BOOT_RDY/BOOT_ERR identities, code 5 vs 4) and the writer of the G3 flag `0x01A12471` (E9398, E9409).
 4. **Does the boot screen decode atlases** (gate `Lz77Decoder::decodeImpl`, R5 section 3)? Decides whether the LDEC device
    (E9421, built, unrun) is on the M0 path.
 5. **E9417 trio unexercised:** BUG via non-validated pulls and the error-only INTID 198 stall are [I].
 6. M1: the host-time input behind the 2/15 lockstep divergences (E9393); harness default flip.
 7. CP DRAM extent: 256 MiB model vs about 2 GiB (R1 F7, R2).
-8. Co-sim snapshot (M7, E9413 pending).
+8. Co-sim snapshot (M7): done for one rung (E9413); open: longer windows, other rung points, the AP/CP blob-helper merge.
 9. The `ap-first-publish` harness check failure since `m5c-b1` (E9412) [U].
 10. CP core identity (MIDR scan, R1 section 7); second abort candidate `0x8C1456` / `0xFFFFFC06` (E9397, E9398), not before 1-3.
 
@@ -164,13 +178,15 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 - [E9410](../evidence/9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md) M5c: `cp-link-bell-out`, head 9 -> 12.
 - [E9411](../evidence/9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md) M5d: head-12 stop is an AP Oops from early done; `cp-link-bell-latch` spec.
 - [E9412](../evidence/9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md) M5e + M0: latch built; combined co-sim to 40 s, head 35, 0 Oops; real-CP frame loop stops after G1.
-- (E9413: not present; co-sim snapshots pending.)
+- [E9413](../evidence/9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md) M7: co-sim pair snapshot, `cp-link-snap`, quiescent boundary save/load identical to the cold run at epoch 6000, about 102 s saved per run.
 - [E9414](../evidence/9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md) M0 PROBE: `0x033f` zero reply; head 29 on `0x0142`; frame loop unchanged.
 - [E9415](../evidence/9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md) M0: handler = `process_power_on` wrapper; model-lock wait inferred (weakened by E9418/E9419); plugin `regs=`/`deref=`.
 - [E9416](../evidence/9416-a6700-cp-row-0x0142-and-queued-rows-triage.md) static triage: `0x0142` and neighbours send-only, `0x0165`/`0x0329` synchronous; wire ids from builders.
 - [E9417](../evidence/9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md) pciedma model vs GPL audit (D1-D13); `cp-link-defer-all`, `pciedma-irq-mask`, `pciedma-strict` built.
 - [E9418](../evidence/9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md) M0 PROBE: `cp-adf-so10-vdf`, `cp-adf-svc0165-zero`; head 32 on `0x020b`; `run_i` blocks at `0x0165`.
 - [E9419](../evidence/9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md) M0 PROBE: `cp-seq-probe-ackall`; `run_i` sends `0x0150`; `process_power_on` never returns; `TPIDR_EL0` readable.
+- [E9420](../evidence/9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md) M0 static: `process_power_on` waits on the `sequence_boot` `model_future`; `run_i` first stops at HDMI row `0x010a`; C1111 refuted; `0x0327` correction.
 - [E9422](../evidence/9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md) M6 static: `cmd=0x300` = eDMA start word; 55 AP requests, all CP payload pulls aborted (no CP->AP read path); opt-in CP->AP pull spec.
 - [E9421](../evidence/9421-a6700-ldec-opt-in-device-port-of-a6400-lz77.md) opt-in `ldec` device (`a6700-ldec`), port of the A6000/A6400 LZ77 model: built, unrun.
+- [E9427](../evidence/9427-a6700-gicdbg-prints-opt-in.md) tooling: `A6700GICDBG` GIC stderr prints opt-in via `A6700_GICDBG=1`; `patch_gic_dbg.py`; built, unrun.
 - Research (not evidence): [PUBLIC_SOURCES_SURVEY.md](PUBLIC_SOURCES_SURVEY.md) (section 7: PCB SY-1131 photos), [R1](research/R1-soc-and-cp-identity.md) SoC/CP/Adam identity, [R2](research/R2-memory-and-flash.md) memory and flash, [R3](research/R3-aux-controllers.md) aux controllers, [R4](research/R4-module-inventory.md) AP blocks and modules (section 9 addendum), [R5](research/R5-ldec-and-missing-modules.md) LDEC and the 9 modules.

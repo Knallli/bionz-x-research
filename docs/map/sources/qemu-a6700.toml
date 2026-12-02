@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9414, E9418, E9419, E9420, E9421"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9427"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -186,8 +186,12 @@ records = [
   "E9409",
   # E9410 (M5c): opt-in CP cp-link-bell-out turns the CP P18.3/P18.2 latch into link BELLs (33 sent/received), AP head 9 -> 12, next stop is the AP doorbell hold (claims C1093-C1095).
   "E9410",
+  # E9427 (tooling): A6700GICDBG GIC stderr prints in arm_gic.c are opt-in via A6700_GICDBG=1 (patch_gic_dbg.py); built in rc4, unrun (claim C1150).
+  "E9427",
   # E9422 (M6 static): cmd=0x300 is the eDMA LL start word (LLE|CCS); 101 AP sends = 46 receive-acks + 55 AP requests; all 55 CP bank-B payload pulls aborted by the CP DMAC model (AP DRAM src outside the peer ring pages), firmware ignores the pull status, link has no CP->AP read path; spec for an opt-in CP->AP pull (claims C1136-C1140).
   "E9422",
+  # E9413 (M7 pulled forward): co-sim pair snapshot at a quiescent lockstep boundary (opt-in cp-link-snap, CP device vmstate, time-base no-warp guard, harness --pair-save/--load-pair/auto start); load identical to cold at epoch 6000; ~102 s wall saved per run (claims C1146-C1149).
+  "E9413",
   # E9412 (M5e x M0): opt-in cp-link-bell-latch; one combined real-CP co-sim passes all E9411 signatures to guest 40 s (head 12 -> 35, 46 pulls, 0 Oops); M0 frame loop stalls at G1 (claims C1131-C1134).
   "E9412",
   # E9406 (M5b): pcie-if serialises DMAs (global mutex, one done per DMA), so no pull queue; the paired refusal was the model raising the bank-B done bit at issue; opt-in cp-link-pull-defer withholds it until READ_RESP (claims C1096-C1099).
@@ -2657,3 +2661,38 @@ entities = ["qemu.a6700-cp-peer"]
 status = "verified-offline"
 text = "E9420 [O raw bytes]: ACKALL cmd decode layouts: 0x200d (ADF) and 0x2500 (HDMI infra) rows carry u16 cmd at +2; VDF dataflow rows (u32 +4 = 0xa0a0a0a0, 24-byte header, then u16 0x2001) carry u16 cmd at +26 (needs rawlen >= 28); 0x912503d0 rows carry u32 cmd at +0. The E9419 logger used raw[10..11] for non-0x200d rows, which is the dataflow total length (0x0028), not a command."
 evidence = ["E9420", "E9419", "E9418"]
+
+[[claim]]
+id = "C1146"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9413 [O source, O run]: opt-in machine property cp-link-snap (AP and CP, default off keeps the cp-link migration blocker) puts the link endpoint in vmstate (ctl section with a pre_save that refuses a non-quiescent link, raw-struct blob with host handles kept and timers absolute) and reopens the chardev after -loadvm without reset or HELLO; a read-only cp-link-status JSON reports opened/ready/failed, tx_seq/rx_seq, rx_len, txq_len, nparts, AP pull_outstanding and quiescent. The CP machine got vmstate for its own devices (cp-regs per window, cp-zpd, cp-pcie-ep, cp-dmac peer shadow, cp-ospi, cp-mmio, cp-pc-sample with its timer, cp-link-bell-out) through a6700-snap.h, and the shared time base a section with a pre_save that refuses any save whose clock is not exactly epoch * quantum."
+evidence = ["E9413", "E9396", "E9393"]
+
+[[claim]]
+id = "C1147"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9413 [O]: with the E9406 recipe (lockstep 1 ms, defer on), a6700_link_harness --pair-save cosnap1 --snapshot-on link-first-ap-publish saved rung cosnap1 at epoch 5052 (guest 5.052 s) on the first boundary tried: both vclocks 5,052,000,000 ns, both endpoints quiescent, machine tx/rx sequence equal to the bridge peers (AP 6/12, CP 12/6), 0 held, 0 partial, no outstanding READ_REQ; qcow2 vm-clock 5.052000000 s on both (no warp in the lockstep stop path). savevm took 3.23 s (AP, 210 MB state) and 2.94 s (CP, 64 MB)."
+evidence = ["E9413"]
+
+[[claim]]
+id = "C1148"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9413 [O]: a run loaded from pair rung cosnap1 (both -loadvm -S, bridge peers restored without HELLO, epoch and clock checked, cont) is identical to the cold save run at epoch 6000 on binary cosnap-b034b1a4: AP icount 2,892,400,329, CP icount 195,570,228, sha256 of the 948 lockstep sample rows after the rung, and the AP UART bytes after the save offset (699 B; CP UART empty) all match. Shown for one rung and 948 epochs; longer windows are unknown."
+evidence = ["E9413"]
+
+[[claim]]
+id = "C1149"
+entities = ["qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9413 [O]: wall time to epoch 6000 drops from 139.3 s (cold save run, 108.1 s to the rung epoch 5052, 6.2 s savevm) to 27.9 s from the rung (both machines resumed at 5.83 s), i.e. about 102 s saved per co-sim run that starts at or after epoch 5052. Lockstep harness runs now start from the latest matching pair rung by default (identity: QEMU sha256, quantum, normalized runner arguments with file hashes, AP snapshot identity); --cold REASON or machine targets boot cold."
+evidence = ["E9413"]
+
+[[claim]]
+id = "C1150"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9427 [O build, UNRUN]: the A6700GICDBG stderr prints in hw/intc/arm_gic.c were untracked edits of the shared QEMU tree (first quoted in E9209), copied into every private tree; patch_gic_dbg.py (called by install_machine.sh) now gates them behind the environment variable A6700_GICDBG (read once, default off, output format unchanged). Binary bins/gicq-603a7935 (SHA-256 603a7935...1716, rc4 tree) contains the switch; it needs a new snapshot ladder. No runner sets tb-size; the QEMU 10.0.0 default code cache is min(1 GiB, host RAM / 8) = 1 GiB here, independent of guest RAM; no TB-flush evidence exists."
+evidence = ["E9427", "E9396", "E9209"]

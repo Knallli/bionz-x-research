@@ -89,7 +89,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9414, E9418, E9419, E9420, E9421"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9427"
     },
     "storage-sd-backup": {
       "title": "Storage, SD card and backup service",
@@ -3854,7 +3854,9 @@
         "C1116",
         "C1117",
         "C1126",
-        "C1129"
+        "C1129",
+        "C1146",
+        "C1148"
       ],
       "inactive_claims": [
         "C49",
@@ -4101,7 +4103,8 @@
         "C1141",
         "C1142",
         "C1143",
-        "C1144"
+        "C1144",
+        "C1150"
       ],
       "inactive_claims": [
         "C30",
@@ -4166,7 +4169,11 @@
         "C1136",
         "C1137",
         "C1138",
-        "C1140"
+        "C1140",
+        "C1146",
+        "C1147",
+        "C1148",
+        "C1149"
       ],
       "inactive_claims": [
         "C44",
@@ -4633,7 +4640,8 @@
         "C74",
         "C85",
         "C111",
-        "C113"
+        "C113",
+        "C1147"
       ],
       "inactive_claims": []
     },
@@ -29025,6 +29033,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1150",
+        "file": "9209-a6700-emmc-partitions-and-gpe-service-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F01",
         "file": "9209-a6700-emmc-partitions-and-gpe-service-boundary.md"
@@ -32500,6 +32515,13 @@
         "id": "C1074",
         "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1146",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "verified-offline"
       }
     ],
     "E9394": [
@@ -32667,6 +32689,20 @@
         "id": "C1112",
         "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1146",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1150",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "verified-offline"
       }
     ],
     "E9397": [
@@ -33396,6 +33432,36 @@
         "status": "inference"
       }
     ],
+    "E9413": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1146",
+        "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1147",
+        "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1148",
+        "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1149",
+        "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
+        "status": "verified-offline"
+      }
+    ],
     "E9414": [
       {
         "area": "qemu-a6700",
@@ -33825,6 +33891,15 @@
         "id": "C1140",
         "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
         "status": "inference"
+      }
+    ],
+    "E9427": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1150",
+        "file": "9427-a6700-gicdbg-prints-opt-in.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -40158,6 +40233,9 @@
     "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md": [
       "qemu-a6700"
     ],
+    "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md": [
+      "qemu-a6700"
+    ],
     "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md": [
       "qemu-a6700"
     ],
@@ -40183,6 +40261,9 @@
       "qemu-a6700"
     ],
     "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md": [
+      "qemu-a6700"
+    ],
+    "9427-a6700-gicdbg-prints-opt-in.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9422)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9422, plus E9413, E9420, E9427)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -17,7 +17,10 @@ the scanout draw count, not the ring head.
   one-line reason in its record.
 - Builds: incremental in an existing private tree, then an immutable copy in `~/qemu-a6700-build/bins/<id>-<sha8>/` with its
   plugins in `artifacts/a6700-boot/plugins/<id>-<sha8>/` (FINDINGS (e)).
-- AP-only runs start from a snapshot ladder (auto start; `--cold REASON` otherwise); co-sim runs are cold until M7.
+- AP-only runs start from a snapshot ladder (auto start; `--cold REASON` otherwise). Co-sim runs auto-start from a pair rung
+  (E9413) after one cold `--pair-save` run per QEMU build (about 2.3 min; saves about 102 s per later run). Use
+  `--stop-at-epoch` for bounded co-sim runs; `--cold REASON` needs a reason.
+- GIC debug prints are off by default; set `A6700_GICDBG=1` in the run environment to get them (E9427).
 - Long runs start detached with a wall cap above the need (lockstep co-sim with traffic: about 60 s wall per guest second).
   Stop with SIGTERM (never SIGKILL on a runner), verify with `ps`.
 - Each parallel agent gets a reserved E-ID/claim range; only the consolidation agent writes status, FINDINGS and this file.
@@ -38,16 +41,22 @@ the scanout draw count, not the ring head.
 - **E9417 trio** `cp-link-defer-all`, `pciedma-irq-mask`, `pciedma-strict` (binary `bins/pdfix-e565efb7`, plugins
   `plugins/pdfix-e565efb7/`). Its savevm layout differs from older binaries (older AP snapshots do not load).
 - **E9421 `ldec`** device (`a6700-ldec`, binary `ldec-61e908e6`), unrun; R5 plan steps 8-10 open.
-- **E9413 (co-sim snapshots, M7)** has not landed; no co-sim snapshot exists.
+- **E9427** `A6700_GICDBG` opt-in (binary `bins/gicq-603a7935`, unrun; the first run records the off-state line count).
+- **In flight (not recorded yet):** M6a (E9424, CP->AP read path, edits in `sony-a6700.c`, `sony-a6700-cp.c`,
+  `a6700_link_harness.py`) and G13 (E9426, cp-seq probe replies in `sony-a6700.c`). Their records land in the next
+  consolidation; a co-sim pair rung must be rebuilt with their binary (one cold save run).
+- **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
 ## Exact next steps (ranked)
 
-1. **Implement the opt-in CP->AP payload pull** (E9422 section 4; both machines, default off): the CP DMAC defers a bank-B
+1. **Implement the opt-in CP->AP payload pull** (E9422 section 4; M6a E9424 is in flight; both machines, default off): the CP DMAC defers a bank-B
    list whose source is the payload of a descriptor the AP published, sends one `READ_REQ` (space `AP_DRAM`), completes on
    `READ_RESP`; the AP serves only exact matches of its own published descriptors. Then one co-sim run (E9412 recipe plus the
    new flag and the E9417 trio) with the E9422 pass signatures; the CP replies it produces are the first real test of the
    CP preconditions (which reply gates G2, whether `ADAM_BOOT` suffices).
-2. **Static: the `0x0329` and `0x0327` reply contracts** (E9416 section 2: `AdfSystemSoundTable`, dispatch case `0x207`, body
+2. **`run_i` stops first at the HDMI sync row `0x010a`** (E9420: `process_power_on` waits for `sequence_boot` to finish; rows
+   `0x010a`, `0x0101`, `0x0117` x5, then `0x0329`, `0x0327`). Next: the G13 probe replies (E9426, in flight), then the
+   **static `0x0329` and `0x0327` reply contracts** (E9416 section 2: `AdfSystemSoundTable`, dispatch case `0x207`, body
    candidate `0x66d402` [A]; `0x0327` sender not decoded). Then one AP-only run from ladder `ap-g12` with `tkey` gates on
    `FUN_035b3a38` and the `run_i` return, plus a gate on `Lz77Decoder::decodeImpl` (libObj `0x173ccc`, R5 section 3) to learn
    in the same run whether the boot screen decodes atlases (gate only; `ldec=on` would need a new ladder).
