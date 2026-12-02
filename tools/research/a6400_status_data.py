@@ -221,20 +221,21 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-02",
     latest=EvidenceRef(
-        evidence_id="E9392",
-        path="docs/evidence/9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        evidence_id="E9513",
+        path="docs/evidence/9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
         date="2026-12-02",
-        title="ILCE-6700 M0: first UI content frame defined and measured (per-draw scanout log), and the appFw sequence_boot::run_i gate list",
+        title="ILCE-6700 Backup item 0x00FA006C is the CP physical base of the capture-ID table; the camera's own map-B value 0x8_09000000 passes capsrv and mpr::Init, but G2 is not reached",
         demonstrated=(
-            "The display-scanout tap gains a per-draw log and the runner summarises it, so the first content frame is defined as the first non-clear "
-            "draw with a non-uniform window (E9392). Static decode lists the run_i gate sequence. Co-sim state: the AP bell is wired and the CP gets "
-            "36 INTID 290 bells for 35 WRITEs (E9376); the CPU 2 abort follows missing CP inputs, not the link (E9372); the CP reaches ADAM_BOOT "
-            "but not ADAM_READY (E9373)."
+            "In AP+CP co-sim with an assumed map-A overlay (the camera's own map-B value for Backup item 0x00FA006C), the real CP capidtbl server "
+            "task passes, the 4 KiB op-1 reply reaches the AP and mpr::Init completes its capidtbl, memory and debug steps (E9513, E9465, E9507). "
+            "Also recorded: the firmware-rendered OSD, hardware-key input and MENU navigation in AP-only probes (E9452, stand-in CP replies), the "
+            "CP hardware JPEG codec and display (VPH/VFXMIX) register contracts (E9470, E9480, E9481), the cold-boot determinism fix (E9498) and "
+            "the Windows/WSL host with exact loop fast-forward tooling (E9478, E9490-E9505)."
         ),
         boundary=(
-            "Offline QEMU contract with opt-in models, not firmware compatibility. No content frame yet (one clear draw); the M0 flag-off/flag-on "
-            "validation pair and the M1 lockstep validation are not run; the CP abort PC, the CP consumer and the NB archive source are open. "
-            "No camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract with opt-in models and an assumed (not retail) Backup value, not firmware compatibility. The AP does not reach "
+            "G2: it stays in cold-boot step 0x323A450 (E9516 open). No playback decode runs on the CP JPEG model (built, not run by firmware), no "
+            "VPH/VFXMIX model exists, and AP-only runs use stand-in CP replies. No camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

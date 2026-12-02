@@ -3320,8 +3320,8 @@ evidence = ["E9463", "E9460", "E9431", "E9432", "E9393"]
 id = "C8590"
 entities = ["qemu.a6700-gpe"]
 status = "verified-offline"
-text = "E9478 [O run winsmoke-c1 on bins/wsl-det-5a2f33eb, Linux x86_64 under WSL2; I cross-host]: a QEMU 11.1.4 tree built from the repository sources at 7359bc97 (binary SHA-256 5a2f33eb..., carries patch_icount_det) reaches G7_open_screen_i in one cold run at guest 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8, identical to the E9463 value on bins/det-b69f3fc7 (macOS arm64). One trajectory only; co-sim and other targets not checked [U]. Snapshot ladders are per binary and Syncthing-shared, so a second host builds host-suffixed ladders; rung staleness also trips on backing-image mtime_ns granularity (NTFS 100 ns) [O]."
-evidence = ["E9478", "E9463"]
+text = "E9478 [O run winsmoke-c1 on bins/wsl-det-5a2f33eb, Linux x86_64 under WSL2; I cross-host]: a QEMU 11.1.4 tree built from the repository sources at 7359bc97 (binary SHA-256 5a2f33eb..., carries patch_icount_det) reaches G7_open_screen_i in one cold run at guest 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8, identical to the E9463 value on bins/det-b69f3fc7 (macOS arm64). One trajectory only; co-sim and other targets not checked [U]. Snapshot ladders are per binary and Syncthing-shared, so a second host builds host-suffixed ladders; rung staleness also trips on backing-image mtime_ns granularity (NTFS 100 ns) [O]. Qualification (E9493, E9498): cold G7 identity is bimodal on the WSL host (a second trajectory 26,918,698,888 ns / icount 13,116,356,579 in 2 of about 17 runs; it was the E9460 unpatched value). The identity above holds only with patch_rr_rcu_det.py (18 of 18 cold runs) in addition to patch_icount_det; binary wsl-det-5a2f33eb predates that patch, so its single run landed on the reference trajectory by chance [I]. Cross-host identity (macOS arm64 vs Linux x86_64) is therefore established for patched binaries only."
+evidence = ["E9478", "E9463", "E9493", "E9498"]
 
 [[claim]]
 id = "C2004"
@@ -3382,8 +3382,9 @@ evidence = ["E9464", "E9445"]
 [[claim]]
 id = "C8550"
 entities = ["qemu.a6700-appfw"]
-status = "verified-offline"
-text = "E9453 [O run m6l-r1, QEMU 11.1.4 q11.1.4b]: sequence_cold_boot::run (0x0333a594) runs in co-sim and its three GetMediaIDByAttribute sync calls to 0x80CF016D return; it stops before the return of FUN_0359f884 -> FUN_0361727c = mpr::Init (libmpr) or one of the three small calls before it. The real CP answered the capture-ID attach 0x9004015E cmd 0x1000 with {1, 0x1000, token 0x5_00000000} and a {1, 0x1001} message; no 0x92850750 table transfer is sent; G2 0 hits."
+status = "retracted"
+superseded_by = "C8610"
+text = "Superseded in part by C8610 (E9485): the stop position in mpr::Init stands, but the sentence that no 0x92850750 table transfer is sent is wrong (the AP sends it; the link model's 0xFF8 pull cap refused it, later carried by the E9465 pull split). E9453 [O run m6l-r1, QEMU 11.1.4 q11.1.4b]: sequence_cold_boot::run (0x0333a594) runs in co-sim and its three GetMediaIDByAttribute sync calls to 0x80CF016D return; it stops before the return of FUN_0359f884 -> FUN_0361727c = mpr::Init (libmpr) or one of the three small calls before it. The real CP answered the capture-ID attach 0x9004015E cmd 0x1000 with {1, 0x1000, token 0x5_00000000} and a {1, 0x1001} message; no 0x92850750 table transfer is sent; G2 0 hits."
 evidence = ["E9453", "E9216"]
 
 [[claim]]
@@ -3398,8 +3399,8 @@ evidence = ["E9465", "E9453", "E9485", "E9437"]
 id = "C8551"
 entities = ["qemu.a6700-cp-display", "qemu.a6700-vfx", "qemu.a6700-scanout"]
 status = "verified-offline"
-text = "E9480 [O static, cpapp-b.bin]: the panel/EVF/HDMI output and its plane composition are CP code: VDF (VdfDisplayVphDrvCall, VfxmixExecutorDevPanel/Evf/Hdmi), the VPH scanout unit at 0xF42A0000 (AIC read ports 0xF42A1280..0xF42A4300, OSD/YUV plane updates as commands 0x20/0x22 to the VPH task queue 0x906605A9) and the VFXMIX mixer, three instances at 0xF5540000 + n*0x10000 (registers +0x1004/+0x107C/+0x1080/+0x10B8/+0x1100/+0x1118, AIC ports +0x200/+0x280/+0x380, entry ddl_VfxmixTransferStart 0x00b93850). This withdraws E9464's inference that av-cam vdt_flow_osd_mix composes the presented panel image; the AP mix is the OSD-layer step whose output osdTrans hands to the CP."
-evidence = ["E9480", "E9464", "E9286", "E9290"]
+text = "E9480 [O static, cpapp-b.bin]: the panel/EVF/HDMI output and its plane composition are CP code: VDF (VdfDisplayVphDrvCall, VfxmixExecutorDevPanel/Evf/Hdmi), the VPH scanout unit at 0xF42A0000 (AIC read ports 0xF42A1280..0xF42A4300, OSD/YUV plane updates as commands 0x20/0x22 to the VPH task queue 0x906605A9) and the VFXMIX mixer, three instances at 0xF5540000 + n*0x10000 (registers +0x1004/+0x107C/+0x1080/+0x10B8/+0x1100/+0x1118, AIC ports +0x200/+0x280/+0x380, entry ddl_VfxmixTransferStart 0x00b93850). This withdraws E9464's inference that av-cam vdt_flow_osd_mix composes the presented panel image; the AP mix is the OSD-layer step whose output osdTrans hands to the CP. Correction (E9481 slot map): output slots are slot 1 = HDMI/line, slot 2 = panel, slot 4 = EVF; the VPH AIC ports R1/R3/R7/R8/R9 serve slot 1 (line/HDMI), not the panel; the panel uses R5 for OSD and R4/R10 for YUV only when its reader type is 1. The E9480 naming of the VPH ports as panel ports is wrong; VFXMIX is not a VPH stage (a buffer producer upstream of VPH [I])."
+evidence = ["E9480", "E9464", "E9286", "E9290", "E9481"]
 
 [[claim]]
 id = "C8552"
@@ -3552,9 +3553,10 @@ evidence = ["E9492"]
 [[claim]]
 id = "C8625"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
-text = "E9492 [O, I/U]: about 80 % of the CP's instructions are the loop at cpapp 0xBD7C3C (ldr r1,[r2]; cmp r1,r4; str r1,[r0]; blo), entered by vCPU 1 at guest 0.34 s (r0 0x108000, r2 0xFE0494F8, r4 0xFE005000) and not left. Only 4.5 % of the CP vCPU thread is translated code; the rest is the mid-block device-access path under -icount, MMIO dispatch and 13.4 % cp_unmapped_read (linear scan of the full 64-entry first-seen list). Whether the loop is a legitimate poll or waits for a value the CP model never supplies is [U]; decode it before any speed-up."
-evidence = ["E9492"]
+status = "retracted"
+superseded_by = "C8631"
+text = "Superseded by C8631 (E9495): the register values quoted here (r0 0x108000, r2 0xFE0494F8, r4 0xFE005000) are stale loader hand-off values read as AArch64 xregs while the CP runs AArch32; the loop is the CP GPE C-FIFO free-count wait on the unmodelled 0xF5500000/0xF5510000 (missing contract), closed by cp-gpe=fifo/sync (E9502/E9503). The 80 % share and the cost profile stand. E9492 [O, I/U]: about 80 % of the CP's instructions are the loop at cpapp 0xBD7C3C (ldr r1,[r2]; cmp r1,r4; str r1,[r0]; blo), entered by vCPU 1 at guest 0.34 s (r0 0x108000, r2 0xFE0494F8, r4 0xFE005000) and not left. Only 4.5 % of the CP vCPU thread is translated code; the rest is the mid-block device-access path under -icount, MMIO dispatch and 13.4 % cp_unmapped_read (linear scan of the full 64-entry first-seen list). Whether the loop is a legitimate poll or waits for a value the CP model never supplies is [U]; decode it before any speed-up."
+evidence = ["E9492", "E9495", "E9502"]
 
 [[claim]]
 id = "C8626"
@@ -3729,7 +3731,7 @@ id = "C8681"
 entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link", "qemu.a6700-cp-peer"]
 status = "verified-offline"
 text = "E9507 [O static + E9465 receipts] corrects C8656: 0x66ddf2 (creates 0x00BF04EF/0x00BF04EE and waits twice on 0x00BF04EE, second at 0x66de66) is called only from tsk_init (0x153598), and gate L1_140 (0x66de60) hits on vCPU 0 before phase_task (seq 410 < 411, vCPU 1) in e9465-r3 and e9507-g1; the second wait is tsk_init's park until finalize [I]. The boot phase task 0x670172 in E9465 stopped at L1_087 = the CP GPE init call 0xBD7492 at 0x66dbf4 (last hit L1_086), i.e. the E9495 C-FIFO loop. Still valid from C8656: the opt-in pull split carries the 0x1000-byte op-1 body and the AP waits on 0x8285074F because task 0xE5 had not started."
-evidence = ["E9507", "E9465", "E9495"]
+evidence = ["E9507", "E9465", "E9495", "E9510"]
 
 [[claim]]
 id = "C8682"

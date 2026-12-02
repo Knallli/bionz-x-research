@@ -3959,7 +3959,6 @@
         "C8615",
         "C8616",
         "C8624",
-        "C8625",
         "C8630",
         "C8631",
         "C8632",
@@ -3997,7 +3996,8 @@
         "C49",
         "C53",
         "C54",
-        "C1004"
+        "C1004",
+        "C8625"
       ]
     },
     "qemu.a6700-gpe": {
@@ -4289,7 +4289,6 @@
         "C8545",
         "C8546",
         "C8547",
-        "C8550",
         "C8610",
         "C8611"
       ],
@@ -4297,6 +4296,7 @@
         "C30",
         "C44",
         "C69",
+        "C8550",
         "C8656"
       ]
     },
@@ -29949,7 +29949,7 @@
         "kind": "claim",
         "id": "C8550",
         "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md",
-        "status": "verified-offline"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -35727,7 +35727,7 @@
         "kind": "claim",
         "id": "C8550",
         "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
-        "status": "verified-offline"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -36081,6 +36081,13 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C8551",
+        "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C8600",
         "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
         "status": "verified-offline"
@@ -36273,7 +36280,7 @@
         "kind": "claim",
         "id": "C8625",
         "file": "9492-a6700-emulator-speed-co-sim-profile-cp-vcpu-spin-loop-through-the-mmio-slow-path.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -36336,6 +36343,13 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C8590",
+        "file": "9493-a6700-cold-boot-identity-is-bimodal-on-the-wsl-host-second-trajectory-in-2-of-17-runs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C8627",
         "file": "9493-a6700-cold-boot-identity-is-bimodal-on-the-wsl-host-second-trajectory-in-2-of-17-runs.md",
         "status": "open"
@@ -36363,6 +36377,13 @@
       }
     ],
     "E9495": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8625",
+        "file": "9495-a6700-cosim-cp-hot-loop-is-cpgpe-cfifo-free-count-wait-on-unmodelled-0xf5500000.md",
+        "status": "retracted"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -36435,6 +36456,13 @@
       }
     ],
     "E9498": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8590",
+        "file": "9498-a6700-cold-boot-bimodality-root-cause-rcu-force-kick-cuts-the-first-rr-slice.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -36553,6 +36581,13 @@
       }
     ],
     "E9502": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8625",
+        "file": "9502-a6700-cp-gpe-fifo-opt-in-ends-the-cosim-cp-hot-loop-next-wait-is-pe-sync-event-flag-0x4d.md",
+        "status": "retracted"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -36785,6 +36820,13 @@
       }
     ],
     "E9510": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8681",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
