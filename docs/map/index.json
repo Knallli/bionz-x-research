@@ -3703,7 +3703,8 @@
         "C1998",
         "C1999",
         "C2000",
-        "C2002"
+        "C2002",
+        "C8547"
       ],
       "inactive_claims": []
     },
@@ -4213,7 +4214,9 @@
         "C8543",
         "C8544",
         "C8545",
-        "C8546"
+        "C8546",
+        "C8547",
+        "C8550"
       ],
       "inactive_claims": [
         "C30",
@@ -4392,7 +4395,9 @@
         "C1993",
         "C1994",
         "C2000",
-        "C2001"
+        "C2001",
+        "C8548",
+        "C8549"
       ],
       "inactive_claims": [
         "C45"
@@ -4798,7 +4803,8 @@
         "C1212",
         "C1992",
         "C1996",
-        "C2002"
+        "C2002",
+        "C8549"
       ],
       "inactive_claims": []
     },
@@ -29715,6 +29721,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8550",
+        "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F10",
         "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md"
@@ -35124,6 +35137,13 @@
         "id": "C1212",
         "file": "9445-a6700-m0-cycle12-decoded-blend-glyphs-presented-osd-buffer.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8549",
+        "file": "9445-a6700-m0-cycle12-decoded-blend-glyphs-presented-osd-buffer.md",
+        "status": "inference"
       }
     ],
     "E9446": [
@@ -35336,6 +35356,13 @@
         "id": "C8546",
         "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8550",
+        "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
+        "status": "verified-offline"
       }
     ],
     "E9460": [
@@ -35405,6 +35432,13 @@
         "id": "C2002",
         "file": "9462-a6700-m0-udate-clock-distribution-contract-cp-udate-stand-in-card-recognised-85-shots-playback-indexes-two-images-then-blank.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8547",
+        "file": "9462-a6700-m0-udate-clock-distribution-contract-cp-udate-stand-in-card-recognised-85-shots-playback-indexes-two-images-then-blank.md",
+        "status": "verified-offline"
       }
     ],
     "E9463": [
@@ -35421,6 +35455,36 @@
         "id": "C2004",
         "file": "9463-a6700-cold-boot-determinism-host-time-inputs.md",
         "status": "verified-offline"
+      }
+    ],
+    "E9464": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2002",
+        "file": "9464-a6700-m0-playback-contract-cp-hardware-jpeg-codec-path-decision-co-sim-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8547",
+        "file": "9464-a6700-m0-playback-contract-cp-hardware-jpeg-codec-path-decision-co-sim-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8548",
+        "file": "9464-a6700-m0-playback-contract-cp-hardware-jpeg-codec-path-decision-co-sim-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8549",
+        "file": "9464-a6700-m0-playback-contract-cp-hardware-jpeg-codec-path-decision-co-sim-boundary.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -41887,6 +41951,9 @@
       "qemu-a6700"
     ],
     "9463-a6700-cold-boot-determinism-host-time-inputs.md": [
+      "qemu-a6700"
+    ],
+    "9464-a6700-m0-playback-contract-cp-hardware-jpeg-codec-path-decision-co-sim-boundary.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

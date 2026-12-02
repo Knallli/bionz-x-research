@@ -180,7 +180,7 @@ records = [
   "E9439",
   # E9446 (M6f-M6i): real CP answers request A (+4 = 3) and cmd 4 ({4,0} x2) after map-A gaps 0x01250005 and LENS_DATA 0xFA0112/0xFA00AB are carried over ([A]); make-mapb --grow-block0; AP still G1 (claims C1980-C1984).
   "E9446",
-  # E9453 (M6j/M6k): AP frame loop waits before G2 in model_future::wait for sequence 0x1E = sequence_cold_boot::run; request A +4 = 3 does not block (claims C8543-C8546).
+  # E9453 (M6j/M6k): AP frame loop waits before G2 in model_future::wait for sequence 0x1E = sequence_cold_boot::run; request A +4 = 3 does not block (claims C8543-C8546, C8550).
   "E9453",
   # E9447 (static): CP key/dial scan contract; CP pulls mode/drive dial via its own ADC + Backup keymap, no CP->AP key frame (claims C1985-C1987).
   "E9447",
@@ -210,6 +210,8 @@ records = [
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
   "E9461",
   "E9462",
+  # E9464 (M0 playback, static + runs pb1-r2/pb2-r1): AP reads/parses the JPEG; decode is the CP hardware JPEG codec under CP software; co-sim boundary; vdt OSD+YC mix (claims C8547-C8549).
+  "E9464",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -3253,8 +3255,8 @@ evidence = ["E9461", "E9462"]
 id = "C2002"
 entities = ["qemu.a6700-sd", "qemu.a6700-scanout"]
 status = "verified-offline"
-text = "E9462 [O run sd16-r1, LOOKAHEAD: cp-front-media, cp-udate, zero-sync and front-key stand-ins]: the firmware recognises the hash-pinned synthetic card, recreates PRIVATE/DATABASE/DATABASE.BIN and M4ROOT/MEDIAPRO.XML and shows the card with 85 shots on the shooting OSD (milestone (a)); PLAY reports index[1] num[2] and opens rep_single_playback, after which no OSD draw happens while the AP's playback rows to the CP (0x92B4086F 1504 B w0 0x2300, 0x9088076B 488 B w0 0xF) are only acked. JPEG display (b) is open."
-evidence = ["E9462"]
+text = "E9462 [O run sd16-r1, LOOKAHEAD: cp-front-media, cp-udate, zero-sync and front-key stand-ins]: the firmware recognises the hash-pinned synthetic card, recreates PRIVATE/DATABASE/DATABASE.BIN and M4ROOT/MEDIAPRO.XML and shows the card with 85 shots on the shooting OSD (milestone (a)); PLAY reports index[1] num[2] and opens rep_single_playback, after which no OSD draw happens. Correction (E9464): the AP rows 0x92B4086F (w0 0x2300) and 0x9088076B (w0 0xF) named here as playback rows are periodic (29/54 arrivals before PLAY in pb2-r1), not playback requests; see C8547-C8549."
+evidence = ["E9462", "E9464"]
 
 [[claim]]
 id = "C2003"
@@ -3296,4 +3298,32 @@ id = "C8546"
 entities = ["qemu.a6700-appfw"]
 status = "verified-offline"
 text = "E9453 [O static, O-neg runs]: sequence_cold_boot::run starts with three GetMediaIDByAttribute calls (FUN_0360bb58: osal_snd_sync_msg to the AP-local infra-wrapper queue 0x80CF016D, request {0x00480003, 0x1004, attr}) before its HDMI/ADF sync rows 0x909A015A/0x92840747 (E9216); those rows never reach the co-sim link, so the sequence stops earlier [I]; the 0x80CF016D server is [U]."
+evidence = ["E9453", "E9216"]
+
+[[claim]]
+id = "C8547"
+entities = ["qemu.a6700-sd", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9464 [O run pb2-r1 on g41/ap-g41, QEMU 11.1.4, LOOKAHEAD stand-ins as E9462]: after PLAY libmpr mpr::stillplay::_play runs the async _read_data, which suspends async FS requests (0), allocates DMM (size 0x1e8), reads the JPEG (0), parses it (stillutil::creater, libstill::ana_if 0, libstill::get 0) and resumes FS; its end-event path (SetIssueEvent 0x100F) is not reached in the 11 s after PLAY [O-neg], and no new AP->CP row appears except the ADF mode switch and img-set rows. No AP library or module decodes JPEG [O-neg static]."
+evidence = ["E9464", "E9462"]
+
+[[claim]]
+id = "C8548"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9464 [O static, cpapp-b.bin base 0x108000]: still decode on the CP is SDF ModuleDecodeJpeg* -> dgi_jpeg_decode 0x00527134 (software header analysis 0x00526514: SOF0 only, 16-byte SOF template 0x00CADF20 with sampling 0x21/0x22, DHT tables 0/1/0x10/0x11, SOS template 0x00CADF40, EOI) -> ddl_jpeg_* on hardware units 0xF55A0000..0xF55E0000 (table 0x00522234), enable 0xF300B000+id*16 bit 0, start +0x08 bit 0, DMA slots +0x1218+n (0 bitstream, 1 YC output), canvas +0x12A4.., status-code table 0x00E71544; tsk_jpeg 0x005287B4 queue 0x00640100; AIF ports JPEG_R4/W0..W4. None of these addresses is mapped in sony-a6700-cp.c. Register semantics beyond offsets and the INTID are [U]."
+evidence = ["E9464"]
+
+[[claim]]
+id = "C8549"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-scanout"]
+status = "inference"
+text = "E9464 [I]: playback pixels can only come from the CP hardware JPEG codec under CP software, so AP-only (b)/(c) is a hard boundary (emulating the CP software in the stub is excluded); the path is M6 co-sim plus a CP JPEG device model fed only by guest-programmed registers (contract E9464 section 5). The panel image is av-cam vdt_flow_osd_mix of the OSD plane with a YC plane via VFX composition (strings in av-cam.bin and cpapp-b.bin), not modelled; the scanout tap shows only the OSD buffer."
+evidence = ["E9464", "E9445"]
+
+[[claim]]
+id = "C8550"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9453 [O run m6l-r1, QEMU 11.1.4 q11.1.4b]: sequence_cold_boot::run (0x0333a594) runs in co-sim and its three GetMediaIDByAttribute sync calls to 0x80CF016D return; it stops before the return of FUN_0359f884 -> FUN_0361727c = mpr::Init (libmpr) or one of the three small calls before it. The real CP answered the capture-ID attach 0x9004015E cmd 0x1000 with {1, 0x1000, token 0x5_00000000} and a {1, 0x1001} message; no 0x92850750 table transfer is sent; G2 0 hits."
 evidence = ["E9453", "E9216"]
