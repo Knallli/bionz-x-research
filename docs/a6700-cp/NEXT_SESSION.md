@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9444)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9452)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -31,7 +31,9 @@ the scanout draw count, not the ring head.
 | Track | Stop point | Run of record |
 | --- | --- | --- |
 | M0 AP-only (zero-sync stand-ins, **PROBE**) | **E9444 (`zs11-r1`, binary `bins/g24-05768c7b`, ladder `ap-g24`, opts `g24-opts.txt`): first firmware-rendered OSD content frame, draw #46 = shooting-screen OSD, 86 draws, 81 non-zero snapshots, 25 LDEC jobs.** PNG (git-ignored): `artifacts/a6700-boot/zs11-r1/scanout/surf0-c0045-draw0000000000000046-640x480-rgba4444.png`. Stand-in CP replies, blend byte order [A]: not a fidelity claim. Refused: texture format `0x21`, CME blend fills `0xB01` 1/3; async completion not modelled | E9444 `zs11-r1` |
-| M0 co-sim (real CP) | G1 only, G2 never, 0 draws. All 55 AP request bodies reach the CP (E9424), but the OptionInstall and LIF server tasks never start (E9437): LIF needs Backup `0x01250003` (map B only), the boot phase task stops on the 20 group-`0x29A` ids (E9439); with [A] map-B items carried over the next CP exception follows the touch-panel init (`0x01010002`); Adam-only overlay: Adam G2..G8 served, adam-stub REFUSE at epoch 7238 (E9438) | E9437-E9439 `m6b-r1`, `m6c-r2`, `m6e-r1` |
+| M0 AP-only input and UI (**PROBE**, stand-in CP replies) | **E9445 (`zs12-r1`):** OSD complete: 110 draws, 0 refused, decoded blend/glyphs, double-buffered OSD A/B (0x40F/0x40E), presented frame = NTSC dialog. **E9448-E9450:** AP hardware keys via opt-in `ap-keys` (ADC/GPIO levels, `input.ko`'s own scan); NTSC dialog dismissed, drive-mode menu navigated; opt-ins `cp-osd-bound`, GPE zoom sprite. **E9451/E9452 (`menu3-r1`, binary `g32-77d623be`, ladder `ap-g32`):** front-key service `0x90280132` (AP->CP sync query) with the `cp-front-key` stand-in, hash-pinned key-table overlay (`tools/research/a6700_backup_keys_overlay.py`), GPE texture wrap: main MENU opens, 7 pages navigated, MENU back, PLAY no-card screen; 1,766 draws, 0 refused | E9445, E9448-E9452 |
+| CP key/dial scan (static, E9447) | The CP does not scan UI keys; it pulls only mode dial and drive mode (own PBL ADC) and the EV dial pair via AP queue `0x00410025`; UI keys are AP-side. Producer behind `0x90280132` still [U] | E9447 |
+| M0 co-sim (real CP) | G1 only, G2 never, 0 draws. All 55 AP request bodies reach the CP (E9424); **E9446 (M6f-M6i): the real CP answers request A (`+4 = 3`), request B and cmd 4 (`{4, 0}` x2)** after the [A] map-A overlay carries the touch-panel ids, blob `0x01250005` and the LENS_DATA area (`make-mapb --grow-block0`); the LIF server fault was fixed by those Backup items; no CP exception for 40 s; the AP still stops at G1 (G2 0 hits). Earlier: E9437-E9439 (OptionInstall/LIF never started; group-`0x29A` ids; adam-stub REFUSE at epoch 7238 in the Adam-only overlay) | E9437-E9439, E9446 `m6i-r1` |
 | M5 link transport | Closed: pull + defer + bell-out + latch, head 35, 46 pulls, 0 Oops to 40 s | E9412 `m5e-r2` |
 | M4/M8 CP ready (standalone) | **G2..G7 pass, stop at the G8 LoadFile wait** (`/system/adam_app.bin`, `0x62BE40`) with `--cp-dma330 --adam-stub` and the rebuilt Backup (map A, [A]); also under `-icount` with `--rr-slice-ns 1000000` | E9428 `adam-r8`, E9432 `icx-r1` |
 | M1 time base | Lockstep skew 0, 13/15 identical; harness default still `host` | E9393 |
@@ -45,14 +47,14 @@ the scanout draw count, not the ring head.
 - **E9424 pull flags** `cp-link-peer-pull` (CP) and `cp-link-serve-pull` (AP): run in `m6a-r1` (55/55). **E9426 probes**
   `cp-hdmi-probe-zero`, `cp-adf-probe-0329-zero`, `cp-adf-probe-0327-zero`: run once (PROBE stand-ins).
   **E9428/E9432** `cp-dma330`, `adam-stub` (+ `-status`, `-rdy-ns`), `cp-rr-slice-ns`: run standalone (`adam-r8`, `icx-r1`).
-- **In flight (the shared C files and the harness are still being edited):** G14 OSD completion (texture `0x21`, blend fills, async completion) and M6a real CP replies (further Backup items, adam-stub post-LoadFile contract). A co-sim pair rung must be rebuilt with the final binary (one cold save run).
+- **In flight (the shared C files and the harness are still being edited):** G14 memory card + playback and M6a co-sim to G2 with real CP replies (further Backup items, adam-stub post-LoadFile contract). Landed since E9444 (each run once): `ap-keys`, `cp-osd-bound`, `cp-front-key`, GPE zoom sprite and texture wrap (E9448-E9452); key overlay file `a6700_backup_keys_overlay.py`. A co-sim pair rung must be rebuilt with the final binary (one cold save run).
 - **Landed since E9432 (opt-ins, all run once):** `cp-seq-probe-zero-sync` (E9429-E9440), `pl330-dmaend-flush` (E9441-E9443), `gpe-draw-spc` (E9444), `ldec` (E9443).
 - **QEMU 11.1.4 (E9430, E9431):** verified: AP ladder (after one rebuild; a ladder build can be non-canonical, so confirm each with one cold run), plugin `--until`, CP config E; co-sim pair identical at epoch 6000 with a bounded CP icount +4 at epochs 5052/5053. **The default `QBIN` switch is deferred** until the G14 OSD and M6a loops settle; then rebuild every ladder and pair rung.
 - **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
 ## Exact next steps (ranked)
 
-**Current tracks:** (A) G14 OSD completion on the AP-only probe (texture format `0x21`, constant colour `0x740`/`0x741`, CME blend fills, async completion; panel blend [A]); (B) M6a real CP replies (Backup items the CP boot phase reads, `adam-stub` contract after LoadFile, then request A / cmd 4 replies); (C) the QEMU 11.1.4 default switch, deferred until A and B settle.
+**Current tracks:** (A) **G14: memory card + playback** on the AP-only probe (the no-card playback screen is reached, E9452; next the card/SD path and a real playback frame; panel blend byte order [A]); (B) **M6a: co-sim up to G2 with real CP replies** (the real CP now answers request A/B and cmd 4, E9446; next the unanswered reply-queue rows `0x9101085C`, `0x916C0738`, `0x928708F7`, `0x92F00962`, the `0x90280964` set row, and the `adam-stub` post-LoadFile contract); (C) the QEMU 11.1.4 default switch is **deferred** until A and B settle.
 
 1. **Make the CP servers start and reply** (E9437-E9439): the 55 bodies arrive but OptionInstall `0x590498` (reply 12 B to
    `0x8277096F`, `u32[+4]` must be 1) and lens-BL `0x400AA4` (reply `{4,0}` to `0x811D619D`) never run. Carry the Backup items the boot phase reads (group `0x29A`, `0x01250003`, touch panel `0x01010002`; [A] from map B), find the next CP exception, and add the `adam-stub` post-LoadFile contract (E9438). Then one combined co-sim (E9412 recipe + both pull flags +
@@ -68,7 +70,7 @@ the scanout draw count, not the ring head.
    `pciedma-strict` and the new pull flag (check with `strings`); detached, `--max-wall` at least 3000 s, budget at least
    32 s guest.
 5. QEMU 11.1.4 cut-over (orchestrator decision, E9430, E9431): deferred; when tracks A and B settle, rebuild ladders and pair rungs (confirm each ladder against a cold run), one co-sim smoke, then switch `QBIN`.
-5b. **G14 OSD (E9444):** decode the `0x21` texture path and `0x740`/`0x741`/`0x774`, then the async completion bit for `CMF::DoCallback`.
+5b. **G14 (E9445-E9452):** the OSD is complete (0 refused); next the memory-card path and playback frames, and the CP key-state producer behind `0x90280132` (E9451/E9447; M6 contract table). Keys stay AP-side; `ap-keys` + `cp-front-key` + the key overlay are probe inputs, not fidelity claims.
 6. M1: find the host-time input of the 2/15 lockstep divergences (E9393 section 7), then flip the harness default.
 
 ## Other open frontiers (unchanged, one line each)
@@ -82,7 +84,7 @@ the scanout draw count, not the ring head.
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9444 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
+| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9452 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
 | Map | `docs/map/sources/qemu-a6700.toml` claims through the E9425/E9428 batch; superseded claims marked in place (FINDINGS (d)) |
 | Full suite | not run this session (owner rule); focused modules per record |
 | Device-local | `.mcp.json.bak-2026-12-01` (untracked backup, leave untracked) |
