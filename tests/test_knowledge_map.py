@@ -212,5 +212,63 @@ class ValidationTest(unittest.TestCase):
         self.assertIn("entity fn.b has no claim", joined)
 
 
+class RecordInfoCacheTest(unittest.TestCase):
+    """Cached extraction must equal a fresh one and never serve a stale entry."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.evidence = self.tmp / "docs" / "evidence"
+        self.evidence.mkdir(parents=True)
+        self.cache = self.tmp / "cache.json"
+        (self.evidence / "0001-a.md").write_text(
+            "# E0001: first title\nDate 2026-01-02\nretracted by E0002\n", encoding="utf-8")
+        (self.evidence / "0002-b.md").write_text("# second\n", encoding="utf-8")
+
+    def infos(self):
+        return km.record_infos(self.evidence, ["0001-a.md", "0002-b.md"], cache_path=self.cache)
+
+    def test_cached_equals_fresh_and_edit_invalidates(self):
+        fresh = {rel: km.record_info(self.evidence, rel) for rel in ("0001-a.md", "0002-b.md")}
+        self.assertEqual(fresh, self.infos())  # cold: computes and writes the cache
+        self.assertTrue(self.cache.is_file())
+        self.assertEqual(fresh, self.infos())  # warm: served from the cache
+        (self.evidence / "0002-b.md").write_text("# changed title\n", encoding="utf-8")
+        self.assertEqual("changed title", self.infos()["0002-b.md"].title)
+
+    def test_no_cache_flag_writes_nothing(self):
+        km.USE_CACHE = False
+        try:
+            self.infos()
+        finally:
+            km.USE_CACHE = True
+        self.assertFalse(self.cache.exists())
+
+    def test_corrupt_cache_is_ignored(self):
+        self.cache.write_text("not json", encoding="utf-8")
+        self.assertEqual("first title", self.infos()["0001-a.md"].title)
+
+    def test_cache_version_mismatch_is_ignored(self):
+        self.infos()
+        self.cache.write_text(self.cache.read_text(encoding="utf-8").replace(
+            km._cache_version(), "0" * 64), encoding="utf-8")
+        (self.evidence / "0001-a.md").write_text("# E0001: third\n", encoding="utf-8")
+        self.assertEqual("third", self.infos()["0001-a.md"].title)
+
+    def test_source_cache_roundtrip_matches_tomllib(self):
+        sources = self.tmp / "docs" / "map" / "sources"
+        sources.mkdir(parents=True)
+        (sources / "x.toml").write_text('[meta]\nrecords = ["E0001"]\nwhen = 2026-01-02\n', encoding="utf-8")
+        (sources / "y.toml").write_text('[meta]\nrecords = ["E0002"]\n', encoding="utf-8")
+        first = [(a.name, a.data) for a in km.load_areas(sources)]
+        second = [(a.name, a.data) for a in km.load_areas(sources)]  # warm
+        self.assertEqual(first, second)
+        (sources / "y.toml").write_text('[meta]\nrecords = ["E0003"]\n', encoding="utf-8")
+        self.assertEqual(["E0003"], km.load_areas(sources)[1].data["meta"]["records"])
+
+
+
+
+
 if __name__ == "__main__":
     unittest.main()

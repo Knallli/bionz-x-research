@@ -26,6 +26,7 @@ import shutil
 import socket
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
@@ -272,12 +273,29 @@ def check_ports() -> list[Check]:
                   detail + f"; free_gdb_port() -> {free[0]}")]
 
 
+def _instance_info_fast(port: int) -> dict | None:
+    """``instance_info`` with a 0.5 s connect probe first.
+
+    A loopback port nobody listens on takes the full 2 s urlopen timeout on Windows. A listening
+    server completes the TCP handshake in the kernel even while busy, so 0.5 s is ample and a closed
+    port is reported in 0.5 s instead of 2 s. The reply itself keeps the normal timeout.
+    """
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
+    except OSError:
+        return None
+    return instance_info(port)
+
+
 def check_ghidra(info=None) -> list[Check]:
     """Each registry server: listening, and serving the project the registry names."""
-    query = info or instance_info
+    query = info or _instance_info_fast
     lines, status = [], "PASS"
-    for srv in A6700_SERVERS:
-        data = query(srv.port)
+    # A closed loopback port can take ~2 s to refuse on Windows, so probe all servers at once;
+    # pool.map keeps the registry order.
+    with ThreadPoolExecutor(max_workers=max(1, len(A6700_SERVERS))) as pool:
+        replies = list(pool.map(lambda srv: query(srv.port), A6700_SERVERS))
+    for srv, data in zip(A6700_SERVERS, replies):
         served = (data or {}).get("project")
         if data is None:
             state = "not listening" if srv.shared else "off (on demand)"
@@ -371,9 +389,15 @@ def check_reports() -> list[Check]:
 
 
 def collect() -> list[Check]:
-    return (check_inputs() + check_qemu_processes() + check_ports() + check_ghidra()
-            + check_resources() + check_python() + check_analysis_imports() + [check_java()]
-            + check_reports())
+    # The three slow checks only wait on a subprocess or a socket; start them first and join in the
+    # original order so the report is unchanged.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        processes = pool.submit(check_qemu_processes)
+        ghidra = pool.submit(check_ghidra)
+        java = pool.submit(check_java)
+        return (check_inputs() + processes.result() + check_ports() + ghidra.result()
+                + check_resources() + check_python() + check_analysis_imports() + [java.result()]
+                + check_reports())
 
 
 def main(argv=None) -> int:

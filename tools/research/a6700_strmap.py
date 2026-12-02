@@ -45,6 +45,7 @@ import os
 import re
 import sqlite3
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -106,7 +107,7 @@ class Program:
 
 def open_ro(path: Path) -> sqlite3.Connection:
     """Open a strmap read-only. Any write attempt raises sqlite3.OperationalError."""
-    return sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
+    return sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=10)
 
 
 def _tables(conn: sqlite3.Connection) -> set[str]:
@@ -129,25 +130,39 @@ def _count(conn: sqlite3.Connection, table: str) -> int | None:
     return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
 
 
+def _read_identity(path: Path):
+    """(meta, counts) of one strmap, or the sqlite3.Error that made it unreadable."""
+    try:
+        conn = open_ro(path)
+        try:
+            tables = _tables(conn)  # one catalog read per file (was four)
+            meta = ({k: v for k, v in conn.execute("SELECT key, value FROM meta") if k in META_KEYS}
+                    if "meta" in tables else {})
+            counts = {t: (conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] if t in tables else None)
+                      for t in ("strings", "functions", "refs")}
+        finally:
+            conn.close()
+    except sqlite3.Error as error:
+        return error
+    return meta, counts
+
+
 def discover(directory: Path) -> tuple[list[Program], list[str]]:
     """Every strmap in ``directory``, read once for identity and counts; plus unreadable-file notes."""
     if not directory.is_dir():
         raise StrmapError(f"strmap directory not found: {directory}. {REBUILD_HINT}")
     programs: list[Program] = []
     problems: list[str] = []
-    for path in sorted(directory.glob("*.sqlite")):
-        if path.name.endswith(".calls.sqlite"):  # call-graph side-car, read by callers/callees only
+    paths = [p for p in sorted(directory.glob("*.sqlite")) if not p.name.endswith(".calls.sqlite")]
+    # Each file is opened independently and sqlite3 releases the GIL, so the catalog scan runs on a
+    # small thread pool; pool.map keeps the sorted order, so output is unchanged.
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(paths)))) as pool:
+        read = list(pool.map(_read_identity, paths))
+    for path, result in zip(paths, read):
+        if isinstance(result, sqlite3.Error):
+            problems.append(f"{path.name}: unreadable ({result})")
             continue
-        try:
-            conn = open_ro(path)
-            try:
-                meta = _read_meta(conn)
-                counts = {t: _count(conn, t) for t in ("strings", "functions", "refs")}
-            finally:
-                conn.close()
-        except sqlite3.Error as error:
-            problems.append(f"{path.name}: unreadable ({error})")
-            continue
+        meta, counts = result
         if path.name.startswith("ghidra__") and meta.get("project") and meta.get("program_path"):
             label = f"{meta['project']}:{meta['program_path']}"
             name = meta["program_path"].rsplit("/", 1)[-1]
@@ -359,9 +374,11 @@ def search(programs: list[Program], pattern: str, *, regex: bool, ignore_case: b
     needle = pattern.lower() if ignore_case else pattern
     hits: list[dict] = []
     for program in programs:
+        if "strings" in program.counts and program.counts["strings"] is None:
+            continue  # discover() saw no strings table; skip the open
         conn = open_ro(program.file)
         try:
-            if "strings" not in _tables(conn):
+            if program.counts.get("strings") is None and "strings" not in _tables(conn):
                 continue
             if regex:
                 rows = (r for r in conn.execute("SELECT va, section, text FROM strings ORDER BY va")
@@ -388,9 +405,11 @@ def func(programs: list[Program], query: str, *, limit: int) -> list[dict]:
     addr = _parse_addr(query)
     out: list[dict] = []
     for program in programs:
+        if "functions" in program.counts and program.counts["functions"] is None:
+            continue  # discover() saw no functions table; skip the open
         conn = open_ro(program.file)
         try:
-            if "functions" not in _tables(conn):
+            if program.counts.get("functions") is None and "functions" not in _tables(conn):
                 continue
             xrefs = "xref_count" if "xref_count" in _columns(conn, "functions") else "NULL"
             cols = f"start, name, source, {xrefs} FROM functions"

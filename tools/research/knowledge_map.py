@@ -22,11 +22,14 @@ refuted claims are kept and rendered so they are not re-derived.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import inspect
 import json
 import os
 import re
 import sys
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -214,11 +217,24 @@ class RecordInfo:
 
 def record_info(evidence_dir: Path, rel: str) -> RecordInfo:
     """Title, date and correction notes extracted verbatim from one evidence file."""
+    if not rel.endswith(".md"):
+        return _record_info_from_text(rel, "")
+    return _record_info_from_text(rel, _read_text(evidence_dir / rel))
+
+
+def _decode(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
+def _record_info_from_text(rel: str, text: str) -> RecordInfo:
     number = _file_number(rel)
     label = f"E{number:04d}" if number is not None else Path(rel).name
     if not rel.endswith(".md"):
         return RecordInfo(rel, label, "attachment", "", ())
-    lines = _read_text(evidence_dir / rel).splitlines()
+    lines = text.splitlines()
     title = next((line.lstrip("#").strip() for line in lines if line.startswith("#")), rel)
     for broken, fixed in MOJIBAKE.items():
         title = title.replace(broken, fixed)
@@ -240,6 +256,67 @@ def record_info(evidence_dir: Path, rel: str) -> RecordInfo:
     return RecordInfo(rel, label, _one_line(title), date, tuple(notes))
 
 
+CACHE_REL = Path("artifacts") / "cache" / "knowledge-map" / "record-info.json"
+USE_CACHE = True  # cleared by --no-cache
+
+
+def _cache_version() -> str:
+    """Identity of the extraction code: any edit to it or its patterns invalidates the cache."""
+    parts = (inspect.getsource(_record_info_from_text), inspect.getsource(_decode),
+             DATE_RE.pattern, CORRECTION_RE.pattern, LOCAL_LINK_RE.pattern, repr(sorted(MOJIBAKE.items())))
+    return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+
+
+def record_infos(evidence_dir: Path, rels, cache_path: Path | None = None) -> dict[str, RecordInfo]:
+    """``record_info`` for each distinct file once, on a small thread pool.
+
+    A record listed under several areas used to be read once per area. Extraction is cached per
+    file under ``artifacts/cache/knowledge-map/`` (git-ignored), keyed by the SHA-256 of the file
+    bytes plus a hash of the extraction code; every file is still read and hashed on each run, so
+    an edited record can never be served from a stale entry. ``--no-cache`` bypasses it.
+    """
+    ordered = sorted(set(rels))
+    version = _cache_version()
+    path = cache_path if cache_path is not None else evidence_dir.parents[1] / CACHE_REL
+    stored: dict = {}
+    if USE_CACHE:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("version") == version:
+                stored = data.get("records", {})
+        except (OSError, ValueError, AttributeError):
+            stored = {}
+
+    def one(rel: str):
+        if not rel.endswith(".md"):
+            return rel, None, record_info(evidence_dir, rel)
+        raw = (evidence_dir / rel).read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        hit = stored.get(rel) if USE_CACHE else None
+        if isinstance(hit, dict) and hit.get("sha256") == digest:
+            return rel, digest, RecordInfo(rel, hit["label"], hit["title"], hit["date"],
+                                           tuple(hit["corrections"]))
+        return rel, digest, _record_info_from_text(rel, _decode(raw))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(one, ordered))
+    infos = {rel: info for rel, _digest, info in results}
+    if USE_CACHE:
+        fresh = {rel: {"sha256": digest, "label": info.label, "title": info.title, "date": info.date,
+                       "corrections": list(info.corrections)}
+                 for rel, digest, info in results if digest is not None}
+        if fresh != stored:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+                tmp.write_text(json.dumps({"version": version, "records": fresh}, sort_keys=True),
+                               encoding="utf-8")
+                os.replace(tmp, path)
+            except OSError:
+                pass  # the cache is an optimisation only
+    return infos
+
+
 def unassigned_records(root: Path, areas: list["Area"]) -> list[str]:
     evidence_dir = root / EVIDENCE_DIR_REL
     files = evidence_files(evidence_dir)
@@ -253,12 +330,55 @@ def unassigned_records(root: Path, areas: list["Area"]) -> list[str]:
 
 # ------------------------------------------------------------------ loading
 
+TOML_CACHE_REL = Path("artifacts") / "cache" / "knowledge-map" / "sources.json"
+
+
+def _json_roundtrips(data) -> bool:
+    try:
+        return json.loads(json.dumps(data)) == data
+    except (TypeError, ValueError):
+        return False
+
+
 def load_areas(sources_dir: Path) -> list[Area]:
-    areas = []
-    for path in sorted(sources_dir.glob("*.toml")):
-        with path.open("rb") as handle:
-            data = tomllib.load(handle)
+    """Parse every map source. Parsed TOML is cached as JSON keyed by the SHA-256 of the file.
+
+    Only the real ``docs/map/sources`` directory uses the cache, which lives under git-ignored
+    ``artifacts/``. A file whose parsed value does not survive a JSON round trip unchanged (for
+    example one holding TOML dates) is parsed on every run. ``--no-cache`` bypasses the cache.
+    """
+    paths = sorted(sources_dir.glob("*.toml"))
+    cache_path = None
+    if USE_CACHE and sources_dir.parts[-3:] == SOURCES_DIR_REL.parts:
+        cache_path = sources_dir.parents[2] / TOML_CACHE_REL
+    stored: dict = {}
+    if cache_path is not None:
+        try:
+            loaded = json.loads(cache_path.read_text(encoding="utf-8"))
+            if loaded.get("tomllib") == sys.version:
+                stored = loaded.get("files", {})
+        except (OSError, ValueError, AttributeError):
+            stored = {}
+    areas, fresh = [], {}
+    for path in paths:
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        hit = stored.get(path.name)
+        if isinstance(hit, dict) and hit.get("sha256") == digest:
+            data = hit["data"]
+        else:
+            data = tomllib.loads(raw.decode("utf-8"))
+        if cache_path is not None and _json_roundtrips(data):
+            fresh[path.name] = {"sha256": digest, "data": data}
         areas.append(Area(name=path.stem, source=path, data=data))
+    if cache_path is not None and fresh != stored:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_path.with_name(f"{cache_path.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps({"tomllib": sys.version, "files": fresh}), encoding="utf-8")
+            os.replace(tmp, cache_path)
+        except OSError:
+            pass  # the cache is an optimisation only
     return areas
 
 
@@ -635,9 +755,10 @@ def generate(root: Path = PROJECT_ROOT) -> dict[Path, str]:
         raise MapError(problems)
     per_area = area_records(root, areas)
     deep_by_area = area_deep_reviewed(root, areas)
+    infos = record_infos(evidence_dir, {rel for rels in per_area.values() for rel in rels})
     outputs = {
         root / MAP_DIR_REL / f"{area.name}.md": render_area(
-            area, catalog, [record_info(evidence_dir, rel) for rel in per_area[area.name]],
+            area, catalog, [infos[rel] for rel in per_area[area.name]],
             deep_by_area[area.name])
         for area in areas
     }
@@ -988,6 +1109,9 @@ def todo(area_name: str | None = None, root: Path = PROJECT_ROOT) -> str:
     per_area = area_records(root, areas)
     deep = area_deep_reviewed(root, areas)
     lines = []
+    infos = record_infos(evidence_dir, {
+        rel for area in areas if not area_name or area.name == area_name
+        for rel in per_area[area.name] if rel.endswith(".md") and rel not in deep[area.name]})
     for area in areas:
         if area_name and area.name != area_name:
             continue
@@ -997,7 +1121,7 @@ def todo(area_name: str | None = None, root: Path = PROJECT_ROOT) -> str:
         lines.append(f"[{area.name}] {len(records) - len(waiting)}/{len(records)} deep-reviewed; "
                      f"{len(waiting)} waiting ({kib:.0f} KiB)")
         for rel in waiting:
-            info = record_info(evidence_dir, rel)
+            info = infos[rel]
             size = (evidence_dir / rel).stat().st_size / 1024
             lines.append(f"  {info.label:8} {size:6.1f} KiB  {info.title[:90]}")
     return "\n".join(lines) + "\n"
@@ -1039,11 +1163,15 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("term")
     t = sub.add_parser("todo", help="list records still waiting for a deep review")
     t.add_argument("area", nargs="?", help="limit to one area")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="do not read or write artifacts/cache/knowledge-map (slower, always fresh)")
     n = sub.add_parser("next-ids", help="next free evidence and claim IDs (not a reservation)")
     n.add_argument("--area", default="qemu-a6700", help="map source area (default qemu-a6700)")
     n.add_argument("--series", type=int, default=9,
                    help="evidence thousands block (default 9: the a6700 E9xxx records)")
     args = parser.parse_args(argv)
+    global USE_CACHE
+    USE_CACHE = not args.no_cache
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="replace")  # titles may hold characters a legacy console lacks
     try:
