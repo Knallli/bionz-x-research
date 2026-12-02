@@ -57,6 +57,7 @@ Binary `bins/g40-38f44dd7`, SHA-256 `38f44dd71e80b3e9499e4d98337924ee06f51bcb4ab
 - **After PLAY [O]:**
   - The OSD is cleared once (draw 166, 56.05 s, all zero). There are **no further draws** until the end at 137 s, although the screens change on keys.
   - The AP sends to the CP, after PLAY, among others: `0x92B4086F` (1504 bytes, src `0x00A1E05E`, w0 `0x2300`, 4x) and `0x9088076B` (488 bytes, w0 `0xF`). The stub only acks them ("CP-side effect not modelled; message dropped after ack").
+  - **Superseded (E9464 section 2):** both rows are periodic (in `pb2-r1`, `0x92B4086F` 29x before PLAY and 11x after; `0x9088076B` 54x before and 1x after). They are not playback requests.
 
 ## 4. Findings
 
@@ -67,7 +68,7 @@ Binary `bins/g40-38f44dd7`, SHA-256 `38f44dd71e80b3e9499e4d98337924ee06f51bcb4ab
   - Playback finds 2 images (`index[1] num[2]`) and opens single-image playback for the synthetic JPEGs.
   - The `DCIM/100MSDCF` tree, the 8.3 names and the PIL JPEGs are accepted by the firmware [O]. Whether Exif fields were read is [U].
 - **Boundary for (b):** single-image playback draws nothing (not even its OSD). The playback requests to the CP are unanswered [O].
-  - [I] The JPEG decode and the image plane are CP-side (the CP image pipeline), consistent with the AP's playback path ending at CP queues `0x92B4086F`/`0x9088076B`.
+  - [I] The JPEG decode and the image plane are CP-side (the CP image pipeline), consistent with the AP's playback path ending at CP queues `0x92B4086F`/`0x9088076B`. **Superseded by E9464:** those rows are periodic; the decode is the CP hardware JPEG codec under CP software (E9464 sections 4-5).
   - Their contract is not yet decoded [U].
 
 ## 5. Limits
