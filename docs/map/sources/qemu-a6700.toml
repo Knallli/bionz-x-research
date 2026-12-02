@@ -236,6 +236,8 @@ records = [
   "E9516",
   # E9517 (co-sim + static): the HDMI-format message is received by the 0x9058003F agent loop and dropped by the kind-2 source router 0x1943F0 (no handler for src 0x928407B9); AArch32 register view for CP gates; rolling pair rungs (claims C8810-C8815).
   "E9517",
+  # E9518 (co-sim + static): the HDMI-format message is a framed kind-1 message parked in the ADF pending queue (mode 0); readiness callbacks never fire; rungs e9518-e28500/e28250
+  "E9518",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4019,7 +4021,8 @@ evidence = ["E9517", "E9516"]
 [[claim]]
 id = "C8812"
 entities = ["qemu.a6700-cp-machine"]
-status = "inference"
+status = "refuted"
+superseded_by = "C8820"
 text = "E9517 [I static, ghidra-cp + Capstone]: queue 0x9058003F is drained by the agent loop at 0x1994C8 (0x1A35D8 then 0x666DC0). Wrapper 0x1A35D8 sets frame kind 2 unless body word +4 == 0xA0A0A0A0 and the source is not in {0x80C2019F, 0x61003C, 0xC00695, 0x1590438, 0xC20219} (kind 1 = 0x1000 container, sub 0x103/0x105); the HDMI message body word +4 is 0x0001000C, so kind 2. 0x666DC0 kind 2 -> 0x1943F0 switches only on the source id: 0x807C0038, 0x80920021 (class-1 object 0x10A9D38 vtable +0x1C), 0x905D0046 (0x64F2F0 object), 0x90FF0481, 0x928C0786; any other source logs through 0x66A176 (0x20010000, 0x142) at 0x1944EC and returns without handler or reply. With reply 0x928407B9 as source (0x69A72E passes reply to the source word via 0x677DF4/0x677D8C, I) the message is dropped there, which fits the observed 18 k instructions. The stored source word was not observed [U]."
 evidence = ["E9517"]
 
@@ -4043,3 +4046,52 @@ entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9517 [O run e9517-r2, tests]: opt-in rolling pair rungs (--pair-save TAG --snapshot-at-epoch N --pair-save-every E --pair-keep K) save TAG-e<epoch> every E epochs and write rungs for the newest K, also in a run that loaded a rung (first save after the loaded epoch). The pair identity ignores --gates/--pc-gates/--pc-gate-plugin and blanks the AP identity plugin/gates_source, so a gated rung serves gated and observer-free runs. e9517-r2 saved e9517r2-e28746, -e28996, -e29246 and wrote rungs for the newest two (1.7 GB each). Focused tests: tests/test_a6700_cosim_snapshot.py, tests/test_a6700_gdb_aa32_view_patch.py."
 evidence = ["E9517"]
+
+[[claim]]
+id = "C8820"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9518 [O run e9518-c1 + I static]: the HDMI-format message (0x0304, source word 0x928407B9) is a framed kind-1 message: 0x69A72E/0x677D8C put 0xA0A0A0A0 at frame word 1, so the receive wrapper 0x1A35D8 takes its kind-1 branch (buffer 0x16E57E4: [+4]=1, [+0xC]=0x928407B9, [+0x18]=0xA0A0A0A0). E9517's kind-2 reading (C8812) used the unframed payload. The source router 0x1943F0 is not reached (w_by_src, w_unknown_src 0 hits)."
+evidence = ["E9518", "E9517"]
+
+[[claim]]
+id = "C8821"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9518 [O]: the ADF agent mode word [0x10B05E8] is 0 at the HDMI request (mode_chk 0x666E40 r0=0, 2 hits); for mode != 2 the kind-1 frame is forwarded to the pending queue 0x90580465 by 0x19457C (pend_fwd 2 hits, frame b9078492 b9078492 04200403 0c000100). FUN_00174750/FUN_00174A10 are not entered (0 hits); no reply. The message is parked, not dropped."
+evidence = ["E9518"]
+
+[[claim]]
+id = "C8822"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9518 [I static, ghidra-cp + Capstone]: ADF mode becomes 2 only in 0x193AA4, after both completion callbacks ran: 0x66694D thunk -> 0x193B30 (sets [obj+8]=2) and 0x6669C9 thunk -> 0x193A18 (sets [obj+0xC]=2, first issues AUDIOIP request 0x129 when 0x66607C == 1). With a backlog, 0x193AA4 posts an event (callback 0x666A01 -> 0x193B94) that drains the pending queue through 0x194674/0x666F2C; without a backlog it stores mode 2 (0x193B08). BootExit 0x193970 sets mode 3."
+evidence = ["E9518"]
+
+[[claim]]
+id = "C8823"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9518 [O]: both ADF readiness registrations ran and neither callback fired. 0x1994C8 -> 0x666896 (adf_task, adf_start 1 hit): (B) 0x6668AE register on object 0x16EAE20 (0x6F6942(), AVIO wrapper) r2=0x21B325 callback 0x66694D (avio_reg 0x21B324 1 hit); (A) 0x66698A register on AUDIOIP instance 0x19C0A64 (0x516110(1)), method 0x513469 (AUDIOIP init), callback 0x6669C9. cb_A_thunk, cb_B_thunk, bootcomp_A, bootcomp_B, ready_chk, ready_set2, drain_entry: 0 hits in 29 s guest."
+evidence = ["E9518"]
+
+[[claim]]
+id = "C8824"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9518 [O + A + U]: root-cause candidate: the real-firmware path needs a device/Backup state. The AVIO system (GleeSystem/HibikiSystem chosen in 0x21B164 by Backup item 0x5E028A) and the AUDIOIP never signal init-complete. [O] avio_cfg (0x21B17C): the Backup read 0xBCCD8A(0x5E028A,&x,4) returned -1; the stack value is unreadable in the gate. [A] item 0x5E028A is absent from overlay a8736fb2...1056. [U] item semantics and real value; what AUDIOIP 0x513468 and the AVIO inner object wait for; where each calls its callback."
+evidence = ["E9518"]
+
+[[claim]]
+id = "C8825"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9518 [O run e9518-c1]: rolling pair save e9518 every 250 epochs from 26000 (stop 29000). Pair manifest bridge counters: ap->cp writes 113 at epoch 28250, 114 at 28500, 124 at 28750, so AP request #63 (WRITE #124) is delivered between epochs 28500 and 28750. Frontier rung e9518-e28500 (5.4 GB, manifest 499dd225df7a2d6c) and earlier rung e9518-e28250 kept; not yet loaded (verified by the next run that loads it). AP uart0.log is byte-identical to e9517-g1 (9d38cf90...)."
+evidence = ["E9518", "E9517"]
+
+[[claim]]
+id = "C8826"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9518 [I static]: any sender reaches FUN_00174750 only as a kind-1 frame through 0x666EA8 with ADF mode 2 (u16(+8)==0x2004, class u16(+10)>>8 = 3); sender identity (reply argument of 0x69A72E, e.g. 0x928407B9) selects only the reply queue. All ADF-OUT commands are parked until ADF readiness, so enumerating sender ids is not needed to explain the missing reply."
+evidence = ["E9518"]
