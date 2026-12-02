@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tomllib
@@ -140,12 +141,14 @@ MOJIBAKE = {"â€”": "—", "â€“": "–", "â†’": "→"}
 
 def evidence_files(evidence_dir: Path) -> list[str]:
     """Every evidence file as a path relative to docs/evidence (README excluded)."""
-    return sorted(
-        path.relative_to(evidence_dir).as_posix()
-        for path in evidence_dir.rglob("*")
-        if path.is_file() and path.relative_to(evidence_dir).as_posix() != "README.md"
-        and "__pycache__" not in path.parts
-    )
+    # os.walk yields files directly; no per-file stat or Path arithmetic (called once per area).
+    found: list[str] = []
+    for root, dirs, names in os.walk(evidence_dir):
+        dirs[:] = [name for name in dirs if name != "__pycache__"]
+        prefix = Path(root).relative_to(evidence_dir).as_posix()
+        prefix = "" if prefix == "." else prefix + "/"
+        found.extend(prefix + name for name in names)
+    return sorted(name for name in found if name != "README.md")
 
 
 def _file_number(rel: str) -> int | None:
