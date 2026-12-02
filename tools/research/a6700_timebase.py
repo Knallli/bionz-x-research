@@ -58,6 +58,10 @@ MAX_BOUNDARY_ROUNDS = 64
 #: (it wakes on the reply, not on a timer); this only bounds a machine that hangs.
 GUARD_S = 60.0
 
+#: After ``quit``, how long each machine gets to close its QMP socket (E9500) before ``quit``
+#: is sent once more.
+QUIT_WAIT_S = 10.0
+
 #: A boundary that takes longer than this (host seconds of harness work) is logged.
 SLOW_BOUNDARY_S = 0.05
 
@@ -126,6 +130,29 @@ class QmpClient:
             except OSError:
                 pass
             self.sock = None
+
+    def wait_closed(self, timeout_s: float) -> bool:
+        """Read until the machine closes the socket (QEMU exit); False on timeout (E9500).
+
+        Messages that arrive meanwhile (replies, events) are absorbed and dropped.  A socket
+        that is already closed on our side counts as closed.
+        """
+        if self.sock is None:
+            return True
+        end = time.monotonic() + timeout_s
+        while True:
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                return False
+            try:
+                if not self._recv_some(remaining):
+                    return False
+            except QmpClosed:
+                return True
+            except OSError:   # reset by the dying peer: the machine is gone
+                return True
+            while (msg := self._pop_message()) is not None:
+                self._absorb(msg)
 
     def fileno(self) -> int:
         return self.sock.fileno()
@@ -346,6 +373,9 @@ class SkewRecorder:
 class LockstepClock:
     """Boundary driver for two QMP-attached machines (lockstep) or a sampler (icount)."""
 
+    #: Set by :meth:`await_quit` (E9500): per machine, how the QMP socket ended after ``quit``.
+    quit_outcomes: Optional[dict] = None
+
     def __init__(self, ap: QmpClient, cp: QmpClient, quantum_ns: int,
                  log: Callable[[str], None] = lambda message: None,
                  lockstep: bool = True):
@@ -482,6 +512,30 @@ class LockstepClock:
                 client.send_requests([("quit", None)], expect_reply=False)
             except OSError:
                 pass
+
+    def await_quit(self, timeout_s: float = QUIT_WAIT_S) -> dict:
+        """Wait for both machines to close their QMP socket after :meth:`quit_all` (E9500).
+
+        QEMU drops a QMP command that is still queued when the client closes the socket, so
+        closing right after ``quit`` can lose it and leave the machine running.  This waits
+        for the machine's own EOF; a machine that stays up gets ``quit`` once more.  Returns
+        ``{name: "closed" | "closed-after-resend" | "still-running"}`` (also kept in
+        ``quit_outcomes`` and the summary); it never raises.
+        """
+        out: dict = {}
+        for name, client in self.clients.items():
+            try:
+                if client.wait_closed(timeout_s):
+                    out[name] = "closed"
+                    continue
+                self._log(f"{name}: QMP not closed {timeout_s:.0f} s after quit; resending quit")
+                client.send_requests([("quit", None)], expect_reply=False)
+                out[name] = ("closed-after-resend" if client.wait_closed(timeout_s)
+                             else "still-running")
+            except (OSError, TimebaseError, ValueError) as exc:
+                out[name] = f"still-running ({type(exc).__name__})"
+        self.quit_outcomes = out
+        return out
 
     def _both(self, cmds: list) -> dict:
         """Send ``cmds`` to both machines, then read both replies: one round trip in all."""
@@ -646,6 +700,8 @@ class LockstepClock:
         if self.read_verdicts:
             out["runctl"] = {"verdicts_read": True, "mid_quantum_stops": self.mid_quantum_stops,
                              "terminal_machine": (self.terminal or {}).get("machine")}
+        if self.quit_outcomes is not None:
+            out["quit_outcomes"] = dict(self.quit_outcomes)
         out.update(self.skew.summary())
         return out
 

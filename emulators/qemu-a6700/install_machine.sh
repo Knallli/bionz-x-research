@@ -48,6 +48,11 @@ cp "$HERE/hw/usb/cxd90045_dwc3.c" "$SRC/hw/usb/cxd90045_dwc3.c"
 # CXD90057 LDEC LZ77 device (E9421); created only with ldec=on.
 cp "$HERE/hw/misc/a6700-ldec.c" "$SRC/hw/misc/a6700-ldec.c"
 cp "$HERE/hw/misc/a6700-ldec-lz77.h" "$SRC/hw/misc/a6700-ldec-lz77.h"
+# CP hardware JPEG codec, decode path (E9470); created only with cp-jpeg=on on sony-a6700-cp.
+cp "$HERE/hw/misc/a6700-cpjpeg.c" "$SRC/hw/misc/a6700-cpjpeg.c"
+cp "$HERE/hw/misc/a6700-cpjpeg-dec.h" "$SRC/hw/misc/a6700-cpjpeg-dec.h"
+# CP GPE FIFO accounting (E9502); created only with cp-gpe=fifo on sony-a6700-cp.
+cp "$HERE/hw/misc/a6700-cpgpe.c" "$SRC/hw/misc/a6700-cpgpe.c"
 python3 - "$SRC/hw/arm/Kconfig" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -78,7 +83,9 @@ ss, anchor = (("arm_ss", "arm_ss.add(when: 'CONFIG_ARM_VIRT'") if sys.argv[2] ==
 new = [ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('sony-a6700.c'))",
        ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('sony-a6700-cp.c'))",
        ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../usb/cxd90045_dwc3.c'))",
-       ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../misc/a6700-ldec.c'))"]
+       ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../misc/a6700-ldec.c'))",
+       ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../misc/a6700-cpjpeg.c'))",
+       ss + ".add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../misc/a6700-cpgpe.c'))"]
 for line in new:
   if line not in text:
     lines = text.splitlines()
@@ -109,6 +116,15 @@ python3 "$HERE/patch_rr_resume.py" "$SRC"
 # independent of host time (see patch_icount_det.py, E9463). 11.1 trees only: 10.0 trees are frozen.
 if [ "$QVER" != "10.0" ]; then
   python3 "$HERE/patch_icount_det.py" "$SRC"
+  # The RCU thread's force-quiescent kick no longer cuts round-robin slices at host-timed
+  # instruction counts (see patch_rr_rcu_det.py, E9498).
+  python3 "$HERE/patch_rr_rcu_det.py" "$SRC"
+  # Host-side speed: SD/eMMC media check once per block instead of per byte; no guest-visible change
+  # while the card stays inserted (see patch_sd_inserted_fast.py, E9490). Anchors are 11.1-only.
+  python3 "$HERE/patch_sd_inserted_fast.py" "$SRC"
+  # Plugin API icount fast-forward and slice query, inert unless a plugin calls them (spin_ff E9491,
+  # loop_watch action=ff E9505; see patch_plugin_icount_ff.py).
+  python3 "$HERE/patch_plugin_icount_ff.py" "$SRC"
 fi
 # GIC debug stderr prints opt-in via A6700_GICDBG=1, default off (see patch_gic_dbg.py, E9427).
 python3 "$HERE/patch_gic_dbg.py" "$SRC"

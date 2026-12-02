@@ -206,6 +206,9 @@ DEFAULT_PEER_TIMEOUT = 70.0     # fake peer frame window (E9225 section 4)
 #: --qemu-timeout and exits within seconds; the margin only has to cover the
 #: runner's summary writing and the peer's receipt flush after the QEMU exit.
 RUNNER_MARGIN_S = 30.0
+#: E9500: after the harness sent QMP ``quit`` (runctl co-sim over), a runner gets this long to
+#: exit before its group is terminated (SIGTERM first); not the whole QEMU deadline.
+POST_QUIT_RUNNER_GRACE_S = 30.0
 #: How long the fake peer may take to notice the QEMU exit and write its receipt.
 PEER_EXIT_WAIT_S = 10.0
 #: One bounded receive step for the in-process protocol peer.
@@ -758,6 +761,7 @@ class ProcessSet:
                     os.killpg(proc.pid, sig)   # own child's group only
                 except ProcessLookupError:
                     break
+                child["signals"] = child.get("signals", []) + [sig.name]   # E9500: receipt
                 try:
                     proc.wait(timeout=grace)
                     break
@@ -794,6 +798,7 @@ class ProcessSet:
             proc = child["proc"]
             outcomes.append({"name": child["name"], "pid": proc.pid,
                              "killed": bool(child.get("killed_by_harness")),
+                             "signals": list(child.get("signals", [])),
                              "returncode": proc.returncode,
                              "log": str(child["log"])})
         return outcomes
@@ -2437,12 +2442,26 @@ def run_harness(plan: HarnessPlan) -> dict:
     def log(message: str) -> None:
         print(f"[{time.time():.3f}] {message}", file=log_fh, flush=True)
 
-    def wait_runner(name: str, proc, label: str) -> None:
+    def wait_runner(name: str, proc, label: str, grace: Optional[float] = None) -> None:
+        # E9500: with ``grace`` (the co-sim is over and quit was sent) a runner that stays up
+        # is cleaned up after the grace and reported, instead of holding the verdict until the
+        # whole QEMU deadline.
+        limit = end_deadline - time.monotonic()
+        if grace is not None:
+            limit = min(limit, grace)
         try:
-            rc = proc.wait(timeout=max(0.1, end_deadline - time.monotonic()))
+            rc = proc.wait(timeout=max(0.1, limit))
             receipt[f"{label}_exit"] = f"exit {rc}"
         except subprocess.TimeoutExpired:
             procs.kill(name)
+            if grace is not None:
+                receipt[f"{label}_exit"] = (f"terminated by the harness {grace:.0f} s after "
+                                            "quit (it did not exit)")
+                receipt.setdefault("cleanup", []).append(
+                    {"what": f"{label} runner group", "reason": "no exit after QMP quit",
+                     "grace_s": grace})
+                log(f"{label} runner did not exit {grace:.0f} s after quit; group terminated")
+                return
             receipt[f"{label}_exit"] = "killed by the harness (it did not exit)"
             receipt["failures"].append(
                 f"the {label} runner did not exit before the harness deadline; its "
@@ -2558,6 +2577,7 @@ def run_harness(plan: HarnessPlan) -> dict:
             log("CP runner spawned; QEMU owns the CP listening socket")
             ap_sock = cp_sock = None
             saver = None
+            quit_sent = False
             receipt["timebase"] = {"mode": plan.timebase,
                                    "determinism": tbase.describe_mode(plan.timebase)}
             try:
@@ -2602,6 +2622,16 @@ def run_harness(plan: HarnessPlan) -> dict:
                 if clock is not None:
                     if plan.runctl is not None:
                         clock.quit_all()   # co-sim over (verdict, guard or error): end both QEMUs
+                        quit_sent = True
+                        # E9500: closing the QMP socket right after `quit` can make QEMU drop the
+                        # still-queued command; wait for each machine's own EOF (resend once).
+                        outcomes_q = clock.await_quit()
+                        log(f"QMP quit outcomes: {outcomes_q}")
+                        if any(v.startswith("still-running") or v == "closed-after-resend"
+                               for v in outcomes_q.values()):
+                            receipt.setdefault("cleanup", []).append(
+                                {"what": "QMP quit", "reason": "machine did not close after quit",
+                                 "outcomes": outcomes_q})
                     receipt["timebase"] = clock.summary(plan.timebase)
                     if clock.skew.sink is not None:
                         clock.skew.sink.close()
@@ -2614,8 +2644,9 @@ def run_harness(plan: HarnessPlan) -> dict:
                             pass
             log(f"bridge ended: {receipt['bridge'].get('closed_by')} "
                 f"error={receipt['bridge'].get('error')}")
-            wait_runner("runner", ap_proc, "ap")
-            wait_runner("cp-runner", cp_proc, "cp")
+            post_quit = POST_QUIT_RUNNER_GRACE_S if quit_sent else None
+            wait_runner("runner", ap_proc, "ap", post_quit)
+            wait_runner("cp-runner", cp_proc, "cp", post_quit)
             receipt["ap"] = collect_ap_side(plan)
             receipt["cp"] = collect_cp_side(plan)
             if pair.get("save"):

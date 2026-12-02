@@ -89,6 +89,92 @@ def find_gate_plugin(plugins_root: Path, qbin: Path | str, name: str = "pc_gate_
     return per_build
 
 
+# --- loop_watch plugin (E9501) -----------------------------------------------------------------
+
+LOOP_WATCH_KEYS = frozenset({"w", "k", "cover", "allow", "max", "action", "stop_after", "mem",
+                             "resets", "regs", "stores", "ram", "mmio", "ffset", "skiplog"})
+LOOP_WATCH_FF_KEYS = frozenset({"stores", "ram", "mmio", "ffset", "skiplog"})   # action=ff only (E9505)
+LOOP_WATCH_REPORT_LINES = 40     # SPIN/POLL/LEAVE/EVENT lines kept in summary.json
+LOOP_WATCH_FF_LINES = 80         # FFSET/FFREAD/FFREFUSE/FFSUM lines kept in summary.json (FF lines are counted)
+_HEX = r"(?:0x)?[0-9a-fA-F]+"
+_RANGE_RE = re.compile(rf"^{_HEX}-{_HEX}$")
+
+
+def parse_loop_watch_spec(spec: str | None) -> list[str]:
+    """Validate a ``--loop-watch`` SPEC (comma separated ``key=value``, empty = plugin defaults).
+
+    ``out=`` is owned by the runner (``<rundir>/loop_watch.log``); a PC list uses ``:`` as separator
+    because ``,`` splits QEMU plugin arguments.  Keys are those of emulators/qemu-a6700/tools/loop_watch.c.
+    """
+    tokens = [t.strip() for t in (spec or "").split(",") if t.strip()]
+    for tok in tokens:
+        key, eq, value = tok.partition("=")
+        if not eq or not value:
+            raise SystemExit(f"--loop-watch: expected key=value, got {tok!r}")
+        if key == "out":
+            raise SystemExit("--loop-watch: out= is set by the runner (<rundir>/loop_watch.log)")
+        if key not in LOOP_WATCH_KEYS:
+            raise SystemExit(f"--loop-watch: unknown key {key!r} (known: {', '.join(sorted(LOOP_WATCH_KEYS))})")
+    values = dict(t.partition("=")[::2] for t in tokens)
+    action = values.get("action", "report")
+    if action not in ("report", "stop", "ff"):
+        raise SystemExit(f"--loop-watch: action must be report, stop or ff, got {action!r}")
+    if values.get("stores", "none") not in ("none", "fixpoint"):
+        raise SystemExit("--loop-watch: stores must be none or fixpoint")
+    if action != "ff":
+        extra = sorted(LOOP_WATCH_FF_KEYS & set(values))
+        if extra:
+            raise SystemExit(f"--loop-watch: {', '.join(extra)} apply to action=ff only")
+    else:
+        ranges = [r for r in values.get("ram", "").split(":") if r]
+        if not ranges:
+            raise SystemExit("--loop-watch: action=ff needs ram=<lo-hi:...> (hex virtual ranges every "
+                             "access of a skipped loop must lie in, E9505)")
+        for r in ranges:
+            lo, _, hi = r.partition("-")
+            if not _RANGE_RE.match(r) or int(hi, 16) <= int(lo, 16):
+                raise SystemExit(f"--loop-watch: bad ram range {r!r} (hex lo-hi with hi > lo)")
+        for page in (p for p in values.get("mmio", "").split(":") if p):
+            if not re.fullmatch(_HEX, page) or int(page, 16) & 0xFFF:
+                raise SystemExit(f"--loop-watch: bad mmio page {page!r} (hex, 4 KiB aligned)")
+    return tokens
+
+
+def loop_watch_plugin_arg(plugin: Path, tokens: Iterable[str], out: Path) -> str:
+    """Value of ``-plugin`` for loop_watch: ``<plugin>,<key=value>...,out=<out>`` (POSIX separators)."""
+    for part in (plugin, out):
+        if "," in str(part):
+            raise ValueError(f"a comma in the plugin path would split the -plugin option: {part}")
+    return ",".join([Path(plugin).as_posix(), *tokens, f"out={Path(out).as_posix()}"])
+
+
+def loop_watch_summary(plugin: Path, tokens: Iterable[str], out: Path) -> dict:
+    """The ``loop_watch`` block of summary.json: plugin identity, arguments and the parsed report."""
+    block: dict = {"plugin": str(plugin), "plugin_sha256": sha256_file(plugin), "args": list(tokens),
+                   "log": str(out), "summary": {}, "lines": []}
+    try:
+        text = Path(out).read_text(errors="replace")
+    except OSError:
+        block["log_missing"] = True
+        return block
+    for line in text.splitlines():
+        head, _, rest = line.partition(" ")
+        if head == "FF":                                    # one per skip (E9505): counted, not kept
+            block["ff_skip_lines"] = block.get("ff_skip_lines", 0) + 1
+            continue
+        if head in ("FFSET", "FFREAD", "FFREFUSE", "FFSUM"):
+            key, cap = ("ff_reads", 20) if head == "FFREAD" else ("ff", LOOP_WATCH_FF_LINES)
+            kept = block.setdefault(key, [])
+            if len(kept) < cap:
+                kept.append(line)
+            continue
+        if head == "SUMMARY":
+            block["summary"] = {k: v for k, _, v in (f.partition("=") for f in rest.split())}
+        elif head in ("SPIN", "POLL", "LEAVE", "EVENT", "REFUSE") and                 len(block["lines"]) < LOOP_WATCH_REPORT_LINES:
+            block["lines"].append(line)
+    return block
+
+
 # --- gate file -------------------------------------------------------------------------------
 
 def effective_gates(src: Path, dst: Path, until: Iterable[str] = (),

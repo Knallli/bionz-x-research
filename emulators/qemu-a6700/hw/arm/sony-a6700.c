@@ -4537,6 +4537,7 @@ typedef struct SonyA6700MachineState {
     bool pciedma_strict;        /* E9417 #3: one completion per accepted doorbell */
     bool cp_link_bell_latch;    /* M5e: latch a BELL that finds P17.4 high / handshake open */
     bool cp_link_serve_pull;    /* M6a: answer CP READ_REQ AP_DRAM of own request slots (E9422 4) */
+    bool cp_link_serve_pull_split; /* E9465: also 0xFF9..0x1000 slots, served in 0xFF8 chunks */
     bool cp_link_snap;          /* E9413: pair snapshots of a quiescent link (no blocker) */
     DeviceState *gpio_dev;
     DeviceState *adc_dev;       /* adc-complete device, for ap-keys */
@@ -13871,14 +13872,29 @@ static struct {
     unsigned served, refused;
 } a6700_serve_pull;
 
+/*
+ * cp-link-serve-pull-split=on (E9465; default off, needs cp-link-serve-pull;
+ * pairs with the CP's cp-link-peer-pull-split).  A READ_RESP frame carries at
+ * most 0xFF8 data bytes, the guest send core up to 0x1000 (libmpr
+ * mpr::capidtbl op 1 to 0x92850750 is exactly 0x1000).  With the flag a slot
+ * of len 0xFF9..0x1000 is recorded too, and a READ_REQ is also served when it
+ * is one chunk of such a slot on the exact 0xFF8 grid: offset k * 0xFF8 from
+ * the slot address, len MIN(0xFF8, slot len - offset).  Anything else keeps
+ * the status-1 refusal.  Not in the snapshot blob (layout unchanged).
+ */
+#define A6700_SERVE_PULL_SPLIT_MAX 0x1000U
+static bool a6700_serve_pull_split;
+
 static void a6700_serve_pull_note(A6700Pciedma *s, uint64_t slot_pa,
                                   const uint8_t *slot)
 {
     uint64_t addr = ldq_le_p(slot);
     uint32_t len = ldl_le_p(slot + 8);
+    uint32_t max = a6700_serve_pull_split ? A6700_SERVE_PULL_SPLIT_MAX
+                                          : A6700_PULL_MAX_LEN;
     unsigned i;
 
-    if (slot[20] != 1 || len == 0 || len > A6700_PULL_MAX_LEN ||
+    if (slot[20] != 1 || len == 0 || len > max ||
         !a6700_pciedma_in_ram(s, addr, len)) {
         return;
     }
@@ -13907,6 +13923,21 @@ static void a6700_serve_pull_read(A6700LinkChardev *l, const uint8_t *p)
             a6700_serve_pull.req[i].len == len) {
             match = (int)i;
             break;
+        }
+    }
+    /* E9465 split: one chunk of a 0xFF9..0x1000 slot on the exact 0xFF8 grid */
+    for (i = 0; match < 0 && a6700_serve_pull_split && i < n; i++) {
+        uint64_t a = a6700_serve_pull.req[i].addr;
+        uint32_t sl = a6700_serve_pull.req[i].len;
+
+        if (sl > A6700_PULL_MAX_LEN && pa >= a && pa - a < sl &&
+            (pa - a) % A6700_PULL_MAX_LEN == 0 &&
+            len == MIN(A6700_PULL_MAX_LEN, sl - (uint32_t)(pa - a))) {
+            match = (int)i;
+            error_printf("a6700-serve-pull: SPLIT READ_REQ id %u AP_DRAM 0x%"
+                         PRIx64 " len 0x%x = chunk at offset 0x%x of AP "
+                         "request #%u (len 0x%x)\n", id, pa, len,
+                         (uint32_t)(pa - a), i, sl);
         }
     }
     stl_le_p(body + 0, id);
@@ -15740,6 +15771,17 @@ static void sony_a6700_set_cp_link_serve_pull(Object *obj, bool value,
                                               Error **errp)
 {
     ((SonyA6700MachineState *)obj)->cp_link_serve_pull = value;
+}
+
+static bool sony_a6700_get_cp_link_serve_pull_split(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_link_serve_pull_split;
+}
+
+static void sony_a6700_set_cp_link_serve_pull_split(Object *obj, bool value,
+                                                    Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_link_serve_pull_split = value;
 }
 
 static bool sony_a6700_get_cp_link_pull_defer(Object *obj, Error **errp)
@@ -17829,6 +17871,18 @@ static void sony_a6700_init(MachineState *machine)
                      "and pciedma=on");
         exit(1);
     }
+    if (ms->cp_link_serve_pull_split) {
+        if (!a6700_serve_pull.on) {
+            error_report("cp-link-serve-pull-split=on requires "
+                         "cp-link-serve-pull=on");
+            exit(1);
+        }
+        a6700_serve_pull_split = true;
+        error_printf("a6700-serve-pull: cp-link-serve-pull-split=on (E9465): "
+                     "AP request slots of len 0x%x..0x%x are recorded and "
+                     "served only as 0x%x-grid chunks\n", A6700_PULL_MAX_LEN + 1,
+                     A6700_SERVE_PULL_SPLIT_MAX, A6700_PULL_MAX_LEN);
+    }
     {
         /* eSRAM, 16 MiB at 0xFE000000 (CXD900XX_ESRAM_BASE/SIZE) */
         MemoryRegion *esram = g_new(MemoryRegion, 1);
@@ -18324,6 +18378,15 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, A6700_CLASS_DATA *dat
                                           "request slot this AP sent into the CP ring; anything "
                                           "else gets READ_RESP status 1 (needs cp-link, pciedma; "
                                           "default off)");
+    object_class_property_add_bool(oc, "cp-link-serve-pull-split",
+                                   sony_a6700_get_cp_link_serve_pull_split,
+                                   sony_a6700_set_cp_link_serve_pull_split);
+    object_class_property_set_description(oc, "cp-link-serve-pull-split",
+                                          "E9465: with cp-link-serve-pull, also record AP request "
+                                          "slots of len 0xFF9..0x1000 (guest send-core bound) and "
+                                          "serve them only as chunks on the 0xFF8 READ_RESP grid "
+                                          "(pairs with the CP's cp-link-peer-pull-split; default "
+                                          "off)");
     object_class_property_add_bool(oc, "cp-link-defer-all",
                                    sony_a6700_get_cp_link_defer_all,
                                    sony_a6700_set_cp_link_defer_all);

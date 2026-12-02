@@ -380,6 +380,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               runctl_opts: str = "",
               pc_gates: tuple[Path, Path] | None = None,
               gates_out: Path | None = None,
+              loop_watch: tuple[Path, list[str]] | None = None,
+              loop_watch_out: Path | None = None,
               log_level: str = "",
               link_snap: bool = False,
               snapshot_drive: Path | str | None = None,
@@ -454,6 +456,10 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
     if pc_gates:
         # P2: log/stop PC-gate plugin (AArch32 CP code works with abs gates); needs the build's plugin.
         cmd += ["-plugin", pc_gate_plugin_arg(*pc_gates, gates_out or Path("pc_gates.log"))]
+    if loop_watch:
+        # E9501: opt-in spin detector (a second -plugin; the CP vCPU spin of E9492 is its first target).
+        cmd += ["-plugin", rcr.loop_watch_plugin_arg(loop_watch[0], loop_watch[1],
+                                                     loop_watch_out or Path("loop_watch.log"))]
     if qemu_args:
         cmd += list(qemu_args)  # E9362: raw QEMU options, log-only use (e.g. -trace events)
     if snapshot_drive:
@@ -591,6 +597,15 @@ def run(args: argparse.Namespace) -> dict:
             pc_gates = (plugin, gate_file)
     elif runctl_mode and fault_on:
         raise SystemExit("--fault-on names PC gates: it needs --gates FILE")
+    loop_watch = None
+    if getattr(args, "loop_watch", None) is not None:
+        lw_tokens = rcr.parse_loop_watch_spec(args.loop_watch)
+        lw_plugin = Path(getattr(args, "loop_watch_plugin", None)
+                         or rcr.find_gate_plugin(default_gate_plugin().parent.parent, QBIN, "loop_watch")).resolve()
+        if not lw_plugin.is_file():
+            raise SystemExit(f"--loop-watch needs {lw_plugin} "
+                             "(build: emulators/qemu-a6700/build_qemu.sh writes plugins/<build-id>/)")
+        loop_watch = (lw_plugin, lw_tokens)
     runctl_opts, qmp_path, icount = "", getattr(args, "qmp", None), getattr(args, "icount", None)
     jsonl = rundir / "runctl.jsonl"
     stop_on_uart = getattr(args, "stop_on_uart", None)
@@ -649,6 +664,7 @@ def run(args: argparse.Namespace) -> dict:
                     runctl_opts=runctl_opts, pc_gates=pc_gates,
                     log_level=getattr(args, "log_level", "") or "",
                     gates_out=rundir / "pc_gates.log",
+                    loop_watch=loop_watch, loop_watch_out=rundir / "loop_watch.log",
                     link_snap=getattr(args, "cp_link_snap", False),
                     snapshot_drive=snap_drive, load_tag=load_tag, adam_opts=adam_opts)
     pcs: list = []
@@ -786,6 +802,8 @@ def run(args: argparse.Namespace) -> dict:
                                "gates_file": str(pc_gates[1]), "gates_source": str(gates_src),
                                "gates_source_sha256": rcr.sha256_file(Path(gates_src)),
                                "gates": parse_pc_gates(rundir / "pc_gates.log")}
+    if loop_watch:
+        summary["loop_watch"] = rcr.loop_watch_summary(loop_watch[0], loop_watch[1], rundir / "loop_watch.log")
     if runctl_mode:
         summary["mode"] = "runctl"
         summary["verdict_reason"] = outcome.reason
@@ -991,6 +1009,13 @@ def main(argv=None) -> int:
     ap.add_argument("--fault-on", action="append", default=[], metavar="GATE[,GATE]",
                     help="runctl: gate names of --gates that end the run as `fault` (exit 20; "
                          "gets stop=fault)")
+    ap.add_argument("--loop-watch", dest="loop_watch", nargs="?", const="", default=None, metavar="SPEC",
+                    help="opt-in spin detector plugin (loop_watch.c, E9501): comma separated key=value "
+                         "(w=50M,k=8,cover=80,allow=PC:PC,max=16,action=report|stop,stop_after=1,mem=N; "
+                         "empty = defaults); <rundir>/loop_watch.log and a `loop_watch` block in "
+                         "summary.json; off by default")
+    ap.add_argument("--loop-watch-plugin", dest="loop_watch_plugin", metavar="PATH", type=Path, default=None,
+                    help="plugin library for --loop-watch (default: plugins/<build-id>/ next to QBIN)")
     ap.add_argument("--gates", "--pc-gates", dest="pc_gates", metavar="FILE", type=Path,
                     help="PC-gate plugin (pc_gate_trace.c syntax; CP code is AArch32, use abs "
                          "gates, e.g. `cp_fault_store abs 44c536 stop=fault`): <rundir>/pc_gates.log "

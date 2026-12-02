@@ -248,7 +248,8 @@ def pc_gate_plugin_arg(plugin: Path, gates: Path, out: Path) -> str:
     for part in (plugin, gates, out):
         if "," in str(part):
             raise ValueError(f"a comma in the plugin path would split the -plugin option: {part}")
-    return f"{plugin},gates={gates},out={out}"
+    # as_posix: the plugin runs under QEMU on Linux/macOS/WSL, never with backslash separators.
+    return f"{Path(plugin).as_posix()},gates={Path(gates).as_posix()},out={Path(out).as_posix()}"
 
 
 def parse_pc_gates(path: Path) -> dict:
@@ -295,7 +296,8 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
                    cp_link: str | None = None,
                    qmp: str | None = None,
                    pc_gates: tuple[Path, Path] | None = None,
-                   runctl_opts: str = "", start_paused: bool = False) -> list[str]:
+                   runctl_opts: str = "", start_paused: bool = False,
+                   loop_watch: tuple[Path, list[str]] | None = None) -> list[str]:
     if Path(drive).resolve() == EMMC_BASE.resolve() or Path(drive).suffix != ".qcow2":
         raise ValueError(f"refusing to boot the raw base image or a non-overlay drive: {drive}")
     machine = f"sony-a6700,{opts}{runctl_opts}"
@@ -327,6 +329,8 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
         cmd += ["-qmp", f"unix:{qmp},server=on,wait=off"]  # M1 harness clock access
     if pc_gates:
         cmd += ["-plugin", pc_gate_plugin_arg(*pc_gates, rundir / "pc_gates.log")]
+    if loop_watch:  # E9501: opt-in spin detector (a second -plugin next to the gate plugin)
+        cmd += ["-plugin", rcr.loop_watch_plugin_arg(loop_watch[0], loop_watch[1], rundir / "loop_watch.log")]
     if unimp:
         # A6700_QEMU_TRACE=ev1,ev2: extra QEMU trace events in the same log (diagnostic, E9453)
         extra = "".join(f",trace:{ev}" for ev in os.environ.get("A6700_QEMU_TRACE", "").split(",")
@@ -675,7 +679,7 @@ def run(args: argparse.Namespace) -> dict:
         snap_dir.mkdir(parents=True, exist_ok=True)
     (rundir / "kemco.emu.txt").write_text(kemco_emu_text())
     for stale in ("uart0.log", "run.out", "unimp.log", "hmp.sock",
-                  "gates.json", "gates.json.tmp", "pc_gates.log", "runctl.jsonl",
+                  "gates.json", "gates.json.tmp", "pc_gates.log", "loop_watch.log", "runctl.jsonl",
                   "qmp.sock", "gates.effective.txt"):
         (rundir / stale).unlink(missing_ok=True)
     if args.cp_link:
@@ -731,6 +735,15 @@ def run(args: argparse.Namespace) -> dict:
             pc_gates = (plugin, gate_file)
     elif runctl_mode and fault_on:
         raise SystemExit("--fault-on names PC gates: it needs --gates FILE")
+    loop_watch = None
+    if getattr(args, "loop_watch", None) is not None:
+        lw_tokens = rcr.parse_loop_watch_spec(args.loop_watch)
+        lw_plugin = Path(getattr(args, "loop_watch_plugin", None)
+                         or rcr.find_gate_plugin(BOOT / "plugins", QBIN, "loop_watch")).resolve()
+        if not lw_plugin.is_file():
+            raise SystemExit(f"--loop-watch needs {lw_plugin} "
+                             "(build: emulators/qemu-a6700/build_qemu.sh writes plugins/<build-id>/)")
+        loop_watch = (lw_plugin, lw_tokens)
     # Owner order (E9396): AP runs start from the snapshot ladder; a cold boot needs --cold REASON.
     start = choose_start(args, runctl_mode, until, gate_kinds, gates_src, rundir)
     if start["start"].startswith("snapshot:") and start.get("auto"):
@@ -790,7 +803,8 @@ def run(args: argparse.Namespace) -> dict:
                          hmp=(tag is not None or bool(args.load_snapshot)) and not runctl_mode,
                          load_tag=args.load_snapshot, cp_link=args.cp_link,
                          qmp=qmp_path,
-                         pc_gates=pc_gates, runctl_opts=runctl_opts, start_paused=snap_load)
+                         pc_gates=pc_gates, runctl_opts=runctl_opts, start_paused=snap_load,
+                         loop_watch=loop_watch)
     qsha = hashlib.sha256(QBIN.read_bytes()).hexdigest()
     t0 = time.time()
     snap: dict = {}
@@ -891,6 +905,8 @@ def run(args: argparse.Namespace) -> dict:
                             "gates_file": str(pc_gates[1]),
                             "gates_source": str(gates_src), "gates_source_sha256": rcr.sha256_file(Path(gates_src)),
                             "gates": parse_pc_gates(rundir / "pc_gates.log")}
+    if loop_watch:
+        info["loop_watch"] = rcr.loop_watch_summary(loop_watch[0], loop_watch[1], rundir / "loop_watch.log")
     if args.scanout:
         from tools.research import a6700_scanout
         info["scanout"] = a6700_scanout.summarize(scanout_dir)
@@ -1052,6 +1068,16 @@ def main(argv=None) -> int:
     ap.add_argument("--pc-gate-plugin", metavar="PATH", type=Path, default=None,
                     help="plugin library for --gates (default: plugins/<build-id>/ next to QBIN's "
                          "build, see build_qemu.sh)")
+    ap.add_argument("--loop-watch", dest="loop_watch", nargs="?", const="", default=None, metavar="SPEC",
+                    help="opt-in spin detector plugin (loop_watch.c, E9501): SPEC = comma separated "
+                         "key=value (w=50M,k=8,cover=80,allow=PC:PC,max=16,action=report|stop,"
+                         "stop_after=1,mem=N,resets=4,regs=on|off; empty = defaults); report in "
+                         "<rundir>/loop_watch.log and a `loop_watch` block (plugin SHA-256, args) in "
+                         "summary.json; action=stop ends the run as a runctl `fault` event; action=ff "
+                         "(E9505, needs ram=LO-HI:...; stores=none|fixpoint, mmio=PAGE:..., ffset=N, "
+                         "skiplog=all|N) skips verified spin iterations exactly; off by default")
+    ap.add_argument("--loop-watch-plugin", dest="loop_watch_plugin", metavar="PATH", type=Path, default=None,
+                    help="plugin library for --loop-watch (default: plugins/<build-id>/ next to QBIN)")
     ap.add_argument("--keep-big-logs", action="store_true")
     ap.add_argument("--no-compress-logs", action="store_true",
                     help="keep large logs uncompressed (default: gzip logs >= 8 MiB after the run, "

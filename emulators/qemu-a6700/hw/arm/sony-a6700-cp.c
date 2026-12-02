@@ -618,8 +618,12 @@ typedef struct SonyA6700CpState {
     CpLinkChardev *cp_link_dev;
     bool cp_link_bell_out;   /* M5c: CP P18.3/P18.2 level changes become link BELL frames */
     bool cp_link_peer_pull;  /* M6a: bank-B pull of an AP request body over READ_REQ AP_DRAM */
+    bool cp_link_peer_pull_split; /* E9465: carry a 0xFF9..0x1000 pull as <= 0xFF8 READ_REQ chunks */
     bool cp_link_snap;       /* E9413: pair snapshots of a quiescent link (no blocker) */
     bool dma330;             /* E9428: executing PL330 pair at 0xF1056000/0xF1057000 */
+    bool cp_jpeg;            /* E9470: CP hardware JPEG codec, decode path (a6700-cpjpeg) */
+    char *cp_gpe;            /* E9502: CP GPE blocks, "fifo" = FIFO accounting (a6700-cpgpe); NULL = off;
+                              * E9503: "sync" = fifo + PE/SP sync completion, status, INTID 0x7B.. */
     bool adam_stub;          /* E9428: E9423 section 5 Adam contract */
     char *adam_stub_status;  /* E9428: declared [A] status script */
     uint32_t adam_stub_rdy_ns;
@@ -733,13 +737,26 @@ static void cp_unmapped(hwaddr addr, unsigned size, const char *what, uint64_t v
 
 static bool cp_first_seen(hwaddr addr)
 {
-    for (unsigned i = 0; i < cp_mmio.logged; i++) {
-        if (cp_mmio.seen[i] == addr) {
-            return false;
-        }
-    }
+    /*
+     * O(1) for the hot cases (E9500): once the list is full no address can be new
+     * (every path below returns false), and a repeat of the last hit needs no scan.
+     * Same results and same list contents as the plain scan.
+     */
+    static hwaddr last_hit;
+    static bool have_last_hit;
+
     if (cp_mmio.logged == CP_MAX_LOGGED) {
         return false;
+    }
+    if (have_last_hit && last_hit == addr) {
+        return false;
+    }
+    for (unsigned i = 0; i < cp_mmio.logged; i++) {
+        if (cp_mmio.seen[i] == addr) {
+            last_hit = addr;
+            have_last_hit = true;
+            return false;
+        }
     }
     cp_mmio.seen[cp_mmio.logged++] = addr;
     return true;
@@ -2440,6 +2457,31 @@ typedef struct CpPeerPull {
 } CpPeerPull;
 static CpPeerPull cp_peer_pull;
 
+/*
+ * cp-link-peer-pull-split=on (E9465; default off, needs cp-link-peer-pull).
+ * One READ_RESP frame carries at most CP_LINK_MAX_PAYLOAD - 8 = 0xFF8 data
+ * bytes, but the guest send core admits bodies up to 0x1000 (cpapp-b.bin
+ * 0x5591AE, tools/research/a6700_link.py MAX_PAYLOAD) and libmpr
+ * mpr::capidtbl sends a 0x1000-byte op-1 body to 0x92850750 (libmpr.so
+ * 0x10e32c).  Without the flag such a slot is not recorded and its pull
+ * aborts (E9465: the AP then waits forever on 0x8285074F).  With the flag a
+ * slot of len 0xFF9..0x1000 is recorded and its single kind-9 pull is
+ * carried as consecutive READ_REQ sub-ranges of at most 0xFF8 bytes (still
+ * one outstanding READ_REQ); each chunk is written to CP DRAM on arrival and
+ * the done bit and INTID 403 are raised only after the last one.  A refused
+ * or short chunk aborts the whole pull as before.  Transport only: every
+ * byte comes from AP DRAM, no value is created.  Not in vmstate: the pull
+ * stays busy from the first READ_REQ to the last READ_RESP, which already
+ * blocks pair snapshots.
+ */
+#define CP_PEER_PULL_CHUNK     (0x1000U - 8U)   /* READ_RESP data bound */
+#define CP_PEER_PULL_SPLIT_MAX 0x1000U          /* guest send-core bound */
+static struct {
+    bool on;
+    uint32_t off;            /* bytes of the outstanding pull already copied */
+    unsigned splits, chunks;
+} cp_peer_pull_split;
+
 /* Record one inbound CP_RING slot part if it is an AP request slot. */
 static void cp_peer_pull_note(uint64_t pa, const uint8_t *slot,
                               uint32_t write_no)
@@ -2447,16 +2489,17 @@ static void cp_peer_pull_note(uint64_t pa, const uint8_t *slot,
     uint32_t page_off = (uint32_t)((pa - 0x03F80000ULL) & 0x1FFFFU);
     uint64_t addr = ldq_le_p(slot);
     uint32_t len = ldl_le_p(slot + 8);
+    uint32_t max = cp_peer_pull_split.on ? CP_PEER_PULL_SPLIT_MAX : 0xFF8U;
     unsigned i;
 
     /* HIGH window slots 0x2020..0x3CDF of a ring page, flag +20 == 1 */
     if (page_off < 0x2020U || page_off >= 0x3CE0U || slot[20] != 1) {
         return;
     }
-    if (len == 0 || len > 0xFF8U) {
+    if (len == 0 || len > max) {
         error_printf("a6700-cp-peer-pull: slot CP PA 0x%" PRIx64 " (WRITE #%u) "
-                     "addr 0x%" PRIx64 " len 0x%x: length outside 1..0xff8, "
-                     "not recorded\n", pa, write_no, addr, len);
+                     "addr 0x%" PRIx64 " len 0x%x: length outside 1..0x%x, "
+                     "not recorded\n", pa, write_no, addr, len, max);
         return;
     }
     i = cp_peer_pull.nreq++ % CP_PEER_PULL_NREQ;
@@ -3239,8 +3282,18 @@ static bool cp_peer_pull_try(CpDmac *s, unsigned q, uint64_t llp,
     body[4] = CP_LINK_SPACE_AP_DRAM;
     body[5] = body[6] = body[7] = 0;
     stq_le_p(body + 8, src);
-    stl_le_p(body + 16, len);
+    /* E9465 split: the first chunk only; cp_peer_pull_resp asks for the rest */
+    stl_le_p(body + 16, MIN(len, CP_PEER_PULL_CHUNK));
     stl_le_p(body + 20, 0);
+    cp_peer_pull_split.off = 0;
+    if (len > CP_PEER_PULL_CHUNK) {
+        cp_peer_pull_split.splits++;
+        cp_peer_pull_split.chunks++;
+        error_printf("a6700-cp-peer-pull: SPLIT id %u q %u: len 0x%x > 0x%x; "
+                     "chunk 1 AP DRAM 0x%" PRIx64 " len 0x%x (split %u)\n",
+                     cp_peer_pull.next_id, q, len, CP_PEER_PULL_CHUNK, src,
+                     CP_PEER_PULL_CHUNK, cp_peer_pull_split.splits);
+    }
     if (!cp_link_send(l, CP_LINK_F_READ_REQ, body, sizeof(body))) {
         error_printf("a6700-cp-peer-pull: REFUSE q %u: READ_REQ id %u could "
                      "not be sent; old abort follows\n", q,
@@ -3292,7 +3345,10 @@ static void cp_peer_pull_resp(CpLinkChardev *l, const uint8_t *p,
     q = cp_peer_pull.q;
     cp_peer_pull.busy = false;
     sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, p + 8, len);
-    if (status != 0 || len != cp_peer_pull.len) {
+    /* E9465 split: each chunk must carry exactly the requested sub-range */
+    if (status != 0 ||
+        len != MIN(cp_peer_pull.len - cp_peer_pull_split.off,
+                   CP_PEER_PULL_CHUNK)) {
         cp_peer_pull.refused++;
         s->status[1] |= 1u << (16 + q);
         cp_dmac_update_irq(s);
@@ -3305,17 +3361,71 @@ static void cp_peer_pull_resp(CpLinkChardev *l, const uint8_t *p,
         g_free(sha);
         return;
     }
-    address_space_rw(&address_space_memory, cp_peer_pull.dst,
+    address_space_rw(&address_space_memory,
+                     cp_peer_pull.dst + cp_peer_pull_split.off,
                      MEMTXATTRS_UNSPECIFIED, (void *)(p + 8), len, true);
+    if (cp_peer_pull.len > CP_PEER_PULL_CHUNK) {
+        uint8_t body[CP_LINK_READ_REQ_SIZE];
+        uint32_t next;
+
+        cp_peer_pull_split.off += len;
+        if (cp_peer_pull_split.off < cp_peer_pull.len) {
+            next = MIN(cp_peer_pull.len - cp_peer_pull_split.off,
+                       CP_PEER_PULL_CHUNK);
+            cp_peer_pull.next_id++;
+            stl_le_p(body + 0, cp_peer_pull.next_id);
+            body[4] = CP_LINK_SPACE_AP_DRAM;
+            body[5] = body[6] = body[7] = 0;
+            stq_le_p(body + 8, cp_peer_pull.src + cp_peer_pull_split.off);
+            stl_le_p(body + 16, next);
+            stl_le_p(body + 20, 0);
+            if (!cp_link_send(l, CP_LINK_F_READ_REQ, body, sizeof(body))) {
+                cp_peer_pull.refused++;
+                s->status[1] |= 1u << (16 + q);
+                cp_dmac_update_irq(s);
+                error_printf("a6700-cp-peer-pull: SPLIT id %u q %u: next "
+                             "READ_REQ could not be sent; abort bit %u\n",
+                             cp_peer_pull.next_id, q, 16 + q);
+                g_free(sha);
+                return;
+            }
+            cp_peer_pull.busy = true;
+            cp_peer_pull.id = cp_peer_pull.next_id;
+            cp_peer_pull_split.chunks++;
+            error_printf("a6700-cp-peer-pull: SPLIT id %u q %u: chunk sha256 "
+                         "%s len 0x%x copied; next id %u AP DRAM 0x%" PRIx64
+                         " len 0x%x (offset 0x%x of 0x%x)\n", id, q, sha, len,
+                         cp_peer_pull.id,
+                         cp_peer_pull.src + cp_peer_pull_split.off, next,
+                         cp_peer_pull_split.off, cp_peer_pull.len);
+            g_free(sha);
+            return;
+        }
+        /* last chunk: report the whole pulled body, read back from CP DRAM */
+        g_free(sha);
+        {
+            g_autofree uint8_t *all = g_malloc(cp_peer_pull.len);
+
+            address_space_rw(&address_space_memory, cp_peer_pull.dst,
+                             MEMTXATTRS_UNSPECIFIED, all, cp_peer_pull.len,
+                             false);
+            sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, all,
+                                              cp_peer_pull.len);
+        }
+        len = cp_peer_pull.len;
+    }
     cp_peer_pull.done++;
     s->status[1] |= 1u << q;
     cp_dmac_update_irq(s);
     {
         char hex[3 * 16 + 1];
+        uint8_t first[16];
         unsigned j, shown = MIN(len, 16U);
 
+        address_space_rw(&address_space_memory, cp_peer_pull.dst,
+                         MEMTXATTRS_UNSPECIFIED, first, shown, false);
         for (j = 0; j < shown; j++) {
-            snprintf(hex + j * 3, 4, "%02x ", p[8 + j]);
+            snprintf(hex + j * 3, 4, "%02x ", first[j]);
         }
         hex[shown * 3] = '\0';
         error_printf("a6700-cp-peer-pull: DONE #%u id %u q %u: AP DRAM 0x%"
@@ -4327,6 +4437,19 @@ static void sony_a6700_cp_init(MachineState *machine)
                      "READ_RESP; anything else keeps the abort\n",
                      CP_LINK_SPACE_AP_DRAM);
     }
+    if (s->cp_link_peer_pull_split) {
+        if (!s->cp_link_peer_pull) {
+            error_report("sony-a6700-cp: cp-link-peer-pull-split=on needs "
+                         "cp-link-peer-pull=on");
+            exit(1);
+        }
+        cp_peer_pull_split.on = true;
+        error_printf("sony-a6700-cp: cp-link-peer-pull-split=on (E9465): an AP "
+                     "request slot of len 0x%x..0x%x is recorded and pulled as "
+                     "READ_REQ chunks of at most 0x%x bytes; done bit and "
+                     "INTID 403 after the last chunk\n", CP_PEER_PULL_CHUNK + 1,
+                     CP_PEER_PULL_SPLIT_MAX, CP_PEER_PULL_CHUNK);
+    }
 
     /*
      * [A] GPIO: the registered a6700-gpio type, by name, at the main machine's
@@ -4380,6 +4503,59 @@ static void sony_a6700_cp_init(MachineState *machine)
     cp_create_regs(sysmem, "cp-dev-f493", 0xF4930000, 0x1000, false);
     /* [A] The same stream-link accessor library continues at +0x4200..+0x4500. */
     cp_create_regs(sysmem, "cp-hs", 0xF4800000, 0x10000, false);
+    if (s->cp_jpeg) {
+        /*
+         * E9470 cp-jpeg=on (default off): the five codec units 0xF55A0000 + n * 0x10000
+         * (INTID 0x8E + n, image INTNO table 0x00E8BD04) and the AIF port enable page
+         * 0xF300B000; DMA master = CP system memory. Contract: hw/misc/a6700-cpjpeg.c.
+         */
+        DeviceState *jdev = qdev_new("a6700-cpjpeg");
+        SysBusDevice *jsb = SYS_BUS_DEVICE(jdev);
+
+        object_property_add_child(OBJECT(s), "cp-jpeg-dev", OBJECT(jdev));  /* qtest path */
+        object_property_set_link(OBJECT(jdev), "dma", OBJECT(sysmem), &error_abort);
+        sysbus_realize_and_unref(jsb, &error_fatal);
+        for (unsigned n = 0; n < 5; n++) {
+            sysbus_mmio_map_overlap(jsb, n, 0xF55A0000ULL + n * 0x10000ULL, 1);
+            sysbus_connect_irq(jsb, n, qdev_get_gpio_in(gic, 0x8E + n - 32));
+        }
+        sysbus_mmio_map_overlap(jsb, 5, 0xF300B000ULL, 1);
+        error_printf("sony-a6700-cp: cp-jpeg=on (E9470): JPEG units 0xF55A0000..0xF55EFFFF "
+                     "(INTID 142..146), AIF enable page 0xF300B000, decode only\n");
+    }
+    if (s->cp_gpe) {
+        /*
+         * E9502 cp-gpe=fifo (default off): CP GPE units 0xF5500000 / 0xF5510000, 4 KiB each,
+         * E9206 FIFO accounting only (E9495); no command execution, no status, no IRQ.
+         * Contract: hw/misc/a6700-cpgpe.c.
+         */
+        DeviceState *gdev = qdev_new("a6700-cpgpe");
+        SysBusDevice *gsb = SYS_BUS_DEVICE(gdev);
+
+        bool gsync = !strcmp(s->cp_gpe, "sync");
+
+        object_property_add_child(OBJECT(s), "cp-gpe-dev", OBJECT(gdev));  /* qtest path */
+        if (gsync) {
+            object_property_set_bool(OBJECT(gdev), "sync", true, &error_abort);
+        }
+        sysbus_realize_and_unref(gsb, &error_fatal);
+        sysbus_mmio_map_overlap(gsb, 0, 0xF5500000ULL, 1);
+        sysbus_mmio_map_overlap(gsb, 1, 0xF5510000ULL, 1);
+        if (gsync) {
+            /* E9503: unit u bank c -> INTID 0x7B + 2u + c (INTNO 0x00E8C298..), line INTID - 32 */
+            for (unsigned i = 0; i < 4; i++) {
+                sysbus_connect_irq(gsb, i, qdev_get_gpio_in(gic, 0x7B + i - 32));
+            }
+            error_printf("sony-a6700-cp: cp-gpe=sync (E9503): GPE units 0xF5500000/0xF5510000, "
+                         "FIFO accounting depth 64, drain 1000 ns [A]; only the PE-unit sync "
+                         "(PE[0] <- 1) and SP sync (0xD000) complete: status +0x14/+0x108, "
+                         "W1C +0x10/+0x104, INTID 0x7B..0x7E level; other commands NOT "
+                         "executed\n");
+        } else {
+            error_printf("sony-a6700-cp: cp-gpe=fifo (E9502): GPE units 0xF5500000/0xF5510000, "
+                         "FIFO accounting depth 64, drain 1000 ns [A], commands NOT executed\n");
+        }
+    }
     if (s->dma330) {
         /* E9428: an executing PL330 pair replaces the cp-dma-window storage pages */
         if (s->dma_window) {
@@ -5093,6 +5269,16 @@ static void cp_set_link_peer_pull(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull = value;
 }
 
+static bool cp_get_link_peer_pull_split(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull_split;
+}
+
+static void cp_set_link_peer_pull_split(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull_split = value;
+}
+
 static bool cp_get_link_snap(Object *obj, Error **errp)
 {
     return SONY_A6700_CP_MACHINE(obj)->cp_link_snap;
@@ -5139,6 +5325,37 @@ static bool cp_get_dma330(Object *obj, Error **errp)
 static void cp_set_dma330(Object *obj, bool value, Error **errp)
 {
     SONY_A6700_CP_MACHINE(obj)->dma330 = value;
+}
+
+/* E9470 cp-jpeg */
+static bool cp_get_jpeg(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_jpeg;
+}
+
+static void cp_set_jpeg(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_jpeg = value;
+}
+
+/* E9502/E9503 cp-gpe: "off" (default), "fifo" or "sync"; any other value is refused */
+static char *cp_get_gpe(Object *obj, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    return g_strdup(s->cp_gpe ? s->cp_gpe : "off");
+}
+
+static void cp_set_gpe(Object *obj, const char *value, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    if (strcmp(value, "off") && strcmp(value, "fifo") && strcmp(value, "sync")) {
+        error_setg(errp, "cp-gpe: '%s' is not one of off, fifo, sync", value);
+        return;
+    }
+    g_free(s->cp_gpe);
+    s->cp_gpe = strcmp(value, "off") ? g_strdup(value) : NULL;
 }
 
 static bool cp_get_adam_stub(Object *obj, Error **errp)
@@ -5453,6 +5670,19 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "E9428: QEMU pl330 pair at 0xF1056000/0xF1057000 "
                                           "with the image's INTIDs (replaces cp-dma-window); "
                                           "default: off");
+    object_class_property_add_bool(oc, "cp-jpeg", cp_get_jpeg, cp_set_jpeg);
+    object_class_property_set_description(oc, "cp-jpeg",
+                                          "E9470: CP hardware JPEG codec, decode path (units "
+                                          "0xF55A0000 + n*0x10000, INTID 0x8E + n, enable page "
+                                          "0xF300B000); fail-closed; default: off");
+    object_class_property_add_str(oc, "cp-gpe", cp_get_gpe, cp_set_gpe);
+    object_class_property_set_description(oc, "cp-gpe",
+                                          "E9502: CP GPE units 0xF5500000/0xF5510000: fifo = "
+                                          "E9206 FIFO accounting (free counts +0x0/+0x60, "
+                                          "commands NOT executed, no status/IRQ); E9503: sync "
+                                          "= fifo + PE-unit/SP sync completion, status "
+                                          "+0x14/+0x108, W1C +0x10/+0x104, INTID 0x7B..0x7E; "
+                                          "default: off");
     object_class_property_add_bool(oc, "adam-stub", cp_get_adam_stub, cp_set_adam_stub);
     object_class_property_set_description(oc, "adam-stub",
                                           "E9428/E9423 s5: fail-closed Adam contract (GPIO "
@@ -5534,6 +5764,17 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "done bit and INTID 403 wait for the "
                                           "READ_RESP; needs cp-link and "
                                           "cp-dmac-model (default: off)");
+    object_class_property_add_bool(oc, "cp-link-peer-pull-split",
+                                   cp_get_link_peer_pull_split,
+                                   cp_set_link_peer_pull_split);
+    object_class_property_set_description(oc, "cp-link-peer-pull-split",
+                                          "E9465: with cp-link-peer-pull, an AP "
+                                          "request slot of len 0xFF9..0x1000 (the "
+                                          "guest send-core bound) is recorded and "
+                                          "pulled as READ_REQ chunks of at most "
+                                          "0xFF8 bytes (the READ_RESP frame "
+                                          "bound); done bit and INTID 403 after "
+                                          "the last chunk (default: off)");
     object_class_property_add_bool(oc, "cp-link-snap", cp_get_link_snap, cp_set_link_snap);
     object_class_property_set_description(oc, "cp-link-snap",
                                           "E9413: with cp-link, the link endpoint is in "
