@@ -14,6 +14,7 @@
  */
 
 #include "qemu/osdep.h"
+#include "a6700-qemu-compat.h"
 #include "qapi/error.h"
 #include "qapi/visitor.h"
 #include "chardev/char-fe.h"
@@ -97,7 +98,7 @@ static void a6700_load_boot(MachineState *machine)
         error_report("sony-a6700: -kernel is required");
         exit(1);
     }
-    size = load_image_targphys(machine->kernel_filename, kernel,
+    size = A6700_LOAD_IMAGE_TARGPHYS(machine->kernel_filename, kernel,
                                machine->ram_size - A6700_KERNEL_OFFSET);
     if (size < 0) {
         error_report("sony-a6700: cannot load kernel %s", machine->kernel_filename);
@@ -123,7 +124,7 @@ static void a6700_load_boot(MachineState *machine)
             qemu_fdt_setprop_string(fdt, "/chosen", "bootargs", machine->kernel_cmdline);
         }
         if (machine->initrd_filename) {
-            int64_t isize = load_image_targphys(machine->initrd_filename, initrd,
+            int64_t isize = A6700_LOAD_IMAGE_TARGPHYS(machine->initrd_filename, initrd,
                                                 machine->ram_size - A6700_INITRD_OFFSET);
 
             if (isize < 0) {
@@ -156,11 +157,22 @@ static void a6700_load_boot(MachineState *machine)
 /* arm,pl330 DMA controllers from the device tree: mdma@F1056000 (disabled in the DT, SPI 0x50..)
  * and mdma@F1057000 (enabled, SPI 0x71..0x78). The first interrupt is wired to the abort line and
  * every event line; the real event-to-SPI split of the SoC is not known yet. */
-static void a6700_create_pl330(MemoryRegion *dma, DeviceState *gic, hwaddr base, unsigned spi0)
+static void a6700_create_pl330(MemoryRegion *dma, DeviceState *gic, hwaddr base, unsigned spi0,
+                               bool dmaend_flush)
 {
     DeviceState *dev = qdev_new("pl330");
     SysBusDevice *sbd = SYS_BUS_DEVICE(dev);
     unsigned i;
+
+    /*
+     * E9441 opt-in (machine property pl330-dmaend-flush, default off): DMAEND discards the
+     * channel's leftover MFIFO data as the DMA-330 TRM specifies, instead of QEMU's stall.
+     * dma330.ko's LDEC input program over-reads its tail burst (504 bytes loaded, 384
+     * stored, E9441), which locks QEMU's channel up at DMAEND.
+     */
+    if (dmaend_flush) {
+        qdev_prop_set_bit(dev, "x-a6700-dmaend-flush", true);
+    }
 
     qdev_prop_set_uint32(dev, "num_chnls", 8);
     qdev_prop_set_uint8(dev, "num_periph_req", 32);
@@ -950,6 +962,13 @@ typedef struct A6700Gpe {
      * ring and rings MMIO +0x78. Only the FillRect/BitBlit register set is
      * executed; every other sprite/opcode is logged and produces no status. */
     bool draw;
+    /* E9444 opt-in gpe-draw-spc: CME start on PE[0xB00], PE[0] as sync only,
+     * SPC 0xB000 register sprites, 0x9000 fill and 0x1000 texture sprites. */
+    bool spc_draw;
+    uint32_t spc[16];                /* SPC registers written by 0xB000 sprites */
+    uint32_t spc_set;                /* bit n: spc[n] was written */
+    unsigned spc_dumps;              /* bounded word dumps of refused commands */
+    uint64_t spc_async;              /* draws whose PE[0] sync was 0 (no completion) */
     uint64_t ram_size;
     uint32_t cmf_base;               /* +0x70: ring physical address (low DRAM alias) */
     uint32_t cmf_entries;            /* +0x74 + 1: ring entries, each 8 bytes */
@@ -1313,7 +1332,7 @@ static bool a6700_gpe_blit(A6700Gpe *s, unsigned sbpp, unsigned dbpp,
     return ok;
 }
 
-static void a6700_gpe_draw_execute(A6700Gpe *s)
+static bool a6700_gpe_draw_execute(A6700Gpe *s, bool complete)
 {
     uint32_t op = s->pe[0xB10] & 0xFF;
     uint32_t wh = s->pe[0xB13];
@@ -1341,7 +1360,7 @@ static void a6700_gpe_draw_execute(A6700Gpe *s)
                       "a6700-gpe%u: fill op 0x%02x with blend/alpha "
                       "0xB01=0x%x not modelled, no completion\n",
                       s->id, op, s->pe[0xB01]);
-        return;
+        return false;
     }
 
     switch (op) {
@@ -1396,14 +1415,14 @@ static void a6700_gpe_draw_execute(A6700Gpe *s)
         qemu_log_mask(LOG_GUEST_ERROR,
                       "a6700-gpe%u: draw op 0x%02x not modelled, no completion\n",
                       s->id, op);
-        return;
+        return false;
     }
     if (!ok) {
         qemu_log_mask(LOG_GUEST_ERROR,
                       "a6700-gpe%u: draw op 0x%02x %ux%u src=0x%08x dst=0x%08x "
                       "sstride=%u dstride=%u out of DRAM, no completion\n",
                       s->id, op, w, h, src, dst, sstride, dstride);
-        return;
+        return false;
     }
     s->draw_count++;
     if (op == 0xE0 || op == 0xE1 || op == 0xE2 || op == 0xE3) {
@@ -1425,8 +1444,403 @@ static void a6700_gpe_draw_execute(A6700Gpe *s)
      */
     a6700_scanout_draw(s->scanout, s->id, s->draw_count, op, kind, dst, w, h,
                        dstride, dbpp, src, sstride);
-    s->status[0] |= A6700_GPE_SYNC_BIT;
-    a6700_gpe_update(s);
+    if (complete) {
+        s->status[0] |= A6700_GPE_SYNC_BIT;
+        a6700_gpe_update(s);
+    }
+    return true;
+}
+
+/*
+ * E9444 LOOKAHEAD PROBE gpe-draw-spc (opt-in, requires gpe-draw). Decoded from
+ * libgpe.so (rootfs15 /lib, disassembly addresses):
+ *  - cslSetCmSprite 0x141d0 serialises 64-byte sprite slots into the CMF buffer:
+ *    sizes in words 0xE/0xB: 2 * ((h0 & 7) + 1), 0x9 and 0x1: 4, 0x0: 1, each
+ *    followed by 0xDECAFACE.
+ *  - cslMakeSPCRegSetSprite 0x14880: 0xB000 | (n - 1), then {reg << 16, value} pairs
+ *    (SPC registers; FillRectSPC 0xb5d8 / BitBlitSPC 0xb96c write reg 3 = x0 | y0 << 16
+ *    and reg 4 = x1 | y1 << 16 of the clip window, BitBlitSPC reg 1 = texture masks).
+ *  - cslMakeFillRect 0x14e18: 0x9000 | flags, x, y, w - 1, h - 1, colour lo, colour hi;
+ *    flags & 0xE0 = 0x60 carries an RGBA4444 colour, 0 a 32-bit colour.
+ *  - cslMakeSimpleSprite 0x1432c: 0x1000 | flags, 0, x, y, w - 1, h - 1, u, v; the texture
+ *    is PE[0x462] (address of the source origin), PE[0x463] stride in pixels, PE[0x464]
+ *    format code (BitBlitSPC 0xbaa0..0xbaf0).
+ *  - destination PE[0x20] (address), PE[0x21] = stride << 16 (bits 19..29) | format
+ *    code; codes (table 0x15a20): 0x14 = mpgpe format 0 (16 bit), 0x00 = format 1
+ *    (32 bit). Only these two are modelled [I: RGBA4444 / 0xRRGGBBAA, as the scanout].
+ *  - blend: PE[0x760] mode (0 = none), PE[0x770] factor bytes, PE[0x774] constant
+ *    alpha. Byte order {src alpha, dst alpha, src colour, dst colour} and the factor
+ *    codes 0 = zero, 1 = one, 4 = const, 5 = 1 - const, 8 = src alpha, 9 = 1 - src alpha
+ *    are an assumption [A] that turns both library values 0x09080901 and 0x05040501
+ *    into non-premultiplied source-over.
+ *  - CME (FillRect 0xc0c8 / BitBlit 0xce1c): PE[0xB00] <- 1 starts the draw; PE[0]
+ *    <- 1 is the PE sync request (completion bit), PE[0] <- 0 marks an async draw
+ *    whose callback interrupt is not modelled (no completion bit).
+ * Unknown sprite types, flags, formats or blend codes refuse the command: no
+ * completion, one line plus a bounded word dump.
+ */
+static void a6700_gpe_spc_dump(A6700Gpe *s, const uint32_t *w, uint32_t n,
+                               uint32_t at, const char *why)
+{
+    GString *g;
+    uint32_t k;
+
+    qemu_log_mask(LOG_GUEST_ERROR,
+                  "a6700-gpe%u: SPC command refused at word %u: %s, no completion\n",
+                  s->id, at, why);
+    if (s->spc_dumps >= 24) {
+        return;
+    }
+    s->spc_dumps++;
+    g = g_string_new(NULL);
+    for (k = 0; k < n && k < 64; k++) {
+        g_string_append_printf(g, " %08x", w[k]);
+    }
+    qemu_log_mask(LOG_GUEST_ERROR, "a6700-gpe%u: SPC refused command words[%u]:%s\n",
+                  s->id, n, g->str);
+    g_string_free(g, true);
+}
+
+static unsigned a6700_gpe_fmt_bpp(uint32_t code)
+{
+    switch (code & 0xFF) {
+    case 0x14:
+        return 2;
+    case 0x00:
+        return 4;
+    }
+    return 0;
+}
+
+static void a6700_gpe_px_get(unsigned bpp, const uint8_t *p, uint8_t c[4])
+{
+    if (bpp == 2) {
+        uint16_t v;
+
+        memcpy(&v, p, 2);
+        c[0] = ((v >> 12) & 0xF) * 0x11;
+        c[1] = ((v >> 8) & 0xF) * 0x11;
+        c[2] = ((v >> 4) & 0xF) * 0x11;
+        c[3] = (v & 0xF) * 0x11;
+    } else {
+        uint32_t v;
+
+        memcpy(&v, p, 4);
+        c[0] = v >> 24;
+        c[1] = v >> 16;
+        c[2] = v >> 8;
+        c[3] = v;
+    }
+}
+
+static void a6700_gpe_px_put(unsigned bpp, uint8_t *p, const uint8_t c[4])
+{
+    if (bpp == 2) {
+        uint16_t v = (c[0] >> 4) << 12 | (c[1] >> 4) << 8 | (c[2] >> 4) << 4 | (c[3] >> 4);
+
+        memcpy(p, &v, 2);
+    } else {
+        uint32_t v = (uint32_t)c[0] << 24 | (uint32_t)c[1] << 16 |
+                     (uint32_t)c[2] << 8 | c[3];
+
+        memcpy(p, &v, 4);
+    }
+}
+
+static int a6700_gpe_factor(unsigned code, unsigned sa, unsigned ca)
+{
+    switch (code) {
+    case 0:
+        return 0;
+    case 1:
+        return 255;
+    case 4:
+        return ca;
+    case 5:
+        return 255 - ca;
+    case 8:
+        return sa;
+    case 9:
+        return 255 - sa;
+    }
+    return -1;
+}
+
+static bool a6700_gpe_blend_ok(uint32_t f)
+{
+    unsigned k;
+
+    for (k = 0; k < 4; k++) {
+        if (a6700_gpe_factor((f >> (8 * k)) & 0xFF, 0, 0) < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void a6700_gpe_blend_px(uint32_t f, unsigned ca, const uint8_t sc[4], uint8_t dc[4])
+{
+    unsigned sa = sc[3];
+    int fsa = a6700_gpe_factor(f & 0xFF, sa, ca);
+    int fda = a6700_gpe_factor((f >> 8) & 0xFF, sa, ca);
+    int fsc = a6700_gpe_factor((f >> 16) & 0xFF, sa, ca);
+    int fdc = a6700_gpe_factor((f >> 24) & 0xFF, sa, ca);
+    unsigned k, v;
+
+    for (k = 0; k < 3; k++) {
+        v = (sc[k] * fsc + dc[k] * fdc + 127) / 255;
+        dc[k] = v > 255 ? 255 : v;
+    }
+    v = (sc[3] * fsa + dc[3] * fda + 127) / 255;
+    dc[3] = v > 255 ? 255 : v;
+}
+
+/* One fill (tex == false) or texture sprite against the current PE/SPC state. */
+static bool a6700_gpe_spc_sprite(A6700Gpe *s, const uint32_t *sw, bool tex,
+                                 const char **why)
+{
+    uint32_t h0 = sw[0] & 0xFFFF;
+    int32_t x = sw[1] & 0x3FFF, y = (sw[1] >> 16) & 0x3FFF;
+    uint32_t w = (sw[2] & 0x1FFF) + 1, h = ((sw[2] >> 16) & 0x1FFF) + 1;
+    uint32_t dbase = s->pe[0x20];
+    uint32_t dstride = (s->pe[0x21] >> 16) & 0x3FF8;
+    unsigned dbpp = a6700_gpe_fmt_bpp(s->pe[0x21]);
+    uint32_t mode = s->pe[0x760], fac = s->pe[0x770], ca = s->pe[0x774] & 0xFF;
+    int32_t cx0 = 0, cy0 = 0, cx1 = 0x3FFF, cy1 = 0x3FFF;
+    int32_t x0, y0, x1, y1, yy;
+    uint32_t tbase = 0, tstride = 0, u = 0, v = 0, cw, ch, dpa;
+    unsigned tbpp = 0;
+    uint8_t col[4] = { 0 };
+    uint8_t *drow = NULL, *trow = NULL;
+    bool ok = true;
+    const char *kind;
+
+    if (!dbpp) {
+        *why = "destination format code not modelled";
+        return false;
+    }
+    if (mode != 0 && !a6700_gpe_blend_ok(fac)) {
+        *why = "blend factor code not decoded";
+        return false;
+    }
+    if ((s->spc_set & 0x18) == 0x18) {
+        cx0 = s->spc[3] & 0x3FFF;
+        cy0 = (s->spc[3] >> 16) & 0x3FFF;
+        cx1 = s->spc[4] & 0x3FFF;
+        cy1 = (s->spc[4] >> 16) & 0x3FFF;
+    }
+    if (tex) {
+        if (s->pe[0x461] != 1) {
+            *why = "texture sprite without PE[0x461] = 1";
+            return false;
+        }
+        tbase = s->pe[0x462];
+        tstride = s->pe[0x463];
+        tbpp = a6700_gpe_fmt_bpp(s->pe[0x464]);
+        u = sw[3] & 0x1FFF;
+        v = (sw[3] >> 16) & 0x1FFF;
+        if (!tbpp || !tstride) {
+            *why = "texture format or stride not modelled";
+            return false;
+        }
+        kind = dbpp == 2 ? "blit16-spc" : "blit32-spc";
+    } else {
+        uint32_t cf = h0 & 0xE0;
+
+        if (cf == 0x60 && dbpp == 2) {
+            a6700_gpe_px_get(2, (const uint8_t *)&sw[3], col);
+        } else if (cf == 0 && dbpp == 4) {
+            a6700_gpe_px_get(4, (const uint8_t *)&sw[3], col);
+        } else {
+            *why = "fill colour format does not match the destination";
+            return false;
+        }
+        kind = dbpp == 2 ? "fill16-spc" : "fill32-spc";
+    }
+    x0 = MAX(x, cx0);
+    y0 = MAX(y, cy0);
+    x1 = MIN(x + (int32_t)w - 1, cx1);
+    y1 = MIN(y + (int32_t)h - 1, cy1);
+    if (x0 > x1 || y0 > y1) {
+        return true;                    /* fully clipped: nothing to write */
+    }
+    cw = x1 - x0 + 1;
+    ch = y1 - y0 + 1;
+    if (!dstride || (uint32_t)x1 >= dstride) {
+        *why = "destination stride smaller than the rectangle";
+        return false;
+    }
+    dpa = dbase + ((uint32_t)y0 * dstride + x0) * dbpp;
+    if (!a6700_gpe_span_ok(s, dpa, cw, ch, dstride, dbpp)) {
+        *why = "destination out of DRAM";
+        return false;
+    }
+    if (tex) {
+        uint32_t tx = u + (x0 - x), ty = v + (y0 - y);
+
+        if (tx + cw > tstride ||
+            !a6700_gpe_span_ok(s, tbase + (ty * tstride + tx) * tbpp, cw, ch,
+                               tstride, tbpp)) {
+            *why = "texture out of DRAM or stride";
+            return false;
+        }
+        trow = g_malloc((size_t)cw * tbpp);
+    }
+    drow = g_malloc((size_t)cw * dbpp);
+    for (yy = 0; ok && yy < (int32_t)ch; yy++) {
+        uint32_t rpa = dpa + (uint32_t)yy * dstride * dbpp;
+        uint32_t i;
+
+        if (mode != 0 && !a6700_gpe_mem_rw(s, rpa, drow, (size_t)cw * dbpp, false)) {
+            ok = false;
+            break;
+        }
+        if (tex) {
+            uint32_t tpa = tbase + ((v + (y0 - y) + yy) * tstride + u + (x0 - x)) * tbpp;
+
+            if (!a6700_gpe_mem_rw(s, tpa, trow, (size_t)cw * tbpp, false)) {
+                ok = false;
+                break;
+            }
+        }
+        for (i = 0; i < cw; i++) {
+            uint8_t sc[4], dc[4];
+
+            if (tex) {
+                a6700_gpe_px_get(tbpp, trow + i * tbpp, sc);
+            } else {
+                memcpy(sc, col, 4);
+            }
+            if (mode == 0) {
+                a6700_gpe_px_put(dbpp, drow + i * dbpp, sc);
+            } else {
+                a6700_gpe_px_get(dbpp, drow + i * dbpp, dc);
+                a6700_gpe_blend_px(fac, ca, sc, dc);
+                a6700_gpe_px_put(dbpp, drow + i * dbpp, dc);
+            }
+        }
+        ok = a6700_gpe_mem_rw(s, rpa, drow, (size_t)cw * dbpp, true);
+    }
+    g_free(drow);
+    g_free(trow);
+    if (!ok) {
+        *why = "DRAM access failed";
+        return false;
+    }
+    s->draw_count++;
+    if (tex) {
+        s->blit_count++;
+    } else {
+        s->fill_count++;
+    }
+    if (s->draw_count <= 64 || (s->draw_count % 256) == 0) {
+        qemu_log("a6700-gpe%u: draw #%llu %s flags=0x%04x %ux%u at %d,%d dst=0x%08x "
+                 "dstride=%u blend=%u/0x%08x/%u src=0x%08x sstride=%u uv=%u,%u "
+                 "spc1=0x%08x\n",
+                 s->id, (unsigned long long)s->draw_count, kind, h0, cw, ch, x0, y0,
+                 dpa, dstride, mode, fac, ca, tbase, tstride, u, v, s->spc[1]);
+    }
+    a6700_scanout_draw(s->scanout, s->id, s->draw_count, tex ? 0x10 : 0x90, kind,
+                       dpa, cw, ch, dstride, dbpp, tbase, tstride);
+    return true;
+}
+
+static void a6700_gpe_cmf_run_spc(A6700Gpe *s, const uint32_t *words, uint32_t n)
+{
+    uint32_t i = 0, k;
+    const char *why = NULL;
+
+    while (i < n) {
+        uint32_t w0 = words[i];
+        unsigned type = (w0 >> 12) & 0xF;
+        uint32_t len;
+
+        if (w0 == A6700_GPE_SFIFO_TERM) {
+            i++;
+            continue;
+        }
+        switch (type) {
+        case 0xE:
+        case 0xB:
+            len = 2 * ((w0 & 7) + 1);
+            break;
+        case 0x9:
+        case 0x1:
+            len = 4;
+            break;
+        case 0x0:
+            len = 1;
+            break;
+        default:
+            a6700_gpe_spc_dump(s, words, n, i, "sprite type not modelled");
+            return;
+        }
+        if (i + len > n) {
+            a6700_gpe_spc_dump(s, words, n, i, "sprite overruns the command");
+            return;
+        }
+        switch (type) {
+        case 0xE:
+            for (k = 0; k < len / 2; k++) {
+                uint32_t reg = (words[i + 2 * k] >> 16) & 0xFFFF;
+
+                if (reg >= A6700_GPE_PE_REGS) {
+                    a6700_gpe_spc_dump(s, words, n, i, "PE register out of range");
+                    return;
+                }
+                s->pe[reg] = words[i + 2 * k + 1];
+            }
+            break;
+        case 0xB:
+            for (k = 0; k < len / 2; k++) {
+                uint32_t reg = (words[i + 2 * k] >> 16) & 0xFFFF;
+
+                if (reg >= 16) {
+                    a6700_gpe_spc_dump(s, words, n, i, "SPC register out of range");
+                    return;
+                }
+                s->spc[reg] = words[i + 2 * k + 1];
+                s->spc_set |= 1u << reg;
+            }
+            break;
+        case 0x9:
+        case 0x1:
+            if (!a6700_gpe_spc_sprite(s, &words[i], type == 0x1, &why)) {
+                a6700_gpe_spc_dump(s, words, n, i, why);
+                return;
+            }
+            break;
+        case 0x0:
+            if (w0 != 0) {
+                a6700_gpe_spc_dump(s, words, n, i, "type-0 sprite is not a NOP");
+                return;
+            }
+            break;
+        }
+        i += len;
+    }
+
+    /* CME register set: PE[0xB00] <- 1 starts it (mpgpe FillRect/BitBlit). */
+    if (s->pe[0xB00] & 1) {
+        s->pe[0xB00] = 0;
+        if (!a6700_gpe_draw_execute(s, false)) {
+            s->pe[0] = 0;
+            return;
+        }
+    }
+    if (s->pe[0] & 1) {
+        s->pe[0] = 0;
+        s->status[0] |= A6700_GPE_SYNC_BIT;
+        a6700_gpe_update(s);
+    } else {
+        s->spc_async++;
+        if (s->spc_async <= 16) {
+            qemu_log_mask(LOG_UNIMP,
+                          "a6700-gpe%u: async command (PE[0]=0) executed #%llu; its "
+                          "callback interrupt is not modelled, no completion\n",
+                          s->id, (unsigned long long)s->spc_async);
+        }
+    }
 }
 
 static void a6700_gpe_cmf_doorbell(A6700Gpe *s)
@@ -1483,6 +1897,11 @@ static void a6700_gpe_cmf_doorbell(A6700Gpe *s)
         g_free(words);
         return;
     }
+    if (s->spc_draw) {
+        a6700_gpe_cmf_run_spc(s, words, n);
+        g_free(words);
+        return;
+    }
 
     i = 0;
     while (i < n) {
@@ -1532,7 +1951,7 @@ static void a6700_gpe_cmf_doorbell(A6700Gpe *s)
      * register-only command cannot re-run this draw set. */
     if (s->pe[0] & 1) {
         s->pe[0] = 0;
-        a6700_gpe_draw_execute(s);
+        a6700_gpe_draw_execute(s, true);
     } else {
         qemu_log_mask(LOG_UNIMP,
                       "a6700-gpe%u: CMF command has PE[0]=0 (async), not executed\n",
@@ -1683,7 +2102,7 @@ static const VMStateDescription vmstate_a6700_gpe = {
 
 static void a6700_create_gpe(MemoryRegion *sysmem, DeviceState *gic, unsigned id,
                              hwaddr base, bool execute, bool sfifo_complete,
-                             bool draw, uint64_t ram_size,
+                             bool draw, bool spc_draw, uint64_t ram_size,
                              A6700Scanout *scanout)
 {
     A6700Gpe *s = g_new0(A6700Gpe, 1);
@@ -1692,6 +2111,7 @@ static void a6700_create_gpe(MemoryRegion *sysmem, DeviceState *gic, unsigned id
     s->execute = execute;
     s->sfifo_complete = sfifo_complete;
     s->draw = draw;
+    s->spc_draw = spc_draw;
     s->ram_size = ram_size;
     s->scanout = scanout;
     s->irq[0] = qdev_get_gpio_in(gic, 22 + 2 * id);
@@ -1858,9 +2278,10 @@ static void a6700_scanout_console_refresh(A6700Scanout *tap)
     a6700_scanout_blit(tap, surf, buf);
 }
 
-static void a6700_scanout_gfx_update(void *opaque)
+static A6700_GFX_UPDATE_RET a6700_scanout_gfx_update(void *opaque)
 {
     a6700_scanout_console_refresh(opaque);
+    return A6700_GFX_UPDATE_DONE;
 }
 
 static void a6700_scanout_console_invalidate(void *opaque)
@@ -2566,7 +2987,7 @@ static const Property a6700_timer_props[] = {
     DEFINE_PROP_BOOL("compare-irq", A6700TimerState, compare_irq, false),
 };
 
-static void a6700_timer_class_init(ObjectClass *klass, void *data)
+static void a6700_timer_class_init(ObjectClass *klass, A6700_CLASS_DATA *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
@@ -2906,7 +3327,7 @@ static const Property a6700_adc_props[] = {
                        A6700_ADC_RELEASED),
 };
 
-static void a6700_adc_class_init(ObjectClass *klass, void *data)
+static void a6700_adc_class_init(ObjectClass *klass, A6700_CLASS_DATA *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
@@ -3172,7 +3593,7 @@ static const Property a6700_sysv_properties[] = {
                        A6700_SYSV_TICK_NS_DEFAULT),
 };
 
-static void a6700_sysv_class_init(ObjectClass *klass, void *data)
+static void a6700_sysv_class_init(ObjectClass *klass, A6700_CLASS_DATA *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
@@ -3534,7 +3955,7 @@ static const Property a6700_gpio_props[] = {
     DEFINE_PROP_BOOL("p18-latch-rdata", A6700GpioState, p18_latch_rdata, false),
 };
 
-static void a6700_gpio_class_init(ObjectClass *klass, void *data)
+static void a6700_gpio_class_init(ObjectClass *klass, A6700_CLASS_DATA *data)
 {
     DeviceClass *dc = DEVICE_CLASS(klass);
 
@@ -3600,7 +4021,7 @@ static void a6700_emmc_cmd(SDBus *bus, uint8_t cmd, uint32_t arg)
     SDRequest req = { .cmd = cmd, .arg = arg, .crc = 0 };
     uint8_t resp[16];
 
-    sdbus_do_command(bus, &req, resp);
+    A6700_SDBUS_DO_COMMAND(bus, &req, resp);
 }
 
 static void a6700_emmc_preinit(SDBus *bus)
@@ -3719,6 +4140,7 @@ typedef struct SonyA6700MachineState {
     bool gpe_execute;
     bool sfifo_complete;
     bool gpe_draw;
+    bool gpe_draw_spc;          /* E9444 opt-in: SPC sprites + CME PE[0xB00] start */
     bool hwtimer_irq;
     bool adc_complete;
     bool sysv_clock;
@@ -3730,6 +4152,7 @@ typedef struct SonyA6700MachineState {
     bool dwc3_gadget;           /* default off: no CXD90045 DWC3 device */
     char *dwc3_hwparams;        /* "" = default; see cxd90045_dwc3.c */
     bool ldec;                  /* default off: no a6700-ldec device (E9421) */
+    bool pl330_dmaend_flush;    /* E9441 opt-in: PL330 DMAEND flushes the MFIFO (TRM) */
     bool cp_stub;
     bool pcie_ep;
     bool pciedma;
@@ -3749,6 +4172,7 @@ typedef struct SonyA6700MachineState {
     bool pciedma_irq_mask;      /* E9417 #2: GPL INTMASK semantics for the IRQ line */
     bool pciedma_strict;        /* E9417 #3: one completion per accepted doorbell */
     bool cp_link_bell_latch;    /* M5e: latch a BELL that finds P17.4 high / handshake open */
+    bool cp_link_serve_pull;    /* M6a: answer CP READ_REQ AP_DRAM of own request slots (E9422 4) */
     bool cp_link_snap;          /* E9413: pair snapshots of a quiescent link (no blocker) */
     DeviceState *gpio_dev;
     bool cp_dmm_reply;
@@ -3788,7 +4212,11 @@ typedef struct SonyA6700MachineState {
     bool cp_adf_so10_vdf;       /* E9418 PROBE: so10 table + 0x011b/0x0160/0x0150 (ack only) */
     bool cp_adf_svc0165_zero;   /* E9418 PROBE: 0x92840747 cmd 0x0165 zero-status 12-byte reply */
     bool cp_seq_probe_ackall;   /* E9419 PROBE: ack every uncontracted async row as send-only (no reply) */
-    bool cp_vdf_timecode;      /* 0x9059000E cmd 0x0205 VDF set_timecode row */
+    bool cp_hdmi_probe_zero;    /* E9426 PROBE: 0x909A015A cmds 0x010a/0x0101/0x0117 zero-status 12-byte replies */
+    bool cp_adf_probe_0329_zero; /* E9426 PROBE: 0x92840747 cmd 0x0329 len 40 -> 12 zero bytes */
+    bool cp_adf_probe_0327_zero; /* E9426 PROBE: 0x92840747 cmd 0x0327 len 8 -> 28 zero bytes */
+    bool cp_seq_probe_zero_sync; /* E9429 LOOKAHEAD PROBE: family-shaped zero-status reply to every ACKALL row with a reply-expecting src */
+    bool cp_vdf_timecode;     /* 0x9059000E cmd 0x0205 VDF set_timecode row */
     bool cp_adf_svc9004;        /* E9305: 0x90040193 cmd 0x403d imaging row */
     bool cp_adf_svc9004_4037;   /* E9314: 0x90040193 pid 0x4037 send-only row */
     bool cp_dmatx;
@@ -4099,6 +4527,21 @@ typedef struct A6700CpStub {
         uint32_t dst, cmd, len, src;
         unsigned n;
     } ackall_keys[48];          /* distinct (dst, cmd, len, src) rows acked */
+    /* E9426 PROBE: zero-status stand-in replies (HDMI 0x010a/0x0101/0x0117, ADF 0x0329/0x0327) */
+    bool probez_hdmi;
+    bool probez_0329;
+    bool probez_0327;
+    unsigned probez_n[5];       /* replies per kind (A6700_CP_PZ_*) */
+    /* E9429 LOOKAHEAD PROBE cp-seq-probe-zero-sync (needs seq_probe_ackall) */
+    bool zsync;
+    unsigned zsync_total;       /* replies sent (bound A6700_CP_ZS_TOTAL) */
+    unsigned zsync_unknown;     /* UNKNOWN-FAMILY rows (ack only) */
+    unsigned zsync_dmm_n;       /* DMM alloc stand-in handles issued */
+    unsigned zsync_nkeys;
+    struct {
+        uint32_t dst, cmd;
+        unsigned n;
+    } zsync_keys[256];          /* replies per (dst, cmd) */
     /* cp-vdf-timecode:the 0x9059000E cmd 0x0205 set_timecode row */
     bool vdf_timecode;
     unsigned vdftc_acks;            /* 0..8 (A6700_CP_VDFTC_BOUND) */
@@ -4179,6 +4622,7 @@ typedef struct A6700CpStub {
 #define A6700_LINK_SPACE_CP_RING    0
 #define A6700_LINK_SPACE_AP         1
 #define A6700_LINK_SPACE_CP_POOL    2
+#define A6700_LINK_SPACE_AP_DRAM    3           /* E9422 4: CP READ_REQ of an AP request body */
 
 /* [O] AP mirror minus CP page: bit 34 -> CP-local 0x03F8_0000. */
 #define A6700_LINK_CP_TO_AP_OFF     0x400000000ULL
@@ -4814,9 +5258,11 @@ typedef enum {
     A6700_CP_ACT_SO10,        /* consume + ack only: send-only 0x92840747 len-10 cmd 0x0142/0x015a/0x0145 */
     A6700_CP_ACT_SVC0165,     /* E9418 PROBE: consume + ack + CP->AP 12-byte 0x0165 zero-status reply */
     A6700_CP_ACT_ACKALL,      /* E9419 PROBE: consume + ack only, any uncontracted async row */
+    A6700_CP_ACT_PROBEZ,      /* E9426 PROBE: consume + ack + CP->AP zero-status stand-in reply (r.pz_*) */
     A6700_CP_ACT_VDFTC,        /* consume + ack + CP->AP 0x9059000E cmd 0x1205 reply */
     A6700_CP_ACT_SVC9004,       /* consume + ack + CP->AP 12-byte 0x403d completion */
     A6700_CP_ACT_SVC9004_4037,  /* consume + ack only (E9314 0x4037 send-only) */
+    A6700_CP_ACT_ZSYNC,         /* E9429 LOOKAHEAD PROBE: consume + ack + family-shaped zero-status reply (r.zs_*) */
 } A6700CpAct;
 
 typedef struct A6700CpReq {
@@ -4845,7 +5291,23 @@ typedef struct A6700CpReq {
     unsigned imgq_row;          /* the matched a6700_cp_img_queue_rows[] index */
     bool adf_status_tripwire;   /* cp-adf-status-reply=on: ADF status refusal */
     unsigned adf_status_row;    /* the matched a6700_cp_adf_status_rows[] index */
+    unsigned pz_kind;           /* E9426 PROBE: matched A6700_CP_PZ_* kind */
+    unsigned pz_len;            /* E9426 PROBE: reply length (12 or 28) */
+    uint8_t pz_reply[28];       /* E9426 PROBE: the exact reply frame */
+    uint32_t pz_cmd;            /* E9426 PROBE: the matched request cmd */
+    unsigned zs_len;            /* E9429 PROBE: reply length */
+    uint32_t zs_cmd;            /* E9429 PROBE: decoded request cmd */
+    const char *zs_fam;         /* E9429 PROBE: family name */
+    uint8_t zs_reply[64];       /* E9429 PROBE: the exact reply frame */
 } A6700CpReq;
+
+/* E9426 PROBE reply kinds (index into A6700CpStub.probez_n[]). */
+#define A6700_CP_PZ_HDMI_010A  0U
+#define A6700_CP_PZ_HDMI_0101  1U
+#define A6700_CP_PZ_HDMI_0117  2U
+#define A6700_CP_PZ_ADF_0329   3U
+#define A6700_CP_PZ_ADF_0327   4U
+#define A6700_CP_PZ_BOUND(k)   ((k) == A6700_CP_PZ_HDMI_0117 ? 5U : 2U)
 
 static uint64_t a6700_cp_page_pa(unsigned ch, unsigned mode)
 {
@@ -7189,6 +7651,418 @@ static A6700CpAct a6700_cp_osd_shape(A6700CpStub *s, A6700CpReq *r)
     return A6700_CP_ACT_REFUSE;
 }
 
+/*
+ * E9426 PROBE (cp-hdmi-probe-zero, cp-adf-probe-0329-zero,
+ * cp-adf-probe-0327-zero; default off, stage 3, need cp-adf-status-reply):
+ * zero-status stand-in replies for the rows that stop sequence_boot::run_i
+ * (E9420).  Exact match on dst, len and header words; none of these is a
+ * verified CP reply (the real CP handlers are undecoded [U]), they only show
+ * how far the AP gets.  Request layouts [O, E9419 raw bytes, E9420 4]:
+ *   0x909A015A: u16 0x2500, u16 cmd, u16 len, u16 0x0001 (cmd 0x010a len 12,
+ *               0x0101 len 16, 0x0117 len 12; the AP reply template header
+ *               is {0x2500, cmd|0x8000, 0x000c, 0x0001}, status u32 +8 = 0);
+ *   0x92840747: 0d 20 29 03 28 00 01 80 (len 40, 12-byte reply) and
+ *               0d 20 27 03 08 00 01 80 (len 8, 28-byte reply).
+ * Bounds [A]: 2 replies per kind, 5 for HDMI 0x0117.
+ */
+static bool a6700_cp_probez_match(A6700CpStub *s, A6700CpReq *r)
+{
+    static const uint8_t hdr_tpl[8] = { 0x00, 0x25, 0, 0x81, 0x0c, 0, 0x01, 0 };
+    unsigned kind;
+
+    if (s->stage < 3 || !s->adf_status_reply || r->rawlen < 8) {
+        return false;
+    }
+    if (r->dst == A6700_CP_SEQ_HDMI_QID && s->probez_hdmi) {
+        uint32_t cmd = r->w[0] >> 16;
+
+        if ((r->w[0] & 0xFFFFU) != 0x2500U ||
+            (r->w[1] >> 16) != 0x0001U || (r->w[1] & 0xFFFFU) != r->len) {
+            return false;
+        }
+        if (cmd == 0x010aU && r->len == 12) {
+            kind = A6700_CP_PZ_HDMI_010A;
+        } else if (cmd == 0x0101U && r->len == 16) {
+            kind = A6700_CP_PZ_HDMI_0101;
+        } else if (cmd == 0x0117U && r->len == 12) {
+            kind = A6700_CP_PZ_HDMI_0117;
+        } else {
+            return false;
+        }
+        memset(r->pz_reply, 0, sizeof(r->pz_reply));
+        memcpy(r->pz_reply, hdr_tpl, sizeof(hdr_tpl));
+        r->pz_reply[2] = cmd & 0xFF;
+        r->pz_len = 12;
+        r->pz_cmd = cmd;
+    } else if (r->dst == A6700_CP_ADF_QID && s->probez_0329 &&
+               r->len == 40 && r->w[0] == 0x0329200DU &&
+               r->w[1] == 0x80010028U) {
+        kind = A6700_CP_PZ_ADF_0329;
+        memset(r->pz_reply, 0, sizeof(r->pz_reply));
+        r->pz_len = 12;
+        r->pz_cmd = 0x0329;
+    } else if (r->dst == A6700_CP_ADF_QID && s->probez_0327 &&
+               r->len == 8 && r->w[0] == 0x0327200DU &&
+               r->w[1] == 0x80010008U) {
+        kind = A6700_CP_PZ_ADF_0327;
+        memset(r->pz_reply, 0, sizeof(r->pz_reply));
+        r->pz_len = 28;
+        r->pz_cmd = 0x0327;
+    } else {
+        return false;
+    }
+    if (r->src == 0) {
+        r->why = "E9426 PROBE row with reply qid 0 (nowhere to publish)";
+        return false;
+    }
+    if (s->probez_n[kind] >= A6700_CP_PZ_BOUND(kind)) {
+        r->why = "E9426 PROBE row: bounded, no more stand-in replies";
+        return false;
+    }
+    r->pz_kind = kind;
+    return true;
+}
+
+/*
+ * E9429 LOOKAHEAD PROBE cp-seq-probe-zero-sync (default off; needs
+ * cp-seq-probe-ackall=on, stage 3).  NOT a fidelity claim: every reply is a
+ * zero-status stand-in whose only purpose is to measure how far the AP gets;
+ * the real answers come from the real CP in co-sim (M6a).  It only acts on
+ * rows the ACKALL probe would ack (every explicit contract runs first:
+ * svc033f, svc0165, the E9426 HDMI/0x0329/0x0327 probes, cmd-4, VDFTC, ...).
+ * Reply shapes per family, all from the AP receive code (appFw, Ghidra
+ * :8090 read-only, E9429 section 2):
+ *  ADF 0x92840747 {u16 0x200d, cmd, len, 0x8001}: send_and_wait_cmp_i
+ *    FUN_035ad058 receives on its own qid with no header or length check and
+ *    memcpy's outlen bytes; callers map u32 +8 == 0 to success (E9418).
+ *    Reply: 64 zero bytes (covers every decoded outlen <= 28; proven shapes
+ *    0x0165/0x0329 = 12 zero bytes).  Only cmds whose appFw sender is
+ *    decoded as calling send_and_wait_cmp_i get a reply (E9429 static scan
+ *    of every function building {0x200d, cmd}: a6700_cp_zs_adf_wait[]);
+ *    cmds decoded as send_no_wait_i / send_no_wait_with_main_thread_i get
+ *    none (a stray reply poisons the next wait on the same scoped qid:
+ *    E9429 run 1), any other cmd is UNKNOWN-FAMILY (ack only).
+ *  HDMI 0x909A015A {u16 0x2500, cmd, len, 1}: reply {0x2500, cmd|0x8000,
+ *    0x000c, 1, u32 status 0} (E9420 template, E9426 run); every decoded
+ *    0x2500 sender calls send_and_wait_cmp_i (E9429 scan).
+ *  Dataflow {u32 reply id, 0xa0a0a0a0, u16 count, u16 total, u32 0x18, ...}:
+ *    the reply id is set on every send (SetReplyId in FUN_035ce2bc), also by
+ *    send-only senders (0x2001 cmd 0x020b FUN_035b141c sends and releases
+ *    its scoped queue without ReceiveASync), so it does NOT mark a waiter.
+ *    GetMsg copies the inner message if its u16 length (+4) fits the
+ *    caller's buffer; no header check.  Inner families:
+ *    0x2001 (VDF): decoded senders 0x020b and 0x0116 are send-only: no
+ *      reply; other cmds UNKNOWN-FAMILY (0x0205 has its own contract);
+ *    0x1000 (pin manager, infra_wrapper_dataflow): {0x1000, cmd|0x8000,
+ *      0x0020, 2} + 24 bytes; cmd 0 get_infra_pin (FUN_035ce5b8) asserts
+ *      (FUN_035ce0ac -> notify_model_system_error) that the returned pin
+ *      {+0x18, +0x08, +0x0c, +0x10} equals the requested pin {dst, inner
+ *      +0x08, +0x0c, +0x10}, so those are echoed and status +0x1c = 0;
+ *      cmd 1 connect (FUN_035ce754) and cmd 2 disconnect (FUN_035ced74)
+ *      read status +0x18 = 0.  Other 0x1000 cmds are UNKNOWN-FAMILY.
+ *    Wrapper {0, 0xa0a0a0a0, u16 1, u16 tot, u32 0x18, u32 tot, u32 0}.
+ *  UFP 0x912503D0 {u32 cmd 0..4}: CP handler 0x3FCB60 replies the request
+ *    message itself, length table 0x3FCF70 {20, 12, 40, 8, 8}, u32 +4
+ *    status.  Only cmd 4 has a sender decoded as waiting (libupdaterufp
+ *    0x1928, E9287) and it has its own contract, so UFP rows here are
+ *    acked without reply ("sender not decoded").
+ *  DMM 0x9061003C alloc_core {u16 0x20, u32 unit, u32 0, u32 tmo -1, u32 0,
+ *    u16 tag 0, u16 mode 1}, len 0x28, any unit (E9433: unit 0x00070817 from
+ *    a run_i await task; the byte-exact unit-0x63a contract stays first):
+ *    alloc_core waits without timeout (E9216).  Reply = the decoded dmm.ko
+ *    0x8020 layout of a6700_cp_dmm_build_reply with unit echo, handle
+ *    0x8100 + k [A] (never the contract's 0x8001/0x8002, so an icdt 0x2a
+ *    resolve of it stays a visible refusal), extent A6700_CP_DMM_EXTENT [A]
+ *    and size A6700_CP_ZS_DMM_SIZE [A].  The size is 0xc800, not the
+ *    contract's 0x200000: icdt's interchip_dmm_size_check needs
+ *    sum(extent sizes) - offset >= len on both sides, the caller moves the
+ *    whole CP allocation (len = the alloc size), and the AP source extent of
+ *    the unit-0x00070817 transfer is 0xc800 (E9435 run: `Err size(200000)
+ *    dma_size(c800)` / `src`, then notify_model_system_error).
+ *  Anything else (or a src without bit 31, or the poison 0xa5a5a5a5): no
+ *  reply; an unknown family is logged UNKNOWN-FAMILY with its raw bytes.
+ * Bounds [A]: 64 replies per (dst, cmd), 2048 in total.
+ * Returns 1 = reply built in r->zs_*, 0 = known family, no reply (why set),
+ * -1 = unknown family.
+ */
+#define A6700_CP_ZS_TOTAL    2048U
+#define A6700_CP_ZS_PER_CMD  64U
+#define A6700_CP_ZS_DMM_SIZE 0xc800U    /* [A] see above */
+
+static int a6700_cp_zsync_build(A6700CpStub *s, A6700CpReq *r,
+                                const char **why)
+{
+    /* [O] E9429 scan: senders calling send_and_wait_cmp_i (FUN_035ad058) */
+    static const uint16_t adf_wait[] = {
+        0x0110, 0x0111, 0x0119, 0x011a, 0x011e, 0x011f, 0x0120, 0x0128,
+        0x012e, 0x0134, 0x0138, 0x013d, 0x0140, 0x0146, 0x0147, 0x0149,
+        0x014c, 0x014f, 0x0152, 0x0153, 0x0156, 0x015e, 0x015f, 0x0161,
+        0x0162, 0x0163, 0x0164, 0x0165, 0x0166, 0x0169, 0x016a, 0x016f,
+        0x0170, 0x0171, 0x0172, 0x0323, 0x0324, 0x0325, 0x0326, 0x0327,
+        0x0328, 0x0329, 0x032a, 0x032b, 0x032c, 0x032d, 0x032e, 0x032f,
+        0x0330, 0x0331, 0x0336, 0x0337, 0x0338, 0x0339, 0x033a, 0x033e,
+        0x033f, 0x0341, 0x0342, 0x0343, 0x0344, 0x0345, 0x0346, 0x0347,
+        0x0400, 0x0401, 0x0402, 0x0404, 0x0405, 0x0406, 0x0408, 0x0409,
+        0x0427, 0x0428
+    };
+    /* [O] E9429 scan: send_no_wait_i / send_no_wait_with_main_thread_i */
+    static const uint16_t adf_send_only[] = {
+        0x0116, 0x011b, 0x0145, 0x0150, 0x0154, 0x0155, 0x0159, 0x0429,
+        0x0118, 0x0142, 0x015a, 0x0160, 0x033b, 0x0500
+    };
+    static const uint8_t ufp_len[5] = { 20, 12, 40, 8, 8 };
+    uint8_t b[64];
+    uint32_t n = MIN(r->len, (uint32_t)sizeof(b));
+    bool qsrc = (r->src & 0x80000000U) && r->src != 0xA5A5A5A5U;
+    unsigned i;
+
+    memset(r->zs_reply, 0, sizeof(r->zs_reply));
+    r->zs_len = 0;
+    r->zs_cmd = 0xFFFFU;
+    r->zs_fam = "?";
+    *why = "";
+    if (r->len < 8 || !a6700_cp_ap_ram(s, r->pa, n)) {
+        return -1;
+    }
+    memset(b, 0, sizeof(b));
+    a6700_cp_read(s->as, r->pa, b, n);
+
+    if (r->dst == A6700_CP_ADF_QID && lduw_le_p(b) == 0x200DU &&
+        lduw_le_p(b + 4) == r->len && lduw_le_p(b + 6) == 0x8001U) {
+        r->zs_fam = "ADF";
+        r->zs_cmd = lduw_le_p(b + 2);
+        for (i = 0; i < ARRAY_SIZE(adf_send_only); i++) {
+            if (r->zs_cmd == adf_send_only[i]) {
+                *why = "decoded send-only (send_no_wait_i)";
+                return 0;
+            }
+        }
+        for (i = 0; i < ARRAY_SIZE(adf_wait); i++) {
+            if (r->zs_cmd == adf_wait[i]) {
+                break;
+            }
+        }
+        if (i == ARRAY_SIZE(adf_wait)) {
+            r->zs_fam = "ADF-undecoded-sender";
+            return -1;
+        }
+        if (!qsrc) {
+            *why = "src is not a reply qid";
+            return 0;
+        }
+        r->zs_len = 64;
+        return 1;
+    }
+    /*
+     * E9436: the only constant destinations of send_and_wait_cmp_i call
+     * sites in appFw are 0x909A015A (12), 0x909C015B (2), 0x912F0335 (1) and
+     * 0x92840747 (79), none with a send-only site (static scan, E9436).
+     * 0x912F0335 is the digital-level service (FUN_035b72ec: u32 3/4
+     * request, 24 bytes, out 0x18, status 0 -> OK via table 0x41a62f8);
+     * 0x909C015B rows the svc909c contract does not take land here.  Same
+     * receive as ADF (no header/length check): 64 zero bytes.
+     */
+    if ((r->dst == 0x912F0335U || r->dst == 0x909C015BU) && qsrc) {
+        r->zs_fam = "BB-WAIT";
+        r->zs_cmd = r->w[0] & 0xFFFFU;
+        r->zs_len = 64;
+        return 1;
+    }
+    if (r->dst == A6700_CP_SEQ_HDMI_QID && lduw_le_p(b) == 0x2500U &&
+        lduw_le_p(b + 4) == r->len && lduw_le_p(b + 6) == 1U) {
+        r->zs_fam = "HDMI";
+        r->zs_cmd = lduw_le_p(b + 2);
+        if (!qsrc) {
+            *why = "src is not a reply qid";
+            return 0;
+        }
+        stw_le_p(r->zs_reply, 0x2500);
+        stw_le_p(r->zs_reply + 2, r->zs_cmd | 0x8000U);
+        stw_le_p(r->zs_reply + 4, 12);
+        stw_le_p(r->zs_reply + 6, 1);
+        r->zs_len = 12;
+        return 1;
+    }
+    if (ldl_le_p(b + 4) == 0xA0A0A0A0U && r->len >= 32 &&
+        lduw_le_p(b + 8) >= 1U && ldl_le_p(b + 12) == 0x18U) {
+        uint16_t svc = lduw_le_p(b + 24);
+        uint16_t ilen = lduw_le_p(b + 28);
+        uint8_t *in = r->zs_reply + 0x18;
+        unsigned tot;
+
+        r->zs_cmd = lduw_le_p(b + 26);
+        if (svc == 0x2001U) {
+            r->zs_fam = "DATAFLOW-2001";
+            if (r->zs_cmd == 0x020bU || r->zs_cmd == 0x0116U) {
+                *why = "decoded send-only (FUN_035ce2bc, no ReceiveASync)";
+                return 0;
+            }
+            return -1;
+        } else if (svc == 0x1000U &&
+                   (r->zs_cmd == 0 || r->zs_cmd == 1 || r->zs_cmd == 2)) {
+            r->zs_fam = "DATAFLOW-1000";
+        } else {
+            r->zs_fam = "DATAFLOW-?";
+            return -1;
+        }
+        if (ldl_le_p(b) != r->src || !qsrc) {
+            *why = "dataflow reply id != src (no reply qid)";
+            return 0;
+        }
+        if (ilen + 24U != r->len) {
+            r->zs_fam = "DATAFLOW-?";
+            return -1;
+        }
+        stw_le_p(in, 0x1000);
+        stw_le_p(in + 2, r->zs_cmd | 0x8000U);
+        stw_le_p(in + 4, 0x20);
+        stw_le_p(in + 6, 2);
+        if (r->zs_cmd == 0) {
+            if (r->len < 24 + 0x14) {
+                r->zs_fam = "DATAFLOW-?";
+                return -1;
+            }
+            memcpy(in + 0x08, b + 24 + 0x08, 12);   /* pin words 1..3 */
+            stl_le_p(in + 0x18, r->dst);            /* pin word 0 */
+        }
+        tot = 0x18 + 0x20;
+        stl_le_p(r->zs_reply + 4, 0xA0A0A0A0U);
+        stw_le_p(r->zs_reply + 8, 1);
+        stw_le_p(r->zs_reply + 10, tot);
+        stl_le_p(r->zs_reply + 12, 0x18);
+        stl_le_p(r->zs_reply + 16, tot);
+        r->zs_len = tot;
+        return 1;
+    }
+    if (r->dst == A6700_CP_DMM_QID && r->len == A6700_CP_DMM_REQ_LEN &&
+        lduw_le_p(b) == A6700_CP_DMM_T_ALLOC && ldl_le_p(b + 0x08) == 0 &&
+        ldl_le_p(b + 0x0c) == 0xFFFFFFFFU && ldl_le_p(b + 0x10) == 0 &&
+        lduw_le_p(b + 0x14) == 0 && lduw_le_p(b + 0x16) == 1) {
+        r->zs_fam = "DMM-ALLOC";
+        r->zs_cmd = A6700_CP_DMM_T_ALLOC;
+        if (!qsrc) {
+            *why = "src is not a reply qid";
+            return 0;
+        }
+        stw_le_p(r->zs_reply + 0x00, 0x8020);
+        stw_le_p(r->zs_reply + 0x08, 1);
+        stl_le_p(r->zs_reply + 0x0c, 0x8100U + s->zsync_dmm_n);
+        stl_le_p(r->zs_reply + 0x10, ldl_le_p(b + 0x04));
+        stq_le_p(r->zs_reply + 0x18, A6700_CP_DMM_EXTENT);
+        stl_le_p(r->zs_reply + 0x20, A6700_CP_ZS_DMM_SIZE);
+        r->zs_len = A6700_CP_DMM_REPLY_LEN;
+        return 1;
+    }
+    /*
+     * icdt 0x2a handle->extent resolve of a handle this probe issued (the
+     * cp-icdt-reply contract answers only 0x8001/0x8002): the decoded 0x802a
+     * reply of a6700_cp_icdt_build_reply with the same [A] extent.
+     */
+    if (r->dst == A6700_CP_DMM_QID && r->len == A6700_CP_DMM_REQ_LEN &&
+        lduw_le_p(b) == A6700_CP_DMM_T_ICDT) {
+        uint8_t want[A6700_CP_DMM_REQ_LEN] = { 0 };
+        uint32_t h = ldl_le_p(b + 0x08);
+
+        r->zs_fam = "DMM-ICDT";
+        r->zs_cmd = A6700_CP_DMM_T_ICDT;
+        stw_le_p(want, A6700_CP_DMM_T_ICDT);
+        stl_le_p(want + 0x08, h);
+        if (memcmp(b, want, sizeof(want)) || h < 0x8100U ||
+            h >= 0x8100U + s->zsync_dmm_n) {
+            return -1;
+        }
+        if (!qsrc) {
+            *why = "src is not a reply qid";
+            return 0;
+        }
+        stw_le_p(r->zs_reply + 0x00, A6700_CP_ICDT_T_REPLY);
+        stw_le_p(r->zs_reply + 0x08, 1);
+        stl_le_p(r->zs_reply + 0x0c, h);
+        stq_le_p(r->zs_reply + 0x18, A6700_CP_DMM_EXTENT);
+        stl_le_p(r->zs_reply + 0x20, A6700_CP_ZS_DMM_SIZE);
+        r->zs_len = A6700_CP_DMM_REPLY_LEN;
+        return 1;
+    }
+    /*
+     * Other appFw DMM helpers (E9434 decode, appFw read-only), all 0x28-byte
+     * {u16 type, ...} to 0x9061003C when the handle has bit 15 set or pool 1:
+     *  0x23 free_core   FUN_0360d4e8 {+8 handle, +0x14 tag, +0x16 mode 0/2}
+     *       waits -1, reads nothing;
+     *  0x25 close_core  FUN_0360d900 {+8 handle} waits -1, reads nothing;
+     *  0x24 dmm_open    FUN_0360d6c4 {+8 handle, +0xc -1} waits -1, reads
+     *       s16 +2 (< 0 error), handle +0xc, addr +0x18, size +0x20;
+     *  0x21 alloc_share FUN_0360dc74 {+4 unit, +8 handle} same reads;
+     *  0x18 get_unit_size FUN_0360de94 {+4 unit} waits -1, reads s16 +2 and
+     *       u32 +0x10 (size);
+     *  0x2b free_without_cmp FUN_0360dae0: send-only (no receive): no reply.
+     * Reply: {type | 0x8000, s16 0, +6 tag echo, +8 count 1, +0xc handle
+     * echo, +0x10 unit echo (0x18: size), +0x18 extent, +0x20 size} with the
+     * model's [A] extent constants.  Handles must have bit 15 set.
+     */
+    if (r->dst == A6700_CP_DMM_QID && r->len == A6700_CP_DMM_REQ_LEN) {
+        uint16_t ty = lduw_le_p(b);
+        uint32_t h = ldl_le_p(b + 0x08);
+
+        if (ty == 0x2bU) {
+            r->zs_fam = "DMM";
+            r->zs_cmd = ty;
+            *why = "decoded send-only (dmm_free_without_cmp FUN_0360dae0)";
+            return 0;
+        }
+        if (ty == 0x23U || ty == 0x25U || ty == 0x24U || ty == 0x21U ||
+            ty == 0x18U) {
+            r->zs_fam = "DMM";
+            r->zs_cmd = ty;
+            if (ty != 0x18U && !(h & 0x8000U)) {
+                return -1;
+            }
+            if (!qsrc) {
+                *why = "src is not a reply qid";
+                return 0;
+            }
+            stw_le_p(r->zs_reply + 0x00, 0x8000U | ty);
+            stw_le_p(r->zs_reply + 0x06, lduw_le_p(b + 0x14));
+            stw_le_p(r->zs_reply + 0x08, 1);
+            stl_le_p(r->zs_reply + 0x0c, h);
+            stl_le_p(r->zs_reply + 0x10, ty == 0x18U ? A6700_CP_ZS_DMM_SIZE :
+                     ldl_le_p(b + 0x04));
+            stq_le_p(r->zs_reply + 0x18, A6700_CP_DMM_EXTENT);
+            stl_le_p(r->zs_reply + 0x20, A6700_CP_ZS_DMM_SIZE);
+            r->zs_len = A6700_CP_DMM_REPLY_LEN;
+            return 1;
+        }
+    }
+    if (r->dst == A6700_CP_UFP_QID) {
+        uint32_t cmd = ldl_le_p(b);
+
+        r->zs_fam = "UFP";
+        r->zs_cmd = cmd;
+        if (cmd > 4 || r->len != ufp_len[cmd]) {
+            return -1;
+        }
+        /*
+         * E9435: every libupdaterufp sender waits (osal_rcv_msg_tmo -1 after
+         * each osal_snd_msg: cmd 1 len 12 at 0x1850, cmd 3/4 len 8 at
+         * 0x1930, cmd 2 len 40 at 0x1a2c, cmd 0 len 20 at 0x1dc0) and checks
+         * reply +0 == cmd and the u32 +4 status (cmd 0 accepts 0/2/3/4).
+         * Reply = the CP handler's shape (request echoed, +4 status 0;
+         * cmd 0: version bytes +8..+0x11 zero).
+         */
+        if (!qsrc || ((r->src & 0x0FFFFFFFU) >> 16) != 0x11DU) {
+            *why = "src is not a 0x11D reply qid";
+            return 0;
+        }
+        memcpy(r->zs_reply, b, ufp_len[cmd]);
+        stl_le_p(r->zs_reply + 4, 0);
+        if (cmd == 0) {
+            memset(r->zs_reply + 8, 0, 10);
+        }
+        r->zs_len = ufp_len[cmd];
+        return 1;
+    }
+    return -1;
+}
+
 static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
                                     unsigned mode, A6700CpReq *r)
 {
@@ -7225,6 +8099,10 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
     r->imgq_row = 0;
     r->adf_status_tripwire = false;
     r->adf_status_row = 0;
+    r->pz_kind = 0;
+    r->pz_len = 0;
+    r->pz_cmd = 0;
+    memset(r->pz_reply, 0, sizeof(r->pz_reply));
 
     if (r->len >= 4 && a6700_cp_ap_ram(s, r->pa, r->len)) {
         r->rawlen = MIN(r->len, sizeof(r->raw));
@@ -7527,6 +8405,15 @@ static A6700CpAct a6700_cp_classify(A6700CpStub *s, unsigned ch,
             break;
         case A6700_CP_SEQ_HDMI_QID:
         case A6700_CP_ADF_QID:
+            /*
+             * E9426 PROBE: zero-status stand-in replies (helper comment
+             * above).  Exact shapes only; with the three flags off the
+             * helper is a no-op, so every verdict below is unchanged.
+             */
+            if ((s->probez_hdmi || s->probez_0329 || s->probez_0327) &&
+                a6700_cp_probez_match(s, r)) {
+                return A6700_CP_ACT_PROBEZ;
+            }
             /*
              * E9338: cp-adf-svc909a-0127=on (needs cp-adf-status-reply=on):
              * the 0x909A015A cmd 0x0127 len 12 send-only row, ack only.
@@ -8621,8 +9508,17 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
         if (act == A6700_CP_ACT_REFUSE && s->seq_probe_ackall &&
             s->stage >= 3 && mode == 0 && ch == 0 && r.status == 1 &&
             r.rawlen >= 4 && s->ackall_total < 4096) {
-            uint32_t cmd = (r.w[0] & 0xFFFFU) == 0x200DU ? r.w[0] >> 16 :
-                (r.rawlen >= 12 ? lduw_le_p(r.raw + 10) : 0xFFFFU);
+            /*
+             * cmd decode per E9420 section 4: u16 at +2 for the 0x200d (ADF)
+             * and 0x2500 (HDMI) headers; u16 at +26 for a dataflow row (u32
+             * +4 == 0xa0a0a0a0, u16 0x2001 at +24, >= 28 bytes); u32 at +0
+             * for the word rows (0x912503d0); else 0xFFFF.
+             */
+            uint32_t cmd = ((r.w[0] & 0xFFFFU) == 0x200DU ||
+                            (r.w[0] & 0xFFFFU) == 0x2500U) ? r.w[0] >> 16 :
+                (r.w[1] == 0xA0A0A0A0U && r.rawlen >= 28 ?
+                 lduw_le_p(r.raw + 26) :
+                 (r.dst == 0x912503D0U ? r.w[0] : 0xFFFFU));
             bool syncrow = cmd == 0x0165 || cmd == 0x0329 || cmd == 0x033f ||
                            cmd == 0x0330 || cmd == 0x016a;
             unsigned k, n = 0;
@@ -8656,12 +9552,83 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              r.len, r.src, n, s->ackall_total,
                              syncrow ? " SYNC row acked without reply [known "
                              "synchronous sender, E9416]" : "");
-                for (b = 0; b < MIN(r.rawlen, 24U); b++) {
+                for (b = 0; b < MIN(r.rawlen, 32U); b++) {
                     error_printf(" %02x", r.raw[b]);
                 }
                 error_printf("\n");
             }
             act = A6700_CP_ACT_ACKALL;
+            /*
+             * E9429 LOOKAHEAD PROBE cp-seq-probe-zero-sync (default off;
+             * with it off this block is skipped): a family-shaped
+             * zero-status reply to the row (contract comment at
+             * a6700_cp_zsync_build).  Unknown family: ack only, logged.
+             */
+            if (s->zsync) {
+                const char *zwhy;
+                int zv = a6700_cp_zsync_build(s, &r, &zwhy);
+                unsigned zk, zn = 0;
+                uint8_t zb[64];
+                uint32_t zl = MIN(r.len, (uint32_t)sizeof(zb));
+
+                if (zv < 0) {
+                    s->zsync_unknown++;
+                    if (n <= 3 || (n & (n - 1)) == 0) {
+                        memset(zb, 0, sizeof(zb));
+                        if (a6700_cp_ap_ram(s, r.pa, zl)) {
+                            a6700_cp_read(s->as, r.pa, zb, zl);
+                        } else {
+                            zl = MIN(r.rawlen, 32U);
+                            memcpy(zb, r.raw, zl);
+                        }
+                        error_printf("a6700-cp: ZSYNC UNKNOWN-FAMILY head=%u "
+                                     "dst=0x%08x len=%u src=0x%08x fam=%s "
+                                     "(ack only, no reply; unknown %u) raw:",
+                                     head, r.dst, r.len, r.src, r.zs_fam,
+                                     s->zsync_unknown);
+                        for (zk = 0; zk < zl; zk++) {
+                            error_printf(" %02x", zb[zk]);
+                        }
+                        error_printf("\n");
+                    }
+                } else if (zv == 0) {
+                    if (n <= 3 || (n & (n - 1)) == 0) {
+                        error_printf("a6700-cp: ZSYNC no reply head=%u "
+                                     "fam=%s dst=0x%08x cmd=0x%04x len=%u "
+                                     "src=0x%08x: %s (ack only)\n", head,
+                                     r.zs_fam, r.dst, r.zs_cmd, r.len, r.src,
+                                     zwhy);
+                    }
+                } else {
+                    for (zk = 0; zk < s->zsync_nkeys; zk++) {
+                        if (s->zsync_keys[zk].dst == r.dst &&
+                            s->zsync_keys[zk].cmd == r.zs_cmd) {
+                            break;
+                        }
+                    }
+                    if (zk == s->zsync_nkeys &&
+                        zk < ARRAY_SIZE(s->zsync_keys)) {
+                        s->zsync_keys[zk].dst = r.dst;
+                        s->zsync_keys[zk].cmd = r.zs_cmd;
+                        s->zsync_keys[zk].n = 0;
+                        s->zsync_nkeys++;
+                    }
+                    if (zk < s->zsync_nkeys) {
+                        zn = s->zsync_keys[zk].n;
+                    }
+                    if (zk >= s->zsync_nkeys ||
+                        zn >= A6700_CP_ZS_PER_CMD ||
+                        s->zsync_total >= A6700_CP_ZS_TOTAL) {
+                        error_printf("a6700-cp: ZSYNC bound reached fam=%s "
+                                     "dst=0x%08x cmd=0x%04x src=0x%08x "
+                                     "(ack only, no reply)\n", r.zs_fam,
+                                     r.dst, r.zs_cmd, r.src);
+                    } else {
+                        s->zsync_keys[zk].n++;
+                        act = A6700_CP_ACT_ZSYNC;
+                    }
+                }
+            }
         }
         /*
          * Compare the classify-time payload against the arrival snapshot:
@@ -9006,6 +9973,8 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                    act == A6700_CP_ACT_SVC0330 ||
                    act == A6700_CP_ACT_SVC033F ||
                    act == A6700_CP_ACT_SVC0165 ||
+                   act == A6700_CP_ACT_PROBEZ ||
+                   act == A6700_CP_ACT_ZSYNC ||
                    act == A6700_CP_ACT_VDFTC ||
                    act == A6700_CP_ACT_SVC9004 ||
                    act == A6700_CP_ACT_CAPID_0102;
@@ -9040,6 +10009,8 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              act == A6700_CP_ACT_SVC0330 ? "SVC 0x92840747 cmd 0x0330" :
                              act == A6700_CP_ACT_SVC033F ? "SVC 0x92840747 cmd 0x033f" :
                              act == A6700_CP_ACT_SVC0165 ? "SVC 0x92840747 cmd 0x0165" :
+                             act == A6700_CP_ACT_PROBEZ ? "E9426 PROBE" :
+                             act == A6700_CP_ACT_ZSYNC ? "E9429 ZSYNC PROBE" :
                              act == A6700_CP_ACT_VDFTC ? "VDF 0x9059000E cmd 0x0205" :
                              act == A6700_CP_ACT_SVC9004 ? "SVC 0x90040193" :
                              "CAPID 0x1001/0x1002");
@@ -9261,6 +10232,15 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                          "%u/%u)\n", r.len, s->svc0165_acks,
                          A6700_CP_SVC0165_BOUND);
         }
+        if (act == A6700_CP_ACT_PROBEZ) {
+            s->probez_n[r.pz_kind]++;
+            error_printf("a6700-cp: PROBEZ ack dst=0x%08x cmd=0x%04x len=%u "
+                         "src=0x%08x (kind %u, acks %u/%u): E9426 PROBE "
+                         "zero-status stand-in, %u-byte reply follows\n",
+                         r.dst, r.pz_cmd, r.len, r.src, r.pz_kind,
+                         s->probez_n[r.pz_kind],
+                         A6700_CP_PZ_BOUND(r.pz_kind), r.pz_len);
+        }
         if (act == A6700_CP_ACT_SO10) {
             int so = a6700_cp_so10_cmd_index(&r, s->adf_so10_vdf);
 
@@ -9433,6 +10413,16 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                 m->src = A6700_CP_ADF_QID;
                 /* m->dst stays r.src (scoped one-shot reply qid). */
                 a6700_cp_svc0165_build_reply(m->data);
+            } else if (act == A6700_CP_ACT_PROBEZ) {
+                m->len = r.pz_len;
+                m->src = r.dst;     /* the queue that "answers" (HDMI or ADF) */
+                /* m->dst stays r.src (scoped one-shot reply qid). */
+                memcpy(m->data, r.pz_reply, r.pz_len);
+            } else if (act == A6700_CP_ACT_ZSYNC) {
+                m->len = r.zs_len;
+                m->src = r.dst;     /* the queue that "answers" */
+                /* m->dst stays r.src (the reply qid the sender waits on). */
+                memcpy(m->data, r.zs_reply, r.zs_len);
             } else if (act == A6700_CP_ACT_VDFTC) {
                 m->len = A6700_CP_VDFTC_REPLY_LEN;
                 m->src = A6700_CP_VDFTC_QID;
@@ -9669,6 +10659,41 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              r.src, (unsigned)A6700_CP_SVC0165_REPLY_LEN,
                              ldl_le_p(m->data + 0x08), m->dst, ppa, new_tail,
                              p->msgs, s->svc0165_acks, s->svc0165_replies);
+            } else if (act == A6700_CP_ACT_PROBEZ) {
+                unsigned b;
+
+                error_printf("a6700-cp: replied E9426 PROBE dst=0x%08x cmd "
+                             "0x%04x (reply qid 0x%08x): message %u bytes "
+                             "{status +8=%u} to qid 0x%08x published "
+                             "(stand-in, not a verified CP reply; payload pool "
+                             "PA 0x%" PRIx64 ", ring tail %u, msgs %u, kind %u "
+                             "replies %u) bytes:", r.dst, r.pz_cmd, r.src,
+                             m->len, ldl_le_p(m->data + 0x08), m->dst, ppa,
+                             new_tail, p->msgs, r.pz_kind,
+                             s->probez_n[r.pz_kind]);
+                for (b = 0; b < MIN(m->len, 16U); b++) {
+                    error_printf(" %02x", m->data[b]);
+                }
+                error_printf("\n");
+            } else if (act == A6700_CP_ACT_ZSYNC) {
+                unsigned b;
+
+                s->zsync_total++;
+                if (r.dst == A6700_CP_DMM_QID &&
+                    r.zs_cmd == A6700_CP_DMM_T_ALLOC) {
+                    s->zsync_dmm_n++;
+                }
+                error_printf("a6700-cp: ZSYNC replied fam=%s dst=0x%08x "
+                             "cmd=0x%04x len=%u src=0x%08x: message %u bytes "
+                             "to qid 0x%08x published (E9429 LOOKAHEAD PROBE "
+                             "zero-status stand-in, not a CP reply; ring tail "
+                             "%u, msgs %u, zsync replies %u) bytes:",
+                             r.zs_fam, r.dst, r.zs_cmd, r.len, r.src, m->len,
+                             m->dst, new_tail, p->msgs, s->zsync_total);
+                for (b = 0; b < m->len; b++) {
+                    error_printf(" %02x", m->data[b]);
+                }
+                error_printf("\n");
             } else if (act == A6700_CP_ACT_VDFTC) {
                 s->vdftc_replies++;
                 error_printf("a6700-cp: replied vdf 0x9059000e cmd 0x0205 "
@@ -12173,6 +13198,102 @@ static bool a6700_link_apply_write(A6700LinkChardev *l, unsigned space,
     return true;
 }
 
+/*
+ * cp-link-serve-pull=on (M6a, E9422 section 4; default off).  The AP request
+ * slots this AP sent through the bank-A link route (A4 branch: a 32-byte slot
+ * in a HIGH window, u64 payload address +0 in AP DRAM, u32 len +8, flag +20
+ * == 1, [A] layout of E9395) are recorded; a CP READ_REQ in space AP_DRAM is
+ * answered from AP DRAM only for an exact (addr, len) of such a slot, every
+ * other one gets a READ_RESP with status 1 and no bytes.  File-static (one
+ * AP machine per process) so the snapshot blobs keep their layout.
+ */
+#define A6700_SERVE_PULL_NREQ 64
+static struct {
+    bool on;
+    struct {
+        uint64_t addr;
+        uint32_t len;
+        uint64_t slot_pa;       /* CP-ring AP-mirror PA of the slot */
+    } req[A6700_SERVE_PULL_NREQ];
+    unsigned nreq;              /* total recorded; the table is a ring */
+    unsigned served, refused;
+} a6700_serve_pull;
+
+static void a6700_serve_pull_note(A6700Pciedma *s, uint64_t slot_pa,
+                                  const uint8_t *slot)
+{
+    uint64_t addr = ldq_le_p(slot);
+    uint32_t len = ldl_le_p(slot + 8);
+    unsigned i;
+
+    if (slot[20] != 1 || len == 0 || len > A6700_PULL_MAX_LEN ||
+        !a6700_pciedma_in_ram(s, addr, len)) {
+        return;
+    }
+    i = a6700_serve_pull.nreq++ % A6700_SERVE_PULL_NREQ;
+    a6700_serve_pull.req[i].addr = addr;
+    a6700_serve_pull.req[i].len = len;
+    a6700_serve_pull.req[i].slot_pa = slot_pa;
+    error_printf("a6700-serve-pull: AP request #%u published at CP ring 0x%"
+                 PRIx64 ": AP DRAM 0x%" PRIx64 " len 0x%x dst 0x%08x src "
+                 "0x%08x\n", a6700_serve_pull.nreq - 1, slot_pa, addr, len,
+                 ldl_le_p(slot + 12), ldl_le_p(slot + 16));
+}
+
+/* Answer one CP READ_REQ in space AP_DRAM (validated body in p). */
+static void a6700_serve_pull_read(A6700LinkChardev *l, const uint8_t *p)
+{
+    uint8_t body[8 + A6700_LINK_MAX_PAYLOAD];
+    uint32_t id = ldl_le_p(p), len = ldl_le_p(p + 16);
+    uint64_t pa = ldq_le_p(p + 8);
+    unsigned i, n = MIN(a6700_serve_pull.nreq, (unsigned)A6700_SERVE_PULL_NREQ);
+    int match = -1;
+    char *sha;
+
+    for (i = 0; i < n; i++) {
+        if (a6700_serve_pull.req[i].addr == pa &&
+            a6700_serve_pull.req[i].len == len) {
+            match = (int)i;
+            break;
+        }
+    }
+    stl_le_p(body + 0, id);
+    if (match < 0 || len > A6700_LINK_MAX_PAYLOAD - 8 ||
+        !a6700_cp_ap_ram(l->stub, pa, len)) {
+        a6700_serve_pull.refused++;
+        stw_le_p(body + 4, 1);                 /* status 1: refused */
+        stw_le_p(body + 6, 0);
+        if (!a6700_link_send(l, A6700_LINK_F_READ_RESP, body, 8)) {
+            error_printf("a6700-serve-pull: refusal of READ_REQ id %u could "
+                         "not be sent\n", id);
+        }
+        error_printf("a6700-serve-pull: REFUSE READ_REQ id %u AP_DRAM 0x%"
+                     PRIx64 " len 0x%x: not an exact AP request slot of "
+                     "this AP (%u recorded); READ_RESP status 1, no bytes "
+                     "(refused %u)\n", id, pa, len, a6700_serve_pull.nreq,
+                     a6700_serve_pull.refused);
+        return;
+    }
+    address_space_rw(&address_space_memory, pa, MEMTXATTRS_UNSPECIFIED,
+                     body + 8, len, false);
+    stw_le_p(body + 4, 0);
+    stw_le_p(body + 6, len);
+    sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, body + 8, len);
+    if (!a6700_link_send(l, A6700_LINK_F_READ_RESP, body, 8 + len)) {
+        error_printf("a6700-serve-pull: READ_RESP id %u could not be sent; "
+                     "the CP pull is unanswered\n", id);
+        g_free(sha);
+        return;
+    }
+    a6700_serve_pull.served++;
+    error_printf("a6700-serve-pull: SERVE READ_REQ id %u AP_DRAM 0x%" PRIx64
+                 " len 0x%x (AP request #%u, slot 0x%" PRIx64 ") -> READ_RESP "
+                 "status 0 sha256 %s (served %u)\n", id, pa, len,
+                 (unsigned)match, a6700_serve_pull.req[match].slot_pa, sha,
+                 a6700_serve_pull.served);
+    g_free(sha);
+}
+
 static void a6700_link_handle(A6700LinkChardev *l, uint8_t type, uint16_t flags,
                               uint32_t sequence, const uint8_t *p, uint32_t plen)
 {
@@ -12239,6 +13360,17 @@ static void a6700_link_handle(A6700LinkChardev *l, uint8_t type, uint16_t flags,
         a6700_link_apply_write(l, p[0], p, plen);
         return;
     case A6700_LINK_F_READ_REQ:
+        if (a6700_serve_pull.on && plen == A6700_LINK_READ_REQ_SIZE &&
+            p[4] == A6700_LINK_SPACE_AP_DRAM) {
+            if (p[5] || p[6] || p[7] || ldl_le_p(p + 20) != 0 ||
+                ldl_le_p(p + 16) == 0) {
+                a6700_link_fail(l, "READ_REQ AP_DRAM reserved bytes or "
+                                "length are invalid");
+                return;
+            }
+            a6700_serve_pull_read(l, p);
+            return;
+        }
         a6700_link_fail(l, "READ_REQ from the peer is not served by the AP");
         return;
     case A6700_LINK_F_READ_RESP: {
@@ -13012,6 +14144,14 @@ static bool a6700_pciedma_link_issue(A6700Pciedma *s, unsigned bank,
         error_printf("a6700-pciedma: link route bank A q=%u cmd=0x%x: A1 AP "
                      "send -> CP ring %s window page %u slot %d\n", q, cmd,
                      high ? "HIGH" : "LOW", pg0, slot);
+        if (a6700_serve_pull.on && high) {
+            uint8_t sl[0x20];
+
+            /* the slot bytes the WRITE just carried (same AP DRAM source) */
+            address_space_rw(&address_space_memory, e[0].src,
+                             MEMTXATTRS_UNSPECIFIED, sl, sizeof(sl), false);
+            a6700_serve_pull_note(s, e[0].dst, sl);
+        }
         if (!s->copy_logged) {
             s->copy_logged = true;
             error_printf("a6700-pciedma: first copy q=%u len=%u src=%" PRIx64
@@ -13542,6 +14682,16 @@ static void sony_a6700_set_gpe_draw(Object *obj, bool value, Error **errp)
     s->gpe_draw = value;
 }
 
+static bool sony_a6700_get_gpe_draw_spc(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->gpe_draw_spc;
+}
+
+static void sony_a6700_set_gpe_draw_spc(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->gpe_draw_spc = value;
+}
+
 static bool sony_a6700_get_hwtimer_irq(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -13927,6 +15077,17 @@ static bool sony_a6700_get_cp_link_pull(Object *obj, Error **errp)
 static void sony_a6700_set_cp_link_pull(Object *obj, bool value, Error **errp)
 {
     ((SonyA6700MachineState *)obj)->cp_link_pull = value;
+}
+
+static bool sony_a6700_get_cp_link_serve_pull(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_link_serve_pull;
+}
+
+static void sony_a6700_set_cp_link_serve_pull(Object *obj, bool value,
+                                              Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_link_serve_pull = value;
 }
 
 static bool sony_a6700_get_cp_link_pull_defer(Object *obj, Error **errp)
@@ -14496,6 +15657,56 @@ static void sony_a6700_set_cp_seq_probe_ackall(Object *obj, bool value, Error **
     ((SonyA6700MachineState *)obj)->cp_seq_probe_ackall = value;
 }
 
+static bool sony_a6700_get_pl330_dmaend_flush(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->pl330_dmaend_flush;
+}
+
+static void sony_a6700_set_pl330_dmaend_flush(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->pl330_dmaend_flush = value;
+}
+
+static bool sony_a6700_get_cp_seq_probe_zero_sync(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_seq_probe_zero_sync;
+}
+
+static void sony_a6700_set_cp_seq_probe_zero_sync(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_seq_probe_zero_sync = value;
+}
+
+static bool sony_a6700_get_cp_hdmi_probe_zero(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_hdmi_probe_zero;
+}
+
+static void sony_a6700_set_cp_hdmi_probe_zero(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_hdmi_probe_zero = value;
+}
+
+static bool sony_a6700_get_cp_adf_probe_0329_zero(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_adf_probe_0329_zero;
+}
+
+static void sony_a6700_set_cp_adf_probe_0329_zero(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_adf_probe_0329_zero = value;
+}
+
+static bool sony_a6700_get_cp_adf_probe_0327_zero(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->cp_adf_probe_0327_zero;
+}
+
+static void sony_a6700_set_cp_adf_probe_0327_zero(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->cp_adf_probe_0327_zero = value;
+}
+
 static bool sony_a6700_get_cp_adf_svc033f(Object *obj, Error **errp)
 {
     SonyA6700MachineState *s = (SonyA6700MachineState *)obj;
@@ -14992,6 +16203,19 @@ static void sony_a6700_init(MachineState *machine)
                      "(E9418 PROBE opt-ins)");
         exit(1);
     }
+    if ((ms->cp_hdmi_probe_zero || ms->cp_adf_probe_0329_zero ||
+         ms->cp_adf_probe_0327_zero) && !ms->cp_adf_status_reply) {
+        error_report("cp-hdmi-probe-zero, cp-adf-probe-0329-zero and "
+                     "cp-adf-probe-0327-zero require cp-adf-status-reply=on "
+                     "(E9426 PROBE opt-ins)");
+        exit(1);
+    }
+    if (ms->cp_seq_probe_zero_sync && !ms->cp_seq_probe_ackall) {
+        error_report("cp-seq-probe-zero-sync requires cp-seq-probe-ackall=on "
+                     "(E9429 LOOKAHEAD PROBE: it only answers rows that "
+                     "probe acks)");
+        exit(1);
+    }
     if (ms->cp_adf_svc033f && !ms->cp_adf_status_reply) {
         error_report("cp-adf-svc033f requires cp-adf-status-reply=on: the "
                      "0x92840747 cmd 0x033f row is an opt-in inside that "
@@ -15260,6 +16484,10 @@ static void sony_a6700_init(MachineState *machine)
                 cp->adf_so10_vdf = ms->cp_adf_so10_vdf;
                 cp->adf_svc0165 = ms->cp_adf_svc0165_zero;
                 cp->seq_probe_ackall = ms->cp_seq_probe_ackall;
+                cp->zsync = ms->cp_seq_probe_zero_sync;
+                cp->probez_hdmi = ms->cp_hdmi_probe_zero;
+                cp->probez_0329 = ms->cp_adf_probe_0329_zero;
+                cp->probez_0327 = ms->cp_adf_probe_0327_zero;
                 cp->vdf_timecode = ms->cp_vdf_timecode;
                 cp->adf_svc9004 = ms->cp_adf_svc9004;
                 cp->adf_svc9004_4037 = ms->cp_adf_svc9004_4037;
@@ -15466,11 +16694,17 @@ static void sony_a6700_init(MachineState *machine)
     if (ms->display_scanout) {
         a6700_scanout_start(ms, machine->ram_size);
     }
+    if (ms->gpe_draw_spc && !ms->gpe_draw) {
+        error_report("sony-a6700: gpe-draw-spc=on requires gpe-draw=on");
+        exit(1);
+    }
     a6700_create_gpe(sysmem, gic, 0, 0xF3090000, ms->gpe_execute,
-                     ms->sfifo_complete, ms->gpe_draw, machine->ram_size,
+                     ms->sfifo_complete, ms->gpe_draw, ms->gpe_draw_spc,
+                     machine->ram_size,
                      ms->display_scanout ? &ms->scanout : NULL);
     a6700_create_gpe(sysmem, gic, 1, 0xF3190000, ms->gpe_execute,
-                     ms->sfifo_complete, ms->gpe_draw, machine->ram_size,
+                     ms->sfifo_complete, ms->gpe_draw, ms->gpe_draw_spc,
+                     machine->ram_size,
                      ms->display_scanout ? &ms->scanout : NULL);
     /*
      * PCIe controller/PHY windows from the device tree: pcie_i ctrlreg at 0xF7000000
@@ -15575,8 +16809,27 @@ static void sony_a6700_init(MachineState *machine)
                                  "[0, 0x10000000), len <= 0xff8; served by "
                                  "READ_REQ space CP_POOL\n");
                 }
+                if (ms->cp_link_serve_pull) {
+                    a6700_serve_pull.on = true;
+                    if (ms->cp_link_snap) {
+                        /* E9413: the request-slot table travels with a pair rung */
+                        a6700_snap_register("a6700-serve-pull", 0, &a6700_serve_pull,
+                                            sizeof(a6700_serve_pull));
+                    }
+                    error_printf("a6700-serve-pull: cp-link-serve-pull=on (E9422 "
+                                 "4): a CP READ_REQ space AP_DRAM (%u) is answered "
+                                 "from AP DRAM only for an exact (addr, len) of an "
+                                 "AP request slot this AP sent into a CP ring HIGH "
+                                 "window (flag +20 == 1); anything else gets "
+                                 "READ_RESP status 1\n", A6700_LINK_SPACE_AP_DRAM);
+                }
             }
         }
+    }
+    if (ms->cp_link_serve_pull && !a6700_serve_pull.on) {
+        error_report("cp-link-serve-pull=on requires cp-link with pcie-ep=on "
+                     "and pciedma=on");
+        exit(1);
     }
     {
         /* eSRAM, 16 MiB at 0xFE000000 (CXD900XX_ESRAM_BASE/SIZE) */
@@ -15666,8 +16919,8 @@ static void sony_a6700_init(MachineState *machine)
     memory_region_init_alias(dram_lo, NULL, "a6700.dma-view-lo", machine->ram, 0, lo_size);
     memory_region_add_subregion_overlap(dma, 0, dram_lo, 1);
 
-    a6700_create_pl330(dma, gic, 0xF1056000ULL, 0x50);
-    a6700_create_pl330(dma, gic, 0xF1057000ULL, 0x71);
+    a6700_create_pl330(dma, gic, 0xF1056000ULL, 0x50, ms->pl330_dmaend_flush);
+    a6700_create_pl330(dma, gic, 0xF1057000ULL, 0x71, ms->pl330_dmaend_flush);
 
     /*
      * ldec (E9421, opt-in, default off): regs 0xF1055000, INTID 224 (GIC input 192), 64 KiB input
@@ -15768,7 +17021,7 @@ A6700_TIMEBASE_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
 A6700_RUNCTL_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
 A6700_UART_TAP_DEFINE_PROPS(sony_a6700, SonyA6700MachineState)
 
-static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
+static void sony_a6700_machine_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
 
@@ -15804,6 +17057,16 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "(MMIO +0x70/+0x74/+0x78/+0x80, 0xE000 sprites, "
                                           "0xB00..0xB14) and complete with status 0x01000000; "
                                           "unknown commands produce no completion (default: off)");
+    object_class_property_add_bool(oc, "gpe-draw-spc",
+                                   sony_a6700_get_gpe_draw_spc,
+                                   sony_a6700_set_gpe_draw_spc);
+    object_class_property_set_description(oc, "gpe-draw-spc",
+                                          "E9444 LOOKAHEAD PROBE (requires gpe-draw): CME draws "
+                                          "start on PE[0xB00], PE[0] is the sync request only; "
+                                          "SPC 0xB000 register sprites, 0x9000 fill and 0x1000 "
+                                          "texture sprites on RGBA4444/RGBA8888 surfaces with "
+                                          "decoded blend factors; everything else refused with a "
+                                          "bounded word dump (default: off)");
     object_class_property_add_bool(oc, "hwtimer-irq",
                                    sony_a6700_get_hwtimer_irq,
                                    sony_a6700_set_hwtimer_irq);
@@ -15994,6 +17257,15 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "With cp-link-pull: the bank-B done bit and IRQ of a "
                                           "validated pull are raised by its READ_RESP instead of "
                                           "at the issue write (default off)");
+    object_class_property_add_bool(oc, "cp-link-serve-pull",
+                                   sony_a6700_get_cp_link_serve_pull,
+                                   sony_a6700_set_cp_link_serve_pull);
+    object_class_property_set_description(oc, "cp-link-serve-pull",
+                                          "M6a (E9422 4): answer a CP READ_REQ in space AP_DRAM "
+                                          "from AP DRAM only for an exact (addr, len) of an AP "
+                                          "request slot this AP sent into the CP ring; anything "
+                                          "else gets READ_RESP status 1 (needs cp-link, pciedma; "
+                                          "default off)");
     object_class_property_add_bool(oc, "cp-link-defer-all",
                                    sony_a6700_get_cp_link_defer_all,
                                    sony_a6700_set_cp_link_defer_all);
@@ -16371,6 +17643,58 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, void *data)
                                           "send-only (no reply), one log "
                                           "line per row; stage 3 only "
                                           "(default: off)");
+    object_class_property_add_bool(oc, "pl330-dmaend-flush",
+                                   sony_a6700_get_pl330_dmaend_flush,
+                                   sony_a6700_set_pl330_dmaend_flush);
+    object_class_property_set_description(oc, "pl330-dmaend-flush",
+                                          "E9441: both DMA330 (PL330) controllers "
+                                          "discard a channel's leftover MFIFO data "
+                                          "at DMAEND, as the DMA-330 TRM specifies, "
+                                          "instead of QEMU's stall + LOCKUP fault "
+                                          "(dma330.ko over-reads tail bursts; "
+                                          "default: off)");
+    object_class_property_add_bool(oc, "cp-seq-probe-zero-sync",
+                                   sony_a6700_get_cp_seq_probe_zero_sync,
+                                   sony_a6700_set_cp_seq_probe_zero_sync);
+    object_class_property_set_description(oc, "cp-seq-probe-zero-sync",
+                                          "E9429 LOOKAHEAD PROBE (not a "
+                                          "contract, not a CP reply): send a "
+                                          "family-shaped zero-status reply "
+                                          "(ADF, HDMI, dataflow 0x2001/0x1000, "
+                                          "UFP) to every row the ackall probe "
+                                          "acks whose src expects a reply; "
+                                          "unknown families stay ack-only "
+                                          "and are logged. Needs "
+                                          "cp-seq-probe-ackall=on (default: "
+                                          "off)");
+    object_class_property_add_bool(oc, "cp-hdmi-probe-zero",
+                                   sony_a6700_get_cp_hdmi_probe_zero,
+                                   sony_a6700_set_cp_hdmi_probe_zero);
+    object_class_property_set_description(oc, "cp-hdmi-probe-zero",
+                                          "E9426 PROBE: 0x909A015A cmds "
+                                          "0x010a/0x0101/0x0117 zero-status "
+                                          "12-byte stand-in replies (not "
+                                          "verified CP replies). Needs "
+                                          "cp-adf-status-reply=on (stage 3; "
+                                          "default: off)");
+    object_class_property_add_bool(oc, "cp-adf-probe-0329-zero",
+                                   sony_a6700_get_cp_adf_probe_0329_zero,
+                                   sony_a6700_set_cp_adf_probe_0329_zero);
+    object_class_property_set_description(oc, "cp-adf-probe-0329-zero",
+                                          "E9426 PROBE: 0x92840747 cmd 0x0329 "
+                                          "len 40 -> 12 zero bytes (fabricates "
+                                          "'table registered'). Needs "
+                                          "cp-adf-status-reply=on (default: "
+                                          "off)");
+    object_class_property_add_bool(oc, "cp-adf-probe-0327-zero",
+                                   sony_a6700_get_cp_adf_probe_0327_zero,
+                                   sony_a6700_set_cp_adf_probe_0327_zero);
+    object_class_property_set_description(oc, "cp-adf-probe-0327-zero",
+                                          "E9426 PROBE: 0x92840747 cmd 0x0327 "
+                                          "len 8 -> 28 zero bytes (all "
+                                          "capability flags zero). Needs "
+                                          "cp-adf-status-reply=on (default: "
+                                          "off)");
     object_class_property_add_bool(oc, "cp-adf-svc033f",
                                    sony_a6700_get_cp_adf_svc033f,
                                    sony_a6700_set_cp_adf_svc033f);
@@ -16712,6 +18036,7 @@ static const TypeInfo sony_a6700_machine_type = {
     .instance_size = sizeof(SonyA6700MachineState),
     .instance_init = sony_a6700_instance_init,
     .class_init = sony_a6700_machine_class_init,
+    .interfaces = A6700_MACHINE_INTERFACES,
 };
 
 static void sony_a6700_machine_register(void)

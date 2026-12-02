@@ -106,7 +106,7 @@
 
 QEMU_PLUGIN_EXPORT int qemu_plugin_version = QEMU_PLUGIN_VERSION;
 
-#define MAX_GATES 64
+#define MAX_GATES 1024   /* M6c: call-site sweeps (translation-time linear scan only) */
 #define MAX_SIG 32
 #define MAX_REGS 8
 #define MAX_DUMP 64

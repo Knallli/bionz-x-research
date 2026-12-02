@@ -94,6 +94,8 @@ PY
 # Settable EXT_CSD revision in QEMU's eMMC model (see patch_sd_emmc.py).
 python3 "$HERE/patch_sd_emmc.py" "$SRC"
 python3 "$HERE/patch_pl330_log.py" "$SRC"
+# Opt-in PL330 DMAEND MFIFO flush, TRM behaviour (see patch_pl330_dmaend.py, E9441).
+python3 "$HERE/patch_pl330_dmaend.py" "$SRC"
 python3 "$HERE/patch_sdhci_adma_log.py" "$SRC"
 # Opt-in producer-readiness gate for the crypt window (see patch_sdhci_crypt_wait.py).
 python3 "$HERE/patch_sdhci_crypt_wait.py" "$SRC"

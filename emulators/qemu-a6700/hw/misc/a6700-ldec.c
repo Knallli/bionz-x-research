@@ -199,12 +199,30 @@ static void ldec_try(void *opaque)
     rc = a6700_ldec_lz77_stream(s->in, s->inlen, s->out, s->out_cap,
                                 &s->dec_i, &s->dec_o, &complete);
     if (rc != A6700_LDEC_LZ77_OK) {
+        char head[3 * 48 + 1];
+        unsigned k, n = MIN(s->inlen, 48u);
+
+        for (k = 0; k < n; k++) {
+            snprintf(head + 3 * k, 4, " %02x", s->in[k]);
+        }
+        head[3 * n] = '\0';
         ldec_log("REFUSED job %u: malformed stream near byte %zu (inlen %u, out %zu of "
-                 "%zu); no status produced\n", s->job_no, s->dec_i, s->inlen, s->dec_o,
-                 s->out_cap);
+                 "%zu); no status produced; stream head:%s\n", s->job_no, s->dec_i,
+                 s->inlen, s->dec_o, s->out_cap, head);
         s->refused = true;
         ldec_drop_job(s);
         return;
+    }
+    /*
+     * E9440 diagnostic (log only): one bounded progress line per try while the job has not
+     * completed, so a stalled input stream or an unmet completion rule is visible.
+     */
+    if (!(complete && s->inlen && s->dec_o > s->out_cap - 4096 && s->dec_o <= s->out_cap) &&
+        s->log_count < LDEC_MAX_LOGS) {
+        s->log_count++;
+        ldec_log("job %u progress: inlen %u window_writes %u dec_i %zu dec_o %zu out_cap %zu "
+                 "chunks_complete %d (not done)\n", s->job_no, s->inlen, s->win_writes,
+                 s->dec_i, s->dec_o, s->out_cap, complete);
     }
     /* [A] A6000 completion rule: whole chunks, output within the last page. */
     if (complete && s->inlen && s->dec_o > s->out_cap - 4096 && s->dec_o <= s->out_cap) {

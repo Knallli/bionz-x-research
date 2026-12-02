@@ -26,6 +26,7 @@
  */
 
 #include "qemu/osdep.h"
+#include "a6700-qemu-compat.h"
 #include <errno.h>
 #include "qapi/error.h"
 #include "qapi/visitor.h"
@@ -616,7 +617,13 @@ typedef struct SonyA6700CpState {
     char *cp_link;
     CpLinkChardev *cp_link_dev;
     bool cp_link_bell_out;   /* M5c: CP P18.3/P18.2 level changes become link BELL frames */
+    bool cp_link_peer_pull;  /* M6a: bank-B pull of an AP request body over READ_REQ AP_DRAM */
     bool cp_link_snap;       /* E9413: pair snapshots of a quiescent link (no blocker) */
+    bool dma330;             /* E9428: executing PL330 pair at 0xF1056000/0xF1057000 */
+    bool adam_stub;          /* E9428: E9423 section 5 Adam contract */
+    char *adam_stub_status;  /* E9428: declared [A] status script */
+    uint32_t adam_stub_rdy_ns;
+    uint32_t rr_slice_ns;    /* E9432: icount round-robin slice grid, 0 = off */
     uint32_t cp_cores;
     A6700Timebase tb;        /* M1 lockstep time base, off by default */
     A6700Runctl rc;          /* run controller (plan P1), off by default */
@@ -952,6 +959,516 @@ static void cp_ospi_flash_trace_request(void)
     fprintf(stderr, "\n");
 }
 
+/*
+ * E9428 adam-stub=on (default off; needs cp-ospi-model, cp-ospi-flash and cp-dma330): the CP's
+ * view of the Adam unit as E9423 section 5 specifies it. Labels: [O] decoded CP code, [I]
+ * inference, [A] assumption. Fail-closed: anything outside the contract prints
+ *   adam-stub: REFUSE <what> pc=0x%08x adam=0x%08x val=0x%08x
+ * and stops through cp_unmapped (runctl reason adam-refuse, exit 2 without runctl).
+ *
+ * - GPIO [O pins from the Backup ids 0xF90B0C..15 map-B values, A behaviour]: P8.4 (out) 0->1
+ *   starts Adam INTROM; after adam-stub-rdy-ns of virtual time (default 1 ms [A]) P9.7
+ *   (BOOT_RDY) reads 1; P8.4 1->0 drops P9.7. P9.4 (BOOT_ERR, active low [I]) reads 1 from reset.
+ * - STIG [O 0x160E50 / 0x160C38; E9423 4.1]: 0x72 writes config register 0x100 (4 address
+ *   bytes, 4 data bytes; 1 arms and resets the CRC-32 accumulator, 0 disarms), 0x65 reads config
+ *   register 0x200 (returns ~acc, i.e. the zlib CRC-32 of the window bytes received since the
+ *   arm [I]). The Octal-DTR extension byte (+0xE0 bits 7:0, written by CSPI_SetConfig case 0xB
+ *   right before each command [O 0x160E80..0x160EB0]) must be the inverse opcode (8D / 9A).
+ * - Direct window CP 0xD4000000..0xDBFFFFFF [O translation 0x1600D8 / 0x161000]: Adam
+ *   0x0..0x033FFFFF at +0, 0x0FE00000.. at 0xD7E00000, 0x10000000 + bank*0x04000000 at
+ *   0xD8000000 with the bank register Adam 0x01010800 (0, 0x101, 0x202, 0x303). Writes only while
+ *   the controller's write opcode (+0x08 bits 7:0, CSPI_SetConfig case 0xD [O 0x16047E]) is 0x12.
+ *   Write regions: loader 0x0FEC0000 (0x1AB68 B, rounded to 16 [A]), app 0x0FE10000 (0x73BBC B,
+ *   rounded to 16 [A]), parameter blocks 0x0FE0A300..0x0FE0A6FF and trace block
+ *   0x0FE02080..0x0FE0217F (sizes undecoded: [A] bounds), NB 0x17800000 (0x2800000 B), the
+ *   register page 0x0101B000..0x0101B07F and the bank register. Reads: 0x0101B000..0x0101B007.
+ * - Register page [O E9423 section 3]: 0x0101B000 boot request (must be 0; boots 1 and 2),
+ *   0x0101B010 entry (0x0FEC0000 before boot 1, 0x0FE10000 before boot 2), 0x0101B070..7C the
+ *   four security words of G6a (exact), 0x0101B004 the status word: read only, answered only
+ *   from the declared [A] script adam-stub-status=<path> (lines "boot polls value", polls '-' =
+ *   forever). Adam's own status (DDR training, app start) is [U]; the stub never invents it.
+ * - Every boot request logs the SHA-256 of each region written since the previous one.
+ */
+#define CP_ADAM_WIN_BASE   0xD4000000ULL
+#define CP_ADAM_WIN_SIZE   0x08000000ULL
+#define CP_ADAM_FE_BASE    0x0FE00000u
+#define CP_ADAM_FE_SIZE    0x00200000u
+#define CP_ADAM_NB_BASE    0x17800000u
+#define CP_ADAM_NB_SIZE    0x02800000u
+#define CP_ADAM_BANK_REG   0x01010800u
+/*
+ * E9428 cycle 2 [O]: OctalSPI_Adam_hw_init (0x15F854) writes its second argument once through the
+ * CPU-write path (0x15FC04 -> 0x1600D8) to Adam 0x01010C50 after refusing any value >= 1<<22
+ * (`param_2 >> 0x16 != 0`); its error string is "[AOSPI] DRIVE Change error". Nothing reads it
+ * back. The stub accepts exactly that write shape and stores the value [A: pad-drive setting].
+ */
+#define CP_ADAM_DRIVE_REG  0x01010C50u
+/*
+ * E9428 cycle 6: RDID capture window. The CP's sweep (0x15FD7A..0x15FE38) writes the PHY capture
+ * delay to +0xB4[6:0] before each of 256 RDIDs and counts passes with `adds r6,#1` plus
+ * `add r6,r0` (2 per pass), then fails when the low byte is zero (`lsls r0,r6,#0x18; beq
+ * 0x15FF0C`, error 7 "CalibrateRx") [O]: an ID at every delay (512) reads as no pass at all. A real
+ * part passes only inside its capture window, whose position is [U]. The stub answers the ID only
+ * for delays 0x20..0x3F [A] and 0 outside; the CP then centres its delay itself.
+ */
+#define CP_ADAM_RDID_WIN_LO 0x20u
+#define CP_ADAM_RDID_WIN_HI 0x3Fu
+#define CP_ADAM_REG_BASE   0x0101B000u
+#define CP_ADAM_REG_SIZE   0x80u
+#define CP_ADAM_LOADER     0x0FEC0000u
+#define CP_ADAM_APP        0x0FE10000u
+#define CP_ADAM_WOP        0x12u      /* 4-byte page program, direct-window write opcode [O] */
+#define CP_ADAM_MAX_STATUS 32
+#define CP_ADAM_NREGION    6
+
+static const uint32_t cp_adam_security[4] = {   /* [O] G6a 0x628D7E */
+    0xD6BE72CF, 0x8D6EF302, 0x5DD19753, 0x609F1793,
+};
+
+static const struct {
+    const char *name;
+    uint32_t base, len;
+} cp_adam_regions[CP_ADAM_NREGION] = {
+    { "loader", CP_ADAM_LOADER, 0x1AB70 },     /* 0x1AB68 [O] rounded to 16 [A] */
+    { "app", CP_ADAM_APP, 0x73BC0 },           /* 0x73BBC [O] rounded to 16 [A] */
+    { "param", 0x0FE0A300, 0x400 },            /* 0x0FE0A300 / 0x0FE0A500 [O], size [A] */
+    { "trace", 0x0FE02080, 0x100 },            /* 0x0FE02080, time base 0x0FE02088 [O], size [A] */
+    { "nb", CP_ADAM_NB_BASE, CP_ADAM_NB_SIZE },
+    { "regs", CP_ADAM_REG_BASE, CP_ADAM_REG_SIZE },
+};
+
+/* Device state (pure data: snapshot blob "cp-adam"; buffers and the timer registered beside it). */
+typedef struct CpAdam {
+    uint32_t bank;          /* 0..3 */
+    uint32_t boots;         /* boot requests seen (0..2) */
+    uint32_t entry;         /* last 0x0101B010 write */
+    uint32_t bootreq;       /* last 0x0101B000 write */
+    uint32_t sec_ok;        /* bit i: security word i written with the expected value */
+    uint32_t polls;         /* status reads in the current boot */
+    uint32_t last_status;
+    uint32_t crc;           /* running CRC-32 state (pre-inversion) */
+    uint32_t crc_armed;
+    uint32_t p84;           /* last P8.4 level */
+    uint32_t region_lo[CP_ADAM_NREGION], region_hi[CP_ADAM_NREGION];  /* hi = 0: clean */
+    uint32_t stig_logged, win_logged, status_logged;
+    uint32_t drive;         /* last 0x01010C50 write (E9428 cycle 2) */
+} CpAdam;
+
+static bool cp_adam_on;
+static CpAdam cp_adam;
+static uint8_t *cp_adam_fe;          /* Adam 0x0FE00000..0x0FFFFFFF */
+static uint8_t *cp_adam_nb;          /* Adam 0x17800000..0x19FFFFFF */
+static QEMUTimer *cp_adam_rdy_timer;
+static qemu_irq cp_adam_p97;
+static uint32_t cp_adam_rdy_ns = 1000000;  /* [A] Adam INTROM time is [U] */
+static char *cp_adam_status_path;
+static unsigned cp_adam_nstatus;
+static struct { uint32_t boot; int64_t polls; uint32_t value; } cp_adam_status[CP_ADAM_MAX_STATUS];
+
+static uint32_t cp_adam_pc(void)
+{
+    ARMCPU *cpu = current_cpu ? ARM_CPU(current_cpu) : NULL;
+
+    if (!cpu) {
+        return 0;
+    }
+    return is_a64(&cpu->env) ? (uint32_t)cpu->env.pc : cpu->env.regs[15];
+}
+
+/* Fail-closed stop; returns MEMTX_ERROR for an exact stop (runctl) after the log line. */
+static MemTxResult cp_adam_refuse(const char *what, hwaddr cpaddr, uint32_t adam,
+                                  uint64_t val, bool is_write)
+{
+    fprintf(stderr, "adam-stub: REFUSE %s pc=0x%08x adam=0x%08x val=0x%08" PRIx64 "\n",
+            what, cp_adam_pc(), adam, val);
+    cp_mmio.stop = true;
+    cp_refuse_name = "adam-refuse";
+    cp_unmapped(cpaddr, 4, is_write ? "write" : "read", val);  /* exits 2 without runctl */
+    (void)cp_take_refusal();  /* consume the pending flag; this access is the refused one */
+    return MEMTX_ERROR;
+}
+
+static void cp_adam_crc_bytes(uint64_t val, unsigned size)
+{
+    for (unsigned i = 0; i < size; i++) {
+        cp_adam.crc ^= (uint8_t)(val >> (8 * i));
+        for (int k = 0; k < 8; k++) {
+            cp_adam.crc = (cp_adam.crc >> 1) ^ (0xEDB88320u & -(cp_adam.crc & 1));
+        }
+    }
+}
+
+static void cp_adam_log_regions(const char *when)
+{
+    for (unsigned r = 0; r < CP_ADAM_NREGION; r++) {
+        uint32_t base = cp_adam_regions[r].base;
+        const uint8_t *p;
+        g_autofree gchar *sha = NULL;
+
+        if (!cp_adam.region_hi[r] || r == 5) {
+            continue;
+        }
+        if (base >= CP_ADAM_NB_BASE) {
+            p = cp_adam_nb + (base - CP_ADAM_NB_BASE);
+        } else {
+            p = cp_adam_fe + (base - CP_ADAM_FE_BASE);
+        }
+        /* hash from the region base to the highest written byte */
+        sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, p, cp_adam.region_hi[r] - base);
+        fprintf(stderr, "adam-stub: region %s adam=0x%08x len=0x%x written=[0x%08x,0x%08x) "
+                "sha256=%s (%s)\n", cp_adam_regions[r].name, base,
+                cp_adam.region_hi[r] - base, cp_adam.region_lo[r], cp_adam.region_hi[r],
+                sha, when);
+        cp_adam.region_lo[r] = cp_adam.region_hi[r] = 0;
+    }
+}
+
+static int cp_adam_region(uint32_t adam, unsigned size)
+{
+    for (unsigned r = 0; r < CP_ADAM_NREGION; r++) {
+        uint32_t base = cp_adam_regions[r].base;
+
+        if (adam >= base && adam - base + size <= cp_adam_regions[r].len) {
+            return r;
+        }
+    }
+    return -1;
+}
+
+/* CP window offset -> Adam address (E9423 section 4.2); false = refused hole. */
+static bool cp_adam_xlate(hwaddr off, uint32_t *adam)
+{
+    if (off < 0x03400000) {
+        *adam = off;
+    } else if (off < 0x03E00000) {
+        return false;
+    } else if (off < 0x04000000) {
+        *adam = off - 0x03E00000 + CP_ADAM_FE_BASE;
+    } else {
+        *adam = 0x10000000u + cp_adam.bank * 0x04000000u + (uint32_t)(off - 0x04000000);
+    }
+    return true;
+}
+
+static void cp_adam_rdy_cb(void *opaque)
+{
+    qemu_set_irq(cp_adam_p97, 1);
+    fprintf(stderr, "adam-stub: P9.7 <- 1 (BOOT_RDY [A], %u ns after P8.4)\n", cp_adam_rdy_ns);
+}
+
+static void cp_adam_boot_req(void *opaque, int n, int level)
+{
+    level = !!level;
+    if ((uint32_t)level == cp_adam.p84) {
+        return;
+    }
+    cp_adam.p84 = level;
+    fprintf(stderr, "adam-stub: P8.4 %d -> boot_req pc=0x%08x\n", level, cp_adam_pc());
+    if (level) {
+        timer_mod(cp_adam_rdy_timer,
+                  qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + cp_adam_rdy_ns);
+    } else {
+        timer_del(cp_adam_rdy_timer);
+        qemu_set_irq(cp_adam_p97, 0);
+        fprintf(stderr, "adam-stub: P9.7 <- 0 (P8.4 low, reset [A])\n");
+    }
+}
+
+static bool cp_adam_status_value(uint32_t *value)
+{
+    int64_t seen = 0;
+
+    for (unsigned i = 0; i < cp_adam_nstatus; i++) {
+        if (cp_adam_status[i].boot != cp_adam.boots) {
+            continue;
+        }
+        if (cp_adam_status[i].polls < 0 || cp_adam.polls < seen + cp_adam_status[i].polls) {
+            *value = cp_adam_status[i].value;
+            return true;
+        }
+        seen += cp_adam_status[i].polls;
+    }
+    return false;
+}
+
+static void cp_adam_load_status(const char *path)
+{
+    g_autofree gchar *text = NULL;
+    g_auto(GStrv) lines = NULL;
+    GError *err = NULL;
+
+    if (!g_file_get_contents(path, &text, NULL, &err)) {
+        error_report("adam-stub-status: cannot read %s: %s", path, err->message);
+        exit(1);
+    }
+    lines = g_strsplit(text, "\n", -1);
+    for (unsigned i = 0; lines[i]; i++) {
+        char boot[16], polls[24], value[24], *end;
+        char *line = g_strstrip(lines[i]);
+
+        if (!*line || *line == '#') {
+            continue;
+        }
+        if (sscanf(line, "%15s %23s %23s", boot, polls, value) != 3 ||
+            cp_adam_nstatus == CP_ADAM_MAX_STATUS) {
+            error_report("adam-stub-status: %s line %u: '%s' is not 'boot polls value'",
+                         path, i + 1, line);
+            exit(1);
+        }
+        cp_adam_status[cp_adam_nstatus].boot = strtoul(boot, &end, 0);
+        if (*end || (cp_adam_status[cp_adam_nstatus].boot != 1 &&
+                     cp_adam_status[cp_adam_nstatus].boot != 2)) {
+            error_report("adam-stub-status: %s line %u: boot must be 1 or 2", path, i + 1);
+            exit(1);
+        }
+        if (!strcmp(polls, "-")) {
+            cp_adam_status[cp_adam_nstatus].polls = -1;
+        } else {
+            cp_adam_status[cp_adam_nstatus].polls = strtoll(polls, &end, 0);
+            if (*end || cp_adam_status[cp_adam_nstatus].polls <= 0) {
+                error_report("adam-stub-status: %s line %u: polls must be > 0 or '-'",
+                             path, i + 1);
+                exit(1);
+            }
+        }
+        cp_adam_status[cp_adam_nstatus].value = strtoul(value, &end, 0);
+        if (*end) {
+            error_report("adam-stub-status: %s line %u: bad value '%s'", path, i + 1, value);
+            exit(1);
+        }
+        fprintf(stderr, "adam-stub: status script [A] boot %u polls %s value 0x%08x\n",
+                cp_adam_status[cp_adam_nstatus].boot, polls,
+                cp_adam_status[cp_adam_nstatus].value);
+        cp_adam_nstatus++;
+    }
+}
+
+static MemTxResult cp_adam_reg_write(hwaddr cpaddr, uint32_t adam, uint32_t v)
+{
+    uint32_t off = adam - CP_ADAM_REG_BASE;
+
+    if (off == 0x00) {
+        uint32_t want = cp_adam.boots == 0 ? CP_ADAM_LOADER : CP_ADAM_APP;
+
+        if (v != 0) {
+            return cp_adam_refuse("boot request value", cpaddr, adam, v, true);
+        }
+        if (cp_adam.boots == 2) {
+            return cp_adam_refuse("third boot request", cpaddr, adam, v, true);
+        }
+        if (cp_adam.entry != want) {
+            return cp_adam_refuse("entry does not match the image", cpaddr, adam,
+                                  cp_adam.entry, true);
+        }
+        if (cp_adam.boots == 0 && cp_adam.sec_ok != 0xF) {
+            fprintf(stderr, "adam-stub: boot 1 with security words 0x%x of 0xf written\n",
+                    cp_adam.sec_ok);
+        }
+        cp_adam.bootreq = v;
+        cp_adam.boots++;
+        cp_adam.polls = 0;
+        fprintf(stderr, "adam-stub: boot %u entry=0x%08x pc=0x%08x\n", cp_adam.boots,
+                cp_adam.entry, cp_adam_pc());
+        cp_adam_log_regions(cp_adam.boots == 1 ? "at boot 1" : "at boot 2");
+        return MEMTX_OK;
+    }
+    if (off == 0x10) {
+        uint32_t want = cp_adam.boots == 0 ? CP_ADAM_LOADER : CP_ADAM_APP;
+
+        if (v != want) {
+            return cp_adam_refuse("entry", cpaddr, adam, v, true);
+        }
+        cp_adam.entry = v;
+        fprintf(stderr, "adam-stub: entry <- 0x%08x\n", v);
+        return MEMTX_OK;
+    }
+    if (off >= 0x70 && off < 0x80 && !(off & 3)) {
+        unsigned i = (off - 0x70) / 4;
+
+        if (v != cp_adam_security[i]) {
+            return cp_adam_refuse("security word", cpaddr, adam, v, true);
+        }
+        cp_adam.sec_ok |= 1u << i;
+        fprintf(stderr, "adam-stub: security[%u] = 0x%08x ok\n", i, v);
+        return MEMTX_OK;
+    }
+    return cp_adam_refuse("register write", cpaddr, adam, v, true);
+}
+
+static MemTxResult cp_adam_win_write(void *opaque, hwaddr off, uint64_t val, unsigned size,
+                                     MemTxAttrs attrs)
+{
+    hwaddr cpaddr = CP_ADAM_WIN_BASE + off;
+    uint32_t wop = cp_ospi_words[0x08 / 4] & 0xFF;
+    uint32_t adam;
+    int r;
+
+    if (!cp_adam_xlate(off, &adam)) {
+        return cp_adam_refuse("window hole", cpaddr, 0, val, true);
+    }
+    if (wop != CP_ADAM_WOP) {
+        return cp_adam_refuse("write while write opcode != 0x12", cpaddr, adam, val, true);
+    }
+    if (adam == CP_ADAM_BANK_REG) {
+        static const uint32_t banks[4] = { 0, 0x101, 0x202, 0x303 };
+        unsigned b;
+
+        for (b = 0; b < 4 && (size != 4 || banks[b] != val); b++) {
+        }
+        if (b == 4) {
+            return cp_adam_refuse("bank value", cpaddr, adam, val, true);
+        }
+        cp_adam.bank = b;
+        return MEMTX_OK;
+    }
+    if (adam == CP_ADAM_DRIVE_REG) {
+        if (size != 4 || val >= (1u << 22)) {
+            return cp_adam_refuse("drive register value", cpaddr, adam, val, true);
+        }
+        cp_adam.drive = val;
+        fprintf(stderr, "adam-stub: drive 0x01010C50 <- 0x%06" PRIx64 " pc=0x%08x\n", val,
+                cp_adam_pc());
+        return MEMTX_OK;
+    }
+    r = cp_adam_region(adam, size);
+    if (r < 0) {
+        return cp_adam_refuse("write address", cpaddr, adam, val, true);
+    }
+    if (r == 5) {
+        if (size != 4) {
+            return cp_adam_refuse("register write size", cpaddr, adam, val, true);
+        }
+        return cp_adam_reg_write(cpaddr, adam, val);
+    }
+    if (adam >= CP_ADAM_NB_BASE) {
+        stn_le_p(cp_adam_nb + (adam - CP_ADAM_NB_BASE), size, val);
+    } else {
+        stn_le_p(cp_adam_fe + (adam - CP_ADAM_FE_BASE), size, val);
+    }
+    if (cp_adam.crc_armed) {
+        cp_adam_crc_bytes(val, size);
+    }
+    if (!cp_adam.region_hi[r] || adam < cp_adam.region_lo[r]) {
+        cp_adam.region_lo[r] = adam;
+    }
+    if (adam + size > cp_adam.region_hi[r]) {
+        cp_adam.region_hi[r] = adam + size;
+    }
+    if (cp_adam.win_logged < 16) {
+        cp_adam.win_logged++;
+        fprintf(stderr, "adam-stub: write %s adam=0x%08x size=%u val=0x%" PRIx64
+                " pc=0x%08x\n", cp_adam_regions[r].name, adam, size, val, cp_adam_pc());
+    }
+    return MEMTX_OK;
+}
+
+static MemTxResult cp_adam_win_read(void *opaque, hwaddr off, uint64_t *data, unsigned size,
+                                    MemTxAttrs attrs)
+{
+    hwaddr cpaddr = CP_ADAM_WIN_BASE + off;
+    uint32_t adam, v;
+
+    *data = 0;
+    if (!cp_adam_xlate(off, &adam)) {
+        return cp_adam_refuse("window hole", cpaddr, 0, 0, false);
+    }
+    if (size != 4 || (adam != CP_ADAM_REG_BASE && adam != CP_ADAM_REG_BASE + 4)) {
+        return cp_adam_refuse("read address", cpaddr, adam, size, false);
+    }
+    if (adam == CP_ADAM_REG_BASE) {
+        *data = cp_adam.bootreq;  /* [A] the boot request word as last written */
+        return MEMTX_OK;
+    }
+    if (!cp_adam_status_path) {
+        return cp_adam_refuse("status read without adam-stub-status", cpaddr, adam, 0, false);
+    }
+    if (cp_adam.boots == 0) {
+        return cp_adam_refuse("status read before a boot request", cpaddr, adam, 0, false);
+    }
+    if (!cp_adam_status_value(&v)) {
+        return cp_adam_refuse("status script has no value", cpaddr, adam, cp_adam.polls, false);
+    }
+    if (cp_adam.status_logged < 24 || v != cp_adam.last_status) {
+        cp_adam.status_logged++;
+        fprintf(stderr, "adam-stub: status[%u,%u] = 0x%08x [A script %s] pc=0x%08x\n",
+                cp_adam.boots, cp_adam.polls, v, cp_adam_status_path, cp_adam_pc());
+    }
+    cp_adam.last_status = v;
+    cp_adam.polls++;
+    *data = v;
+    return MEMTX_OK;
+}
+
+static const MemoryRegionOps cp_adam_win_ops = {
+    .read_with_attrs = cp_adam_win_read,
+    .write_with_attrs = cp_adam_win_write,
+    .endianness = DEVICE_LITTLE_ENDIAN,
+    .valid = { .min_access_size = 1, .max_access_size = 8 },
+    .impl = { .min_access_size = 1, .max_access_size = 4 },
+};
+
+static void cp_adam_stig_refuse(const char *why, uint32_t cmd, uint64_t val)
+{
+    fprintf(stderr, "adam-stub: REFUSE stig %s pc=0x%08x adam=0x%08x val=0x%08x\n", why,
+            cp_adam_pc(), cp_ospi_words[0x94 / 4], cmd);
+    cp_mmio.stop = true;
+    cp_refuse_name = "adam-refuse";
+    cp_unmapped(CP_OSPI_BASE + 0x90, 4, "write", val);
+}
+
+/*
+ * STIG commands of the Adam slave beyond RDSR/RDID: CP_ADAM_STIG_NONE leaves the command to the
+ * cp-ospi-flash path, _DONE completed it (rd_lo set), _REFUSED stopped the run.
+ */
+enum { CP_ADAM_STIG_NONE, CP_ADAM_STIG_DONE, CP_ADAM_STIG_REFUSED };
+
+static int cp_adam_stig(uint32_t cmd, uint64_t val, uint32_t *rd_lo)
+{
+    uint32_t op = cmd >> 24;
+    bool rden = (cmd >> 23) & 1, wren = (cmd >> 15) & 1, aen = (cmd >> 19) & 1;
+    uint32_t rdbytes = ((cmd >> 20) & 7) + 1, wrbytes = ((cmd >> 12) & 7) + 1;
+    uint32_t abytes = ((cmd >> 16) & 3) + 1;
+    uint32_t addr = cp_ospi_words[0x94 / 4], ext = cp_ospi_words[0xE0 / 4] & 0xFF;
+
+    if (op != 0x72 && op != 0x65) {
+        return CP_ADAM_STIG_NONE;
+    }
+    if (ext != (~op & 0xFF)) {
+        cp_adam_stig_refuse("extension byte is not the inverse opcode", cmd, val);
+        return CP_ADAM_STIG_REFUSED;
+    }
+    if (op == 0x72) {
+        uint32_t v = cp_ospi_words[0xA8 / 4];
+
+        if (rden || !wren || wrbytes != 4 || !aen || abytes != 4 || addr != 0x100 || v > 1) {
+            cp_adam_stig_refuse("write config register shape", cmd, val);
+            return CP_ADAM_STIG_REFUSED;
+        }
+        cp_adam.crc_armed = v;
+        if (v) {
+            cp_adam.crc = 0xFFFFFFFFu;
+        }
+        *rd_lo = 0;
+        if (cp_adam.stig_logged < 64) {
+            cp_adam.stig_logged++;
+            fprintf(stderr, "adam-stub: STIG op=0x72 addr=0x100 <- 0x%x (crc %s)\n", v,
+                    v ? "armed" : "disarmed");
+        }
+        return CP_ADAM_STIG_DONE;
+    }
+    if (!rden || wren || rdbytes != 4 || !aen || abytes != 4 || addr != 0x200) {
+        cp_adam_stig_refuse("read config register shape", cmd, val);
+        return CP_ADAM_STIG_REFUSED;
+    }
+    *rd_lo = ~cp_adam.crc;
+    if (cp_adam.stig_logged < 64) {
+        cp_adam.stig_logged++;
+        fprintf(stderr, "adam-stub: STIG op=0x65 addr=0x200 -> 0x%08x (crc read, %s)\n",
+                *rd_lo, cp_adam.crc_armed ? "armed" : "not armed");
+    }
+    return CP_ADAM_STIG_DONE;
+}
+
 static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
 {
     uint32_t op = cmd >> 24;
@@ -963,6 +1480,16 @@ static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
         cp_ospi_flash_trace_request();
     }
     cmd &= ~1u;  /* bit 0 is the start trigger, not stored */
+    if (cp_adam_on) {  /* E9428: config registers 0x100/0x200 of the Adam slave */
+        int r = cp_adam_stig(cmd, val, &rd_lo);
+
+        if (r == CP_ADAM_STIG_REFUSED) {
+            return;
+        }
+        if (r == CP_ADAM_STIG_DONE) {
+            goto done;
+        }
+    }
     if (!rden) {
         cp_ospi_flash_refuse("no read phase", cmd, val);
         return;
@@ -981,11 +1508,26 @@ static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
             return;
         }
         rd_lo = CP_OSPI_FLASH_ID_LO;  /* [A], see the define above */
+        if (cp_adam_on) {
+            uint32_t delay = cp_ospi_words[0xB4 / 4] & 0x7F;
+
+            if (delay < CP_ADAM_RDID_WIN_LO || delay > CP_ADAM_RDID_WIN_HI) {
+                rd_lo = 0;  /* E9428 [A]: outside the capture window */
+            }
+        }
         break;
     default:
         cp_ospi_flash_refuse("opcode", cmd, val);
         return;
     }
+    if (cp_adam_on && cp_adam.stig_logged < 64 &&
+        (op != CP_OSPI_FLASH_OP_RDID || (cp_ospi_words[0xB4 / 4] & 0x7F) % 0x20 == 0)) {
+        cp_adam.stig_logged++;  /* RDID sweep: only every 0x20th delay is logged */
+        fprintf(stderr, "adam-stub: STIG op=0x%02x addr=0x%x -> 0x%08x (ext 0x%02x, delay 0x%02x)\n",
+                op, cp_ospi_words[0x94 / 4], rd_lo, cp_ospi_words[0xE0 / 4] & 0xFF,
+                cp_ospi_words[0xB4 / 4] & 0x7F);
+    }
+done:
     cp_ospi_cmd = cmd;  /* bit 1 clear: completed */
     cp_ospi_rd_lo = rd_lo;
     cp_ospi_rd_hi = 0;
@@ -1003,6 +1545,37 @@ static void cp_ospi_flash_start(uint32_t cmd, uint64_t val)
  * shift the guest schedule slightly, so a sample is evidence of the PC, not a stop claim.
  */
 #define CP_PC_SAMPLE_PERIOD_NS (500 * 1000 * 1000LL)
+/*
+ * E9432 cp-rr-slice-ns (opt-in, default 0 = off): a no-op QEMU_CLOCK_VIRTUAL timer on the
+ * absolute grid k * N ns. Under -icount the round-robin TCG thread gives each vCPU
+ * (next virtual deadline) / ncpu instructions per turn (accel/tcg icount_percpu_budget), so
+ * with no other early deadline than the 100 ms rr kick timer core 0 runs 12.5 M instructions
+ * (shift=1, 4 cores) before cores 1..3 execute their first one. The loader then completes
+ * both mailbox releases (0xFE049480 and the hand-off 0xFE04EA7C..0xFE04EAB8) before the
+ * secondaries mark their ready byte 0xFF at 0xFE04947C, and they wait forever in the pen
+ * 0xFE0494CC [O adam-r1, I order]. The grid deadlines cut the slices to N / (2 ns * ncpu)
+ * instructions, so all cores start within one slice as on the real SoC [A]. The callback
+ * changes no guest state; the grid is absolute, so a loaded snapshot keeps the cold phase.
+ */
+static QEMUTimer *cp_rr_slice_timer;
+static int64_t cp_rr_slice_period;
+
+static void cp_rr_slice_cb(void *opaque)
+{
+    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+
+    timer_mod(cp_rr_slice_timer, (now / cp_rr_slice_period + 1) * cp_rr_slice_period);
+}
+
+static void cp_rr_slice_start(uint32_t ns)
+{
+    cp_rr_slice_period = ns;
+    cp_rr_slice_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_rr_slice_cb, NULL);
+    timer_mod(cp_rr_slice_timer, cp_rr_slice_period);
+    error_printf("sony-a6700-cp: cp-rr-slice-ns=%u (E9432): virtual deadline grid bounds "
+                 "icount round-robin slices\n", ns);
+}
+
 static QEMUTimer *cp_pc_timer;
 static uint32_t cp_pc_samples;
 /* E9364 log-only: guest words printed at every sample (cp-pc-sample-probe=0xA;0xB;...). */
@@ -1315,6 +1888,87 @@ static MemoryRegion *cp_create_regs(MemoryRegion *sysmem, const char *name,
         a6700_snap_buf(b, s->r, size);
     }
     return &s->mr;
+}
+
+/*
+ * E9428 cp-dma330=on (default off; replaces the cp-dma-window storage pages): QEMU's pl330 at
+ * 0xF1056000 / 0xF1057000, the AP machine's DMA330 pattern (sony-a6700.c a6700_create_pl330).
+ * Driver contract [O, cpapp-b.bin]: the CP driver touches only DSR +0x0 (init 0xBD9C38),
+ * INTEN +0x20 (read-modify-write, 0xBD9BD6/0xBD9394), DBGSTATUS +0xD00, DBGINST0/1 +0xD08/+0xD0C
+ * and DBGCMD +0xD04 (0xBD9C08..0xBD9C1A; DBGINST0 = ch<<24 | 0xA2<<16 | ch<<8, i.e. DMAGO with
+ * ns = 1), and in its ISR (0xBD98FC) INT_EVENT_RIS +0x24, INTCLR +0x2C and FSRC +0x34. No read of
+ * CR0..CR4/CRD (+0xE00..+0xE14) exists in 0xBD9000..0xBDB800 [O-neg], so the configuration
+ * properties only need 8 channels and 8 events. Interrupts [O image INTNO table, E9236]: channel
+ * ISR n (n = 0..7) tests INT_EVENT_RIS bit n, so event n -> INTIDs 0x138 + n (ctrl 0) /
+ * 0x159 + n (ctrl 1); the manager ISR reads FSRC, so the abort line -> INTID 0x158 / 0x179.
+ * [A] PNS/INS all non-secure and manager non-secure at reset (as on the AP: the DMAGO ns bit is
+ * set). The DMA master is the CP system address space (CP VA = PA for the code and data seen so
+ * far [A]). The per-channel config page 0xF1058000 + ctrl*0x1000 + ch*0x20 + 0x100..0x110
+ * (0xBDA084..0xBDA3BA write-then-read-back) is plain storage [A]: no meaning is attached.
+ */
+static void cp_create_dma330(MemoryRegion *sysmem, DeviceState *gic)
+{
+    static const struct { hwaddr base; unsigned chan_intid, mgr_intid; } c[2] = {
+        { CP_DMA0_BASE, 0x138, 0x158 },
+        { CP_DMA1_BASE, 0x159, 0x179 },
+    };
+
+    for (unsigned k = 0; k < 2; k++) {
+        DeviceState *dev = qdev_new("pl330");
+        SysBusDevice *sbd = SYS_BUS_DEVICE(dev);
+
+        qdev_prop_set_uint32(dev, "num_chnls", 8);
+        qdev_prop_set_uint8(dev, "num_periph_req", 32);
+        qdev_prop_set_uint8(dev, "num_events", 8);
+        qdev_prop_set_uint8(dev, "data_width", 64);
+        qdev_prop_set_uint32(dev, "PNS", 0xFFFFFFFF);
+        qdev_prop_set_uint32(dev, "INS", 0xFFFFFFFF);
+        qdev_prop_set_uint8(dev, "mgr_ns_at_rst", 1);
+        object_property_set_link(OBJECT(dev), "memory", OBJECT(sysmem), &error_abort);
+        sysbus_realize_and_unref(sbd, &error_fatal);
+        sysbus_mmio_map_overlap(sbd, 0, c[k].base, 1);  /* above the cp.unmapped catch-all */
+        sysbus_connect_irq(sbd, 0, qdev_get_gpio_in(gic, c[k].mgr_intid - 32));
+        for (unsigned i = 0; i < 8; i++) {
+            sysbus_connect_irq(sbd, i + 1, qdev_get_gpio_in(gic, c[k].chan_intid + i - 32));
+        }
+    }
+    cp_create_regs(sysmem, "cp-dma330-chcfg", 0xF1058000, 0x2000, false);
+    error_printf("sony-a6700-cp: cp-dma330=on (E9428): pl330 x2 at 0x%llx/0x%llx, events -> "
+                 "INTID 312..319 / 345..352, abort -> 344 / 377; 0xF1058000 config pages as "
+                 "storage [A]\n", (unsigned long long)CP_DMA0_BASE,
+                 (unsigned long long)CP_DMA1_BASE);
+}
+
+/* E9428 adam-stub: window, buffers, GPIO wiring and snapshot state (contract at cp_adam_*). */
+static void cp_adam_create(SonyA6700CpState *s, MemoryRegion *sysmem, DeviceState *gpio)
+{
+    MemoryRegion *win = g_new0(MemoryRegion, 1);
+    A6700SnapBlob *b;
+
+    memset(&cp_adam, 0, sizeof(cp_adam));
+    cp_adam_on = true;
+    cp_adam_rdy_ns = s->adam_stub_rdy_ns;
+    cp_adam_fe = g_malloc0(CP_ADAM_FE_SIZE);
+    cp_adam_nb = g_malloc0(CP_ADAM_NB_SIZE);
+    if (s->adam_stub_status && *s->adam_stub_status) {
+        cp_adam_status_path = s->adam_stub_status;
+        cp_adam_load_status(cp_adam_status_path);
+    }
+    cp_adam_rdy_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_adam_rdy_cb, NULL);
+    cp_adam_p97 = qdev_get_gpio_in(gpio, 9 * 32 + 7);
+    qdev_connect_gpio_out_named(gpio, "out", 8 * 32 + 4,
+                                qemu_allocate_irq(cp_adam_boot_req, NULL, 0));
+    memory_region_init_io(win, NULL, &cp_adam_win_ops, NULL, "cp-adam-window",
+                          CP_ADAM_WIN_SIZE);
+    memory_region_add_subregion_overlap(sysmem, CP_ADAM_WIN_BASE, win, 1);
+    b = a6700_snap_register("cp-adam", 0, &cp_adam, sizeof(cp_adam));
+    a6700_snap_buf(b, cp_adam_fe, CP_ADAM_FE_SIZE);
+    a6700_snap_buf(b, cp_adam_nb, CP_ADAM_NB_SIZE);
+    a6700_snap_timer(b, cp_adam_rdy_timer);
+    error_printf("sony-a6700-cp: adam-stub=on (E9428/E9423 s5): P8.4 -> P9.7 after %u ns [A], "
+                 "P9.4 = 1 [A]; STIG 0x65/0x72 config registers + CRC-32; window "
+                 "0xD4000000..0xDBFFFFFF over cp.memcfg4; status %s\n", cp_adam_rdy_ns,
+                 cp_adam_status_path ? cp_adam_status_path : "none (status reads refuse)");
 }
 
 /*
@@ -1757,6 +2411,68 @@ static uint64_t cp_dmac_do_copies(CpDmac *s, unsigned bank,
     return total;
 }
 
+/*
+ * cp-link-peer-pull=on (M6a, E9422 section 4; default off).  The AP request
+ * slots the link applied into the CP ring (32-byte slot in a HIGH window,
+ * u64 payload address +0, u32 len +8, flag +20 == 1, [A] layout of E9395)
+ * are recorded here.  A bank-B list that the C10/C15 plan refuses is served
+ * only if it is one kind-9 entry whose (src, len) equals such a slot exactly:
+ * the CP then sends READ_REQ space AP_DRAM and withholds the done bit and
+ * INTID 403 until the READ_RESP.  One outstanding pull.  File-static (one CP
+ * machine per process) so CpDmac and its snapshot blob keep their layout.
+ */
+#define CP_PEER_PULL_NREQ 64
+typedef struct CpPeerPull {
+    bool on;
+    struct {
+        uint64_t addr;
+        uint32_t len;
+        uint32_t slot_pa;        /* CP ring PA of the slot part */
+        uint32_t write_no;       /* inbound WRITE that carried it */
+    } req[CP_PEER_PULL_NREQ];
+    unsigned nreq;               /* total recorded; the table is a ring */
+    bool busy;
+    uint32_t id, next_id;
+    unsigned q;
+    uint64_t src, dst;
+    uint32_t len;
+    unsigned issued, done, refused, nomatch;
+} CpPeerPull;
+static CpPeerPull cp_peer_pull;
+
+/* Record one inbound CP_RING slot part if it is an AP request slot. */
+static void cp_peer_pull_note(uint64_t pa, const uint8_t *slot,
+                              uint32_t write_no)
+{
+    uint32_t page_off = (uint32_t)((pa - 0x03F80000ULL) & 0x1FFFFU);
+    uint64_t addr = ldq_le_p(slot);
+    uint32_t len = ldl_le_p(slot + 8);
+    unsigned i;
+
+    /* HIGH window slots 0x2020..0x3CDF of a ring page, flag +20 == 1 */
+    if (page_off < 0x2020U || page_off >= 0x3CE0U || slot[20] != 1) {
+        return;
+    }
+    if (len == 0 || len > 0xFF8U) {
+        error_printf("a6700-cp-peer-pull: slot CP PA 0x%" PRIx64 " (WRITE #%u) "
+                     "addr 0x%" PRIx64 " len 0x%x: length outside 1..0xff8, "
+                     "not recorded\n", pa, write_no, addr, len);
+        return;
+    }
+    i = cp_peer_pull.nreq++ % CP_PEER_PULL_NREQ;
+    cp_peer_pull.req[i].addr = addr;
+    cp_peer_pull.req[i].len = len;
+    cp_peer_pull.req[i].slot_pa = (uint32_t)pa;
+    cp_peer_pull.req[i].write_no = write_no;
+    error_printf("a6700-cp-peer-pull: AP request #%u recorded from WRITE #%u "
+                 "slot CP PA 0x%" PRIx64 ": addr 0x%" PRIx64 " len 0x%x dst "
+                 "0x%08x src 0x%08x\n", cp_peer_pull.nreq - 1, write_no, pa,
+                 addr, len, ldl_le_p(slot + 12), ldl_le_p(slot + 16));
+}
+
+static bool cp_peer_pull_try(CpDmac *s, unsigned q, uint64_t llp,
+                             const char *plan_reason);
+
 static void cp_dmac_issue(CpDmac *s, unsigned bank, uint32_t q)
 {
     CpDmacCopy copies[CP_DMAC_LIST_CAP];
@@ -1767,6 +2483,12 @@ static void cp_dmac_issue(CpDmac *s, unsigned bank, uint32_t q)
     if (q >= CP_DMAC_NQUEUE) {
         cp_dmac_log("refused issue bank %c q %u: q is outside 0..7 "
                     "(no state change)", bank ? 'B' : 'A', q);
+        return;
+    }
+    if (cp_peer_pull.on && bank == 1 && cp_peer_pull.busy) {
+        cp_dmac_log("refused issue bank B q %u: peer pull id %u (q %u) still "
+                    "waits for its READ_RESP (no queueing)", q,
+                    cp_peer_pull.id, cp_peer_pull.q);
         return;
     }
     /* C13: the guest serialises submits; a second issue while the queue's
@@ -1791,6 +2513,10 @@ static void cp_dmac_issue(CpDmac *s, unsigned bank, uint32_t q)
     llp = s->slot[bank][q][7] | (uint64_t)s->slot[bank][q][8] << 32;
     cp_dmac_log("issue bank %c q %u", bank ? 'B' : 'A', q);
     reason = cp_dmac_plan(s, bank, llp, copies, &ncopies);
+    if (reason && bank == 1 && cp_peer_pull.on &&
+        cp_peer_pull_try(s, q, llp, reason)) {
+        return;                         /* deferred: READ_RESP completes it */
+    }
     if (reason) {
         s->status[bank] |= 1u << (16 + q);
         cp_dmac_update_irq(s);
@@ -2018,6 +2744,7 @@ static CpDmac *cp_create_dmac_model(MemoryRegion *sysmem, qemu_irq irq)
 #define CP_LINK_SPACE_CP_RING    0
 #define CP_LINK_SPACE_AP         1
 #define CP_LINK_SPACE_CP_POOL    2
+#define CP_LINK_SPACE_AP_DRAM    3           /* E9422 4: CP READ_REQ of an AP request body */
 
 #define CP_LINK_MAX_PARTS        4
 #define CP_LINK_PART_SIZE        16          /* {u64 pa, u32 len, u32 rsv} */
@@ -2346,6 +3073,9 @@ static bool cp_link_apply_write(CpLinkChardev *l, unsigned space,
             address_space_rw(&address_space_memory, pa[i],
                              MEMTXATTRS_UNSPECIFIED, (void *)data, len[i],
                              true);
+            if (cp_peer_pull.on && len[i] == 32) {
+                cp_peer_pull_note(pa[i], data, l->writes_in + 1);
+            }
         } else {
             memcpy(l->dmac->peer + (pa[i] - CP_LINK_AP_PAGE_BASE), data,
                    len[i]);
@@ -2436,6 +3166,166 @@ static void cp_link_serve_read(CpLinkChardev *l, const uint8_t *p,
     error_printf("a6700-cp-link: READ_REQ id %u space %u PA 0x%" PRIx64
                  " len %u -> READ_RESP #%u\n", id, space, pa, len,
                  l->reads_served);
+}
+
+/*
+ * cp-link-peer-pull (E9422 section 4): serve a bank-B list the plan refused
+ * by a READ_REQ in space AP_DRAM, only for an exact (src, len) of a recorded
+ * AP request slot.  Returns false (the caller aborts as before) otherwise.
+ */
+static bool cp_peer_pull_try(CpDmac *s, unsigned q, uint64_t llp,
+                             const char *plan_reason)
+{
+    CpLinkChardev *l = s->link;
+    uint8_t body[CP_LINK_READ_REQ_SIZE];
+    uint32_t entry[6], kind, len;
+    uint64_t src, dst;
+    unsigned i, n, k;
+    int match = -1;
+
+    if (llp >= CP_DMAC_LOCAL_SIZE || llp + 0x18ULL > CP_DMAC_LOCAL_SIZE) {
+        return false;
+    }
+    address_space_rw(&address_space_memory, llp, MEMTXATTRS_UNSPECIFIED,
+                     entry, 0x18, false);
+    kind = entry[0];
+    len = entry[1];
+    src = (uint64_t)entry[2] | (uint64_t)entry[3] << 32;
+    dst = (uint64_t)entry[4] | (uint64_t)entry[5] << 32;
+    if (kind != 9) {
+        error_printf("a6700-cp-peer-pull: REFUSE q %u: entry 0 kind %u is not "
+                     "a single kind-9 entry; old abort follows\n", q, kind);
+        cp_peer_pull.nomatch++;
+        return false;
+    }
+    n = MIN(cp_peer_pull.nreq, (unsigned)CP_PEER_PULL_NREQ);
+    for (i = 0; i < n; i++) {
+        if (cp_peer_pull.req[i].addr == src && cp_peer_pull.req[i].len == len) {
+            match = (int)i;
+            break;
+        }
+    }
+    if (match < 0) {
+        cp_peer_pull.nomatch++;
+        error_printf("a6700-cp-peer-pull: REFUSE q %u: src 0x%" PRIx64 " len "
+                     "0x%x is not an AP request slot (%u recorded); old abort "
+                     "follows (%s)\n", q, src, len, cp_peer_pull.nreq,
+                     plan_reason);
+        return false;
+    }
+    if (!cp_dmac_local_ok(dst, len)) {
+        cp_peer_pull.nomatch++;
+        error_printf("a6700-cp-peer-pull: REFUSE q %u: dst 0x%" PRIx64 " len "
+                     "0x%x is not CP DRAM; old abort follows\n", q, dst, len);
+        return false;
+    }
+    for (k = 0; k < ARRAY_SIZE(cp_dmac_protected); k++) {
+        if (cp_dmac_ranges_overlap(dst, len, cp_dmac_protected[k].start,
+                                   cp_dmac_protected[k].len)) {
+            cp_peer_pull.nomatch++;
+            error_printf("a6700-cp-peer-pull: REFUSE q %u: dst 0x%" PRIx64
+                         " overlaps the guest-owned %s; old abort follows\n",
+                         q, dst, cp_dmac_protected[k].name);
+            return false;
+        }
+    }
+    if (!l || !l->ready || l->failed) {
+        error_printf("a6700-cp-peer-pull: REFUSE q %u: the link is not ready; "
+                     "old abort follows\n", q);
+        return false;
+    }
+    cp_peer_pull.next_id++;
+    stl_le_p(body + 0, cp_peer_pull.next_id);
+    body[4] = CP_LINK_SPACE_AP_DRAM;
+    body[5] = body[6] = body[7] = 0;
+    stq_le_p(body + 8, src);
+    stl_le_p(body + 16, len);
+    stl_le_p(body + 20, 0);
+    if (!cp_link_send(l, CP_LINK_F_READ_REQ, body, sizeof(body))) {
+        error_printf("a6700-cp-peer-pull: REFUSE q %u: READ_REQ id %u could "
+                     "not be sent; old abort follows\n", q,
+                     cp_peer_pull.next_id);
+        return false;
+    }
+    cp_peer_pull.busy = true;
+    cp_peer_pull.id = cp_peer_pull.next_id;
+    cp_peer_pull.q = q;
+    cp_peer_pull.src = src;
+    cp_peer_pull.dst = dst;
+    cp_peer_pull.len = len;
+    cp_peer_pull.issued++;
+    error_printf("a6700-cp-peer-pull: REQUEST id %u bank B q %u: AP DRAM 0x%"
+                 PRIx64 " len 0x%x -> CP 0x%" PRIx64 " (AP request #%u from "
+                 "WRITE #%u slot 0x%08x); done bit %u and INTID 403 withheld "
+                 "until READ_RESP (issued %u)\n", cp_peer_pull.id, q, src, len,
+                 dst, (unsigned)match, cp_peer_pull.req[match].write_no,
+                 cp_peer_pull.req[match].slot_pa, q, cp_peer_pull.issued);
+    return true;
+}
+
+/* The AP's answer to the outstanding peer pull: copy, then done or abort. */
+static void cp_peer_pull_resp(CpLinkChardev *l, const uint8_t *p,
+                              uint32_t plen)
+{
+    CpDmac *s = l->dmac;
+    uint32_t id, status, len;
+    unsigned q;
+    char *sha;
+
+    if (plen < CP_LINK_READ_RESP_HDR) {
+        cp_link_fail(l, "READ_RESP is shorter than 8 bytes");
+        return;
+    }
+    id = ldl_le_p(p);
+    status = lduw_le_p(p + 4);
+    len = lduw_le_p(p + 6);
+    if (len != plen - CP_LINK_READ_RESP_HDR) {
+        cp_link_fail(l, "READ_RESP length does not match its body");
+        return;
+    }
+    if (!s || !cp_peer_pull.busy || id != cp_peer_pull.id) {
+        cp_link_failf(l, "READ_RESP id %u matches no outstanding peer pull "
+                      "(outstanding %s id %u)", id,
+                      cp_peer_pull.busy ? "yes" : "no", cp_peer_pull.id);
+        return;
+    }
+    q = cp_peer_pull.q;
+    cp_peer_pull.busy = false;
+    sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, p + 8, len);
+    if (status != 0 || len != cp_peer_pull.len) {
+        cp_peer_pull.refused++;
+        s->status[1] |= 1u << (16 + q);
+        cp_dmac_update_irq(s);
+        error_printf("a6700-cp-peer-pull: REFUSED id %u q %u: status %u len "
+                     "%u (expected %u) sha256 %s; abort bit %u, status "
+                     "0x%08x, INTID %d line %d (refused %u)\n", id, q, status,
+                     len, cp_peer_pull.len, sha, 16 + q, s->status[1],
+                     CP_DMAC_INTID, s->status[0] != 0 || s->status[1] != 0,
+                     cp_peer_pull.refused);
+        g_free(sha);
+        return;
+    }
+    address_space_rw(&address_space_memory, cp_peer_pull.dst,
+                     MEMTXATTRS_UNSPECIFIED, (void *)(p + 8), len, true);
+    cp_peer_pull.done++;
+    s->status[1] |= 1u << q;
+    cp_dmac_update_irq(s);
+    {
+        char hex[3 * 16 + 1];
+        unsigned j, shown = MIN(len, 16U);
+
+        for (j = 0; j < shown; j++) {
+            snprintf(hex + j * 3, 4, "%02x ", p[8 + j]);
+        }
+        hex[shown * 3] = '\0';
+        error_printf("a6700-cp-peer-pull: DONE #%u id %u q %u: AP DRAM 0x%"
+                     PRIx64 " len 0x%x -> CP 0x%" PRIx64 " sha256 %s first "
+                     "%u bytes: %s; done bit %u, status 0x%08x, INTID %d line "
+                     "%d\n", cp_peer_pull.done, id, q, cp_peer_pull.src, len,
+                     cp_peer_pull.dst, sha, shown, hex, q, s->status[1],
+                     CP_DMAC_INTID, s->status[0] != 0 || s->status[1] != 0);
+    }
+    g_free(sha);
 }
 
 static void cp_link_bell_lower(void *opaque)
@@ -2542,6 +3432,10 @@ static void cp_link_handle(CpLinkChardev *l, uint8_t type, uint16_t flags,
         cp_link_serve_read(l, p, plen);
         return;
     case CP_LINK_F_READ_RESP:
+        if (cp_peer_pull.on) {
+            cp_peer_pull_resp(l, p, plen);
+            return;
+        }
         cp_link_fail(l, "READ_RESP from the peer: this endpoint sends no "
                      "READ_REQ");
         return;
@@ -2869,6 +3763,9 @@ static const char *cp_link_quiescent(CpLinkChardev *l)
     }
     if (l->nparts || l->tx_len) {
         return "a WRITE batch is half built";
+    }
+    if (cp_peer_pull.on && cp_peer_pull.busy) {
+        return "a peer pull waits for its READ_RESP";
     }
     return NULL;
 }
@@ -3333,6 +4230,9 @@ static void sony_a6700_cp_init(MachineState *machine)
     if (s->pc_sample) {
         cp_pc_sample_start(s->pc_sample_probe, s->pc_sample_window);
     }
+    if (s->rr_slice_ns) {
+        cp_rr_slice_start(s->rr_slice_ns);
+    }
     a6700_timebase_start(&s->tb, "sony-a6700-cp");
     a6700_runctl_start(&s->rc, "sony-a6700-cp");
     if (s->ospi_flash && !s->ospi_model) {
@@ -3408,6 +4308,25 @@ static void sony_a6700_cp_init(MachineState *machine)
         error_report("sony-a6700-cp: cp-link-snap=on needs cp-link");
         exit(1);
     }
+    if (s->cp_link_peer_pull) {
+        if (!s->cp_link_dev || !dmac) {
+            error_report("sony-a6700-cp: cp-link-peer-pull=on needs cp-link "
+                         "and cp-dmac-model=on");
+            exit(1);
+        }
+        cp_peer_pull.on = true;
+        if (s->cp_link_snap) {
+            /* E9413: the slot table and the outstanding pull travel with a rung */
+            a6700_snap_register("cp-peer-pull", 0, &cp_peer_pull,
+                                sizeof(cp_peer_pull));
+        }
+        error_printf("sony-a6700-cp: cp-link-peer-pull=on (E9422 4): a bank-B "
+                     "list whose kind-9 (src, len) equals an AP request slot "
+                     "(HIGH window, flag +20 == 1) is served by READ_REQ space "
+                     "AP_DRAM (%u); done bit and INTID 403 wait for the "
+                     "READ_RESP; anything else keeps the abort\n",
+                     CP_LINK_SPACE_AP_DRAM);
+    }
 
     /*
      * [A] GPIO: the registered a6700-gpio type, by name, at the main machine's
@@ -3461,7 +4380,13 @@ static void sony_a6700_cp_init(MachineState *machine)
     cp_create_regs(sysmem, "cp-dev-f493", 0xF4930000, 0x1000, false);
     /* [A] The same stream-link accessor library continues at +0x4200..+0x4500. */
     cp_create_regs(sysmem, "cp-hs", 0xF4800000, 0x10000, false);
-    if (s->dma_window) {
+    if (s->dma330) {
+        /* E9428: an executing PL330 pair replaces the cp-dma-window storage pages */
+        if (s->dma_window) {
+            error_printf("sony-a6700-cp: cp-dma330=on replaces cp-dma-window\n");
+        }
+        cp_create_dma330(sysmem, gic);
+    } else if (s->dma_window) {
         /*
          * [A] cp-dma-window: the two PL330/DMA330 controller pages the entry-0x96
          * initialiser (0xBD9C38) resets and probes at +0x0 (CP_DMA0_BASE above).
@@ -3624,8 +4549,23 @@ static void sony_a6700_cp_init(MachineState *machine)
         qdev_prop_set_uint32(gpio, "p18-bell-mask", BIT(2) | BIT(3));
         qdev_prop_set_bit(gpio, "p18-latch-rdata", true);
     }
+    if (s->adam_stub) {
+        /* E9428 [A]: Adam BOOT_ERR P9.4 (active low [I]) reads 1 from reset: no error */
+        qdev_prop_set_string(gpio, "reset-high", "9.4");
+    }
     sysbus_realize_and_unref(SYS_BUS_DEVICE(gpio), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(gpio), 0, 0xF101D000ULL);
+    if (s->adam_stub) {
+        if (!s->ospi_model || !s->ospi_flash || !s->dma330) {
+            error_report("sony-a6700-cp: adam-stub=on needs cp-ospi-model=on, "
+                         "cp-ospi-flash=on and cp-dma330=on (E9423 section 5)");
+            exit(1);
+        }
+        cp_adam_create(s, sysmem, gpio);
+    } else if (s->adam_stub_status) {
+        error_report("sony-a6700-cp: adam-stub-status needs adam-stub=on");
+        exit(1);
+    }
     if (s->cp_link_bell_out) {
         unsigned ch;
 
@@ -4143,6 +5083,16 @@ static void cp_set_link_bell_out(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->cp_link_bell_out = value;
 }
 
+static bool cp_get_link_peer_pull(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull;
+}
+
+static void cp_set_link_peer_pull(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull = value;
+}
+
 static bool cp_get_link_snap(Object *obj, Error **errp)
 {
     return SONY_A6700_CP_MACHINE(obj)->cp_link_snap;
@@ -4180,9 +5130,89 @@ static void cp_set_cores(Object *obj, Visitor *v, const char *name, void *opaque
     s->cp_cores = n;
 }
 
+/* E9428 cp-dma330 / adam-stub / adam-stub-status / adam-stub-rdy-ns */
+static bool cp_get_dma330(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->dma330;
+}
+
+static void cp_set_dma330(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->dma330 = value;
+}
+
+static bool cp_get_adam_stub(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->adam_stub;
+}
+
+static void cp_set_adam_stub(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->adam_stub = value;
+}
+
+static char *cp_get_adam_stub_status(Object *obj, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    return g_strdup(s->adam_stub_status ? s->adam_stub_status : "");
+}
+
+static void cp_set_adam_stub_status(Object *obj, const char *value, Error **errp)
+{
+    SonyA6700CpState *s = SONY_A6700_CP_MACHINE(obj);
+
+    g_free(s->adam_stub_status);
+    s->adam_stub_status = g_strdup(value);
+}
+
+static void cp_get_adam_rdy_ns(Object *obj, Visitor *v, const char *name, void *opaque,
+                               Error **errp)
+{
+    visit_type_uint32(v, name, &SONY_A6700_CP_MACHINE(obj)->adam_stub_rdy_ns, errp);
+}
+
+static void cp_set_adam_rdy_ns(Object *obj, Visitor *v, const char *name, void *opaque,
+                               Error **errp)
+{
+    uint32_t n;
+
+    if (!visit_type_uint32(v, name, &n, errp)) {
+        return;
+    }
+    if (n == 0) {
+        error_setg(errp, "adam-stub-rdy-ns must be > 0");
+        return;
+    }
+    SONY_A6700_CP_MACHINE(obj)->adam_stub_rdy_ns = n;
+}
+
+/* E9432 cp-rr-slice-ns */
+static void cp_get_rr_slice_ns(Object *obj, Visitor *v, const char *name, void *opaque,
+                               Error **errp)
+{
+    visit_type_uint32(v, name, &SONY_A6700_CP_MACHINE(obj)->rr_slice_ns, errp);
+}
+
+static void cp_set_rr_slice_ns(Object *obj, Visitor *v, const char *name, void *opaque,
+                               Error **errp)
+{
+    uint32_t n;
+
+    if (!visit_type_uint32(v, name, &n, errp)) {
+        return;
+    }
+    if (n != 0 && n < 10000) {
+        error_setg(errp, "cp-rr-slice-ns must be 0 (off) or >= 10000");
+        return;
+    }
+    SONY_A6700_CP_MACHINE(obj)->rr_slice_ns = n;
+}
+
 static void sony_a6700_cp_instance_init(Object *obj)
 {
     SONY_A6700_CP_MACHINE(obj)->cp_cores = CP_MAX_CORES;
+    SONY_A6700_CP_MACHINE(obj)->adam_stub_rdy_ns = 1000000;  /* E9428 [A] 1 ms */
     SONY_A6700_CP_MACHINE(obj)->loader = false;
     SONY_A6700_CP_MACHINE(obj)->loader_exec = false;
     SONY_A6700_CP_MACHINE(obj)->pcie_ep = false;
@@ -4215,7 +5245,7 @@ A6700_TIMEBASE_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
 A6700_RUNCTL_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
 A6700_UART_TAP_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
 
-static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
+static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
 
@@ -4418,6 +5448,34 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "CONFIG bit 31 idle reads 1, the read-back "
                                           "verified words are plain storage, other offsets "
                                           "stay fail-closed; default: off)");
+    object_class_property_add_bool(oc, "cp-dma330", cp_get_dma330, cp_set_dma330);
+    object_class_property_set_description(oc, "cp-dma330",
+                                          "E9428: QEMU pl330 pair at 0xF1056000/0xF1057000 "
+                                          "with the image's INTIDs (replaces cp-dma-window); "
+                                          "default: off");
+    object_class_property_add_bool(oc, "adam-stub", cp_get_adam_stub, cp_set_adam_stub);
+    object_class_property_set_description(oc, "adam-stub",
+                                          "E9428/E9423 s5: fail-closed Adam contract (GPIO "
+                                          "P8.4/P9.7/P9.4, STIG config registers, direct "
+                                          "window); needs cp-ospi-model, cp-ospi-flash, "
+                                          "cp-dma330; default: off");
+    object_class_property_add_str(oc, "adam-stub-status", cp_get_adam_stub_status,
+                                  cp_set_adam_stub_status);
+    object_class_property_set_description(oc, "adam-stub-status",
+                                          "E9428: declared [A] status script for Adam "
+                                          "0x0101B004 (lines 'boot polls value'); without it "
+                                          "a status read refuses");
+    object_class_property_add(oc, "adam-stub-rdy-ns", "uint32", cp_get_adam_rdy_ns,
+                              cp_set_adam_rdy_ns, NULL, NULL);
+    object_class_property_set_description(oc, "adam-stub-rdy-ns",
+                                          "E9428 [A]: virtual ns from P8.4 rise to P9.7 "
+                                          "(default 1000000)");
+    object_class_property_add(oc, "cp-rr-slice-ns", "uint32", cp_get_rr_slice_ns,
+                              cp_set_rr_slice_ns, NULL, NULL);
+    object_class_property_set_description(oc, "cp-rr-slice-ns",
+                                          "E9432: no-op virtual timer grid that bounds "
+                                          "-icount round-robin slices so all cores start "
+                                          "together (0 = off, default)");
     object_class_property_add_bool(oc, "cp-ospi-flash", cp_get_ospi_flash,
                                    cp_set_ospi_flash);
     object_class_property_set_description(oc, "cp-ospi-flash",
@@ -4466,6 +5524,16 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "doorbell latch P18.3 (ch 0) / P18.2 "
                                           "(ch 1) sends one BELL frame to the AP; "
                                           "needs cp-link (default: off)");
+    object_class_property_add_bool(oc, "cp-link-peer-pull",
+                                   cp_get_link_peer_pull, cp_set_link_peer_pull);
+    object_class_property_set_description(oc, "cp-link-peer-pull",
+                                          "M6a (E9422 4): a bank-B list whose "
+                                          "kind-9 (src, len) equals an AP request "
+                                          "slot the link applied into the CP ring "
+                                          "is served by READ_REQ space AP_DRAM; "
+                                          "done bit and INTID 403 wait for the "
+                                          "READ_RESP; needs cp-link and "
+                                          "cp-dmac-model (default: off)");
     object_class_property_add_bool(oc, "cp-link-snap", cp_get_link_snap, cp_set_link_snap);
     object_class_property_set_description(oc, "cp-link-snap",
                                           "E9413: with cp-link, the link endpoint is in "
@@ -4505,6 +5573,7 @@ static const TypeInfo sony_a6700_cp_machine_type = {
     .instance_size = sizeof(SonyA6700CpState),
     .instance_init = sony_a6700_cp_instance_init,
     .class_init = sony_a6700_cp_class_init,
+    .interfaces = A6700_MACHINE_INTERFACES,
 };
 
 static void sony_a6700_cp_machine_register(void)
