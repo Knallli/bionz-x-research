@@ -12,6 +12,12 @@ the scanout draw count, not the ring head.
 
 - Swarm agents: the orchestrator assigns slots (no QEMU concurrency limit on the Windows/WSL PC; keep to the assigned slots). Subagents are Sonnet 5.5 at medium effort (Haiku small, Opus hard).
 - Never run the full test suite; focused test modules only. No real camera access for now.
+- Make as few emulator runs as possible (owner, 2026-12-02): they cost the most wall time. Answer
+  from existing data first (earlier rundirs: `uart0.log`, runctl and gate logs, CP/AP logs;
+  `artifacts/a6700-boot/analysis/notes/<E-ID>/`; evidence records; Ghidra; `cpmap_query`). When a
+  run is unavoidable, put all gates and plugins into one run, load a snapshot or ladder rung instead
+  of a cold boot, and reuse an existing observer-free control when it already covers the claim.
+  Every record lists the runs it made and why each was needed.
 - RAM is not a blocker: never limit or skip QEMU runs over memory.
 - Minimum QEMU runs: static first, one run per question, no routine flag-off controls or second seeds; a rerun needs a
   one-line reason in its record.
