@@ -67,4 +67,6 @@ python3 "$HERE/patch_sdhci_crypt_wait.py" "$SRC"
 python3 "$HERE/patch_plugin_runctl.py" "$SRC"
 # Round-robin TCG schedule survives pause/cont and -loadvm (see patch_rr_resume.py, E9396).
 python3 "$HERE/patch_rr_resume.py" "$SRC"
+# GIC debug stderr prints opt-in via A6700_GICDBG=1, default off (see patch_gic_dbg.py, E9427).
+python3 "$HERE/patch_gic_dbg.py" "$SRC"
 echo installed
