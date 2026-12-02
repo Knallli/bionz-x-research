@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9427"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -166,6 +166,12 @@ records = [
   # E9419 (M0 PROBE): cp-seq-probe-ackall; run_i passes 0x0165 and sends 0x0150, process_power_on never returns, 0x0329 sync row acked without reply; TPIDR_EL0 readable
   "E9419",
   "E9420",
+  # E9426 (M0 PROBE): HDMI/0329/0327 zero stand-ins; run_i passes HDMI, stops at 0x905a0048 len 48 (claims C1170-C1172).
+  "E9426",
+  # E9425 (M6 static): CP delivery path after the payload pull, CP services behind the 55 AP requests of m5e-r2, reply-required rows (0x90280964 A, 0x912503D0 cmd 4), expected next stop (claims C1173-C1178).
+  "E9425",
+  # E9424 (M6a): opt-in CP peer pull (cp-link-peer-pull / cp-link-serve-pull, link space AP_DRAM); one co-sim pulls all 55 AP request bodies (0 bank-B aborts), but no CP reply to request A or cmd 4; AP stops after G1 (claims C1184-C1187).
+  "E9424",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -192,6 +198,14 @@ records = [
   "E9422",
   # E9413 (M7 pulled forward): co-sim pair snapshot at a quiescent lockstep boundary (opt-in cp-link-snap, CP device vmstate, time-base no-warp guard, harness --pair-save/--load-pair/auto start); load identical to cold at epoch 6000; ~102 s wall saved per run (claims C1146-C1149).
   "E9413",
+  # E9423 (M4/M8 static): Adam boot contract for an opt-in adam-stub; G2 code 5 and G3 code 3 come from Backup map-A inputs (pin ids 0xFFFFFFFF, modules 0x2F0/0x2F1 absent; map B holds P8.4/P9.7/P9.4 and the config); Adam OSPI direct window, STIG opcodes, CRC-32 reply, DMA330 dependency; E9357 "NOR flash" is Adam's OSPI slave (claims C1151-C1155).
+  "E9423",
+  # E9428 (M4/M8 impl + run): make-adam Backup rebuild ([A] input), cp-dma330 (pl330 pair), adam-stub (E9423 s5) built in adam-3d8363e7; adam-r2 passes G0/G2a/G2b into the G2c BOOT_RDY poll, ended by a false-positive 0x44C536 fault gate; adam-r1 icount pen race; cycles to the G8 LoadFile wait, make-mapb/list-missing (claims C1179-C1181, C1188).
+  "E9428",
+  # E9430 (tooling): QEMU 11.1.4 port (signed tarball, version-aware patch scripts, compat shims, plugin API v7); cold AP run hits G1..G7b and the single clear draw; 10.0.0 stays default (claims C1182-C1183).
+  "E9430",
+  # E9432 (CP icount): the loader releases cores 1..3 by mailbox + sev; the first -icount round-robin slice covered both releases (adam-r1 pen); opt-in cp-rr-slice-ns; icx-r1 reaches the adam-r8 G8 wait under icount; co-sim unaffected (claims C1189-C1191).
+  "E9432",
   # E9412 (M5e x M0): opt-in cp-link-bell-latch; one combined real-CP co-sim passes all E9411 signatures to guest 40 s (head 12 -> 35, 46 pulls, 0 Oops); M0 frame loop stalls at G1 (claims C1131-C1134).
   "E9412",
   # E9406 (M5b): pcie-if serialises DMAs (global mutex, one done per DMA), so no pull queue; the paired refusal was the model raising the bank-B done bit at issue; opt-in cp-link-pull-defer withholds it until READ_RESP (claims C1096-C1099).
@@ -2696,3 +2710,192 @@ entities = ["qemu.a6700-appfw"]
 status = "verified-offline"
 text = "E9427 [O build, UNRUN]: the A6700GICDBG stderr prints in hw/intc/arm_gic.c were untracked edits of the shared QEMU tree (first quoted in E9209), copied into every private tree; patch_gic_dbg.py (called by install_machine.sh) now gates them behind the environment variable A6700_GICDBG (read once, default off, output format unchanged). Binary bins/gicq-603a7935 (SHA-256 603a7935...1716, rc4 tree) contains the switch; it needs a new snapshot ladder. No runner sets tb-size; the QEMU 10.0.0 default code cache is min(1 GiB, host RAM / 8) = 1 GiB here, independent of guest RAM; no TB-flush evidence exists."
 evidence = ["E9427", "E9396", "E9209"]
+
+[[claim]]
+id = "C1151"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpio"]
+status = "verified-offline"
+text = "E9423 [O static, cpapp-b.bin 61b7fe5c]: Adam G2 code 5 is an input failure, not a missing pin level. The pin pairs come from Backup ids 0xF90B0C..0xF90B15 via the map-A-only lookup 0xBCD466 (0xBCCE8C from 0x628E2C); map A of all five captured Backups holds 0xFFFFFFFF for all six, and the GPIO driver returns 0 for port > 20 (0xBDB09A cmp r0,#0x14; bhi) without touching 0xF101D000, so the BOOT_ERR read 0x628D1A returns 0 and 0x153F10 stores 5 ('BOOT_ERR asserted (INTROM)', 0x153F48). Map B (block 1, file +0xE4000) holds P8.4 (out, set by 0x628D06), P9.7 (BOOT_RDY) and P9.4 (BOOT_ERR, must read 1). Supersedes the E9398/E9409 reading that the first missing contract is the GPIO level."
+evidence = ["E9423", "E9398", "E9409", "E9219"]
+
+[[claim]]
+id = "C1152"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9423 [O static]: the G3 flag 0x01A12471 = 1 is written by 0x62C730 (first call of the Adam sequencer task 0x1551B4) when 0x54FF0C cannot read Backup ids 0x02F00000, 0x02F10000, 0x02F10001, 0x02F10010, 0x02F10011, 0x02F10012 into the config struct 0x0267475C..; map A has no module 0x2F0/0x2F1 records (n = 0), map B has them (sizes 64/64/16/16/16/255, exactly the struct layout). OSPI hw_init item 0x030C0000 is also map-B only (non-fatal). [I] the retail map A carries these values (the stock camera boots Adam); its producer is [U]. Map A has 8 bytes of record slack, so the fix is a rebuilt derived Backup, not an in-place patch."
+evidence = ["E9423", "E9398", "E9219"]
+
+[[claim]]
+id = "C1153"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-dmac"]
+status = "open"
+text = "E9423 [O static, I runtime]: Adam transport after G3. OSPI 0xF1054000 STIG with Octal-DTR inverse opcode pairs 05/FA (RDSR, status & 0xFC must be 0), 9F (RDID, low 24 bits 0x003A80C2), 72/8D (write config reg 0x100), 65/9A (read config reg 0x200), write opcode 12/ED around direct writes and 06/F9 after. Adam memory is the direct window: Adam 0x0..0x033FFFFF -> CP 0xD4000000, 0x0FE00000.. -> 0xD7E00000, 0x10000000..0x1FFFFFFF -> 0xD8000000 with bank register Adam 0x01010800 (0/0x101/0x202/0x303). Registers: 0x0101B000 boot request (write 0), 0x0101B004 status, 0x0101B010 entry, 0x0101B070..7C security words. Loader 0x0FEC0000, app 0x0FE10000, NB 0x17800000. Loader/app/status transfers are DMA330 jobs (0x572BFC) completing through callback 0x153E18; the CP machine's DMA330 pages are storage only and 0xD4000000.. is plain RAM, so an executing DMA330 is a prerequisite of any Adam stub."
+evidence = ["E9423", "E9409", "E9357"]
+
+[[claim]]
+id = "C1154"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9423 [O CP side, I Adam side]: the only input-derived Adam reply is the CRC check: with the request check flag, dma_write sets 0x01A12489 = 1, computes reflected CRC-32 (poly 0xEDB88320, init and final ~, 0x62D4A4) over the source bytes into 0x010BCA6C and writes config reg 0x100 = 1; dma_write_check (0x160C38) requires config reg 0x200 == that CRC ('CRC32 error', code 0xB). Whether the boot transfers set the flag is [U] (0x153CD0 stores 0 at request +0x10). The loader status (Adam 0x0101B004 0xFFFFFFFF -> 0, G11) and the app status (<2, 2, 3, G17) are Adam's own computation: [U] for fidelity; an adam-stub may serve them only from a declared [A] status script and must refuse otherwise."
+evidence = ["E9423", "E9409"]
+
+[[claim]]
+id = "C1155"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9423 [O]: the E9357 'NOR flash' answered by cp-ospi-flash (RDSR, 256-step RDID capture sweep at 0x15FDFE) is issued by OctalSPI_Adam_hw_init (0x15F854, name string 0x160074 referenced from 0x15FBE4), i.e. Adam's OSPI slave interface, not a boot flash; the constructed NOR image is no Adam input. [I] M6 does not need ADAM_READY: decoded AP-row handlers (E9407, E9416) read no Adam state and the M6 gap is the CP->AP pull (E9422); rows routed to the Adam driver queue 0x92F00954 are [U]. One standalone config-E run with a rebuilt Backup, cp-dma330 and a status script can verify G2..G7/G11 and is expected to stop at G8 (LoadFile wait 0x62BE40) without an AP file service."
+evidence = ["E9423", "E9357", "E9407", "E9416", "E9422"]
+
+[[claim]]
+id = "C1170"
+entities = ["qemu.a6700-appfw"]
+status = "inference"
+text = "E9426 [O, one PROBE run, observer-free]: with opt-in zero-status stand-ins (cp-hdmi-probe-zero for 0x909A015A cmds 0x010a/0x0101/0x0117, cp-adf-probe-0329-zero, cp-adf-probe-0327-zero) sequence_boot::run_i (thread TPIDR_EL0 0x7f540e88d0) passes the HDMI block: hdmi_set_definition_hd, hdmi_init_resolution and 5 x 0x0117 are all gate-hit and answered; the process_power_on wait is the boot_start_seq model_future::wait (FUT_WAIT x30 = ELF 0x2e48814), not the FUN_02e87dd0 candidate. run_i does not reach await(4), RUN_I_ret, set_value or PPO_ret in 90 s guest; no second redraw; no SEQUENCE FATAL ERROR."
+evidence = ["E9426", "E9420", "E9419"]
+
+[[claim]]
+id = "C1171"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9426 [O row, I wait]: the next unanswered row of run_i is 0x905a0048 len 48 from run_i's own reply qid (0x81cf61d0 in that run), a dataflow-header row (u32 qid, 0xa0a0a0a0, u16 1, u16 0x30, 0x18, 0x30, 0x1cf, 0x1000, 0x00020018) acked by cp-seq-probe-ackall without reply; static sender chain FUN_035a7224 -> FUN_0366e680 (mutex DAT_146b00c0, infra-state table pick) -> FUN_0366dfd0 [I that it is the sender; no gate]. Also acked without reply and not yet decoded: 0x92840747 cmd 0x032c len 10 (beep thread, after 0x0329) and 0x9059000e cmd 0x020b."
+evidence = ["E9426", "E9420"]
+
+[[claim]]
+id = "C1172"
+entities = ["qemu.a6700-cp-peer"]
+status = "inference"
+text = "E9426 [O]: opt-in PROBE properties cp-hdmi-probe-zero, cp-adf-probe-0329-zero, cp-adf-probe-0327-zero (stage 3, need cp-adf-status-reply, exact-header match, bound 2 per kind and 5 for 0x0117, replies logged with bytes) and the corrected ACKALL cmd decode (E9420 section 4) are built into bins/g13-095c1dd1; a ladder identity contains the QEMU SHA and machine options, so a new binary needs a new ladder, and ldec=on (sysbus device) must be in the ladder options (ap-g13l). The a6700-ldec device saw 0 jobs because no redraw occurs."
+evidence = ["E9426", "E9421", "E9396"]
+
+[[claim]]
+id = "C1173"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9425 [O static, cpapp-b.bin 61b7fe5c]: CP delivery of a pulled AP request. Receive thread 0x55F42C decodes the slot (len u32 +8, dst u32 +0xC, src u32 +0x10), allocates in queue dst&0x7FFF with 0x559190 (lazy queue object via 0xBCF53A: a dst without a consumer never fails), stamps src with 0xBCFBC4, pulls with 0xBD2288 (result ignored), and in mode 0 delivers with osal_snd_msg(dst, buf) at 0x55F8BE (0x558AC4); the delivery status is written to the receive-ack record at +0x14. Reply: osal_snd_msg(osal_get_msg_src(request), reply); a 0x8xxxxxxx qid takes the remote hook at 0x019CA468 (writer [U]) into the PCIEIF send tasks (E9240 5.4). The mode-1 (sync) branch 0x55F86E is not decoded."
+evidence = ["E9425", "E9422", "E9240", "E9364"]
+
+[[claim]]
+id = "C1174"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9425 [O static]: CP consumers of the 55 AP requests in m5e-r2. 0x9092083F: UPM-comm server 0x58AA20 (cmd 0x920252..0x920257 copy the body into the UPM state table 0x011C6964 and forward to 0x90924784/5, no reply); 0x9101085C: touch task 0x1EA684 (cmds 1..5, per-type ops only if state [0x016E758C] != 0, no reply); 0x902808AD: relay/sink 0x5903D4; 0x92A007EC: SIRCS task 0x57AB1C; 0x92F00962: Adam driver event task 0x15DE8C (events 0x14 and 0xD only set flags 0x01A12485 / 0x01A12481); 0x912503D0: lens-BL server 0x400AA4 (cmd 4 -> status 0, 8-byte reply {4,0}); 0x90280964: OptionInstall time-manager server 0x590498. Sender-only in the CP: 0x92A208FC (0xBF0272), 0x928708F7 (0xBFDAC4), 0x916C0738 (0x1A8394, 0x67D2FA..); 0x92B4086F: queue family 0x086F..0x0872 initialised at 0xBE534C. Corrects E9287 6.1/6.3 (window 8 missed the pairs)."
+evidence = ["E9425", "E9287", "E9240", "E9215"]
+
+[[claim]]
+id = "C1175"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-appfw"]
+status = "inference"
+text = "E9425 [O row decode, I blocking]: only two of the 55 AP requests of m5e-r2 wait for a CP reply: 0x90280964 request A (initialize_time_manager, osal_rcv_msg_tmo(0x8277096F,-1); reply 12 B with s8[+2]==0 and u32[+4]==1) and 0x912503D0 cmd 4 (libupdaterufp rcv(-1), reply {4,0}). m5e-r2 holds A once and not the B / is_empty rows that follow A in the AP-only run, and one cmd-4 row where the AP-only run sends three: the shape of two blocked AP threads. None of the 55 rows comes from sequence_boot::run_i (E9392 CP-bound senders absent). That either thread gates G2 is [U]: the frame-loop prologue before G2 was not decoded for a wait on them."
+evidence = ["E9425", "E9422", "E9412", "E9392"]
+
+[[claim]]
+id = "C1176"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9425 [O]: the OptionInstall server 0x590498 (qid 0x90280964) answers request A from the option struct 0xBFC704(): reply = {byte0, byte1, 0, +4 = word at struct+0x1A8, +8 = word at +0x1AC}, allocated at reply_qid = u32[body+4] with 0x559190 and sent with osal_snd_msg; no hardware access. The AP requires u32[+4] == 1, so the option-store value (Backup-derived, source [U]) decides success; the lens-BL server 0x400AA4 answers cmd 4 with a constant status 0 and requires only src module 0x11D ((src & 0xFFFFFFF) >> 16), else a fatal LIF assert (0xB287B4)."
+evidence = ["E9425", "E9216", "E9240"]
+
+[[claim]]
+id = "C1177"
+entities = ["qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9425 [O]: the 46 CP-originated messages of m5e-r2 (receive-acks in the 101 inbound CP_RING writes) go to AP queues 0x80920871 len 0xD0 x34, 0x807A0020 x3, 0x811006E9 x3, 0x809208FD len 40 x2, 0x82CD08E0 x2, 0x80830450 len 36 x1, 0x807D07ED len 56 x1; the CP UPM client, SIRCS task and other clients already run and publish through osal_snd_msg's remote hook before any AP request body reaches the CP. The 55 requests arrive in order 0x92A208FC, 0x9092083F, 0x928708F7, 0x902808AD (#38), 0x9101085C, 0x916C0738, 0x92A007EC, 0x90280964 (#48), 0x92B4086F, 0x92F00962 (#52), 0x912503D0 (#72)."
+evidence = ["E9425", "E9422", "E9395"]
+
+[[claim]]
+id = "C1178"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9425 [I]: expected next stop after the CP->AP payload pull: no service of the 55 needs Adam readiness, a sensor, Bonobo or a missing CP device model. Ranked: (1) the AP side of the first CP reply to a waiting user-space dynamic queue (0x8277096F, 0x811D619D), untested in co-sim; (2) the value of reply word +4 for request A (must be 1, option store); (3) the first row after the 55 with no CP consumer (0x9061003C, absent from cpapp-b.bin per E9240 3.3); (4) a touch controller only if config item 0x01010002 selects a non-zero panel type. E9392 row 8 correction: the touch send 0x807B002B arrives on the CP ring as dst 0x9101085C, so a bit-31-only qid on the AP is not necessarily AP-local."
+evidence = ["E9425", "E9423", "E9392", "E9240"]
+
+[[claim]]
+id = "C1179"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9428 [O build, A input]: a6700_cp_backup_overlay make-adam rebuilds Backup map A (block 0) from config-E input 3b6c1c4d... into fe17d65b... (new file): six Adam pin ids 0xF90B0C/0D/14/15/12/13 patched in place to map-B 8/4/9/7/9/4, the 21 map-B records of modules 0x2F0/0x2F1/0x30C (7 present ids incl. 0x02F00000, 0x02F10000/01/10/11/12, 0x030C0000) appended, every other payload rebased by 0x80, span 0xE4000 and block 1 unchanged, items 0xFA006C/0xFA007B unchanged in value. [A]: the retail map A equals map B for these ids (producer [U]). Built in QEMU 3d8363e7: cp-dma330=on (QEMU pl330 x2 at 0xF1056000/0xF1057000, event n -> INTID 0x138+n / 0x159+n, abort -> 0x158 / 0x179; the CP driver reads no CR0..CRD) and adam-stub=on with adam-stub-status / adam-stub-rdy-ns per E9423 section 5 (GPIO P8.4 -> P9.7 after 1 ms [A], P9.4 = 1 [A], STIG 0x72/0x65 config registers 0x100/0x200 with CRC-32 and inverse extension byte in +0xE0[7:0], window 0xD4000000..0xDBFFFFFF with write opcode 0x12 check, register page, declared [A] status script, REFUSE -> runctl adam-refuse); all default off."
+evidence = ["E9428", "E9423"]
+
+[[claim]]
+id = "C1180"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9428 [O, runs adam-r2..r8, gate plugin log-only + PC sampler; QEMU adam-4ae933e1]: with the Adam Backup (map A from map B, [A]), cp-dma330 and adam-stub the standalone config-E CP (runctl --no-icount) runs G2 (P8.4 at 0xBDAC16, P9.7 after 1 ms [A], P9.4 = 1 [A]), OctalSPI_Adam_hw_init and the AOSPI task start (0x01A1248A = 1), G3, G4, G5 (loader DMA through QEMU pl330 into the window, callback 0x153E18, twai), G6a (four security words), G6b (entry 0x0FEC0000), G7 (param 0x0FE0A300 0x200 B, boot request 1, param 2) and G8 (0x1541B4, LoadFile reply wait 0x62BE40); then all four vcpus idle to the 300 s budget with state word 0x010BC9EC = 1. The loader region Adam receives hashes to 6652725601dc..., exactly the cpapp loader body (VA 0xC2EA20, 0x1AB68 B). No STIG 0x72/0x65 during G5/G7 (no CRC check) [O-neg]. G11..ADAM_READY follow G8 and need the AP file service (co-sim)."
+evidence = ["E9428", "E9423", "E9409"]
+
+[[claim]]
+id = "C1181"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9428 [O static, O runs]: three contract facts found on the way. (1) Adam 0x01010C50 is a write-only drive register: OctalSPI_Adam_hw_init 0x15FC04 -> 0x1600D8(0x01010C50, param_2) after refusing param_2 >= 1<<22 ('[AOSPI] DRIVE Change error'); adam-r3 refused it until the stub accepted it. (2) The hw_init RDID capture sweep counts 2 per pass in r6 and fails on a zero low byte (lsls r0,r6,#0x18; beq 0x15FF0C, CalibrateRx error 7), so an ID at all 256 delays fails; hw_init then fails, sys_adam_ospi_initialize 0x161F3C returns 0x18 without act_tsk, and the G5 send 0x16294C fails (adam-r5/r7 gate chains 0x15FF22..0x15FF5E, 0x161F5A); adam-stub answers RDID only for +0xB4[6:0] in 0x20..0x3F [A]. (3) gate cp_fault_store 0x44C536 is not a fault discriminator once item 0xFA006C resolves (success path 0x44C53E -> 0x44C52E executes the same store); use 0x44C52C. Open: the runctl icount run (adam-r1) never released the CP secondaries (loader pen 0xFE0494CC) [U]. [CLOSED by E9432 / C1189: the first -icount round-robin slice covered both loader releases; opt-in cp-rr-slice-ns.]"
+evidence = ["E9428", "E9357", "E9244", "E9397"]
+
+[[claim]]
+id = "C1182"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9430 [O build]: QEMU 11.1.4 (newest stable on 2026-12-02; tarball SHA-256 2ec793f6...7458, OpenPGP signature GOOD by release key CEACC9E1...B584, checked with a pure-Python verifier because gpg is absent) builds sony-a6700 and sony-a6700-cp in the private tree q11.1.4 (binary bins/q11.1.4-8347f8b4, SHA-256 8347f8b4...43a0) with identical machine property names and defaults. Patch scripts select anchors by the tree VERSION (qemu_tree.py, 10.0 and 11.1 only); patch_sd_emmc.py needed new anchors (EXT_CSD_REV 5, CMD1 check in the non-SPI branch, SDHCIState.vendor removed), patch_plugin_runctl.py the new header path include/plugins/qemu-plugin.h; the plugin-gen.c cpu_index constant-temp fix is kept because the bug is still in 11.1.4 and upstream master. API shims: hw/arm/a6700-qemu-compat.h (const class data, machine target interfaces, CharFrontend, chr_open, icount header, load_image_targphys errp, sdbus_do_command size, console API) and tools/a6700-plugin-compat.h (plugin API v4/v7). The 10.0.0 sources compile clean (-fsyntax-only against rc4)."
+evidence = ["E9430", "E9399", "E9427"]
+
+[[claim]]
+id = "C1183"
+entities = ["qemu.a6700-board", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9430 [O, run e9430-r1, cold, observer-free]: on 11.1.4 with h28-base-opts, the E9401 gates, runctl and --budget 30 the AP reaches budget (exit 11) at guest 30 s with all nine gates G1..G7b hit in the E9399 order and exactly one clear draw (fill16 640x480 at guest 27.233 s, no content frame). Every gate comes about 0.226-0.248 G instructions earlier than on 10.0.0 (G7 13,146,223,012 vs 13,392,581,915; gate vCPU 0 instead of 1); intra-chain distances G3->G7->G4->G5 are identical. Unverified on 11.1.4: the plugin runctl --until stop, savevm/loadvm and the RR resume state, the CP machine at runtime and the co-sim; the default QBIN stays 10.0.0."
+evidence = ["E9430", "E9399", "E9402", "E9404"]
+
+[[claim]]
+id = "C1184"
+entities = ["qemu.a6700-cp-dmac", "qemu.a6700-cp-link", "qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9424 [O source, O run]: opt-in CP machine property cp-link-peer-pull and AP property cp-link-serve-pull (default off) with link space AP_DRAM = 3: the CP records AP request slots (HIGH window 0x2020..0x3CDF, flag +20 == 1) from inbound CP_RING WRITEs; a bank-B list the C10/C15 plan refuses is served only when its single kind-9 (src, len) equals such a slot, by READ_REQ AP_DRAM with the done bit and INTID 403 withheld until READ_RESP; the AP answers only exact (addr, len) matches of request slots it sent itself (else READ_RESP status 1); the harness forwards CP READ_REQ AP_DRAM and the AP READ_RESP, all other CP READ_REQ stay refused. E9422's 'ring page 1' is the HIGH window of page 0."
+evidence = ["E9424", "E9422", "E9239"]
+
+[[claim]]
+id = "C1185"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9424 [O, run m6a-r1, cold, lockstep 1 ms, budget 40 s, binary m6a-20f96890]: all 55 AP request bodies reach the CP: 55 CP READ_REQ AP_DRAM, 55 AP SERVE and 55 CP DONE with SHA-256, 0 abort bank B (m5e-r2: 55), 0 refusals, 0 unserved reads, 0 BUG/Oops/transfer fail; the first request matched the pre-run expectation (WRITE #10, 0x4081ff5c0 len 0x60). Request A arrives as 00 01 00 00 6f 09 77 82 00.. (reply qid 0x8277096F), cmd 4 as 04 00 00 00 00 00 00 00 from src 0x811d619d."
+evidence = ["E9424"]
+
+[[claim]]
+id = "C1186"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9424 [O-neg]: in m6a-r1 the CP publishes 47 own messages (the 46 of m5e-r2 plus 56 B to 0x830A097D, the src of the 0x92F00962 request: the Adam driver event task answers a pulled body, contradicting E9425 row 10 'no reply' for this event) and none to 0x8277096F or 0x811D619D; the AP sends no request B, is_empty or further cmd-4 row; AP gates: G1 once (icount 12,177,151,359), G2 and later 0 hits, 0 GPE doorbells, 0 draws."
+evidence = ["E9424", "E9425", "E9412"]
+
+[[claim]]
+id = "C1187"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9424 [O static, I]: the OptionInstall server 0x590498 would reply to request A (byte1 1 -> 0x590564 -> 0xBFAE3C -> 0x559190(u32[body+4], 12, wait 1) -> osal_snd_msg at 0x59062C) and has a static task-table entry at 0xE9076C (entry 0x590499, prio 0x9E); the LIF server 0x400AA4 has no static entry, its task descriptor (entry 0x400AA5, prio 0x6D) is built in RAM at 0x0194FEFC by 0xA7ACC0 and runs only if a creator starts it [I]; 0x559190 retries with wait after a pool-empty -0x3FF via 0x557A30, a candidate block [I]."
+evidence = ["E9424", "E9425"]
+
+[[claim]]
+id = "C1188"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9428 [O tool, A input]: a6700_cp_backup_overlay make-mapb --ids adam,0x01250003 rebuilds Backup map A from an explicit list of map-B ids (sentinel in place, absent word repointed, missing record run relocated), output Backup-caminit-overlay-6c7b-mapB-mapAfix.bin 69e7eea2... from config E 3b6c1c4d... (M6a: 0x01250003 = 0x01 gates the lens-BL server task); list-missing finds 5,405 present map-B items that map A lacks (5,106 no record, 299 all-ones sentinel) in 72 modules, largest 0x66 (1,600), 0x69 (756), 0x5E (671), 0x58 (320), 0xF9 (238). [A]: the retail map A equals map B for listed ids; producer [U]."
+evidence = ["E9428", "E9423", "E9424"]
+
+[[claim]]
+id = "C1189"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9432 [O static, O run, I order]: the CP loader (loader_spi.bin, AArch64 EL3 at 0xFE049000) releases cores 1..3 only through its RAM mailbox 0xFE005000 (ready byte +0x1C+cpu, entry +0xC+4*cpu) plus dsb/sev: release 1 at 0xFE049488..0xFE0494B4 (entry 0xFE049000), hand-off at 0xFE04EA7C..0xFE04EAB8 (entry 0xFE0494F8); no SGI, SCU, power or timer register. Every core marks its byte 0xFF at 0xFE04947C and polls in the pen 0xFE0494C0..DC (ldrb/ands/b.eq/wfe). QEMU 10.0 WFE is a yield; under -icount the round-robin thread gives each vCPU (next virtual deadline)/ncpu instructions, so with --idle 0 (no runctl poll timer) core 0 runs a 12.5 M-instruction first slice (100 ms kick, shift=1, 4 cores) and finishes both releases (the hand-off sev is at global icount 10,485,449 in icx-r1) before cores 1..3 start; they then mark 0xFF after the clear and stay in the pen at 0xFE0494CC (adam-r1)."
+evidence = ["E9432", "E9428", "E9244"]
+
+[[claim]]
+id = "C1190"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9432 [O run icx-r1, QEMU icx-c85134ca]: opt-in machine property cp-rr-slice-ns=N (default 0; a6700_cp_run --rr-slice-ns N) arms a no-op QEMU_CLOCK_VIRTUAL timer on the absolute grid k*N that caps -icount round-robin slices at N/(2 ns*ncpu); no QEMU core patch (version-independent). With N = 1 ms and the adam-r8 recipe under -icount shift=1,sleep=off: pen exits 6 (3 cores x 2 releases), secondary hand-offs 3, cpapp entries 4; G2a..G8 entry and the G8 LoadFile wait 0x62BE40 hit once each on vcpu 1; adam_ready 0; first-hit gate sequence and the 50 adam-stub lines identical to adam-r8; at 60 s all four vcpus idle at 0x5E94F8. Only 1 ms is verified."
+evidence = ["E9432", "E9428"]
+
+[[claim]]
+id = "C1191"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9432 [O receipts]: the lockstep co-sim was not affected by the icount pen race: in m5e-r2, m6a-r1 and m6b-r1 (cold CP, timebase-quantum-ns=1000000, which caps slices at 125 k instructions per vCPU) 0 of 8,672 / 8,672 / 15,876 CP PC samples are in the loader and CPUs 1..3 are in cpapp from the first sample at 0.5 s. Lead [I, unchecked]: icount_get_limit also takes QEMU_CLOCK_REALTIME deadlines, so slice boundaries can follow host-time timers (C1045)."
+evidence = ["E9432", "E9393", "E9413"]

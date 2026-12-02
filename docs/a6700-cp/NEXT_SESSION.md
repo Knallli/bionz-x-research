@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9422, plus E9413, E9420, E9427)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9432)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -30,10 +30,10 @@ the scanout draw count, not the ring head.
 
 | Track | Stop point | Run of record |
 | --- | --- | --- |
-| M0 AP-only (cp-peer stand-ins, PROBE) | Frame-loop thread blocked in `scr0039_boot_controller::process_power_on` (condvar wait, never returns); one clear draw; first blocking sync row `0x0329` (acked without reply), `0x0327` second candidate [U] | E9419 `e9419-r1` (ladder `ap-g12`, binary `bins/g12-c4c915cd`) |
-| M0 co-sim (real CP) | G1 only, G2 never, 0 draws; the real CP runs its inbound path for all 55 AP requests, but the CP DMAC model aborts every payload pull (AP DRAM source, no CP->AP read path), so no request body reaches a CP service (E9422 [O/I]) | E9412 `m5e-r2` (binary `bins/m5e-b5456b02`), decoded in E9422 |
+| M0 AP-only (cp-peer stand-ins, PROBE) | E9426 (`e9426-r1`, binary `bins/g13-095c1dd1`, ladder `ap-g13l`): `run_i` passes the HDMI block (`0x010a`, `0x0101`, `0x0117` x5), `0x0329`, `0x0327` with zero-status stand-ins, then stops at the dataflow row `0x905a0048` len 48 (acked, no reply); `process_power_on` still never returns; one clear draw; `ldec=on` saw 0 jobs | E9426 `e9426-r1` |
+| M0 co-sim (real CP) | G1 only, G2 never, 0 draws. With `cp-link-peer-pull` + `cp-link-serve-pull` all 55 AP request bodies reach the CP (E9424 `m6a-r1`); the Adam event task answers, but OptionInstall (request A) and LIF cmd 4 send no reply. E9425 (static): only these two rows wait for a reply; both CP servers are decoded | E9424 `m6a-r1` |
 | M5 link transport | Closed: pull + defer + bell-out + latch, head 35, 46 pulls, 0 Oops to 40 s | E9412 `m5e-r2` |
-| M4 CP ready | `0x010BC9EC = 5` (G2 BOOT_ERR); G3 flag `0x01A12471 = 1` behind it; no Adam model | E9398, E9394 |
+| M4/M8 CP ready (standalone) | **G2..G7 pass, stop at the G8 LoadFile wait** (`/system/adam_app.bin`, `0x62BE40`) with `--cp-dma330 --adam-stub` and the rebuilt Backup (map A, [A]); also under `-icount` with `--rr-slice-ns 1000000` | E9428 `adam-r8`, E9432 `icx-r1` |
 | M1 time base | Lockstep skew 0, 13/15 identical; harness default still `host` | E9393 |
 
 ## Built but not yet run (pending receipts)
@@ -42,30 +42,35 @@ the scanout draw count, not the ring head.
   `plugins/pdfix-e565efb7/`). Its savevm layout differs from older binaries (older AP snapshots do not load).
 - **E9421 `ldec`** device (`a6700-ldec`, binary `ldec-61e908e6`), unrun; R5 plan steps 8-10 open.
 - **E9427** `A6700_GICDBG` opt-in (binary `bins/gicq-603a7935`, unrun; the first run records the off-state line count).
-- **In flight (not recorded yet):** M6a (E9424, CP->AP read path, edits in `sony-a6700.c`, `sony-a6700-cp.c`,
-  `a6700_link_harness.py`) and G13 (E9426, cp-seq probe replies in `sony-a6700.c`). Their records land in the next
-  consolidation; a co-sim pair rung must be rebuilt with their binary (one cold save run).
+- **E9424 pull flags** `cp-link-peer-pull` (CP) and `cp-link-serve-pull` (AP): run in `m6a-r1` (55/55). **E9426 probes**
+  `cp-hdmi-probe-zero`, `cp-adf-probe-0329-zero`, `cp-adf-probe-0327-zero`: run once (PROBE stand-ins).
+  **E9428/E9432** `cp-dma330`, `adam-stub` (+ `-status`, `-rdy-ns`), `cp-rr-slice-ns`: run standalone (`adam-r8`, `icx-r1`).
+- **In flight (not recorded yet; the shared C files `sony-a6700.c`, `sony-a6700-cp.c` and the harness are still being edited):**
+  M6a cycle 2 (reply path of request A / cmd 4), G14 (`0x905a0048` contract, further stand-in rows) and the QEMU 11.1.4
+  cut-over verification. A co-sim pair rung must be rebuilt with the final binary (one cold save run).
+- **QEMU 11.1.4 (E9430):** both machines build, AP cold run verified (G1..G7b, one clear draw); CP machine, co-sim,
+  savevm/loadvm and plugin `--until` unverified; 10.0.0 stays the default `QBIN` until the orchestrator cuts over (then rebuild
+  every ladder and pair rung).
 - **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
 ## Exact next steps (ranked)
 
-1. **Implement the opt-in CP->AP payload pull** (E9422 section 4; M6a E9424 is in flight; both machines, default off): the CP DMAC defers a bank-B
-   list whose source is the payload of a descriptor the AP published, sends one `READ_REQ` (space `AP_DRAM`), completes on
-   `READ_RESP`; the AP serves only exact matches of its own published descriptors. Then one co-sim run (E9412 recipe plus the
-   new flag and the E9417 trio) with the E9422 pass signatures; the CP replies it produces are the first real test of the
-   CP preconditions (which reply gates G2, whether `ADAM_BOOT` suffices).
-2. **`run_i` stops first at the HDMI sync row `0x010a`** (E9420: `process_power_on` waits for `sequence_boot` to finish; rows
-   `0x010a`, `0x0101`, `0x0117` x5, then `0x0329`, `0x0327`). Next: the G13 probe replies (E9426, in flight), then the
-   **static `0x0329` and `0x0327` reply contracts** (E9416 section 2: `AdfSystemSoundTable`, dispatch case `0x207`, body
-   candidate `0x66d402` [A]; `0x0327` sender not decoded). Then one AP-only run from ladder `ap-g12` with `tkey` gates on
-   `FUN_035b3a38` and the `run_i` return, plus a gate on `Lz77Decoder::decodeImpl` (libObj `0x173ccc`, R5 section 3) to learn
-   in the same run whether the boot screen decodes atlases (gate only; `ldec=on` would need a new ladder).
-3. **Static: Adam G2** (E9398 section 7): the pin reads behind code 5 (`0x628D10`, G0 pin ids) and the writer of
-   `0x01A12471`; then an opt-in Adam GPIO contract with every value [A] (INVENTORY AD2).
+1. **Why do the CP servers not reply** (E9424 section 6, E9425): the 55 bodies arrive; OptionInstall `0x590498` (reply 12 B to
+   `0x8277096F`, `u32[+4]` must be 1) and lens-BL `0x400AA4` (reply `{4,0}` to `0x811D619D`) send nothing. Gate both servers,
+   `osal_snd_msg` and the alloc slow path; M6a cycle 2 is in flight. Then one combined co-sim (E9412 recipe + both pull flags +
+   the E9417 trio) to see whether the first CP reply moves G2.
+2. **`0x905a0048` len 48** (E9426): decode `FUN_0366dfd0` (sender chain `FUN_035a7224` -> `FUN_0366e680`), its cmd and reply length,
+   then `0x032c` and `0x020b`; gate `FUN_0366dfd0`, `FUN_035a7224`, `FUN_03595444` with `tkey` to find the waiting thread. Pass
+   criteria: `AWAIT4`, `RUN_I_ret`, `SETVAL_call`, `PPO_ret`, a second redraw. Stand-in replies stay labelled PROBE; real HDMI,
+   `0x0329`, `0x0327` CP values are [U]. A `Lz77Decoder::decodeImpl` gate in the same run answers whether the boot screen decodes atlases.
+3. **Adam G8 onward** (E9428): the AP file service must answer LoadFile `/system/adam_app.bin` on `0x80BD017A` (needs item 1 working),
+   then G9/G10 (NB LoadFile), G11 (declared [A] status script), G12..G17, `ADAM_READY` (not on the M6 path, E9423). Static: which of
+   the 5,405 map-B items absent from map A (`a6700_cp_backup_overlay list-missing`) a decoded CP reader needs.
 4. **Combined co-sim run rules (for step 1):** the binary must carry `cp-link-defer-all`, `pciedma-irq-mask`,
    `pciedma-strict` and the new pull flag (check with `strings`); detached, `--max-wall` at least 3000 s, budget at least
    32 s guest.
-5. M1: find the host-time input of the 2/15 lockstep divergences (E9393 section 7), then flip the harness default.
+5. QEMU 11.1.4 cut-over (orchestrator decision, E9430): rebuild ladders and pair rungs, one co-sim smoke, then switch `QBIN`.
+6. M1: find the host-time input of the 2/15 lockstep divergences (E9393 section 7), then flip the harness default.
 
 ## Other open frontiers (unchanged, one line each)
 
@@ -78,8 +83,8 @@ the scanout draw count, not the ring head.
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9422 and the research files are uncommitted in the working tree |
-| Map | `docs/map/sources/qemu-a6700.toml` claims to C1140; superseded claims marked in place (FINDINGS (d)) |
+| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9432 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
+| Map | `docs/map/sources/qemu-a6700.toml` claims through the E9425/E9428 batch; superseded claims marked in place (FINDINGS (d)) |
 | Full suite | not run this session (owner rule); focused modules per record |
 | Device-local | `.mcp.json.bak-2026-12-01` (untracked backup, leave untracked) |
 
