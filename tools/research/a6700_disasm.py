@@ -397,6 +397,13 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
 
 # ---- xrefs -----------------------------------------------------------------
 
+def _scan_ranges(binary: Binary) -> tuple[tuple[int, int], ...]:
+    """Executable (file offset, size) ranges; a raw blob has no section table, so all of it."""
+    if binary.elf:
+        return binary.exec_ranges
+    return ((0, binary.size),)
+
+
 def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
                arch: str | None = None, base: int | None = None,
                max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
@@ -416,7 +423,7 @@ def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
     scanned = 0
     truncated = False
     for region in regions(binary, space):
-        for ex_off, ex_size in binary.exec_ranges:
+        for ex_off, ex_size in _scan_ranges(binary):
             lo = max(region.file_start, ex_off)
             hi = min(region.file_start + region.size, ex_off + ex_size)
             if lo >= hi:
@@ -437,6 +444,12 @@ def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
                 break
         if truncated:
             break
+    if scanned == 0:
+        # Never report "no matches" for a scan that read nothing.
+        raise DisasmError(
+            f"{binary.path}: xrefs scanned 0 bytes (file size {binary.size}, "
+            f"{'ELF' if binary.elf else 'raw blob'}, space {space}, "
+            f"{len(binary.exec_ranges)} executable ranges); nothing to scan")
     return {
         "file": str(binary.path),
         "arch": arch,

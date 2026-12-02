@@ -4,6 +4,7 @@ Every server is a constructed fake transport: a dict of answers keyed by endpoin
 call. No socket is opened, no Ghidra is started, and every output goes to a temporary directory.
 """
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -320,7 +321,8 @@ class DumpIndexTests(unittest.TestCase):
             (root / "cp-f382" / "ghidra").mkdir(parents=True)
             (root / "sony-gpl" / "drivers").mkdir(parents=True)
             (root / "cp-f382" / "ghidra" / "00B44E46-FUN_00b44e46.c").write_text("void FUN_00b44e46(void)\n{\n}\n")
-            (root / "cp-f382" / "ghidra" / "00540574-?.c").write_text("void f(void)\n{\n}")
+            # "?" is invalid in Windows file names, so use "_" there.
+            (root / "cp-f382" / "ghidra" / ("00540574-_.c" if os.name == "nt" else "00540574-?.c")).write_text("void f(void)\n{\n}")
             (root / "sony-gpl" / "drivers" / "x.c").write_text("int x;\n")
             (root / "notes.c").write_text("int y;\n")
             strmap_dir = Path(tmp) / "strmap"

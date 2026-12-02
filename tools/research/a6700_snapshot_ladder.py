@@ -337,7 +337,8 @@ def disk_report(ladder: Ladder, env: Env, rows: list[dict]) -> dict:
     if overlay.is_file():
         st = overlay.stat()
         out["overlay_bytes"] = st.st_size
-        out["overlay_allocated_bytes"] = st.st_blocks * 512
+        blocks = getattr(st, "st_blocks", None)  # absent on Windows
+        out["overlay_allocated_bytes"] = blocks * 512 if blocks is not None else None
     out["free_bytes"] = env.free_bytes(existing_ancestor(ladder.snapshot_dir))
     return out
 

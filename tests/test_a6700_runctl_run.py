@@ -90,6 +90,7 @@ VERDICT = json.dumps({"verdict": "reached", "end_guest_ns": 123, "end_icount": 6
                       "wait_pcs": [], "hot_pcs": []})
 
 
+@unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs AF_UNIX sockets; the a6700 runners run under WSL on Windows")
 class DriveTests(unittest.TestCase):
     def run_drive(self, verdict_json, stop_after, guard=20.0, proc_exit_after=None):
         d = tempfile.mkdtemp(prefix="rcq")

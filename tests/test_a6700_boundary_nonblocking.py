@@ -19,10 +19,18 @@ from tools.research import a6700_timebase as tb
 from tests.test_a6700_timebase import FakeMachine
 
 
+POSIX_SOCKETS = hasattr(socket, "AF_UNIX") and hasattr(socket, "MSG_DONTWAIT")
+needs_posix_sockets = unittest.skipUnless(
+    POSIX_SOCKETS,
+    "needs AF_UNIX sockets and MSG_DONTWAIT; the a6700 runners run under WSL on Windows",
+)
+
+
 def _doorbell_bytes(sequence: int) -> bytes:
     return link.encode_frame(link.Doorbell(0, link.DoorbellKind.EDGE, 1), sequence)
 
 
+@needs_posix_sockets
 class FrameReaderTests(unittest.TestCase):
     def setUp(self):
         self.a, self.b = socket.socketpair()
@@ -84,6 +92,7 @@ class FrameReaderTests(unittest.TestCase):
         self.assertEqual(self.reader.partial, 12)
 
 
+@needs_posix_sockets
 class BridgeDrainTests(unittest.TestCase):
     """A real BridgeSession over socket pairs, lockstep, handshake done by two peers."""
 
@@ -186,6 +195,7 @@ def _line(obj) -> bytes:
     return (json.dumps(obj) + "\n").encode()
 
 
+@needs_posix_sockets
 class QmpBoundaryTests(unittest.TestCase):
     def test_pipelined_batch_reads_every_reply_even_when_one_is_an_error(self):
         fx = QmpFixture([_line({"return": {"status": "paused"}}),
@@ -312,6 +322,7 @@ FAULT_AT_2500 = {"verdict": "fault", "end_guest_ns": 2500, "end_icount": 1250,
                            "vcpu": 0, "pc": "0x44c536"}}
 
 
+@needs_posix_sockets
 class RunctlRelayTests(unittest.TestCase):
     """P3: the relay reads runctl-verdict on STOP, a mid-quantum stop is not an epoch."""
 

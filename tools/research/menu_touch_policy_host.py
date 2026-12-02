@@ -3,7 +3,9 @@ import ctypes as C
 from functools import lru_cache
 from pathlib import Path
 import os
+import platform
 import shutil
+import sys
 import subprocess
 ROOT=Path(__file__).resolve().parents[2]
 class Event(C.Structure):
@@ -22,7 +24,10 @@ class Ops(C.Structure):
 def library():
     compiler=shutil.which('gcc') or shutil.which('cc')
     if not compiler: raise RuntimeError('Host C compiler unavailable')
-    output=ROOT/'artifacts/analysis'/('menu_touch_policy_test.dll' if os.name=='nt' else 'menu_touch_policy_test.so')
+    # Host-specific name: artifacts/ is shared between hosts (Syncthing), and a library built on
+    # another OS/architecture would otherwise look up to date here and fail to load.
+    tag=f"{sys.platform}-{platform.machine().lower() or 'unknown'}"
+    output=ROOT/'artifacts/analysis'/(f'menu_touch_policy_test-{tag}.dll' if os.name=='nt' else f'menu_touch_policy_test-{tag}.so')
     source=ROOT/'tools/native_camera/menu_touch_policy.c'
     if not (output.exists() and output.stat().st_mtime >= source.stat().st_mtime):
         output.parent.mkdir(parents=True, exist_ok=True)

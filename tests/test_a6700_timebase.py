@@ -170,6 +170,7 @@ class ResolveStopsTest(unittest.TestCase):
 
 
 class QmpClientTest(unittest.TestCase):
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs AF_UNIX sockets; the a6700 runners run under WSL on Windows")
     def test_greeting_events_and_error(self):
         d = tempfile.mkdtemp(prefix="qm")
         path = Path(d) / "q.sock"

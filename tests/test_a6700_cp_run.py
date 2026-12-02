@@ -5,6 +5,7 @@ import io
 import json
 import os
 import subprocess
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -222,6 +223,7 @@ class OptInFlagTests(unittest.TestCase):
                     with self.assertRaises(SystemExit):
                         cp.build_cmd(Path("/x.bin"), "on", **{keyword: bad})
 
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs AF_UNIX sockets; the a6700 runners run under WSL on Windows")
     def test_summary_records_the_effective_switches(self) -> None:
         # run() writes summary.json itself, so a no-op stub stands in for QEMU.
         with tempfile.TemporaryDirectory() as d:

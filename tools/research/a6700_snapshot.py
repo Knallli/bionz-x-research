@@ -124,6 +124,19 @@ def identity_digest(identity: dict) -> str:
     return sha256_text(json.dumps(identity, sort_keys=True))
 
 
+#: Cross-host tolerance for the size-mtime policy.  The checkout is shared (Syncthing) between APFS
+#: (1 ns mtimes) and NTFS/DrvFs (100 ns ticks); the same bytes differ by < 100 ns (e.g. ...405 vs ...400).
+#: A strict 1 us window absorbs that (and truncation/rounding either way) while any real rewrite of the
+#: image still changes the mtime by far more.  Size must always match exactly.
+MTIME_TOLERANCE_NS = 1000
+
+
+def _mtime_equivalent(rec: int | None, cur: int | None) -> bool:
+    if rec is None or cur is None:
+        return rec == cur
+    return abs(int(rec) - int(cur)) < MTIME_TOLERANCE_NS
+
+
 def _entry_diff(label: str, rec: dict | None, cur: dict | None, out: list[str]) -> None:
     if rec is None and cur is None:
         return
@@ -132,9 +145,10 @@ def _entry_diff(label: str, rec: dict | None, cur: dict | None, out: list[str]) 
                    f"current {'absent' if cur is None else 'present'}")
         return
     if rec.get("policy") == "size-mtime" or cur.get("policy") == "size-mtime":
-        for k in ("bytes", "mtime_ns"):
-            if rec.get(k) != cur.get(k):
-                out.append(f"{label}: {k} {rec.get(k)} -> {cur.get(k)} ({cur.get('path')})")
+        if rec.get("bytes") != cur.get("bytes"):
+            out.append(f"{label}: bytes {rec.get('bytes')} -> {cur.get('bytes')} ({cur.get('path')})")
+        if not _mtime_equivalent(rec.get("mtime_ns"), cur.get("mtime_ns")):
+            out.append(f"{label}: mtime_ns {rec.get('mtime_ns')} -> {cur.get('mtime_ns')} ({cur.get('path')})")
     elif rec.get("sha256") != cur.get("sha256"):
         out.append(f"{label}: sha256 {str(rec.get('sha256'))[:16]}.. -> {str(cur.get('sha256'))[:16]}.. "
                    f"({cur.get('path')})")

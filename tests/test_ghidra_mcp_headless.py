@@ -276,6 +276,7 @@ class InstalledJdkTests(unittest.TestCase):
         (bin_dir / launcher).write_text("", encoding="utf-8")
         return str(bin_dir / launcher)
 
+    @unittest.skipIf(os.name == "nt", "Windows resolves bin/java to java.exe, so the Linux launcher-name check needs POSIX")
     def test_linux_roots_are_listed_newest_first(self):
         jvm = self.root / "jvm"
         older = self.make_jdk(jvm, "java-17-openjdk-amd64", "java")

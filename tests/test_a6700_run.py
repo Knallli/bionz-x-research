@@ -1,10 +1,12 @@
 import contextlib
 import io
+import os
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
+import subprocess
 from unittest import mock
 
 try:  # discover -s tests puts tests/ on sys.path; `-m unittest tests.<module>` does not
@@ -14,6 +16,21 @@ except ImportError:
 from tools.research import a6700_run as r
 from tools.research import a6700_runctl_run as rcr
 from tools.research import a6700_verdict as verdicts
+
+
+_REAL_SUBPROCESS_RUN = subprocess.run
+
+
+def _fake_qemu_img(cmd, check=False, **kw):
+    """Stand-in for `qemu-img create`: writes the overlay path; any other command runs for real.
+
+    The runner also calls subprocess.run for `taskkill` on Windows (terminate_tree); treating that as
+    qemu-img wrote files named after PIDs into the working directory and left the stub QEMU running.
+    """
+    if cmd and Path(str(cmd[0])).name.startswith("qemu-img"):
+        Path(cmd[-1]).write_text("overlay")
+        return mock.Mock(returncode=0)
+    return _REAL_SUBPROCESS_RUN(cmd, check=check, **kw)
 
 
 class A6700RunTests(unittest.TestCase):
@@ -39,6 +56,11 @@ class A6700RunTests(unittest.TestCase):
         from unittest import mock
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("A6700_RTC_BASE", None)
+            qdir = tempfile.TemporaryDirectory()
+            self.addCleanup(qdir.cleanup)
+            patcher = mock.patch.object(r, "QBIN", write_qemu_stub(Path(qdir.name)))  # hermetic: no real build needed
+            patcher.start()
+            self.addCleanup(patcher.stop)
             cmd = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
             self.assertEqual(cmd[cmd.index("-rtc") + 1], f"base={r.RTC_BASE_DEFAULT},clock=vm")
             r.set_rtc_base("2030-05-06")
@@ -154,8 +176,7 @@ class RunctlModeTests(unittest.TestCase):
             return outcome or fake_outcome("budget")
 
         def fake_sub_run(cmd, check=False, **kw):
-            Path(cmd[-1]).write_text("overlay")
-            return mock.Mock(returncode=0)
+            return _fake_qemu_img(cmd, check=check, **kw)
 
         argv = [str(run)] + extra
         with contextlib.ExitStack() as st:
@@ -259,7 +280,7 @@ class RunctlModeTests(unittest.TestCase):
         self.assertEqual(s["pc_gates"]["plugin_sha256"], rcr.sha256_file(plugin))
         self.assertEqual(s["pc_gates"]["gates_source_sha256"], rcr.sha256_file(gates))
         plugin_arg = cmd[cmd.index("-plugin") + 1]
-        self.assertIn(f"gates={eff}", plugin_arg)
+        self.assertIn(f"gates={eff.as_posix()}", plugin_arg)
 
     def test_build_cmd_runctl_opts_default_off(self):
         base = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
@@ -284,7 +305,7 @@ class DefaultQemuBinaryTests(unittest.TestCase):
         return p
 
     def _pick(self, home: Path, host=None, env=None):
-        with mock.patch.dict("os.environ", {"HOME": str(home), **(env or {})}, clear=False), \
+        with mock.patch.dict("os.environ", {"HOME": str(home), "USERPROFILE": str(home), **(env or {})}, clear=False), \
                 mock.patch.object(r, "host_config", return_value=host or {}), \
                 contextlib.redirect_stderr(io.StringIO()) as err:
             if env is None:
@@ -292,6 +313,7 @@ class DefaultQemuBinaryTests(unittest.TestCase):
                 os.environ.pop("QBIN", None)
             return r._qemu_binary(), err.getvalue()
 
+    @unittest.skipUnless(os.name != "nt", "needs symlink semantics; the a6700 runners run under WSL on Windows")
     def test_default_is_11_1_4_current_pointer_resolved(self):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d).resolve()
@@ -389,8 +411,7 @@ class SnapshotRunTests(unittest.TestCase):
             return outcome or fake_outcome("reached", self.EVENT)
 
         def fake_sub_run(cmd, check=False, **kw):
-            Path(cmd[-1]).write_text("overlay")
-            return mock.Mock(returncode=0)
+            return _fake_qemu_img(cmd, check=check, **kw)
 
         def fake_info(path, qemu_img=None, run=None):
             return {"snapshots": self.entries, "virtual-size": 1}
@@ -551,10 +572,10 @@ class SnapshotRunTests(unittest.TestCase):
         f = self.d / "ladder.toml"
         f.write_text(f'''[ladder]
 name = "t"
-snapshot_dir = "{self.snapdir}"
-rundir_root = "{self.d / 'runs'}"
+snapshot_dir = "{self.snapdir.as_posix()}"
+rundir_root = "{(self.d / 'runs').as_posix()}"
 machine_opts = "{r.DEFAULT_OPTS}"
-gates = "{self.gates}"
+gates = "{self.gates.as_posix()}"
 event_order = ["G1", "G2"]
 
 [[rung]]

@@ -97,7 +97,8 @@ class Planner:
         raw = self.load(path)  # Always verify the input before looking up cached analysis.
         digest = self.entries[path]['sha256']
         key = digest_json({'function': name})
-        cache = self.cache_dir / self.fingerprint / digest / (key + '.json')
+        # 16-hex prefixes keep the path under the Windows MAX_PATH limit; the full identities are verified from the cached item.
+        cache = self.cache_dir / self.fingerprint[:16] / digest[:16] / (key[:16] + '.json')
         if cache.exists():
             try:
                 item = bounded_json(cache)

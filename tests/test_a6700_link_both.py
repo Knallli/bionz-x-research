@@ -234,6 +234,7 @@ class BridgeRouterTests(unittest.TestCase):
 class BridgeSessionTests(unittest.TestCase):
     """The real BridgeSession over socketpairs; a sequence gap is terminal."""
 
+    @unittest.skipUnless(hasattr(socket, "MSG_DONTWAIT"), "needs MSG_DONTWAIT; the a6700 runners run under WSL on Windows")
     def test_sequence_gap_ends_the_bridge_with_a_receipt(self):
         ap_bridge, ap_far = socket.socketpair()
         cp_bridge, cp_far = socket.socketpair()

@@ -240,6 +240,38 @@ class MainTests(_FixtureCase):
         self.assertEqual(json.loads(out.getvalue())["matches"][0]["kind"], "call")
 
 
+class RawBlobXrefTests(unittest.TestCase):
+    """Raw blobs (e.g. cpapp-b.bin) have no section table; xrefs must scan the whole file."""
+
+    ARM_NOP = bytes.fromhex("0000a0e1")
+    ARM_BL_PLUS8 = bytes.fromhex("020000eb")  # at 0x108004 -> 0x108014
+
+    @classmethod
+    def setUpClass(cls):
+        FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+        cls.arm = FIXTURE_DIR / "fixture_raw_arm.bin"
+        cls.arm.write_bytes(cls.ARM_NOP + cls.ARM_BL_PLUS8 + cls.ARM_NOP * 6)
+        cls.empty = FIXTURE_DIR / "fixture_raw_empty.bin"
+        cls.empty.write_bytes(b"")
+
+    def test_raw_blob_xrefs_scans_and_matches(self):
+        result = d.find_xrefs(self.arm, 0x108014, base=0x108000, arch="arm", space="vaddr")
+        self.assertEqual(result["scanned_bytes"], 32)
+        self.assertEqual([m["address"] for m in result["matches"]], [0x108004])
+        self.assertEqual(result["matches"][0]["kind"], "call")
+
+    def test_empty_blob_fails_loudly_with_path(self):
+        with self.assertRaises(d.DisasmError) as ctx:
+            d.find_xrefs(self.empty, 0, base=0, arch="arm", space="vaddr")
+        self.assertIn("not inside a mapped region", str(ctx.exception))
+        self.assertIn("fixture_raw_empty.bin", str(ctx.exception))
+
+    def test_cli_exit_2_on_zero_scan(self):
+        rc = d.main(["xrefs", str(self.empty), "0", "--base", "0", "--arch", "arm",
+                     "--space", "vaddr"])
+        self.assertEqual(rc, 2)
+
+
 @unittest.skipUnless(IM_ELF.is_file(), "im.elf artifact not present")
 class ImElfCrossCheckTests(unittest.TestCase):
     def test_vaddr_and_ghidra_agree_on_im_elf(self):
