@@ -516,9 +516,63 @@ rebuild it after them.
 
 ## 3. Probe conventions
 
-### 3.1 Early-exit gates for `a6700_run`
+### 3.0 Run controller mode (default; acceptance E9399, snapshots E9396, rules in `docs/a6700-cp/FINDINGS.md` section (e))
 
-Do not give a QEMU run a large timeout as its end condition. `a6700_run` ends at a gate and
+The former run-termination plan file was removed by the owner after implementation. Its phases are now documented by
+[E9399](evidence/9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md) (P0-P2 acceptance),
+[E9396](evidence/9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md) (P4 snapshots, implementation log in
+its section 9), [E9393](evidence/9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md) (P3 lockstep
+boundary) and [FINDINGS.md section (e)](a6700-cp/FINDINGS.md#e-tooling-and-process-rules-in-force).
+
+`a6700_run` and `a6700_cp_run` end a run on a guest-time event decided inside QEMU
+(`hw/arm/a6700-runctl.h`), not on host time. The runner passes `runctl=on,...`, always opens QMP
+(reads of `runctl-verdict` only, never HMP sampling), waits on the QMP `STOP` event or the process
+exit, resolves the verdict (`tools/research/a6700_verdict.py`), writes `summary.json` v2 and ends
+QEMU (QMP `quit`, then the process tree). The process exit code is the verdict code.
+
+| Verdict | Exit | Meaning |
+|---|---|---|
+| `reached` | 0 | a `--until` target event fired (PC gate, `content-frame`, `uart-stop`, ...) |
+| `idle` | 10 | all vCPUs idle in WFI, no progress event, under the instruction threshold for `--idle` guest s |
+| `budget` | 11 | `--budget` guest s used up (WFE/busy-poll spins end here, with `hot_pcs`) |
+| `fault` | 20 | a `--fault-on`/`stop=fault` gate or `--fail-on-uart` marker fired |
+| `refused` | 30 | the model refused an access (CP `cp-unmapped`, `ospi-refuse`) |
+| `guard` | 40 | host guard (`--max-wall`, log cap): an invalid run, never a guest result |
+| `error` | 2 | tool or QEMU failure, or QEMU exited without a verdict |
+
+Flags (both runners): `--budget GUEST_S`, `--idle GUEST_S` (machine default 5, 0 = off),
+`--idle-max-insns N` (default 50M per window, tuning value), `--until EVENT[,EVENT]` (repeatable),
+`--fault-on GATE[,GATE]`, `--gates FILE` (= `--pc-gates`; a gate named in `--until` gets
+`stop=target`, one in `--fault-on` gets `stop=fault`, written to `<rundir>/gates.effective.txt`;
+`stop=` tokens already in the file also work, and `stop=target` gate names are added to the
+controller's `until` list automatically), `--pc-gate-plugin PATH`, `--stop-on-uart TEXT` /
+`--fail-on-uart TEXT` (literal text matched by the in-machine UART tee, `.` is literal, regex syntax is
+refused; `uart-stop` is added to the until list). `--max-wall`/`--timeout` is only the host guard
+(runctl default: AP 1800 s, CP 600 s; legacy: 120 s / 20 s). The CP runs under `-icount
+shift=1,sleep=off` by default (`--no-icount` opts out). `--legacy` restores v1 exactly (host-time monitor,
+`--stall-after`, `--stall-kill`, CP HMP stalled sampler, exit code 0); `--stall-after`, `--stall-kill`,
+`--hmp-sample`, `--dump-klog` and `--snapshot-at/--load-snapshot` are refused in runctl mode. `--qmp`,
+`--cp-link`, `--timebase-quantum-ns`, and the snapshot flags imply `--legacy` (the link harness owns
+QMP; harness integration is P3) unless `--runctl` forces the controller.
+
+`summary.json` v2 keeps every v1 key (`verdict` now holds the v2 name in runctl mode, `exit_status`,
+`verdict_reason`) and adds `schema_version`, `mode` (`runctl`|`legacy`), `run_verdict`
+(`name`, `exit_code`, `event {name, kind, guest_ns, icount, vcpu, pc}`, `end_guest_ns`, `wait_pcs`,
+`hot_pcs`), `runctl` (events, idle windows) and `runctl_config`; with `--gates` the `pc_gates` block
+records the plugin path and SHA-256. Repeatability is judged on verdict name, event name, `guest_ns`
+and `icount` (`a6700_verdict.same_result`). Plugins are built per QEMU build:
+`build_qemu.sh` writes `artifacts/a6700-boot/plugins/<build-id>/` (the private dir name, or `shared`)
+and the runners look next to the build of `QBIN`. Example:
+
+```
+QBIN=~/qemu-a6700-build/rc3/qemu-10.0.0/build/qemu-system-aarch64 \
+  venv/bin/python -m tools.research.a6700_cp_run <new-rundir> --idle 5 --budget 120 ...   # exit 10 on idle
+```
+
+### 3.1 Early-exit gates for `a6700_run` (legacy mode, `--legacy`)
+
+Do not give a QEMU run a large timeout as its end condition. In `--legacy` mode `a6700_run` ends at
+a host-time gate (superseded by 3.0; `stall`/`head-freeze` are never a stop claim) and
 records the verdict as `verdict` and `verdict_reason` in `summary.json` and `summary.txt`:
 
 | Flag | Verdict | Meaning |

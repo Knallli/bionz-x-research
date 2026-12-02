@@ -23,8 +23,12 @@ Conventions:
 | a6700_preflight | `venv/bin/python -m tools.research.a6700_preflight [--json]` | CLI. Read-only start-of-session checks: QEMU binary and whether the machine sources are newer, boot inputs, running QEMU processes, gdb ports, the project each Ghidra port serves, disk, Python, Java. Starts and changes nothing. |
 | build_qemu.sh | `sh emulators/qemu-a6700/build_qemu.sh <qemu-10.0.0 tree> [<private dir>]` | Script. Installs the machine into a QEMU 10.0.0 tree and builds `qemu-system-aarch64`. With a private dir (one per agent) it clones the tree there and builds the clone; run the result with `QBIN=`. |
 | a6700_env | `venv/bin/python -m tools.research.a6700_env [--json] [--write-config]` | CLI. ILCE-6700 environment readiness and pinning for the whole toolchain. `--write-config` writes configuration; read `--help` first. |
-| a6700_run | `venv/bin/python -m tools.research.a6700_run [--stop-on-uart REGEX] [--fail-on-uart REGEX] [--stall-after S] [--max-wall S]` | CLI. Single runner for the `sony-a6700` QEMU machine. Use it for the observer-free run that any stop claim requires. The verdict is `verdict` in `summary.json`; SIGTERM stops its QEMU too (SIGKILL would orphan it). |
-| a6700_cp_run | `venv/bin/python -m tools.research.a6700_cp_run <rundir> [--max-wall S] [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after S] [--no-hmp-sample] ...` | CLI. Runner for the ILCE-6700 co-processor machine (`sony-a6700-cp`). The gates are the `a6700_run` ones (`StopRules`, reading `cp-uart.log`); `--timeout` is the old name of `--max-wall`. `cp-uart.log` has been empty in every receipt, so UART gates do not fire yet. |
+| a6700_run | `venv/bin/python -m tools.research.a6700_run <rundir> [--budget S] [--idle S] [--until EVENT,...] [--fault-on GATE,...] [--gates FILE] [--stop-on-uart TEXT] [--fail-on-uart TEXT] [--max-wall S] [--legacy]` | CLI. Single runner for the `sony-a6700` QEMU machine. Default mode: the in-machine run controller ends the run (verdicts `reached`/`idle`/`budget`/`fault`/`refused`/`guard`/`error`, exit codes 0/10/11/20/30/40/2, `summary.json` v2 `run_verdict`); `--legacy` restores the v1 host-time monitor (`--stall-after`, `--stall-kill`, exit 0). See SESSION_SETUP 3.0. SIGTERM stops its QEMU too (SIGKILL would orphan it). P4 snapshots (runctl mode only): `--snapshot-on EVENT [--snapshot-tag TAG] [--snapshot-dir DIR] [--load-snapshot PARENT]` ends the run at EVENT (a `--gates` name, `content-frame` or `uart-stop`), takes one `savevm` over QMP while paused there (no periodic HMP), quits QEMU, then writes the manifest; exit 50 = verdict fine but no snapshot written. `--runctl --load-snapshot TAG [--snapshot-dir DIR]` verifies the manifest first (refuses on any mismatch, QEMU is never started), starts QEMU with `-S -loadvm TAG`, sends `cont` over QMP; budget/idle count from the load point and `summary.json` gets `snapshot_loaded` (first `runctl-out` line, `load_guest_ns`/`load_icount`). Without `--runctl`, `--load-snapshot` stays the legacy HMP path. No `--cp-link`/`--qmp-external` with snapshots. **Auto start (E9396, owner order):** in runctl mode with neither `--load-snapshot` nor `--snapshot-on`, the runner picks the latest fresh ladder rung (`--ladder FILE`, default `tools/research/a6700_snapshot_ladder.toml`) whose identity matches and that lies before every `--until`/`--gates` target (ladder `event_order`, or `--from-rung RUNG`) and before the budget end; it clones the ladder overlay into the rundir (APFS clonefile / reflink) and loads it; the budget counts as an absolute end from guest 0. `--cold REASON` forces a cold boot (only when the boot itself is under test); without a rung the runner prints a NOTICE naming `a6700_snapshot_ladder build` and boots cold, and `--require-snapshot` turns that into a refusal. `summary.json` records `start` (`cold` / `snapshot:<tag>`), `start_reason` and `start_detail`. Co-sim (`--cp-link`/`--qmp-external`) records `cold (co-sim, M7 pending)`. Savevm/loadvm on the AP needs a QEMU built with `emulators/qemu-a6700/patch_rr_resume.py` (TCG round-robin resume state in the stream; applied by `install_machine.sh`). |
+| a6700_cp_run | `venv/bin/python -m tools.research.a6700_cp_run <rundir> [--budget S] [--idle S] [--until EVENT,...] [--fault-on GATE,...] [--gates FILE] [--max-wall S] [--no-icount] [--legacy] ...` | CLI. Runner for the ILCE-6700 co-processor machine (`sony-a6700-cp`). Same run-controller mode and verdict/exit codes as `a6700_run` (CP under `-icount shift=1,sleep=off`, no HMP sampler); `--gates` adds the PC-gate plugin for AArch32 CP gates (`abs`, `stop=fault`). `--legacy` restores v1 (HMP `stalled` sampler, exit 0); `--timeout` is the old name of `--max-wall`. |
+| a6700_runctl_run | library: `tools/research/a6700_runctl_run.py` | Shared driver of the two runners: machine property strings, gate-file `stop=` tokens, QMP wait on `STOP`/exit, `runctl-verdict` read, per-build plugin lookup (`plugins/<build-id>/`). |
+| a6700_snapshot_ladder | `venv/bin/python -m tools.research.a6700_snapshot_ladder [--ladder FILE] {list,status,build [--through RUNG] [--dry-run],run RUNG [-- runner args],drop RUNG,reset --yes}` | CLI (P4). Snapshot ladder of the AP: named rungs (default `tools/research/a6700_snapshot_ladder.toml`: `boot-uart` (UART "Brought up 4 CPUs"), `appfw-G1` (G1_frame_loop), `first-screen-G7b` (G7b_post_open); `[ladder] event_order` places run targets for the auto start; E9396) in ONE qcow2 overlay (`<snapshot_dir>/emmc.qcow2`, one tag per rung). `build` creates missing rungs event-driven (`a6700_run --runctl --snapshot-on EVENT --load-snapshot PARENT`), `list` shows state (`fresh`/`missing`/`blocked`/`stale`), vm-state size, overlay size and free disk, `run RUNG` starts a run from a fresh rung. A stale rung (QEMU binary hash, machine options, icount, input hashes, plugin build, rung definition, parent or qcow2 snapshot entry changed) is refused (exit 3), never rebuilt silently; `drop` removes a rung and its descendants, `reset --yes` deletes only the overlay and manifests. Refuses to build below `min_free_gib` (default 6). Unit tests with fakes: `tests/test_a6700_snapshot_ladder.py`. |
+| a6700_snapshot | library: `tools/research/a6700_snapshot.py` | P4 snapshot manifests (`<snapshot-dir>/<tag>.manifest.json`, schema `a6700-snapshot-manifest` v1: tag, event, stop guest_ns/icount, identity = QEMU binary SHA-256, machine options, icount mode, input SHA-256s, generated kemco text hash, raw eMMC base size+mtime, plugin SHA-256; qcow2 pinned by its internal snapshot entry id/vm-state-size/date/vm-clock, not a file hash because the overlay is mutable), `verify_for_load` (refuses on any difference), `savevm_via_qmp`, the `on_final` hook of `a6700_runctl_run.drive`. Tests: `tests/test_a6700_snapshot.py`. |
+| a6700_verdict | library: `tools/research/a6700_verdict.py` | Verdict names, exit codes, `summary.json` v2 writer, `runctl-out` JSONL reader, `same_result` repeatability check. |
 | a6700_gates | `tools.research.a6700_gates` (import) | Library. Gate-progress watchdog for the boot chain; it has no argparse `--help`. Read the module docstring. |
 
 ## Static reverse engineering
@@ -57,6 +61,19 @@ Conventions:
 | warm.py | `venv/bin/python emulators/qemu-a6400/tools/warm.py {start,status,save,load,put,sh,lcd,press,stop}` | Script (not a `-m` module). Warm-guest test runner for the sony-a6400 mod-dev panel. Listed for completeness; it is not an A6700 entry point. |
 | hwtimer_probe | not a repository module; lives in the git-ignored analysis tree | Hardware-timer probe script. **Untrusted for stop claims** (AGENTS.md section 1). Do not cite it as evidence of a stop or idle state. |
 
+### Log volume (`log-level`)
+
+Both machines take `log-level=summary|full` (default `summary`; runners pass it only with
+`--log-level`, so older binaries are not refused). `summary` writes the first 64 lines per key of
+the high-frequency diagnostics (CP `MMIO-TRACE` per op/addr/pc; AP `-d unimp` lines for
+crypt-emmc, pbl-adc and gpe read/write per site), counts the rest and writes `a6700-log: summary
+site=... total= shown= suppressed=` lines at exit. `full` reproduces the old output line for line.
+Verdict and gate lines (UNMAPPED, refusals, UART markers, runctl events, PC-SAMPLE, OSPI-*, draw
+and CMF lines) are never limited. Default runs already pass no `-d` flags (`--unimp`,
+`--trace-int` are opt-in); the 280 MB f25 stderr logs came from `--mmio-trace` (3.28 M write
+lines). Upstream `pl330-reg: exec pc` (10 M lines, 246 MB in prof-ap1) is not limited here: it
+is only written under `--unimp`.
+
 ## CP link and device models
 
 | Tool | Invocation | Purpose |
@@ -67,6 +84,30 @@ Conventions:
 | a6700_cp_backup_overlay | `venv/bin/python -m tools.research.a6700_cp_backup_overlay {make,check} ...` | CLI. Derived CP config-blob inputs for the CAM_INIT Backup overlay. |
 | a6700_nor_image | `venv/bin/python -m tools.research.a6700_nor_image {build,check} ...` | CLI. Constructed NOR flash image for the CP OctalSPI model: lays the update package's NOR loader pformat members at their sector offsets over 0xFF fill, hash-checked, with a manifest (E9357). Input for `a6700_cp_run --cp-ospi-flash`. |
 | a6700_jiritsu_dump | `venv/bin/python -m tools.research.a6700_jiritsu_dump --output-dir DIR --loader FILE --pmca-source FILE [--partitions ...]` | CLI. Jiritsu RAM-chunk partition acquisition (CXD90057). Read `--help` and the safety rules in `emulators/qemu-a6700/AGENTS.md` before any run. |
+
+### Link harness: runctl mode (phase P3; the plan file was removed, see E9399, E9393 and `docs/a6700-cp/FINDINGS.md` section (e))
+
+With `--side both` and `--timebase icount|lockstep` the harness ends the co-sim on guest events, not host deadlines
+(`--legacy` or `--timebase host` keep v1 exactly: v1 runners, host deadlines, exit 0 pass / 1 fail).
+
+- **QMP owner: the harness**, for both machines. Both runners get `--qmp-external` (runctl mode, `--qmp` is the harness's
+  socket): they only launch QEMU, wait for the process exit, read the verdict from `runctl.jsonl`, write `summary.json` v2 and
+  compress logs. A machine ended by the harness's QMP `quit` without its own verdict reports `peer-stop` (exit 0).
+- On every QMP `STOP` the harness reads that machine's `runctl-verdict` before it counts an epoch. A non-final verdict is a
+  boundary; a final one ends the co-sim at once: record machine, verdict, event and completed epochs, send QMP `quit` to both
+  (no `cont`). A runctl stop mid-quantum is therefore never an epoch. Both final: the earlier guest event wins, ties go to `ap`.
+- Flags: `--budget S`, `--idle S` (guest seconds, per machine; the first idle machine ends the co-sim), `--until A,B`,
+  `--ap-until`, `--cp-until`, `--fault-on`, `--ap-fault-on`, `--cp-fault-on` (gate names need `--gates FILE` in
+  `--ap-extra`/`--cp-extra`). `--qemu-timeout`, connect and peer deadlines are host guards (default 1800 s in runctl mode).
+- Cross-machine `--until` names (from bridge counters, seen at the epoch boundary that drained the frame; `guest_ns` =
+  epoch x quantum in lockstep, `null` in icount): `link-first-ap-publish` (first AP WRITE routed to the CP),
+  `link-first-cp-publish` (first CP WRITE into the AP shadow), `link-first-cp-read-req` (first AP READ_REQ routed to the CP),
+  `link-first-cp-reply-in-ap-bank` (first CP READ_RESP routed back to the AP). All first hits go to `cross_events` in `harness.json`.
+- Exit code = verdict code: `reached` 0, `idle` 10, `budget` 11, `fault` 20, `refused` 30 (machine refusal or bridge route
+  refusal), `guard` 40 (relay, connect or runner deadline), `error` 2. `harness.json` keeps every v1 field (`verdict` stays
+  pass/fail) and adds `schema_version` 2, `runctl`, `run_verdict` (name, exit_code, source `ap|cp|bridge|harness`, event,
+  epochs, machine_end, reason, ended_by) and `checks` (the unchanged `validate_both_run` content checks as their own block;
+  they never change the exit code in runctl mode).
 
 ## Knowledge map
 

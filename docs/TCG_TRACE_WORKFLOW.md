@@ -86,3 +86,19 @@ venv/bin/python -m tools.research.a6700_run artifacts/a6700-boot/analysis/run-ct
 ```
 
 `--snapshot-at <guest-seconds>` saves an HMP `savevm` once the UART clock passes that second; a later `--load-snapshot <tag>` in the same run directory resumes there and skips the ~13 s boot. `unimp.log` and logs above 50 MB are deleted after the run unless `--keep-big-logs` is given (sizes are recorded in the summary).
+
+## 6. Compressed run logs (`log_store`, ILCE-6700 tooling)
+
+Run directories hold very large text logs (a CP `stderr.log` with `--mmio-trace` is about 280 MB). `a6700_run`, `a6700_cp_run` and `a6700_link_harness` therefore gzip every log of 8 MiB or more (`*.log`, `*.out`, `*.err`, `*.txt`, `*.jsonl`, top level and `scanout/`) **after QEMU has exited and `summary.json`/the verdict are final**, never while it runs. `X` becomes `X.gz` (`zcat`, `rg -z`, `gzip -dc` work). Opt out with `--no-compress-logs` (the harness forwards it to both runners). `summary.json` gets `compressed_logs` (compressed names, sizes, skip reasons).
+
+Integrity: the `.gz` is written to a temp file, streamed back, and must decompress to the identical SHA-256 and size before it is fsynced, renamed and the original deleted. The directory's `compressed.json` keeps the original SHA-256/size next to the `.gz` ones, so an old receipt hash stays provable. A file that is open by any process (`lsof`; `/proc/*/fd` on Linux; skipped with a warning on Windows), modified in the last 10 minutes (CLI default), or changing during compression is refused. Firmware, images, `*.bin`, snapshots, `usr_full`, `appfw-work` and `strmap` paths are never touched.
+
+Readers use `tools.research.log_store.open_log(path)` / `read_log_text(path)` / `log_exists(path)`: the plain file if present, else `path.gz`.
+
+```sh
+venv/bin/python -m tools.research.log_store compress artifacts/a6700-boot/f25-* --dry-run --skip-recent-hours 3
+venv/bin/python -m tools.research.log_store compress artifacts/a6700-boot/f25-* --skip-recent-hours 3
+venv/bin/python -m tools.research.log_store verify artifacts/a6700-boot
+```
+
+`compress` recurses, prints file/before/after/ratio and a freed-bytes total; `--min-bytes`, `--min-age-minutes`, `--exclude SUBSTR` and `--skip-recent-hours H` (skip run dirs with a young entry) tune it. `verify` re-checks every `compressed.json` entry (gz hash, decompressed hash and size).

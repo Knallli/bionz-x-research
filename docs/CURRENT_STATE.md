@@ -70,9 +70,9 @@ routines and `USER_TSK_INIT2`'s `tsk_init` calls `0x0010..0x0094`. The stock-Bac
 control leaves the registry/cfg zero. The frontier is now the same `pbl_adc`
 entry-0x94 wait (`0xBD8FB8`/`0x571AEC`), and the AP-CP link is still unconnected.
 
-## ILCE-6700 AP/CP co-sim state (2026-12-03)
+## ILCE-6700 AP/CP co-sim state (2026-12-02, E9201-E9422)
 
-Strategy: two-process AP+CP co-sim, critical path M0..M9 in [a6700-cp/NEXT_SESSION.md](a6700-cp/NEXT_SESSION.md). M0 scanout tap and gate list done (E9392); M1 lockstep time base built, validation pending; the CPU 2 abort is tied to missing CP inputs, not the link ([E9372](evidence/9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md), E9368 link claim refuted); the AP bell is wired ([E9376](evidence/9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md): 36 doorbells, 36 CP INTID 290 bells); the CP reaches ADAM_BOOT but not ADAM_READY ([E9373](evidence/9373-a6700-cp-log-plugin-fix-and-milestone-reach.md)). No content frame yet (one clear draw).
+Hub: [a6700-cp/FINDINGS.md](a6700-cp/FINDINGS.md) (platform facts, opt-ins, milestone stop points, corrections, tooling rules); inventory: [a6700-cp/INVENTORY.md](a6700-cp/INVENTORY.md); handoff: [a6700-cp/NEXT_SESSION.md](a6700-cp/NEXT_SESSION.md). Status: the M5 link transport is closed ([E9412](evidence/9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md): pull + defer + CP bell-out + latch, AP head 35, 0 Oops to 40 s); M0 is not reached: with the real CP the AP frame loop stops after G1 (E9412) because no AP request body reaches a CP service (the CP DMAC model aborts all 55 CP payload pulls; [E9422](evidence/9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md)), and with CP stand-ins it blocks in `scr0039_boot_controller::process_power_on` behind the sync row `0x0329` ([E9419](evidence/9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md)); the CP stops at Adam gate G2 (state 5, [E9398](evidence/9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md)). One clear draw, no content frame.
 
 ## ILCE-6700 CP technical reports as numbered evidence (E9230-E9392)
 
