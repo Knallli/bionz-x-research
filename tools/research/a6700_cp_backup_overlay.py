@@ -764,6 +764,89 @@ def _cmd_make_adam(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- repin-mapb (E9513) ------------------------------------------------------------------
+# Replace one map-A payload that an earlier run set to an [A] value with the map-B payload of
+# the same id, in place. Use: item 0x00FA006C, whose E9297/E9300 [A] value 0x5_00000000
+# satisfies CAM_INIT but not the capidtbl server task 0xE5 (E9507); map B of every camera-origin
+# copy carries 0x8_09000000 (E9311 section 3.2). The base must be hash-pinned, map A must hold
+# exactly the expected old bytes, the payload must be referenced by exactly one map-A record,
+# and the changed bytes must be exactly that payload range.
+E9446_LD_SHA256 = "1390c6f8dd5f5b97ee4c67d446421682f9f1cb5207a692a2c3c43adccbcf374e"
+REPIN_BASES = {E9446_LD_SHA256: "6c7b-mapB-g29a-tp-lif-l5-ld (E9446, the E9465/E9507 run input)",
+               **ADAM_BASES}
+
+
+def repin_mapb(base: bytes, rid: int, expect_old: bytes) -> tuple[bytes, dict]:
+    """Return (overlay, info): map-A payload of ``rid`` := its map-B payload. Fail-closed."""
+    from tools.research.cp_volume import Volume
+    vol = Volume(base)
+    if len(vol.blocks) < 2:
+        raise ValueError("Backup has no map-B block")
+    a, b = vol.blocks[0], vol.blocks[1]
+    mod, item = rid >> 16, rid & 0xFFFF
+    ra, wa = _rec_word(base, a, mod, item)
+    rb, wb = _rec_word(base, b, mod, item)
+    if ra is None or wa == _ABSENT:
+        raise ValueError(f"id {rid:#x}: map A has no present record; refusing")
+    if rb is None or wb == _ABSENT:
+        raise ValueError(f"id {rid:#x}: map B holds no value; refusing")
+    if ra.type != rb.type or ra.type in (0, 0xFF):
+        raise ValueError(f"id {rid:#x}: types {ra.type}/{rb.type} are not one fixed-size type")
+    pa, pb = _payload(base, a, ra), _payload(base, b, rb)
+    if pa != expect_old:
+        raise ValueError(f"id {rid:#x}: map A holds {pa.hex()}, not the expected "
+                         f"{expect_old.hex()}; refusing")
+    if pb == SENTINEL[:1] * len(pb) or pb == pa:
+        raise ValueError(f"id {rid:#x}: map B payload {pb.hex()} is the sentinel or unchanged")
+    users = sum(1 for i in range(a.record_count)
+                if a.record(i).data_offset == ra.data_offset)
+    if users != 1:
+        raise ValueError(f"id {rid:#x}: map-A payload shared by {users} records; refusing")
+    off = a.offset + ra.data_offset
+    out = bytearray(base)
+    out[off:off + len(pb)] = pb
+    changed = [i for i in range(len(base)) if base[i] != out[i]]
+    if not changed or changed[0] < off or changed[-1] >= off + len(pb):
+        raise ValueError("bytes outside the payload range changed")
+    if classify_mapb(bytes(out), rid) != "already":
+        raise ValueError(f"id {rid:#x}: repinned map A does not equal map B")
+    return bytes(out), {"id": rid, "offset": off, "old": pa.hex(" "), "new": pb.hex(" "),
+                        "changed": len(changed), "type": ra.type}
+
+
+def _cmd_repin_mapb(args: argparse.Namespace) -> int:
+    base_path = Path(args.base).resolve()
+    out = Path(args.out).resolve()
+    if out in {STOCK_BACKUP.resolve(), MAPB_BACKUP.resolve(), base_path}:
+        raise SystemExit("refusing to write over the base or a measured Backup")
+    if out.exists():
+        raise SystemExit(f"{out} exists; refusing to overwrite")
+    try:
+        rid = int(args.id, 16)
+        expect = bytes.fromhex(args.expect_old)
+    except ValueError:
+        raise SystemExit("--id must be hex and --expect-old hex bytes") from None
+    base = base_path.read_bytes()
+    base_sha = sha256(base)
+    label = REPIN_BASES.get(base_sha)
+    if label is None:
+        raise SystemExit(f"base sha256 {base_sha} is not a pinned Backup "
+                         f"({', '.join(REPIN_BASES)}); refusing")
+    print(f"base    sha256 {base_sha}  {label}  {base_path}")
+    overlay, info = repin_mapb(base, rid, expect)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "xb") as f:
+        f.write(overlay)
+    print(f"overlay sha256 {sha256(overlay)}  {out}")
+    print(f"[A] input: retail map A assumed to equal map B for id {rid:#010x} (E9513)")
+    print(f"id {rid:#010x} type {info['type']} payload 0x{info['offset']:x}: "
+          f"{info['old']} -> {info['new']} ({info['changed']} bytes changed)")
+    if sha256(base_path.read_bytes()) != base_sha:
+        raise SystemExit(f"base {base_path} changed during the overlay write")
+    print(f"base unchanged sha256 {base_sha}  {base_path}")
+    return 0
+
+
 def _cmd_check(args: argparse.Namespace) -> int:
     name = args.item
     spec = _item_spec(name)
@@ -816,6 +899,15 @@ def main(argv: list[str] | None = None) -> int:
     lm.add_argument("backup")
     lm.add_argument("--out", default=None, help="write the full list here (summary on stdout)")
     lm.set_defaults(func=_cmd_list_missing)
+    rp = sub.add_parser("repin-mapb", help="E9513 [A] input: set one map-A payload that holds "
+                                           "an expected earlier value to its map-B payload "
+                                           "(in place, new file, hash-pinned base)")
+    rp.add_argument("--base", required=True, help="pinned Backup (E9446 ld, config E, mapB, stock)")
+    rp.add_argument("--id", required=True, help="hex id, e.g. 0x00FA006C")
+    rp.add_argument("--expect-old", required=True,
+                    help="hex bytes map A must hold now, e.g. 0000000005000000")
+    rp.add_argument("--out", required=True, help="new output file (never overwritten)")
+    rp.set_defaults(func=_cmd_repin_mapb)
     c = sub.add_parser("check", help="static window check of item 0xFA/0x6C or 0xFA/0x7B")
     c.add_argument("backup")
     c.add_argument("--item", choices=sorted(OVERLAY_ITEMS), default="6c")

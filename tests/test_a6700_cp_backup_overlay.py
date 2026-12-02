@@ -14,6 +14,7 @@ import io
 import json
 import shutil
 import struct
+import socket
 import tempfile
 import unittest
 from pathlib import Path
@@ -313,6 +314,7 @@ class OverlayPinTests(_Fixture):
         self.assertEqual(got, self.good.resolve())
 
 
+@unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs AF_UNIX sockets; the a6700 runners run under WSL on Windows")
 class RunnerOverlayTests(_Fixture):
     """The runner with a stub QEMU that exits 0: pins, refusals and the summary record."""
 

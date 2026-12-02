@@ -230,6 +230,8 @@ records = [
   "E9503",
   # E9507 (co-sim + static, CP tasks): tsk_final is the UFI shutdown finalizer (not a boot step); E9465 phase-task stop was the GPE init; with cp-gpe=sync capsrv 0xE5 runs and NULL-stores at 0x5816d2 on Backup item 0x00FA006C = [A] 0x5_00000000 (claims C8680-C8684; C8656 superseded).
   "E9507",
+  # E9513 (static + co-sim, Backup item 0x00FA006C): the item is the CP physical base of the 0x4014-byte capidtbl; map-B 0x8_09000000 ([A] as map A) passes capsrv 0x5816d2, op-1 reply and mpr::Init; G2 not reached (AP in cold-boot step 0x323A450) (claims C8700-C8703).
+  "E9513",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
@@ -3749,6 +3751,35 @@ entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
 status = "open"
 text = "E9507 [O static, I contract]: the cmd-0x1000 payload is Backup item 0x00FA006C ({lo, hi} via FUN_00BCCEDA, from 0xAC5708 -> 0xAC7B9A as the 0xD00F answer forwarded by the 0x9004015E server 0x44C58C); the capidtbl server uses lo as a CP VA (0x5F278C page-walk check returns 0 for 0), while CAM_INIT FUN_0044C4D0 translates the 64-bit value as a physical address through the rows at 0x00CD0960 (0x5_00000000 -> 0x80000000; 0x8_00000000 -> 0; 0xFE000000 and 0xFE800000 identity). Both consumers agree only for rows 1-3 (low word = VA); the E9300 [A] overlay value 0x5_00000000 (row 0) is therefore not the retail value. The retail payload is [U]; it is the next boundary of the co-sim (no value is chosen here)."
 evidence = ["E9507", "E9297", "E9300", "E9397"]
+
+
+[[claim]]
+id = "C8700"
+entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9513 [O static, I semantics]: Backup item 0x00FA006C has two direct CP readers in cpapp-b.bin: CAM_INIT FUN_0044C4D0 (0x44C4DA; translates through 0x00CD0960, then 0x5F278C, writes 0x400 at the result) and the getter 0xAC43DA (only caller 0xAC571A in 0xAC5708, the 0xD00F answer that becomes the cmd-0x1000 reply). Capsrv task 0xE5 uses the reply's low word, and in its rcv(0x92850750) loop each message's token low word, as the VA of a table with a 0x14-byte header {0x400, 0x3FF, 0x3FF, 0x3FF, n} and 0x400 16-byte entries (0x4014 bytes; ops 1/3/4). The AP (libmpr capidtbl::Init 0x110D10, 0x10E1CC) treats the value as an opaque non-zero u64 token, keeps a private 0x4014-byte shadow and never maps it. The item is therefore the CP-bus physical base of the CP capture-ID table [I]."
+evidence = ["E9513", "E9507", "E9465"]
+
+[[claim]]
+id = "C8701"
+entities = ["qemu.a6700-cp-caminit"]
+status = "open"
+text = "E9513 [I from O]: the value of item 0x00FA006C that every reader accepts lies in window row 1 (0x8_00000000..0x8_7FFFFFFF, VA = low word) or in an eSRAM identity row (0xFE000000/0xFE800000, size 0x500000 each; the DTB has /esram@0xfe000000 and no reserved-memory node), with a writable, unshared 0x4014-byte range at the VA that 0x5F278C accepts. The camera's own map B (all camera-origin copies, E9311) holds 0x8_09000000 (VA 0x09000000 = tomco memcfg 0x7000000@0x09000000:uc; next map-B object 0x00FA0200 = 0x8_09008000). Map A holds the sentinel, so no authentic map-A value exists. E9513 uses 0x8_09000000 as the map-A value [A]. This supersedes the E9300 [A] value 0x5_00000000 for co-sim use (C8684)."
+evidence = ["E9513", "E9311", "E9507"]
+
+[[claim]]
+id = "C8702"
+entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9513 [O runs e9513-g1 gated, e9513-of observer-free and byte-identical in AP uart0/runctl and CP runctl]: with the new overlay Backup-...-l5-ld-6cB.bin (a8736fb2..., made by a6700_cp_backup_overlay repin-mapb from the E9446 ld base, 2 bytes changed) and the E9507 configuration (cpgpe-sync-e943e155, E9465 r4 options, cp-gpe=sync, 60 s lockstep), capsrv 0xE5 passes 0x5816D2 without an abort, sends cmd 0x1002, receives op 1 and sends its 24-byte reply. On the AP, OP1_r_rcv (0x8285074F) returns, cmds 0x1002/0x1003 return, and mpr::Init returns from capidtbl::Init, memory::init and dbg init."
+evidence = ["E9513"]
+
+[[claim]]
+id = "C8703"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9513 [O gates, I position]: with the capidtbl boundary passed, the AP does not reach G2 in 60 s guest time. The cold-boot sequence returns through CB_r_pwrsave (appFw 0x323AA4C, AP icount 14.13 G), but CB_r_done (0x323AB3C) has 0 hits up to icount 29.80 G. The AP is inside step 0x323A450 (callees 0x3494504, 0x3495AC4, usleep(100000), 0x356ECD4). Which callee blocks is [U] and is the next boundary."
+evidence = ["E9513"]
 
 [[claim]]
 id = "C8635"

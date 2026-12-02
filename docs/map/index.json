@@ -3819,6 +3819,7 @@
         "C8642",
         "C8643",
         "C8644",
+        "C8703",
         "C8635",
         "C8636",
         "C8637",
@@ -3982,6 +3983,8 @@
         "C8682",
         "C8683",
         "C8684",
+        "C8700",
+        "C8702",
         "C8637",
         "C8648",
         "C8690",
@@ -4813,7 +4816,10 @@
         "C976",
         "C1047",
         "C8683",
-        "C8684"
+        "C8684",
+        "C8700",
+        "C8701",
+        "C8702"
       ],
       "inactive_claims": []
     },
@@ -31541,6 +31547,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8701",
+        "file": "9311-a6700-bk4-retail-7b-values.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F25",
         "file": "9311-a6700-bk4-retail-7b-values.md"
@@ -35941,6 +35954,13 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C8700",
+        "file": "9465-a6700-cosim-capidtbl-op1-4kib-pull-split-cp-capidtbl-server-task-never-started-tsk-final-gate.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C8692",
         "file": "9465-a6700-cosim-capidtbl-op1-4kib-pull-split-cp-capidtbl-server-task-never-started-tsk-final-gate.md",
         "status": "verified-offline"
@@ -36748,6 +36768,20 @@
         "id": "C8684",
         "file": "9507-a6700-cosim-tsk-final-is-the-cp-shutdown-finalizer-capidtbl-server-null-store-on-backup-item-0xfa006c.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8700",
+        "file": "9507-a6700-cosim-tsk-final-is-the-cp-shutdown-finalizer-capidtbl-server-null-store-on-backup-item-0xfa006c.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8701",
+        "file": "9507-a6700-cosim-tsk-final-is-the-cp-shutdown-finalizer-capidtbl-server-null-store-on-backup-item-0xfa006c.md",
+        "status": "open"
       }
     ],
     "E9510": [
@@ -36785,6 +36819,36 @@
         "id": "C8694",
         "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
         "status": "inference"
+      }
+    ],
+    "E9513": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8700",
+        "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8701",
+        "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8702",
+        "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8703",
+        "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
+        "status": "open"
       }
     ],
     "README": [
@@ -43311,6 +43375,9 @@
       "qemu-a6700"
     ],
     "9510-a6700-cp-static-mmio-intno-task-census.md": [
+      "qemu-a6700"
+    ],
+    "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
