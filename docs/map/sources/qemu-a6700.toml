@@ -182,6 +182,8 @@ records = [
   "E9446",
   # E9453 (M6j/M6k): AP frame loop waits before G2 in model_future::wait for sequence 0x1E = sequence_cold_boot::run; request A +4 = 3 does not block (claims C8543-C8546, C8550).
   "E9453",
+  # E9465 (co-sim, capidtbl): opt-in link pull split carries the 0x1000-byte op-1 body; CP capidtbl server task 0xE5 never started (phase task waits for tsk_final's 0x00BF04EE signal) (claim C8656).
+  "E9465",
   # E9447 (static): CP key/dial scan contract; CP pulls mode/drive dial via its own ADC + Backup keymap, no CP->AP key frame (claims C1985-C1987).
   "E9447",
   # E9429, E9433-E9436, E9440-E9444 (M0 zero-sync LOOKAHEAD PROBE loop): cp-seq-probe-zero-sync, PL330 DMAEND/MFIFO fix, LDEC decodes, gpe-draw-spc first non-clear OSD frame (claims C1206-C1210).
@@ -207,11 +209,44 @@ records = [
   "E9460",
   # E9463 (tooling): cold-boot determinism; main-loop icount warp moved into the rr thread (patch_icount_det.py), -rtc pinned and in snapshot/pair identities (claim C2003).
   "E9463",
+  # E9478 (tooling): Windows/WSL host bring-up; QEMU 11.1.4 built in WSL (bins/wsl-det-5a2f33eb) reproduces the E9463 cold G7 identity (claim C8590).
+  "E9478",
+  # E9490-E9493 (tooling, emulator speed): AP-only and co-sim wall-time profiles; eMMC base off 9P, one SD media check per block, opt-in exact icount fast-forward of the emmc.ko wait loop (spin_ff); CP vCPU 1 spin loop; cold identity bimodal in 2 of about 17 runs (claims C8620-C8627).
+  "E9490",
+  "E9491",
+  "E9492",
+  "E9493",
+  # E9495 (static, co-sim speed): the CP hot loop 0xBD7C3C is the cpgpe/CGL C-FIFO free-count wait on the unmodelled CP GPE 0xF5500000/0xF5510000 (missing contract); E9492 register dump stale (claims C8630-C8634).
+  "E9495",
+  # E9500 (tooling, co-sim speed/teardown): O(1) cp_first_seen with identical output (-16 % CP vCPU CPU); harness confirms QMP quit EOF, SIGTERM-first cleanup receipt (claims C8640-C8644).
+  "E9500",
+  # E9501 (tooling): opt-in loop_watch TCG plugin (spin detector with polled addresses, runctl stop) and --loop-watch on a6700_run/a6700_cp_run (claims C8645-C8649).
+  "E9501",
+  # E9505 (tooling, speed): opt-in loop_watch action=ff, generic exact skip of time-only wait loops proven at run time (slice, path, access-list fixpoint, ram=/mmio=); reference identity 3/3, 68.5 s vs 74.0 s off (claims C8670-C8675).
+  "E9505",
+  # E9502 (device + co-sim, CP GPE): E9495 probe confirmed (R2 0xF5500000); opt-in cp-gpe=fifo ends the 0xBD7C3C wait; next wait is the PE-unit sync on event flag 0x4D fed by GPE ISR INTID 0x7B (claims C8650-C8655).
+  "E9502",
+  # E9503 (device + co-sim, CP GPE): opt-in cp-gpe=sync completes only the guest's PE-unit / SP syncs (status, W1C, level INTID 0x7B..0x7E); flag 0x4D set, GPE init completes on both units, CP idles with no GPE flag waiter (claims C8660-C8664).
+  "E9503",
+  # E9507 (co-sim + static, CP tasks): tsk_final is the UFI shutdown finalizer (not a boot step); E9465 phase-task stop was the GPE init; with cp-gpe=sync capsrv 0xE5 runs and NULL-stores at 0x5816d2 on Backup item 0x00FA006C = [A] 0x5_00000000 (claims C8680-C8684; C8656 superseded).
+  "E9507",
+  # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
+  "E9510",
+  # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
+  "E9498",
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
   "E9461",
   "E9462",
   # E9464 (M0 playback, static + runs pb1-r2/pb2-r1): AP reads/parses the JPEG; decode is the CP hardware JPEG codec under CP software; co-sim boundary; vdt OSD+YC mix (claims C8547-C8549).
   "E9464",
+  # E9480 (static, step 3 video-plane mix): panel composition and scanout are CP-side (VDF -> VPH 0xF42A0000, mixer VFXMIX 0xF5540000+n*0x10000); register contract, no model, no AP-only path (claims C8551-C8552).
+  "E9480",
+  # E9481 (static, VPH task decode): queue 0x906605A9 stages per-slot plane commands; frame apply FUN_00BCC2C2 on VPH sync IRQs; AIC plane ports, VPH status/IRQ registers, INTIDs VPH 0xA0/0xC5/0xC6 and VFXMIX 0x76-0x78/0xEF-0xF1; slot 1 = line/HDMI, panel = slot 2 (claims C8600-C8604).
+  "E9481",
+  # E9470 (static + device, step 2): CP JPEG codec register contract from the ddl_jpeg driver (status +0x10/+0x14, decode done = 0x10000 + AIF bit 4, INTID 0x8E+n, AIF slots, output generator); opt-in fail-closed decode model cp-jpeg, built (bins/jpeg-5d559c92) and qtest-verified, no firmware run (claims C8591-C8593).
+  "E9470",
+  # E9485 (static, step 5): the five unanswered co-sim reply-queue rows need no CP reply for the AP; 0x928708F7 receiver 0xBFDAC4; Adam 56-B reply gated by event 0x13; front-key state from a sub-micro vcom frame; the mpr::capidtbl 0x92850750 len 0x1000 row is sent and refused by the 0xFF8 pull cap (claims C8610-C8616).
+  "E9485",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -435,6 +470,20 @@ kind = "module"
 name = "AP imaging PID parameter sets (0x90030001)"
 aliases = ["0x90030001", "TYPE_PARAM_SET", "PID_SET_EE_FRAME_RATE_MODE_BY_EVF", "0x40b8", "0x402a", "0x40af", "0x401c", "0x404e", "0x4043", "0x4070", "0x4028", "0x409c", "0x4037", "cp-img-set-ack", "cp-adf-img401c", "cp-adf-img404e", "cp-adf-img4043", "cp-adf-img4070", "cp-adf-img4028", "cp-adf-img409c"]
 summary = "The send-only imaging PID sets that the AP's display sequence sends to the CP-bound queue 0x90030001 after the 0x0118 completion. E9270 decodes them as TYPE_PARAM_SET requests; E9274 acks the four known rows (IMG-0..IMG-3) and publishes nothing else. E9307 adds pid 0x401c PID_SET_SHUT_DRIVE, E9310 adds the five rows behind it (0x404e, 0x4043, 0x4070, 0x4028, 0x409c), and E9314 adds the 0x90040193 pid 0x4037 PID_SET_STILL_UNLOCK row (send-only set_still_unlock, ACK-only behind cp-adf-svc9004-4037). Each is an ACK-only row behind its own opt-in; after E9314 the head freezes at head 39 on an unmodelled 0x90030001 len-32 pid 0x4022 row. No CP-side store is modelled."
+
+[[entity]]
+id = "qemu.a6700-cp-display"
+kind = "device"
+name = "CP display path (VPH panel scanout, VFXMIX mixer, DPLMON/DPLEXT readers)"
+aliases = ["VPH", "VFXMIX", "ddl_VfxmixTransferStart", "0xF42A0000", "0xF5540000", "0xF5550000", "0xF5560000", "0x906605A9", "DPLMON", "video-plane mix", "VfxmixExecutorDevPanel", "VPH_NTSCV", "VPH_PALV", "INT_NO_XSYNC_VFXMIX0", "FUN_00BCC2C2", "FUN_005430C4", "INTID 0xA0"]
+summary = "The panel/EVF/HDMI output and the YC + OSD composition run on the CP: VDF drives the VPH scanout unit at 0xF42A0000 (plane updates through the VPH task queue 0x906605A9, commands 0x20 OSD and 0x22 YUV) and the three-instance VFXMIX mixer at 0xF5540000 + n*0x10000 (ddl_VfxmixTransferStart 0x00b93850). Register offsets and AIC ports are decoded statically (E9480); E9481 decodes the VPH task: commands are staged per output slot (panel = slot 2, EVF = 4, line/HDMI = 1) and applied by FUN_00BCC2C2 after a VPH sync interrupt (INTID 0xC6/0xC5; status IRQ 0xA0 at +0x00A0/+0x00A4/+0x00A8), planes are AIC read ports with a per-frame GO, and VFXMIX (INTIDs 0x76-0x78, XSYNC 0xEF-0xF1) is not a VPH stage; the panel reader type, the non-type-1 YUV reader, VFXMIX blend semantics and scaler fields are unknown, and the CP model maps none of these pages (fail closed)."
+
+[[entity]]
+id = "qemu.a6700-cp-jpeg"
+kind = "device"
+name = "CP hardware JPEG codec (five units, decode path model cp-jpeg)"
+aliases = ["cp-jpeg", "a6700-cpjpeg", "ddl_jpeg", "dgi_jpeg_decode", "tsk_jpeg", "0xF55A0000", "0xF300B000", "0x00527134", "0x00B5BA44", "0x0052747C", "JPEG_R4", "INTID 0x8E"]
+summary = "The CP's five hardware JPEG units at 0xF55A0000 + n*0x10000 (INTID 0x8E + n) decode still playback under CP software (SDF -> dgi_jpeg_decode 0x00527134 -> ddl_jpeg 0x00B5BA44). The codec parses the marker stream itself; the driver programs the stream and output AIF addresses, a 3-level output address generator, a YC matrix and the rate. Decode is done when the ISR sees status bit 0x10000 and AIF bit 4 (E9470). The opt-in model cp-jpeg (default off) decodes only guest-programmed streams, refuses encode/trim/scaled decode, and is qtest-verified but not yet exercised by firmware (needs the co-sim playback path)."
 
 [[entity]]
 id = "qemu.a6700-vfx"
@@ -3266,6 +3315,13 @@ text = "E9463 [O runs c1, c2, l1 on bins/det-b69f3fc7; I mechanism]: the host-ti
 evidence = ["E9463", "E9460", "E9431", "E9432", "E9393"]
 
 [[claim]]
+id = "C8590"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9478 [O run winsmoke-c1 on bins/wsl-det-5a2f33eb, Linux x86_64 under WSL2; I cross-host]: a QEMU 11.1.4 tree built from the repository sources at 7359bc97 (binary SHA-256 5a2f33eb..., carries patch_icount_det) reaches G7_open_screen_i in one cold run at guest 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8, identical to the E9463 value on bins/det-b69f3fc7 (macOS arm64). One trajectory only; co-sim and other targets not checked [U]. Snapshot ladders are per binary and Syncthing-shared, so a second host builds host-suffixed ladders; rung staleness also trips on backing-image mtime_ns granularity (NTFS 100 ns) [O]."
+evidence = ["E9478", "E9463"]
+
+[[claim]]
 id = "C2004"
 entities = ["qemu.a6700-gpe"]
 status = "verified-offline"
@@ -3327,3 +3383,502 @@ entities = ["qemu.a6700-appfw"]
 status = "verified-offline"
 text = "E9453 [O run m6l-r1, QEMU 11.1.4 q11.1.4b]: sequence_cold_boot::run (0x0333a594) runs in co-sim and its three GetMediaIDByAttribute sync calls to 0x80CF016D return; it stops before the return of FUN_0359f884 -> FUN_0361727c = mpr::Init (libmpr) or one of the three small calls before it. The real CP answered the capture-ID attach 0x9004015E cmd 0x1000 with {1, 0x1000, token 0x5_00000000} and a {1, 0x1001} message; no 0x92850750 table transfer is sent; G2 0 hits."
 evidence = ["E9453", "E9216"]
+
+[[claim]]
+id = "C8656"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "refuted"
+superseded_by = "C8681"
+text = "E9465 [O runs e9465-r1..r4, binary bins/e9465-1f45134f, observer gate runs]: with the opt-in cp-link-peer-pull-split (CP) and cp-link-serve-pull-split (AP) the 0x1000-byte mpr::capidtbl op-1 body {token 0x5_00000000, op 1} reaches the real CP in two READ_REQ chunks (0xff8 + 0x8); the AP then blocks in libmpr osal_rcv_msg_tmo(0x8285074F, -1) at 0x10e49c because the CP-side 0x92850750 server (task 0xE5, entry 0x5814f4) never runs: its act_tsk (0x66e384) is in CP boot list 2, and the boot phase task 0x670172 stops in list 1 on its second wait for 0x00BF04EE (0x66de66), whose only signaller is tsk_final (0x15373c -> 0x15376c), not entered by guest ~28 s. G2 0 hits. Why tsk_final does not run is open."
+evidence = ["E9465", "E9453", "E9485", "E9437"]
+
+[[claim]]
+id = "C8551"
+entities = ["qemu.a6700-cp-display", "qemu.a6700-vfx", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9480 [O static, cpapp-b.bin]: the panel/EVF/HDMI output and its plane composition are CP code: VDF (VdfDisplayVphDrvCall, VfxmixExecutorDevPanel/Evf/Hdmi), the VPH scanout unit at 0xF42A0000 (AIC read ports 0xF42A1280..0xF42A4300, OSD/YUV plane updates as commands 0x20/0x22 to the VPH task queue 0x906605A9) and the VFXMIX mixer, three instances at 0xF5540000 + n*0x10000 (registers +0x1004/+0x107C/+0x1080/+0x10B8/+0x1100/+0x1118, AIC ports +0x200/+0x280/+0x380, entry ddl_VfxmixTransferStart 0x00b93850). This withdraws E9464's inference that av-cam vdt_flow_osd_mix composes the presented panel image; the AP mix is the OSD-layer step whose output osdTrans hands to the CP."
+evidence = ["E9480", "E9464", "E9286", "E9290"]
+
+[[claim]]
+id = "C8552"
+entities = ["qemu.a6700-cp-display"]
+status = "retracted"
+superseded_by = "C8604"
+text = "E9480 [I/U]: no AP-only guest path reaches the video-plane mix (the CP is a stand-in in AP-only runs) and no model was built: the VPH register file, the VFXMIX blend semantics and the XSYNC_VFXMIX/VPH interrupts are unknown, and no CP run log has an UNMAPPED stop on 0xF42A..../0xF554..-0xF556../0xF4C0..../0xF4C4.... [O-neg]. Next: decode the VPH task (queue 0x906605A9) to its register writes; model only after M6 co-sim reaches the CP display path (contract E9480 section 7)."
+evidence = ["E9480"]
+
+[[claim]]
+id = "C8600"
+entities = ["qemu.a6700-cp-display"]
+status = "verified-offline"
+text = "E9481 [O static, cpapp-b.bin]: the VPH queue 0x906605A9 programs no hardware. Its receiver FUN_005430C4 (drained by FUN_00BA5D3A at the start of the frame apply FUN_00BCC2C2) stages each command per output slot s at 0x02263BB0 + s*0x488: cmd 0x20 OSD (slot = payload word 12, dirty +0x190, 16 words at +0x198) and cmd 0x22 YUV (slot = payload word 26, dirty +0x38, 0x98 B at +0x40), converting the 64-bit buffer address to an AIF address through the window table 0x00CD07E0. VDF device ids map to slots P(1) -> 2, E(2) -> 4, H(4) -> 1 (FUN_001F6ACC, FUN_001F71FC, _VDF_P/E/H_UpdYuv), so the panel is slot 2 and the slot-1 path (param_1 == 1) is line/HDMI."
+evidence = ["E9481", "E9480"]
+
+[[claim]]
+id = "C8601"
+entities = ["qemu.a6700-cp-display"]
+status = "verified-offline"
+text = "E9481 [O static]: VPH interrupts and frame tick: INTID 0xA0 'VPH' (INTNO 0x00E8C1F0, handler 0x00BC7525) reads status +0x00A0, sets event flag 0x48 bits 16..19 from status bits 4..7 and writes the status back to +0x00A4; init writes +0x00A8 = 0xF0. INTID 0xC6 'VPH_NTSCV' (0x00BC72AB) and 0xC5 'VPH_PALV' (0x00BC7371) set event 0x48 bits 0 and 1. The VPH task FUN_0054F828 (wait mask 0x3F3F13) runs the frame apply FUN_00BCC2C2 via FUN_00BCC544 on bit 0x100 and on bits 0x3 in modes 6..8. Names come from the INTID-indexed pointer array 0x00E8CB98, validated by INT_JPEG0..4 = 0x8E..0x92 (E9470)."
+evidence = ["E9481", "E9470"]
+
+[[claim]]
+id = "C8602"
+entities = ["qemu.a6700-cp-display"]
+status = "verified-offline"
+text = "E9481 [O static]: VPH planes are AIC read ports (table 0x010E3920): 0xE9 R1, 0xEA R3, 0xEB R4, 0xEC R5, 0xED R7, 0xEE R8, 0xEF R9, 0xF0 R10. Slot 1 uses R3 for OSD and R1/R7/R8/R9 for up to four YUV strips; slots 2..6 use R5 for OSD and, only for reader type 1 (0x019CA308[n]), R4/R10 for YUV; other types program no VPH AIC port. Per port: +0x20 = AIF address bits 0..23, +0x18 = bits 24..33, +0x24 = line bytes, +0x28..+0x44 = step/count pairs, +0x14 bit 8 = second-field flag, +0x00 control, and GO = +0x00 bit 0 after a busy check. Slot-1 OSD also writes 0xF42AE030/E038, +0x0184 bit 1 (layer on), +0x0448, +0x018C/+0x0190 and the scaler blocks 0xF42A6500 + 0x200*i (ratio (out<<13)/in). No commit or latch register follows the GO bits in the apply paths [O-neg]; +0x0038 bits 9..11 are debug timing markers and +0x0108 bit 0 is a mode-switch kick [I]."
+evidence = ["E9481", "E9480", "E9290"]
+
+[[claim]]
+id = "C8603"
+entities = ["qemu.a6700-cp-display", "qemu.a6700-vfx"]
+status = "verified-offline"
+text = "E9481 [O static]: VFXMIX interrupts: INTIDs 0x76..0x78 'VFXMIX0..2' (handlers 0x00B93C7B, 0x00B93E01, 0x00B93E07; meaning unknown) and 0xEF..0xF1 'INT_NO_XSYNC_VFXMIX0..2' (0x00B93E0D, 0x00B93E75, 0x00B93E7B). The XSYNC handler starts an armed transfer: state 3, GO on its enabled ports (0x00B93EC8 -> FUN_00B943A6), notify 0x2900000 code 1, state 0. No function reached from the VPH apply roots references 0xF5540000..0xF556FFFF [O-neg], so VFXMIX is not a VPH stage; that it feeds the panel only as a buffer producer named in a VPH plane update is [I], not traced."
+evidence = ["E9481", "E9480"]
+
+[[claim]]
+id = "C8604"
+entities = ["qemu.a6700-cp-display"]
+status = "open"
+text = "E9481 [I/U]: AP-only still has no guest path to the CP display (E9480), and a pixel-presenting VPH model is not yet justified: the panel slot's reader type 0x019CA308[0] is runtime state, the YUV reader for types other than 1 is unidentified (DPLMON candidate), port count/step, scaler and DCD field semantics and hardware latching are unknown, and no CP run has an UNMAPPED stop on 0xF42A..... Minimal model scope once a co-sim run reaches it (opt-in, fail closed): a storage register file with +0x00A0/+0x00A4/+0x00A8 and the sync INTIDs 0xC6/0xC5 at the guest-programmed MTG period, then AIC ports 0xE9..0xF0 whose GO clears only after the described read. Next static step: the writer of 0x019CA308 and the type-0 reader programming."
+evidence = ["E9481", "E9480"]
+
+[[claim]]
+id = "C8591"
+entities = ["qemu.a6700-cp-jpeg"]
+status = "verified-offline"
+text = "E9470 [O static, cpapp-b.bin base 0x108000]: the CP JPEG decode contract: unit n at 0xF55A0000 + n*0x10000 raises INTID 0x8E + n (INTNO entries 0x00E8BD04 + n*0x1C, handlers 0x00B5B523..0x00B5B573); its ISR reads status +0x10 and writes it back to +0x14, reads AIF byte +0x1000 and writes it back, and posts {1, unit, status, aif} to tsk_jpeg (queue 0x00640100); the decode handler 0x0052747C completes only when status bit 0x10000 (code 2) and AIF bit 4 have both been seen, while status 0x1 (code 1) is a decode error. Decode programming 0x00B5BA44 writes mode 2/3 (+0x0), the constant 0x011FF000 (+0x18), MCU-aligned size (+0x80/+0x84), stream AIF low/length (+0x800/+0x804), byte offset (+0x400), AIF high bits << 8 in slots +0x1218/+0x1298, the output generator +0x12A0..+0x12BC, a 3x3 YC matrix and offsets (+0x2400..+0x2448) and the rate (+0x2450); no quantisation or Huffman table is programmed. Corrects E9464's slot, table-base, Q-table, done-mask and enable-index readings."
+evidence = ["E9470", "E9464"]
+
+[[claim]]
+id = "C8592"
+entities = ["qemu.a6700-cp-jpeg", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9470 [O build + qtest]: opt-in CP machine property cp-jpeg (default off) creates a6700-cpjpeg (hw/misc/a6700-cpjpeg.c with the header decoder a6700-cpjpeg-dec.h) at the five units and the enable page 0xF300B000. Binary bins/jpeg-5d559c92 (SHA-256 5d559c92..., QEMU 11.1.4, WSL; carries other agents' uncommitted machine edits). Focused tests: the header decoder's luma equals Pillow/libjpeg-turbo byte for byte (4:2:2, 4:2:0, restart markers) and rejects non-CP streams; a qtest receipt drives the 0x00B5BA44/0x00B5B8D4 sequence on the real machine and sees status 0x10000, AIF 0x10, IRQ raise and Pillow-equal luma in CP DRAM, W1C clearing, refusals for encode mode and an undecoded offset, and with the property off an UNMAPPED stop. No firmware has run the model."
+evidence = ["E9470"]
+
+[[claim]]
+id = "C8593"
+entities = ["qemu.a6700-cp-jpeg"]
+status = "open"
+text = "E9470 [U/A]: unknown: rate 2/4/8 decode, trim semantics, the meaning of +0x18/+0x90/+0x870, the codec's writes for generator pixels outside the MCU-padded picture, the CP PA behind AIF segment 0x5_..., the INTNO flag words; assumed: {Y, C} byte order with Cb on even pixels, 4:2:0 vertical chroma repetition, the matrix arithmetic, the IJG integer IDCT, level IRQ and a 100 us latency. Next boundary: one co-sim run in which the real CP issues a playback decode with cp-jpeg=on (expected: tsk_jpeg 0x0052747C takes code 2 + AIF bit 4)."
+evidence = ["E9470"]
+
+[[claim]]
+id = "C8610"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9485 [O receipts m6i-r1, m6k-r1, m6l-r1]: the AP does send the mpr::capidtbl transfer in co-sim: CP_RING WRITE #72 slot 0x3F83860 = {len 0x1000, dst 0x92850750, src 0x8285074F}; the CP peer-pull model logs 'length outside 1..0xff8, not recorded', refuses the bank-B pull and the DMAC aborts it (no copy, status 0x00010000), so the CP never receives the body and never replies to 0x8285074F. The 0xFF8 cap is a link-model limit (one READ_RESP frame), not CP behaviour (the CP allocator accepts len <= 0x1000). Corrects C8550's 'no 0x92850750 table transfer is sent'. That this refusal is the only mpr::Init blocker is [I]."
+evidence = ["E9485", "E9453", "E9216", "E9425"]
+
+[[claim]]
+id = "C8611"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9485 [O static + receipts]: none of the E9446 'unanswered reply-queue' rows is a reply the AP waits for: 0x9101085C (touch task 0x1EA684, cmds 1..5 call panel-type ops, type 6 with the carried map-B item, no reply path), 0x928708F7 (receiver 0xBFDAC4, no reply) and the third 0x90280964 row (byte0 1 / byte1 3: OptionInstall server 0x590538 calls 0xBFA4BE(w2, w3) when state [0x01A6981B] == 1, no reply; only byte0 0 / byte1 1..2 allocate a 12-B reply) have no reply by CP contract; 0x916C0738 and 0x92F00962 are AP send-only (E9425/E9453). Refines C1983's 'candidates for the pre-G2 wait'."
+evidence = ["E9485", "E9446", "E9425", "E9439", "E9453"]
+
+[[claim]]
+id = "C8612"
+entities = ["qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9485 [O static, cpapp-b.bin]: 0xBFDAC4 is the CP receive loop of 0x928708F7 (rcv(-1) at 0xBFDAFC), not a sender as C1174/E9425 state: for w0 == 0x0092015A it stores w1 into [0x01ACEB20] when w2 == 1 (the relay trace flag) or into [0x01ACEB18] when w2 == 0 and calls 0xBFCF62, which creates a periodic timer (period 0xF4240) whose callback 0xBFD07A posts a 4-byte message to CP queue 0x902808D7; then frees the message; no reply."
+evidence = ["E9485", "E9425"]
+
+[[claim]]
+id = "C8613"
+entities = ["qemu.a6700-cp-link"]
+status = "open"
+text = "E9485 [O static, I]: the Adam driver event task 0x15DE8C sends its 56-B message to the constant qid 0x830A097D (0x15DE9E) only from event 0x13 (0x15E048 sets [0x01A12484] = 1) when config byte [0x0267475C+0xA] == 0 and [0x01A12485] == 1 (set by event 0x14, the AP body {1}); event 0x14 posts 0x13 itself only if [0x01A12484] is already 1. m6a-r1 got the 56 B (E9424), m6i-r1/m6l-r1 did not [O-neg]; the producer of the first event 0x13 is [U] (post-event 0x62D090 via the pointer-called wrapper 0x15DBD4 [I]). Next: CP gates 0x15E048, 0x15E0F2, 0x15E162."
+evidence = ["E9485", "E9424", "E9425"]
+
+[[claim]]
+id = "C8614"
+entities = ["qemu.a6700-cp-link"]
+status = "open"
+text = "E9485 [O-neg static]: the CP receiver of 0x916C0738 is not located: all nine movw/movt sites (0x1A839E, 0x67D308..0x67FBEE) are CP clients that send {cmd, reply_qid} and block on their own reply queue; no literal word holds the id. The CP hotshoe task 0x330944 instead sends RequireShoeID {1, 8} to the AP InfraHotshoe queue 0x807C0038 and polls 0x900E0218 with timeout 0. Next: an osal_rcv (0x559334) gate filtered on r0 == 0x916C0738 in one co-sim run."
+evidence = ["E9485", "E9425"]
+
+[[claim]]
+id = "C8615"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9485 [O static, cpapp-b.bin]: the key/power-state block served by the 0x90280132 front-key handler is 0x010BA3B0 (0x1B8 B, FUN_00BFC69E). FUN_00BFC908 refreshes it from a source chosen by [0x01ACDD9C] & 3: 1 = a 256-B frame at 0x016B29D0 parsed by FUN_00BFBE86 (two 0x80 halves with checksums at +0x7E/+0xFE, header bytes 0x20/0x60 or 0x40/0x40), 2 = 28 B at 0x01ACEAC8 + 10 B at 0x01ACEBC4 (XOR ^ 0xF checksums), 3 = 256 B at 0x016B28D0. The 256-B buffers are filled by task 0x58FD94 from CP queue 0x902804B6, fed by 0x73218C from the 'vcom' shared region id 0x80000001 (frame at region end - 0x180, FUN_002343E8 'set_vcom_ptr'; region lookup FUN_00730CD2 = sync {0xB, 0x15, id} to 0x008F013A; vcom channel 0x15 via FUN_0072FCC8). On change FUN_00BFD5AC pushes the block (0x1BC-B message) to AP queue 0x82C408AE. Resolves C1993's 'key-state producer [U]' down to the vcom peer, whose writer is [U]."
+evidence = ["E9485", "E9451"]
+
+[[claim]]
+id = "C8616"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9485 [I/U]: classification for NEXT_SESSION step 5: 0x9101085C, 0x928708F7 and the 0x90280964 set row are consumed by the real CP with no reply by contract; 0x92F00962 is answered once the CP Adam driver posts event 0x13; 0x916C0738 is unknown (receiver not located); 0x90280132 needs a CP-side sub-micro vcom peer model (region 0x80000001, channel 0x15, 256-B framed state) and co-sim sync-ring (mode-1) support before it can carry real key state. The cheapest next step is one observer-free m6l-rung co-sim with the pull-split opt-in so the 0x92850750 len 0x1000 body reaches the CP (C8610)."
+evidence = ["E9485"]
+
+[[claim]]
+id = "C8620"
+entities = ["qemu.a6700-board", "qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9490 [O]: 83 % of the instructions of the reference cold AP boot to G7_open_screen_i (about 10.97 G of 13,149,742,544) are one busy-wait loop of the camera's eMMC driver emmc.ko at 0xffffff8000558488 (47 instructions, nine translation blocks): it polls jiffies (0xffffff8008686980, HZ 100) through jiffies_to_timespec64 until 5e9 / clock-Hz ns have passed, so each of about 214 calls per guest second spins to the next 10 ms tick. The boot is time-bound: with the opt-in experiment -icount shift=2 G7 arrives at guest 29.88 s with 7.28 G instructions. Whether the real camera waits the same way is [U]."
+evidence = ["E9490"]
+
+[[claim]]
+id = "C8621"
+entities = ["qemu.a6700-board", "qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9490 [O, WSL host]: with the eMMC overlay's backing image on the /mnt/c 9P mount the vCPU thread is on a CPU for only about 58 % of a cold boot (about 248,000 synchronous 512-B reads through the thread pool). The same bytes on ext4 (A6700_EMMC) take the reference run from 133.2-140.8 s to 91.6-92.9 s with the reference identity (26,920,034,784 ns / icount 13,149,742,544 / pc 0x7f532930c8). No code change."
+evidence = ["E9490", "E9478"]
+
+[[claim]]
+id = "C8622"
+entities = ["qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9490 [O]: QEMU's SD model calls blk_is_inserted (one coroutine) for every data byte; that was 22.7 % of the vCPU thread's user time. patch_sd_inserted_fast.py checks once per block (data_offset == 0) in sd_read_data/sd_write_data; binary bins/e9490-sd-b8d32cbc reaches the reference identity and takes the run from 91.7 s to 75.3-78.2 s. Not wired into install_machine.sh. Remaining user time: TB lookup 41 %. The gate plugin costs 0.04 % and model logging is negligible [O-neg]."
+evidence = ["E9490"]
+
+[[claim]]
+id = "C8623"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9491 [O]: opt-in exact fast-forward. patch_plugin_icount_ff.py adds qemu_plugin_icount_ff(unit, max_units), which takes whole units from the calling vCPU's remaining -icount slice budget; plugin tools/spin_ff.c calls it for a spec-declared loop only after one executed iteration with the exact instruction count, a byte-identical register/memory key and matching SHA-256 of the code ranges (spec spin_ff_ilce6700_v200_emmc.txt). bins/e9490-ff-5eaf870d with the plugin reaches the reference identity in 3 of 3 reference-trajectory runs with identical statistics (824,166 skips, 10,917,517,388 instructions accounted, 0 refusals) in 58.0-58.2 s against 75.3 s with the plugin off. Never loaded by default; the runners have no option for it yet."
+evidence = ["E9491", "E9490"]
+
+[[claim]]
+id = "C8624"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9492 [O]: a lockstep co-sim epoch (1 ms guest) costs 30-42 ms wall. In an 8-guest-s run of 238 s the CP vCPU thread used 197.9 s, the AP vCPU thread 17.2 s, each QMP I/O thread about 15 s, the harness about 21 % of a CPU; harness boundary work is 1.1-1.3 ms per epoch. The transport is not the bottleneck."
+evidence = ["E9492"]
+
+[[claim]]
+id = "C8625"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9492 [O, I/U]: about 80 % of the CP's instructions are the loop at cpapp 0xBD7C3C (ldr r1,[r2]; cmp r1,r4; str r1,[r0]; blo), entered by vCPU 1 at guest 0.34 s (r0 0x108000, r2 0xFE0494F8, r4 0xFE005000) and not left. Only 4.5 % of the CP vCPU thread is translated code; the rest is the mid-block device-access path under -icount, MMIO dispatch and 13.4 % cp_unmapped_read (linear scan of the full 64-entry first-seen list). Whether the loop is a legitimate poll or waits for a value the CP model never supplies is [U]; decode it before any speed-up."
+evidence = ["E9492"]
+
+[[claim]]
+id = "C8626"
+entities = ["qemu.a6700-cp-link-transport"]
+status = "open"
+text = "E9492 [O]: in 2 of 4 co-sim runs the lockstep harness did not exit after its AP budget verdict (CP QEMU left running; in one run the verdict line came about 200 s late) and was stopped with SIGTERM. Cause [U]."
+evidence = ["E9492"]
+
+[[claim]]
+id = "C8627"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9493 [O]: on the WSL host 2 of about 17 cold AP runs to G7_open_screen_i reached a second fixed identity (26,918,698,888 ns / icount 13,116,356,579 / pc 0x7f3eae80c8, the unpatched cold value of E9460) with different binaries; the UART text differs from the third line ([0.000066] against [0.000065] Boot CPU), so the trajectories split within the first 66 us of guest time. The E9463 fix makes the second trajectory rare, not impossible; cause [U]. One run that misses the reference identity is not evidence against a change."
+evidence = ["E9493", "E9463", "E9460"]
+
+[[claim]]
+id = "C8630"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9495 [O static]: the co-sim CP hot loop at cpapp 0xBD7C3C (C8625) is the inner wait of FUN_00BD7C02, the CP copy of CGL cglWaitCFifoAvailableMC: it re-reads [GPE base + 0x0] until the value reaches the requested word count, then caches value - request. The base comes from table 0x01A6A398, written only by FUN_00BD7D4E with 0xF5500000 (unit 0) or 0xF5510000 (unit 1); the same library puts C-FIFO words at +0x0/+0x120, reads the S-FIFO count at +0x60, splits bursts into 0x3C-word chunks and emits 0x48000000|reg<<12|count packets with 0xDECAFACE, as the AP libgpe.so of E9206. FUN_00BD7866 prints CGL-VERSION 20180404MCA."
+evidence = ["E9495", "E9206"]
+
+[[claim]]
+id = "C8631"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9495 [O source, I]: the E9492 register dump of the CP hot loop (r0 0x108000, r2 0xFE0494F8, r4 0xFE005000, deref 0xE11F8052) is stale. The cortex-a53 CP cores run cpapp in AArch32, the plugin read x0..x14, and QEMU 11.1.4 aarch64_cpu_gdb_read_register returns env->xregs[n] without an AArch32 check; the values are the loader hand-off values and stayed constant over 76.6 M hits although the loop reloads r1 each iteration. Plugin register dumps of AArch32 code on the a53 CP cores are not evidence; use HMP info registers or memory callbacks."
+evidence = ["E9495", "E9492"]
+
+[[claim]]
+id = "C8632"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "open"
+text = "E9495 [I strong]: classification (b) missing contract, not an idle loop. The CP machine maps nothing at 0xF5500000..0xF551FFFF, so the read hits the cp.unmapped catch-all, which returns 0, and the wait (request >= 1; first blocking call is the first PE init packet FUN_00BD77AE -> FUN_00BD78EE -> FUN_00BD75E2) never ends. On hardware the idle free count is non-zero. This is the CP twin of the AP boundary E9205/E9206. The unit number vCPU 1 waits on and the runtime R2 value are [U] (probe C8634)."
+evidence = ["E9495", "E9492", "E9206"]
+
+[[claim]]
+id = "C8633"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "open"
+text = "E9495 [proposal]: the fix is an opt-in CP GPE FIFO contract (e.g. cp-gpe=fifo, default off) at 0xF5500000 and 0xF5510000, 4 KiB each (writes reach +0x2E8), with the E9206 accounting: +0x0 reads depth - C-FIFO fill, +0x60 depth - S-FIFO fill, +0x0/+0x120/+0x60 writes accepted and drained by a virtual timer, logged as not executed; other registers store. Depth 64 and 1000 ns drain are E9206 assumptions (lower bound 60 from the 0x3C chunks); sharing the AP A6700Gpe code is preferable. An E9491-style fast-forward is not the fix: the polled value is constant 0, so it would only cheapen an endless wait. Next boundary after the fix: PE-unit sync 0x01000000 and SP sync 0x10000000 waits (FUN_00BD7990/FUN_00BD7B42 -> FUN_00BD7582) whose CP interrupt and message path are [U]."
+evidence = ["E9495", "E9206", "E9212"]
+
+[[claim]]
+id = "C8634"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9495 [probe, not run]: one observer-free lockstep co-sim with the E9492 co5 CP options to guest 0.5 s, then CP QMP human-monitor-command 'cpu 1' and 'info registers' (AArch32 view). Expected PC 0xBD7C3C/0xBD7C3E, R2 0xF5500000 or 0xF5510000 (the unit), R1 0, R4 1..0x3C, R0 0x019CC484 + unit*8 + fifo*4. Any other R2 refutes C8632. In e9490-co5 the 64-entry unmapped first-seen list was full before 0.34 s, so its log neither shows nor excludes the 0xF55x read."
+evidence = ["E9495", "E9492"]
+
+[[claim]]
+id = "C8640"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9500 [O]: cp_first_seen in sony-a6700-cp.c now returns false at once when the 64-entry first-seen list is full and caches the last hit; list contents, order and limit behaviour are unchanged. Bounded lockstep co-sim of 4 guest s, binaries without (e9500-before-0ec27cb9) and with (e9500-after-7ab4480a) the change from the same tree snapshot: CP stderr.log (64 UNMAPPED lines), both runctl.jsonl, uart logs, skew trace hash and verdict (budget, 3999 epochs) are identical. Default behaviour, not opt-in."
+evidence = ["E9500", "E9492"]
+
+[[claim]]
+id = "C8641"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9500 [O]: the change removes about 16 % of the CP vCPU thread CPU time in the co-sim (106.8 s to 90.1 s over 4 guest s, same instructions) and 13 % of the run wall (126.6 s to 110.0 s; the pair ran concurrently on one host). Before/after pair, one repeat each of a 2 s run gave the same verdict and 64 UNMAPPED lines."
+evidence = ["E9500", "E9492"]
+
+[[claim]]
+id = "C8642"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9500 [O receipts of E9490 co2/co5, I]: the co-sim harness outlived its verdict because, after the terminal verdict, it sent QMP quit, closed the QMP sockets at once and waited on each runner for the whole QEMU deadline; a QEMU that stayed up held it until SIGTERM (no runner-exit log line, runner killed in the finally path with returncode 143, verdict 45 s and 200 s late). That QEMU lost the quit (QEMU drops queued QMP commands when the socket closes) is an inference, not proven."
+evidence = ["E9500", "E9492"]
+
+[[claim]]
+id = "C8643"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9500 [O]: LockstepClock.await_quit waits for each machine's QMP EOF after quit (resends once, outcomes closed/closed-after-resend/still-running in the receipt timebase.quit_outcomes), wait_runner gives a runner POST_QUIT_RUNNER_GRACE_S 30 s after quit then terminates its group SIGTERM first, and the receipt lists what was cleaned up (cleanup, per-process signals). 8 bounded co-sims exited with their verdict line within 1 s of the CP runner exit, quit outcomes closed/closed, no cleanup."
+evidence = ["E9500"]
+
+[[claim]]
+id = "C8644"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9500 [U]: no run recorded closed-after-resend or still-running, so the dropped-quit cause of C8642 and the SIGTERM-after-grace path against a real stuck QEMU are not receipted; the first such cleanup row in a future co-sim receipt is the direct evidence."
+evidence = ["E9500"]
+
+[[claim]]
+id = "C8650"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9502 [O live, HMP info registers, CPU index 1]: the E9495 probe confirms C8630/C8632: in the default lockstep co-sim (E9492 co5 CP options, binary e9490-ff-5eaf870d) CP vCPU 1 sits at PC 0x00BD7C3C/0x00BD7C3E with R2 = 0xF5500000 (GPE unit 0), R0 = 0x019CC484 (unit 0 FIFO 0 cache), R1 = 0, R4 = 1, LR = 0x00BD7C17, Thumb SYS mode, from epoch 321 (guest 0.321 s) to the end of the 0.6 s run."
+evidence = ["E9502", "E9495"]
+
+[[claim]]
+id = "C8651"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9502 [O build + qtest]: opt-in CP machine property cp-gpe (string, default off; values off/fifo, others refused). cp-gpe=fifo creates a6700-cpgpe (hw/misc/a6700-cpgpe.c) at 0xF5500000 (unit 0) and 0xF5510000 (unit 1), 4 KiB each: +0x0 reads 64 - (C-FIFO 0 + 1 fill), +0x60 reads 64 - S-FIFO fill, writes to +0x0/+0x120/+0x60 are queued, drained by a virtual timer after 1000 ns and logged NOT executed, no completion; other offsets are plain storage; no status, IRQ or command execution. Depth 64 and the 1000 ns drain are E9206 assumptions [A]. Not shared with the AP A6700Gpe (static, AP-only state). Binary bins/cpgpe-e79f40af (SHA-256 e79f40af..., QEMU 11.1.4, WSL, carries other agents' uncommitted CP edits); qtest test_a6700_cpgpe_qtest 3/3 OK."
+evidence = ["E9502", "E9495", "E9206"]
+
+[[claim]]
+id = "C8652"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9502 [O, observer-free run + two byte-identical observer runs]: with cp-gpe=fifo the CP leaves the 0xBD7C3C wait: it writes the E9206 MM init, 73 C-FIFO packets (219 words, all drained), then the PE-unit sync +0x10 <- 0x01000000, +0x0C <- 0x01000000 and packet 0x48000001, 0x00000001, 0xDECAFACE, and makes no further GPE access (no overflow, no S-FIFO word, no unit 1 access). From epoch 573 to 2 s all four CP vCPUs are in the RTOS idle wfi (0x005E94F4). The 64 UNMAPPED first-seen lines are unchanged."
+evidence = ["E9502", "E9206"]
+
+[[claim]]
+id = "C8653"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9502 [O live, HMP x at a lockstep pause]: the GPE task is blocked in the event-flag wait, not polling: flag 0x4D (control block 0x01A74A68, table 0x01A7A8D0 + id*4) has one waiter, TCB 0x01A6CD2C, wait pattern +0x48 = 0x01000000, mode +0x4C = 1 (OR), state byte 0x2A; the flag pattern is 0; flags 0x4E/0x4F/0x50 have no waiter."
+evidence = ["E9502"]
+
+[[claim]]
+id = "C8654"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9502 [O]: cost and default-off identity. Same binary: CP TCG thread 1.39 s user for 2 guest s with cp-gpe=fifo against 4.80 s for 0.6 guest s without; CP icount at epoch 573 189.6 M against 286.1 M, then about 7.5 M instructions per guest second (idle). Without the property the new binary's run is byte-identical to e9490-ff-5eaf870d (CP runctl.jsonl, AP uart0.log, timebase trace; CP stderr differs only in the run path), prints no a6700-cpgpe line and still loops with R2 = 0xF5500000. Wall times are not a controlled comparison (shared host)."
+evidence = ["E9502", "E9492", "E9500"]
+
+[[claim]]
+id = "C8655"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "open"
+text = "E9502 [O static, I names]: the next CP GPE contract is the completion interrupt. FUN_00BD7990 (PE sync) -> FUN_00BD7EC6 -> FUN_00BD75A2 = wai_flg(0x4D unit 0 / 0x4F unit 1, mask, OR) via FUN_005DDBD4; FUN_00BD7582 clears with (*0x00C12CD4 = 0x005DD8FC)(flag, ~bits). INTNO entries 0x00E8C298 + k*0x1C give INTID 0x7B..0x7E with handlers 0x00BD725D/0x00BD72A5/0x00BD72E1/0x00BD7329: each reads enable +0x0C (+0x100) and status +0x14 (+0x108) of 0xF5500000/0xF5510000, calls 0x005DD6B4 (set_flg [I]) with flag 0x4D/0x4E/0x4F/0x50 and the status, masks fired one-shot enables (0x800, 0x01111000) and writes enable & status to +0x10 (+0x104). Completing the wait needs an opt-in that executes the PE[0] <- 1 sync, sets status 0x01000000, makes +0x10/+0x104 W1C and drives INTID 0x7B; not implemented, line polarity [U]."
+evidence = ["E9502", "E9206", "E9207"]
+
+[[claim]]
+id = "C8660"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9503 [O build + qtest]: CP machine property cp-gpe gains the value sync (values off/fifo/sync, others refused; default off). sync = fifo + a6700-cpgpe property sync=on: at the drain the C-FIFO stream is parsed (header 0x48000000 | reg << 12 | count, data, optional 0xDECAFACE) and only the exact packet reg 0, count 1, data 1 (PE[0] <- 1) completes, setting status bank c bit 0x01000000 (c = C-FIFO index: +0x14 / +0x108); the S-FIFO word 0xD000 sets bank 0 bit 0x10000000; every other packet, SP write and unknown word is logged NOT executed. +0x14/+0x108 read status (writes ignored [A]), +0x10/+0x104 are W1C, line of bank c = (status & enable) != 0 on INTID 0x7B + 2*unit + c (GIC input INTID - 32). Binary bins/cpgpe-sync-e943e155 (SHA-256 e943e155..., QEMU 11.1.4, WSL); qtest test_a6700_cpgpe_qtest 4/4 OK incl. IRQ raise/W1C lower on IRQ 0 and 3."
+evidence = ["E9503", "E9502", "E9206"]
+
+[[claim]]
+id = "C8661"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9503 [O static, I names]: the CP S-FIFO SP sync FUN_00BD7B42 uses the bank-0 registers (FUN_00BD7F40(unit, 0x10000000): +0x10 clear, +0x0C enable; flag 0x4D/0x4F) and the S-FIFO word 0xD000 via FUN_00BD7A12, not +0x104/+0x108. The INTID 0x7B ISR 0x00BD725C passes the raw status to set_flg (0x005DD6B4), drops fired one-shot enables (0x800, 0x01111000) and writes enable & status to +0x10 before returning, which fits a level-sensitive line [I]; polarity and the GIC trigger configuration are [U]/[A]. INTNO words +0x04/+0x08 (1,1 for 0x7B; 2,2 for 0x7C..0x7E) are [U]."
+evidence = ["E9503", "E9502"]
+
+[[claim]]
+id = "C8662"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9503 [O, observer-free 2 s lockstep co-sim + three byte-identical observer runs]: with cp-gpe=sync the PE-unit sync completes, INTID 0x7B rises, the guest ISR writes +0x0C <- 0 and +0x10 <- 0x01000000 (line low), event flag 0x4D is released and the GPE task continues: per unit 266 words, 3 PE-unit sync completions (one without enable, no line), 8 SP syncs, 10 line raises (unit 1 on INTID 0x7D / flag 0x4F), 0 unknown words; unit 0 also writes +0x70 <- 0x3A8D3000, +0x74 <- 0x7F, +0x80 <- 1. No +0x78 doorbell, no bank-1 status, no overflow, the 64 UNMAPPED first-seen lines are unchanged; AP uart0.log is identical to the fifo run; CP icount 206,456,998 at 2 s."
+evidence = ["E9503", "E9502"]
+
+[[claim]]
+id = "C8663"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9503 [O live, HMP at lockstep pauses; stop claim from the observer-free run]: after the GPE init all four CP vCPUs are in the idle wfi (PC 0x005E94F8) from epoch 510 to 1944; at epoch 1510 flags 0x4D..0x50 have empty queues and pattern 0; the GPE task TCB 0x01A6CD2C has state byte 0x00 (E9502: 0x2A), stale wait fields (+0x44 flag 0x4F cb, +0x48 0x10000000), links to the empty queue head 0x01A6ACA0, saved SP 0x02B1FEEC, saved PC 0x005E939C. What the task (and the CP) waits on next is [U]; next step: a CP RTOS task survey at a lockstep pause."
+evidence = ["E9503"]
+
+[[claim]]
+id = "C8664"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9503 [O]: cp-gpe=fifo and default off are unchanged by the sync extension: on bins/cpgpe-sync-e943e155 the fifo 2 s run and the default-off 0.6 s run are byte-identical to E9502 gpe and off (CP runctl.jsonl d903c641/9661c701, timebase-samples.jsonl b5f007b5/456d9312, AP uart0.log 55c2192a/c68758f6, CP stderr.log without run path 879c29a1/ea1b45f7); CP icount 200,280,020 and 299,584,887 at the budget."
+evidence = ["E9503", "E9502"]
+
+[[claim]]
+id = "C8680"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9507 [O static]: tsk_final (0x15373c) is not a boot step. It is entry 0 of the 5-entry UFI (User Finalize) routine table 0xE91578 (stride 0x14, count [0xE915DC] = 5: 0x15373D, 0x551D0D, 0xBD3133, 0xBD1CCD, 0xBCF32D), launched by 0x628A78 -> 0x628478 only from 0x6283A0, the entry of per-CPU tasks 0x109..0x10C (records 0xE90A34 + k*0x28, prio 0), which first call 0x628294 = system_exit_wait = wai_flg(0x55, 1, OR) (0x5DDBD4) and print Start User Finalize. Live (e9507-g1, e9507-obs): all four wait on flag 0x55 (cb 0x01A74AE8, state 0x2A, pattern 1). The symmetric UIN table 0xE915F4 (count [0xE9170C] = 14, last entry tsk_init 0x153355) runs from 0x6283B4 (tasks 0x10D..0x110). No direct set_flg(0x55) call exists [O-neg]; the flag producer is [U], shutdown by name [I]."
+evidence = ["E9507", "E9465", "E9223"]
+
+[[claim]]
+id = "C8681"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link", "qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9507 [O static + E9465 receipts] corrects C8656: 0x66ddf2 (creates 0x00BF04EF/0x00BF04EE and waits twice on 0x00BF04EE, second at 0x66de66) is called only from tsk_init (0x153598), and gate L1_140 (0x66de60) hits on vCPU 0 before phase_task (seq 410 < 411, vCPU 1) in e9465-r3 and e9507-g1; the second wait is tsk_init's park until finalize [I]. The boot phase task 0x670172 in E9465 stopped at L1_087 = the CP GPE init call 0xBD7492 at 0x66dbf4 (last hit L1_086), i.e. the E9495 C-FIFO loop. Still valid from C8656: the opt-in pull split carries the 0x1000-byte op-1 body and the AP waits on 0x8285074F because task 0xE5 had not started."
+evidence = ["E9507", "E9465", "E9495"]
+
+[[claim]]
+id = "C8682"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9507 [O static, ARM kernel]: CP RTOS layout: act_tsk 0x005E2A60, ids 1..[0x00E91750] = 0x118, TCB = [0x01A7A458 + id*4]; TCB +0x08 static record (+0x08 entry, +0x0C prio, +0x10 stack size, +0x14 stack base; record(id) = 0xE90494 + (id - 0xE5)*0x28), +0x0C state (0 dormant, 1 ready/running, 0x2A flag wait; 0x0A/0x12/0x5A other waits [U]), +0x0E current prio, +0x14 bound per-CPU block (0x01A6A3A8/0x01A6AC20/0x01A6B498/0x01A6BD10 = [0x01A79E3C + cpu*4]) whose +0x60 + prio*8 are the ready queues with two-level u16 bitmaps +0x14/+0x16, +0x18/+0x1C saved SP/PC (start PC 0x005E9544), +0x44/+0x48/+0x4C wait object/pattern/mode. Survey (notes/e9507/cpq_tasks.py, read-only HMP x) at epoch 6526 and 35314: 280 tasks = 45 dormant, 9 ready, 141 state 0x0A, 21 flag waits, 61 state 0x5A, 3 state 0x12; the E9503 TCB 0x01A6CD2C is the phase task 0x10, dormant after both boot lists."
+evidence = ["E9507", "E9502", "E9503"]
+
+[[claim]]
+id = "C8683"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-caminit"]
+status = "verified-offline"
+text = "E9507 [O, observer-free e9507-of + byte-identical QMP-only twin e9507-obs + gated e9507-g1; bins/cpgpe-sync-e943e155, E9465 option set + cp-gpe=sync]: the phase task finishes boot lists 1 and 2, act_tsk(0xE5) runs, the capidtbl server 0x5814f4 sends cmds 0x1000/0x1001 to the CP 0x9004015E server, gets the 0x1000 reply {0, 5}, enters its init at 0x5816c2 and data-aborts at 0x005816d2 (strd 0x400,0x3FF to r5 = 0) at guest 5.42 s (CP icount 273.7 M); the exception monitor parks CPUs 0..2 at 0x625570 (em_exc_hdl 0x625528), CPU 3 stays in abt32; abort frame at 0x01B24FB4 (pc 0x005816D2, sp 0x02CE0F68, r10 0x92850750). The AP reaches G1 but neither mpr::Init nor G2 in 40 s; tsk_final 0 hits."
+evidence = ["E9507", "E9503", "E9465"]
+
+[[claim]]
+id = "C8684"
+entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9507 [O static, I contract]: the cmd-0x1000 payload is Backup item 0x00FA006C ({lo, hi} via FUN_00BCCEDA, from 0xAC5708 -> 0xAC7B9A as the 0xD00F answer forwarded by the 0x9004015E server 0x44C58C); the capidtbl server uses lo as a CP VA (0x5F278C page-walk check returns 0 for 0), while CAM_INIT FUN_0044C4D0 translates the 64-bit value as a physical address through the rows at 0x00CD0960 (0x5_00000000 -> 0x80000000; 0x8_00000000 -> 0; 0xFE000000 and 0xFE800000 identity). Both consumers agree only for rows 1-3 (low word = VA); the E9300 [A] overlay value 0x5_00000000 (row 0) is therefore not the retail value. The retail payload is [U]; it is the next boundary of the co-sim (no value is chosen here)."
+evidence = ["E9507", "E9297", "E9300", "E9397"]
+
+[[claim]]
+id = "C8635"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9498 [O diagnostic runs, WSL host]: root cause of the E9493 bimodal cold identity. The boot CPU's first round-robin slice ends deterministically at global icount 33,428 (pc 0xffffff8008096b80) in the reference trajectory. In the second trajectory a cross-thread exit request from the call_rcu thread (call_rcu_thread -> synchronize_rcu -> wait_for_readers forces the grace period -> rr_force_rcu -> rr_kick_next_cpu) ends it earlier at a host-timed count (0, 144, 16,930, 28,204, 28,552, 28,557 observed), so vCPUs 1-3 run their 3 x 78 instructions of EL3 parking code before the boot CPU's 'Boot CPU' counter read ([0.000066] instead of [0.000065]). In a full diagnostic run to G7 this kick and the deterministic resume_all_vcpus kick were the only cross-thread kicks of the boot. The second start occurred in 11 of 11 runs with the force-RCU kick and in 0 of 36 without it. Resolves the cause of C8627. The PL011 transmit is synchronous (qemu_chr_fe_write_all) and not an input [O-neg static]."
+evidence = ["E9498", "E9493", "E9463"]
+
+[[claim]]
+id = "C8636"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9498 [O]: core patch emulators/qemu-a6700/patch_rr_rcu_det.py, default on, applied by install_machine.sh to 11.1 trees after patch_icount_det.py: while icount_det_active() holds and A6700_RR_RCU_KICK is not 1, rr_force_rcu() does not kick, so the grace period ends at the end of the current icount slice. bins/e9498-rcudet-cc372390 (SHA-256 cc372390..., repository sources, plugins in artifacts/a6700-boot/plugins/e9498-rcudet-cc372390/) reaches G7_open_screen_i in 18 of 18 cold runs at the reference 26,920,034,784 ns / icount 13,149,742,544 / vcpu 0 / pc 0x7f532930c8; with A6700_RR_RCU_KICK=1 the same binary reaches the second identity 26,918,698,888 / 13,116,356,579 / 0x7f3eae80c8 in 1 of 6 runs. Focused tests: tests/test_a6700_rr_rcu_det_patch.py. bins/current not repointed."
+evidence = ["E9498", "E9493", "E9478"]
+
+[[claim]]
+id = "C8637"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9498 [I, not run]: the same force-RCU kick can explain the E9431 non-canonical boot-uart rung (icount 145,058,153 once in 8 builds), E9460's three unpatched cold values (a kick between the boot CPU's early counter reads gives further identities), and the E9431 co-sim CP +4 transient; the CP machine and co-sims run the same round-robin loop, so the patch covers them. Not verified: no ladder rebuild and no co-sim on a patched binary; macOS rate of the second start [U]."
+evidence = ["E9498", "E9431", "E9460"]
+
+[[claim]]
+id = "C8645"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9501 [O]: emulators/qemu-a6700/tools/loop_watch.c is an opt-in TCG plugin (not loaded unless --loop-watch [SPEC] is passed to a6700_run or a6700_cp_run; it writes no guest state and calls no icount API). Per TB it adds three inline counters per vCPU; a conditional callback every w instructions (default 50M) ranks the TBs of the window and calls it a spin when the k (8) busiest hold cover % (80) of the instructions; consecutive windows with the same blocks form an episode. Report: <rundir>/loop_watch.log (SPIN with TB pc/length:executions and AArch64 registers, LEAVE, SUMMARY) and a loop_watch block (plugin SHA-256, args, lines) in summary.json. Start/end resolution is one window."
+evidence = ["E9501"]
+
+[[claim]]
+id = "C8646"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9501 [O]: on the AP reference cold run to G7_open_screen_i the default spec reports the E9490 eMMC wait loop with no prior knowledge: 9 episodes, 231 of 261 windows, first at total icount 438,062,937 on TBs 0xffffff8000558488/490/4a8, 0xffffff800055e8f0/910 and 0xffffff80080fa188/1c8/288 (cover 94 %), x2 = 0xffffff8008686980 (jiffies); identical logs in two runs. A 50M window holds only 86-95 % in the loop because SD block reads are interleaved, hence the default cover of 80. On lw-4c4009b7 (E9498 patch) plugin-on and plugin-off runs (2 each) all reach guest 26,920,034,784 ns / icount 13,149,742,544; wall 134.8 s against 125.5 s (+7.4 %, concurrent pairs, noisy)."
+evidence = ["E9501", "E9490", "E9478"]
+
+[[claim]]
+id = "C8647"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9501 [O]: action=stop ends the run through qemu_plugin_runctl_event as a fault event named loop_watch (AP run: verdict fault at guest 15,995,994 ns / icount 7,997,997 for w=2M,cover=95,k=4; with stop_after=3 at 23,996,004 ns); the plugin refuses to load with action=stop when QEMU lacks the call and never exits the process. allow=PC:PC counts a listed loop without reporting it (run: allowlisted=1, reported=0)."
+evidence = ["E9501"]
+
+[[claim]]
+id = "C8648"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9501 [O]: mem=N records the last N distinct load addresses of the loop's TBs after one TB-cache flush per new episode (qemu_plugin_reset, at most 4); CP-only runs report vCPU 1 spinning at cpapp 0x5dbdd8 (loads 0x1b15fe8, 0x1b27fe8, 0x1b03fe8, 0x19dbac8) and vCPU 0 at 0x5fb430 (streaming addresses). Register reads on the CP are labelled regset=aarch32-unavailable(xregs-stale) with cpsr, because the aarch64 register API returns stale xregs for AArch32 vCPUs (E9495). The 0xBD7C3C loop and its polled addresses were not reached by CP-only runs [U]; mem=N was not compared for guest identity on a G7 run [U]."
+evidence = ["E9501", "E9495"]
+
+[[claim]]
+id = "C8649"
+entities = ["qemu.a6700-board"]
+status = "inference"
+text = "E9501 [I]: on a binary without the E9498 patch (lw-2a09c4b9) 4 of 5 G7 runs with loop_watch and 0 of 3 without hit the E9493 second trajectory (26,918,698,888 ns / 13,116,356,579); the plugin's added host time shifts the host-timed RCU kick that E9498 names as the cause. With the patch (lw-4c4009b7) 4 of 4 runs are the reference. Not tested: a plugin run on an unpatched binary at the same host load without the plugin shifting timing."
+evidence = ["E9501", "E9498", "E9493"]
+
+[[claim]]
+id = "C8670"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9505 [O]: loop_watch action=ff (opt-in, needs ram=<va ranges>; default action stays report) arms the block set of a reported spin episode (head = top instruction share, plus blocks with >= 1/4 of its executions, at most ffset=32) after one TB-cache flush and skips whole iterations of the rest of the current -icount slice through qemu_plugin_icount_ff. patch_plugin_icount_ff.py (SHA-256 54b12e7f...) adds the read-only query qemu_plugin_icount_slice(executed, left, guest_ns, exit_pending) to plugins/api.c; install_machine.sh applies it in the 11.1 block (inert without a plugin call)."
+evidence = ["E9505", "E9491", "E9501"]
+
+[[claim]]
+id = "C8671"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9505 [O source]: a skip needs, per vCPU: iterations k and k+1 and hit k+2 inside one -icount slice (no other vCPU runs inside a slice); every iteration only through armed blocks with no refused instruction class (system except NOP/CSDB/DSB/DMB/ISB, exception generation, exclusive/CAS/LSE atomics, SVE/SME, MTE) and unchanged code hash; every access RAM inside ram= or a load on an mmio= page; equal registers (x0..x30, sp, cpsr; v/fpsr/fpcr when the set uses FP) at both ends of iteration k+1; and with stores=fixpoint an identical ordered (kind, va, size, value) access list for k and k+1 (stores=none: no store at all); no pending exit (u16.high). AArch32 vCPUs are refused (E9495)."
+evidence = ["E9505", "E9495"]
+
+[[claim]]
+id = "C8672"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9505 [O]: on the AP reference cold run to G7_open_screen_i with action=ff,stores=fixpoint,ram=ffffff8000000000-ffffff8009000000 (bins/ff4-e9505-f0e35a9e, QEMU f0e35a9e..., libloop_watch.so 08750ab6...) 3 of 3 runs reach guest 26,920,034,784 ns / icount 13,149,742,544 / vcpu 0 / pc 0x7f532930c8 with byte-identical plugin logs; 701,778 skips, 10,695,190,280 instructions skipped; wall 68.5-68.7 s against plugin off 74.0 s, report 81.6-84.3 s and E9491 spin_ff 58.8 s on the same binary."
+evidence = ["E9505", "E9491", "E9478"]
+
+[[claim]]
+id = "C8673"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9505 [O]: with no loop-specific knowledge the plugin skips the E9490 eMMC wait loop (head 0xffffff80080fa288, 9 blocks) in episodes 2-4 on vCPU 3 under the fixpoint rule; its logged read set is the stack time struct 0xffffff8008eb3b70..0xbe0, the literal 0xffffff800055e928 and jiffies 0xffffff8008686980, with five stack stores rewriting unchanged values (the E9491 key, found automatically)."
+evidence = ["E9505", "E9490", "E9491"]
+
+[[claim]]
+id = "C8674"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9505 [O]: refusals on the reference run: stores=none refuses every eMMC episode with reason=store va=0xffffff8008eb3b90 (identity kept, 0 skips, wall 407 s because the refused loop stays armed); user-space loops 0x7f8b3b5400/0x7f70902400 are refused outside-ram-ranges at arm (sp outside ram=) and, with ram= covering all memory, regs-change (they make progress); plugin v1 refused a user loop at 0x7fad959480 with insn-class (system register). Refusals never changed the identity."
+evidence = ["E9505"]
+
+[[claim]]
+id = "C8675"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9505 [U/A]: not exercised or not checkable by the plugin: the mmio refusal and mmio= time-stable loads (no AArch64 MMIO poll loop before G7); DMA into ram= ranges (assumption of the spec author; checked only by the identity of this run); disarming a permanently refused loop (f-strict cost); AArch32 (CP) loops are refused outright."
+evidence = ["E9505"]
+
+[[claim]]
+id = "C8690"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9510 [O sampled]: the CP INTNO table is one contiguous table at 0x00E8B658 (195 slots, stride 0x1C, names at 0x00E8CB98[intid]); the tables cited by E9224/E9227/E9236 (0x00E8C1F0), JPEG (0x00E8BD04) and GPE (0x00E8C298) are slots inside it. 194 INTIDs have a name, 193 a handler; an independent verifier re-read 19 of 19 sampled slots (intid, handler, mode, name, register footprint) correctly."
+evidence = ["E9510"]
+
+[[claim]]
+id = "C8691"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9510 [I]: only 34 of the 194 CP INTIDs have a modelled source and all of them are opt-in: GPE 0x7B..0x7E, JPEG 0x8E..0x92, DMA330 18, DMAC 403, link 289/290, timers 413..416. 160 have none, including VPH 0xA0/0xC5/0xC6, VFXMIX 0x76..0x78 and 0xEF..0xF1, ADC 452/453, SIO, UART, I2C and TIMER9..15. The default sony-a6700-cp machine raises none of them. The ISRs of VPH_NTSCV/VPH_PALV (0xC6/0xC5) read and clear 0xF42A0000 +0x38, which E9481 does not list."
+evidence = ["E9510", "E9481"]
+
+[[claim]]
+id = "C8692"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9510 [O sampled]: the CP RTOS task table is at 0x00E9049C (stride 0x28), ids 1..280 with a null record 0; the verifier re-read 25 of 25 sampled records (entry, priority, stack) and 10 of 10 boot-list act_tsk sites (bl 0x5E2A60 with mov r0,#id). Boot list 1 holds 7 tasks, boot list 2 holds 71, 53 are in neither, 149 are unresolved [I, heuristic CFG]. tsk_final 0x0015373C is not a table task; the table creation path and the owner of TCB 0x01A6CD2C (candidates ids 0xD1 and 0xD2) are [U]."
+evidence = ["E9510", "E9465"]
+
+[[claim]]
+id = "C8693"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9510 [I]: the raw CP MMIO lead scan (cp_image_index) has low precision: verifier precision per shard M1 0.14, M2 0.13, M3 0.88, M4 0.75, M5 0.50, M6 0.00, M7 0.00, because data and misaligned code decode as Thumb. An independent movw/movt scan leaves 128 strong pages (88 unmapped, 25 opt-in, 15 mapped) of 921 worker-confirmed pages out of 3,270 leads; 3 unconfirmed pages per shard were checked and gave no false negative. Table-based bases (GPE 0x01A6A398, JPEG 0x00522234) are not constant-visible."
+evidence = ["E9510"]
+
+[[claim]]
+id = "C8694"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9510 [I, prior not measured]: ranked next-stop prediction for the co-sim CP (reachability from boot lists was not computed): 1 VPH 0xF42A0000 with INTIDs 0xA0/0xC5/0xC6, 2 the bit-31 wait-clear at 0xF35A1000 +0x284 (fn 0x0079A0C8, verified), 3 0xF5412000 next to the mapped cp-pipe pages, 4 VPH sub-pages 0xF42A6000/AE000/A7000, 5 the 0xF4808000 +0x1E0 wait on a plain-storage page (fn 0x00A46BD0), 6 the F48A.... block, 7 0xF4009000, 8 0xF3591000, 9 0xF1246000..0xF1248000, 10 ADC IRQs and the SCU wait-set poll at 0xF1388100..0x10C. Overview: docs/A6700_CP_RESEARCH_MAP.md."
+evidence = ["E9510", "E9481", "E9503"]

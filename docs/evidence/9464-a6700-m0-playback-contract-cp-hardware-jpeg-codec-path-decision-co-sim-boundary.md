@@ -106,6 +106,7 @@ Labels: **[O]** observed, **[I]** inference, **[A]** assumption, **[U]** unknown
 - cpapp-b.bin carries the CP half: `CpApp::OsdTransferIf` (`lock`, `setData(u64)`, `unlock`), `CpApp::AppUpdateIf::updateOsdTrans`, `osdTrans::DoubleMemorySpaceManager`, and the CP VFX driver (`ddl_VfxSetAicParam`, `ddl_VfxSetMlutPre`).
 - [I] The presented panel image is the vdt OSD mix: the RGBA4444 OSD plane (the GPE output that the scanout tap shows, E9445) blended by VFX composition over a YC video plane. In playback the YC plane is the CP codec's output (section 4).
 - [U] Which chip runs the final mix stage and its register block. The scanout tap shows only the OSD buffer, so even a correct decode would not appear in the current frames without that mix model.
+- **Superseded in part by E9480 (2026-12-02):** the YC + OSD composition and the panel scanout are on the CP (VDF -> VPH at `0xF42A0000`, mixer VFXMIX at `0xF5540000 + n*0x10000`), not in av-cam `vdt_flow_osd_mix`; the [I] above that names the vdt OSD mix as the presented panel image is withdrawn.
 
 ## 7. Findings
 

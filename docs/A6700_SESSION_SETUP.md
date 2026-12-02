@@ -321,6 +321,8 @@ under `%ProgramFiles%\Java`, `Eclipse Adoptium` or `Microsoft` as a fallback. `g
 terminates the process without a graceful shutdown; liveness uses `tasklist` and process
 listing uses PowerShell CIM.
 
+**Windows + WSL split (checked 2026-12-02, [E9478](evidence/9478-a6700-windows-wsl-host-bring-up-cross-host-cold-boot-identity.md)).** Ghidra and the MCP servers run Windows-native. The QEMU build and all a6700 runners run in WSL, with `A6400_VENV` and `A6400_QEMU_BUILD` exported in `~/.profile`. Ladder and pair rungs are per binary and shared through Syncthing, so on a second host create host-suffixed ladders (for example `ap-boot-winwsl`) instead of rebuilding the shared ones. A cold G7 run on the WSL-built binary matched the macOS identity (E9478).
+
 ### 2.9 Ghidra program manifest
 
 `python -m tools.research.a6700_ghidra_manifest` lists every program on the running shared
@@ -726,6 +728,26 @@ that exists only in a git-ignored file does not survive a fresh checkout.
 
 These rules apply exactly as written; the AGENTS file keeps a one-line pointer to each.
 
+- **Spin detector (`loop_watch`, E9501):** `--loop-watch [SPEC]` on `a6700_run` and `a6700_cp_run` (co-sim: pass it with
+  `--ap-extra`/`--cp-extra`) loads the opt-in plugin `libloop_watch.so` from `plugins/<build-id>/`. It counts instructions per
+  translation block with inline operations and, every `w` instructions of a vCPU (default 50M), checks whether the `k` (8)
+  busiest blocks hold `cover` % (80) of the window; consecutive such windows are one spin episode. Report:
+  `<rundir>/loop_watch.log` (`SPIN` with block PCs and exec counts, registers for AArch64 vCPUs, `LEAVE` with duration,
+  `SUMMARY`) and a `loop_watch` block (plugin SHA-256, args, report lines) in `summary.json`. SPEC is comma separated
+  `key=value`: `w`, `k`, `cover`, `allow=PC:PC` (known loops, hex, counted but not reported), `max`, `action=report|stop`
+  (`stop` ends the run as a runctl `fault` event `loop_watch` after `stop_after` windows), `mem=N` (last N distinct load
+  addresses of the loop, costs one TB-cache flush per new episode) and `regs=on|off`. Default off; it never writes guest state.
+  Resolution of start and end is one window; AArch32 (CP) vCPUs report cpsr only, their x registers are stale (E9495). Example:
+  `--loop-watch w=20M,mem=16,allow=0xffffff8000558488`.
+  **Exact skip (`action=ff`, E9505):** skips whole iterations of a reported loop out of the current `-icount` slice, only
+  when proven at run time: the iterations stay in one slice and in the armed block set, use no refused instruction class,
+  touch only RAM inside `ram=lo-hi:...` (required, VA hex) or load from `mmio=page:...` (time-stable pages, none by
+  default), show equal registers across an iteration and, with `stores=fixpoint`, the same (kind, va, size, value) access
+  list twice (`stores=none`, the default, refuses any store), with no exit pending. DMA into `ram=` is not visible to the
+  plugin: name DMA-free ranges only. Other keys: `ffset` (max set blocks, 32), `skiplog`; `max` defaults to 256. The
+  log adds `FF` (one line per skip: id, vcpu, guest ns before/after, units, unit, read set, rule), `FFSET`, `FFREAD`,
+  `FFREFUSE` (with the failed condition) and `FFSUM`; `summary.json` counts them. Needs `patch_plugin_icount_ff.py`
+  (`qemu_plugin_icount_ff` + `qemu_plugin_icount_slice`). AP reference: `action=ff,stores=fixpoint,ram=ffffff8000000000-ffffff8009000000`.
 - **Lockstep co-sim snapshots (E9413):** lockstep co-sims (`a6700_link_harness --timebase lockstep`) start from the latest
   matching pair rung (auto). Save one pair rung per QEMU build with `--pair-save TAG --snapshot-on link-first-ap-publish`,
   end runs with `--stop-at-epoch X`, and check identity with
@@ -737,7 +759,9 @@ These rules apply exactly as written; the AGENTS file keeps a one-line pointer t
 - **Deterministic cold boots (E9463):** binaries carrying `patch_icount_det.py` (default from `det-b69f3fc7` on) give
   identical cold and loaded runs; a mismatch there is a finding. The runners pin `-rtc base=2026-01-01T00:00:00,clock=vm`
   (`--rtc-base`), and the RTC base is part of every AP snapshot and pair identity (older rungs refuse). Rebuild ladders after
-  any binary change.
+  any binary change. Binaries without `patch_rr_rcu_det.py` (E9498; first in `e9498-rcudet-cc372390`) still take a second
+  cold trajectory when the RCU thread's force kick lands in the first round-robin slice (E9493); with it, a cold-run
+  mismatch is a finding there too.
 - **Non-canonical ladder check (E9431):** a ladder build can be non-canonical. After each `a6700_snapshot_ladder build`,
   confirm the `boot-uart` icount is 145,058,138 (`a6700_snapshot_ladder status`).
 - **Minimum runs and detached runs:** one run per question, no routine repeats or controls. Start runs detached

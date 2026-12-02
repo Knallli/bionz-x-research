@@ -111,6 +111,16 @@ rebuild them per device); do not try to merge them through the checkout. The Ghi
 projects are portable **only between the same Ghidra version** (12.2 here), and only
 while no headless server has them open.
 
+The A6700 Ghidra projects (`~/ghidra-projects`, about 4.8 GB: `a6700-headless`,
+`a6700-appfw-full`, `a6700-cp`, `a6700-cp-loader`) therefore have their own Syncthing
+folder, id `bionzx-ghidra`, label "BIONZ-X Ghidra projects", type send/receive, shared with
+the desktop only. Its `.stignore` (inside the folder, not tracked in Git) lists `*.lock`,
+`*.lock~`, `**/*.lock`, `**/~*` and `.DS_Store`. **One host at a time:** never have a
+project open on both machines. Before the folder syncs (and before opening a project on
+the other host), run `python -m tools.research.ghidra_mcp stop --all` on the machine you
+are leaving, wait for **Up to Date**, and only then start the servers on the other machine.
+The folder is created paused on the Mac; resume it only while no Ghidra process is running.
+
 ## 5. Ghidra MCP
 
 The former `artifacts/tools/ghidra-mcp/run-headless*.sh` scripts hard-coded macOS
