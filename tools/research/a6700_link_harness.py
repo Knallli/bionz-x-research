@@ -2689,7 +2689,7 @@ def pair_identity_for_plan(plan: HarnessPlan) -> tuple:
         machine_opts, kemco_text=a6700_run.kemco_emu_text(), plugin=plugin, gates_source=gates_src)
     identity = pairsnap.pair_identity(
         qemu_sha256=_sha256(a6700_run.QBIN), quantum_ns=plan.quantum_ns, ap_runner=cmd,
-        cp_runner=plan.cp.runner_command, ap_identity=ap_identity)
+        cp_runner=plan.cp.runner_command, ap_identity=ap_identity, rtc=a6700_run.rtc_spec())
     return identity, ap_identity
 
 
@@ -2842,7 +2842,12 @@ def main(argv=None) -> int:
                     help="boot both machines cold although a matching pair rung exists")
     ap.add_argument("--require-snapshot", action="store_true",
                     help="refuse a cold start when no pair rung matches")
+    ap.add_argument("--rtc-base", metavar="ISO", default=None,
+                    help="guest RTC base date of both machines (-rtc base=ISO,clock=vm; exported as "
+                         "A6700_RTC_BASE to both runners; default %s; part of the pair identity, E9463)"
+                         % a6700_run.RTC_BASE_DEFAULT)
     args = ap.parse_args(argv)
+    a6700_run.set_rtc_base(args.rtc_base)
     try:
         import shlex
         no_gz = ("--no-compress-logs",) if args.no_compress_logs else ()

@@ -65,22 +65,36 @@ BOOT = PROJECT_ROOT / "artifacts" / "a6700-boot"
 
 
 def _qemu_binary() -> Path:
-    """QBIN override, else the pinned host build root, else the historical default.
+    """QBIN override, else QEMU 11.1.4 (the default since E9453), else the frozen 10.0.0 build.
 
-    The host config (``artifacts/.host-state/<platform>/hostconfig.json``) lets a Windows/WSL
-    checkout point at its own patched build without editing this file; the literal
-    default keeps an unconfigured clone working exactly as before.
+    Order: ``QBIN``; with a host config ``qemu_build`` root (``artifacts/.host-state/<platform>/hostconfig.json``,
+    a Windows/WSL checkout's own build) ``<build>/bins/current/`` then ``<build>/q11.1.4/qemu-11.1.4/build/``;
+    then ``~/qemu-a6700-build/bins/current/`` (a symlink to the immutable ``bins/q11-a-<sha8>/``, resolved so
+    that the plugin lookup by build id works).  Only when no 11.1.4 binary exists does the 10.0.0 build
+    (host-config root first, then the literal) answer, with a notice on stderr.  The 10.0.0 trees are frozen
+    and kept to reproduce records before E9453.
     """
     override = os.environ.get("QBIN")
     if override:
         return Path(override)
-    literal = Path(os.path.expanduser("~/qemu-a6700-build/qemu-10.0.0/build/qemu-system-aarch64"))
+    exe = "qemu-system-aarch64"
+    home_root = Path(os.path.expanduser("~/qemu-a6700-build"))
     build = host_config().get("qemu_build")
+    new: list[Path] = []
     if build:
-        candidate = Path(build) / "qemu-10.0.0" / "build" / "qemu-system-aarch64"
-        if candidate.is_file():
-            return candidate
-    return literal
+        new += [Path(build) / "bins" / "current" / exe, Path(build) / "q11.1.4" / "qemu-11.1.4" / "build" / exe]
+    new.append(home_root / "bins" / "current" / exe)
+    for cand in new:
+        if cand.is_file():
+            return cand.resolve() if cand.parent.is_symlink() else cand
+    old = [Path(build) / "qemu-10.0.0" / "build" / exe] if build else []
+    old.append(home_root / "qemu-10.0.0" / "build" / exe)
+    for cand in old:
+        if cand.is_file():
+            print(f"a6700_run: QEMU 11.1.4 not found, falling back to the frozen 10.0.0 build {cand}",
+                  file=sys.stderr)
+            return cand
+    return home_root / "bins" / "current" / exe
 
 
 QBIN = _qemu_binary()
@@ -92,10 +106,22 @@ INITRD = BOOT / "initrd.img"
 BACKUP = Path(os.environ.get(
     "A6700_BACKUP", str(BOOT / "run" / "fat" / "Backup.bin")))
 AVCAM = BOOT / "av-cam.bin"
+# E9453: optional removable SD card image (raw, never written).  The run attaches a qcow2 overlay of it,
+# ``sd.qcow2`` next to ``emmc.qcow2`` (created for a cold start, cloned with the eMMC overlay for a
+# snapshot load), as IF_SD index 1 for the opt-in sd-slot machine property.  QEMU refuses read-only SD
+# cards, and savevm needs a snapshot-capable format.  Unset = no second drive (default command unchanged).
+SD_CARD = Path(os.environ["A6700_SD"]) if os.environ.get("A6700_SD") else None
+SD_OVERLAY_NAME = "sd.qcow2"
 KEMCO = BOOT / "kemco.txt"
 DEFAULT_OPTS = "gpe-execute=on,hwtimer-irq=on"
 DEFAULT_LADDER = PROJECT_ROOT / "tools" / "research" / "a6700_snapshot_ladder.toml"
 SNAPSHOT_ICOUNT = "shift=1,sleep=off"  # the -icount mode of build_qemu_cmd; part of a snapshot's identity
+# E9463: fixed guest RTC base (QEMU otherwise starts the RTC at host UTC).  Neither machine has an RTC
+# device today, so this is not a guest input yet; it is passed so that no future RTC model reads host
+# time.  Override with A6700_RTC_BASE or --rtc-base (a6700_run, a6700_cp_run, a6700_link_harness);
+# part of every snapshot and pair identity.
+RTC_BASE_DEFAULT = "2026-01-01T00:00:00"
+RTC_BASE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$")
 BIG_LOG_BYTES = 50 * 1024 * 1024
 UART_TS = re.compile(r"^\[\s*(\d+\.\d+)\]")
 # The prefix itself may contain dashes (a6700-pcie-ep, a6700-crypt-window); a
@@ -243,6 +269,27 @@ def parse_pc_gates(path: Path) -> dict:
     return gates
 
 
+def rtc_base() -> str:
+    """The guest RTC base date: ``A6700_RTC_BASE`` or :data:`RTC_BASE_DEFAULT` (ISO date, no host time)."""
+    base = os.environ.get("A6700_RTC_BASE") or RTC_BASE_DEFAULT
+    if not RTC_BASE_RE.match(base):
+        raise ValueError(f"A6700_RTC_BASE must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS, got {base!r}")
+    return base
+
+
+def rtc_spec() -> str:
+    """The ``-rtc`` argument of every a6700 runner: fixed base, guest RTC on the virtual clock."""
+    return f"base={rtc_base()},clock=vm"
+
+
+def set_rtc_base(base: str | None) -> None:
+    """Apply a ``--rtc-base`` option: validated, and exported so child runners use the same base."""
+    if base:
+        if not RTC_BASE_RE.match(base):
+            raise SystemExit(f"--rtc-base must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS, got {base!r}")
+        os.environ["A6700_RTC_BASE"] = base
+
+
 def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
                    load_tag: str | None = None,
                    cp_link: str | None = None,
@@ -260,7 +307,7 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
         chardev = ["-chardev",
                    f"socket,id=chl,path={cp_link},server=on,wait=off,telnet=off"]
     cmd = [str(QBIN), "-M", machine, "-smp", "4", "-m", "4G", "-display", "none",
-           "-no-reboot", "-serial", f"file:{rundir}/uart0.log",
+           "-no-reboot", "-rtc", rtc_spec(), "-serial", f"file:{rundir}/uart0.log",
            "-monitor", f"unix:{rundir}/hmp.sock,server,nowait" if hmp else "none",
            "-kernel", str(KERNEL), "-dtb", str(DTB),
            "-device", f"loader,file={rundir}/kemco.emu.txt,addr=0x400001000,force-raw=on",
@@ -268,6 +315,8 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
            "-drive", f"if=sd,format=qcow2,file={drive}",
            "-device", f"loader,file={BACKUP},addr=0x404000000,force-raw=on",
            "-device", f"loader,file={AVCAM},addr=0x401000000,force-raw=on"] + chardev
+    if SD_CARD is not None:
+        cmd += ["-drive", f"if=sd,index=1,format=qcow2,file={Path(drive).parent / SD_OVERLAY_NAME}"]
     # icount forces single-threaded TCG ("No MTTCG when icount is enabled").
     # A6700_MTTCG=1 is an opt-in speed experiment without the deterministic clock.
     if os.environ.get("A6700_MTTCG") == "1":
@@ -279,7 +328,10 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
     if pc_gates:
         cmd += ["-plugin", pc_gate_plugin_arg(*pc_gates, rundir / "pc_gates.log")]
     if unimp:
-        cmd += ["-d", "unimp,guest_errors", "-D", f"{rundir}/unimp.log"]
+        # A6700_QEMU_TRACE=ev1,ev2: extra QEMU trace events in the same log (diagnostic, E9453)
+        extra = "".join(f",trace:{ev}" for ev in os.environ.get("A6700_QEMU_TRACE", "").split(",")
+                        if ev)
+        cmd += ["-d", "unimp,guest_errors" + extra, "-D", f"{rundir}/unimp.log"]
     if load_tag:
         cmd += ["-loadvm", load_tag]
     if start_paused:  # P4: the runner sends `cont` over QMP after the snapshot is loaded
@@ -299,8 +351,9 @@ def ap_snapshot_identity(machine_opts: str, *, kemco_text: str | None = None,
     kernel/dtb/initrd/backup/av-cam hashes, the generated kemco text and the raw eMMC base.  The same
     function serves the runner and the ladder helper, so a manifest compares like for like."""
     return snapshots.collect_identity(
-        machine="sony-a6700", machine_opts=machine_opts, icount=SNAPSHOT_ICOUNT, qbin=QBIN,
-        inputs={"kernel": KERNEL, "dtb": DTB, "initrd": INITRD, "backup": BACKUP, "av-cam": AVCAM},
+        machine="sony-a6700", machine_opts=machine_opts, icount=SNAPSHOT_ICOUNT, rtc=rtc_spec(), qbin=QBIN,
+        inputs={"kernel": KERNEL, "dtb": DTB, "initrd": INITRD, "backup": BACKUP, "av-cam": AVCAM,
+                **({"sd": SD_CARD} if SD_CARD is not None else {})},
         generated={"kemco.emu.txt": kemco_text if kemco_text is not None else kemco_emu_text()},
         backing=EMMC_BASE, plugin=plugin, gates_source=gates_source)
 
@@ -719,9 +772,20 @@ def run(args: argparse.Namespace) -> dict:
         clone = rundir / snapshots.OVERLAY_NAME
         start["overlay_clone"] = {"source": str(overlay), "path": str(clone),
                                   "method": clone_overlay(overlay, clone)}
+        if SD_CARD is not None:
+            sd_src = overlay.parent / SD_OVERLAY_NAME
+            if not sd_src.exists():
+                raise SystemExit(f"a6700_run: A6700_SD is set but {sd_src} is missing")
+            start["sd_overlay_clone"] = {"source": str(sd_src),
+                                         "method": clone_overlay(sd_src, rundir / SD_OVERLAY_NAME)}
         overlay = clone
     elif not args.load_snapshot:
         subprocess.run(make_overlay_cmd(EMMC_BASE, overlay), check=True)
+        if SD_CARD is not None:
+            sd_ov = overlay.parent / SD_OVERLAY_NAME
+            if sd_ov.exists():
+                sd_ov.unlink()
+            subprocess.run(make_overlay_cmd(SD_CARD, sd_ov), check=True)
     cmd = build_qemu_cmd(rundir, overlay, machine_opts, args.unimp,
                          hmp=(tag is not None or bool(args.load_snapshot)) and not runctl_mode,
                          load_tag=args.load_snapshot, cp_link=args.cp_link,
@@ -779,7 +843,7 @@ def run(args: argparse.Namespace) -> dict:
         status = f"exit {proc.returncode}"
     else:
         status = f"{verdict} at {wall} s wall: {reason}; QEMU terminated"
-    info = {"qemu_binary": str(QBIN), "qemu_sha256": qsha, "qemu_pid": proc.pid,
+    info = {"qemu_binary": str(QBIN), "qemu_sha256": qsha, "qemu_pid": proc.pid, "rtc": rtc_spec(),
             "command": cmd, "exit_status": status,
             "verdict": verdict, "verdict_reason": reason, "returncode": proc.returncode,
             "wall_seconds": wall, "gate_verdict": gate_state.get("gate_verdict"),
@@ -992,9 +1056,13 @@ def main(argv=None) -> int:
     ap.add_argument("--no-compress-logs", action="store_true",
                     help="keep large logs uncompressed (default: gzip logs >= 8 MiB after the run, "
                          "verified, SHA-256 in compressed.json; summary.json `compressed_logs`)")
+    ap.add_argument("--rtc-base", metavar="ISO", default=None,
+                    help=f"guest RTC base date, -rtc base=ISO,clock=vm (default A6700_RTC_BASE or "
+                         f"{RTC_BASE_DEFAULT}; part of the snapshot identity, E9463)")
     ap.add_argument("--stall-kill", action="store_true",
                     help="head-freeze stop: end QEMU when a gate misses its guest-time deadline")
     args = ap.parse_args(argv)
+    set_rtc_base(args.rtc_base)
     if args.scanout_png and not args.scanout:
         ap.error("--scanout-png needs --scanout")
     args.legacy = resolve_legacy(args, ap)

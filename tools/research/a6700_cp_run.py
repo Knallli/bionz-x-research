@@ -173,8 +173,8 @@ from tools.research import a6700_runctl_run as rcr
 from tools.research import a6700_verdict as verdicts
 from tools.research import log_store
 from tools.research.a6700_cp_backup_overlay import verify_overlay_pin
-from tools.research.a6700_run import (QBIN, LineTail, StopRules, _detach_kwargs, _MaxWallAction,
-                                      _regex, default_gate_plugin, install_term_handler,
+from tools.research.a6700_run import (QBIN, RTC_BASE_DEFAULT, LineTail, StopRules, _detach_kwargs,
+                                      _MaxWallAction, _regex, rtc_spec, set_rtc_base, default_gate_plugin, install_term_handler,
                                       parse_pc_gates, pc_gate_plugin_arg, terminate_tree)
 from tools.research.a6700_timebase import ICOUNT_SPEC
 
@@ -439,6 +439,7 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
         opts += ",cp-preload=" + ";".join(f"{addr:#x}={path}" for addr, path in preload)
     cmd = [str(QBIN), "-M", opts,
            "-smp", str(cores), "-display", "none", "-serial", f"file:{uart}", "-no-reboot",
+           "-rtc", rtc_spec(),   # E9463: fixed RTC base, never host time
            "-monitor", f"unix:{monitor.name},server,nowait" if monitor else "none",
            *(trace_args(trace_int) if trace_int else [])]
     if cp_link:
@@ -737,7 +738,7 @@ def run(args: argparse.Namespace) -> dict:
                          "uart_log": str(rundir / "cp-uart.log")},
                "stop": stop, "lr_samples": lrs,
                "image_sha256": hashlib.sha256(image.read_bytes()).hexdigest(),
-               "qemu_sha256": hashlib.sha256(QBIN.read_bytes()).hexdigest(),
+               "qemu_sha256": hashlib.sha256(QBIN.read_bytes()).hexdigest(), "rtc": rtc_spec(),
                "cores": cores, "backup": str(backup) if backup else None,
                "backup_sha256": hashlib.sha256(backup.read_bytes()).hexdigest() if backup else None, "qemu_log": str(rundir / "qemu.log") if args.trace_int else None, "uart_log": str(rundir / "cp-uart.log"), "tomco": str(tomco) if tomco else None,
                "tomco_sha256": hashlib.sha256(tomco.read_bytes()).hexdigest() if tomco else None, "dump_klog": args.dump_klog, "pc_samples": pcs, "command": cmd,
@@ -1094,7 +1095,11 @@ def main(argv=None) -> int:
                          "as stalled (an observer; never on in runctl mode)")
     ap.add_argument("--sample-interval", type=float, default=3)
     ap.add_argument("--dump-after", type=float, default=40)
+    ap.add_argument("--rtc-base", metavar="ISO", default=None,
+                    help=f"guest RTC base date, -rtc base=ISO,clock=vm (default A6700_RTC_BASE or "
+                         f"{RTC_BASE_DEFAULT}, E9463)")
     args = ap.parse_args(argv)
+    set_rtc_base(args.rtc_base)
     args.legacy = resolve_legacy(args, ap)
     install_term_handler()
     s = run(args)

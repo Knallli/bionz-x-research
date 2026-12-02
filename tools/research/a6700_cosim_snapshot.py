@@ -108,14 +108,16 @@ def file_entries(args: Iterable[str]) -> dict:
 
 
 def pair_identity(*, qemu_sha256: str, quantum_ns: int, ap_runner: list, cp_runner: list,
-                  ap_identity: dict) -> dict:
-    """Everything a pair rung depends on.  ``ap_identity`` is ``a6700_run.ap_snapshot_identity``."""
+                  ap_identity: dict, rtc: str | None = None) -> dict:
+    """Everything a pair rung depends on.  ``ap_identity`` is ``a6700_run.ap_snapshot_identity``;
+    ``rtc`` is the ``-rtc`` argument both runners pass (E9463; the runners inherit one base)."""
     ap_args = runner_identity_args(ap_runner)
     cp_args = runner_identity_args(cp_runner)
     return {
         "qemu_sha256": qemu_sha256,
         "timebase": "lockstep",
         "quantum_ns": int(quantum_ns),
+        "rtc": rtc,
         "ap_args": ap_args,
         "cp_args": cp_args,
         "ap_files": file_entries(ap_args),

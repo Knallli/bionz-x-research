@@ -33,6 +33,24 @@ class A6700RunTests(unittest.TestCase):
         self.assertTrue(hmp[hmp.index("-monitor") + 1].startswith("unix:"))
         self.assertEqual(hmp[-2:], ["-loadvm", "t5"])
 
+    def test_rtc_is_pinned_and_configurable(self):
+        # E9463: never host time; A6700_RTC_BASE overrides; a malformed base refuses.
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("A6700_RTC_BASE", None)
+            cmd = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
+            self.assertEqual(cmd[cmd.index("-rtc") + 1], f"base={r.RTC_BASE_DEFAULT},clock=vm")
+            r.set_rtc_base("2030-05-06")
+            cmd = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
+            self.assertEqual(cmd[cmd.index("-rtc") + 1], "base=2030-05-06,clock=vm")
+            self.assertEqual(r.ap_snapshot_identity("a=on", kemco_text="k")["rtc"], "base=2030-05-06,clock=vm")
+            with self.assertRaises(SystemExit):
+                r.set_rtc_base("utc")
+            os.environ["A6700_RTC_BASE"] = "now"
+            with self.assertRaises(ValueError):
+                r.rtc_spec()
+
     def test_pc_gates_option_is_default_off_and_builds_plugin_arg(self):
         base = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
         self.assertNotIn("-plugin", base)
@@ -254,6 +272,67 @@ class RunctlModeTests(unittest.TestCase):
         with mock.patch.object(r, "QBIN", Path("/h/qemu-a6700-build/rc3/qemu-10.0.0/build/q")):
             self.assertEqual(r.default_gate_plugin(),
                              r.BOOT / "plugins" / "rc3" / rcr.plugin_filename())
+
+
+class DefaultQemuBinaryTests(unittest.TestCase):
+    """E9453: QEMU 11.1.4 is the default binary; 10.0.0 only as a noticed fallback."""
+
+    def _make(self, root: Path, rel: str) -> Path:
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x")
+        return p
+
+    def _pick(self, home: Path, host=None, env=None):
+        with mock.patch.dict("os.environ", {"HOME": str(home), **(env or {})}, clear=False), \
+                mock.patch.object(r, "host_config", return_value=host or {}), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            if env is None:
+                import os
+                os.environ.pop("QBIN", None)
+            return r._qemu_binary(), err.getvalue()
+
+    def test_default_is_11_1_4_current_pointer_resolved(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            real = self._make(home, "qemu-a6700-build/bins/q11-a-deadbeef/qemu-system-aarch64")
+            self._make(home, "qemu-a6700-build/qemu-10.0.0/build/qemu-system-aarch64")
+            (home / "qemu-a6700-build/bins/current").symlink_to("q11-a-deadbeef")
+            got, err = self._pick(home)
+            self.assertEqual(got, real)
+            self.assertEqual(rcr.build_id_of(got), "q11-a-deadbeef")
+            self.assertEqual(err, "")
+
+    def test_host_config_prefers_11_1_4_over_10_0_0(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            root = home / "hostroot"
+            new = self._make(root, "q11.1.4/qemu-11.1.4/build/qemu-system-aarch64")
+            self._make(root, "qemu-10.0.0/build/qemu-system-aarch64")
+            got, err = self._pick(home, host={"qemu_build": str(root)})
+            self.assertEqual(got, new)
+            self.assertEqual(err, "")
+
+    def test_fallback_to_10_0_0_prints_notice(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            old = self._make(home, "qemu-a6700-build/qemu-10.0.0/build/qemu-system-aarch64")
+            got, err = self._pick(home)
+            self.assertEqual(got, old)
+            self.assertIn("11.1.4 not found", err)
+
+    def test_qbin_override_wins_and_nothing_present_names_the_11_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            got, _ = self._pick(home, env={"QBIN": "/x/q"})
+            self.assertEqual(got, Path("/x/q"))
+            got, _ = self._pick(home)
+            self.assertEqual(got, home / "qemu-a6700-build/bins/current/qemu-system-aarch64")
+
+    def test_plugin_lookup_for_the_two_11_1_4_trees(self):
+        base = Path("/h/qemu-a6700-build")
+        self.assertEqual(rcr.build_id_of(base / "q11.1.4b/qemu-11.1.4/build/qemu-system-aarch64"), "q11.1.4b")
+        self.assertEqual(rcr.build_id_of(base / "bins/q11-b-0123abcd/qemu-system-aarch64"), "q11-b-0123abcd")
 
 
 class FakeQmp:

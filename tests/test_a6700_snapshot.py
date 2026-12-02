@@ -39,6 +39,14 @@ class IdentityTests(unittest.TestCase):
                        "generated input kemco"):
             self.assertIn(needle, diffs)
 
+    def test_rtc_base_is_part_of_the_identity(self):
+        # E9463: a rung saved with another -rtc base (or before the RTC was pinned) refuses.
+        a = make_identity(self.d, rtc="base=2026-01-01T00:00:00,clock=vm")
+        self.assertEqual(s.compare_identity(a, make_identity(self.d, rtc="base=2026-01-01T00:00:00,clock=vm")), [])
+        for other in ("base=2027-01-01T00:00:00,clock=vm", None):
+            self.assertTrue(any(x.startswith("rtc:") for x in
+                                s.compare_identity(a, make_identity(self.d, rtc=other))))
+
     def test_plugin_is_compared_only_when_both_sides_have_one(self):
         plug_a, plug_b = self.d / "pa", self.d / "pb"
         plug_a.write_bytes(b"a")

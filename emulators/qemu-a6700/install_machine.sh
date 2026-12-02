@@ -99,10 +99,17 @@ python3 "$HERE/patch_pl330_dmaend.py" "$SRC"
 python3 "$HERE/patch_sdhci_adma_log.py" "$SRC"
 # Opt-in producer-readiness gate for the crypt window (see patch_sdhci_crypt_wait.py).
 python3 "$HERE/patch_sdhci_crypt_wait.py" "$SRC"
+# Opt-in SD Host Controller v4 32-bit block count for the SD slot (see patch_sdhci_v4_blkcnt.py, E9453).
+python3 "$HERE/patch_sdhci_v4_blkcnt.py" "$SRC"
 # Plugin API event call for run control (see patch_plugin_runctl.py, RUN_TERMINATION_PLAN 3.2).
 python3 "$HERE/patch_plugin_runctl.py" "$SRC"
 # Round-robin TCG schedule survives pause/cont and -loadvm (see patch_rr_resume.py, E9396).
 python3 "$HERE/patch_rr_resume.py" "$SRC"
+# -icount sleep=off idle warp in the rr thread, no realtime deadlines in the slice limit: cold runs
+# independent of host time (see patch_icount_det.py, E9463). 11.1 trees only: 10.0 trees are frozen.
+if [ "$QVER" != "10.0" ]; then
+  python3 "$HERE/patch_icount_det.py" "$SRC"
+fi
 # GIC debug stderr prints opt-in via A6700_GICDBG=1, default off (see patch_gic_dbg.py, E9427).
 python3 "$HERE/patch_gic_dbg.py" "$SRC"
 echo installed

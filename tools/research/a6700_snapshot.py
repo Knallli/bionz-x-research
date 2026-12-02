@@ -98,6 +98,7 @@ def machine_option_tokens(opts: str) -> list[str]:
 
 
 def collect_identity(*, machine: str, machine_opts: str, icount: str | None, qbin: Path | str,
+                     rtc: str | None = None,
                      inputs: dict[str, Path | str], generated: dict[str, str] | None = None,
                      backing: Path | str | None = None, plugin: Path | str | None = None,
                      gates_source: Path | str | None = None) -> dict:
@@ -107,6 +108,7 @@ def collect_identity(*, machine: str, machine_opts: str, icount: str | None, qbi
         "machine": machine,
         "machine_opts": machine_option_tokens(machine_opts),
         "icount": icount,
+        "rtc": rtc,   # E9463: the -rtc argument (fixed base, clock=vm)
         "qemu": file_entry(qbin),
         "plugin": file_entry(plugin) if plugin else None,
         "gates_source": file_entry(gates_source) if gates_source else None,
@@ -141,13 +143,13 @@ def _entry_diff(label: str, rec: dict | None, cur: dict | None, out: list[str]) 
 def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = True) -> list[str]:
     """List of human-readable differences (empty = the snapshot matches the current run).
 
-    QEMU binary, machine, machine options, icount mode, inputs, generated inputs and the raw backing
+    QEMU binary, machine, machine options, icount mode, RTC base, inputs, generated inputs and the raw backing
     image are strict.  The plugin library is compared only when both sides have one (``plugin_strict``
     False skips it): a rung may be built with gates and loaded without, which does not change guest
     state; two different plugin builds are a refusal because they change TB slicing under icount.
     """
     out: list[str] = []
-    for key in ("machine", "icount"):
+    for key in ("machine", "icount", "rtc"):
         if recorded.get(key) != current.get(key):
             out.append(f"{key}: {recorded.get(key)!r} -> {current.get(key)!r}")
     rt, ct = recorded.get("machine_opts", []), current.get("machine_opts", [])
