@@ -640,6 +640,8 @@ def run(args: argparse.Namespace) -> dict:
             raise SystemExit(f"{scanout_dir} exists; refusing to reuse a scanout directory")
         scanout_dir.mkdir()
         machine_opts += f",display-scanout=on,scanout-dir={scanout_dir},scanout-console=off"
+        if getattr(args, "scanout_max_frames", None):
+            machine_opts += f",scanout-max-frames={args.scanout_max_frames}"
     # runctl mode (default): the machine's run controller ends the run; legacy: the v1 monitor.
     runctl_mode = not getattr(args, "legacy", True)
     until = rcr.split_names(getattr(args, "until", None))
@@ -974,6 +976,9 @@ def main(argv=None) -> int:
     ap.add_argument("--scanout-png", action="store_true",
                     help="with --scanout: PNGs for the first non-clear, first content and "
                          "last snapshots")
+    ap.add_argument("--scanout-max-frames", type=int, default=None, metavar="N",
+                    help="with --scanout: raw snapshot files kept (machine default 64, "
+                         "clamped to 1..1024)")
     ap.add_argument("--pc-gates", "--gates", dest="pc_gates", metavar="FILE", type=Path,
                     help="AP PC-gate plugin: first hit, hit count, icount per gate listed in "
                          "FILE (pc_gate_trace.c syntax, appFw gates are module-relative; a "
