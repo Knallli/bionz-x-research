@@ -5,16 +5,19 @@ one, and keep working on the ILCE-6700 (`sony-a6700`) research environment witho
 re-provisioning anything by hand. The setup separates three layers that must never
 be mixed:
 
-1. **History** — Git. Commit/push is the only merge-safe transport for source.
-2. **Working tree and research data** — [Syncthing](https://syncthing.net/) moving the
-   whole checkout (including `.git`) between devices. This is what makes the switch
-   seamless, including uncommitted files and the multi-GB `artifacts/` inputs.
+1. **Source and history** — Git only. Everything Git tracks (source, docs, tests,
+   evidence records) and `.git/` itself moves by `git push` / `git pull`, never by
+   Syncthing.
+2. **Research data** — [Syncthing](https://syncthing.net/) moves only what Git ignores:
+   the multi-GB `artifacts/` inputs and run outputs and the other git-ignored data roots
+   listed in `.stignore`.
 3. **Toolchains** — *not* synced. Virtual environments and QEMU/Ghidra builds are
    OS- and architecture-specific; every device reproduces them with one command
    (`scripts/bootstrap`), guided by `tools/toolchain.json` and `docs/TOOLCHAIN.md`.
 
-Rule of thumb: **`artifacts/` syncs, `venv/` does not, `.git` syncs, `.mcp.json`
-does not.**
+Rule of thumb: **`artifacts/` syncs; source, `.git`, `venv/` and `.mcp.json` do not.**
+Why: with `.git` and the tracked tree in Syncthing, two active devices overwrote each
+other's `.git/index`, and a commit picked up stale staged versions (2026-12-02).
 
 ## 1. One command per device
 
@@ -45,9 +48,10 @@ whether it is currently safe to hand the checkout to another machine.
 
 | Item | Syncs? | Why / how |
 | --- | --- | --- |
-| `src/`, `tools/`, `docs/`, `tests/`, `mods/`, `emulators/` | yes | source of truth; Git history rides along |
-| `.git/` | yes | makes the switch carry commits, branches and stash; locks are ignored |
+| `src/`, `tools/`, `docs/`, `tests/`, `mods/`, `emulators/` (Git-tracked) | **no** (Git) | commit and push; pull on the other device |
+| `.git/` | **no** (Git) | a synced index stages the other device's stale file versions |
 | `artifacts/` inputs and run outputs | yes | proprietary captures and results; too large for Git |
+| `research/reference/`, `firmware/`, `dumps/`, `backups/`, `emulators/qemu-a6400/data/` | yes | git-ignored data |
 | `artifacts/.host-state/` | **no** | per-host pids, sockets, run logs, host config (`.stignore`) |
 | `venv/`, `.venv*/` | **no** | OS/arch-specific; rebuild with `scripts/bootstrap` |
 | `__pycache__/`, `.pytest_cache/` | **no** | caches |
@@ -55,9 +59,11 @@ whether it is currently safe to hand the checkout to another machine.
 | `emulators/qemu-a6400/inputs.local.json` | **no** | absolute capture path per device |
 | `~/.qemu-a6700-build`, `~/ghidra-projects` | **no** (own folder) | see section 4 |
 
-`.stignore` at the checkout root encodes these rules. Syncthing deliberately does
-**not** sync `.stignore` itself, so the file is tracked in Git and must be present on
-each device (a normal pull provides it).
+`.stignore` at the checkout root encodes these rules as a whitelist (include the data
+roots, then `*`). Syncthing deliberately does **not** sync `.stignore` itself, so the
+file is tracked in Git and must be present on each device (a normal pull provides it).
+A git-ignored data directory that is not on the whitelist stays device-local until it
+is added there.
 
 ## 3. Syncthing folder settings
 
@@ -69,16 +75,12 @@ Add the checkout root as a single Syncthing folder shared between the devices, w
   rescans.
 - **Rescan interval:** the default is fine; use "Rescan" after a large capture.
 
-There are two ways to treat Git, and this repository works with either:
+Git is the only transport for tracked files and history: commit and push on the device
+you leave, pull on the device you start. Uncommitted edits do not travel; commit them
+(a WIP commit on the work branch is fine) or they stay on that device. The earlier
+"synced history" mode (`.git` in Syncthing) is retired.
 
-- **Synced history (recommended for a solo workflow).** `.git` syncs, so both devices
-  already have the other's commits. Commit on one device before switching anyway;
-  run the *same* Git commands on only one device at a time.
-- **Git-only history.** Add `.git/` to `.stignore` and move commits with
-  `git push` / `git pull`. Merge-safe, but the worktree can briefly differ from each
-  device's `HEAD`.
-
-Either way, set the line-ending behaviour once per device so a shared worktree does
+Set the line-ending behaviour once per device so a shared worktree does
 not churn (`.gitattributes` already pins `*.sh`, `*.py`, `*.json`, `*.md`, `*.toml`,
 `*.yml` to LF):
 
@@ -172,10 +174,11 @@ Before leaving a machine:
 
 1. Stop QEMU and the Ghidra MCP server (they write into the tree).
 2. `python -m tools.research.host_check` — the last line must read `hand-off SAFE`.
-3. Commit and push (`git add -A && git commit && git push`) as a safety net.
-4. Wait until Syncthing shows **Up to Date** on the device you are leaving.
+3. Commit and push (`git add -A && git commit && git push`); this is the only way
+   source changes reach the other device.
+4. Wait until Syncthing shows **Up to Date** on the device you are leaving (data only).
 
-On the other machine, wait for **Up to Date**, then read the current state in
+On the other machine, `git pull`, wait for **Up to Date**, then read the current state in
 `docs/CURRENT_STATE.md` / `docs/INDEX.md` and start the Ghidra MCP server.
 
 ## 7. Troubleshooting

@@ -2,41 +2,28 @@
 // See docs/HOST_SWITCHING.md. Syncthing does not sync .stignore itself, so this
 // file is tracked in Git and must be present on every device.
 //
-// The full tree (including .git) is synced for a seamless switch; only caches,
-// virtual environments, host-local configuration and transient locks are kept
-// device-local. Everything under artifacts/ except the host-state directory is
-// research data and is synced.
+// Git carries everything Git tracks (source, docs, tests, evidence and .git itself);
+// Syncthing carries only the research data that Git ignores. Syncing both made the
+// devices overwrite each other's .git/index and staged stale file versions
+// (2026-12-02). The rules below are a whitelist: the first matching pattern wins,
+// "!" includes, and the final "*" leaves every other path to Git.
 
-// Host-local transient state and pinned host configuration (scripts/bootstrap)
+// Device-local even inside the synced data roots
 artifacts/.host-state/
-
-// Host-specific local configuration, regenerated per device by scripts/bootstrap
-// (MCP client config comes from tools.research.mcp_config)
-.mcp.json
-.cursor/
-.vscode/mcp.json
-emulators/qemu-a6400/inputs.local.json
-emulators/qemu-a6400/zve10-menu.inputs.local.json
-.secrets/
-
-// Virtual environments and caches (OS/arch specific; rebuild with scripts/bootstrap)
-venv/
-.venv/
-.venv-*/
 **/__pycache__/
 **/*.py[cod]
-**/.pytest_cache/
-node_modules/
-
-// OS metadata
-.DS_Store
 **/.DS_Store
-Thumbs.db
 **/Thumbs.db
+research/reference/README.md
 
-// Git locks and temporary files: never sync a half-written index
-.git/index.lock
-.git/*.lock
-.git/gc.pid
-.git/ORIG_HEAD
-.git/objects/pack/tmp_*
+// Research data that Git ignores (see .gitignore): synced
+!/artifacts
+!/research/reference
+!/firmware
+!/dumps
+!/backups
+!/emulators/qemu-a6400/data
+!/apps/android/cinemahud/assets/user_luts
+
+// Everything else, including .git/, is moved by git push / git pull only
+*
