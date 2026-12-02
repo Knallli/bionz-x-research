@@ -19,6 +19,13 @@ address map derives its slides from; the Ghidra conversions call the map's helpe
 Every address outside a known region fails closed with the file, address, space and
 reason. Nothing is guessed.
 
+Engines: ``xrefs`` defaults to ``--engine fast``, a candidate search over the raw
+instruction words (regex on the high bytes, exact immediate decode, no per-instruction
+Capstone call) whose hits are confirmed by Capstone, so match records equal those of
+``--engine capstone`` (the original linear sweep, kept for equivalence checks). Without
+``--max-bytes`` the fast engine scans every executable byte; the capstone engine keeps
+its 8 MiB default.
+
 Limits: ``xrefs`` reports direct B, BL, B.cond, CBZ and TBZ with an immediate target,
 and ADRP+ADD pairs (ADD within 8 instructions, unshifted immediate). It does not
 follow register-indirect branches, literal loads or stored pointers. It scans only
@@ -39,8 +46,10 @@ import argparse
 import bisect
 import functools
 import json
+import re
 import struct
 import sys
+from array import array
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator, Sequence
@@ -64,7 +73,8 @@ EM_AARCH64 = "EM_AARCH64"
 ELF_MAGIC = b"\x7fELF"
 SHF_EXECINSTR = 0x4
 DEFAULT_COUNT = 16
-DEFAULT_MAX_BYTES = 8 * 1024 * 1024
+DEFAULT_MAX_BYTES = 8 * 1024 * 1024  # capstone engine only; the fast engine scans everything
+ENGINES = ("fast", "capstone")
 CHUNK = 1 << 16
 ADRP_WINDOW = 8        # instructions after an ADRP that may hold its ADD
 SYMBOL_SCAN = 256      # nearest preceding symbols examined per lookup
@@ -406,9 +416,16 @@ def _scan_ranges(binary: Binary) -> tuple[tuple[int, int], ...]:
 
 def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
                arch: str | None = None, base: int | None = None,
-               max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
-    """Find direct branches and ADRP+ADD pairs that reach ``target``."""
-    if max_bytes < 1:
+               max_bytes: int | None = None, engine: str = "fast") -> dict:
+    """Find direct branches and ADRP+ADD pairs that reach ``target``.
+
+    ``max_bytes=None`` scans everything with the fast engine and 8 MiB with ``capstone``.
+    """
+    if engine not in ENGINES:
+        raise DisasmError(f"unknown engine {engine!r}; use one of {', '.join(ENGINES)}")
+    if max_bytes is None and engine == "capstone":
+        max_bytes = DEFAULT_MAX_BYTES
+    if max_bytes is not None and max_bytes < 1:
         raise DisasmError("--max-bytes must be at least 1")
     binary = load_binary(path, base)
     arch = _arch_for(binary, arch)
@@ -431,13 +448,16 @@ def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
             disp = region.start + (lo - region.file_start)
             pos = lo + (-disp) % step  # start on an instruction boundary
             while pos < hi:
-                if scanned >= max_bytes:
+                if max_bytes is not None and scanned >= max_bytes:
                     truncated = True
                     break
-                n = min(hi - pos, max_bytes - scanned)
+                n = hi - pos if max_bytes is None else min(hi - pos, max_bytes - scanned)
                 block = _read(binary.path, pos, n)
-                _scan_block(md, block, region.start + (pos - region.file_start), pos,
-                            target, step, matches)
+                block_addr = region.start + (pos - region.file_start)
+                if engine == "capstone":
+                    _scan_block(md, block, block_addr, pos, target, step, matches)
+                else:
+                    _scan_block_fast(arch, block, block_addr, pos, target, step, matches)
                 pos += n
                 scanned += n
             if truncated:
@@ -462,6 +482,16 @@ def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
     }
 
 
+def _branch_match(insn: capstone.CsInsn, file_off: int) -> dict:
+    return {
+        "address": insn.address,
+        "file_offset": file_off,
+        "kind": "call" if insn.group(capstone.CS_GRP_CALL) else "branch",
+        "mnemonic": insn.mnemonic,
+        "op_str": insn.op_str,
+    }
+
+
 def _scan_block(md: capstone.Cs, block: bytes, block_addr: int, block_file: int,
                 target: int, step: int, matches: list[dict]) -> None:
     pending: dict[int, tuple[int, int]] = {}  # ADRP dest register -> (address, page)
@@ -470,13 +500,7 @@ def _scan_block(md: capstone.Cs, block: bytes, block_addr: int, block_file: int,
             continue
         file_off = block_file + (insn_addr - block_addr)
         if _branch_target(insn) == target:
-            matches.append({
-                "address": insn_addr,
-                "file_offset": file_off,
-                "kind": "call" if insn.group(capstone.CS_GRP_CALL) else "branch",
-                "mnemonic": insn.mnemonic,
-                "op_str": insn.op_str,
-            })
+            matches.append(_branch_match(insn, file_off))
         ops = insn.operands
         if (insn.mnemonic == "adrp" and len(ops) == 2
                 and ops[0].type == capstone.CS_OP_REG and ops[1].type == capstone.CS_OP_IMM):
@@ -494,6 +518,228 @@ def _scan_block(md: capstone.Cs, block: bytes, block_addr: int, block_file: int,
                     "op_str": insn.op_str,
                     "adrp_address": page_addr,
                 })
+
+
+# ---- fast candidate search -------------------------------------------------
+#
+# Fixed-width ISAs (arm64, A32): every aligned word is decoded independently by the
+# linear sweep, so a branch word is a hit exactly when its immediate reaches the target.
+# A regex over the high bytes finds words that can be branches; the immediate is decoded
+# in Python and each hit is confirmed with Capstone on that single word. Thumb is
+# variable width, so a hit also needs the linear sweep to be in sync at that halfword;
+# ``_thumb_sweep_hit`` decides that. Only the instruction forms the Capstone engine
+# reports are searched: B, BL, BLX (immediate), B.cond, CBZ/CBNZ, TBZ/TBNZ and ADRP+ADD.
+
+_SYNC_WINDOW = 64  # halfwords swept before a Thumb candidate to establish sync
+_IT_REACH = 12     # halfwords of context decoded before a hit (an IT block spans at most 9)
+
+_A64_BRANCH_RE = re.compile(rb"[\x14-\x17\x94-\x97\x54\x34\x35\xb4\xb5\x36\x37\xb6\xb7]")
+_A64_ADRP_RE = re.compile(rb"[\x90\xb0\xd0\xf0]")
+# A32 B/BL/BLX: bits 27..25 are 101, any condition field.
+_A32_BRANCH_RE = re.compile(
+    b"[" + b"".join(re.escape(bytes([(c << 4) | low])) for c in range(16) for low in (0xA, 0xB)) + b"]")
+_T32_PAIR_RE = re.compile(rb"(?=[\xf0-\xf7][\x80-\xff])")
+_T16_RE = re.compile(rb"[\xe0-\xe7\xd0-\xdd\xb1\xb3\xb9\xbb]")
+
+
+def _words(block: bytes, width: int) -> array:
+    arr = array("I" if width == 4 else "H")
+    arr.frombytes(block[:len(block) - len(block) % width])
+    if sys.byteorder == "big":
+        arr.byteswap()
+    return arr
+
+
+def _sext(value: int, bits: int) -> int:
+    sign = 1 << (bits - 1)
+    return (value ^ sign) - sign
+
+
+def _a64_branch_hits(block: bytes, block_addr: int, target: int) -> list[int]:
+    words = _words(block, 4)
+    hits = []
+    for m in _A64_BRANCH_RE.finditer(block[3:len(words) * 4:4]):
+        i = m.start()
+        w = words[i]
+        if w & 0x7C000000 == 0x14000000:
+            off = _sext(w & 0x3FFFFFF, 26) << 2
+        elif w & 0xFF000010 == 0x54000000 or w & 0x7E000000 == 0x34000000:
+            off = _sext((w >> 5) & 0x7FFFF, 19) << 2
+        elif w & 0x7E000000 == 0x36000000:
+            off = _sext((w >> 5) & 0x3FFF, 14) << 2
+        else:
+            continue
+        if block_addr + 4 * i + off == target:
+            hits.append(i)
+    return hits
+
+
+def _a64_adrp_add_hits(block: bytes, block_addr: int, target: int) -> list[tuple[int, int]]:
+    """(ADRP index, ADD index) pairs that may reach ``target``; Capstone confirms them."""
+    words = _words(block, 4)
+    n = len(words)
+    want_page = target & ~0xFFF
+    want_imm = target & 0xFFF
+    pairs = []
+    for m in _A64_ADRP_RE.finditer(block[3:n * 4:4]):
+        i = m.start()
+        w = words[i]
+        if w & 0x9F000000 != 0x90000000 or w & 31 == 31:
+            continue
+        page = ((block_addr + 4 * i) & ~0xFFF) + (
+            _sext(((w >> 5) & 0x7FFFF) << 2 | ((w >> 29) & 3), 21) << 12)
+        if page != want_page:
+            continue
+        rd = w & 31
+        for j in range(i + 1, min(n, i + 1 + ADRP_WINDOW)):
+            w2 = words[j]
+            if w2 & 0x9F000000 == 0x90000000 and w2 & 31 == rd:
+                break  # a newer ADRP owns the register; its own page decides
+            if (w2 & 0xFFC00000 == 0x91000000 and (w2 >> 5) & 31 == rd
+                    and (w2 >> 10) & 0xFFF == want_imm):
+                pairs.append((i, j))
+    return pairs
+
+
+def _a32_branch_hits(block: bytes, block_addr: int, target: int) -> list[int]:
+    words = _words(block, 4)
+    hits = []
+    for m in _A32_BRANCH_RE.finditer(block[3:len(words) * 4:4]):
+        i = m.start()
+        w = words[i]
+        off = _sext(w & 0xFFFFFF, 24) << 2
+        if w >> 28 == 0xF:  # BLX (immediate): bit 24 is the halfword offset
+            off |= (w >> 24 & 1) << 1
+        if block_addr + 4 * i + 8 + off == target:
+            hits.append(i)
+    return hits
+
+
+def _thumb_candidates(block: bytes, block_addr: int, target: int) -> list[int]:
+    """Halfword indexes whose bytes encode a direct branch to ``target`` (sync unchecked)."""
+    halves = _words(block, 2)
+    n = len(halves)
+    hb = block[1:n * 2:2]
+    hits = []
+    for m in _T32_PAIR_RE.finditer(hb):
+        i = m.start()
+        h1 = halves[i]
+        h2 = halves[i + 1]
+        s = (h1 >> 10) & 1
+        top = h2 & 0xD000
+        pc = block_addr + 2 * i + 4
+        if top == 0xD000 or top == 0x9000 or (top == 0xC000 and not h2 & 1):
+            i1 = 1 ^ (((h2 >> 13) & 1) ^ s)
+            i2 = 1 ^ (((h2 >> 11) & 1) ^ s)
+            high = (s << 24) | (i1 << 23) | (i2 << 22) | ((h1 & 0x3FF) << 12)
+            if top == 0xC000:  # BLX (immediate): word-aligned PC, imm10L:00
+                dest = (pc & ~3) + _sext(high | (((h2 >> 1) & 0x3FF) << 2), 25)
+            else:
+                dest = pc + _sext(high | ((h2 & 0x7FF) << 1), 25)
+        elif top == 0x8000 and ((h1 >> 6) & 0xF) < 0xE:  # B<c>.W
+            dest = pc + _sext((s << 20) | (((h2 >> 11) & 1) << 19) | (((h2 >> 13) & 1) << 18)
+                              | ((h1 & 0x3F) << 12) | ((h2 & 0x7FF) << 1), 21)
+        else:
+            continue
+        if dest == target:
+            hits.append(i)
+    for m in _T16_RE.finditer(hb):
+        i = m.start()
+        h = halves[i]
+        if h & 0xF800 == 0xE000:
+            off = _sext(h & 0x7FF, 11) << 1
+        elif h & 0xF000 == 0xD000:
+            if (h >> 8) & 0xF >= 0xE:
+                continue
+            off = _sext(h & 0xFF, 8) << 1
+        elif h & 0xF500 == 0xB100:
+            off = (((h >> 9) & 1) << 6) | (((h >> 3) & 0x1F) << 1)
+        else:
+            continue
+        if block_addr + 2 * i + 4 + off == target:
+            hits.append(i)
+    return sorted(hits)
+
+
+def _sweep_positions(md: capstone.Cs, data: bytes, base: int, stop: int) -> list[int]:
+    """Addresses of the instructions a linear Thumb sweep emits up to ``stop`` (no detail)."""
+    positions: list[int] = []
+    off = 0
+    while off < len(data):
+        end = off
+        for a, size, _mnemonic, _ops in md.disasm_lite(data[off:], base + off):
+            positions.append(a)
+            end = a - base + size
+            if a >= stop:
+                return positions
+        if end == off:
+            positions.append(base + off)
+            off += 2
+        else:
+            off = end
+    return positions
+
+
+def _thumb_sweep_hit(md: capstone.Cs, lite: capstone.Cs, block: bytes, block_addr: int, i: int,
+                     target: int) -> capstone.CsInsn | None:
+    """The branch to ``target`` that Capstone's linear sweep emits at halfword ``i``, or None.
+
+    A sweep from the block start is exact. Otherwise two windows of opposite halfword
+    parity are swept; when only one reaches ``i``, the sweep from the block start decides.
+    The instruction is then decoded with detail from a sweep position a few halfwords
+    earlier, so an enclosing IT block still names the instruction as the full sweep does.
+    """
+    addr = block_addr + 2 * i
+
+    def positions(start: int) -> list[int]:
+        return _sweep_positions(lite, block[2 * start:2 * (i + 2)], block_addr + 2 * start, addr)
+
+    lo = i - _SYNC_WINDOW
+    if lo <= 0:
+        chain = positions(0)
+    else:
+        first, second = positions(lo), positions(lo + 1)
+        chain = first if (addr in first) == (addr in second) else positions(0)
+        if addr not in chain:
+            return None
+    if addr not in chain:
+        return None
+    anchor = next((p for p in reversed(chain) if p <= addr - 2 * _IT_REACH), chain[0])
+    data = block[anchor - block_addr:2 * (i + 2)]
+    for a, insn in _iter_insns(md, data, anchor, 2):
+        if a == addr:
+            return insn if insn is not None and _branch_target(insn) == target else None
+        if a > addr:
+            break
+    return None
+
+
+def _scan_block_fast(arch: str, block: bytes, block_addr: int, block_file: int,
+                     target: int, step: int, matches: list[dict]) -> None:
+    found: dict[int, dict] = {}
+    if arch == "thumb":
+        md, lite = _capstone("thumb"), _capstone("thumb")
+        lite.detail = False
+        for i in _thumb_candidates(block, block_addr, target):
+            insn = _thumb_sweep_hit(md, lite, block, block_addr, i, target)
+            if insn is not None:
+                found[insn.address] = _branch_match(insn, block_file + (insn.address - block_addr))
+    else:
+        md = _capstone(arch)
+        hits = (_a64_branch_hits if arch == "arm64" else _a32_branch_hits)(block, block_addr, target)
+        for i in hits:
+            for insn in md.disasm(block[4 * i:4 * i + 4], block_addr + 4 * i):
+                if _branch_target(insn) == target:
+                    found[insn.address] = _branch_match(insn, block_file + (insn.address - block_addr))
+        if arch == "arm64":
+            for i, j in _a64_adrp_add_hits(block, block_addr, target):
+                window: list[dict] = []
+                _scan_block(md, block[4 * i:4 * j + 4], block_addr + 4 * i,
+                            block_file + 4 * i, target, step, window)
+                for match in window:
+                    if match["kind"] == "adrp+add" and match["address"] == block_addr + 4 * j:
+                        found[match["address"]] = match
+    matches.extend(found[address] for address in sorted(found))
 
 
 # ---- output ----------------------------------------------------------------
@@ -569,8 +815,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     xr = sub.add_parser("xrefs", help="find BL/B and ADRP+ADD references to a target")
     xr.add_argument("file")
     xr.add_argument("target", type=_parse_int, help="target address in the chosen space")
-    xr.add_argument("--max-bytes", type=_parse_int, default=DEFAULT_MAX_BYTES,
-                    help="total executable bytes to scan (default 8 MiB)")
+    xr.add_argument("--max-bytes", type=_parse_int, default=None,
+                    help="total executable bytes to scan (default: all with --engine fast, "
+                         "8 MiB with --engine capstone)")
+    xr.add_argument("--engine", choices=ENGINES, default="fast",
+                    help="fast: candidate search confirmed by Capstone; capstone: original "
+                         "linear sweep (identical results, much slower)")
     _add_common(xr)
 
     args = parser.parse_args(argv)
@@ -585,7 +835,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             text = format_disasm(result)
         else:
             result = find_xrefs(args.file, args.target, space=space, arch=args.arch,
-                                base=args.base, max_bytes=args.max_bytes)
+                                base=args.base, max_bytes=args.max_bytes,
+                                engine=args.engine)
             text = format_xrefs(result)
     except DisasmError as exc:
         print(f"error: {exc}", file=sys.stderr)

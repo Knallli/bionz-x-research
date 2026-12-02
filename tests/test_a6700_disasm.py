@@ -272,6 +272,234 @@ class RawBlobXrefTests(unittest.TestCase):
         self.assertEqual(rc, 2)
 
 
+def _w32(value: int) -> bytes:
+    return struct.pack("<I", value & 0xFFFFFFFF)
+
+
+def _a64_b(addr, target, link=False):
+    return _w32((0x94000000 if link else 0x14000000) | (((target - addr) >> 2) & 0x3FFFFFF))
+
+
+def _a64_bcond(addr, target, cond=1):
+    return _w32(0x54000000 | ((((target - addr) >> 2) & 0x7FFFF) << 5) | cond)
+
+
+def _a64_cbz(addr, target, nz=False, reg=3):
+    return _w32((0xB5000000 if nz else 0xB4000000) | ((((target - addr) >> 2) & 0x7FFFF) << 5) | reg)
+
+
+def _a64_tbz(addr, target, nz=False, reg=3):
+    return _w32((0x37000000 if nz else 0x36000000) | ((((target - addr) >> 2) & 0x3FFF) << 5) | reg)
+
+
+def _a64_adrp(addr, target, reg):
+    pages = ((target & ~0xFFF) - (addr & ~0xFFF)) >> 12
+    return _w32(0x90000000 | ((pages & 3) << 29) | (((pages >> 2) & 0x7FFFF) << 5) | reg)
+
+
+def _a64_add(rd, rn, imm, shift12=False, wide=True):
+    return _w32((0x91000000 if wide else 0x11000000) | (int(shift12) << 22) | (imm << 10)
+                | (rn << 5) | rd)
+
+
+def _a32_b(addr, target, link=True, cond=0xE, h=0):
+    return _w32((cond << 28) | (0xA000000 | (int(link) << 24 if cond != 0xF else h << 24))
+                | ((((target - addr - 8) >> 2) & 0xFFFFFF)))
+
+
+def _t16(*halves):
+    return b"".join(struct.pack("<H", h) for h in halves)
+
+
+def _t_bl(addr, target, kind="bl"):
+    """Thumb-2 BL / BLX (immediate) / B.W (T4) at ``addr`` reaching ``target``."""
+    pc = addr + 4
+    off = target - ((pc & ~3) if kind == "blx" else pc)
+    s, i1, i2 = (off >> 24) & 1, (off >> 23) & 1, (off >> 22) & 1
+    j1, j2 = 1 ^ i1 ^ s, 1 ^ i2 ^ s
+    low = ((off >> 2) & 0x3FF) << 1 if kind == "blx" else (off >> 1) & 0x7FF
+    base = {"bl": 0xD000, "blx": 0xC000, "bw": 0x9000}[kind]
+    return _t16(0xF000 | (s << 10) | ((off >> 12) & 0x3FF), base | (j1 << 13) | (j2 << 11) | low)
+
+
+def _t_bcond_w(addr, target, cond=1):
+    off = target - (addr + 4)
+    s, j2, j1 = (off >> 20) & 1, (off >> 19) & 1, (off >> 18) & 1
+    return _t16(0xF000 | (s << 10) | (cond << 6) | ((off >> 12) & 0x3F),
+                0x8000 | (j1 << 13) | (j2 << 11) | ((off >> 1) & 0x7FF))
+
+
+def _t_b16(addr, target):
+    return _t16(0xE000 | (((target - addr - 4) >> 1) & 0x7FF))
+
+
+def _t_bcond16(addr, target, cond=1):
+    return _t16(0xD000 | (cond << 8) | (((target - addr - 4) >> 1) & 0xFF))
+
+
+def _t_cbz(addr, target, nz=False, reg=2):
+    off = target - addr - 4
+    return _t16(0xB100 | (int(nz) << 11) | (((off >> 6) & 1) << 9) | (((off >> 1) & 0x1F) << 3) | reg)
+
+
+class FastEngineTests(unittest.TestCase):
+    """The fast xrefs engine must return exactly what the Capstone sweep returns."""
+
+    BASE = 0x10000
+
+    @classmethod
+    def setUpClass(cls):
+        FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+
+    def _blob(self, name, data):
+        path = FIXTURE_DIR / name
+        path.write_bytes(data)
+        return path
+
+    def _both(self, path, target, arch, **kwargs):
+        kwargs.setdefault("max_bytes", d.DEFAULT_MAX_BYTES)  # the engines' defaults differ
+        args = dict(base=self.BASE, arch=arch, space="vaddr", **kwargs)
+        fast = d.find_xrefs(path, target, engine="fast", **args)
+        slow = d.find_xrefs(path, target, engine="capstone", **args)
+        self.assertEqual(fast, slow)
+        return fast
+
+    def test_arm64_branch_forms_and_adrp_add(self):
+        target = self.BASE + 0xF0
+        nop = NOP
+        code = bytearray(nop * 64)
+        place = {}
+        place[0x00] = _a64_b(self.BASE, target)
+        place[0x04] = _a64_b(self.BASE + 4, target, link=True)
+        place[0x08] = _a64_bcond(self.BASE + 8, target)
+        place[0x0C] = _a64_cbz(self.BASE + 0xC, target)
+        place[0x10] = _a64_cbz(self.BASE + 0x10, target, nz=True)
+        place[0x14] = _a64_tbz(self.BASE + 0x14, target)
+        place[0x18] = _a64_tbz(self.BASE + 0x18, target, nz=True)
+        place[0x20] = _a64_adrp(self.BASE + 0x20, target, 5) + nop * 2 + _a64_add(0, 5, target & 0xFFF)
+        # misses: shifted ADD, 32-bit ADD, ADD beyond the window, register re-targeted by a
+        # newer ADRP, ADD with a different immediate, branch to a neighbour
+        place[0x40] = _a64_adrp(self.BASE + 0x40, target, 6) + _a64_add(0, 6, target & 0xFFF, shift12=True)
+        place[0x50] = _a64_adrp(self.BASE + 0x50, target, 7) + _a64_add(0, 7, target & 0xFFF, wide=False)
+        place[0x60] = _a64_adrp(self.BASE + 0x60, target, 8) + nop * 9 + _a64_add(0, 8, target & 0xFFF)
+        place[0x90] = (_a64_adrp(self.BASE + 0x90, target, 9)
+                       + _a64_adrp(self.BASE + 0x94, target + 0x1000, 9)
+                       + _a64_add(0, 9, target & 0xFFF))
+        place[0xB0] = _a64_adrp(self.BASE + 0xB0, target, 10) + _a64_add(0, 10, (target & 0xFFF) + 4)
+        place[0xC0] = _a64_b(self.BASE + 0xC0, target + 4)
+        for off, blob in place.items():
+            code[off:off + len(blob)] = blob
+        path = self._blob("fast_arm64.bin", bytes(code))
+        result = self._both(path, target, "arm64")
+        self.assertEqual([(m["address"] - self.BASE, m["kind"]) for m in result["matches"]], [
+            (0x00, "branch"), (0x04, "call"), (0x08, "branch"), (0x0C, "branch"),
+            (0x10, "branch"), (0x14, "branch"), (0x18, "branch"), (0x2C, "adrp+add")])
+        self.assertEqual(result["matches"][-1]["adrp_address"], self.BASE + 0x20)
+
+    def test_a32_b_bl_blx(self):
+        target = self.BASE + 0x30
+        code = bytearray(bytes.fromhex("0000a0e1") * 16)
+        for off, blob in {
+            0x00: _a32_b(self.BASE, target, link=True),
+            0x04: _a32_b(self.BASE + 4, target, link=False, cond=0x1),
+            0x08: _a32_b(self.BASE + 8, target, cond=0xF, h=0),
+            0x0C: _a32_b(self.BASE + 12, target + 2, cond=0xF, h=1),
+            0x10: _a32_b(self.BASE + 0x10, target + 4),
+        }.items():
+            code[off:off + 4] = blob
+        path = self._blob("fast_a32.bin", bytes(code))
+        result = self._both(path, target, "arm")
+        self.assertEqual([m["address"] - self.BASE for m in result["matches"]], [0x0, 0x4, 0x8])
+
+    def test_thumb_branch_forms_both_alignments(self):
+        target = self.BASE + 0xC0
+        for lead in (0, 2):  # the branch pair starts on either halfword parity
+            code = bytearray(_t16(0xBF00) * 128)
+            base = self.BASE + lead
+            places = {
+                0x10: _t_bl(base + 0x10, target),
+                0x20: _t_bl(base + 0x20, target, "blx"),
+                0x30: _t_bl(base + 0x30, target, "bw"),
+                0x40: _t_bcond_w(base + 0x40, target),
+                0x50: _t_bl(base + 0x50, target + 2),  # neighbour: must not match
+            }
+            for off, blob in places.items():
+                code[lead + off:lead + off + len(blob)] = blob
+            path = self._blob(f"fast_thumb_{lead}.bin", bytes(code))
+            result = self._both(path, target, "thumb")
+            self.assertEqual([m["address"] - base for m in result["matches"]],
+                             [0x10, 0x20, 0x30, 0x40], lead)
+            self.assertEqual(result["matches"][0]["kind"], "call")
+
+    def test_thumb_short_branches_reach_target(self):
+        base = self.BASE
+        for builder, kind in ((_t_b16, "branch"), (_t_bcond16, "branch"), (_t_cbz, "branch")):
+            code = bytearray(_t16(0xBF00) * 64)
+            target = base + 0x30
+            blob = builder(base + 0x10, target)
+            code[0x10:0x10 + len(blob)] = blob
+            path = self._blob("fast_thumb16.bin", bytes(code))
+            result = self._both(path, target, "thumb")
+            self.assertEqual([(m["address"] - base, m["kind"]) for m in result["matches"]],
+                             [(0x10, kind)], builder.__name__)
+
+    def test_random_data_engines_agree(self):
+        """Branches planted in noise that desynchronises the Thumb sweep: engines must agree."""
+        import random
+
+        rng = random.Random(0x6700)
+        target = self.BASE + 0x8000
+        for arch, step, makers in (
+            ("thumb", 2, (lambda a: _t_bl(a, target), lambda a: _t_bl(a, target, "blx"),
+                          lambda a: _t_bl(a, target, "bw"), lambda a: _t_bcond_w(a, target),
+                          lambda a: _t_b16(a, target), lambda a: _t_bcond16(a, target))),
+            ("arm64", 4, (lambda a: _a64_b(a, target), lambda a: _a64_b(a, target, True),
+                          lambda a: _a64_bcond(a, target), lambda a: _a64_cbz(a, target),
+                          lambda a: _a64_tbz(a, target),
+                          lambda a: _a64_adrp(a, target, 4) + _a64_add(1, 4, target & 0xFFF))),
+            ("arm", 4, (lambda a: _a32_b(a, target), lambda a: _a32_b(a, target, cond=0xF),
+                        lambda a: _a32_b(a, target, False, 0x1))),
+        ):
+            data = bytearray(rng.randbytes(0x10000))
+            planted = 0
+            for _ in range(160):
+                addr = self.BASE + rng.randrange(0, 0xE000 // step) * step
+                blob = makers[rng.randrange(len(makers))](addr)
+                data[addr - self.BASE:addr - self.BASE + len(blob)] = blob
+                planted += 1
+            path = self._blob(f"fast_random_{arch}.bin", bytes(data))
+            result = self._both(path, target, arch)
+            self.assertGreater(len(result["matches"]), 20, arch)
+
+    def test_max_bytes_truncates_both_engines(self):
+        code = bytearray(_t16(0xBF00) * 64)
+        code[0x10:0x14] = _t_bl(self.BASE + 0x10, self.BASE + 0x60)
+        code[0x50:0x54] = _t_bl(self.BASE + 0x50, self.BASE + 0x60)
+        path = self._blob("fast_thumb_trunc.bin", bytes(code))
+        result = self._both(path, self.BASE + 0x60, "thumb", max_bytes=0x40)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["scanned_bytes"], 0x40)
+        self.assertEqual([m["address"] - self.BASE for m in result["matches"]], [0x10])
+
+    def test_default_scan_limit_per_engine(self):
+        code = bytes.fromhex("1f2003d5") * 8
+        path = self._blob("fast_default.bin", code)
+        fast = d.find_xrefs(path, self.BASE, base=self.BASE, arch="arm64", space="vaddr")
+        slow = d.find_xrefs(path, self.BASE, base=self.BASE, arch="arm64", space="vaddr",
+                            engine="capstone")
+        self.assertIsNone(fast["max_bytes"])
+        self.assertEqual(slow["max_bytes"], d.DEFAULT_MAX_BYTES)
+
+    def test_unknown_engine_and_cli_flag(self):
+        path = self._blob("fast_default.bin", bytes.fromhex("1f2003d5") * 8)
+        with self.assertRaises(d.DisasmError):
+            d.find_xrefs(path, self.BASE, base=self.BASE, arch="arm64", space="vaddr",
+                         engine="nope")
+        rc = d.main(["xrefs", str(path), hex(self.BASE), "--base", hex(self.BASE),
+                     "--arch", "arm64", "--space", "vaddr", "--engine", "capstone"])
+        self.assertEqual(rc, 0)
+
+
 @unittest.skipUnless(IM_ELF.is_file(), "im.elf artifact not present")
 class ImElfCrossCheckTests(unittest.TestCase):
     def test_vaddr_and_ghidra_agree_on_im_elf(self):
