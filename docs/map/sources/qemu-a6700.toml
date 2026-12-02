@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -172,6 +172,23 @@ records = [
   "E9425",
   # E9424 (M6a): opt-in CP peer pull (cp-link-peer-pull / cp-link-serve-pull, link space AP_DRAM); one co-sim pulls all 55 AP request bodies (0 bank-B aborts), but no CP reply to request A or cmd 4; AP stops after G1 (claims C1184-C1187).
   "E9424",
+  # E9437 (M6b): OptionInstall 0x590498 and LIF 0x400AA4 server tasks never start; LIF gated by Backup 0x01250003 (map-B only); OptionInstall started from the boot phase task (claims C1195-C1197).
+  "E9437",
+  # E9438 (M6c): mapAfix overlay starts LIF and the CP takes an exception; Adam-only overlay: Adam G2..G8 served in co-sim, adam-stub refusal at 7.2 s (claims C1198-C1201).
+  "E9438",
+  # E9439 (M6d/e): phase task fatal loop 0x7231B4 on Backup group 0x29A (map-B only); fixed by a [A] overlay, OptionInstall starts; then touch-panel type 0x01010002 missing -> null op (claims C1202-C1205).
+  "E9439",
+  # E9429, E9433-E9436, E9440-E9444 (M0 zero-sync LOOKAHEAD PROBE loop): cp-seq-probe-zero-sync, PL330 DMAEND/MFIFO fix, LDEC decodes, gpe-draw-spc first non-clear OSD frame (claims C1206-C1210).
+  "E9429",
+  "E9433",
+  "E9434",
+  "E9435",
+  "E9436",
+  "E9440",
+  "E9441",
+  "E9442",
+  "E9443",
+  "E9444",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -204,6 +221,8 @@ records = [
   "E9428",
   # E9430 (tooling): QEMU 11.1.4 port (signed tarball, version-aware patch scripts, compat shims, plugin API v7); cold AP run hits G1..G7b and the single clear draw; 10.0.0 stays default (claims C1182-C1183).
   "E9430",
+  # E9431 (tooling): 11.1.4 cut-over verification (claims C1192-C1194).
+  "E9431",
   # E9432 (CP icount): the loader releases cores 1..3 by mailbox + sev; the first -icount round-robin slice covered both releases (adam-r1 pen); opt-in cp-rr-slice-ns; icx-r1 reaches the adam-r8 G8 wait under icount; co-sim unaffected (claims C1189-C1191).
   "E9432",
   # E9412 (M5e x M0): opt-in cp-link-bell-latch; one combined real-CP co-sim passes all E9411 signatures to guest 40 s (head 12 -> 35, 46 pulls, 0 Oops); M0 frame loop stalls at G1 (claims C1131-C1134).
@@ -2899,3 +2918,136 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9432 [O receipts]: the lockstep co-sim was not affected by the icount pen race: in m5e-r2, m6a-r1 and m6b-r1 (cold CP, timebase-quantum-ns=1000000, which caps slices at 125 k instructions per vCPU) 0 of 8,672 / 8,672 / 15,876 CP PC samples are in the loader and CPUs 1..3 are in cpapp from the first sample at 0.5 s. Lead [I, unchecked]: icount_get_limit also takes QEMU_CLOCK_REALTIME deadlines, so slice boundaries can follow host-time timers (C1045)."
 evidence = ["E9432", "E9393", "E9413"]
+
+[[claim]]
+id = "C1192"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9431 [O]: on QEMU 11.1.4 (bins/q11.1.4-8347f8b4) the plugin runctl --until stop ends cold and loaded AP runs as reached (exit 0); the AP snapshot ladder (boot-uart, appfw-G1) loaded run reaches G7 at the cold guest_ns 26,911,035,112 and icount 13,143,082,351 (2 of 2) once the ladder was rebuilt; the a6700-tcg-rr resume state is restored correctly (idx 0, left 508,355, round 543,814). The CP machine config E shows no abort in 150 s and the Adam state word 0x010BC9EC = 5 (gate G2 code 5, as E9398); a runctl CP run ends idle at PC 0x5E94F8."
+evidence = ["E9431", "E9430", "E9396", "E9398"]
+
+[[claim]]
+id = "C1193"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9431 [O, I cause]: an AP ladder build can be non-canonical on 11.1.4: boot-uart saved at guest 595,720,400 ns with icount 145,058,153 once and 145,058,138 in 7 other builds; loaded runs from the odd rung diverged from the cold run (G7 26,940,652,758 ns / 13,124,537,549 vs cold 26,911,035,112 / 13,143,082,351) and repeated that result deterministically. Rule: rebuild a rung whose boot-uart icount differs from the canonical value or confirm a loaded run against a cold run. Cause unproven [U]; host-time timers in the icount budget (C1045, E9432) is a lead."
+evidence = ["E9431", "E9432", "E9396"]
+
+[[claim]]
+id = "C1194"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9431 [O]: a co-sim pair save (cs1114) and two loaded runs on 11.1.4 agree with the saving run at epoch 6000 (AP icount 2,798,132,201, CP 212,023,949, AP UART tail), but cp_icount differs by +4 at epochs 5052 and 5053 (identical in both loaded runs), so the trace digest differs; on 10.0.0 (E9413) no row differs. Bounded known difference, no fix attempted; cause unproven [U]."
+evidence = ["E9431", "E9413", "E9430"]
+
+[[claim]]
+id = "C1195"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9437 [O-neg, run m6b-r1]: with all 55 AP request bodies delivered, the OptionInstall server task 0x590498 and the LIF server task 0x400AA4 never run (entry, receive, handler and send gates 0 hits to guest 40 s); the allocation slow path 0x557A30 is never hit, refuting the blocked-allocation hypothesis of E9424."
+evidence = ["E9437", "E9424"]
+
+[[claim]]
+id = "C1196"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9437 [O static]: the LIF server tasks (0x400AA5 and two siblings, started by 0xA7A964 via 0xB27816) are started only when [0x010D6AE4] == 1, set from Backup item 0x01250003 (0x400CC0..0x400D62); the item is absent from map A (block 0) and 0x01 in map B (block 1, file 0xE4000) in both the stock and the config-E Backup."
+evidence = ["E9437", "E9233", "E9219"]
+
+[[claim]]
+id = "C1197"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9437 [O static]: the OptionInstall server (task 0xF7, entry 0x590499) is activated by 0xBFD6EE act_tsk(0xF7), reached only through the Front init 0x58CA84 <- boot list 0x66D87E <- phase task 0x10 (0x670172) <- 0x1A1830 act_tsk(0x10) <- tsk_init (USER_TSK_INIT2 0x153354) step 0xE0."
+evidence = ["E9437", "E9238"]
+
+[[claim]]
+id = "C1198"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9438 [O, run m6c-r1]: with the [A] mapAfix overlay (Adam ids + 0x01250003) the LIF tasks start and before guest 0.5 s the CP takes an exception (three cores parked in em_exception_hdl 0x62556C 'Exception detected from other core', one in 0x5FB430); no lens model exists, the faulting PC is [U]; the cmd-4 reply therefore needs a lens interface model."
+evidence = ["E9438"]
+
+[[claim]]
+id = "C1199"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9438 [O, run m6c-r2, Adam-only overlay + adam-stub]: the CP stays up, Adam passes G2a..G8 and the LoadFile wait in co-sim, the AP file service 0x80BD017A exchanges messages with the CP over the link, and the run ends at epoch 7238 on adam-stub REFUSE 'write while write opcode != 0x12' (pc 0xBD9C1A, adam 0x0101B000): an adam-stub contract gap after LoadFile."
+evidence = ["E9438", "E9428"]
+
+[[claim]]
+id = "C1200"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9438 [O]: the CP secondaries are released under the co-sim lockstep icount (cores 1..3 run cpapp code; not the E9432 loader pen)."
+evidence = ["E9438", "E9432"]
+
+[[claim]]
+id = "C1201"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9438 [O, superseded in part by E9439/C1202]: in both m6c runs the boot phase task stops after 6 milestone-logger calls; the step attribution 0x546168 is wrong (0x1A1830 logs twice), the stop is 0x722EBE -> 0x7231B4."
+evidence = ["E9438", "E9439"]
+
+[[claim]]
+id = "C1202"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9439 [O run m6d-r2 + static]: the boot phase task stops in 0x7231B4: for the 20 Backup items 0x029A0000..3 and 0x029A0010..1F (ids at 0x00D2B950) a failed 0xBCCD8A read enters an endless fatal-report loop (0x558F38 to 0x91000041 every 10000 units); all 20 are absent from map A and present in map B, so a retail map A must carry them [I]."
+evidence = ["E9439", "E9437"]
+
+[[claim]]
+id = "C1203"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9439 [O, run m6e-r1]: with the 20 group-0x29A ids carried into map A ([A] make-mapb input b9eec668...), 0x7231B4 returns, the phase task runs on and the OptionInstall server task starts (opt_task_entry 0x590498 hit); the milestone count rises from 6 to 28."
+evidence = ["E9439"]
+
+[[claim]]
+id = "C1204"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9439 [O static, I]: the next CP exception (m6e-r1, before guest 0.5 s) follows milestone 0x66DAA8 -> touch-panel init 0x1EA78C: the panel type item 0x01010002 (map-B value 6) is absent from map A, a failed read stores type 1, and 0x1EAA5C calls [0x010C2534 + type*0x2C], which is 0 for types 0..2."
+evidence = ["E9439", "E9425"]
+
+[[claim]]
+id = "C1205"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9439 [O]: in m6e-r1 the AP still reaches G1 only (G2 0 hits): the CP died before any request body was pulled."
+evidence = ["E9439"]
+
+[[claim]]
+id = "C1206"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9429/E9433-E9436/E9440 [O runs, LOOKAHEAD PROBE]: the opt-in cp-seq-probe-zero-sync (requires cp-seq-probe-ackall) answers only senders decoded as waiting (ADF wait list, HDMI, dataflow pin manager 0x1000 cmd 0/1/2, DMM alloc/icdt/free/close/open/share/unit-size with CP size 0xc800, UFP 0x912503D0, digital level 0x912F0335); with it run_i, set_value and process_power_on return and the UI opens rep_boot -> rep_shooting. A reply to the send-only dataflow row 0x020b poisons the scoped qid and the AppFw asserts (E9429). Stand-ins, not CP replies."
+evidence = ["E9429", "E9433", "E9434", "E9435", "E9436", "E9440"]
+
+[[claim]]
+id = "C1207"
+entities = ["qemu.a6700-ldec", "qemu.a6700-board"]
+status = "verified-offline"
+text = "E9441/E9442/E9443 [O runs + QEMU source]: dma330.ko's LDEC input program loads 504 bytes and stores 384; QEMU's pl330_dmaend stalls on the leftover MFIFO data (LOCKUP_ERR), and pl330_fifo_tagged_remove removes only part of a channel's entries, leaving stale bytes that block other channels (eMMC lockup). The opt-in pl330-dmaend-flush (patch_pl330_dmaend.py, TRM: DMAEND flushes the MFIFO) fixes both; then 25 LDEC jobs decode with the A6000/A6400 chunk decoder and the frame loop redraws (zs10-r1)."
+evidence = ["E9441", "E9442", "E9443"]
+
+[[claim]]
+id = "C1208"
+entities = ["qemu.a6700-ldec"]
+status = "retracted"
+text = "E9442 [retracted by E9443]: the A6700 LDEC stream is not the A6400 chunk format (refused at byte 0). The refused bytes were stale PL330 MFIFO data."
+evidence = ["E9442", "E9443"]
+
+[[claim]]
+id = "C1209"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9444 [O static, libgpe.so]: a CME draw starts on PE[0xB00] <- 1 (FillRect 0xc434); PE[0] is the PE sync request (0 = async draw completed through DrawCompRequestInterrupt/CMF callback). Frame-loop UI draws use the SPC sprite path: cslSetCmSprite 0x141d0 serialises 0xE (PE regs), 0xB (SPC regs, 3/4 = clip window), 0x9 (fill, cslMakeFillRect 0x14e18) and 0x1 (texture, cslMakeSimpleSprite 0x1432c; texture PE 0x462/0x463/0x464) sprites, each followed by 0xDECAFACE. E9213's PE[0] start strobe is superseded."
+evidence = ["E9444", "E9213"]
+
+[[claim]]
+id = "C1210"
+entities = ["qemu.a6700-gpe", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9444 [O run zs11-r1, LOOKAHEAD PROBE]: with the opt-in gpe-draw-spc (and zero-sync, pl330-dmaend-flush, ldec) 84 SPC texture blits execute and the AP scanout tap shows the first non-clear content frame: draw #46 is the shooting-screen OSD (NO CARD, RAW, H-X.FINE, 26M, 4:2:2, AF ON, MECH, icon column); 81 of 86 snapshots non-zero, 50 distinct. The blend byte order is [A]; the later 600x416 dark panel depends on it [U]. Refused: texture format 0x21 (constant colour 0x740/0x741), CME blend fills 0xB01 1/3; async completion not modelled."
+evidence = ["E9444"]

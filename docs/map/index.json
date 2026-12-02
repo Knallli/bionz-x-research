@@ -89,7 +89,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431"
     },
     "storage-sd-backup": {
       "title": "Storage, SD card and backup service",
@@ -3695,9 +3695,12 @@
       ],
       "anchor": "qemu-a6700.md#qemu-a6700-ldec",
       "active_claims": [
-        "C1135"
+        "C1135",
+        "C1207"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C1208"
+      ]
     },
     "qemu.a6700-board": {
       "area": "qemu-a6700",
@@ -3772,7 +3775,11 @@
         "C1100",
         "C1124",
         "C1182",
-        "C1183"
+        "C1183",
+        "C1192",
+        "C1193",
+        "C1194",
+        "C1207"
       ],
       "inactive_claims": [
         "C09"
@@ -3877,7 +3884,17 @@
         "C1188",
         "C1189",
         "C1190",
-        "C1191"
+        "C1191",
+        "C1195",
+        "C1196",
+        "C1197",
+        "C1198",
+        "C1199",
+        "C1200",
+        "C1201",
+        "C1202",
+        "C1203",
+        "C1204"
       ],
       "inactive_claims": [
         "C49",
@@ -3914,7 +3931,9 @@
         "C71",
         "C1067",
         "C1082",
-        "C1134"
+        "C1134",
+        "C1209",
+        "C1210"
       ],
       "inactive_claims": [
         "C11",
@@ -4130,7 +4149,9 @@
         "C1170",
         "C1171",
         "C1175",
-        "C1183"
+        "C1183",
+        "C1205",
+        "C1206"
       ],
       "inactive_claims": [
         "C30",
@@ -4208,7 +4229,9 @@
         "C1178",
         "C1184",
         "C1185",
-        "C1186"
+        "C1186",
+        "C1194",
+        "C1199"
       ],
       "inactive_claims": [
         "C44",
@@ -4301,7 +4324,8 @@
         "C1139",
         "C1143",
         "C1145",
-        "C1172"
+        "C1172",
+        "C1206"
       ],
       "inactive_claims": [
         "C45"
@@ -4702,7 +4726,8 @@
         "C90",
         "C92",
         "C1040",
-        "C1134"
+        "C1134",
+        "C1210"
       ],
       "inactive_claims": []
     },
@@ -29359,6 +29384,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1209",
+        "file": "9213-a6700-appconfig-ufp-exit-cp-wait.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F09",
         "file": "9213-a6700-appconfig-ufp-exit-cp-wait.md"
@@ -29689,6 +29721,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1196",
+        "file": "9219-a6700-cp-device-decode-and-backup-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F14",
         "file": "9219-a6700-cp-device-decode-and-backup-placement.md"
@@ -29869,6 +29908,24 @@
         "kind": "hazard",
         "id": "H15",
         "file": "9229-a6700-link-harness-and-read-request.md"
+      }
+    ],
+    "E9233": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1196",
+        "file": "9233-a6700-cp-backup-generation.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9238": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1197",
+        "file": "9238-a6700-cp-wait-map.md",
+        "status": "verified-offline"
       }
     ],
     "E9239": [
@@ -32892,6 +32949,20 @@
         "id": "C1172",
         "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1192",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1193",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "verified-offline"
       }
     ],
     "E9397": [
@@ -33005,6 +33076,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1152",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1192",
         "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
         "status": "verified-offline"
       }
@@ -33754,6 +33832,13 @@
         "id": "C1191",
         "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1194",
+        "file": "9413-a6700-cosim-pair-snapshot-quiescent-lockstep-boundary-save-load-identical-to-epoch-6000.md",
+        "status": "verified-offline"
       }
     ],
     "E9414": [
@@ -34357,6 +34442,13 @@
         "id": "C1188",
         "file": "9424-a6700-m6a-cp-peer-pull-all-55-ap-request-bodies-reach-the-cp-no-reply-to-option-install-or-lens-bl.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1195",
+        "file": "9424-a6700-m6a-cp-peer-pull-all-55-ap-request-bodies-reach-the-cp-no-reply-to-option-install-or-lens-bl.md",
+        "status": "verified-offline"
       }
     ],
     "E9425": [
@@ -34413,6 +34505,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1187",
+        "file": "9425-a6700-m6-cp-service-delivery-and-pre-g2-request-triage.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1204",
         "file": "9425-a6700-m6-cp-service-delivery-and-pre-g2-request-triage.md",
         "status": "verified-offline"
       }
@@ -34498,6 +34597,22 @@
         "id": "C1190",
         "file": "9428-a6700-adam-stub-dma330-backup-overlay-cp-reaches-g8-loadfile-wait.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1199",
+        "file": "9428-a6700-adam-stub-dma330-backup-overlay-cp-reaches-g8-loadfile-wait.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9429": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9429-a6700-m0-lookahead-zero-sync-probe-cycle1-0x020b-reply-poisons-scoped-qid-appfw-asserts.md",
+        "status": "verified-offline"
       }
     ],
     "E9430": [
@@ -34513,6 +34628,43 @@
         "kind": "claim",
         "id": "C1183",
         "file": "9430-a6700-qemu-11.1.4-port.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1192",
+        "file": "9430-a6700-qemu-11.1.4-port.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1194",
+        "file": "9430-a6700-qemu-11.1.4-port.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9431": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1192",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1193",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1194",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
         "status": "verified-offline"
       }
     ],
@@ -34536,6 +34688,219 @@
         "kind": "claim",
         "id": "C1191",
         "file": "9432-a6700-cp-icount-secondary-release-rr-slice.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1193",
+        "file": "9432-a6700-cp-icount-secondary-release-rr-slice.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1200",
+        "file": "9432-a6700-cp-icount-secondary-release-rr-slice.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9433": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9433-a6700-m0-lookahead-zero-sync-probe-cycle2.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9434": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9434-a6700-m0-lookahead-zero-sync-probe-cycle3.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9435": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9435-a6700-m0-lookahead-zero-sync-probe-cycle4.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9436": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9436-a6700-m0-lookahead-zero-sync-probe-cycle5.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9437": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1195",
+        "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1196",
+        "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1197",
+        "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1202",
+        "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9438": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1198",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1199",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1200",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1201",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9439": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1201",
+        "file": "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1202",
+        "file": "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1203",
+        "file": "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1204",
+        "file": "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1205",
+        "file": "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9440": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1206",
+        "file": "9440-a6700-m0-lookahead-zero-sync-probe-cycle6.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9441": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1207",
+        "file": "9441-a6700-m0-lookahead-zero-sync-probe-cycle7.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9442": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1207",
+        "file": "9442-a6700-m0-lookahead-zero-sync-probe-cycle9-pl330-dmaend-flush.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1208",
+        "file": "9442-a6700-m0-lookahead-zero-sync-probe-cycle9-pl330-dmaend-flush.md",
+        "status": "retracted"
+      }
+    ],
+    "E9443": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1207",
+        "file": "9443-a6700-m0-cycle10-pl330-fifo-drop-and-ldec-stream.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1208",
+        "file": "9443-a6700-m0-cycle10-pl330-fifo-drop-and-ldec-stream.md",
+        "status": "retracted"
+      }
+    ],
+    "E9444": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1209",
+        "file": "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1210",
+        "file": "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md",
         "status": "verified-offline"
       }
     ],
@@ -40918,10 +41283,52 @@
     "9428-a6700-adam-stub-dma330-backup-overlay-cp-reaches-g8-loadfile-wait.md": [
       "qemu-a6700"
     ],
+    "9429-a6700-m0-lookahead-zero-sync-probe-cycle1-0x020b-reply-poisons-scoped-qid-appfw-asserts.md": [
+      "qemu-a6700"
+    ],
     "9430-a6700-qemu-11.1.4-port.md": [
       "qemu-a6700"
     ],
+    "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md": [
+      "qemu-a6700"
+    ],
     "9432-a6700-cp-icount-secondary-release-rr-slice.md": [
+      "qemu-a6700"
+    ],
+    "9433-a6700-m0-lookahead-zero-sync-probe-cycle2.md": [
+      "qemu-a6700"
+    ],
+    "9434-a6700-m0-lookahead-zero-sync-probe-cycle3.md": [
+      "qemu-a6700"
+    ],
+    "9435-a6700-m0-lookahead-zero-sync-probe-cycle4.md": [
+      "qemu-a6700"
+    ],
+    "9436-a6700-m0-lookahead-zero-sync-probe-cycle5.md": [
+      "qemu-a6700"
+    ],
+    "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md": [
+      "qemu-a6700"
+    ],
+    "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md": [
+      "qemu-a6700"
+    ],
+    "9439-a6700-m6d-m6e-boot-phase-task-fatal-on-backup-group-0x29a-then-touch-panel-type-missing-from-map-a.md": [
+      "qemu-a6700"
+    ],
+    "9440-a6700-m0-lookahead-zero-sync-probe-cycle6.md": [
+      "qemu-a6700"
+    ],
+    "9441-a6700-m0-lookahead-zero-sync-probe-cycle7.md": [
+      "qemu-a6700"
+    ],
+    "9442-a6700-m0-lookahead-zero-sync-probe-cycle9-pl330-dmaend-flush.md": [
+      "qemu-a6700"
+    ],
+    "9443-a6700-m0-cycle10-pl330-fifo-drop-and-ldec-stream.md": [
+      "qemu-a6700"
+    ],
+    "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

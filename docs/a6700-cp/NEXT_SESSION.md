@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9432)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9444)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -30,8 +30,8 @@ the scanout draw count, not the ring head.
 
 | Track | Stop point | Run of record |
 | --- | --- | --- |
-| M0 AP-only (cp-peer stand-ins, PROBE) | E9426 (`e9426-r1`, binary `bins/g13-095c1dd1`, ladder `ap-g13l`): `run_i` passes the HDMI block (`0x010a`, `0x0101`, `0x0117` x5), `0x0329`, `0x0327` with zero-status stand-ins, then stops at the dataflow row `0x905a0048` len 48 (acked, no reply); `process_power_on` still never returns; one clear draw; `ldec=on` saw 0 jobs | E9426 `e9426-r1` |
-| M0 co-sim (real CP) | G1 only, G2 never, 0 draws. With `cp-link-peer-pull` + `cp-link-serve-pull` all 55 AP request bodies reach the CP (E9424 `m6a-r1`); the Adam event task answers, but OptionInstall (request A) and LIF cmd 4 send no reply. E9425 (static): only these two rows wait for a reply; both CP servers are decoded | E9424 `m6a-r1` |
+| M0 AP-only (zero-sync stand-ins, **PROBE**) | **E9444 (`zs11-r1`, binary `bins/g24-05768c7b`, ladder `ap-g24`, opts `g24-opts.txt`): first firmware-rendered OSD content frame, draw #46 = shooting-screen OSD, 86 draws, 81 non-zero snapshots, 25 LDEC jobs.** PNG (git-ignored): `artifacts/a6700-boot/zs11-r1/scanout/surf0-c0045-draw0000000000000046-640x480-rgba4444.png`. Stand-in CP replies, blend byte order [A]: not a fidelity claim. Refused: texture format `0x21`, CME blend fills `0xB01` 1/3; async completion not modelled | E9444 `zs11-r1` |
+| M0 co-sim (real CP) | G1 only, G2 never, 0 draws. All 55 AP request bodies reach the CP (E9424), but the OptionInstall and LIF server tasks never start (E9437): LIF needs Backup `0x01250003` (map B only), the boot phase task stops on the 20 group-`0x29A` ids (E9439); with [A] map-B items carried over the next CP exception follows the touch-panel init (`0x01010002`); Adam-only overlay: Adam G2..G8 served, adam-stub REFUSE at epoch 7238 (E9438) | E9437-E9439 `m6b-r1`, `m6c-r2`, `m6e-r1` |
 | M5 link transport | Closed: pull + defer + bell-out + latch, head 35, 46 pulls, 0 Oops to 40 s | E9412 `m5e-r2` |
 | M4/M8 CP ready (standalone) | **G2..G7 pass, stop at the G8 LoadFile wait** (`/system/adam_app.bin`, `0x62BE40`) with `--cp-dma330 --adam-stub` and the rebuilt Backup (map A, [A]); also under `-icount` with `--rr-slice-ns 1000000` | E9428 `adam-r8`, E9432 `icx-r1` |
 | M1 time base | Lockstep skew 0, 13/15 identical; harness default still `host` | E9393 |
@@ -45,19 +45,17 @@ the scanout draw count, not the ring head.
 - **E9424 pull flags** `cp-link-peer-pull` (CP) and `cp-link-serve-pull` (AP): run in `m6a-r1` (55/55). **E9426 probes**
   `cp-hdmi-probe-zero`, `cp-adf-probe-0329-zero`, `cp-adf-probe-0327-zero`: run once (PROBE stand-ins).
   **E9428/E9432** `cp-dma330`, `adam-stub` (+ `-status`, `-rdy-ns`), `cp-rr-slice-ns`: run standalone (`adam-r8`, `icx-r1`).
-- **In flight (not recorded yet; the shared C files `sony-a6700.c`, `sony-a6700-cp.c` and the harness are still being edited):**
-  M6a cycle 2 (reply path of request A / cmd 4), G14 (`0x905a0048` contract, further stand-in rows) and the QEMU 11.1.4
-  cut-over verification. A co-sim pair rung must be rebuilt with the final binary (one cold save run).
-- **QEMU 11.1.4 (E9430):** both machines build, AP cold run verified (G1..G7b, one clear draw); CP machine, co-sim,
-  savevm/loadvm and plugin `--until` unverified; 10.0.0 stays the default `QBIN` until the orchestrator cuts over (then rebuild
-  every ladder and pair rung).
+- **In flight (the shared C files and the harness are still being edited):** G14 OSD completion (texture `0x21`, blend fills, async completion) and M6a real CP replies (further Backup items, adam-stub post-LoadFile contract). A co-sim pair rung must be rebuilt with the final binary (one cold save run).
+- **Landed since E9432 (opt-ins, all run once):** `cp-seq-probe-zero-sync` (E9429-E9440), `pl330-dmaend-flush` (E9441-E9443), `gpe-draw-spc` (E9444), `ldec` (E9443).
+- **QEMU 11.1.4 (E9430, E9431):** verified: AP ladder (after one rebuild; a ladder build can be non-canonical, so confirm each with one cold run), plugin `--until`, CP config E; co-sim pair identical at epoch 6000 with a bounded CP icount +4 at epochs 5052/5053. **The default `QBIN` switch is deferred** until the G14 OSD and M6a loops settle; then rebuild every ladder and pair rung.
 - **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
 ## Exact next steps (ranked)
 
-1. **Why do the CP servers not reply** (E9424 section 6, E9425): the 55 bodies arrive; OptionInstall `0x590498` (reply 12 B to
-   `0x8277096F`, `u32[+4]` must be 1) and lens-BL `0x400AA4` (reply `{4,0}` to `0x811D619D`) send nothing. Gate both servers,
-   `osal_snd_msg` and the alloc slow path; M6a cycle 2 is in flight. Then one combined co-sim (E9412 recipe + both pull flags +
+**Current tracks:** (A) G14 OSD completion on the AP-only probe (texture format `0x21`, constant colour `0x740`/`0x741`, CME blend fills, async completion; panel blend [A]); (B) M6a real CP replies (Backup items the CP boot phase reads, `adam-stub` contract after LoadFile, then request A / cmd 4 replies); (C) the QEMU 11.1.4 default switch, deferred until A and B settle.
+
+1. **Make the CP servers start and reply** (E9437-E9439): the 55 bodies arrive but OptionInstall `0x590498` (reply 12 B to
+   `0x8277096F`, `u32[+4]` must be 1) and lens-BL `0x400AA4` (reply `{4,0}` to `0x811D619D`) never run. Carry the Backup items the boot phase reads (group `0x29A`, `0x01250003`, touch panel `0x01010002`; [A] from map B), find the next CP exception, and add the `adam-stub` post-LoadFile contract (E9438). Then one combined co-sim (E9412 recipe + both pull flags +
    the E9417 trio) to see whether the first CP reply moves G2.
 2. **`0x905a0048` len 48** (E9426): decode `FUN_0366dfd0` (sender chain `FUN_035a7224` -> `FUN_0366e680`), its cmd and reply length,
    then `0x032c` and `0x020b`; gate `FUN_0366dfd0`, `FUN_035a7224`, `FUN_03595444` with `tkey` to find the waiting thread. Pass
@@ -69,7 +67,8 @@ the scanout draw count, not the ring head.
 4. **Combined co-sim run rules (for step 1):** the binary must carry `cp-link-defer-all`, `pciedma-irq-mask`,
    `pciedma-strict` and the new pull flag (check with `strings`); detached, `--max-wall` at least 3000 s, budget at least
    32 s guest.
-5. QEMU 11.1.4 cut-over (orchestrator decision, E9430): rebuild ladders and pair rungs, one co-sim smoke, then switch `QBIN`.
+5. QEMU 11.1.4 cut-over (orchestrator decision, E9430, E9431): deferred; when tracks A and B settle, rebuild ladders and pair rungs (confirm each ladder against a cold run), one co-sim smoke, then switch `QBIN`.
+5b. **G14 OSD (E9444):** decode the `0x21` texture path and `0x740`/`0x741`/`0x774`, then the async completion bit for `CMF::DoCallback`.
 6. M1: find the host-time input of the 2/15 lockstep divergences (E9393 section 7), then flip the harness default.
 
 ## Other open frontiers (unchanged, one line each)
@@ -83,7 +82,7 @@ the scanout draw count, not the ring head.
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9432 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
+| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9444 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
 | Map | `docs/map/sources/qemu-a6700.toml` claims through the E9425/E9428 batch; superseded claims marked in place (FINDINGS (d)) |
 | Full suite | not run this session (owner rule); focused modules per record |
 | Device-local | `.mcp.json.bak-2026-12-01` (untracked backup, leave untracked) |
