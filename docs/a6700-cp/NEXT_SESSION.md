@@ -18,13 +18,16 @@ the scanout draw count, not the ring head.
   run is unavoidable, put all gates and plugins into one run, load a snapshot or ladder rung instead
   of a cold boot, and reuse an existing observer-free control when it already covers the claim.
   Every record lists the runs it made and why each was needed.
-- Frontier snapshots (owner, 2026-12-02): runs at the current blocker start from a saved snapshot
-  shortly before it, not from a cold boot. The agent that reaches a new blocker saves such a rung
-  inside a run it makes anyway (no extra run), pins its identity (binary, overlays, opt-ins, icount)
-  and verifies once that the loaded run reproduces the cold end state; that loaded run without
-  observers counts as the E9211 control. Any change that acts before the rung (binary, device model,
-  overlay, opt-in, input) invalidates it and the next needed run rebuilds it. Definition and reuse:
-  docs/A6700_SESSION_SETUP.md, `artifacts/a6700-boot/ladders/`.
+- Forward from the last working snapshot (owner, 2026-12-02): no separate verify or control runs;
+  every run is also the run for the next question. Load the latest frontier rung, run forward with
+  all gates needed, and take rolling snapshots during the run (at milestone gate hits or every N G
+  instructions); the last one before the new stall becomes the next rung. Plugin gates
+  (`pc_gate_trace`, `loop_watch` report) are observer-free under E9211 (only gdbstub and
+  single-stepping are not; E9516 measured gated and ungated runs byte-identical), so a gated run is
+  the control. A rung is checked by the next run that loads it (its log up to the blocker must match
+  the run that made it), never by an extra run. Pin each rung's identity (binary, overlays, opt-ins,
+  icount); a change that acts before it invalidates it, and the next needed run rebuilds it.
+  Definition and reuse: docs/A6700_SESSION_SETUP.md, `artifacts/a6700-boot/ladders/`.
 - RAM is not a blocker: never limit or skip QEMU runs over memory.
 - Minimum QEMU runs: static first, one run per question, no routine flag-off controls or second seeds; a rerun needs a
   one-line reason in its record.
