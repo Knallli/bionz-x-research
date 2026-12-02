@@ -33,8 +33,8 @@ Every tool and its invocation: [A6700_TOOLS.md](A6700_TOOLS.md).
    one build directory corrupt it, and installing your sources overwrites another agent's):
 
    ```sh
-   sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a6700-build/<id>
-   QBIN=~/qemu-a6700-build/<id>/qemu-10.0.0/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
+   sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/<id>
+   QBIN=~/qemu-a6700-build/<id>/qemu-11.1.4/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
    ```
 
    The first call clones the source tree (copy-on-write on APFS, no `build/`), installs the
@@ -721,3 +721,47 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   read-only queries.
 - Each agent reports its run directories, pids it started and stopped, and new reports, so
   the owner can update the tracked docs.
+
+### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
+
+These rules apply exactly as written; the AGENTS file keeps a one-line pointer to each.
+
+- **Lockstep co-sim snapshots (E9413):** lockstep co-sims (`a6700_link_harness --timebase lockstep`) start from the latest
+  matching pair rung (auto). Save one pair rung per QEMU build with `--pair-save TAG --snapshot-on link-first-ap-publish`,
+  end runs with `--stop-at-epoch X`, and check identity with
+  `python -m tools.research.a6700_cosim_snapshot compare COLD LOADED`.
+- **Tree layout (E9460):** `q11.1.4` is G14's tree (AP-only probe) and `q11.1.4b` is M6a's (co-sim). Both are rebuilt
+  incrementally only (rerun `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/q11.1.4[b]`);
+  a new tree is a full build and needs a reason in the record. 10.0.0 trees are frozen (reproducing records before E9460).
+  Freeze each new binary as `bins/<id>-<sha8>/` with its plugins in `artifacts/a6700-boot/plugins/<id>-<sha8>/`.
+- **Deterministic cold boots (E9463):** binaries carrying `patch_icount_det.py` (default from `det-b69f3fc7` on) give
+  identical cold and loaded runs; a mismatch there is a finding. The runners pin `-rtc base=2026-01-01T00:00:00,clock=vm`
+  (`--rtc-base`), and the RTC base is part of every AP snapshot and pair identity (older rungs refuse). Rebuild ladders after
+  any binary change.
+- **Non-canonical ladder check (E9431):** a ladder build can be non-canonical. After each `a6700_snapshot_ladder build`,
+  confirm the `boot-uart` icount is 145,058,138 (`a6700_snapshot_ladder status`).
+- **Minimum runs and detached runs:** one run per question, no routine repeats or controls. Start runs detached
+  (`nohup ... &`) with `--max-wall S` as the backstop, stop them with SIGTERM, and verify with `ps` afterwards.
+- **Sockets and logs:** macOS limits AF_UNIX paths to about 104 bytes, so use short run-directory names (`a6700_run` puts
+  `hmp.sock` in the run directory with HMP). A console socket must be drained from `connect()`; a send-only client wedges the
+  guest after 8,192 bytes of output (setup section 3); prefer `-serial file:`. Logs stay bounded (`a6700_run` deletes logs above
+  50 MB unless `--keep-big-logs`); keep about 6 GiB free (`df -h`; the ladder refuses to build below `min_free_gib`).
+- **Gdb:** single-stepping over hot breakpoints starves eMMC interrupts; prefer one stop plus reads.
+- **Ghidra ports:** 8089 `a6700-headless` (147 programs incl. `/cp/cpapp-b.bin`, base `0x108000`), 8090 `a6700-appfw-full`
+  (`/appFw.so`), 8091 `a6700-cp` (`/cpapp-b.bin`), 8092 loaders (on demand). MCP servers `ghidra`, `ghidra-appfw`,
+  `ghidra-cp` (pinned one per port; load via ToolSearch `+ghidra`); never `connect_instance`. `ghidra_mcp status --all`
+  shows what serves where.
+- **Hardware waits: emulate the device (full rule, AGENTS section 9):**
+  - When the guest blocks on a hardware device (a register poll, an interrupt that never arrives, a status bit that stays
+    clear), the goal is a device model, not a documented stall. Decode the driver that polls or waits, then model the
+    register behaviour that driver expects.
+  - Model as a register-level QEMU device driven by the decoded driver code: the register offsets, reset values and status
+    transitions it reads and writes. Cite the driver address.
+  - Sensor and lens cannot exist in the emulator. Back them with a host-side source (a host webcam or test-image feed).
+    Displays use the standard QEMU display output.
+  - Every device model is opt-in, default off, fail-closed, and labelled [O], [I] or [A]. The default boot keeps its earlier
+    head as the regression control.
+  - No canned replies for reply-required rows, and no fabricated status. The model derives each reply from the decoded driver
+    contract; if it cannot, it refuses and stops.
+  - A software wait (mutex, user-process reply, timed sleep) is not a device wait. Record it as such and keep it out of
+    device-model scope unless a device is named.

@@ -201,6 +201,13 @@ records = [
   # E9451-E9452 (M0 input, LOOKAHEAD): 0x90280132 front keys decoded on both sides (AP sync query, CP in-place reply; M6 contract), [A] Backup key overlay, cp-front-key stand-in, SPC texture wrap; main MENU navigated, MENU back, PLAY (claims C1993-C1996).
   "E9451",
   "E9452",
+  # E9460 (tooling): QEMU 11.1.4 default (bins/current), trees q11.1.4 / q11.1.4b, ap-boot ladder rebuilt (claim C1997).
+  "E9460",
+  # E9463 (tooling): cold-boot determinism; main-loop icount warp moved into the rr thread (patch_icount_det.py), -rtc pinned and in snapshot/pair identities (claim C2003).
+  "E9463",
+  # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
+  "E9461",
+  "E9462",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -256,6 +263,13 @@ records = [
   # E9415 (M0): second FUN_027cde0c target = FUN_029d79cc (scr0039 process_power_on wrapper); likely wait = model_lock condvar (claims C1110-C1112).
   "E9415",
 ]
+
+[[entity]]
+id = "qemu.a6700-sd"
+kind = "device"
+name = "ILCE-6700 removable SD slot (sd-slot, sd-card-detect, sdhci v4-blkcnt32)"
+aliases = ["sd-slot", "sd-card-detect", "v4-blkcnt32", "0xF10D2000", "SPI 180", "0xF1388F44", "mmc_drv.ko", "mcmn_drv.ko", "mmca", "/nondev/rm2", "a6700_sd_fixture", "A6700_SD"]
+summary = "Opt-in mmc0 SD slot (E9461): generic-sdhci at 0xF10D2000 SPI 180 with a QEMU sd-card on IF_SD 1 (hash-pinned synthetic FAT32 card), SCU card-detect word 0xF1388F44 bits 24/25 active low, and the sdhci v4-blkcnt32 patch (v4 32-bit block count, ADMA2-64 under HC2 bits 12/13) that mmc_drv.ko needs."
 
 [[entity]]
 id = "qemu.a6700-ldec"
@@ -3197,3 +3211,59 @@ entities = ["qemu.a6700-appfw", "qemu.a6700-scanout"]
 status = "verified-offline"
 text = "E9452 [O run menu3-r1, LOOKAHEAD: cp-front-key, Backup key overlay, zero-sync stand-ins]: MENU opens the firmware main MENU on Netzwerk page 35/56; DOWN moves through pages 37 and 38, LEFT enters the sub-menu list, DOWN reaches 40 and 41, RIGHT opens 42 (Netzwerkoption) and DOWN moves its selection; MENU closes the MENU to the shooting OSD and a second MENU reopens it at the remembered position; PLAY opens rep_playback with 'Keine Speicherkarte eingesetzt.' (no card) and PLAY returns to shooting. This resolves the C1992 boundary for the AP-only lookahead; the real CP key-state producer stays [U]."
 evidence = ["E9452", "E9451"]
+
+[[claim]]
+id = "C1997"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9460 [O]: QEMU 11.1.4 is the default binary of every a6700 runner (bins/current -> bins/q11-a-990609c7, plugins found by build id; 10.0.0 only as a noticed fallback); private trees q11.1.4 (G14) and q11.1.4b (M6a) were built from identical sources; the ap-boot ladder was rebuilt (boot-uart icount 145,058,138 canonical). Cold boots to G7 on this binary varied between runs under host load (three values) while two loaded runs were identical [I: host-timing sensitivity, C1045], so no cold/loaded identity claim is made."
+evidence = ["E9460", "E9431", "E9430"]
+
+[[claim]]
+id = "C1998"
+entities = ["qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9461 [O static]: mcmn_drv.ko reads SD card presence from SCU word 0xF1388F44: mmca = bit 24, inserted when the bit is 0 (active low), write protect bit 25 (protected when set); mmcb bits 26/27; MS bit 16; slots 0xA0/0xA1 via GPIO port 7. With this body's Backup (D9013E = 2) mmca is rm slot 2 = /nondev/rm2, which closes the E9294 open binding."
+evidence = ["E9461", "E9294"]
+
+[[claim]]
+id = "C1999"
+entities = ["qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9461 [O static + runs sd10-r1, sd11-r1, sd12-r1]: mmc_drv.ko runs the SD host controller in v4 mode (HC2 bit 12 at 0x141a8, 64-bit addressing bit 13 at 0x14164), writes the block count as 32 bits to 0x00 and uses 16-byte ADMA2 entries; stock QEMU drops the HC2 write without UHS-I, so CMD18 ended with no data and the firmware overwrote the card's FAT. With the opt-in sdhci property v4-blkcnt32 (SD slot only) the card is mounted (mmca1) and FS writes stay consistent."
+evidence = ["E9461"]
+
+[[claim]]
+id = "C2000"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-sd"]
+status = "verified-offline"
+text = "E9461 [O static, run sd8-r1, LOOKAHEAD]: media-in starts with a CP->AP 7-byte notify {02 00 00 b3 b4 b5 b6} to AP qid 0x8028017C (cpapp FUN_00af2cac, state at CP 0x019D71D4 via FUN_00af2bb2), received by kernel thread RMCMND-RM and forwarded to libInfraMediaDetect (b3 EnFlag RM1..3, b4..b6 hold/port_state/RemoveCnt). The cp-front-media stand-in {02 00 00 02 00 02 00} makes the AP power and initialise the SD card; the CP's real state source is [U] (M6)."
+evidence = ["E9461"]
+
+[[claim]]
+id = "C2001"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9461/E9462 [O static + gate runs sd13-r1..sd16-r1]: the AP clock comes only from udate.ko, which loads no date at init (no insmod parameters; Backup clock-set flag 0x900010 = 0 here) and takes it by distribution: a 44-byte cmd 1 on 0x809005C5 makes the AP request cmd 2 from the sender (reply at +0x0C, date at +0x10, tz at +0x20) and send cmd 4 when kind != 4; cpapp 0x44EB90 is the CP sender of the same frame (src 0x909005C5). Without a date libmpr MakeMediaPro fails (0x67, year 0) and the image-database recovery fails before DCF registration; the cp-udate stand-in (fixed [A] date) fixes it."
+evidence = ["E9461", "E9462"]
+
+[[claim]]
+id = "C2002"
+entities = ["qemu.a6700-sd", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9462 [O run sd16-r1, LOOKAHEAD: cp-front-media, cp-udate, zero-sync and front-key stand-ins]: the firmware recognises the hash-pinned synthetic card, recreates PRIVATE/DATABASE/DATABASE.BIN and M4ROOT/MEDIAPRO.XML and shows the card with 85 shots on the shooting OSD (milestone (a)); PLAY reports index[1] num[2] and opens rep_single_playback, after which no OSD draw happens while the AP's playback rows to the CP (0x92B4086F 1504 B w0 0x2300, 0x9088076B 488 B w0 0xF) are only acked. JPEG display (b) is open."
+evidence = ["E9462"]
+
+[[claim]]
+id = "C2003"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9463 [O runs c1, c2, l1 on bins/det-b69f3fc7; I mechanism]: the host-time input of the -icount sleep=off cold boot was the upstream idle warp in the main-loop thread (icount_start_warp_timer after every host-timed main-loop wake-up, racing the rr vCPU thread's unlocked halt and icount updates). patch_icount_det.py (default on, A6700_ICOUNT_MAINLOOP_WARP=1 restores upstream) warps in rr_wait_io_event instead and drops QEMU_CLOCK_REALTIME deadlines from icount_get_limit. Two cold runs and one run loaded from a freshly built ladder reach G7_open_screen_i at the same guest 26,920,034,784 ns / icount 13,149,742,544. No RTC device exists on either machine [O-neg static]; runners pass -rtc base=2026-01-01T00:00:00,clock=vm and the base is in every AP snapshot and pair identity. Explains C1045 [I, not run]."
+evidence = ["E9463", "E9460", "E9431", "E9432", "E9393"]
+
+[[claim]]
+id = "C2004"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9463 cut-over [O, 2026-12-02]: bins/current now points to bins/det-b69f3fc7 (SHA-256 b69f3fc7..., carries patch_icount_det.py and every machine opt-in of q11-a-990609c7 plus cp-udate; plugins/det-b69f3fc7 exists so build_id_of resolves it). The ap-boot ladder was rebuilt on it: boot-uart 595,720,400 ns / icount 145,058,138 (canonical), appfw-G1 23,192,197,692 ns / 11,360,762,230; one loaded run from appfw-G1 reached G7_open_screen_i at 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8 (identical to the E9463 cold and loaded runs). The first-screen-G7b rung is not built: the ladder refused at 4.61 GiB free (minimum 6 GiB)."
+evidence = ["E9463", "E9460", "E9431"]

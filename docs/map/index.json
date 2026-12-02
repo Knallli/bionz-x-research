@@ -3679,6 +3679,34 @@
       ],
       "inactive_claims": []
     },
+    "qemu.a6700-sd": {
+      "area": "qemu-a6700",
+      "name": "ILCE-6700 removable SD slot (sd-slot, sd-card-detect, sdhci v4-blkcnt32)",
+      "kind": "device",
+      "address": null,
+      "aliases": [
+        "sd-slot",
+        "sd-card-detect",
+        "v4-blkcnt32",
+        "0xF10D2000",
+        "SPI 180",
+        "0xF1388F44",
+        "mmc_drv.ko",
+        "mcmn_drv.ko",
+        "mmca",
+        "/nondev/rm2",
+        "a6700_sd_fixture",
+        "A6700_SD"
+      ],
+      "anchor": "qemu-a6700.md#qemu-a6700-sd",
+      "active_claims": [
+        "C1998",
+        "C1999",
+        "C2000",
+        "C2002"
+      ],
+      "inactive_claims": []
+    },
     "qemu.a6700-ldec": {
       "area": "qemu-a6700",
       "name": "ILCE-6700 LDEC LZ77 decoder (a6700-ldec, opt-in ldec)",
@@ -3944,7 +3972,10 @@
         "C1211",
         "C1212",
         "C1991",
-        "C1995"
+        "C1995",
+        "C1997",
+        "C2003",
+        "C2004"
       ],
       "inactive_claims": [
         "C11",
@@ -4177,7 +4208,8 @@
         "C1990",
         "C1992",
         "C1993",
-        "C1996"
+        "C1996",
+        "C2001"
       ],
       "inactive_claims": [
         "C30",
@@ -4354,7 +4386,9 @@
         "C1206",
         "C1990",
         "C1993",
-        "C1994"
+        "C1994",
+        "C2000",
+        "C2001"
       ],
       "inactive_claims": [
         "C45"
@@ -4759,7 +4793,8 @@
         "C1210",
         "C1212",
         "C1992",
-        "C1996"
+        "C1996",
+        "C2002"
       ],
       "inactive_claims": []
     },
@@ -30870,6 +30905,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1998",
+        "file": "9294-a6700-getdevicepath-server.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F27",
         "file": "9294-a6700-getdevicepath-server.md"
@@ -32809,6 +32851,13 @@
         "id": "C1191",
         "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2003",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "verified-offline"
       }
     ],
     "E9394": [
@@ -34719,6 +34768,13 @@
         "id": "C1194",
         "file": "9430-a6700-qemu-11.1.4-port.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1997",
+        "file": "9430-a6700-qemu-11.1.4-port.md",
+        "status": "verified-offline"
       }
     ],
     "E9431": [
@@ -34740,6 +34796,27 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1194",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1997",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2003",
+        "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2004",
         "file": "9431-a6700-qemu-11.1.4-cut-over-verification-ladder-identity-until-stop-cp-and-cosim-pair.md",
         "status": "verified-offline"
       }
@@ -34777,6 +34854,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1200",
+        "file": "9432-a6700-cp-icount-secondary-release-rr-slice.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2003",
         "file": "9432-a6700-cp-icount-secondary-release-rr-slice.md",
         "status": "verified-offline"
       }
@@ -35196,6 +35280,91 @@
         "kind": "claim",
         "id": "C1996",
         "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9460": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1997",
+        "file": "9460-a6700-qemu-11.1.4-default-cut-over.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2003",
+        "file": "9460-a6700-qemu-11.1.4-default-cut-over.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2004",
+        "file": "9460-a6700-qemu-11.1.4-default-cut-over.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9461": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1998",
+        "file": "9461-a6700-m0-sd-card-slot-detect-rm2-binding-front-media-stand-in-sdhci-v4-card-mounted-database-recovery-fails-on-unset-clock.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1999",
+        "file": "9461-a6700-m0-sd-card-slot-detect-rm2-binding-front-media-stand-in-sdhci-v4-card-mounted-database-recovery-fails-on-unset-clock.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2000",
+        "file": "9461-a6700-m0-sd-card-slot-detect-rm2-binding-front-media-stand-in-sdhci-v4-card-mounted-database-recovery-fails-on-unset-clock.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2001",
+        "file": "9461-a6700-m0-sd-card-slot-detect-rm2-binding-front-media-stand-in-sdhci-v4-card-mounted-database-recovery-fails-on-unset-clock.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9462": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2001",
+        "file": "9462-a6700-m0-udate-clock-distribution-contract-cp-udate-stand-in-card-recognised-85-shots-playback-indexes-two-images-then-blank.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2002",
+        "file": "9462-a6700-m0-udate-clock-distribution-contract-cp-udate-stand-in-card-recognised-85-shots-playback-indexes-two-images-then-blank.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9463": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2003",
+        "file": "9463-a6700-cold-boot-determinism-host-time-inputs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C2004",
+        "file": "9463-a6700-cold-boot-determinism-host-time-inputs.md",
         "status": "verified-offline"
       }
     ],
@@ -41648,6 +41817,18 @@
       "qemu-a6700"
     ],
     "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md": [
+      "qemu-a6700"
+    ],
+    "9460-a6700-qemu-11.1.4-default-cut-over.md": [
+      "qemu-a6700"
+    ],
+    "9461-a6700-m0-sd-card-slot-detect-rm2-binding-front-media-stand-in-sdhci-v4-card-mounted-database-recovery-fails-on-unset-clock.md": [
+      "qemu-a6700"
+    ],
+    "9462-a6700-m0-udate-clock-distribution-contract-cp-udate-stand-in-card-recognised-85-shots-playback-indexes-two-images-then-blank.md": [
+      "qemu-a6700"
+    ],
+    "9463-a6700-cold-boot-determinism-host-time-inputs.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

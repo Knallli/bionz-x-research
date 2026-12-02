@@ -49,9 +49,14 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - Use event-driven stops (UART marker, breakpoint hit, quiescence), never a guessed sleep.
 - AP runs start from the snapshot ladder (auto in runctl mode); `--cold` only when the boot itself is
   under test, with the reason in the record. Lockstep co-sims (`a6700_link_harness --timebase
-  lockstep`) start from the latest matching pair rung (E9413, auto); save one per QEMU build with
-  `--pair-save TAG --snapshot-on link-first-ap-publish`, end runs with `--stop-at-epoch X`, and check
-  identity with `python -m tools.research.a6700_cosim_snapshot compare COLD LOADED`.
+  lockstep`) start from the latest matching pair rung (E9413, auto); save one per QEMU build
+  (details: [setup 5.1](../../docs/A6700_SESSION_SETUP.md)).
+- Deterministic cold boots (E9463): binaries with `patch_icount_det.py` (`bins/current` is
+  `det-b69f3fc7`) give identical cold and loaded runs, so a mismatch is a finding. Runners pin
+  `-rtc base=2026-01-01T00:00:00,clock=vm`; the RTC base is part of every snapshot and pair identity.
+- A ladder build can be non-canonical (E9431): after each build check `boot-uart` icount 145,058,138.
+- Minimum runs: one run per question, no routine repeats or controls. Start runs detached with
+  `--max-wall S`, stop with SIGTERM, verify with `ps`.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from
   `free_gdb_port()`, never a hardcoded `-s` or 1234.
 - Kill only your own QEMU, never by name or pattern. Ad-hoc scripts: `a6700_run._detach_kwargs()`
@@ -59,17 +64,15 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   QEMU); SIGKILL on a runner orphans QEMU. After each run, verify with `ps`.
 - Host RAM is not a blocker: full guest RAM, parallel QEMU is fine. Never skip, shorten or
   memory-limit a run, and do not check host RAM.
-- macOS limits AF_UNIX paths to about 104 bytes. Use short run-directory names.
-  `a6700_run` puts `hmp.sock` in the run directory with HMP.
-- A console socket must be drained from `connect()`. A send-only client wedges the guest after
-  8,192 bytes of output (setup section 3). Prefer `-serial file:`.
-- Logs stay bounded (`a6700_run` deletes logs above 50 MB unless `--keep-big-logs`); keep about
-  6 GiB free (`df -h`).
-- Gdb single-stepping over hot breakpoints starves eMMC interrupts; prefer one stop plus reads.
-- Build in your own tree, never the shared one (parallel ninja runs corrupt it):
-  `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a6700-build/<id>`,
-  then run with `QBIN=<printed path>`. Confirm a new property in the binary
-  (`strings $QBIN | rg '<name>'`); a run against an old binary is no receipt for new code.
+- Short run-directory names (AF_UNIX limit about 104 bytes), drain console sockets from `connect()`
+  (prefer `-serial file:`), keep logs bounded and about 6 GiB free, no gdb single-stepping over hot
+  breakpoints: [setup 5.1](../../docs/A6700_SESSION_SETUP.md).
+- Build in your own tree, never the shared one (parallel ninja runs corrupt it). QEMU 11.1.4 is the
+  default (`bins/current`, E9460); 10.0.0 trees are frozen. Trees: `q11.1.4` (G14, AP-only probe) and
+  `q11.1.4b` (M6a, co-sim). Incremental builds only: rerun
+  `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/q11.1.4[b]`,
+  never a fresh tree without a reason in the record. Run with `QBIN=<printed path>`. Confirm a new
+  property (`strings $QBIN | rg '<name>'`); a run against an old binary is no receipt for new code.
 - Record the exact command, QEMU SHA-256, machine options and `summary.json` per run. Preserve
   failed runs; never overwrite a run directory.
 
@@ -102,10 +105,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 - Ghidra MCP is shared; use read-only queries. Never `close_program` with `save:false` or `save_all_programs`
   on a shared program (H22: E9301 lost unsaved analysis). No project-wide re-analysis, and no
   renames or retypes without owner agreement.
-- Ports: 8089 `a6700-headless` (147 programs incl. `/cp/cpapp-b.bin`, base `0x108000`), 8090
-  `a6700-appfw-full` (`/appFw.so`), 8091 `a6700-cp` (`/cpapp-b.bin`), 8092 loaders (on demand).
-  MCP servers `ghidra`, `ghidra-appfw`, `ghidra-cp` (pinned one per port; load via ToolSearch
-  `+ghidra`); never `connect_instance`. `ghidra_mcp status --all` shows what serves where.
+- Ports 8089-8092 and the pinned MCP servers `ghidra`, `ghidra-appfw`, `ghidra-cp` (never
+  `connect_instance`): [setup 5.1](../../docs/A6700_SESSION_SETUP.md); `ghidra_mcp status --all`.
 - Addresses: appFw ELF VA + `0x100000` for `.so`/`.ko` programs. Convert with
   [docs/A6700_ADDRESS_MAP.md](../../docs/A6700_ADDRESS_MAP.md), not by hand.
 - Zero xrefs, callers or strmap references is not absence (H24): register-indirect stores and
@@ -168,16 +169,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
 
 ## 9. Hardware waits: emulate the device
 
-- When the guest blocks on a hardware device (a register poll, an interrupt that never arrives, a
-  status bit that stays clear), the goal is a device model, not a documented stall. Decode the driver
-  that polls or waits, then model the register behaviour that driver expects.
-- Model as a register-level QEMU device driven by the decoded driver code: the register offsets,
-  reset values and status transitions it reads and writes. Cite the driver address.
-- Sensor and lens cannot exist in the emulator. Back them with a host-side source (a host webcam
-  or test-image feed). Displays use the standard QEMU display output.
-- Every device model is opt-in, default off, fail-closed, and labelled [O], [I] or [A]. The default
-  boot keeps its earlier head as the regression control.
-- No canned replies for reply-required rows, and no fabricated status. The model derives each reply
-  from the decoded driver contract; if it cannot, it refuses and stops.
-- A software wait (mutex, user-process reply, timed sleep) is not a device wait. Record it as such
-  and keep it out of device-model scope unless a device is named.
+- A hardware wait (register poll, missing interrupt, stuck status bit) needs a device model, not a
+  documented stall: decode the driver, model its register contract, cite the driver address. Sensor
+  and lens use a host-side source. Every model is opt-in, default off, fail-closed, labelled
+  [O]/[I]/[A]; no canned replies or fabricated status; a software wait is not a device wait.
+  Full text: [setup 5.1](../../docs/A6700_SESSION_SETUP.md).
