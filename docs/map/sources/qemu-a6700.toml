@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9392"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9414, E9418, E9419, E9420, E9421"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -145,15 +145,75 @@ records = [
   "E9363",
   # E9368 (F25): the GIC CPU interface is consistent (PMR toggles are guest critical sections, EOIR balanced, INTID 290 enabled and latched); the CPU 2 abort is a NULL-source memcpy (FUN_00612240) triggered by the link attachment, not the bell (claim C1004).
   "E9368",
+  # E9401 (M0 static): view vtable 0x04afac88 (Ghidra addr) owner FUN_01a5ac54, create_screen FUN_01a453d4 called from presenter ctors, first screen 0x2cb = scr0039_boot_presenter opened by the frame loop (claims C1049-C1051).
+  "E9401",
+  # E9399 (runctl P0-P2 acceptance, rc5): 7 case pairs identical, plugin icount=on abort = QEMU 10.0 plugin-gen.c shared-constant cpu_index bug (fixed), idle thresholds (claims C1070-C1072).
+  "E9399",
+  # E9396 (P4 on the real AP): vmstate for regs/pcie/pciedma/cp-stub/eMMC/GIC handoff, runctl stop via vm_stop (no icount warp), TCG rr resume core patch; loaded runs reach G7 at the cold guest_ns/icount; 3-rung ladder; a6700_run auto start (claims C1084-C1085).
+  "E9396",
+  # E9402 (M0 runtime): all E9401 gates G1..G7b hit in 2/2 runs (last G7b), one clear draw only, plugin icount=on abort (claims C1067-C1068).
+  "E9402",
+  # E9404 (M0 runtime): redraw FUN_01a0bb94 runs once and submits the single clear; frame loop stops in the 4th event dispatch; CP seq row 0x033f unanswered (claims C1082-C1083).
+  "E9404",
+  # E9405 (M0 runtime): the frame-loop thread blocks inside the std::function event handler called from process_event (FUN_027cde0c); handler and wait object not named; 0x033f not shown to be that wait (claims C1105-C1106).
+  "E9405",
+  # E9414 (M0 PROBE, E9362 opt-in): 0x033f zero reply answered and consumed by the AP, frame loop stays blocked in the same handler, CP head stops at 29 on cmd 0x0142 (claims C1108-C1109).
+  "E9414",
+  # E9416 (static): rows behind head 29: 0x0142/0x015a/0x0145/0x011b/0x0160 send-only VDF setters, 0x0165 and 0x0329 synchronous, wire ids from CP console builders (claims C1113-C1117).
+  "E9416",
+  # E9418 (M0 PROBE): so10-vdf + 0165-zero opt-ins; head 29 -> 32, new head 0x9059000e cmd 0x020b len 40 refused; run_i blocks at 0x0165, 0x0150 never sent; lock owner not identified (dump cap, no thread key) (claims C1126-C1128)
+  "E9418",
+  # E9419 (M0 PROBE): cp-seq-probe-ackall; run_i passes 0x0165 and sends 0x0150, process_power_on never returns, 0x0329 sync row acked without reply; TPIDR_EL0 readable
+  "E9419",
+  "E9420",
+  # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
+  "E9421",
+  # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
+  "E9417",
   # E9392 (M0): per-draw scanout log and runner summary (content draw = non-clear draw with a non-uniform window), plus the static run_i gate list (claims C1040-C1042).
   "E9392",
+  # E9393 (M1): lockstep overshoot mechanisms (vCPU slice, idle warp), lost-wakeup stall in the harness (not slow boundaries), event-driven boundary, 13/15 identical runs (claims C1043-C1045).
+  "E9393",
   # E9372 (F25 successor): eight-run matrix; the CPU 2 abort follows the missing overlay backup / idt_cam preload, not the link (claims C1010-C1011; C1004 refuted).
   "E9372",
+  # E9397 (M2): abort PC 0x44C536 = deliberate NULL store of FUN_0044C4D0 after Backup item 0xFA006C fails the window table 0xCD0960 (claims C1046-C1048).
+  "E9397",
   # E9373 (M4): cp_log_trace plugin fix (AArch64 register view only), ADAM_BOOT reached and ADAM_READY not in 60 s, log channel 0x8F013A has no static consumer (claims C1012-C1013).
   "E9373",
   # E9376 (F17): opt-in cp-link-bell wires the AP pcie-if GPIO doorbell to the link; E9361's "AP never rings the bell" was an emulator gap (claims C1016-C1017).
   "E9376",
+  # E9409 (M4 static): the NB archive is the AP-served file /usr/data/ai_dict/default/default.nab (nflasha15 inode 0x17D02, hash-pinned, NA header matches), not a flash offset; ordered gate list ADAM_BOOT -> ADAM_READY; log channel 0x8F013A is a sink (claims C1055-C1057).
+  "E9409",
+  # E9410 (M5c): opt-in CP cp-link-bell-out turns the CP P18.3/P18.2 latch into link BELLs (33 sent/received), AP head 9 -> 12, next stop is the AP doorbell hold (claims C1093-C1095).
+  "E9410",
+  # E9422 (M6 static): cmd=0x300 is the eDMA LL start word (LLE|CCS); 101 AP sends = 46 receive-acks + 55 AP requests; all 55 CP bank-B payload pulls aborted by the CP DMAC model (AP DRAM src outside the peer ring pages), firmware ignores the pull status, link has no CP->AP read path; spec for an opt-in CP->AP pull (claims C1136-C1140).
+  "E9422",
+  # E9412 (M5e x M0): opt-in cp-link-bell-latch; one combined real-CP co-sim passes all E9411 signatures to guest 40 s (head 12 -> 35, 46 pulls, 0 Oops); M0 frame loop stalls at G1 (claims C1131-C1134).
+  "E9412",
+  # E9406 (M5b): pcie-if serialises DMAs (global mutex, one done per DMA), so no pull queue; the paired refusal was the model raising the bank-B done bit at issue; opt-in cp-link-pull-defer withholds it until READ_RESP (claims C1096-C1099).
+  "E9406",
+  # E9407 (static): 0x033f handler FUN_0066a68a is case 0x20a of dispatcher 0x19952c and needs no device input; the CP model has no outbound CP->AP bell (claims C1090-C1092).
+  "E9407",
+  # E9398 (M2/M4 runs): three observer-free config-E 150 s runs, 0 aborts; Adam state word 0x010BC9EC = 5 = G2 (BOOT_ERR) failure code in all three (claims C1064-C1066).
+  "E9398",
+  # E9394 (M3): lockstep co-sim with config-E CP inputs via --cp-extra; bell drives CP->AP ring writes from epoch 4474; AP bank-B pull of 0x01E1FEC0 refused, 0 READ_REQ (claims C1073-C1075).
+  "E9394",
+  # E9395 (M5): opt-in cp-link-pull; AP pulls 5 CP-announced descriptors from CP DRAM over READ_REQ space CP_POOL; head 0 -> 9; paired second pull refused as outstanding (claims C1079-C1081).
+  "E9395",
+  # E9411 (M5d static): the m5c-b1 stop at head 12 / tail 18 is an AP kernel Oops in irq/198-PCIeDMA (6.312 s, status 0x10001) then silence, from the missing cp-link-pull-defer, not the P17.4 hold/drop; INTID 92 handler decode; latent bell loss L1/L2; opt-in cp-link-bell-latch spec (claims C1100-C1104).
+  "E9411",
+  # E9408 (M5 x M0, failed receipt): real-CP co-sim with scanout and M0 gates; AP kernel Oops in irq/198-PCIeDMA at guest 5.059 s (missing cp-link-pull-defer), 0 gates hit, M0 question open (claim C1107).
+  "E9408",
+  # E9415 (M0): second FUN_027cde0c target = FUN_029d79cc (scr0039 process_power_on wrapper); likely wait = model_lock condvar (claims C1110-C1112).
+  "E9415",
 ]
+
+[[entity]]
+id = "qemu.a6700-ldec"
+kind = "device"
+name = "ILCE-6700 LDEC LZ77 decoder (a6700-ldec, opt-in ldec)"
+aliases = ["ldec", "a6700-ldec", "0xF1055000", "0xFC000000", "INTID 224", "Lz77Decoder", "ldec.ko"]
+summary = "Opt-in CXD90057 LDEC device (E9421): registers 0xF1055000, INTID 224, 64 KiB input window 0xFC000000 reached by the PL330 view, output written through a6700.dma-view. Port of the A6000/A6400 model; built, unrun. Default off keeps the log-only a6700-soc window."
 
 [[claim]]
 id = "C992"
@@ -548,7 +608,7 @@ evidence = ["E9212"]
 id = "C25"
 entities = ["qemu.a6700-uipc", "qemu.a6700-liro", "qemu.a6700-board"]
 status = "verified-offline"
-text = "UIPC queue 0x86F is not a local queue with 320 pending messages. The OOM id 0x92B4086F is assembled only in libObj.so (17 sites, 0x5E0-byte GPS/geo sends); its public-dispatch bits make osal_snd_msg hand every message to the single pcie-if.ko callback and never link it into q+0x10. M=0 is expected; A=320 counts outstanding allocations (320 x 0x600 = 491,520 B). The GMSGQ columns are M=pending, C=receivers/callbacks, S=sync callback, B=broadcast, L=log, A=outstanding allocations, F=sticky allocation failure, W=sticky wait-for-memory; F=1 is not 'queue full'. The intended consumer is the PCIe peer; pciedma.ko/pci_ep_zq.ko are missing and the PCIe IRQs are zero. Queue 0x86F is off the GPE path."
+text = "UIPC queue 0x86F is not a local queue with 320 pending messages. The OOM id 0x92B4086F is assembled only in libObj.so (17 sites, 0x5E0-byte GPS/geo sends); its public-dispatch bits make osal_snd_msg hand every message to the single pcie-if.ko callback and never link it into q+0x10. M=0 is expected; A=320 counts outstanding allocations (320 x 0x600 = 491,520 B). The GMSGQ columns are M=pending, C=receivers/callbacks, S=sync callback, B=broadcast, L=log, A=outstanding allocations, F=sticky allocation failure, W=sticky wait-for-memory; F=1 is not 'queue full'. The intended consumer is the PCIe peer; pciedma.ko/pci_ep_zq.ko are missing and the PCIe IRQs are zero. Queue 0x86F is off the GPE path. [STALE in part (R5 section 1, R4 section 9 addendum, 2026-12-02): pciedma is not a missing module, it is built into vmlinux (CONFIG_PCIEDMA=y) and its code runs (E9411 BUG at pcie_dma.c:341); only pci_ep_zq is truly absent. The PCIe IRQ statement predates the opt-in pcie-ep/pciedma/cp-link models (E9395-E9412); the queue 0x86F reasoning was not re-verified.]"
 evidence = ["E9212"]
 
 [[claim]]
@@ -1365,8 +1425,8 @@ id = "F25"
 title = "CP CAM_INIT NULL store (tid 0x9a): item 0x6C fixed through both gates by an overlay; the abort moved to item 0x00FA007B"
 state = "open"
 entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
-evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315", "E9316", "E9372", "E9373"]
-next = "Update (E9372, E9373; M2/M4): the CPU 2 NULL abort follows the missing overlay backup or idt_cam preload, not the link; ADAM_BOOT is reached and ADAM_READY (0x1548EC) is not within 60 s; the log channel 0x8F013A has no static consumer. Next: abort PC and r1 via --cp-pc-sample-window 15000000000:18000000000 on the missing-input case, then the NB archive source. Earlier text: Update (E9316): the E9315 preload configuration run observer-free (no gdbstub, no single-stepping) in two arms, dump after 20 s and after 90 s (C132): the IDT TOP gate 0x17AF0D8 stays 1 and the cached word 0x17AF0E0 stays 0xB03B003D with the 0x09139000 page byte-equal to idt_cam.bin[:4096] in both arms, no 0x002F95A6 NULL read or exception appears, and the boot-time log reaches the ADAM_BOOT end line by 90 s. CAM_INIT completion is not observed: no CAM_INIT marker appears in the boot-time log, klog or cp-uart.log, which is not proof it never completes (marker source and log path [U]). The next boundary is a longer bound (180 to 300 s) or a guest-owned end condition (a data abort after the 0x7B check, or the first post-check IdtTopSetStateCommand that reads the gate); the first UNMAPPED access 0xF3410158 precedes the check, so --mmio-stop on there would not be an after-check stop. Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
+evidence = ["E9297", "E9300", "E9301", "E9309", "E9311", "E9312", "E9313", "E9315", "E9316", "E9372", "E9373", "E9397"]
+next = "Update (E9397; M2): the ~17 s abort is the NULL store at 0x44C536 in FUN_0044C4D0 (r0 = 0, r1 = 0x400) after Backup item 0xFA006C (mapB: all-ones) misses the window table 0xCD0960; the overlay fixes it, the idt_cam preload is not involved; with complete inputs a second abort (0x8C1456, DFAR 0x295E35C) appeared once under extra logging [U]. Next: decode that accessor and its index source. Earlier text: Update (E9372, E9373; M2/M4): the CPU 2 NULL abort follows the missing overlay backup or idt_cam preload, not the link; ADAM_BOOT is reached and ADAM_READY (0x1548EC) is not within 60 s; the log channel 0x8F013A has no static consumer. Next: abort PC and r1 via --cp-pc-sample-window 15000000000:18000000000 on the missing-input case, then the NB archive source. Earlier text: Update (E9316): the E9315 preload configuration run observer-free (no gdbstub, no single-stepping) in two arms, dump after 20 s and after 90 s (C132): the IDT TOP gate 0x17AF0D8 stays 1 and the cached word 0x17AF0E0 stays 0xB03B003D with the 0x09139000 page byte-equal to idt_cam.bin[:4096] in both arms, no 0x002F95A6 NULL read or exception appears, and the boot-time log reaches the ADAM_BOOT end line by 90 s. CAM_INIT completion is not observed: no CAM_INIT marker appears in the boot-time log, klog or cp-uart.log, which is not proof it never completes (marker source and log path [U]). The next boundary is a longer bound (180 to 300 s) or a guest-owned end condition (a data abort after the 0x7B check, or the first post-check IdtTopSetStateCommand that reads the gate); the first UNMAPPED access 0xF3410158 precedes the check, so --mmio-stop on there would not be an after-check stop. Update (E9315): the preload experiment is run - the 6C+7B overlay plus cp-preload=0x9139000=sabin/idt_cam.bin (a418791b...) opens the IDT TOP gate 0x17AF0D8 = 1 and fills the cached word 0x17AF0E0 = 0xB03B003D (the file's first word), with no 0x002F95A6 NULL read and no new data abort by 40 s; the no-preload control stays gate 0 with a zero page (C131). The 0x7B consumer is satisfied at runtime. Next: observe what CAM_INIT/Init_Biz does after the passing check with a guest-own end condition (a data abort, an mmio-stop-on first unmapped access after the check, or the first post-init IdtTopSetStateCommand that uses the gate), because the dump-then-quit window is not an execution stop. Update (E9313): the u16 0x003D block is found - it is the /system preload sabin/idt_cam.bin (167,312 B, a418791b...), placed at 0x8_09139000 by the volume's own placement manifest (block 1, file 0x14D248), the same address as map-B item 0x7B (C129). It is a loader/AP preload, not a CP store, so the E9311 store watch is superseded. Next: model the preload (sabin/idt_cam.bin at 0x09139000; the file is present in nflasha3.bin) together with the 0x7B overlay, then observe the IDT TOP gate 0x17AF0D8 and whether CAM_INIT completes; do not fabricate the preload - it must be loaded from the pinned file. Update (E9312): the derived 6C+7B overlay (3b6c1c4d...) passes both static window checks but in run-caminit-7b-01 the 0x002F95A6 NULL read is gone while p09139000 is zero and no IDT line appears, so the 0x003D compare still fails (C128). Earlier update (E9311): every camera-origin map-A copy carries the all-ones sentinel for 0x7B, so the emulator's NULL read is faithful, and a real retail pointer 0x8_09139000 exists in the same volume's chained map B (C127)."
 
 [[frontier]]
 id = "F26"
@@ -1575,7 +1635,7 @@ title = "Queue 0x86F PCIe transport and GPS allocations"
 state = "open"
 entities = ["qemu.a6700-uipc", "qemu.a6700-board", "qemu.a6700-liro"]
 evidence = ["E9212"]
-next = "0x86F is the libObj GPS/PCIe request side; 320 outstanding 0x5E0 allocations exhaust the normal vpool because pciedma.ko/pci_ep_zq.ko are missing and the PCIe IRQs are zero. Model or load the PCIe transport, or prove that the GPS path is not required for the display/UI frontier. Do not inject messages through the queue or treat F=1 as queue occupancy."
+next = "0x86F is the libObj GPS/PCIe request side; 320 outstanding 0x5E0 allocations exhaust the normal vpool because pciedma.ko/pci_ep_zq.ko are missing and the PCIe IRQs are zero. Model or load the PCIe transport, or prove that the GPS path is not required for the display/UI frontier. Do not inject messages through the queue or treat F=1 as queue occupancy. [STALE in part (R5, 2026-12-02): pciedma is built into vmlinux, not missing; only pci_ep_zq is truly absent; the PCIe transport is now modelled opt-in (cp-link-pull, cp-link-pull-defer, cp-link-bell-out, cp-link-bell-latch; E9412 closes the M5 link transport). The 0x86F allocation count was not re-measured under those models.]"
 
 [[frontier]]
 id = "F01"
@@ -1941,6 +2001,27 @@ text = "E9392 [O-neg]: the A6700 appFw has no DefRootView, CheckerBoot or RootVi
 evidence = ["E9392", "E9352"]
 
 [[claim]]
+id = "C1043"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9393 [O, I]: the M1 lockstep stop (timebase-quantum-ns, a6700-timebase.h) overshoots through two mechanisms. (1) A deferred vmstop request lets the round-robin vCPU thread run another slice (m1-v1/m1-v2: skew -403130..+123120 ns and -984012..+242896 ns); fixed by marking every vCPU stopped and kicking it in the timer callback (binary 2da7be9b). (2) An idle machine under -icount sleep=off warps QEMU_CLOCK_VIRTUAL to its next timer deadline in main_loop_wait (icount_start_warp_timer) before the pending vmstop is honoured; the AP stopped at its own 60 Hz timer 16666667 ns instead of the 17000000 ns boundary (skew -333333 ns, repeating); fixed by a main-loop poll notifier that calls vm_stop first (binary 51198f6f); qemu_clock_enable(VIRTUAL,false) inside the callback self-deadlocks (binary 1f49333c, m1-t7..t11). With the final binary every boundary of every lockstep run has skew 0."
+evidence = ["E9393", "E9392"]
+
+[[claim]]
+id = "C1044"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9393 [O, I]: the harness cost '35 s per boundary' (m1-v3: 8 epochs in 300 s) was a lost-wakeup stall, not slow boundaries: a STOP event read into the QMP buffer while a cont reply was awaited is invisible to select() and to both_paused(); only another QMP command unblocked it (m1-t3 DIAG). Reproduced in m1-t2 (8 epochs at 2.0-2.8 ms each, then 25 s of nothing). The boundary is now event-driven (buffered QMP parsed before every wait, pipelined sample, fire-and-forget cont, non-blocking FrameReader for link frames, select timeout = run deadline only): harness work about 0.8-2.8 ms per epoch, 54-255 epochs per wall second, bounded by guest execution (run phase 76-90 % of bridge time). Unit tests: 65 focused tests, no full suite."
+evidence = ["E9393"]
+
+[[claim]]
+id = "C1045"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9393 [O]: repeatability of lockstep (quantum 1000 us, both machines, final binary): skew 0 and no errors in every run; 13 of 15 runs with a sample stream are identical (286 epochs, trace_sha256 b644ad78..., equal AP model.log, equal CP stderr); the two slowest runs diverge (m1-v5 ends at 292 epochs, m1-v8 at 276: cp_icount departs from epoch 269 while the AP samples match), so the equal-digest pass criterion is NOT met for the formal pairs (v5,v6), (v7,v8) [O]. A host-time input of the CP is likely, source [U]; the default timebase stays host. Also [O]: with equal clocks the CP reaches its unmapped-write stop (0xF3A2F804, pc 0x0054017c) at about 286 ms before the AP's first publish (0 frames), while the --timebase icount run delivers 19 AP->CP WRITEs with the AP about 2x ahead in virtual time and no CP stop; a CP/AP rate offset or the CP stop itself must be addressed before frame-bearing lockstep [I]."
+evidence = ["E9393", "E9372", "E9397"]
+
+[[claim]]
 id = "C998"
 entities = ["qemu.a6700-cp-machine"]
 status = "open"
@@ -1969,6 +2050,27 @@ text = "E9372 (code audit of sony-a6700-cp.c): link attach and HELLO acceptance 
 evidence = ["E9372"]
 
 [[claim]]
+id = "C1046"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9397 (M2, standalone CP, no link, log-only dfilter register tap on the data-abort stub 0x1282F0, QEMU fe509543...): the ~17 s CPU 2 abort (ESR 0x25, DFSR 0x807, DFAR 0) is the Thumb store `str r1,[r0]` at 0x0044C536 with r0 = 0 and r1 = 0x400 (R14 = 0x0044C53E, lr_abt = fault PC + 8 [I]), the deliberate NULL store of FUN_0044C4D0 after FUN_001531A0(..., \"Initialize\", 3) logs a window-table miss; identical registers in config D and config G [O]. It is not the memcpy FUN_00612240 and not the 0x5FB430 lookup loop (both E9368/E9372 attributions refuted)."
+evidence = ["E9397", "E9372", "E9368"]
+
+[[claim]]
+id = "C1047"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-caminit"]
+status = "open"
+text = "E9397 (static decode plus runs): FUN_0044C4D0 looks up Backup item 0x00FA006C (FUN_00BCCEDA) as a 64-bit address in four 32-byte window rows at 0x00CD0960 (0x5_00000000 -> 0x80000000, 0x8_00000000 -> 0, 0xFE000000, 0xFE800000). Backup-mapB payload is all-ones (no row, NULL path), the caminit overlay payload is 0x5_00000000 (row 0) [O, a6700_cp_backup_overlay check]. mapB + idt_cam preload still aborts at the same PC; overlay without preload shows no abort in 45 s (wall-limited). For this abort only the item 0x6C overlay matters, refining C1010; the preload governs the later item 0x7B gate (E9315). Runtime return of FUN_00BCCEDA not read [U]."
+evidence = ["E9397", "E9312", "E9297", "E9315"]
+
+[[claim]]
+id = "C1048"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9397 control: with complete inputs (overlay backup + idt_cam preload, no cpu log) 0 data aborts in 60 s; the NULL store is absent. One run with the extra `-d cpu` register log showed a different CPU 2 abort (DFSR 0x5, DFAR 0x0295E35C, fault PC 0x008C1456 `ldm.w r1,...` in a 16-byte-row table accessor at 0xD7390C + index*16, index about 0x1EEAA5 out of range), not reproduced without the log I/O (host-timing or log-induced [U]); its index source is [U]. A later abort in overlay-without-preload (E9372 H, 60-70 s) is not decoded."
+evidence = ["E9397", "E9372"]
+
+[[claim]]
 id = "C1012"
 entities = ["qemu.a6700-cp-machine"]
 status = "open"
@@ -1995,3 +2097,563 @@ entities = ["qemu.a6700-cp-link", "qemu.a6700-board"]
 status = "open"
 text = "E9376 (run c9376f, opt-in cp-link-bell=on, host timebase so timing is [U], latch RDATA is an [A]): 36 AP doorbells, 36 BELL frames, CP log 36 x 'BELL ch 0 -> INTID 290', 35 WRITEs applied, harness 12/12. CP READ_REQ 0, replies 0, handler entry unverified; no flag-off control on the final binary (E9361 is the behavioural control)."
 evidence = ["E9376", "E9361", "E9372"]
+
+[[claim]]
+id = "C1049"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9401 (static, Ghidra /appFw.so, Ghidra addresses = ELF VA + 0x100000): view vtable at 0x04afac88, vptr 0x04afac98, create_screen slot 0x04afaca8 = FUN_01a453d4. The only constructor is FUN_01a5ac54 (vptr from GOT slot 0x04fdd380); four view instances come from view_get_instance FUN_01a5ad1c. The virtual create_screen is called from presenter constructors (e.g. FUN_027744a8) after screen-table dispatch FUN_027ad698 (table 0x045ca518, stride 0x58). The E9392 VA 0x49faca8 is the ELF VA of the same slot. No ADRP+ADD sweep (timed out) [I]."
+evidence = ["E9401", "E9392"]
+
+[[claim]]
+id = "C1050"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9401 (static): the frame loop FUN_01a0ca5c opens screen 0x2cb on its first iteration through FUN_027d152c -> open_screen_i FUN_027d10c8 -> open_screen_ii FUN_027cfaa4, with no model-id or run_i condition in that chain. Table row 0x045d9ae0: presenter ctor FUN_02774664 -> FUN_027744a8 = scr0039_boot_presenter (virtual view::create_screen, 0x1c records), controller FUN_0264ea78 -> FUN_0264e148 (42 sub-presenters). Screen 0x2cb is the boot screen [I]; no runtime receipt."
+evidence = ["E9401", "E9392"]
+
+[[claim]]
+id = "C1051"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9401 [U]: the event or model change that moves the boot screen 0x2cb to the first content screen is not decoded. Candidates: model ids notified by run_i (0x195, 0x598, 0x11ad, 0x1a75..), the FUN_03237150 end-of-sequence flag, the 42 sub-presenters FUN_02373330..FUN_023b88fc, the per-frame redraw FUN_01a0bb94. Narrows C1042: the create_screen caller question is answered, the gate to the first content frame is not."
+evidence = ["E9401", "E9392"]
+
+[[claim]]
+id = "C1055"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9409 (static, Ghidra ghidra-cp read-only, cpapp-b.bin 61b7fe5c...): the NB archive is not read from flash. Adam::Driver::Initialize (0x15401C) sends a LoadFile message (type 0x41, path copy, DMM handle) to queue 0x80BD017A and waits for the reply; the path is /usr/data/ai_dict/default/default.nab when config byte 0x267475D is 0, else /log/adam_na.bin. The file exists as ext4 inode 0x17D02 of nflasha15 (update image 8dfa61a1... and live dump, identical content), 31,331,088 B, SHA-256 1c3d9c7a21c7b80d57397daa53cd6f223a16e1bc9c4332235f4fac6486538271, and its header matches the reader's checks (FUN_0062C5A2: magic 0x414E, N=15, sizes sum to the inode size, archive <= 0x2800000). Derived copy: artifacts/tests/a6700-nb-archive/default.nab. Supersedes the 'absent in every input' reading (that searched only adam_na.bin). [U] AP-side service of queue 0x80BD017A and whether the AP machine attaches nflasha15."
+evidence = ["E9409", "E9373", "E9357"]
+
+[[claim]]
+id = "C1056"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9409 (static): ordered gates from ADAM_BOOT (0x153E84) to ADAM_READY (0x1548EC): GPIO BOOT_RDY/BOOT_ERR (0x153ED0..0x153F00), state<2 and backup flag (0x1540A2), loader package check (CP image 0xC2EA00, verified magic 0xFF00FF00), OSPI loader transfer with a twai_flg completion wait (0x153CD0), loader/app backups, /system/adam_app.bin LoadFile with an infinite reply wait (0x1541E0), Adam loader status 0 (0x15434A), app transfer and boot request, NB reply (soft gate 0x154464), NB archive to Adam 0x17800000, app status 3 (0x15466C), NB request (0x1546F2) whose callback is 0x1548EC; if the NB reply failed (sb=0) 0x154760 calls 0x1548EC directly. Failures store a code in 0x010BC9EC. FUN_00B287B4 returns (it is a log call), so Ghidra's noreturn C hides post-call code. No run: which gate is the actual stop point is [U]; the Adam device status values and GPIO levels have no declared input."
+evidence = ["E9409", "E9373", "E9359"]
+
+[[claim]]
+id = "C1057"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9409 (static): the milestone printer 0x153F90 ignores the return value of the send to log channel 0x8F013A and frees the record (void function), so the missing callback on that channel drops text but does not gate progress; it explains the empty UART, not the stall. Refines C1013."
+evidence = ["E9409", "E9373"]
+
+[[claim]]
+id = "C1064"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9398 (3 x 150 s standalone CP, config E = caminit overlay backup + idt_cam preload, QEMU fe509543, observer-free: only the existing -d int log, no -d cpu, no gdb): 0 Data Abort and 0 Prefetch Abort in all three runs; the CPU 2 abort at 0x008C1456 (DFAR 0x0295E35C) seen once in E9397 m2-e under the cpu register log did not recur [O-neg]. Likely induced by that logging or a rare race [I, U]; 0/3 is no proof of absence."
+evidence = ["E9398", "E9397"]
+
+[[claim]]
+id = "C1065"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9398 (HMP pmemsave once at guest 150 s, same three runs): the Adam driver state word at CP 0x010BC9EC is 5 in all three runs (window 0x010BC9E0..9FF byte-identical), backup flag byte 0x01A12471 = 1, config struct 0x0267475C.. all zero [O]. By the E9409 gate table 5 is the G2 (BOOT_ERR pin, 0x153ED0..0x153F00) failure code, so Initialize skips every later gate (G3..G18; OSPI DMA wait 0x153CD0, LoadFile reply wait 0x1541E0, Adam status polls) and ADAM_READY (0x1548EC) is unreachable in this configuration [I]. Which pin read and what the emulated GPIO returns is [U]; the missing input is the Adam BOOT_RDY/BOOT_ERR GPIO levels (E9409 section 5 item 3). Does not overturn C1056; it names the stop gate its text left [U]."
+evidence = ["E9398", "E9409", "E9373"]
+
+[[claim]]
+id = "C1066"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9398 (cp-pc-sample, last 30 s of each run): all four CPUs sit in the OS idle 0x005E94F8 (LR 0x005E94F4) for 61 to 99.5 % of samples (CPU 2 at 96 to 99.5 %); the rest is the IRQ vector/handler and short task code (0x602F68, 0x602F8C, 0x6252D8, 0x5F395C); no sampled PC is an Adam gate address [O]. The same final state in 3/3 runs; only timing items differ (IRQ counts about 3x, ADC timeouts, pcieif_blog_ready line position, one run with extra UNMAPPED reads 0xFFFFFC06/08 from an error-code-like pointer r6 = 0xFFFFFC06 on CPU 3, source [U])."
+evidence = ["E9398", "E9358"]
+
+[[claim]]
+id = "C1067"
+entities = ["qemu.a6700-appfw", "qemu.a6700-gpe"]
+status = "open"
+text = "E9402 (2 runs, QEMU fe509543, h28 base opts, scanout tap, log-only PC-gate plugin with icount=off): all nine E9401 gates G1..G7b are hit with verified signatures at appFw base 0x7f380e3000, in the same order in both runs (G1, G2, G3, G7, G4, G5, G6, G6b, G7b); last gate G7b (post-open) [O]. Yet the scanout tap logs exactly one draw (clear fill16, 640x480, all-zero, SHA 34c69899..., guest 27.45 s) and none after G7b, identical in both runs [O]. So the boot-screen open path runs to its end and is not the M0 stop point [I]; the widget content is not drawn or the redraw submits no draw the tap sees [U]. sig_miss is non-zero for G2 (5), G3 (19) and G6 (1.9e5 to 6.4e5), reported not fixed; the true gates are signature-verified in the same runs [I]."
+evidence = ["E9402", "E9401", "E9392"]
+
+[[claim]]
+id = "C1068"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9402: the pc_gate_trace plugin with its default icount=on aborts QEMU m1 (fe509543) at guest 0.315 s with arm_mmu_idx_el 'code should not be reached' (rc -6) on the 4-vCPU sony-a6700 machine; the same machine without the plugin, and the plugin with icount=off, run normally [O]. Inline per-vCPU scoreboard counter is the suspect [I]; not analysed [U]. a6700_run --pc-gates cannot pass icount=off, so first-hit instruction counts and guest times are not available yet. [CLOSED by E9399 / C1070: the cause is the QEMU 10.0.0 plugin-gen.c shared cpu_index constant, not the scoreboard; patch_plugin_runctl.py fixes it and icount=on gates run since rc5.]"
+evidence = ["E9402"]
+
+[[claim]]
+id = "C1070"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9399 (rc5, lldb on the abort): the pc_gate_trace icount=on abort (C1068) is a QEMU 10.0.0 core bug, not the plugin or guest: without CF_PARALLEL (every -icount run) accel/tcg/plugin-gen.c gen_cpu_index() returns a SHARED tcg constant and gen_plugin_u64_ptr() multiplies it in place, so for vCPU 1 the constant 1 becomes 8 and the EL argument of helper_rebuild_hflags_a64 reads el=8 -> arm_mmu_idx_el abort at guest 0.315 s [O backtrace, I cause]. patch_plugin_runctl.py now writes the product to a fresh temp; after an incremental ninja the same AP command runs (budget verdict at 5 s, icount=on, 60 s guest with all 9 gates) [O]. Closes the [U] of C1068."
+evidence = ["E9399", "E9402"]
+
+[[claim]]
+id = "C1071"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9399 (run controller on QEMU rc5 579a1d21, observer-free, each case twice): AP gate run 60 guest s (budget, icount 14,828,936,016, per-gate plugin first_icount G1 11,589,964,093 .. G7b 13,525,250,579), AP budget 8 s, AP --until G7_open_screen_i (reached, guest 27,096,975,600 ns, icount 13,389,401,958, vcpu 1), AP --stop-on-uart (reached, 595,767,566 ns, icount 297,883,783), CP config E idle (guest 10.02 s, icount 934,956,119, all four vCPUs halted at 0x5E94F8) and CP config D fault gate (fault at 0x44C536 guest 6,749,710,712 ns, icount 909,457,482, stop at the abort vector 0x128190 LR 0x44C53E with the store not retired) give identical verdict, event, guest_ns, icount and stop state in both runs of every pair [O]. No nondeterminism source found for these cases (single round-robin TCG thread, no host-time input) [I]; link-bridge runs, host load variation, other hosts and budgets beyond 90 s are [U]."
+evidence = ["E9399"]
+
+[[claim]]
+id = "C1072"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9399 (CP config E, 5 s windows, 10 ms polls): window 0 (boot) 65.5 % idle polls and 892,059,376 insns; window 1 (idle) 99.6 % and 37,821,786 insns [O]. Proposed idle calibration (one configuration, tuning values [A]): keep ratio 95 %, raise runctl-idle-max-insns from 50 M to 100 M per 5 s window (the 50 M default leaves 32 % headroom over the observed idle window; the boot window is 8.9x above 100 M). Not adopted in code. The earliest idle verdict is the second window."
+evidence = ["E9399", "E9398"]
+
+[[claim]]
+id = "C1073"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9394 [O]: the link harness CP differs from config E (E9398) in backup (Backup-mapB vs caminit overlay), the idt_cam preload, mmio-stop on, CamTdl/TdlAif ports 1/1 vs 5/3, and missing cp-ospi-model/flash/cp-dram-window; all of these are reproduced by the existing --cp-extra (only cp-dmac-model + cp-link remain, required by the link). With that CP set the lockstep co-sim (QEMU 51198f6f, quantum 1000 us) runs past the 286 ms 0xF3A2F804 stop of E9393 to 24.6 s guest with skew 0 and 0 CP aborts. The harness.json command/inputs still show the constants (Backup-mapB); cp/summary.json holds the true command. The pc_gate_trace plugin (default icount=on) on this binary under lockstep exits the CP with 'Bad icount read' (m3-a), consistent with C1070 [I]."
+evidence = ["E9394", "E9398", "E9393"]
+
+[[claim]]
+id = "C1074"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-board"]
+status = "open"
+text = "E9394 [O, I]: with cp-link-bell=on the first AP doorbell reaches the CP at epoch 4474 (the flag-off control departs from the bell-on run there, CP icount only) and precedes the first AP bank-A publish (about 5.05 s, interpolated); 15 doorbells -> 15 CP INTID 290 bells, 14 AP->CP WRITEs by 9.9 s and 24.6 s. Only with the bell does the CP send 40-byte 3-part WRITEs into the AP ring page (29 by 9.9 s, 44 by 24.6 s; control 0); the first entry names CP address 0x01E1FEC0, length 0x28. Two bell-on runs are identical over 9897 epochs. Whether handler 0xBD2330 runs is [U] (0 of 8164 1 ms PC samples hit 0xBD2xxx)."
+evidence = ["E9394", "E9376", "E9393"]
+
+[[claim]]
+id = "C1075"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9394 [O]: 0 CP READ_REQ frames in all runs: the AP issues one bank-B pull for src 0x1E1FEC0 len 0x28 (the descriptor the CP announced in its first ring entry) and its own fail-closed model refuses it ('B2: bank B src is neither the CP pool nor a CP ring page'), so no reply lands in an AP bank; control: no pull. The CP Adam state word 0x010BC9EC is still 5 at 24.6 s co-sim guest (QMP pmemsave on the paused CP), as in E9398 (G2 code by the E9409 table [I]). Next M5 boundary: the CP descriptor range versus the AP bank-B source contract."
+evidence = ["E9394", "E9398", "E9409"]
+
+[[claim]]
+id = "C1079"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9395 (contract, default off): AP machine property cp-link-pull records each 32-byte slot part of an inbound CP WRITE as a descriptor {u64 addr @+0, u32 len @+8} [A layout] when 1 <= len <= 0xff8 and the range lies in CP DRAM [0, 0x10000000); a bank-B {9,6} pull whose src matches neither the CP pool nor a CP ring page is then allowed only when [src, src+len) is contained in a recorded descriptor, and is sent as the existing READ_REQ space CP_POOL (PA = CP address) and completed by the existing READ_RESP path. No new frame type, no protocol change; flag off keeps the 'neither the CP pool nor a CP ring page' refusal byte-identical. Each pull is logged with CP address, length, SHA-256 and the descriptor. QEMU m5 8bce50a9..."
+evidence = ["E9395", "E9394", "E9226", "E9254"]
+
+[[claim]]
+id = "C1080"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9395 [O] (m3-c recipe, lockstep 1000 us, budget 16 s, runs m5-p1/m5-p2 identical, trace_sha256 41211d87...): with cp-link-pull=on the first CP READ_REQ frames of the co-sim appear (5, space 2) and the first CP reply lands in an AP bank at epoch 5053: pull 1 CP 0x01E1FEC0 len 0x28 -> AP 0x4081FCF00 sha256 87af7dc9..., then 0x01C72800, 0x01E1FDC0, 0x01E1FCC0, 0x01C72700 (len 0x14), all exact descriptor matches; the AP receive head moves 0 -> 9 (control m5-c1: head 0, the E9394 refusal, pass)."
+evidence = ["E9395", "E9394"]
+
+[[claim]]
+id = "C1081"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9395 [O, I]: next M5 boundary. The guest issues bank-B pulls in pairs on q=0; the second (0x01E1FE40, 0x01C72780, 0x01E1FD40, 0x01E1FC40) arrives while the first awaits READ_RESP and is refused 'a bank-B pull is already outstanding' (4x, guest 'PCIeDMAC transfer fail' at 5.053-5.056 s); the head still passes those entries. After head 9 the AP pulls nothing more by 16 s (tail 21, 12 CP entries unconsumed) and the CP sends 0 BELL frames to the AP; whether the AP waits for a CP->AP doorbell is [I]. Next: decide from the pcieif driver whether a second issue queues (opt-in FIFO of outstanding pulls), then the CP->AP bell. [CORRECTED by E9406 / C1097: the driver never has two DMAs in flight; the 'pair' was the model raising the bank-B done bit at issue, so no FIFO is needed (cp-link-pull-defer). CORRECTED by E9411 / C1100-C1101: m5-p1 uart0 shows kernel BUG at pcie_dma.c:341 at 5.061 s, so the head-9 stop follows an AP Oops, not a missing CP->AP bell.]"
+evidence = ["E9395", "E9226"]
+
+[[claim]]
+id = "C1082"
+entities = ["qemu.a6700-appfw", "qemu.a6700-gpe"]
+status = "open"
+text = "E9404 (rc5 579a1d21, h28 opts, plugin icount=on, runctl budget 120 s, 4 runs, gates m0_g8*.txt, appFw e65fd595): after G7b the frame redraw FUN_01a0bb94 (Ghidra addr) runs exactly once (icount 13,539,664,270) and reaches processCommands, updateFrame, notifyDraw and drawFramebuffer once each; the GPE model shows 2 CMF doorbells and the one clear draw #1 (guest 27.451 s); no later draw is submitted, so no draw is skipped by a visible branch (b) and none is dropped by the model (c) [O]. The frame loop (FUN_01a0ca5c) iterates 4 times: iteration 4 passes the poll (L3 FUN_01a0c6e0) and enters process_event FUN_027d1584 / FUN_027d20b0, then no L5 (FUN_01a0ca18) or L6 hit until the budget; the 25 ms tick never gives a second redraw [O, I for 'stops inside dispatch']. D4 FUN_027d24ac is an invalid gate (shared prologue). Gate counts and first/last icounts equal in two runs; end icount differs (15,740,806,496 vs 15,752,635,234) [O]."
+evidence = ["E9404", "E9402", "E9401"]
+
+[[claim]]
+id = "C1083"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "open"
+text = "E9404 [O, I]: in the same runs the CP model log ends with the cp-seq TRIPWIRE at ring head 28 (dst 0x92840747 len 8 src 0x81cf61d1, cmd 0x033f, E9356/C990 GET_SYSTEM_SOUND_ADDRESS): no ack, no reply, request stays queued, later AP messages refused (56 trips at 115 s); all four vCPUs end in cpu_do_idle 0xffffff8008097988 and the AP is 94-98 percent idle from guest 30 s (verdict budget only because 155 M insns per 10 s exceeds the 50 M per 5 s default idle threshold). The AP idle is a software wait on a missing wake-up, correlated with the unmodelled CP reply [I]; that 0x81cf61d1 is the frame-loop thread's queue and that its 4th-iteration dispatch waits on that reply is not decoded [U]. Next: gate the process_event callees and decide the 0x033f contract under the reply-required rules. [WEAKENED by E9405 / C1106 (two separate stops: sequence thread on 0x033f, frame loop inside a std::function handler) and E9414 / C1108 (with the 0x033f zero reply the sequence moves to head 29 but the frame loop stays blocked); E9419 / C1130: the frame-loop wait is a process_power_on condvar wait, the model lock is free at the end.]"
+evidence = ["E9404", "E9356", "E9399"]
+
+[[claim]]
+id = "C1090"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "open"
+text = "E9407 (static, cpapp-b.bin 61b7fe5c, Capstone + ghidra-cp read-only): the 0x033f handler FUN_0066a68a is the case-0x20a (message +0x0a minus 0x201, tbb table at 0x199540, target 0x1995be, b.w 0x66a68a at 0x1995c8) of the class dispatcher 0x19952c, whose Thumb pointer sits at 0xcf3f4c; 0x66a68a has exactly one call site [O]. Reply builder 0x66a70c sends a 0x18-byte object, header 0x820a2004 / 0x00010018, sender id 0x9058003f, to the request src qid; status 0 or 0xefff and the 8-byte payload from CP RAM 0x01a1463f (field order for a non-zero payload [I], zero in the standalone boot state [O, E9362]). The handler reads no Adam state, GPIO or OSPI register [O, 130-byte decompile]; ADAM_READY/G2 (E9398, E9409) is not a precondition [I]. Open: wire id 0x033f -> message 0x20a mapping, the queue loop that calls 0x19952c, and whether the real CP ever fetches the AP request body (CP READ_REQ 0 in E9376/E9394/E9395) [U]. [E9407, E9356, E9362, E9409]"
+evidence = ["E9407", "E9356", "E9362", "E9409", "E9398"]
+
+[[claim]]
+id = "C1091"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9407 [O, I] (static + E9395 receipts): the CP rings the AP through 0xbd2380(ch), a P18.3 (ch 0) / P18.2 (ch 1) read-invert-write toggle (table 0xe7cc98, 0xbdb09a read, 0xbdb082/0xbdb08e write), called from 0x55e8ec (init), 0x55fc52 (after each ack DMA) and 0x560478 (after each own message, loop bound 61); the only gate before it is snd_init_done (0x019ca570 == 1) [O]. In E9395 m5-p1 the CP published 58 WRITEs and sent 0 BELL frames: sony-a6700-cp.c has no outbound BELL path, only the inbound case, and its a6700-gpio instance has no port-18 hook [O, source read]; so the missing CP -> AP bell is a model gap, not a missing CP input [I]. Second risk, as on the AP side in E9376: if the CP firmware does not set the P18.3/P18.2 direction, 0xbdb09a reads the pad (0) and the toggle degenerates to SET [U, direction not decoded]. [E9407, E9395, E9376, E9240]"
+evidence = ["E9407", "E9395", "E9376", "E9240"]
+
+[[claim]]
+id = "C1092"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9407 next experiments [I]: (1) opt-in CP-side cp-link-bell (default off): P18.3/P18.2 level change on the CP GPIO instance -> link BELL ch 0/1 -> AP P17.4/INTID 92, with a log-only trace of the first 24 P18 latch writes plus direction word; rerun the E9395 m5-p1 recipe (lockstep) with a flag-off control and check CP BELL count, AP receive head beyond 9 and drain of the 12 unconsumed entries. (2) for 0x033f in the co-sim use --cp-pc-sample around 0x19952c/0x66a68a and a read of CP RAM 0x01a1463f, and log CP -> AP READ_REQ for the request body; the AP-only opt-in cp-adf-svc033f (E9362) stays valid for the zero payload only. [E9407, E9395, E9362]"
+evidence = ["E9407", "E9395", "E9362"]
+
+[[claim]]
+id = "C1093"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9410 [O] (co-sim m5c-b1, QEMU 5e3ecc38, one run, ended by the 900 s host wall guard at guest 12.661 s, not repeated): new default-off CP machine property cp-link-bell-out wires the CP a6700-gpio out lines P18.3 (ch 0) / P18.2 (ch 1) to one link BELL frame per level change (a6700-gpio gets props p18-bell-mask default 0x300 and p18-latch-rdata default off; the CP sets 0xC and on only under the flag). Result: 33 CP BELLs sent, 0 dropped, 33 inbound on the AP, all ch 0 (P18.2 never written in the first 24 latch writes). The AP already raised P17.4 on an inbound BELL (no AP change). Flag-off identity is [I] by construction (not run; E9395 m5-c1 has CP BELL count 0). [E9410, E9407, E9395, E9376]"
+evidence = ["E9410", "E9407", "E9395", "E9376"]
+
+[[claim]]
+id = "C1094"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9410 [O, I, A] answers the E9407 [U] on the CP toggle: the first 24 P18 latch writes all have direction word 0x0 (the CP firmware never sets the P18.3 direction bit in this window) and alternate SET (+0x44, out 0 -> 8) / CLR (+0x48, 8 -> 0) only because the model reads the latch back through RDATA under the flag [A]; with a plain pad read the driver would only SET (one 0 -> 1 change). Real-hardware read of an undriven pad is [U]. [E9410, E9407]"
+evidence = ["E9410", "E9407"]
+
+[[claim]]
+id = "C1095"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link", "qemu.a6700-appfw"]
+status = "open"
+text = "E9410 [O] with the CP BELL on: the AP receive head passes 9 (flag-off E9395: stuck at 9, tail 21) and reaches head 12 (tail 12 -> 18, 6 entries unconsumed at guest 12.66 s, full drain [O-neg]); 7 pulls DONE (all exact), 5 paired-pull refusals, 5 PCIeDMAC transfer fail lines; of 33 AP-received BELLs only 7 raised P17.4 (the stub coalesces while the line is high) and the stub then logs 'doorbell P17.4 held 200 ms with AP flags still set; dropped' with head=12 tail=18. Next stop: decode the AP flag left set after the batch (ack row vs ch-1 bell) [U]. One run, not repeated (owner run-minimisation order). [E9410, E9395] [CORRECTED by E9411 / C1101: 26 of the 33 BELLs were discarded before handshake_pulsed and 0 were coalesced; the head-12 stop follows an AP kernel Oops at 6.312 s (missing cp-link-pull-defer), not an AP flag contract; E9412 (defer + bell-out + latch) reaches head 35 with 0 Oops.]"
+evidence = ["E9410", "E9395"]
+
+[[claim]]
+id = "C1096"
+entities = ["qemu.a6700-pciedma"]
+status = "open"
+text = "E9406 [O, static pcie-if.ko 26f376a9...]: every pcie-if DMA (pcieif_dma_execute 0x104250, pcieif_dma_execute_multi 0x1042d0) takes the global mutex 0x1071d8, uses one shared command list 0x107200 and one request block 0x107260 (pcieif_start_dma_multi 0x104078, callback FUN_00103fd0 = pcieif_dma_cb, which wakes the waiter also on failure), and holds the mutex in pcieif_wait_exec (no timeout) until the callback. The driver never has a second bank-B DMA in flight and needs one done event per DMA; an opt-in queue of outstanding pulls (E9395 next boundary 1) has no driver support and was not built."
+evidence = ["E9406", "E9395", "E9215"]
+
+[[claim]]
+id = "C1097"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9406 [O model log, I mechanism]: a6700_pciedma_issue raised the bank-B done bit, pending bit and INTID 198 at the issue write even for a deferred pull awaiting READ_RESP, so the guest's pcieif_dma_cb ran early and the driver issued its next DMA, which the single-outstanding rule refused ('already outstanding', 4x in E9395) and the guest logged 'transfer fail'; the READ_RESP then raised a second done. The E9395 paired refusals were model-caused, not a guest queue. Superseded reading in E9395 5 (1)."
+evidence = ["E9406", "E9395"]
+
+[[claim]]
+id = "C1098"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9406 (contract, default off, QEMU m5b 9fab9752..., requires cp-link-pull): cp-link-pull-defer=on withholds the bank-B done bit, pending bit and IRQ of a validated pull until its READ_RESP (QUEUED / REQUEST / DONE lines with SHA-256); flag off keeps the E9395 path by construction. Run m5b-d1 (E9395 recipe plus the flag, lockstep 1000 us, budget 16 s, skew 0, harness pass, trace_sha256 a7ba6ffe...): 11 pulls DONE (all exact descriptor matches; the 5 E9395 payload hashes reproduce), 0 refusals, 0 PCIeDMAC transfer fail, 11 CP READ_REQ / 11 READ_RESP, AP receive head 0 -> 11 (E9395: 9), tail 22. One run, not repeated (owner run-minimisation order); the first attempt m5b-q1 was killed by the tool time limit (failed receipt)."
+evidence = ["E9406", "E9395"]
+
+[[claim]]
+id = "C1099"
+entities = ["qemu.a6700-board", "qemu.a6700-pciedma"]
+status = "open"
+text = "E9406 [O, I]: new stall point. After pull 11 the AP tracker shows head=11 tail=11 (the receive loop saw an empty queue and returned to its wait); CP entries 11..21 (descriptors #11-#21) arrive afterwards with the AP flag +0x3CE8 = 1 (tail 12..22) and are never consumed; no further bank-B issue by 16 s. The receive thread (FUN_00101ab0) is woken only through pcieif_rcv_int from IRQ 92 (P17.4), and the bridge shows 0 CP -> AP BELLs [I; the thread state was not observed]. Next boundary: a CP -> AP doorbell per batch (E9407 Q2; E9410 adds the opt-in CP BELL), not fixed here."
+evidence = ["E9406", "E9407", "E9410"]
+
+[[claim]]
+id = "C1084"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9396 (QEMU snap 4c61eada..., h28 opts, E9401 gates, icount shift=1,sleep=off): AP savevm/loadvm in runctl mode is exact for the checked rungs. Three loads (UART rung boot-uart twice, gate rung appfw-G1 once via a6700_run auto start) reach G7_open_screen_i at guest 27,096,975,600 ns, icount 13,389,401,958, vcpu 1, pc 0x7f6ec760c8, equal to the cold run (E9399 P2b and the cold control on the same binary) [O]. This needed three changes: vmstate for every A6700 device with guest state (raw-struct blob plus buffers and timers, host handles kept, size-checked on load) and once-only eMMC/GIC handoffs; the runctl stop via vm_stop, because vmstop_request let icount warp move the clock from 595.77 ms to 600 ms before savevm; and the TCG round-robin resume patch (patch_rr_resume.py), which saves the interrupted round [O fix result, I cause]. The GIC re-route on load was refuted as the divergence. The cp-link blocker stays (co-sim, M7). first-screen-G7b was not identity-checked (same type as appfw-G1)."
+evidence = ["E9396", "E9399"]
+
+[[claim]]
+id = "C1085"
+entities = ["qemu.a6700-board"]
+status = "open"
+text = "E9396 ladder ap-boot (one qcow2 overlay, gate plugin on): boot-uart (UART 'Brought up 4 CPUs', 595,767,566 ns) vm-state 186.7 MB, savevm 3.49 s; appfw-G1 (23,320,819,996 ns) vm-state 365.1 MB, savevm 7.96 s, load 2.7 s; first-screen-G7b (27,362,240,004 ns) vm-state 382.6 MB, savevm 8.67 s; overlay 940 MB after 3 rungs [O, under host contention]. a6700_run in runctl mode auto-starts from the latest fresh rung that matches the identity and lies before the targets and budget, from an APFS clone of the overlay. --cold REASON forces a cold boot; with no rung it prints a NOTICE, or refuses with --require-snapshot. summary.json records start/start_reason. Auto run to G7 from appfw-G1: 24.5 s wall vs 134-249 s cold [O, one run]. Open: rebased idle windows after load, ladder build vs concurrent clones, the same warp pattern in lockstep co-sim [I]."
+evidence = ["E9396"]
+
+[[claim]]
+id = "C1100"
+entities = ["qemu.a6700-pciedma", "qemu.a6700-board"]
+status = "open"
+text = "E9411 [O, I, A] (static, existing logs; pcie-if.ko 26f376a9...): the m5c-b1 stop at AP head 12 / tail 18 is an AP kernel Oops, not a doorbell-contract stop. irq/198-PCIeDMA hits 'kernel BUG at drivers/misc/pciedma/pcie_dma.c:341' in pcidma_intr+0x2e0 at guest 6.312 s with status x26 = 0x10001 (done bit 0 and error bit 16 together) and the stack string 'ERR:PCI0:DMA#0:cur=NULL'; the command line has exception.stop=1 [A: stops after the dump]; uart0 ends with the dump (last guest time 6.319 s) and the AP sends no WRITE, READ_REQ or doorbell after the 27th (harness.log lines 141-143 are the last ap->cp events). The same Oops explains E9395: m5-p1 uart0 shows the same BUG at 5.061 s, so E9395's stop at head 9 was not a missing-bell stop. m5b-d1 (defer on) has 0 Oops and an alive AP at 15 s. The exact event that set bit 16 at 6.309 s is [U]. [CORRECTION E9417 / C1118: x26 = 0x10001 is the driver's channel-0 loop mask, not the status; the BUG pass status is stat_rd = 1 only, so there is no bit 16 to explain.] [E9411, E9410, E9406, E9395]"
+evidence = ["E9411", "E9410", "E9406", "E9395"]
+
+[[claim]]
+id = "C1101"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-pciedma"]
+status = "open"
+text = "E9411 [I]: attribution of the m5c-b1 stop to the missing cp-link-pull-defer (E9406: bank-B done bit and INTID 198 raised at issue, then error bit on the driver's next DMA): all of 'head 12 / tail 18, flag set, held 200 ms ... dropped' follows the Oops; none follows the P17.4 hold/drop logic. E9410 claim C1095's reading that the AP stalls on the doorbell hold is superseded, and its '33 BELLs, 7 raises, coalesced' is corrected: bells 1-26 arrived before 'handshake windows done' (model.log lines 10-369 versus 387) and were discarded by the stub's !handshake_pulsed gate with no log line, bells 27-33 made 7 raises, 0 coalesced. The head 9 -> 11 progress preceded any raise (fixed stub windows 5.05-5.25 s and 6.0-6.2 s); only entry 11 followed a CP bell (bell 27, raise at line 390, READ_REQ id 7 at 391, flag=0 head=12 at 399): the first CP BELL -> P17.4 -> INTID 92 that reached a live AP. [E9411, E9410]"
+evidence = ["E9411", "E9410", "E9406"]
+
+[[claim]]
+id = "C1102"
+entities = ["qemu.a6700-appfw", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9411 [O, static pcie-if.ko]: INTID 92 (P17.4, 'pcie_ep_int_lo') handler FUN_00103d18 = pcieif_snd_init_done(); pcieif_rcv_int(0); pcieif_snd_int(0); INTID 91 (P17.3, 'pcie_ep_int_hi') = FUN_00103cf0 for channel 1. Registered by request_threaded_irq with IRQF_TRIGGER_RISING | IRQF_ONESHOT (kernel command line has threadirqs; the real GPIO trigger setup is [U]). pcieif_rcv_int(ch) runs FUN_00100a40 on both mode contexts: if page word +0x3CE8 is non-zero it writes 0 to it FIRST, then (if the 0x8f013a log queue is non-empty) posts a 4-byte {0,1} message to the receive thread queue and wakes the waiter; pcieif_snd_int(ch) does the same for +0x1CE8 with {0,0xd}. These two words are exactly the stub's 'AP flags' (a6700_cp_peer_ap_flags); the handler clears them before any wait, writes nothing back to the CP and no GPIO register, and needs no CP ack row; the number of entries consumed is decided by the receive thread loop, which runs until queue_get_direct is empty and parks until the next wake (E9406). So a flag still set 200 ms after the raise means the handler did not run. Channel 1 has its own handler and pages: no channel-1 bell is needed for channel-0 entries. [E9411, E9406, E9215]"
+evidence = ["E9411", "E9406", "E9215"]
+
+[[claim]]
+id = "C1103"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9411 [O source, I effect]: two latent losses of the AP P17.4 stub in cp-link mode, separate from the Oops: L1 a BELL received before handshake_pulsed (stub windows end at guest about 6.2 s) is dropped without a log line (26 of 33 in m5c-b1); L2 a BELL received while the line is high is dropped (bell_high) and link mode has no retry (the work=false retry in a6700_cp_peer_bell_raise is reached only from the cp-peer tick), while a later CP WRITE sets the flag word again after the handler cleared it, so an entry published after the receive thread's last empty check needs a new rising edge that never comes until the 200 ms drop and the next bell. In m5b-d1 (defer on, no CP bell) the AP drains to head 11 inside the 6.0-6.2 s window and the CP WRITEs #26-#49 follow after 'handshake windows done' with flag=1 and no edge (head 11, tail 22). [E9411, E9406]"
+evidence = ["E9411", "E9406"]
+
+[[claim]]
+id = "C1104"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-pciedma"]
+status = "open"
+text = "E9411 [A, contract spec, not built]: the next single co-sim run is defer + CP bell-out + an opt-in AP property cp-link-bell-latch (bool, default off, requires cp-link): an inbound BELL that finds the line high or handshake_pulsed false sets bell_pending and is counted; the stub tick re-raises P17.4 once after at least 1 ms low when bell_pending, handshake_pulsed and either AP flag word is non-zero (otherwise counts it consumed); no timeout retry without a BELL, no change of the windows, 200 ms drop or the cp-peer path; flag off byte-identical. Run: AP options cp-link-bell=on, cp-link-pull=on, cp-link-pull-defer=on, cp-link-bell-latch=on, CP --cp-link-bell-out, lockstep 1000 us, --max-wall at least 1800 s started detached. Pass signatures: no BUG/Oops/PCIeDMAC fail in uart0, 0 REFUSE, AP doorbells rise after 6.309 s, every raise followed by flag=0, 'dropped' count 0, head passes 11 with head == tail after each burst. [E9411, E9406, E9410] [UPDATE E9412 / C1131-C1134: implemented as specified (one bool bell_pending; stats appear as numbered log lines) and run once (m5e-r2): all pass signatures hold to guest 40 s; 31 BELLs latched, 0 re-raised, so the latch's necessity is [U].]"
+evidence = ["E9411", "E9406", "E9410"]
+
+[[claim]]
+id = "C1105"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9405 [O] (rc5 579a1d21, appFw e65fd595, gates m0_g9/m0_g9b with file-unique signatures, 2 runs, shared gates equal in hits and first/last icount): the frame-loop thread (vCPU 1) in iteration 4 runs D2 FUN_027d20b0 -> D1 process_event FUN_027d1584 -> FUN_027cde28 -> FUN_0371a9d4 (profile START) -> FUN_027cde0c at icount 13,565,001,337 and then fires no further gate. FUN_027cde0c is a pure std::function trampoline ((*(slot+0x18))(slot, event) at 0x027cde24); FUN_0371abd4 (profile END) has 1 hit in total (iteration 1, 13,529,789,900) against 2 starts, so the second registered presenter event handler is entered and never returns; the end state is all vCPUs in cpu_do_idle (blocked, not spinning) [I]. D2/D1 contain no sleep or wait on the taken path (usleep thunk 0 hits); the only sync call there is the osal_snd_sync_direct(0x910042) clock read. The handler target (indirect, runtime-registered), the event kind and the wait object are not named [U]; the two gdbstub observer runs (e9405-o1, o2) did not hit the breakpoint (failed receipts, cause open)."
+evidence = ["E9405", "E9404"]
+
+[[claim]]
+id = "C1106"
+entities = ["qemu.a6700-appfw", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9405 [I]: the 0x033f row (src qid 0x81cf61d1) is not shown to be the frame-loop thread's wait. Its neighbours 0x81cf61cd (VDF set_timecode), 0x81cf61d0 (ADF 0x0330) and 0x81cf61d1 are consecutive dynamic reply qids of the CP-bound synchronous calls of model::sequence_boot::run_i on SeqQueueCommon (E9392/C1041, model.log ring idx 26-28), while the frame loop blocks inside a presenter handler of process_event on another thread; no decode ties 0x81cf61d1 to the frame-loop receive queue. This weakens C1083 ('loop thread blocks on the 0x033f reply', [I]): two separate stops, the sequence thread on the unmodelled 0x033f reply and the frame-loop thread inside a std::function handler; whether the handler waits on state the sequence would produce is [U]. Next: rc5 G7b snapshot plus one gdbstub observer run reading *(x0+0x18) at the second FUN_027cde0c hit and the blocking thunk arguments."
+evidence = ["E9405", "E9392", "E9404", "E9356"]
+
+[[claim]]
+id = "C1107"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-pciedma", "qemu.a6700-appfw"]
+status = "open"
+text = "E9408 [O, failed receipt] (m5 build 8bce50a9, m5 gate plugin aa3a51ab, gate file e9408_gates.txt = m0_g8c without the invalid D4, E9395 co-sim recipe plus AP display-scanout and gates, 1 run, not repeated by owner order): the AP kernel hit `kernel BUG at drivers/misc/pciedma/pcie_dma.c:341` in irq/198-PCIeDMA (pcidma_intr+0x2e0) at guest 5.059 s and halted; 0 of 27 M0 gates hit, 0 scanout draws, no 0x033f observation; the lockstep co-sim ran on to guest 28.87 s with the CP still writing into AP PA 0x403F80000..0x403FFFFFF. [I] cause is the missing cp-link-pull-defer (E9406, E9411); [U] mechanism not re-derived in this run. The M5 x M0 question (does the real CP answer 0x033f and does frame-loop iteration 4 reach L5/L6) is not answered and moves to the combined defer + bell-out + bell-latch + scanout + gates run."
+evidence = ["E9408", "E9411", "E9406", "E9404", "E9395"]
+
+[[claim]]
+id = "C1108"
+entities = ["qemu.a6700-appfw", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9414 [O, PROBE under the E9362 opt-in cp-adf-svc033f, zero payload stand-in, not a fidelity claim] (snap 4c61eada, new ladder ap-033f rung first-screen-G7b, flat plugin d7704c82 not the snap plugin, 1 run from the load point, observer-free): the 0x033f row is acked and answered (ring head 28 -> 29), the AP retires the reply buffer of qid 0x81cf61d1 and sends more rows (idx 29-39: cmds 0x0142, 0x015a, 0x0145, 0x011b, 0x0160, 0x0165, 0x0329, 0x9059000e len 40, 0x912503d0, 0x92b4086f stream), but the frame-loop thread stays blocked in the same std::function handler: X_027cde0c 2 hits, X_0371abd4 1, no gate after 39.75 M relative icount for about 33 s guest; one clear draw only (non_clear_draws 0, G8_redraw 1). The 0x033f reply is not (or not the only) wait of the frame-loop handler [I]; the wait object stays [U]."
+evidence = ["E9414", "E9405", "E9404", "E9362", "E9407"]
+
+[[claim]]
+id = "C1109"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9414 [O]: with the 0x033f opt-in on, the CP ring head stops at 29 (heartbeats 30-85 s, acks 153, msgs 35) on the unanswered row 0x92840747 len 10 src 0x81cf6194 cmd 0x0142 (w1 0x8001000a, payload 01), refused by the cp-seq tripwire (not the modelled 0x032f row). Whether 0x0142 is reply-required is [U] (sender not decoded); following rows 0x015a, 0x0145, 0x011b, 0x0160, 0x0165, 0x0329 are queued behind it. Next: decode the run_i sender and CP handler of 0x0142 before any opt-in (no reply without a decided status)."
+evidence = ["E9414", "E9392", "E9362"]
+
+[[claim]]
+id = "C1110"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9415 [O] (snap 4c61eada, gate plugin 6b7681a2 with regs=/deref=/deref2=, new ladder ap-033f-rg, 2 observer-free runs from rung G7b, appFw e65fd595, module base 0x7f6c5a5000): the second FUN_027cde0c hit (vCPU 1, icount 39,750,758) is a std::function with a member-function-pointer invoker (ELF 0x1bdf64c) whose br x2 target is ELF 0x28d79cc = Ghidra FUN_029d79cc, bound object 0x7f75159cf0. FUN_029d79cc calls FUN_01ad7488(*(this+0x11b30),0) then FUN_029d6aa8 = scr0039_boot_controller::process_power_on(). The first hit (completing, profile END at +31 insns) targets ELF 0x2255320, not a Ghidra function [U]. Both runs equal in hits and icounts. [E9415]"
+evidence = ["E9415", "E9405", "E9414"]
+
+[[claim]]
+id = "C1111"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9415 [I, static]: FUN_03237990 / FUN_0323759c are model::model_lock ctor / dtor (model_mutex.cpp): a global owner-queue lock with owner thread id DAT_139bf6e8 that waits in std::condition_variable::wait (thunk 0x0186b450) until it becomes the owner. process_power_on takes it 9+ times, so the frame-loop handler's most likely wait object is the model lock; the signal is the owner thread releasing it, plausibly model::sequence_boot::run_i held across its CP-synchronous calls (stuck on CP row 0x0142, E9414). Not observed: no gate on the lock yet; the owner and call site are [U]. [E9415, E9414, E9405] [REFUTED as the wait object by E9420 / C1141 (the wait is model_future::wait on the sequence_boot promise, which releases the model lock); WEAKENED by E9418 / C1127 (process_power_on blocked before run_i's first hit) and E9419 / C1130 (the owner moves across at least six threads and the lock is free at the end, so a permanently held model lock does not explain the stop; the PPO wait is a condvar wait no notify ended [I]).]"
+evidence = ["E9415", "E9414", "E9405", "E9392"]
+
+[[claim]]
+id = "C1112"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9415 [O]: the a6700 snapshot ladder binds the gate plugin SHA with no override (compare_identity plugin_strict), so a plugin change needs a rebuilt ladder (ap-033f-rg, 3 rungs cold, ~4 min). Runner fix: build_id_of maps ~/qemu-a6700-build/bins/<id>/qemu-system-aarch64 to plugins/<id>/ (no flat fallback). pc_gate_trace.c gates take regs=a,b / deref=REG+OFF:LEN / deref2=+OFF:LEN suffixes (one-hop pointer follow). [E9415]"
+evidence = ["E9415", "E9414", "E9396"]
+
+[[claim]]
+id = "C1113"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9416 [O, static, appFw e65fd595 Ghidra decompile]: the AP rows 0x0142, 0x015a, 0x0145, 0x011b and 0x0160 are sent by model::sequence_boot::run_i (FUN_0332dfa4, call sites 0x333043c, 0x333044c, 0x3330458, 0x3330478, 0x3330504; also sequence_power_off::run, and 0x0160/0x011b by run_procam) through send_no_wait_with_main_thread_i (0x0142, 0x015a, 0x0160) or send_no_wait_i (0x0145, 0x011b) with *out = 0 and no osal_rcv_msg_tmo: they are send-only; the 0x9059000e cmd 0x020b row is called at 0x3330464 between 0x0145 and 0x011b. So the refused 0x0142 row blocks only the ring head, not run_i. [E9416, E9364]"
+evidence = ["E9416", "E9364", "E9414"]
+
+[[claim]]
+id = "C1114"
+entities = ["qemu.a6700-appfw", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9416 [O]: 0x0165 (FUN_035b1344, lock wrapper FUN_03594984, run_i call site 0x3330510, after 0x0160) and 0x0329 (FUN_035b3a38 <- FUN_03595404 <- regist_beep_signals FUN_0332b710 <- regist_beep_signals_i FUN_0332c2bc, a different thread; the u64 it sends is the 0x033f payload) are SYNCHRONOUS: send_and_wait_cmp_i (FUN_035ad058), osal_rcv_msg_tmo with timeout 0xffffffff, 12-byte reply copied unchecked, only the u32 at reply +8 is used through convert_bb_err_code (0 -> 0, 0x58efff -> 0x86). run_i blocks at 0x3330510 until a 12-byte reply arrives, which explains why 0x0150 (len 20, send-only, FUN_035b0ed8) is not yet on the ring. E9364 left these two [U]. [E9416]"
+evidence = ["E9416", "E9364", "E9414", "E9356"]
+
+[[claim]]
+id = "C1115"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9416 [O/I, static, cpapp-b.bin 61b7fe5c]: CP handlers of the queued rows are VDF/ADF class Validate/Execute pairs (vtable slot +0x10 Validate, +0x14 Execute, slot +8 0x6b5b71 selects by phase): 0x0142 VdfInputCmdSetBlackFrameNotify (vtable 0xd04014, 0x6b5e40/0x6b5e52 -> 0x6b5e5e forwards 0xf0382001 via VDF_SendToDev 0x1fe7b4), 0x015a VdfInputCmdSetOsdMuteNotify (0xd0411c, 0x6b6444/0x6b6456), 0x0145 VdfInputCmdSetShutterMute (0xd041cc, 0x6b6868/0x6b687a), 0x011b VdfDisplayCmdSetPanelColor (0xd03d3c, 0x6b3c8e/0x6b3cc0), 0x0160 VdfDisplayCmdSetPanelOutNotify (0xd03dec, 0x6b51b2/0x6b51fe), 0x0165 VdfDisplayCmdSetPanelResolution (0xd03e18, 0x6b5308/0x6b5348, sets reply field 0x1118 = status from FUN_006cc6b6, which needs the VDF display task), 0x0329 AdfSystemSoundTable (case 0x207 of 0x19952c, body 0x66d402 [A], status 0xefff when the table count is 0). The send-only handlers write no reply field and read no hardware register or Adam stage [O-neg for a reply]; whether the real CP in co-sim runs any of them is [U] (CP READ_REQ 0 in E9394/E9395). [E9416]"
+evidence = ["E9416", "E9407", "E9365"]
+
+[[claim]]
+id = "C1116"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9416 [O]: the wire id of a CP console message is the constant its builder stores (movs/strb of bytes 0d 20 lo hi), not name-table index + 502: 217 rows parse; +502 holds for 30, +501 for 6 (ADF_SYS_SET_TABLE is 0x0329 at index 308, ADF_SYS_SET_PATH index 302 is 0x032a); VDF ids are +60..+68 from the index (0x0142 VDF_INPUT_SET_BLACK_FRAME_NOTIFY, 0x0145 VDF_INPUT_SET_SHUTTER_MUTE, 0x0150 VDF_INPUT_SET_OSD_LAYOUT, 0x015a VDF_INPUT_SET_OSD_MUTE_NOTIFY, 0x0160 VDF_DISP_SET_PANEL_OUT_NOTIFY_EVENT, 0x0165 VDF_DISP_SET_PANEL_RESOLUTION; 0x011b is VIDEO_DISP_SET_PANEL_COLOR at +3). The wire-to-internal id step stays [U]: 0x033f -> 0x20a and 0x0340 -> 0x20b share offset 0x135, but 0x0329 -> 0x207 (offset 0x122) and 0x0165 -> 0x118 (offset 0x4d, assuming reply id 0x1000|internal) [I]; no single rule covers the ids and the infra loop calling the class dispatchers is not decoded. [E9416, E9407, E9356]"
+evidence = ["E9416", "E9407", "E9356"]
+
+[[claim]]
+id = "C1117"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "open"
+text = "E9416 [I, decision]: an opt-in reply for 0x0142 (like E9362) is NOT justified: the sender is send-only and the decoded CP handler has no reply field, so the contract is ACK only (E9364 cp-adf-so10, extendable to 0x011b payload byte 3 and 0x0160 as 0x015a). Replies are justified only for the two synchronous rows, as zero-status probes: 0x0165 and 0x0329, 12 bytes with u32 at +8 = 0 (header bytes 0..7 unverified, shape 04 20 <id> 0c 00 01 00 as in E9365; the AP reads only +8); the 0x0329 reply is faithful only with a valid table pointer (the 0x033f stand-in gives 0). Not built or run. [E9416]"
+evidence = ["E9416", "E9364", "E9365", "E9362"]
+
+[[claim]]
+id = "C1118"
+entities = ["qemu.a6700-pciedma"]
+status = "verified-offline"
+text = "E9417 [O, I for the register]: the '0x10001' in the E9411 Oops register dump (x26) is the pcidma_intr loop constant mask = BIT(0)|BIT(16) of channel 0 (pcie_dma.c:250-251, regs.h:52-53), not a status word: the driver's channel log (struct chlog {u8 type; u8 pad[3]; u32 data}) in m5c-b1 uart0.log ends with DMASTART RD LL (6308223), DMAINTR stat_rd=1 (6308460), DMASTART WR (6308578), DMAINTR stat_wr=1 (6308701), DMAINTR stat_rd=1 only, no bit 16 and no DMASTART (6309007), ERR1 (6309011). The driver's own INTCLR writes of 0x00010001 (model.log 90, 109, 139) are that mask. A real merged 0x10001 status exists only at 6001012 (refusal #5, 'transfer fail'). The BUG-341 pass is a second RD done with cur == NULL (the READ_RESP latch after the done raised at issue); x26 = mask is [I] (register allocation not disassembled). Corrects the status reading of E9411 section 3.2 / C1100. [E9417]"
+evidence = ["E9417", "E9411", "E9406"]
+
+[[claim]]
+id = "C1119"
+entities = ["qemu.a6700-pciedma"]
+status = "verified-offline"
+text = "E9417 [O both, static]: pcie_dma.c needs exactly one status event per doorbell: chan->cur is set at pcidma_start (159) before dma_start (169-172, doorbell 127) and cleared once at 399 after the callback (382); a channel status bit seen with cur == NULL is BUG() at line 341 (string 'ERR:PCI%d:DMA#%d:cur=NULL'). pcidma_busy is per channel for both directions. Register contract: DMAWR/DMARD_EN 0x0c/0x2c = engine enable (DMA_EN_ENABLE = 1, pcie_dma.c:447,449), INTSTAT 0x4c/0xa0, INTMASK 0x54/0xa8 (mask all = 0xFFFFFFFF in pcidma_intr0 line 200, unmask = 0 at 409 and in pcidma_enable), INTCLR 0x58/0xac W1C of the channel mask (done bit i + abort bit 16+i together, lines 270,283,293,306), doorbell 0x10/0x30 = channel number, slots 0x200+0x200q (WR) / 0x300+0x200q (RD), LL = CTRL1 0x300 + LLP at +0x1c, non-LL = SIZE +8 + CTRL1 LIE 0x008. Done and abort bits of one channel are cleared in one write; the bank is chosen by 'stat_wr & mask' (line 264) so only the WR bank is cleared if both banks have bits for the channel. [E9417]"
+evidence = ["E9417"]
+
+[[claim]]
+id = "C1120"
+entities = ["qemu.a6700-pciedma", "qemu.a6700-cp-link"]
+status = "inference"
+text = "E9417 [O source, I behaviour]: with cp-link-pull-defer=on the model still completes a bank-B pull twice when it is not descriptor-validated: in a6700_pciedma_link_issue only the cp-link-pull descriptor branch sets pull_valid and pull_defer_issue; pulls whose src is in the CP pool or a CP ring page leave both false, so the issue tail latches BIT(q) at issue and a6700_pciedma_link_read_resp latches BIT(q) again, which is BUG 341 in the driver. Not observed (all E9395/E9406/E9410 pulls were descriptor pulls). Minimal opt-in fix: cp-link-defer-all (requires cp-link) defers every accepted bank-B READ_REQ. [E9417]"
+evidence = ["E9417", "E9406", "E9395"]
+
+[[claim]]
+id = "C1121"
+entities = ["qemu.a6700-pciedma"]
+status = "verified-offline"
+text = "E9417 [O both]: a6700_pciedma_update_irq gates the INTID 198 line with irq_pending & r[0x00C/0x02C], reading 0x00C/0x02C as an IRQ-enable bitmask, but the GPL driver writes DMA_EN_ENABLE (= 1, engine enable) there; the guest writes 1 (model.log 23-27), so only status bit 0 can raise INTID 198: error bits 16+q and every q >= 1 completion never interrupt. Observed: after 'link REFUSE bank B ... (refused #1)' (m5c-b1 model.log 120) no INTID line; the next one is the READ_RESP at line 134 with pending B 0x10001 (stale error bit merged into an unrelated done = the 'PCIeDMAC transfer fail' passes). An error-only completion (refused pull, outside DRAM, slot window, q >= 1 in link mode) is therefore a driver hang (pcieif_wait_exec has no timeout, E9406). The GPL interrupt mask is INTMASK 0x54/0xa8 (status & ~mask), which the model treats as a pending-latch clear (writes of 0 are no-ops). Fix: opt-in pciedma-irq-mask. [E9417]"
+evidence = ["E9417", "E9406", "E9249"]
+
+[[claim]]
+id = "C1122"
+entities = ["qemu.a6700-pciedma"]
+status = "inference"
+text = "E9417 [I]: a true INTMASK model must land together with a single-event guard: pcidma_intr returns IRQ_NONE without pcidma_intr_enable when it reads status 0 (pcie_dma.c:241-243) after pcidma_intr0 masked everything, so any spurious or duplicate status leaves the controller masked forever (silent hang instead of BUG). Proposed pciedma-strict: per-(bank,q) outstanding flag set at the accepted doorbell and cleared at its completion; a completion without an outstanding doorbell is dropped with a log line. [E9417]"
+evidence = ["E9417"]
+
+[[claim]]
+id = "C1123"
+entities = ["qemu.a6700-pciedma"]
+status = "inference"
+text = "E9417 [I, code read, not run]: the model's single-block (non-LL) path is unreachable: a6700_pciedma_issue masks bit 3 (cmd = word & ~BIT(3)) before comparing with A6700_PCIEDMA_CMD_COPY (0x008), while the GPL driver writes CTRL1 = DMA_CTRL1_LIE (0x008) for non-LL (pcie_dma.c:121), so a non-LL request becomes 'unknown slot command'. No non-LL user observed (pcie-if is LL only). The model window 0x1000 also refuses q = 7 (slots at 0x1000/0x1100) and link mode accepts only q = 0. [E9417]"
+evidence = ["E9417"]
+
+[[claim]]
+id = "C1124"
+entities = ["qemu.a6700-pciedma", "qemu.a6700-board"]
+status = "verified-offline"
+text = "E9417 [O both]: IRQ and register map agree with the GPL tree: PCIE_IRQ_I = 198 (platform.h:42) = dtsi pcie_i/pcie_i_bridge/pcie_i_ep GIC_SPI 166 LEVEL_HIGH (cxd90057.dtsi:376-377, 413, 423); DMAC at 0xF7000000 + DMA_OFFSET 0x380000 = 0xF7380000 (regs.h:31, platform.h:33); PHY side-band offsets 0x1ac/0x1b8/0x264/0x268/0x380 (PERST bit 0 low-active, pcie-designware-host.c:897-908) as modelled. pcie-cxd900xx-ep.c is the EP-mode driver (INTERRUPT1_STATUS 0x20270, MSI_MSG_TRIGGER 0x20384, handler lines 141-159, raise_irq 226-266) for the CP side; the AP RC does not use those registers. The dts files name no GPIO controller or pins [O-neg], so P17/P18 and INTID 91/92 have no GPL cross-check. [E9417]"
+evidence = ["E9417", "E9215", "E9376"]
+
+[[claim]]
+id = "C1125"
+entities = ["qemu.a6700-pciedma", "qemu.a6700-cp-link"]
+status = "inference"
+text = "E9417 [I, decision]: fix priority for the AP pciedma model, all opt-in bool properties (default off, flag-off byte-identical): (1) cp-link-defer-all (C1120); (2) pciedma-irq-mask (C1121, true status & ~mask line, ignore 0x00C/0x02C), landing together with (3) pciedma-strict (C1122, single-event guard); (4) pciedma-gpl-ctrl1 (non-LL decode, C1123), (5) slot window 0x1400. Not built or run. [E9417]"
+evidence = ["E9417", "E9411", "E9406"]
+
+[[claim]]
+id = "C1126"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-adf"]
+status = "inference"
+text = "E9418 [O, PROBE: opt-ins cp-adf-so10-vdf and cp-adf-svc0165-zero, default off, stand-in contracts, not a fidelity claim]: with cp-adf-so10 the 0x0142/0x015a/0x0145 rows are acked (ring head 29 -> 32) and the 0x033f reply is answered again, but the head then stops on 0x9059000e cmd 0x020b len 40 (src 0x81cf61cd), refused by the cp-vdf-timecode matcher (not the len 52 set_timecode row). Pending behind it: 0x011b (idx 33), 0x0160 (34), 0x0165 (35, sync), 0x0329 (36, len 40), 0x912503d0 (38). The new 0x011b/0x0160/0x0150 acks and the 0x0165 12-byte zero-status reply never fired (head-of-line). Next contract: an ack-only 0x020b row after decoding its sender."
+evidence = ["E9418", "E9416", "E9414", "E9364"]
+
+[[claim]]
+id = "C1127"
+entities = ["qemu.a6700-appfw"]
+status = "inference"
+text = "E9418 [O gates, I blocking]: model::sequence_boot::run_i (appFw ELF 0x322dfa4) entered once (seq 43,834), its call to the 0x0165 lock wrapper (ELF 0x3230510) hit once, its call to the 0x0150 wrapper (ELF 0x32305a0) hit 0 times: run_i is blocked at the synchronous 0x0165 wait (no timeout, E9416 item 3) because the row sits behind the refused 0x020b head. process_power_on (FUN_029d6aa8) is entered once (seq 924, before run_i's first hit, seq 43,834), so run_i did not hold the model lock when process_power_on first blocked; the E9415 inference that run_i owns the model_lock stays [U]. Frame loop unchanged: L5/L6 3 hits, 1 redraw, 1 clear draw (all zero), content_frame_reached false."
+evidence = ["E9418", "E9415", "E9416", "E9414"]
+
+[[claim]]
+id = "C1128"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9418 [O]: model_lock (FUN_03237990 ctor, FUN_0323759c dtor) gates recorded 14,792 ctor and 14,790 dtor entries (two unreleased), and the wait thunk 0x0186b450 66 hits (all 64 dumped on vCPU 0); the owner field DAT_139bf6e8 (ELF VA 0x138bf6e8, Ghidra 0x139bf6e8) reads 0 or a per-thread token such as 0x7f6c4871e0. The plugin deref=rel:<ELFVA>:LEN option (module base + ELF VA) works; tpidr_el0 is not readable through the plugin register list, and the 64-hit dump cap was spent on early lock traffic, so the owner at the frame-loop wait is not identified. Next run needs a post-process_power_on arming, a return gate on FUN_029d6aa8 and a thread key."
+evidence = ["E9418", "E9415"]
+
+[[claim]]
+id = "C1129"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "inference"
+text = "E9419 [O, PROBE: opt-in cp-seq-probe-ackall acks every uncontracted async row send-only, not a contract]: five rows acked once each (head 32 0x9059000e len 40; head 36 0x92840747 cmd 0x0329 len 40 src 0x81cf61d0 = SYNC row acked without reply; head 38 0x909a015a len 12; head 40 0x92840747 cmd 0x0327 len 8; head 43 0x912503d0 len 20); afterwards only the 0x92b4086f len 1504 stream arrives. run_i passes 0x0165 and sends 0x0150 (all on thread TPIDR_EL0 0x7f5914d8d0). process_power_on never returns (return gate 0 hits, 117 s guest). Frame loop unchanged (L5/L6 3, one redraw), one all-zero clear draw. [U] which thread waits on 0x0329/0x0327."
+evidence = ["E9419", "E9418", "E9416"]
+
+[[claim]]
+id = "C1130"
+entities = ["qemu.a6700-appfw"]
+status = "inference"
+text = "E9419 [O/I]: TPIDR_EL0 is readable through the plugin register list (upper-case names; E9418's lower-case lookup was wrong). The model-lock owner field DAT_139bf6e8 holds TPIDR_EL0-0x6f0 of the owning thread or 0 [I]; the owner moves across at least six threads and the lock is free at the end, so a permanently held model lock does not explain the process_power_on stop (weakens E9415). The PPO thread 0x7f6c4878d0 sits in std::condition_variable::wait (PLT thunk 0x186b450) from icount 534.7M; no notify observed [I]. [REFINED by E9420 / C1141: the hit-21 wait is model::model_future::wait() (FUN_03237d14) on the sequence_boot promise condvar; the owner change is the hand-off inside it.]"
+evidence = ["E9419", "E9415", "E9418"]
+
+[[claim]]
+id = "C1131"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9412 [O, source]: opt-in AP property cp-link-bell-latch (default off, requires cp-link, exits otherwise): a link BELL that finds P17.4 high or arrives before handshake_pulsed sets bell_pending (log 'BELL latched'); in the stub tick, after >= 1 ms of low line with handshake_pulsed, one re-raise happens only if an AP flag word (+0x3CE8 / +0x1CE8) is non-zero, else 'latched bell consumed (AP flags clear)'. No timeout retry; windows, 200 ms drop and cp-peer path unchanged. bell_pending is one bool, so several latched BELLs collapse into one decision. Built incrementally in the m5b tree, binary bins/m5e-b5456b02 (SHA-256 b5456b02...588d); focused tests 96 OK. Flag-off identity is by construction only [A], no control run."
+evidence = ["E9412", "E9411"]
+
+[[claim]]
+id = "C1132"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-pciedma"]
+status = "verified-offline"
+text = "E9412 [O]: combined real-CP lockstep co-sim m5e-r2 (cp-link-bell, cp-link-pull, cp-link-pull-defer, cp-link-bell-latch on the AP; --cp-link-bell-out on the CP) ran to its 40 s guest budget (2,430 s wall, cold start, co-sim cannot snapshot until M7) and passes every E9411 signature: 0 BUG/Oops/PCIeDMAC transfer fail, 0 link REFUSE, AP doorbells 26 at the end of the windows -> 102 at the end, after the windows every raise followed by flag=0, 0 'held 200 ms ... dropped', AP head 12 -> 35 with tail-head lag <= 1, 46 pulls (46 READ_REQ, all status 0). The AP traffic is one cycle (208-byte descriptor pull + cmd 0x300 send), no other command [superseded by E9422/C1136: cmd 0x300 is the eDMA start word; the 101 sends are 46 receive-acks + 55 AP requests]. Harness verdict fail only from the content check ap-first-publish ((CP, LOW) first publish; also failed in m5c-b1, passed in m5b-d1; cause [U])."
+evidence = ["E9412", "E9411", "E9410", "E9406"]
+
+[[claim]]
+id = "C1133"
+entities = ["qemu.a6700-cp-link"]
+status = "inference"
+text = "E9412 [O/I]: the latch latched 31 BELLs (26 during the handshake windows, 5 with the line high), 4 consumption lines (AP flags already clear), 0 re-raises, 0 dropped. The latch was never needed to re-raise an edge in this run; whether defer + bell-out alone would also pass is [U] (no run without the latch; owner run-minimization order). Raises total 71 [I: 102 BELLs - 31 latched, the model logs only the first 32]. m5e-r1 (killed externally at guest 24.56 s, steady ~50 s wall per guest s, not a stall) is a truncated receipt with the same G1 icount and 0 Oops."
+evidence = ["E9412", "E9411"]
+
+[[claim]]
+id = "C1134"
+entities = ["qemu.a6700-appfw", "qemu.a6700-scanout", "qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9412 [O/I]: M0 with the real CP: of the 27 AP gates only G1 (FUN_01a0ca5c) hit, once, at icount 12,151,770,309 (E9404 cp-peer: 11,589,964,093, then G2 at 13.39 G); G2..G8e, L1..L6 and D1..D7 have 0 hits through icount 19.98 G (7.8 G past G1), 0 scanout draws, 0 GPE doorbells (the CMF ring is configured, base 0x373d6000, 128 entries), cmd 0x033f never sent over the link, CP gates 0x19952c and 0x66a68a 0 hits. [I] the AP is blocked upstream of G2 on a CP reply the real CP (ADAM_BOOT, not ADAM_READY) does not produce; the exact reply and the wait PC are [U] (observer-free gates only). The AP uart is silent after 15.46 s. Next boundary is the CP-side reply set (E9414-E9419, E9409), not the link transport."
+evidence = ["E9412", "E9404", "E9407", "E9409", "E9372"]
+
+[[claim]]
+id = "C1135"
+entities = ["qemu.a6700-ldec"]
+status = "inference"
+text = "E9421 [O build, I contract, A completion rule, UNRUN]: opt-in machine property ldec creates device a6700-ldec: regs 0xF1055000 (+0x04 hold/start, +0x0C pages, +0x10 dst, +0x24 abort, +0x30 W1C acknowledge, +0x34 status 1 = done), INTID 224 level, input window 0xFC000000 (strict position mod 0x10000, refusals log the PC, no fabricated error status), decode of whole LZ77 chunks, output written through a6700.dma-view, per-job receipt with SHA-256. The decoder header reproduces the A6400 decoder on six image_02 atlas chunks (host test). No guest run and no default-off regression run yet; the PL330 element layout and the window role stay [I]."
+evidence = ["E9421"]
+
+[[claim]]
+id = "C1136"
+entities = ["qemu.a6700-pciedma", "qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9422 [O]: the 'cmd=0x300' of the AP model line 'link route bank A q=0 cmd=0x300' is the DMA_CTRL1 value DMA_CTRL1_LLE (0x200) | DMA_CTRL1_CCS (0x100) that the GPL pciedma dma_start() writes for every linked-list transfer (pcie_dma.c:116, regs.h:76-77), not an IPC message id. In m5e-r2 the 101 AP bank-A sends are 46 receive-acks (the CP descriptor written back into CP ring page 0 with byte +20 = 0, one per AP pull) and 55 AP request rows (CP ring page 1, u64 payload address in AP DRAM 0x4_081Fxxxx, flag +20 = 1; 24 x dst 0x92b4086f len 1504, 17 x dst 0x9092083f src 0x80920021, others). This supersedes the E9412/C1132 reading 'one cycle, no other command'."
+evidence = ["E9422", "E9412", "E9395"]
+
+[[claim]]
+id = "C1137"
+entities = ["qemu.a6700-cp-dmac", "qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9422 [O]: the real CP runs its inbound path for every AP request (102 INTID 290 bells, ring scan, receive path 0x55F702 -> payload pull 0x55F77A bl 0xBD2288 mode 0 = bank B -> receive-ack bank A into AP page 0 -> P18.3 bell), but the CP DMAC model aborts all 55 bank-B pulls: 'src 0x4081ff5c0 ... is not the peer page set 0x8_03f80000..0x8_03ffffff; no copy performed' (55 aborts = 55 AP requests = 55 AP-side 'not a pullable descriptor' lines). The CP never sends a READ_REQ and the harness refuses one ('the CP endpoint sends no READ_REQ'); the AP serves no read of AP DRAM. The failure point is the missing CP -> AP payload read path, a model/transport gap that comes before any ADAM_READY precondition."
+evidence = ["E9422", "E9239", "E9412"]
+
+[[claim]]
+id = "C1138"
+entities = ["qemu.a6700-cp-link"]
+status = "inference"
+text = "E9422 [O decode, I consequence]: the CP firmware ignores the pull result: 0xBD2288 (lock 0x019CA564, list 0xBD21A8, wait 0xBD2CFA on 0x019CA558, unlock 0xBD2E64) returns no DMA status, and the caller overwrites r0 at 0x55F780 without a test, then acks and delivers the message. [I] Each AP request is therefore delivered with an unfilled buffer, so no CP service can produce its reply; the AP ring keeps moving (head 12 -> 35) while the AP waits for replies upstream of G2. None of the 46 CP->AP descriptors targets an AP reply qid (dsts 0x811006e9, 0x807a0020, 0x82cd08e0, 0x80920871, 0x809208fd) [O]."
+evidence = ["E9422", "E9239", "E9412"]
+
+[[claim]]
+id = "C1139"
+entities = ["qemu.a6700-cp-peer"]
+status = "inference"
+text = "E9422 [O/I]: in AP-only runs the cp-peer stub (stage 3, about 45 opt-in reply contracts in h28-base-opts.txt) reads the AP request bodies directly from AP DRAM and answers them with model-produced stand-in replies, which is why the AP reaches G2..G7b without a CP. These are labelled stand-ins (a fidelity limit of the AP-only probe path), not modelled CP behaviour. In co-sim the stub is a read-only observer, and its 'unmodelled request' lines in m5e-r2 are CP-written descriptors misread as AP requests."
+evidence = ["E9422", "E9404", "E9414"]
+
+[[claim]]
+id = "C1140"
+entities = ["qemu.a6700-cp-dmac", "qemu.a6700-cp-link", "qemu.a6700-pciedma"]
+status = "inference"
+text = "E9422 [I, spec unimplemented]: minimal next step: an opt-in CP->AP payload pull. The CP DMAC defers a bank-B list whose src/len equal a payload descriptor the AP published into CP ring page 1, sends READ_REQ (new space AP_DRAM), and completes on READ_RESP (copy, status bit q of +0xA0, INTID 403). The bridge forwards CP READ_REQ AP_DRAM. The AP serves only exact (addr, len) of its own published request slots. One co-sim run verifies it (0 bank-B aborts, CP READ_REQ = AP requests, CP reply rows to AP reply qids, then G2 or the first CP error reply). An E9413 pair rung built without the new flags or after CP guest ~5.08 s (first abort) cannot serve it; a usable rung needs the new flags and a boundary before the first AP request (~5.05 s), and the quiescence rule must cover the deferred CP pull [A]."
+evidence = ["E9422", "E9395", "E9406"]
+
+[[claim]]
+id = "C1141"
+entities = ["qemu.a6700-appfw"]
+status = "inference"
+text = "E9420 [O static, I site]: process_power_on (FUN_029d6aa8) -> FUN_02f49854 (model_api id 0x1ebc) -> FUN_02f4783c = model::model_api::detail::boot_start_seq starts sequence id 0x20 with a stack promise (FUN_03237130 binds future {u8 ready +0, s32 result +4, condition_variable +8}) and calls FUN_03237d14 = model::model_future::wait(): it releases the model lock held by the caller and does a bare (unlooped) condition_variable::wait on promise+8; predicate ready == 1. The E9419 hit-21 sp (0x300 below the PPO entry sp) matches PPO 0xc0 + 0x70 + 0x140 + 0x90 frames; one alternative path of equal depth (FUN_02f3d9e8 -> FUN_02e87dd0) is not excluded until the wait's x30 is logged."
+evidence = ["E9420", "E9419", "E9415"]
+
+[[claim]]
+id = "C1142"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9420 [O static]: sequence id 0x20 is model::sequence_boot (create_sequence table 0x048eccb8[0x20] = FUN_02dc09fc -> FUN_033db620 -> ctor FUN_033dae48, vtable 0x04f35398, promise holder at +0x1b8). The only writer of that promise is sequence_boot::run FUN_03330fd8: run_i (FUN_0332dfa4), then, when attr +0x20c is 0 or 3 and +0x218 != 1, the UI-ready wait FUN_027cf5e8 (DAT_08494ce8, set by worker FUN_027cf4a0 after DAT_08494cb0, which run_i's first async task FUN_0332c780 sets via FUN_027cdd50), then FUN_03237150 set_value (ready = 1, notify_one). process_power_on therefore returns only after run_i returns; no key, power or timer event is on this path."
+evidence = ["E9420", "E9419"]
+
+[[claim]]
+id = "C1143"
+entities = ["qemu.a6700-appfw", "qemu.a6700-cp-peer"]
+status = "inference"
+text = "E9420 [O decode, I stop]: after 0x0150 run_i calls FUN_035bbed4 = Infra_HDMI hdmi_set_definition_hd, a synchronous send_and_wait_cmp_i to 0x909a015a ({0x2500, 0x010a, 0x000c, 0x0001, u8 def}, 12-byte reply template {0x2500, 0x810a, 0x000c, 0x0001, u32 status}, convert_hdmi_err_code: 0/1 OK); E9419 ring idx 38 (src 0x81cf61cd = run_i's qid, bytes 00 25 0a 01 0c 00 01 00 ...) is that request, acked by ACKALL without reply, so run_i's first stop is this HDMI row, not 0x0329 (no wait-thunk hit on thread 0x7f5914d8d0 after S_0150). Next sync rows of run_i: hdmi_init_resolution 0x0101 (len 16), 5 x 0x0117 (len 12), then await of async tasks c780, 8b84, regist_beep_signals_i (0x0329) and adf_get_func_i (0x0327)."
+evidence = ["E9420", "E9419", "E9416"]
+
+[[claim]]
+id = "C1144"
+entities = ["qemu.a6700-adf", "qemu.a6700-appfw"]
+status = "inference"
+text = "E9420 [O decode]: 0x0327 is sent by model::sequence_boot::adf_get_func_i (FUN_0332b1ec -> FUN_03595004 lock 0x52 -> FUN_035b1ec4), synchronous with a 28-byte reply (status u32 +8, capability flag bytes +12..+27); CP name index 306 PRC_GET_FUNC (+501 like SET_TABLE 0x0329 = index 308) [I], correcting E9356's wire 0x0328. 0x0329 request (FUN_035b3a38) carries the beep table address as u64 at +8 (0 in E9419 because the 0x033f stand-in is zero); reply 12 bytes, only status +8 used; nonzero status in either sender ends in SEQUENCE FATAL ERROR. Status-0 replies are PROBE stand-ins (fabricated data), not contracts."
+evidence = ["E9420", "E9416", "E9356", "E9419"]
+
+[[claim]]
+id = "C1145"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9420 [O raw bytes]: ACKALL cmd decode layouts: 0x200d (ADF) and 0x2500 (HDMI infra) rows carry u16 cmd at +2; VDF dataflow rows (u32 +4 = 0xa0a0a0a0, 24-byte header, then u16 0x2001) carry u16 cmd at +26 (needs rawlen >= 28); 0x912503d0 rows carry u32 cmd at +0. The E9419 logger used raw[10..11] for non-0x200d rows, which is the dataflow total length (0x0028), not a command."
+evidence = ["E9420", "E9419", "E9418"]

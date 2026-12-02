@@ -89,7 +89,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9392"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9414, E9418, E9419, E9420, E9421"
     },
     "storage-sd-backup": {
       "title": "Storage, SD card and backup service",
@@ -3679,6 +3679,26 @@
       ],
       "inactive_claims": []
     },
+    "qemu.a6700-ldec": {
+      "area": "qemu-a6700",
+      "name": "ILCE-6700 LDEC LZ77 decoder (a6700-ldec, opt-in ldec)",
+      "kind": "device",
+      "address": null,
+      "aliases": [
+        "ldec",
+        "a6700-ldec",
+        "0xF1055000",
+        "0xFC000000",
+        "INTID 224",
+        "Lz77Decoder",
+        "ldec.ko"
+      ],
+      "anchor": "qemu-a6700.md#qemu-a6700-ldec",
+      "active_claims": [
+        "C1135"
+      ],
+      "inactive_claims": []
+    },
     "qemu.a6700-board": {
       "area": "qemu-a6700",
       "name": "QEMU sony-a6700 board",
@@ -3730,9 +3750,27 @@
         "C990",
         "C994",
         "C996",
+        "C1043",
+        "C1044",
+        "C1045",
         "C999",
         "C1016",
-        "C1017"
+        "C1017",
+        "C1068",
+        "C1070",
+        "C1071",
+        "C1074",
+        "C1075",
+        "C1079",
+        "C1080",
+        "C1081",
+        "C1097",
+        "C1098",
+        "C1099",
+        "C1084",
+        "C1085",
+        "C1100",
+        "C1124"
       ],
       "inactive_claims": [
         "C09"
@@ -3779,10 +3817,44 @@
         "C993",
         "C995",
         "C997",
+        "C1045",
         "C998",
         "C1010",
+        "C1046",
+        "C1047",
+        "C1048",
         "C1012",
-        "C1013"
+        "C1013",
+        "C1055",
+        "C1056",
+        "C1057",
+        "C1064",
+        "C1065",
+        "C1066",
+        "C1071",
+        "C1072",
+        "C1073",
+        "C1074",
+        "C1075",
+        "C1080",
+        "C1083",
+        "C1090",
+        "C1091",
+        "C1092",
+        "C1093",
+        "C1094",
+        "C1095",
+        "C1098",
+        "C1103",
+        "C1106",
+        "C1108",
+        "C1109",
+        "C1114",
+        "C1115",
+        "C1116",
+        "C1117",
+        "C1126",
+        "C1129"
       ],
       "inactive_claims": [
         "C49",
@@ -3816,7 +3888,10 @@
         "C22",
         "C26",
         "C48",
-        "C71"
+        "C71",
+        "C1067",
+        "C1082",
+        "C1134"
       ],
       "inactive_claims": [
         "C11",
@@ -3998,7 +4073,35 @@
         "C136",
         "C137",
         "C1041",
-        "C1042"
+        "C1042",
+        "C1049",
+        "C1050",
+        "C1051",
+        "C1067",
+        "C1082",
+        "C1083",
+        "C1090",
+        "C1095",
+        "C1102",
+        "C1105",
+        "C1106",
+        "C1107",
+        "C1108",
+        "C1110",
+        "C1111",
+        "C1112",
+        "C1113",
+        "C1114",
+        "C1117",
+        "C1127",
+        "C1128",
+        "C1129",
+        "C1130",
+        "C1134",
+        "C1141",
+        "C1142",
+        "C1143",
+        "C1144"
       ],
       "inactive_claims": [
         "C30",
@@ -4045,7 +4148,25 @@
         "C137",
         "C1011",
         "C1016",
-        "C1017"
+        "C1017",
+        "C1091",
+        "C1092",
+        "C1093",
+        "C1095",
+        "C1101",
+        "C1102",
+        "C1103",
+        "C1104",
+        "C1107",
+        "C1120",
+        "C1125",
+        "C1131",
+        "C1132",
+        "C1133",
+        "C1136",
+        "C1137",
+        "C1138",
+        "C1140"
       ],
       "inactive_claims": [
         "C44",
@@ -4093,7 +4214,24 @@
         "C75",
         "C80",
         "C94",
-        "C110"
+        "C110",
+        "C1096",
+        "C1099",
+        "C1100",
+        "C1101",
+        "C1104",
+        "C1107",
+        "C1118",
+        "C1119",
+        "C1120",
+        "C1121",
+        "C1122",
+        "C1123",
+        "C1124",
+        "C1125",
+        "C1132",
+        "C1136",
+        "C1140"
       ],
       "inactive_claims": [
         "C79"
@@ -4116,7 +4254,11 @@
       "active_claims": [
         "C39",
         "C41",
-        "C47"
+        "C47",
+        "C1131",
+        "C1139",
+        "C1143",
+        "C1145"
       ],
       "inactive_claims": [
         "C45"
@@ -4182,7 +4324,9 @@
         "C63",
         "C64",
         "C73",
-        "C113"
+        "C113",
+        "C1137",
+        "C1140"
       ],
       "inactive_claims": []
     },
@@ -4374,7 +4518,8 @@
         "C129",
         "C131",
         "C132",
-        "C976"
+        "C976",
+        "C1047"
       ],
       "inactive_claims": []
     },
@@ -4461,7 +4606,9 @@
         "C117",
         "C122",
         "C123",
-        "C124"
+        "C124",
+        "C1126",
+        "C1144"
       ],
       "inactive_claims": [
         "C69"
@@ -4506,7 +4653,8 @@
         "C71",
         "C90",
         "C92",
-        "C1040"
+        "C1040",
+        "C1134"
       ],
       "inactive_claims": []
     },
@@ -29299,6 +29447,27 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1096",
+        "file": "9215-a6700-cp-peer-transport-and-upm-acks.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1102",
+        "file": "9215-a6700-cp-peer-transport-and-upm-acks.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1124",
+        "file": "9215-a6700-cp-peer-transport-and-upm-acks.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F10",
         "file": "9215-a6700-cp-peer-transport-and-upm-acks.md"
@@ -29546,6 +29715,20 @@
         "id": "C61",
         "file": "9226-a6700-cp-link-read-request.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1079",
+        "file": "9226-a6700-cp-link-read-request.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1081",
+        "file": "9226-a6700-cp-link-read-request.md",
+        "status": "open"
       }
     ],
     "E9227": [
@@ -29603,6 +29786,31 @@
         "kind": "hazard",
         "id": "H15",
         "file": "9229-a6700-link-harness-and-read-request.md"
+      }
+    ],
+    "E9239": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1137",
+        "file": "9239-a6700-cp-dmac.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1138",
+        "file": "9239-a6700-cp-dmac.md",
+        "status": "inference"
+      }
+    ],
+    "E9240": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1091",
+        "file": "9240-a6700-cp-ap-link.md",
+        "status": "open"
       }
     ],
     "E9245": [
@@ -29691,6 +29899,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C68",
+        "file": "9249-a6700-pciedma-cp-transfer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1121",
         "file": "9249-a6700-pciedma-cp-transfer.md",
         "status": "verified-offline"
       },
@@ -29799,6 +30014,13 @@
         "id": "C73",
         "file": "9254-a6700-cp-link-transport.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1079",
+        "file": "9254-a6700-cp-link-transport.md",
+        "status": "open"
       },
       {
         "area": "qemu-a6700",
@@ -30447,6 +30669,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1047",
+        "file": "9297-a6700-caminit-fault.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F25",
         "file": "9297-a6700-caminit-fault.md"
@@ -30740,6 +30969,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1047",
+        "file": "9312-a6700-caminit-6c7b-overlay.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F25",
         "file": "9312-a6700-caminit-6c7b-overlay.md"
@@ -30799,6 +31035,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1010",
+        "file": "9315-a6700-bk4-idt-cam-preload.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1047",
         "file": "9315-a6700-bk4-idt-cam-preload.md",
         "status": "open"
       },
@@ -31596,6 +31839,48 @@
         "id": "C1041",
         "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1083",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1090",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1106",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1114",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1116",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1144",
+        "file": "9356-a6700-f12-head28-0x033f-system-sound-address-identity.md",
+        "status": "inference"
       }
     ],
     "E9357": [
@@ -31619,6 +31904,13 @@
         "id": "C993",
         "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1055",
+        "file": "9357-a6700-cp-ospi-flash-stig-rdid-sweep.md",
+        "status": "open"
       }
     ],
     "E9358": [
@@ -31633,6 +31925,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C993",
+        "file": "9358-a6700-cp-store-loop-window-overrun-and-idle.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1066",
         "file": "9358-a6700-cp-store-loop-window-overrun-and-idle.md",
         "status": "open"
       }
@@ -31670,6 +31969,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1013",
+        "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1056",
         "file": "9359-a6700-cp-idle-producers-log-sink-and-link-attach.md",
         "status": "open"
       }
@@ -31761,6 +32067,41 @@
         "id": "C998",
         "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1090",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1092",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1108",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1109",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1117",
+        "file": "9362-a6700-f12-head28-0x033f-system-sound-address-opt-in-head-29.md",
+        "status": "open"
       }
     ],
     "E9363": [
@@ -31793,6 +32134,34 @@
         "id": "C999",
         "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1113",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1114",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1117",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1126",
+        "file": "9364-a6700-f12-head-of-line-send-only-rows-cp-adf-so10.md",
+        "status": "inference"
       }
     ],
     "E9365": [
@@ -31800,6 +32169,20 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C999",
+        "file": "9365-a6700-cosim-per-row-checker-and-expected-cp-behaviour.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1115",
+        "file": "9365-a6700-cosim-per-row-checker-and-expected-cp-behaviour.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1117",
         "file": "9365-a6700-cosim-per-row-checker-and-expected-cp-behaviour.md",
         "status": "open"
       }
@@ -31818,6 +32201,13 @@
         "id": "C1010",
         "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1046",
+        "file": "9368-a6700-cp-gic-state-null-copy-abort-link-trigger.md",
+        "status": "open"
       }
     ],
     "E9372": [
@@ -31827,6 +32217,13 @@
         "id": "C1004",
         "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
         "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1045",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
       },
       {
         "area": "qemu-a6700",
@@ -31845,9 +32242,30 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
+        "id": "C1046",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1048",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
         "id": "C1017",
         "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1134",
+        "file": "9372-a6700-cp-abort-input-matrix-link-not-the-trigger.md",
+        "status": "verified-offline"
       },
       {
         "area": "qemu-a6700",
@@ -31879,6 +32297,34 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1055",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1056",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1057",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1065",
+        "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F25",
         "file": "9373-a6700-cp-log-plugin-fix-and-milestone-reach.md"
@@ -31898,6 +32344,34 @@
         "id": "C1017",
         "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1074",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1091",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1093",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1124",
+        "file": "9376-a6700-f17-cp-link-bell-ap-doorbell-wired.md",
+        "status": "verified-offline"
       },
       {
         "area": "qemu-a6700",
@@ -31930,9 +32404,1427 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1043",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1049",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1050",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1051",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1067",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1106",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1109",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1111",
+        "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F20",
         "file": "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md"
+      }
+    ],
+    "E9393": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1043",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1044",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1045",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1073",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1074",
+        "file": "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md",
+        "status": "open"
+      }
+    ],
+    "E9394": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1073",
+        "file": "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1074",
+        "file": "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1075",
+        "file": "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1079",
+        "file": "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1080",
+        "file": "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md",
+        "status": "open"
+      }
+    ],
+    "E9395": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1079",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1080",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1081",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1091",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1092",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1093",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1095",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1096",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1097",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1098",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1100",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1107",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1120",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1136",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1140",
+        "file": "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md",
+        "status": "inference"
+      }
+    ],
+    "E9396": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1084",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1085",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1112",
+        "file": "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md",
+        "status": "open"
+      }
+    ],
+    "E9397": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1045",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1046",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1047",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1048",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1064",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F25",
+        "file": "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md"
+      }
+    ],
+    "E9398": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1064",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1065",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1066",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1072",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1073",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1075",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1090",
+        "file": "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md",
+        "status": "open"
+      }
+    ],
+    "E9399": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1070",
+        "file": "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1071",
+        "file": "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1072",
+        "file": "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1083",
+        "file": "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1084",
+        "file": "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md",
+        "status": "open"
+      }
+    ],
+    "E9401": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1049",
+        "file": "9401-a6700-m0-view-vtable-and-first-screen-open-path.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1050",
+        "file": "9401-a6700-m0-view-vtable-and-first-screen-open-path.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1051",
+        "file": "9401-a6700-m0-view-vtable-and-first-screen-open-path.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1067",
+        "file": "9401-a6700-m0-view-vtable-and-first-screen-open-path.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1082",
+        "file": "9401-a6700-m0-view-vtable-and-first-screen-open-path.md",
+        "status": "open"
+      }
+    ],
+    "E9402": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1067",
+        "file": "9402-a6700-m0-boot-screen-gates-g1-g7b-all-hit-only-clear-draw.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1068",
+        "file": "9402-a6700-m0-boot-screen-gates-g1-g7b-all-hit-only-clear-draw.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1070",
+        "file": "9402-a6700-m0-boot-screen-gates-g1-g7b-all-hit-only-clear-draw.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1082",
+        "file": "9402-a6700-m0-boot-screen-gates-g1-g7b-all-hit-only-clear-draw.md",
+        "status": "open"
+      }
+    ],
+    "E9404": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1082",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1083",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1105",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1106",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1107",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1108",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1134",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1139",
+        "file": "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md",
+        "status": "inference"
+      }
+    ],
+    "E9405": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1105",
+        "file": "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1106",
+        "file": "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1108",
+        "file": "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1110",
+        "file": "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1111",
+        "file": "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md",
+        "status": "open"
+      }
+    ],
+    "E9406": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1096",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1097",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1098",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1099",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1100",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1101",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1102",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1103",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1104",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1107",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1118",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1120",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1121",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1125",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1132",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1140",
+        "file": "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md",
+        "status": "inference"
+      }
+    ],
+    "E9407": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1090",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1091",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1092",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1093",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1094",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1099",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1108",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1115",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1116",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1134",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9408": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1107",
+        "file": "9408-a6700-cosim-m0-gates-real-cp-failed-receipt-ap-oops-at-5-059-s-missing-pull-defer.md",
+        "status": "open"
+      }
+    ],
+    "E9409": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1055",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1056",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1057",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1065",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1075",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1090",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1134",
+        "file": "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9410": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1093",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1094",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1095",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1099",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1100",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1101",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1104",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1132",
+        "file": "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9411": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1100",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1101",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1102",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1103",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1104",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1107",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1118",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1125",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1131",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1132",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1133",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "inference"
+      }
+    ],
+    "E9412": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1131",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1132",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1133",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1134",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1136",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1137",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1138",
+        "file": "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md",
+        "status": "inference"
+      }
+    ],
+    "E9414": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1108",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1109",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1110",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1111",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1112",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1113",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1114",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1126",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1127",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1139",
+        "file": "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md",
+        "status": "inference"
+      }
+    ],
+    "E9415": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1110",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1111",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1112",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1127",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1128",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1130",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1141",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "inference"
+      }
+    ],
+    "E9416": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1113",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1114",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1115",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1116",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1117",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1126",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1127",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1129",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1143",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1144",
+        "file": "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md",
+        "status": "inference"
+      }
+    ],
+    "E9417": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1118",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1119",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1120",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1121",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1122",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1123",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1124",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1125",
+        "file": "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md",
+        "status": "inference"
+      }
+    ],
+    "E9418": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1126",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1127",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1128",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1129",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1130",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1145",
+        "file": "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9419": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1129",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1130",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1141",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1142",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1143",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1144",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1145",
+        "file": "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9420": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1141",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1142",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1143",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1144",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1145",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9421": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1135",
+        "file": "9421-a6700-ldec-opt-in-device-port-of-a6400-lz77.md",
+        "status": "inference"
+      }
+    ],
+    "E9422": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1136",
+        "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1137",
+        "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1138",
+        "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1139",
+        "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1140",
+        "file": "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -38210,6 +40102,87 @@
       "qemu-a6700"
     ],
     "9392-a6700-m0-first-content-frame-definition-and-boot-gate-list.md": [
+      "qemu-a6700"
+    ],
+    "9393-a6700-m1-lockstep-boundary-overshoot-idle-warp-and-lost-wakeup-stall.md": [
+      "qemu-a6700"
+    ],
+    "9394-a6700-m3-lockstep-cosim-config-e-bell-drives-cp-ring-writes-bank-b-pull-refused.md": [
+      "qemu-a6700"
+    ],
+    "9395-a6700-m5-cp-link-pull-ap-pulls-cp-announced-descriptors-over-the-link.md": [
+      "qemu-a6700"
+    ],
+    "9396-a6700-ap-savevm-loadvm-identity-snapshot-ladder-and-auto-start.md": [
+      "qemu-a6700"
+    ],
+    "9397-a6700-cp-abort-pc-item-6c-window-table-null-store.md": [
+      "qemu-a6700"
+    ],
+    "9398-a6700-cp-config-e-three-runs-no-abort-adam-initialize-stops-at-gate-g2-code-5.md": [
+      "qemu-a6700"
+    ],
+    "9399-a6700-runctl-p0-p2-acceptance-determinism-and-plugin-icount-fix.md": [
+      "qemu-a6700"
+    ],
+    "9401-a6700-m0-view-vtable-and-first-screen-open-path.md": [
+      "qemu-a6700"
+    ],
+    "9402-a6700-m0-boot-screen-gates-g1-g7b-all-hit-only-clear-draw.md": [
+      "qemu-a6700"
+    ],
+    "9404-a6700-m0-redraw-runs-once-draws-one-clear-then-frame-loop-stops-in-event-dispatch.md": [
+      "qemu-a6700"
+    ],
+    "9405-a6700-m0-frame-loop-blocking-call-is-inside-a-std-function-handler-called-from-process-event.md": [
+      "qemu-a6700"
+    ],
+    "9406-a6700-m5b-pcieif-serializes-dma-model-completed-bank-b-at-issue-defer-done-until-read-resp.md": [
+      "qemu-a6700"
+    ],
+    "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md": [
+      "qemu-a6700"
+    ],
+    "9408-a6700-cosim-m0-gates-real-cp-failed-receipt-ap-oops-at-5-059-s-missing-pull-defer.md": [
+      "qemu-a6700"
+    ],
+    "9409-a6700-cp-adam-ready-gate-list-and-nb-archive-source.md": [
+      "qemu-a6700"
+    ],
+    "9410-a6700-m5c-cp-to-ap-doorbell-opt-in-p18-latch-bell-moves-ap-head-9-to-12.md": [
+      "qemu-a6700"
+    ],
+    "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md": [
+      "qemu-a6700"
+    ],
+    "9412-a6700-m5e-cp-link-bell-latch-implemented-combined-m5-m0-cosim-ap-consumes-cp-bells-to-head-35-no-oops-frame-loop-stalls-at-g1-real-cp.md": [
+      "qemu-a6700"
+    ],
+    "9414-a6700-m0-probe-033f-zero-reply-sequence-passes-frame-loop-handler-still-blocks-next-cp-row-0x0142.md": [
+      "qemu-a6700"
+    ],
+    "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md": [
+      "qemu-a6700"
+    ],
+    "9416-a6700-cp-row-0x0142-and-queued-rows-triage.md": [
+      "qemu-a6700"
+    ],
+    "9417-a6700-pciedma-model-vs-gpl-pcie-dma-audit.md": [
+      "qemu-a6700"
+    ],
+    "9418-a6700-m0-probe-run-i-rows-so10-vdf-and-0165-zero-reply-new-head-is-0x020b-len-40-run-i-blocks-at-0165.md": [
+      "qemu-a6700"
+    ],
+    "9419-a6700-m0-probe-ackall-run-i-passes-0165-sends-0150-process-power-on-never-returns-0329-sync-row-acked-without-reply-tpidr-el0-is-readable.md": [
+      "qemu-a6700"
+    ],
+    "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md": [
+      "qemu-a6700"
+    ],
+    "9421-a6700-ldec-opt-in-device-port-of-a6400-lz77.md": [
+      "qemu-a6700"
+    ],
+    "9422-a6700-m6-cp-inbound-row-consumption-gap-cmd-0x300.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
