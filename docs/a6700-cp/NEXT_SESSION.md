@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9452)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-02, consolidated through E9464)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -52,26 +52,18 @@ the scanout draw count, not the ring head.
 - **QEMU 11.1.4 (E9430, E9431):** verified: AP ladder (after one rebuild; a ladder build can be non-canonical, so confirm each with one cold run), plugin `--until`, CP config E; co-sim pair identical at epoch 6000 with a bounded CP icount +4 at epochs 5052/5053. **11.1.4 is the default `QBIN` since 2026-12-02 (E9460):** `bins/current` -> `bins/det-b69f3fc7` since the E9463 cut-over (was `bins/q11-a-990609c7`); trees `q11.1.4` (G14) and `q11.1.4b` (M6a), incremental only; 10.0.0 trees frozen. The `ap-boot` ladder is rebuilt on it; every co-sim pair rung must be rebuilt (one cold `--pair-save` per binary). Cold runs to G7 vary under host load on this binary, so prefer loaded runs and repeat before a stop claim. **E9463:** fixed by `patch_icount_det.py` (rr-thread warp; `bins/det-b69f3fc7` is now the default: cold == cold == loaded at G7 = 26,920,034,784 ns / 13,149,742,544, re-confirmed by one loaded run on the rebuilt `ap-boot` ladder); the next incremental builds of `q11.1.4`/`q11.1.4b` carry it; snapshot and pair identities now include the `-rtc` base, so rebuild ladders and pair rungs on a patched binary. The `ap-boot` ladder is rebuilt on it; all three rungs are fresh on it (`first-screen-G7b` 27,184,244,574 ns / 13,281,847,439, built once disk space returned).
 - **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
-## Exact next steps (ranked)
+## Exact next steps (ranked, set 2026-12-02 after E9453 and E9464)
 
-**Current tracks:** (A) **G14: memory card + playback** on the AP-only probe (the no-card playback screen is reached, E9452; next the card/SD path and a real playback frame; panel blend byte order [A]); (B) **M6a: co-sim up to G2 with real CP replies** (the real CP now answers request A/B and cmd 4, E9446; next the unanswered reply-queue rows `0x9101085C`, `0x916C0738`, `0x928708F7`, `0x92F00962`, the `0x90280964` set row, and the `adam-stub` post-LoadFile contract); (C) the QEMU 11.1.4 default switch is **deferred** until A and B settle.
+State: the co-sim AP hangs in `mpr::Init` in the cold-boot sequence (step 0x1E) after the real CP answered request A/B, cmd 4 and capture-ID attach (E9453); next function to gate is `mpr::capidtbl::Init`. AP-only playback stops at a hard boundary: the CP hardware JPEG codec (`0xF55A0000..`) and the video-plane mix (`vdt_flow_osd_mix`) are unmodelled (E9464; E9462 corrected).
 
-1. **Make the CP servers start and reply** (E9437-E9439): the 55 bodies arrive but OptionInstall `0x590498` (reply 12 B to
-   `0x8277096F`, `u32[+4]` must be 1) and lens-BL `0x400AA4` (reply `{4,0}` to `0x811D619D`) never run. Carry the Backup items the boot phase reads (group `0x29A`, `0x01250003`, touch panel `0x01010002`; [A] from map B), find the next CP exception, and add the `adam-stub` post-LoadFile contract (E9438). Then one combined co-sim (E9412 recipe + both pull flags +
-   the E9417 trio) to see whether the first CP reply moves G2.
-2. **`0x905a0048` len 48** (E9426): decode `FUN_0366dfd0` (sender chain `FUN_035a7224` -> `FUN_0366e680`), its cmd and reply length,
-   then `0x032c` and `0x020b`; gate `FUN_0366dfd0`, `FUN_035a7224`, `FUN_03595444` with `tkey` to find the waiting thread. Pass
-   criteria: `AWAIT4`, `RUN_I_ret`, `SETVAL_call`, `PPO_ret`, a second redraw. Stand-in replies stay labelled PROBE; real HDMI,
-   `0x0329`, `0x0327` CP values are [U]. A `Lz77Decoder::decodeImpl` gate in the same run answers whether the boot screen decodes atlases.
-3. **Adam G8 onward** (E9428): the AP file service must answer LoadFile `/system/adam_app.bin` on `0x80BD017A` (needs item 1 working),
-   then G9/G10 (NB LoadFile), G11 (declared [A] status script), G12..G17, `ADAM_READY` (not on the M6 path, E9423). Static: which of
-   the 5,405 map-B items absent from map A (`a6700_cp_backup_overlay list-missing`) a decoded CP reader needs.
-4. **Combined co-sim run rules (for step 1):** the binary must carry `cp-link-defer-all`, `pciedma-irq-mask`,
-   `pciedma-strict` and the new pull flag (check with `strings`); detached, `--max-wall` at least 3000 s, budget at least
-   32 s guest.
-5. QEMU 11.1.4 cut-over (E9430, E9431, E9460): **done** (default `QBIN` is `det-b69f3fc7` since E9463; `ap-boot` rebuilt, all three rungs fresh). Left: rebuild the co-sim pair rung with tree b's binary (one cold save run) and one co-sim smoke.
-5b. **G14 (E9445-E9452):** the OSD is complete (0 refused); next the memory-card path and playback frames, and the CP key-state producer behind `0x90280132` (E9451/E9447; M6 contract table). Keys stay AP-side; `ap-keys` + `cp-front-key` + the key overlay are probe inputs, not fidelity claims.
+1. **Co-sim: gate `mpr::Init` / `mpr::capidtbl::Init`** from the pair rung `m6l` (E9453; one cold `--pair-save` per binary if the rung does not match the current binary). Pass criteria: the AP leaves step 0x1E and reaches G2. Use observer-free runs for any stop claim (E9211).
+2. **CP JPEG codec device model** per E9464 section 5: five units at `0xF55A0000 + n*0x10000` plus the enable page `0xF300B000`; decode only from guest-programmed registers and guest memory. Only after the co-sim runs the real SDF decode path (needs step 1).
+3. **Video-plane mix** (`vdt_flow_osd_mix`): model the mix device so decoded playback pixels reach scanout.
+4. **Adam G8+ in co-sim:** the AP file service must answer LoadFile `/system/adam_app.bin` (`0x80BD017A`), then G9/G10 (NB LoadFile), G11 (declared [A] status script), G12..G17 (E9428; needs step 1).
+5. **Replace the AP-only stand-ins with real CP replies** (`cp-seq-probe-zero-sync`, `cp-front-key`, `cp-front-media`, `cp-udate`, `ap-keys` inputs stay PROBE labels until then); also the unanswered reply-queue rows `0x9101085C`, `0x916C0738`, `0x928708F7`, `0x92F00962`, `0x90280964`.
 6. M1: find the host-time input of the 2/15 lockstep divergences (E9393 section 7), then flip the harness default.
+
+Co-sim run rules: detached, `--max-wall` at least 3000 s, `--stop-at-epoch` for bounded runs; the binary must carry `cp-link-defer-all`, `pciedma-irq-mask`, `pciedma-strict` and the pull flags (check with `strings`). The QEMU 11.1.4 cut-over is done (default `bins/det-b69f3fc7`, E9463).
 
 ## Other open frontiers (unchanged, one line each)
 
@@ -84,7 +76,7 @@ the scanout draw count, not the ring head.
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/a6700-tooling-crossplatform` (not pushed); records E9393-E9452 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
+| Branch | `feat/a6700-tooling-crossplatform` (pushed to the `origin` fork only, never `upstream`); records E9393-E9464 and the research files are committed locally in logical commits (not pushed); shared C files and the harness still being edited by M6a/G14 may be left uncommitted (see the ship report) |
 | Map | `docs/map/sources/qemu-a6700.toml` claims through the E9425/E9428 batch; superseded claims marked in place (FINDINGS (d)) |
 | Full suite | not run this session (owner rule); focused modules per record |
 | Device-local | `.mcp.json.bak-2026-12-01` (untracked backup, leave untracked) |
