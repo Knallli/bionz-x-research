@@ -7,6 +7,35 @@ evidence record: [E9510](evidence/9510-a6700-cp-static-mmio-intno-task-census.md
 Nothing here was run: no QEMU, no camera, no USB. Labels: **[O]** observed in disassembly,
 **[I]** inferred, **[U]** unknown.
 
+## For development agents (live; updated at the end of every round)
+
+- **Round:** 2 complete ([E9522](evidence/9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md)); round 3 (simulator-first: P0 contracts) running. Overall maturity **38.6 %** (`python -m tools.research.cpmap_dashboard --check`).
+- **Query:** `python -m tools.research.cpmap_query <cp-address | page:0xF42A0000 | intid:0xA0 | task:0xE5 | fn:0x00BC7524 | domain id>`. Every answer prints the item **state** (`LOCATED` = tool-found lead, `DECODED` = code read, `CONTRACT`, `RESIDUE`), the **verifier mark** (`PASS` / `FAIL` / `unverified`) and a `reach [I static]` line. Shards: [docs/a6700-cp/cp-map/shards/](a6700-cp/cp-map/shards/); method: [cp-map/README.md](a6700-cp/cp-map/README.md).
+- **Simulator priority:** [sim-priority.json](a6700-cp/cp-map/sim-priority.json) classes every page P0 (unmodelled/partial and reached early, or polled, or an IRQ source without a model), P1 (unmodelled/partial, reached via tasks/ISRs), P2 (opt-in/mapped with an unmodelled poll), P3. Counts: P0 10, P1 98, P2 3, P3 52. P0 pages: `0xF1247000`, `0xF1250000` (also reached early: boot list 1 depth 2), `0xF1388000`, `0xF13A8000`, `0xF3490000`, `0xF3590000`, `0xF35A0000`, `0xF35A1000`, `0xF42A0000`, `0xF5412000`. Contracts for them: `docs/a6700-cp/cp-map/contracts/` (round 3). Ranking by static reach: [reach-ranking.md](a6700-cp/cp-map/reach-ranking.md).
+- **Quality caveats:** (1) `DECODED` + `unverified` is a worker reading nobody checked; rely on `PASS`. Round-1/2 verifier precision on random samples was 88-100 % per worker. A `FAIL` item is back at `LOCATED` and its note says what is wrong. (2) About 2,400 functions and 900 registers are `DECODED` by the deterministic classifier `cpmap_fieldscan` (verified 66/67 functions, 42/42 registers by an independent re-execution): that is **mechanics only** (address, width, direction, mask, shift, constants), not field meaning. (3) Sites are static candidates, never runtime observations. (4) Static reach is weak: only 6 of 163 pages are reached from boot lists 1/2 or the phase task, because 99 % of indirect calls (C++ virtual calls) are unresolved; "not reached statically" is not "unreachable". (5) Denominators miss computed-base pages (about 33) and some code outside Ghidra functions (the round-3 coverage audit is checking).
+- **Verified co-sim next stops ([O], verifier PASS):**
+  1. SCU `+0x100..+0x110` bit 24 waits without timeout (fns `0x00B58944`, `0x00B58A40`, `0x00B58AA4`, `0x00B58B88`, `0x00B58BE8`) **already pass** in the co-sim: `cp_is_scu_pll` returns bit 24 once bit 27 is set. The real SCU hazard is the command block `+0xF48..0xF58` (fn `0x00BEF642`): unbounded poll of `+0xF58` bit 8 and, when arg 1, `+0xF48 & 0x101 == 1`; `+0xF48` sits in a CLR-alias group and always reads 0 (contract: [f1388000-scu.md](a6700-cp/cp-map/contracts/f1388000-scu.md)).
+  2. `0xF35A1000` `+0x284` bit-31 wait (fn `0x0079A0C8`, polls only if bit 31 is set on entry; page unmapped, image name `G9_PRC`). INTID `0x6C..0x72` ack stubs on `0xF3590104..0604` read and write back, then tail-call RAM pointers `0x0170B2CC..E4` installed at boot by `0x008552E8`.
+  3. `0xF48081E0` store-1-then-spin-while-1 (fn `0x00A46F5A`, no timeout).
+  4. PCIDMA init `0x00561320` writes eight DMAC registers and RMWs PHY `0xF11E0274` (E9239 section 2.4 says they are never accessed; check `cp-dmac-model`).
+  5. `0xF13A8000` bounded poll `0xF13A8100/0x108` in ARM fn `0x010A0228` (returns 2 on timeout; exits on nibble 0xF or 8); JPEG enable-table dump `0x00496718` reads unmapped `0xF300B000+`; GPIO dump `0x00626AE4` reads the unmapped gpioint block `0xF1030000`.
+  6. VPH: status core `0xF42A00A0` (read, `0xB9FFE0`), `+0xA4`/`+0xA8` (written, `0xB9FFEA`/`0xB9FFF4`); ISR `0x00BC7524` (INTID `0xA0`) maps status bits 4..7 to event flag `0x48` via `0x00BCC5D8` and writes the status back to `+0xA4`. The sync ISRs `0xBC72AA`/`0xBC7370` (INTIDs `0xC6`/`0xC5`) do **not** read or clear `+0x38` (E9510 item 5 is refuted): they RMW a RAM halfword and `0xB9FDFE` is the only code that writes `+0x38`.
+  7. ADC (`0xF1040000 + ch*0x1000`, INTIDs 452/453, dispatch table `0x019CC650`); GPE init/handlers match E9502/E9503. cp-pipe `+0x400/+0x404/+0x408` "count polls" are bounded self-tests, not hardware waits. Interrupt handlers `0x52E2xx..0x52F0xx` end in `set_flg(0x47, bit)` and wake the flag-`0x47` dispatcher task `0xAF`.
+- Rule for briefs: tell every co-sim/device-model agent to consult this page, `sim-priority.json` and `cpmap_query` first and to cite shard + verifier mark. Owner rule: as few emulator runs as possible; mine existing run data and this map first.
+
+## Progress
+
+| Metric | Weight | Denominator | Maturity | States (round 2) |
+| --- | ---: | ---: | ---: | --- |
+| Research contracts | 20 % | 22 | 28.9 % | CONTRACT 2, DECODED 1, LOCATED 15, UNMAPPED 4 |
+| Target device pages | 15 % | 163 | 35.2 % | CONTRACT 2, DECODED 43, LOCATED 118 |
+| Register addresses | 30 % | 2,765 | 41.7 % | DECODED 1,291, LOCATED 1,460, RESIDUE 14 |
+| Accessor functions | 15 % | 3,746 | 50.7 % | DECODED 2,741, LOCATED 1,000, RESIDUE 5 |
+| INTIDs | 10 % | 194 | 42.0 % | DECODED 94, LOCATED 100 |
+| RTOS tasks | 10 % | 280 | 32.6 % | DECODED 61, LOCATED 219 |
+
+History: Phase A 27.02 % -> round 1 29.05 % -> round 2 38.63 % (of which about 2,400 functions and 900 registers are classifier mechanics). Sections 1-5 below are the Phase-0 text ([E9510](evidence/9510-a6700-cp-static-mmio-intno-task-census.md), noisy MMIO leads); its denominators and ranked list are **superseded** by this page's top sections, [E9520](evidence/9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md), [E9521](evidence/9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md) and E9522.
+
 | Item | Value |
 | --- | --- |
 | Input | `artifacts/a6700-boot/cp-fw/cpapp-b.bin`, SHA-256 `61b7fe5c...3559`, CP VA = file offset + `0x108000` |

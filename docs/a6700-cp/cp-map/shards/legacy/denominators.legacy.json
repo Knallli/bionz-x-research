@@ -1,0 +1,171 @@
+{
+ "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+ "mmio": {
+  "M1": {
+   "range": [
+    "0xF0000000",
+    "0xF1FFFFFF"
+   ],
+   "lead_pages": 805,
+   "confirmed_pages": 223,
+   "unconfirmed_pages": 582,
+   "functions": 302,
+   "sites": 803,
+   "poll_loops": 8,
+   "model": {
+    "unmapped": 209,
+    "mapped": 12,
+    "opt-in": 2
+   },
+   "movw_movt_supported_pages": 22,
+   "verifier_failed_pages": 19,
+   "verifier_precision": 0.14,
+   "verifier_sampled": 22
+  },
+  "M2": {
+   "range": [
+    "0xF2000000",
+    "0xF3FFFFFF"
+   ],
+   "lead_pages": 615,
+   "confirmed_pages": 230,
+   "unconfirmed_pages": 386,
+   "functions": 329,
+   "sites": 1874,
+   "poll_loops": 1,
+   "model": {
+    "unmapped": 212,
+    "opt-in": 18
+   },
+   "movw_movt_supported_pages": 41,
+   "verifier_failed_pages": 20,
+   "verifier_precision": 0.13,
+   "verifier_sampled": 23
+  },
+  "M3": {
+   "range": [
+    "0xF4000000",
+    "0xF47FFFFF"
+   ],
+   "lead_pages": 112,
+   "confirmed_pages": 47,
+   "unconfirmed_pages": 66,
+   "functions": 741,
+   "sites": 2454,
+   "poll_loops": 0,
+   "model": {
+    "unmapped": 46,
+    "opt-in": 1
+   },
+   "movw_movt_supported_pages": 34,
+   "verifier_failed_pages": 0,
+   "verifier_precision": 0.88,
+   "verifier_sampled": 8
+  },
+  "M4": {
+   "range": [
+    "0xF4800000",
+    "0xF4FFFFFF"
+   ],
+   "lead_pages": 44,
+   "confirmed_pages": 13,
+   "unconfirmed_pages": 31,
+   "functions": 26,
+   "sites": 831,
+   "poll_loops": 8,
+   "model": {
+    "unmapped": 10,
+    "mapped": 3
+   },
+   "movw_movt_supported_pages": 11,
+   "verifier_failed_pages": 2,
+   "verifier_precision": 0.75,
+   "verifier_sampled": 8
+  },
+  "M5": {
+   "range": [
+    "0xF5000000",
+    "0xF5FFFFFF"
+   ],
+   "lead_pages": 171,
+   "confirmed_pages": 42,
+   "unconfirmed_pages": 129,
+   "functions": 381,
+   "sites": 2090,
+   "poll_loops": 8,
+   "model": {
+    "unmapped": 28,
+    "mapped": 6,
+    "opt-in": 8
+   },
+   "movw_movt_supported_pages": 15,
+   "verifier_failed_pages": 4,
+   "verifier_precision": 0.5,
+   "verifier_sampled": 8
+  },
+  "M6": {
+   "range": [
+    "0xF6000000",
+    "0xF8FFFFFF"
+   ],
+   "lead_pages": 1041,
+   "confirmed_pages": 297,
+   "unconfirmed_pages": 751,
+   "functions": 349,
+   "sites": 756,
+   "poll_loops": 0,
+   "model": {
+    "opt-in": 2,
+    "unmapped": 295
+   },
+   "movw_movt_supported_pages": 2,
+   "verifier_failed_pages": 25,
+   "verifier_precision": 0.0,
+   "verifier_sampled": 25
+  },
+  "M7": {
+   "range": [
+    "0xF9000000",
+    "0xFFFFFFFF"
+   ],
+   "lead_pages": 482,
+   "confirmed_pages": 69,
+   "unconfirmed_pages": 415,
+   "functions": 69,
+   "sites": 138,
+   "poll_loops": 0,
+   "model": {
+    "unmapped": 63,
+    "opt-in": 6
+   },
+   "movw_movt_supported_pages": 3,
+   "verifier_failed_pages": 8,
+   "verifier_precision": 0.0,
+   "verifier_sampled": 8
+  }
+ },
+ "intno": {
+  "intids": 194,
+  "with_name": 194,
+  "with_handler": 193,
+  "modelled": 34,
+  "unmodelled": 160
+ },
+ "tasks": {
+  "tasks": 280,
+  "with_entry": 280,
+  "boot_list1": 7,
+  "boot_list2": 71,
+  "unknown_list": 149
+ },
+ "totals": {
+  "lead": 3270,
+  "conf": 921,
+  "strong": 128,
+  "fail": 78,
+  "poll": 25,
+  "model_unmapped": 863,
+  "model_mapped": 21,
+  "model_opt-in": 37
+ }
+}

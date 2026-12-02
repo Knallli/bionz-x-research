@@ -1,0 +1,1765 @@
+{
+ "meta": {
+  "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+  "label": "[I] static reachability, not an execution order",
+  "report": {
+   "act_tsk_by_early_root": {
+    "boot1": [
+     "0x33",
+     "0x34",
+     "0xac",
+     "0xad",
+     "0xae",
+     "0xf7",
+     "0xfa"
+    ],
+    "boot2": [
+     "0x06",
+     "0x07",
+     "0x08",
+     "0x09",
+     "0x0a",
+     "0x0b",
+     "0x0c",
+     "0x0d",
+     "0x0e",
+     "0x0f",
+     "0x12",
+     "0x13",
+     "0x14",
+     "0x18",
+     "0x19",
+     "0x1a",
+     "0x1b",
+     "0x2c",
+     "0x2d",
+     "0x2e",
+     "0x2f",
+     "0x30",
+     "0x31",
+     "0x32",
+     "0x35",
+     "0x36",
+     "0x37",
+     "0x38",
+     "0x39",
+     "0x3a",
+     "0x3f",
+     "0x40",
+     "0x44",
+     "0x47",
+     "0x48",
+     "0x49",
+     "0x4a",
+     "0x74",
+     "0x75",
+     "0x76",
+     "0x77",
+     "0x78",
+     "0x79",
+     "0x7a",
+     "0x7b",
+     "0x7c",
+     "0xab",
+     "0xaf",
+     "0xb0",
+     "0xb1",
+     "0xcc",
+     "0xcd",
+     "0xce",
+     "0xcf",
+     "0xd0",
+     "0xd1",
+     "0xd2",
+     "0xd3",
+     "0xd4",
+     "0xe5",
+     "0xe6",
+     "0xe9",
+     "0xea",
+     "0xeb",
+     "0xf3",
+     "0xf4",
+     "0xf6",
+     "0x102",
+     "0x103",
+     "0x104",
+     "0x118"
+    ],
+    "phase": [
+     "0x06",
+     "0x07",
+     "0x08",
+     "0x09",
+     "0x0a",
+     "0x0b",
+     "0x0c",
+     "0x0d",
+     "0x0e",
+     "0x0f",
+     "0x12",
+     "0x13",
+     "0x14",
+     "0x18",
+     "0x19",
+     "0x1a",
+     "0x1b",
+     "0x2c",
+     "0x2d",
+     "0x2e",
+     "0x2f",
+     "0x30",
+     "0x31",
+     "0x32",
+     "0x33",
+     "0x34",
+     "0x35",
+     "0x36",
+     "0x37",
+     "0x38",
+     "0x39",
+     "0x3a",
+     "0x3f",
+     "0x40",
+     "0x44",
+     "0x47",
+     "0x48",
+     "0x49",
+     "0x4a",
+     "0x74",
+     "0x75",
+     "0x76",
+     "0x77",
+     "0x78",
+     "0x79",
+     "0x7a",
+     "0x7b",
+     "0x7c",
+     "0xab",
+     "0xac",
+     "0xad",
+     "0xae",
+     "0xaf",
+     "0xb0",
+     "0xb1",
+     "0xcc",
+     "0xcd",
+     "0xce",
+     "0xcf",
+     "0xd0",
+     "0xd1",
+     "0xd2",
+     "0xd3",
+     "0xd4",
+     "0xe5",
+     "0xe6",
+     "0xe9",
+     "0xea",
+     "0xeb",
+     "0xf3",
+     "0xf4",
+     "0xf6",
+     "0xf7",
+     "0xfa",
+     "0x102",
+     "0x103",
+     "0x104",
+     "0x118"
+    ]
+   },
+   "act_tsk_sites": 156,
+   "discovered_functions": 2991,
+   "edges": {
+    "addr-taken": 10586,
+    "const": 49,
+    "direct": 222244,
+    "table": 1156,
+    "tail": 10741
+   },
+   "functions": 74269,
+   "ghidra_functions": 48721,
+   "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+   "indirect_sites": {
+    "blx-reg:resolved": 93,
+    "blx-reg:unresolved": 19381,
+    "bx-reg:resolved": 16,
+    "bx-reg:unresolved": 1222,
+    "ldr-pc:resolved": 7,
+    "ldr-pc:unresolved": 13,
+    "mov-pc:unresolved": 6,
+    "resolution_rate": 0.0056,
+    "resolved": 116,
+    "total": 20738,
+    "unknown-target-call": 1677,
+    "unresolved": 20622
+   },
+   "pages": 163,
+   "pages_early_boot": 6,
+   "roots": 476,
+   "roots_without_function": [
+    "task:0x38",
+    "task:0x3a",
+    "task:0x3b",
+    "task:0x3c",
+    "task:0x3d",
+    "task:0x3e",
+    "task:0x3f",
+    "task:0xcd",
+    "task:0xd0",
+    "task:0xd1",
+    "task:0xd2",
+    "task:0xd3",
+    "task:0xd6",
+    "task:0xd7",
+    "task:0xd8",
+    "task:0xd9",
+    "task:0xda",
+    "task:0xf9",
+    "task:0x101",
+    "task:0x103",
+    "task:0x104",
+    "task:0x118",
+    "isr:0x120",
+    "isr:0xf7",
+    "isr:0xf5",
+    "isr:0xf6",
+    "isr:0xfb",
+    "isr:0xfd",
+    "isr:0x12f",
+    "isr:0x130",
+    "isr:0x131",
+    "isr:0x136",
+    "isr:0x27",
+    "isr:0x29",
+    "isr:0x28",
+    "isr:0x2a",
+    "isr:0x8e",
+    "isr:0x8f",
+    "isr:0x90",
+    "isr:0x91",
+    "isr:0x92",
+    "isr:0x4b",
+    "isr:0x53",
+    "isr:0x5b",
+    "isr:0x63",
+    "isr:0x76",
+    "isr:0x77",
+    "isr:0x78",
+    "isr:0xf0",
+    "isr:0xf1",
+    "isr:0x4a",
+    "isr:0x52",
+    "isr:0x5a",
+    "isr:0x62",
+    "isr:0x1c5",
+    "isr:0x17a",
+    "isr:0x17b",
+    "isr:0x17d",
+    "isr:0x17e",
+    "isr:0x17f",
+    "isr:0x180",
+    "isr:0x181",
+    "isr:0x182",
+    "isr:0x183",
+    "isr:0x184",
+    "isr:0x185",
+    "isr:0x186",
+    "isr:0x187",
+    "isr:0x188",
+    "isr:0x189",
+    "isr:0x1ad",
+    "isr:0x1ae",
+    "isr:0x1af",
+    "isr:0x1b0",
+    "isr:0x1b1",
+    "isr:0x1bd",
+    "isr:0x1be",
+    "isr:0x1bf",
+    "isr:0x1c0",
+    "isr:0x1c1",
+    "isr:0x1b3",
+    "isr:0x1b4",
+    "isr:0x1b5",
+    "isr:0x19d",
+    "isr:0x19e",
+    "isr:0x19f",
+    "isr:0x1a0"
+   ],
+   "schema": "cpmap-reach-v1",
+   "sweep_functions": 22557
+  },
+  "roots": {
+   "boot1": {
+    "closure": 1010,
+    "entry": "0x0066d87e",
+    "unresolved": 109
+   },
+   "boot2": {
+    "closure": 131,
+    "entry": "0x0066df42",
+    "unresolved": 19
+   },
+   "phase": {
+    "closure": 1012,
+    "entry": "0x00670172",
+    "unresolved": 109
+   }
+  },
+  "schema": "cpmap-reach-v1"
+ },
+ "pages": {
+  "0xd5010000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 1,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x04@1",
+    "task:0x01@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1000000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf101d000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x102@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1030000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1040000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1041000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1042000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1052000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1054000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x01@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1058000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf11e0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1246000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 13,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@13"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1247000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 13,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@13"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1248000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1250000": {
+   "boot_depth": {
+    "boot1": 2,
+    "phase": 3
+   },
+   "early_boot": "yes",
+   "min_depth": 2,
+   "path_unresolved": 16,
+   "reach": "reached",
+   "roots": [
+    "boot1@2",
+    "task:0x49@2",
+    "phase@3",
+    "task:0x10@3",
+    "isr:0xc5@5",
+    "isr:0xc6@5",
+    "task:0xb1@11"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf1280000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1284000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf128c000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf1388000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 2,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x109@2",
+    "task:0x10a@2",
+    "task:0x10b@2",
+    "task:0x10c@2",
+    "task:0x01@4",
+    "task:0x0e@4",
+    "isr:0xc5@5",
+    "isr:0xc6@5",
+    "task:0x9a@7",
+    "task:0xb1@11"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf138a000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf13a1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf13a8000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf13b1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3000000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x9a@3",
+    "task:0xb1@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf300b000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf300c000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf300d000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3010000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x9a@3",
+    "task:0xb1@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf3015000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf3021000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3115000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3400000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3410000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3411000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3415000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3480000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 0,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x30@0"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf3481000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3490000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3510000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3511000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3515000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3580000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 0,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x68@0",
+    "isr:0x6a@0",
+    "isr:0x6b@0"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf3581000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3582000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3590000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 0,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x6d@0",
+    "isr:0x6e@0",
+    "isr:0x6f@0",
+    "isr:0x70@0",
+    "isr:0x71@0",
+    "isr:0x72@0",
+    "task:0x9a@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf3591000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf35a0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 1,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x75@1"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf35a1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3610000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3820000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3822000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3830000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3832000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3850000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3920000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3922000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3930000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3932000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3a20000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3a2e000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3a2f000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3a30000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3a58000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c00000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c10000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c11000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c15000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c20000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c24000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c30000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c32000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf3c80000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4009000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4010000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf40a0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf40bb000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf40bc000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4109000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4110000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4209000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4210000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42a0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0xc5@3",
+    "isr:0xc6@3",
+    "task:0xb1@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf42a1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf42a2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf42a3000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf42a4000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42a5000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42a6000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf42a7000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42a8000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42a9000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42aa000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42ab000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42ac000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42ad000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf42ae000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf4309000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4310000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf435c000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf435d000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf43aa000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4401000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4409000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4509000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4609000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4800000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4804000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 2,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x9a@2"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf4808000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 4,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x9a@4"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf4830000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48a0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48a1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48a2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48a3000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48a4000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48aa000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48ab000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf48ac000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c06000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c30000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c31000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c32000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c33000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c46000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c48000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf4c49000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf500e000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0xb1@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5400000": {
+   "boot_depth": {
+    "boot1": 1,
+    "phase": 2
+   },
+   "early_boot": "yes",
+   "min_depth": 1,
+   "path_unresolved": 16,
+   "reach": "reached",
+   "roots": [
+    "boot1@1",
+    "phase@2",
+    "task:0x10@2"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf540b000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 3,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "task:0x102@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5410000": {
+   "boot_depth": {
+    "boot1": 3,
+    "phase": 4
+   },
+   "early_boot": "yes",
+   "min_depth": 2,
+   "path_unresolved": 16,
+   "reach": "reached",
+   "roots": [
+    "isr:0xc5@2",
+    "isr:0xc6@2",
+    "isr:0xca@2",
+    "isr:0xcd@2",
+    "task:0x33@2",
+    "task:0x34@2",
+    "task:0x9a@2",
+    "task:0xb1@2",
+    "boot1@3",
+    "phase@4",
+    "task:0x10@4",
+    "task:0x102@5",
+    "task:0x15@6"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5411000": {
+   "boot_depth": {
+    "boot1": 3,
+    "phase": 4
+   },
+   "early_boot": "yes",
+   "min_depth": 1,
+   "path_unresolved": 16,
+   "reach": "reached",
+   "roots": [
+    "task:0xf3@1",
+    "isr:0xc5@2",
+    "isr:0xc6@2",
+    "isr:0xca@2",
+    "isr:0xcd@2",
+    "task:0x33@2",
+    "task:0x34@2",
+    "boot1@3",
+    "task:0xb1@3",
+    "phase@4",
+    "task:0x10@4",
+    "task:0x0f@5"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5412000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 1,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x21@1"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf54c0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf54c1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5500000": {
+   "boot_depth": {
+    "boot1": 2,
+    "phase": 3
+   },
+   "early_boot": "yes",
+   "min_depth": 0,
+   "path_unresolved": 17,
+   "reach": "reached",
+   "roots": [
+    "isr:0x7b@0",
+    "isr:0x7c@0",
+    "boot1@2",
+    "phase@3",
+    "task:0x10@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5510000": {
+   "boot_depth": {
+    "boot1": 2,
+    "phase": 3
+   },
+   "early_boot": "yes",
+   "min_depth": 0,
+   "path_unresolved": 17,
+   "reach": "reached",
+   "roots": [
+    "isr:0x7d@0",
+    "isr:0x7e@0",
+    "boot1@2",
+    "phase@3",
+    "task:0x10@3"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5540000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5541000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5550000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5551000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5560000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5561000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55a0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55a1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55a2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55b0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55b1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55b2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55c0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55c1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55c2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55d0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55d1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55d2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55e0000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55e1000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf55e2000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5800000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 0,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0xa2@0"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf5a02000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf5a03000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf6780000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": 0,
+   "reach": "reached from tasks/ISRs only",
+   "roots": [
+    "isr:0x193@0"
+   ],
+   "unresolved_indirect": 109
+  },
+  "0xf8100000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xf811e000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  },
+  "0xfffff000": {
+   "boot_depth": {},
+   "early_boot": "unknown",
+   "min_depth": null,
+   "reach": "not reached statically",
+   "roots": [],
+   "unresolved_indirect": 109
+  }
+ }
+}

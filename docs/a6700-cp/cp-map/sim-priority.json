@@ -1,0 +1,1724 @@
+{
+ "meta": {
+  "counts": {
+   "P0": 10,
+   "P1": 98,
+   "P2": 3,
+   "P3": 52
+  },
+  "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+  "label": "[I] static reachability; classes per the owner rule of 2026-12-02",
+  "pages": 163,
+  "schema": "cpmap-sim-priority-v1"
+ },
+ "pages": {
+  "0xd5010000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 1,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1000000": {
+   "domain": "PERI",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf101d000": {
+   "domain": "PERI",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "partial",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1030000": {
+   "domain": "PERI",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1040000": {
+   "domain": "PERI",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1041000": {
+   "domain": "PERI",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1042000": {
+   "domain": "TMR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "partial",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1052000": {
+   "domain": "TMR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1054000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1058000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf11e0000": {
+   "domain": "LINK",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf1246000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 13,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1247000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 13,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf1248000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1250000": {
+   "domain": "RES",
+   "early_boot": "yes",
+   "isr_roots": 2,
+   "min_depth": 2,
+   "model": "unmapped",
+   "reasons": [
+    "early-boot-reach:boot1@2,phase@3",
+    "poll-candidates:2",
+    "isr-without-modelled-source:0xc5,0xc6"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf1280000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1284000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf128c000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf1388000": {
+   "domain": "SCU",
+   "early_boot": "unknown",
+   "isr_roots": 2,
+   "min_depth": 2,
+   "model": "partial",
+   "reasons": [
+    "poll-candidates:7",
+    "isr-without-modelled-source:0xc5,0xc6"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf138a000": {
+   "domain": "SCU",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf13a1000": {
+   "domain": "SCU",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "partial",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf13a8000": {
+   "domain": "SCU",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:4"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf13b1000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3000000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf300b000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf300c000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf300d000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3010000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3015000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3021000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3115000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3400000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3410000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3411000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3415000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3480000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 1,
+   "min_depth": 0,
+   "model": "opt-in",
+   "reasons": [
+    "isr-without-modelled-source:0x30"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf3481000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3490000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf3510000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3511000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3515000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3580000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 3,
+   "min_depth": 0,
+   "model": "opt-in",
+   "reasons": [
+    "isr-without-modelled-source:0x68,0x6a,0x6b"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf3581000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3582000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3590000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 6,
+   "min_depth": 0,
+   "model": "unmapped",
+   "reasons": [
+    "isr-without-modelled-source:0x6d,0x6e,0x6f,0x70,0x71,0x72"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf3591000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf35a0000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 1,
+   "min_depth": 1,
+   "model": "unmapped",
+   "reasons": [
+    "isr-without-modelled-source:0x75"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf35a1000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf3610000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3820000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3822000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3830000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3832000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3850000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3920000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3922000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3930000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3932000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3a20000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3a2e000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3a2f000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3a30000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3a58000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3c00000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c10000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c11000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3c15000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c20000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c24000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c30000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf3c32000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf3c80000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf4009000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4010000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf40a0000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf40bb000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf40bc000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4109000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4110000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4209000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4210000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a0000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 2,
+   "min_depth": 3,
+   "model": "unmapped",
+   "reasons": [
+    "isr-without-modelled-source:0xc5,0xc6"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf42a1000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a2000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a3000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a4000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a5000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a6000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a7000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a8000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42a9000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42aa000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42ab000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42ac000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42ad000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf42ae000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4309000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4310000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf435c000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf435d000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf43aa000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4401000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4409000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4509000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4609000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4800000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf4804000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 2,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf4808000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 4,
+   "model": "mapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P2"
+  },
+  "0xf4830000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf48a0000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48a1000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48a2000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48a3000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48a4000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48aa000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48ab000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf48ac000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c06000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c30000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c31000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c32000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c33000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c46000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c48000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4c49000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf500e000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "unmapped",
+   "reasons": [
+    "reached-only-via-tasks-or-isrs"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5400000": {
+   "domain": "SCU",
+   "early_boot": "yes",
+   "isr_roots": 0,
+   "min_depth": 1,
+   "model": "mapped",
+   "reasons": [
+    "early-boot-reach:boot1@1,phase@2"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf540b000": {
+   "domain": "SCU",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": 3,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf5410000": {
+   "domain": "PIPE",
+   "early_boot": "yes",
+   "isr_roots": 4,
+   "min_depth": 2,
+   "model": "mapped",
+   "reasons": [
+    "early-boot-reach:boot1@3,phase@4",
+    "poll-candidates:6",
+    "isr-without-modelled-source:0xc5,0xc6,0xca,0xcd"
+   ],
+   "sim_priority": "P2"
+  },
+  "0xf5411000": {
+   "domain": "PIPE",
+   "early_boot": "yes",
+   "isr_roots": 4,
+   "min_depth": 1,
+   "model": "mapped",
+   "reasons": [
+    "early-boot-reach:boot1@3,phase@4",
+    "poll-candidates:4",
+    "isr-without-modelled-source:0xc5,0xc6,0xca,0xcd"
+   ],
+   "sim_priority": "P2"
+  },
+  "0xf5412000": {
+   "domain": "PIPE",
+   "early_boot": "unknown",
+   "isr_roots": 1,
+   "min_depth": 1,
+   "model": "unmapped",
+   "reasons": [
+    "isr-without-modelled-source:0x21"
+   ],
+   "sim_priority": "P0"
+  },
+  "0xf54c0000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf54c1000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5500000": {
+   "domain": "GPE",
+   "early_boot": "yes",
+   "isr_roots": 2,
+   "min_depth": 0,
+   "model": "opt-in",
+   "reasons": [
+    "early-boot-reach:boot1@2,phase@3"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf5510000": {
+   "domain": "GPE",
+   "early_boot": "yes",
+   "isr_roots": 2,
+   "min_depth": 0,
+   "model": "opt-in",
+   "reasons": [
+    "early-boot-reach:boot1@2,phase@3"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf5540000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5541000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5550000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5551000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5560000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5561000": {
+   "domain": "VPH",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf55a0000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55a1000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55a2000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55b0000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55b1000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55b2000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55c0000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55c1000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55c2000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55d0000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55d1000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55d2000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55e0000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55e1000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf55e2000": {
+   "domain": "JPG",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf5800000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 1,
+   "min_depth": 0,
+   "model": "opt-in",
+   "reasons": [
+    "isr-without-modelled-source:0xa2"
+   ],
+   "sim_priority": "P3"
+  },
+  "0xf5a02000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf5a03000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf6780000": {
+   "domain": "LINK",
+   "early_boot": "unknown",
+   "isr_roots": 1,
+   "min_depth": 0,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
+  "0xf8100000": {
+   "domain": "LINK",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf811e000": {
+   "domain": "LINK",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xfffff000": {
+   "domain": "LDR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  }
+ }
+}

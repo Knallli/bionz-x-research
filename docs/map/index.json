@@ -3836,7 +3836,8 @@
         "C8674",
         "C8675",
         "C8814",
-        "C8815"
+        "C8815",
+        "C8825"
       ],
       "inactive_claims": [
         "C09"
@@ -4007,17 +4008,27 @@
         "C8716",
         "C8810",
         "C8811",
-        "C8812",
         "C8813",
         "C8814",
-        "C8815"
+        "C8815",
+        "C8820",
+        "C8821",
+        "C8822",
+        "C8823",
+        "C8824",
+        "C8825",
+        "C8826",
+        "C8717",
+        "C8718",
+        "C8719"
       ],
       "inactive_claims": [
         "C49",
         "C53",
         "C54",
         "C1004",
-        "C8625"
+        "C8625",
+        "C8812"
       ]
     },
     "qemu.a6700-gpe": {
@@ -30262,6 +30273,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8719",
+        "file": "9228-a6700-cp-f3411008-family.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F18",
         "file": "9228-a6700-cp-f3411008-family.md"
@@ -36202,6 +36220,13 @@
         "id": "C8714",
         "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8718",
+        "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
+        "status": "verified-offline"
       }
     ],
     "E9485": [
@@ -37075,7 +37100,7 @@
         "kind": "claim",
         "id": "C8812",
         "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
-        "status": "inference"
+        "status": "refuted"
       },
       {
         "area": "qemu-a6700",
@@ -37097,6 +37122,71 @@
         "id": "C8815",
         "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8820",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8825",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9518": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8820",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8821",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8822",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8823",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8824",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8825",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8826",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "inference"
       }
     ],
     "E9520": [
@@ -37129,6 +37219,13 @@
         "id": "C8713",
         "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8717",
+        "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
+        "status": "verified-offline"
       }
     ],
     "E9522": [
@@ -37152,6 +37249,36 @@
         "id": "C8716",
         "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8718",
+        "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9523": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8717",
+        "file": "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8718",
+        "file": "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8719",
+        "file": "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -43689,6 +43816,9 @@
     "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md": [
       "qemu-a6700"
     ],
+    "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md": [
+      "qemu-a6700"
+    ],
     "9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md": [
       "qemu-a6700"
     ],
@@ -43696,6 +43826,12 @@
       "qemu-a6700"
     ],
     "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md": [
+      "qemu-a6700"
+    ],
+    "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md": [
+      "qemu-a6700"
+    ],
+    "9524-a6700-cp-static-census-round-3-recall-audit-scanner-sweep-fixes-and-audit-source-items.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

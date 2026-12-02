@@ -1,0 +1,483 @@
+{
+  "audit": {
+    "rounds": [
+      {
+        "added": {
+          "contracts": 0,
+          "functions": 347,
+          "intids": 0,
+          "pages": 12,
+          "registers": 306,
+          "tasks": 0
+        },
+        "previous_counts": {
+          "contracts": 22,
+          "functions": 3746,
+          "intids": 194,
+          "pages": 163,
+          "registers": 2765,
+          "tasks": 280
+        },
+        "round": 1,
+        "rule": "new pages, registers and functions carry source=audit (state LOCATED); existing items keep state, evidence, verifier mark and note; contracts, INTIDs and tasks are unchanged"
+      }
+    ]
+  },
+  "contracts_count": 22,
+  "domains": {
+    "AIF": {
+      "contracts": 2,
+      "filename": "AIF.json",
+      "functions": 153,
+      "intids": 29,
+      "pages": 52,
+      "registers": 864,
+      "tasks": 0
+    },
+    "GPE": {
+      "contracts": 1,
+      "filename": "GPE.json",
+      "functions": 6,
+      "intids": 4,
+      "pages": 2,
+      "registers": 12,
+      "tasks": 0
+    },
+    "ISP": {
+      "contracts": 2,
+      "filename": "ISP.json",
+      "functions": 55,
+      "intids": 30,
+      "pages": 24,
+      "registers": 168,
+      "tasks": 0
+    },
+    "JPG": {
+      "contracts": 1,
+      "filename": "JPG.json",
+      "functions": 1,
+      "intids": 5,
+      "pages": 16,
+      "registers": 36,
+      "tasks": 0
+    },
+    "LDR": {
+      "contracts": 2,
+      "filename": "LDR.json",
+      "functions": 6,
+      "intids": 0,
+      "pages": 1,
+      "registers": 17,
+      "tasks": 0
+    },
+    "LINK": {
+      "contracts": 1,
+      "filename": "LINK.json",
+      "functions": 3,
+      "intids": 18,
+      "pages": 4,
+      "registers": 14,
+      "tasks": 0
+    },
+    "PERI": {
+      "contracts": 1,
+      "filename": "PERI.json",
+      "functions": 75,
+      "intids": 23,
+      "pages": 5,
+      "registers": 48,
+      "tasks": 0
+    },
+    "PIPE": {
+      "contracts": 1,
+      "filename": "PIPE.json",
+      "functions": 1122,
+      "intids": 1,
+      "pages": 3,
+      "registers": 485,
+      "tasks": 1
+    },
+    "RES": {
+      "contracts": 2,
+      "filename": "RES.json",
+      "functions": 49,
+      "intids": 59,
+      "pages": 14,
+      "registers": 125,
+      "tasks": 279
+    },
+    "SCU": {
+      "contracts": 6,
+      "filename": "SCU.json",
+      "functions": 52,
+      "intids": 0,
+      "pages": 6,
+      "registers": 59,
+      "tasks": 0
+    },
+    "STOR": {
+      "contracts": 1,
+      "filename": "STOR.json",
+      "functions": 245,
+      "intids": 0,
+      "pages": 15,
+      "registers": 339,
+      "tasks": 0
+    },
+    "TMR": {
+      "contracts": 1,
+      "filename": "TMR.json",
+      "functions": 16,
+      "intids": 11,
+      "pages": 2,
+      "registers": 7,
+      "tasks": 0
+    },
+    "VPH": {
+      "contracts": 1,
+      "filename": "VPH.json",
+      "functions": 2310,
+      "intids": 14,
+      "pages": 31,
+      "registers": 897,
+      "tasks": 0
+    }
+  },
+  "functions_count": 4093,
+  "image_base": "0x00108000",
+  "image_bytes": 17892024,
+  "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+  "intids_count": 194,
+  "pages_count": 175,
+  "registers_count": 3071,
+  "schema": "cpmap-denominators-v1",
+  "sources": {
+    "by_domain": {
+      "AIF": {
+        "contracts": {
+          "table": 2
+        },
+        "functions": {
+          "audit": 31,
+          "ghidra": 102,
+          "sweep": 20
+        },
+        "intids": {
+          "table": 29
+        },
+        "pages": {
+          "audit": 4,
+          "ghidra": 33,
+          "sweep": 15
+        },
+        "registers": {
+          "audit": 113,
+          "ghidra": 378,
+          "sweep": 373
+        },
+        "tasks": {}
+      },
+      "GPE": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 1,
+          "sweep": 5
+        },
+        "intids": {
+          "table": 4
+        },
+        "pages": {
+          "sweep": 2
+        },
+        "registers": {
+          "sweep": 12
+        },
+        "tasks": {}
+      },
+      "ISP": {
+        "contracts": {
+          "table": 2
+        },
+        "functions": {
+          "audit": 7,
+          "ghidra": 41,
+          "sweep": 7
+        },
+        "intids": {
+          "table": 30
+        },
+        "pages": {
+          "audit": 4,
+          "ghidra": 12,
+          "sweep": 1,
+          "table-indirect": 7
+        },
+        "registers": {
+          "audit": 75,
+          "ghidra": 87,
+          "sweep": 6
+        },
+        "tasks": {}
+      },
+      "JPG": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "sweep": 1
+        },
+        "intids": {
+          "table": 5
+        },
+        "pages": {
+          "sweep": 1,
+          "table-indirect": 15
+        },
+        "registers": {
+          "sweep": 36
+        },
+        "tasks": {}
+      },
+      "LDR": {
+        "contracts": {
+          "table": 2
+        },
+        "functions": {
+          "audit": 1,
+          "sweep": 5
+        },
+        "intids": {},
+        "pages": {
+          "ghidra": 1
+        },
+        "registers": {
+          "audit": 2,
+          "ghidra": 1,
+          "sweep": 14
+        },
+        "tasks": {}
+      },
+      "LINK": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "ghidra": 1,
+          "sweep": 2
+        },
+        "intids": {
+          "table": 18
+        },
+        "pages": {
+          "ghidra": 2,
+          "sweep": 2
+        },
+        "registers": {
+          "ghidra": 3,
+          "sweep": 11
+        },
+        "tasks": {}
+      },
+      "PERI": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 1,
+          "ghidra": 72,
+          "sweep": 2
+        },
+        "intids": {
+          "table": 23
+        },
+        "pages": {
+          "ghidra": 5
+        },
+        "registers": {
+          "audit": 1,
+          "ghidra": 46,
+          "sweep": 1
+        },
+        "tasks": {}
+      },
+      "PIPE": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 35,
+          "ghidra": 586,
+          "sweep": 501
+        },
+        "intids": {
+          "table": 1
+        },
+        "pages": {
+          "ghidra": 3
+        },
+        "registers": {
+          "audit": 1,
+          "ghidra": 320,
+          "sweep": 164
+        },
+        "tasks": {
+          "table": 1
+        }
+      },
+      "RES": {
+        "contracts": {
+          "table": 2
+        },
+        "functions": {
+          "audit": 17,
+          "ghidra": 27,
+          "sweep": 5
+        },
+        "intids": {
+          "table": 59
+        },
+        "pages": {
+          "audit": 3,
+          "ghidra": 9,
+          "sweep": 2
+        },
+        "registers": {
+          "audit": 38,
+          "ghidra": 63,
+          "sweep": 24
+        },
+        "tasks": {
+          "table": 279
+        }
+      },
+      "SCU": {
+        "contracts": {
+          "table": 6
+        },
+        "functions": {
+          "audit": 9,
+          "ghidra": 34,
+          "sweep": 9
+        },
+        "intids": {},
+        "pages": {
+          "ghidra": 5,
+          "sweep": 1
+        },
+        "registers": {
+          "audit": 6,
+          "ghidra": 41,
+          "sweep": 12
+        },
+        "tasks": {}
+      },
+      "STOR": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 82,
+          "ghidra": 155,
+          "sweep": 8
+        },
+        "intids": {},
+        "pages": {
+          "audit": 1,
+          "ghidra": 13,
+          "sweep": 1
+        },
+        "registers": {
+          "audit": 46,
+          "ghidra": 287,
+          "sweep": 6
+        },
+        "tasks": {}
+      },
+      "TMR": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 7,
+          "ghidra": 8,
+          "sweep": 1
+        },
+        "intids": {
+          "table": 11
+        },
+        "pages": {
+          "ghidra": 2
+        },
+        "registers": {
+          "audit": 2,
+          "ghidra": 5
+        },
+        "tasks": {}
+      },
+      "VPH": {
+        "contracts": {
+          "table": 1
+        },
+        "functions": {
+          "audit": 156,
+          "ghidra": 838,
+          "sweep": 1316
+        },
+        "intids": {
+          "table": 14
+        },
+        "pages": {
+          "ghidra": 9,
+          "sweep": 1,
+          "table-indirect": 21
+        },
+        "registers": {
+          "audit": 22,
+          "ghidra": 432,
+          "sweep": 443
+        },
+        "tasks": {}
+      }
+    },
+    "total": {
+      "contracts": {
+        "table": 22
+      },
+      "functions": {
+        "audit": 347,
+        "ghidra": 1864,
+        "sweep": 1882
+      },
+      "intids": {
+        "table": 194
+      },
+      "pages": {
+        "audit": 12,
+        "ghidra": 94,
+        "sweep": 26,
+        "table-indirect": 43
+      },
+      "registers": {
+        "audit": 306,
+        "ghidra": 1663,
+        "sweep": 1102
+      },
+      "tasks": {
+        "table": 280
+      }
+    }
+  },
+  "sources_rule": "Every item counts once in its metric denominator and in the overall percentage, whatever its source; the per-source counts below split the same totals (ghidra + sweep + table-indirect + table = denominator).",
+  "tasks_count": 280,
+  "version": 2,
+  "weights": {
+    "contracts": 0.2,
+    "functions": 0.15,
+    "intids": 0.1,
+    "pages": 0.15,
+    "registers": 0.3,
+    "tasks": 0.1
+  }
+}

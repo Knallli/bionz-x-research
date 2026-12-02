@@ -1,0 +1,4499 @@
+{
+ "shard": "M7",
+ "range": [
+  "0xF9000000",
+  "0xFFFFFFFF"
+ ],
+ "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+ "counts": {
+  "lead_pages": 482,
+  "confirmed_pages": 69,
+  "unconfirmed_pages": 415,
+  "functions": 69,
+  "sites": 138,
+  "poll_loops": 0
+ },
+ "pages": [
+  {
+   "page": "0xF980F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x004FB880",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "W",
+       "site": "0x004FBA4A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xF984F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0035C418",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x0035C46A",
+       "w": 4
+      },
+      {
+       "off": "0x15",
+       "kind": "W",
+       "site": "0x0035C46E",
+       "w": 1
+      },
+      {
+       "off": "0x19",
+       "kind": "W",
+       "site": "0x0035C460",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xF9901000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x002EE70C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "W",
+       "site": "0x002EE9DA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xF9911000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0024A23C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x0024A702",
+       "w": 1
+      },
+      {
+       "off": "0x1",
+       "kind": "W",
+       "site": "0x0024A704",
+       "w": 1
+      },
+      {
+       "off": "0x2",
+       "kind": "W",
+       "site": "0x0024A744",
+       "w": 1
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x0024A672",
+       "w": 1
+      },
+      {
+       "off": "0x5",
+       "kind": "W",
+       "site": "0x0024A674",
+       "w": 1
+      },
+      {
+       "off": "0x6",
+       "kind": "W",
+       "site": "0x0024A6B4",
+       "w": 1
+      },
+      {
+       "off": "0x7",
+       "kind": "W",
+       "site": "0x0024A6B6",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xF9E0F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00330944",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x00330E4C",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x00330E54",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xF9E2F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00230AF8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xD",
+       "kind": "W",
+       "site": "0x00230B44",
+       "w": 1
+      },
+      {
+       "off": "0x34",
+       "kind": "W",
+       "site": "0x00230B58",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "R",
+       "site": "0x00230B4C",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x00230B48",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "W",
+       "site": "0x00230B40",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xF9EAF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0035B950",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x0035BA3A",
+       "w": 1
+      },
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x0035BA32",
+       "w": 1
+      },
+      {
+       "off": "0x1D",
+       "kind": "W",
+       "site": "0x0035BA20",
+       "w": 1
+      },
+      {
+       "off": "0x34",
+       "kind": "W",
+       "site": "0x0035BA1A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFA012000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00504FD4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x0050519A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA018000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0038E3EC",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "R",
+       "site": "0x0038EA58",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x0038EA52",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA032000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00371884",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x00371F52",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA08F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x004584AC",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x004587C4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA093000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0053D038",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1",
+       "kind": "W",
+       "site": "0x0053D18E",
+       "w": 1
+      },
+      {
+       "off": "0xD",
+       "kind": "W",
+       "site": "0x0053D19C",
+       "w": 1
+      },
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x0053D194",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x0053D192",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA12F000",
+   "size": "0x1000",
+   "domain": "uleEncodeJpegBase.cpp",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0045AAC4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x0045AC90",
+       "w": 1
+      }
+     ],
+     "strings": [
+      "uleEncodeJpegBase.cpp"
+     ]
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA130000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x008777A6",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "RMW",
+       "site": "0x008778E0",
+       "w": 2
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFA1F0000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00AB50A8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x4",
+       "kind": "R",
+       "site": "0x00AB5122",
+       "w": 2
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA212000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001D50F8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x64",
+       "kind": "R",
+       "site": "0x001D5A56",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA34F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0045C5AC",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1",
+       "kind": "W",
+       "site": "0x0045C784",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA8CF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001CD924",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x001CDCFC",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x001CDCF6",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFA98F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00345F36",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "R",
+       "site": "0x00345F6C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFAB8F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001AB5B8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x34",
+       "kind": "W",
+       "site": "0x001AB82E",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFAD4F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00472884",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1C",
+       "kind": "R",
+       "site": "0x0047292E",
+       "w": 4
+      },
+      {
+       "off": "0x138",
+       "kind": "R",
+       "site": "0x00472944",
+       "w": 8
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFAEAF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00ED6B74",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x50",
+       "kind": "W",
+       "site": "0x00EDA604",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB052000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001D4E14",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x001D50DC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB062000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00248E90",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x0024918C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB7EF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00160958",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x40",
+       "kind": "W",
+       "site": "0x00160AAE",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB8DF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0049FAA0",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "W",
+       "site": "0x004A0152",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB925000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0027E1A4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x0027E332",
+       "w": 1
+      },
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x0027E330",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x0027E31E",
+       "w": 4
+      },
+      {
+       "off": "0x40",
+       "kind": "W",
+       "site": "0x0027E33C",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "R",
+       "site": "0x0027E336",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x0027E320",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB9AF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00274E60",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x64",
+       "kind": "R",
+       "site": "0x00275214",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFB9FF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x004510B8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x0045143A",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFBA6F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001A02F0",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x5",
+       "kind": "R",
+       "site": "0x001A036C",
+       "w": 1
+      },
+      {
+       "off": "0x31",
+       "kind": "W",
+       "site": "0x001A0388",
+       "w": 1
+      },
+      {
+       "off": "0x44",
+       "kind": "R",
+       "site": "0x001A0372",
+       "w": 4
+      },
+      {
+       "off": "0x64",
+       "kind": "R",
+       "site": "0x001A0370",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFBB14000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0019A67C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x0019A6FE",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFBB66000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00271D94",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x00271E10",
+       "w": 1
+      },
+      {
+       "off": "0x34",
+       "kind": "W",
+       "site": "0x00271E0A",
+       "w": 4
+      },
+      {
+       "off": "0x44",
+       "kind": "R",
+       "site": "0x00271E08",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFBECF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00595E70",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x005960AC",
+       "w": 1
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x005960A8",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFBF4F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0046F614",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x15",
+       "kind": "W",
+       "site": "0x0046F702",
+       "w": 1
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x0046F70A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFC04F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x007BAC3C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC",
+       "kind": "R",
+       "site": "0x007BACD6",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFC14F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0022384C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "R",
+       "site": "0x0022389E",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFC4AF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0045B124",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xD",
+       "kind": "W",
+       "site": "0x0045B328",
+       "w": 1
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x0045B320",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x0045B35E",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFC56F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00596E98",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x00596F28",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFC5CF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0057B87C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x4",
+       "kind": "R",
+       "site": "0x0057BB4A",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x0057BB52",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFCB8F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00596D38",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x00596E64",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFCD3F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0059B2E4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x40",
+       "kind": "W",
+       "site": "0x0059B4E4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFD24F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00275C5C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x00275F16",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFD72F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x007458FA",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x007459BC",
+       "w": 2
+      },
+      {
+       "off": "0x2",
+       "kind": "W",
+       "site": "0x007459D6",
+       "w": 2
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x007459EA",
+       "w": 2
+      },
+      {
+       "off": "0x6",
+       "kind": "W",
+       "site": "0x007459FA",
+       "w": 2
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFD8EF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x003DB720",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "W",
+       "site": "0x003DB85A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFDA0F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00285F28",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x00285FE8",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFDD6F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00ED674C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x50",
+       "kind": "W",
+       "site": "0x00ED67BC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFDE8F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00470B20",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "R",
+       "site": "0x00470BE2",
+       "w": 1
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x00470BD2",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFEF6F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x004192C8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x0041942A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF060000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B13260",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xE38",
+       "kind": "W",
+       "site": "0x00B135CC",
+       "w": 4
+      },
+      {
+       "off": "0xE3C",
+       "kind": "W",
+       "site": "0x00B135D0",
+       "w": 4
+      },
+      {
+       "off": "0xE40",
+       "kind": "W",
+       "site": "0x00B135D4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF0EF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x002D7548",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x40",
+       "kind": "W",
+       "site": "0x002D7BBA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00421750",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "W",
+       "site": "0x004217C0",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 2,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFF1AF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0029CA4C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x4",
+       "kind": "R",
+       "site": "0x0029CB9C",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF22F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0059FB84",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x2E",
+       "kind": "R",
+       "site": "0x0059FD04",
+       "w": 1
+      },
+      {
+       "off": "0x484",
+       "kind": "W",
+       "site": "0x0059FD4A",
+       "w": 4
+      },
+      {
+       "off": "0x644",
+       "kind": "R",
+       "site": "0x0059FD10",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF3AF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00481A56",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x00481AA2",
+       "w": 1
+      },
+      {
+       "off": "0x64",
+       "kind": "R",
+       "site": "0x00481AA0",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF54F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x005968C4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x005969D6",
+       "w": 1
+      },
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x005969E4",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF840000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00C29892",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x00C2990E",
+       "w": 2
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFF8A0000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B13260",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xE38",
+       "kind": "W",
+       "site": "0x00B134C4",
+       "w": 4
+      },
+      {
+       "off": "0xE3C",
+       "kind": "W",
+       "site": "0x00B134C8",
+       "w": 4
+      },
+      {
+       "off": "0xE40",
+       "kind": "W",
+       "site": "0x00B134CC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF9AF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00ED64C2",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x50",
+       "kind": "W",
+       "site": "0x00ED66BA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFF9CF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0059D28C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x5",
+       "kind": "R",
+       "site": "0x0059D47A",
+       "w": 1
+      },
+      {
+       "off": "0x30",
+       "kind": "R",
+       "site": "0x0059D478",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x0059D47E",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFFBCF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00230780",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x002308C6",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00273E6C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x44",
+       "kind": "R",
+       "site": "0x002740D2",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 2,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFFFCC000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00D7537C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x00D776C8",
+       "w": 8
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFFFF0000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "I",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00EAB61E",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x40",
+       "kind": "W",
+       "site": "0x00EB60B6",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xFFFF8000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "I",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0030BDB8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1",
+       "kind": "W",
+       "site": "0x0030BEBA",
+       "w": 8
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xFFFFF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "unmapped",
+   "model_ref": "cp_unmapped_ops (cp.unmapped catch-all)",
+   "label": "I",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x002FA1E0",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x54",
+       "kind": "R",
+       "site": "0x002FAAD0",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9465",
+    "E9481",
+    "E9503"
+   ],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xFE06F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader0 (RAM 0xFE000000..0xFE4FFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x002D1148",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x11",
+       "kind": "W",
+       "site": "0x002D11E6",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x002D11E4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFE0CF000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader0 (RAM 0xFE000000..0xFE4FFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0084DD98",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x0084DE4C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFE18F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader0 (RAM 0xFE000000..0xFE4FFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00ED64C2",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x38",
+       "kind": "W",
+       "site": "0x00ED66B8",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xFE28F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader0 (RAM 0xFE000000..0xFE4FFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00360FC4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x003610B2",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFE42F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader0 (RAM 0xFE000000..0xFE4FFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x004730EC",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "R",
+       "site": "0x004732DC",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x004732C6",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "R",
+       "site": "0x004732CC",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "W",
+       "site": "0x004732BA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  },
+  {
+   "page": "0xFEC6F000",
+   "size": "0x1000",
+   "domain": "U",
+   "model": "opt-in",
+   "model_ref": "cp-loader=on: cp_loader_ram[] cp.loader1 (RAM 0xFE800000..0xFECFFFFF)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00474060",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x9",
+       "kind": "W",
+       "site": "0x0047415E",
+       "w": 1
+      },
+      {
+       "off": "0x14",
+       "kind": "R",
+       "site": "0x0047414E",
+       "w": 4
+      },
+      {
+       "off": "0x54",
+       "kind": "W",
+       "site": "0x0047415A",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9217"
+   ],
+   "support": "lit-or-via-only",
+   "verify": "unverified-suspect"
+  }
+ ],
+ "unconfirmed": [
+  {
+   "page": "0xF900F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF910F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9116000",
+   "refs": 1
+  },
+  {
+   "page": "0xF914F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF916F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9174000",
+   "refs": 1
+  },
+  {
+   "page": "0xF917D000",
+   "refs": 2
+  },
+  {
+   "page": "0xF92EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9312000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9354000",
+   "refs": 2
+  },
+  {
+   "page": "0xF938F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF93A0000",
+   "refs": 1
+  },
+  {
+   "page": "0xF950F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF952F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF959F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF95AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF95EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF962F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF964F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF968F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF96AF000",
+   "refs": 2
+  },
+  {
+   "page": "0xF96EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF97CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF982F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF984E000",
+   "refs": 1
+  },
+  {
+   "page": "0xF98AF000",
+   "refs": 2
+  },
+  {
+   "page": "0xF9900000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9905000",
+   "refs": 53
+  },
+  {
+   "page": "0xF990A000",
+   "refs": 1
+  },
+  {
+   "page": "0xF990C000",
+   "refs": 1
+  },
+  {
+   "page": "0xF993D000",
+   "refs": 1
+  },
+  {
+   "page": "0xF994B000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9968000",
+   "refs": 1
+  },
+  {
+   "page": "0xF99A1000",
+   "refs": 1
+  },
+  {
+   "page": "0xF99AD000",
+   "refs": 1
+  },
+  {
+   "page": "0xF99DF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9A1F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9A6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9ACF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B01000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B06000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B0D000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B43000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B4F000",
+   "refs": 3
+  },
+  {
+   "page": "0xF9B57000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B5E000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9B6F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF9BA8000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9BAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9BB0000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9BCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9C2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9C4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9D2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9D8F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9DB2000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9DBF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9DCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9E30000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9E6F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF9F1F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9F4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF9FEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA010000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA01B000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA02B000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA062000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA06F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA07F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA0FB000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA10E000",
+   "refs": 15
+  },
+  {
+   "page": "0xFA10F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA142000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA144000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA16F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA18F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA1F4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA1FA000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA1FD000",
+   "refs": 2
+  },
+  {
+   "page": "0xFA217000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA28F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA2E3000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA2FF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA30F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA3EF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFA422000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA42F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFA48F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA4AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA516000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA52F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFA53F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA556000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA58F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA5F0000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA5FD000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA6EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA78F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA7CF000",
+   "refs": 4
+  },
+  {
+   "page": "0xFA81F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA82F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA8BF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFA9CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAA0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAA2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAA4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAB30000",
+   "refs": 2
+  },
+  {
+   "page": "0xFACFF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAD18000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAD5F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFAD9A000",
+   "refs": 2
+  },
+  {
+   "page": "0xFAE5F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAF4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAF6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAF7F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAFAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFAFFA000",
+   "refs": 2
+  },
+  {
+   "page": "0xFAFFE000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB001000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB00B000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB010000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB011000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB014000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB016000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB017000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB01F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB022000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB024000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB034000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB040000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB041000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB04C000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB056000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB06E000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB094000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB0B2000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB0E4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB107000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB12D000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB1DF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB20F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB24F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB28F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB2AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB2CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB30F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB42F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB46F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB4EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB522000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB52F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB54F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB58F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB5AF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB62F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB66F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB6CF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFB6EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB70F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB72F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB79F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB831000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB88F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB922000",
+   "refs": 1
+  },
+  {
+   "page": "0xFB98F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBA00000",
+   "refs": 3
+  },
+  {
+   "page": "0xFBA04000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBA40000",
+   "refs": 2
+  },
+  {
+   "page": "0xFBA63000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBA92000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBAB1000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBB0B000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBB0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBB13000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBB34000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBB3F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBC00000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBC4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBC9F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBCAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBD0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFBE6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC05F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC08F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC0FC000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC10F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC18F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC1F3000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC22F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC28F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC2E1000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC30F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC34F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC38F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC3C0000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC3FF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC44F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC46F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFC48F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC50F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC64F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC66F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFC6EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC70F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC72F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC74F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC7FF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC80F000",
+   "refs": 5
+  },
+  {
+   "page": "0xFC82F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFC8CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFC98F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCABF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCBCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCC0F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFCCCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCD4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCD8F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFCECF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCEEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCF0F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFCFAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFCFCF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFD03F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD0AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD101000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD26F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFD27F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD2EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD32F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD38F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD3CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD48F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD4EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD58F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD5AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD61F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD70F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD75F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFD76F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFD82F000",
+   "refs": 6
+  },
+  {
+   "page": "0xFD86F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDA9F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDACF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDAEF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFDB4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDD0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDD2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDD4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDDDF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDE0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDF3B000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDF4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDF6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFDF8F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE000000",
+   "refs": 2
+  },
+  {
+   "page": "0xFE011000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE021000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE2AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE3AF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFE431000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE46F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE4CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE52F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE56F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE59F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE5AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE5CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE62F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE640000",
+   "refs": 3
+  },
+  {
+   "page": "0xFE6AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE76F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE7EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFE81F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFEACF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEB7F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEB80000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEBAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEBCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFECCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFED6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEDAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEE00000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEE1F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEEDF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEEEE000",
+   "refs": 2
+  },
+  {
+   "page": "0xFEF2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEF4F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFEFEE000",
+   "refs": 1
+  },
+  {
+   "page": "0xFEFEF000",
+   "refs": 5
+  },
+  {
+   "page": "0xFEFFA000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF000000",
+   "refs": 5
+  },
+  {
+   "page": "0xFF001000",
+   "refs": 3
+  },
+  {
+   "page": "0xFF00E000",
+   "refs": 10
+  },
+  {
+   "page": "0xFF00F000",
+   "refs": 48
+  },
+  {
+   "page": "0xFF010000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF02F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF041000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF04F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF05F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF070000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF0CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF0DF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF0FF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF1CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF1FF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFF28F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF2AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF2EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF320000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF32F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF3FF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF42F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF48F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF5CF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF5EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF63F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF64F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF6AF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF6DF000",
+   "refs": 6
+  },
+  {
+   "page": "0xFF78F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF7EF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF802000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF80F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF84F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF85F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFF86F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFF87F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF89F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF90F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF92F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF94F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF98F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFF99F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFA0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFAAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFACF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFB2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFB8F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFBE0000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFBEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFC2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFC4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFC5F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFC90000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFCCD000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFCCF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFCEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFCF5000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFCFF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFD6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFD7F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFD87000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFD8F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFDE4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFDF3000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFDFD000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFDFF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFE00000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFE0F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFE2F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFE48000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFE4E000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFE56000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFE5F000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFE6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFEAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFEBF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFEDF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFEE0000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFEE4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFEFF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFF00000",
+   "refs": 8
+  },
+  {
+   "page": "0xFFF0B000",
+   "refs": 3
+  },
+  {
+   "page": "0xFFF0D000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFF0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF50000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF63000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF7F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF80000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFF8F000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFAF000",
+   "refs": 5
+  },
+  {
+   "page": "0xFFFB0000",
+   "refs": 4
+  },
+  {
+   "page": "0xFFFBB000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFBF000",
+   "refs": 4
+  },
+  {
+   "page": "0xFFFC1000",
+   "refs": 24
+  },
+  {
+   "page": "0xFFFC9000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFFCE000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFCF000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFD9000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFDC000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFFE0000",
+   "refs": 3
+  },
+  {
+   "page": "0xFFFE3000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFE4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFE6000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFE7000",
+   "refs": 3
+  },
+  {
+   "page": "0xFFFE8000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFFEA000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFEE000",
+   "refs": 6
+  },
+  {
+   "page": "0xFFFEF000",
+   "refs": 2
+  },
+  {
+   "page": "0xFFFF1000",
+   "refs": 11
+  },
+  {
+   "page": "0xFFFF2000",
+   "refs": 10
+  },
+  {
+   "page": "0xFFFF3000",
+   "refs": 7
+  },
+  {
+   "page": "0xFFFF4000",
+   "refs": 1
+  },
+  {
+   "page": "0xFFFF5000",
+   "refs": 3
+  },
+  {
+   "page": "0xFFFF6000",
+   "refs": 9
+  },
+  {
+   "page": "0xFFFF7000",
+   "refs": 12
+  },
+  {
+   "page": "0xFFFF9000",
+   "refs": 17
+  },
+  {
+   "page": "0xFFFFA000",
+   "refs": 6
+  },
+  {
+   "page": "0xFFFFB000",
+   "refs": 13
+  },
+  {
+   "page": "0xFFFFC000",
+   "refs": 36
+  },
+  {
+   "page": "0xFFFFD000",
+   "refs": 35
+  },
+  {
+   "page": "0xFFFFE000",
+   "refs": 53
+  }
+ ],
+ "other_windows": [
+  {
+   "block": "0x90040000",
+   "size": "0x10000",
+   "refs": 102,
+   "top_functions": [
+    "0x001E4F48",
+    "0x0044D0E0",
+    "0x0044D574"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92020000",
+   "size": "0x10000",
+   "refs": 3,
+   "top_functions": [
+    "0x00453584",
+    "0x00456D84",
+    "0x0055C2FC"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92030000",
+   "size": "0x10000",
+   "refs": 4,
+   "top_functions": [
+    "0x004D0114",
+    "0x00531000",
+    "0x005A34C8"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92040000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x0073399A"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92050000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00228998"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92060000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x0048ABA0"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92070000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x005630BC"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92080000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x0037DA84"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92120000",
+   "size": "0x10000",
+   "refs": 11,
+   "top_functions": [
+    "0x00725A10",
+    "0x00231984",
+    "0x007243B0"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92150000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00A0C29A"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x921D0000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00A55330"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x921E0000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00E9AD68"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92240000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00ED64C2"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92320000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00A6303A"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92330000",
+   "size": "0x10000",
+   "refs": 31,
+   "top_functions": [
+    "0x001A9848",
+    "0x001A9A90",
+    "0x001A9F7C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92340000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00A52F2C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92490000",
+   "size": "0x10000",
+   "refs": 5,
+   "top_functions": [
+    "0x002348F4",
+    "0x003C9A44",
+    "0x004497E8"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x925C0000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00485D84"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x927D0000",
+   "size": "0x10000",
+   "refs": 12,
+   "top_functions": [
+    "0x001D9C9C",
+    "0x0069BE48",
+    "0x0069D1AE"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92810000",
+   "size": "0x10000",
+   "refs": 4,
+   "top_functions": [
+    "0x00165528",
+    "0x0056D6FC",
+    "0x0056D7D0"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92840000",
+   "size": "0x10000",
+   "refs": 401,
+   "top_functions": [
+    "0x001D2634",
+    "0x010BC3CA",
+    "0x001BBDD8"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92850000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x005814F4"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92870000",
+   "size": "0x10000",
+   "refs": 8,
+   "top_functions": [
+    "0x003FD6D0",
+    "0x003FD74C",
+    "0x004001B4"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92890000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00B7B864"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x928A0000",
+   "size": "0x10000",
+   "refs": 2,
+   "top_functions": [
+    "0x00BD30EE",
+    "0x00BD3132"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x928C0000",
+   "size": "0x10000",
+   "refs": 31,
+   "top_functions": [
+    "0x0016A850",
+    "0x0016CFFC",
+    "0x001943F0"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x928D0000",
+   "size": "0x10000",
+   "refs": 11,
+   "top_functions": [
+    "0x001650DC",
+    "0x0019D37C",
+    "0x0062DBCE"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92900000",
+   "size": "0x10000",
+   "refs": 7,
+   "top_functions": [
+    "0x0016A2EC",
+    "0x0016A3B8",
+    "0x0016AA5C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x929A0000",
+   "size": "0x10000",
+   "refs": 10,
+   "top_functions": [
+    "0x0023160C",
+    "0x00722EBE",
+    "0x00723010"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x929C0000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00E7E90C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92A00000",
+   "size": "0x10000",
+   "refs": 2,
+   "top_functions": [
+    "0x0057AB1C",
+    "0x00E7E90C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92A20000",
+   "size": "0x10000",
+   "refs": 94,
+   "top_functions": [
+    "0x004A6F10",
+    "0x0058A36C",
+    "0x0058AA20"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92A40000",
+   "size": "0x10000",
+   "refs": 3,
+   "top_functions": [
+    "0x00250958",
+    "0x00250AFC",
+    "0x00250DA4"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92A50000",
+   "size": "0x10000",
+   "refs": 10,
+   "top_functions": [
+    "0x00AAB1C0",
+    "0x003BF7D0",
+    "0x0041AAF8"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92B40000",
+   "size": "0x10000",
+   "refs": 7,
+   "top_functions": [
+    "0x0048B110",
+    "0x00583774",
+    "0x00BE526C"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92C30000",
+   "size": "0x10000",
+   "refs": 1,
+   "top_functions": [
+    "0x00E9AD68"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92C60000",
+   "size": "0x10000",
+   "refs": 2,
+   "top_functions": [
+    "0x006B1110"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92CC0000",
+   "size": "0x10000",
+   "refs": 11,
+   "top_functions": [
+    "0x0067ACCA",
+    "0x0067B318",
+    "0x001A7DC2"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92E60000",
+   "size": "0x10000",
+   "refs": 77,
+   "top_functions": [
+    "0x00279918",
+    "0x0027B950",
+    "0x00284D80"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  },
+  {
+   "block": "0x92F00000",
+   "size": "0x10000",
+   "refs": 21,
+   "top_functions": [
+    "0x001622DC",
+    "0x00164184",
+    "0x001551B4"
+   ],
+   "note": "cp_ram[] cp.memcfg3 RAM window (uc, 0x80000000..0xBFFFFFFF, always on): constants only; not an MMIO page; no access tracing performed"
+  }
+ ],
+ "method": "cp_image_index heuristic refs (value-level leads) -> capstone disassembly of each ldr/movw/adr site; base register tracked <=120 insns (add/sub/mov copies; cleared by other writes and by bl on caller-saved regs); access = constant+offset. Poll loop = load, tst/and/cmp with immediate, conditional branch back over the load. Function starts heuristic (push/LR). Strings = ldr-literal pointers to ASCII text in the same heuristic function (<=5, <=40 chars). Reach not computed: unknown.",
+ "caveats": [
+  "Labels O = disassembly-confirmed by script; not individually re-read by hand.",
+  "Model status = cp_unmapped_ops fail-closed catch-all: no always-on or opt-in MMIO region covers F9..FF except cp.loader0/1 (opt-in cp-loader=on) in FE windows.",
+  "FF window: values such as 0xFFFFFFFF-style masks are excluded unless a load/store uses them as base.",
+  "Poll-loop coverage is limited to loads reached by the register trace; 0 loops = none found among the 69 traced access sites (detector checked on synthetic beq/bne loops). Unconfirmed pages may still hold polls reached via stack or call-argument pointers.",
+  "Sensitivity: 40-insn and 120-insn windows give 68 and 69 confirmed pages; the 120 run is the one written.",
+  "Constants with misaligned low bits (e.g. 0xFBA6F7CE) are lead values from data-like literal pools; labelled I."
+ ],
+ "verification": {
+  "verifier": "claude-sonnet-5-5 medium",
+  "seed": 5510,
+  "sampled": 8,
+  "pass": 0,
+  "fail": 8,
+  "precision": 0.0,
+  "rule": "page verify=FAIL if in verifier fail list; unverified-suspect + label U if the page constant has no movw/movt pair anywhere in the image (support=lit-or-via-only); otherwise sampled-pass-or-unsampled, label as written by the worker",
+  "poll_loops_sampled": null,
+  "page_marks": {
+   "lit-or-via-only|unverified-suspect": 58,
+   "lit-or-via-only|FAIL": 8,
+   "movw-movt|sampled-pass-or-unsampled": 3
+  }
+ }
+}

@@ -1,0 +1,2441 @@
+{
+ "shard": "M4",
+ "range": [
+  "0xF4800000",
+  "0xF4FFFFFF"
+ ],
+ "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
+ "counts": {
+  "lead_pages": 44,
+  "confirmed_pages": 13,
+  "unconfirmed_pages": 31,
+  "functions": 26,
+  "sites": 831,
+  "poll_loops": 8
+ },
+ "pages": [
+  {
+   "page": "0xF48A0000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B47782",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "W",
+       "site": "0x00B47932",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B4793E",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B47944",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B47950",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B47956",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B47962",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B47968",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "RMW",
+       "site": "0x00B47974",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "RMW",
+       "site": "0x00B4797A",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "RMW",
+       "site": "0x00B47986",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "RMW",
+       "site": "0x00B4798C",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "RMW",
+       "site": "0x00B47998",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B47078",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x87C",
+       "kind": "R",
+       "site": "0x00B470B4",
+       "w": 4
+      },
+      {
+       "off": "0x87D",
+       "kind": "R",
+       "site": "0x00B470B0",
+       "w": 4
+      },
+      {
+       "off": "0x87E",
+       "kind": "R",
+       "site": "0x00B470A8",
+       "w": 4
+      },
+      {
+       "off": "0x87F",
+       "kind": "R",
+       "site": "0x00B470AC",
+       "w": 4
+      },
+      {
+       "off": "0x880",
+       "kind": "R",
+       "site": "0x00B470D2",
+       "w": 4
+      },
+      {
+       "off": "0x881",
+       "kind": "R",
+       "site": "0x00B470D6",
+       "w": 4
+      },
+      {
+       "off": "0x882",
+       "kind": "R",
+       "site": "0x00B470EE",
+       "w": 4
+      },
+      {
+       "off": "0x883",
+       "kind": "R",
+       "site": "0x00B470EA",
+       "w": 4
+      },
+      {
+       "off": "0x884",
+       "kind": "R",
+       "site": "0x00B470E2",
+       "w": 4
+      },
+      {
+       "off": "0x885",
+       "kind": "R",
+       "site": "0x00B470E6",
+       "w": 4
+      },
+      {
+       "off": "0x886",
+       "kind": "R",
+       "site": "0x00B47108",
+       "w": 4
+      },
+      {
+       "off": "0x887",
+       "kind": "R",
+       "site": "0x00B4710C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B46F10",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x00B4702E",
+       "w": 4
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00B47038",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B47042",
+       "w": 4
+      },
+      {
+       "off": "0xC",
+       "kind": "W",
+       "site": "0x00B47044",
+       "w": 4
+      },
+      {
+       "off": "0x10",
+       "kind": "W",
+       "site": "0x00B47046",
+       "w": 4
+      },
+      {
+       "off": "0x800",
+       "kind": "W",
+       "site": "0x00B47074",
+       "w": 4
+      },
+      {
+       "off": "0x810",
+       "kind": "W",
+       "site": "0x00B47066",
+       "w": 4
+      },
+      {
+       "off": "0x814",
+       "kind": "RMW",
+       "site": "0x00B47052",
+       "w": 4
+      },
+      {
+       "off": "0x814",
+       "kind": "RMW",
+       "site": "0x00B47058",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B46A82",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B46D88",
+       "w": 4
+      },
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B46D94",
+       "w": 4
+      },
+      {
+       "off": "0x410",
+       "kind": "R",
+       "site": "0x00B46DA4",
+       "w": 4
+      },
+      {
+       "off": "0x410",
+       "kind": "R",
+       "site": "0x00B46DB4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B50018",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B505A0",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B505AE",
+       "w": 4
+      },
+      {
+       "off": "0xC50",
+       "kind": "RMW",
+       "site": "0x00B505BE",
+       "w": 4
+      },
+      {
+       "off": "0xC50",
+       "kind": "RMW",
+       "site": "0x00B505CC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 5,
+   "poll_loops": [
+    {
+     "fn": "0x00B47078",
+     "site": "0x00B4716A",
+     "off": "0x8F6",
+     "mask": null,
+     "sense": "count"
+    }
+   ],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "FAIL"
+  },
+  {
+   "page": "0xF48A2000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block (poll candidates)",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B47782",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x60",
+       "kind": "R",
+       "site": "0x00B478EE",
+       "w": 4
+      },
+      {
+       "off": "0x2EC",
+       "kind": "W",
+       "site": "0x00B47840",
+       "w": 4
+      },
+      {
+       "off": "0x2F0",
+       "kind": "W",
+       "site": "0x00B47828",
+       "w": 4
+      },
+      {
+       "off": "0x2F0",
+       "kind": "W",
+       "site": "0x00B4783A",
+       "w": 4
+      },
+      {
+       "off": "0x2F4",
+       "kind": "W",
+       "site": "0x00B4783E",
+       "w": 4
+      },
+      {
+       "off": "0x360",
+       "kind": "RMW",
+       "site": "0x00B47874",
+       "w": 4
+      },
+      {
+       "off": "0x360",
+       "kind": "RMW",
+       "site": "0x00B478EA",
+       "w": 4
+      },
+      {
+       "off": "0x364",
+       "kind": "W",
+       "site": "0x00B4787E",
+       "w": 4
+      },
+      {
+       "off": "0x368",
+       "kind": "W",
+       "site": "0x00B47888",
+       "w": 4
+      },
+      {
+       "off": "0x36C",
+       "kind": "W",
+       "site": "0x00B47892",
+       "w": 4
+      },
+      {
+       "off": "0x370",
+       "kind": "W",
+       "site": "0x00B4789E",
+       "w": 4
+      },
+      {
+       "off": "0x374",
+       "kind": "W",
+       "site": "0x00B47856",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B46F10",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46F6A",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46F70",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46F7C",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46F82",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46F8E",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46FDC",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B46FE2",
+       "w": 4
+      },
+      {
+       "off": "0xC04",
+       "kind": "RMW",
+       "site": "0x00B46F1E",
+       "w": 4
+      },
+      {
+       "off": "0xC04",
+       "kind": "RMW",
+       "site": "0x00B46F5C",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B46F9A",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B46FA0",
+       "w": 4
+      },
+      {
+       "off": "0xC10",
+       "kind": "RMW",
+       "site": "0x00B46FAC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B47078",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x20",
+       "kind": "W",
+       "site": "0x00B470CE",
+       "w": 4
+      },
+      {
+       "off": "0x20",
+       "kind": "W",
+       "site": "0x00B4720C",
+       "w": 4
+      },
+      {
+       "off": "0x20",
+       "kind": "W",
+       "site": "0x00B47246",
+       "w": 4
+      },
+      {
+       "off": "0x24",
+       "kind": "W",
+       "site": "0x00B470DE",
+       "w": 4
+      },
+      {
+       "off": "0x24",
+       "kind": "W",
+       "site": "0x00B47214",
+       "w": 4
+      },
+      {
+       "off": "0x24",
+       "kind": "W",
+       "site": "0x00B4724A",
+       "w": 4
+      },
+      {
+       "off": "0x28",
+       "kind": "W",
+       "site": "0x00B47104",
+       "w": 4
+      },
+      {
+       "off": "0x28",
+       "kind": "W",
+       "site": "0x00B47232",
+       "w": 4
+      },
+      {
+       "off": "0x28",
+       "kind": "W",
+       "site": "0x00B4724E",
+       "w": 4
+      },
+      {
+       "off": "0x2C",
+       "kind": "W",
+       "site": "0x00B47114",
+       "w": 4
+      },
+      {
+       "off": "0x2C",
+       "kind": "W",
+       "site": "0x00B47236",
+       "w": 4
+      },
+      {
+       "off": "0x2C",
+       "kind": "W",
+       "site": "0x00B47252",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B47460",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B4772A",
+       "w": 4
+      },
+      {
+       "off": "0x374",
+       "kind": "W",
+       "site": "0x00B4770C",
+       "w": 4
+      },
+      {
+       "off": "0x374",
+       "kind": "W",
+       "site": "0x00B47760",
+       "w": 4
+      },
+      {
+       "off": "0x374",
+       "kind": "W",
+       "site": "0x00B47778",
+       "w": 4
+      },
+      {
+       "off": "0x378",
+       "kind": "W",
+       "site": "0x00B47710",
+       "w": 4
+      },
+      {
+       "off": "0x378",
+       "kind": "W",
+       "site": "0x00B47762",
+       "w": 4
+      },
+      {
+       "off": "0x378",
+       "kind": "W",
+       "site": "0x00B4777A",
+       "w": 4
+      },
+      {
+       "off": "0x37C",
+       "kind": "W",
+       "site": "0x00B47714",
+       "w": 4
+      },
+      {
+       "off": "0x37C",
+       "kind": "W",
+       "site": "0x00B47764",
+       "w": 4
+      },
+      {
+       "off": "0x380",
+       "kind": "W",
+       "site": "0x00B47718",
+       "w": 4
+      },
+      {
+       "off": "0x380",
+       "kind": "W",
+       "site": "0x00B47768",
+       "w": 4
+      },
+      {
+       "off": "0x384",
+       "kind": "W",
+       "site": "0x00B4771C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00510B68",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x21C",
+       "kind": "RMW",
+       "site": "0x00510C6A",
+       "w": 4
+      },
+      {
+       "off": "0x21C",
+       "kind": "RMW",
+       "site": "0x00510C7A",
+       "w": 4
+      },
+      {
+       "off": "0x21C",
+       "kind": "RMW",
+       "site": "0x00510C8A",
+       "w": 4
+      },
+      {
+       "off": "0x220",
+       "kind": "W",
+       "site": "0x00510C88",
+       "w": 4
+      },
+      {
+       "off": "0x2F0",
+       "kind": "W",
+       "site": "0x00510E3E",
+       "w": 4
+      },
+      {
+       "off": "0x2F0",
+       "kind": "W",
+       "site": "0x00510E48",
+       "w": 4
+      },
+      {
+       "off": "0x2F4",
+       "kind": "W",
+       "site": "0x00510E56",
+       "w": 4
+      },
+      {
+       "off": "0x38C",
+       "kind": "W",
+       "site": "0x00510D90",
+       "w": 4
+      },
+      {
+       "off": "0x390",
+       "kind": "W",
+       "site": "0x00510D92",
+       "w": 4
+      },
+      {
+       "off": "0x394",
+       "kind": "W",
+       "site": "0x00510D96",
+       "w": 4
+      },
+      {
+       "off": "0x398",
+       "kind": "W",
+       "site": "0x00510D98",
+       "w": 4
+      },
+      {
+       "off": "0x39C",
+       "kind": "W",
+       "site": "0x00510CDA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x0050FE24",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x70",
+       "kind": "W",
+       "site": "0x0050FFBA",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "W",
+       "site": "0x0050FFC2",
+       "w": 4
+      },
+      {
+       "off": "0x78",
+       "kind": "W",
+       "site": "0x0050FFCC",
+       "w": 4
+      },
+      {
+       "off": "0x94",
+       "kind": "W",
+       "site": "0x0050FFD8",
+       "w": 4
+      },
+      {
+       "off": "0x98",
+       "kind": "W",
+       "site": "0x0050FFE0",
+       "w": 4
+      },
+      {
+       "off": "0x9C",
+       "kind": "W",
+       "site": "0x0050FFE6",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "R",
+       "site": "0x0050FFEA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x0051048C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1D4",
+       "kind": "W",
+       "site": "0x005104CE",
+       "w": 4
+      },
+      {
+       "off": "0x1F4",
+       "kind": "W",
+       "site": "0x005104E0",
+       "w": 4
+      },
+      {
+       "off": "0x1F8",
+       "kind": "W",
+       "site": "0x005104EE",
+       "w": 4
+      },
+      {
+       "off": "0x21C",
+       "kind": "R",
+       "site": "0x0051067A",
+       "w": 4
+      },
+      {
+       "off": "0x21C",
+       "kind": "R",
+       "site": "0x00510692",
+       "w": 4
+      },
+      {
+       "off": "0x224",
+       "kind": "W",
+       "site": "0x005104FC",
+       "w": 4
+      },
+      {
+       "off": "0x27C",
+       "kind": "W",
+       "site": "0x00510530",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00510570",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x1FC",
+       "kind": "W",
+       "site": "0x0051070C",
+       "w": 4
+      },
+      {
+       "off": "0x200",
+       "kind": "W",
+       "site": "0x00510760",
+       "w": 4
+      },
+      {
+       "off": "0x21C",
+       "kind": "W",
+       "site": "0x005106AC",
+       "w": 4
+      },
+      {
+       "off": "0x220",
+       "kind": "W",
+       "site": "0x005106A8",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x005109DC",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x2CC",
+       "kind": "RMW",
+       "site": "0x00510AC2",
+       "w": 4
+      },
+      {
+       "off": "0x2CC",
+       "kind": "RMW",
+       "site": "0x00510AD8",
+       "w": 4
+      },
+      {
+       "off": "0x2CC",
+       "kind": "RMW",
+       "site": "0x00510AEE",
+       "w": 4
+      },
+      {
+       "off": "0x2D8",
+       "kind": "W",
+       "site": "0x00510AEA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B50018",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B5009A",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00B500B4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00510DC4",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x2EC",
+       "kind": "W",
+       "site": "0x00510E5C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 11,
+   "poll_loops": [
+    {
+     "fn": "0x005109DC",
+     "site": "0x00510AD8",
+     "off": "0x2CC",
+     "mask": null,
+     "sense": "unknown"
+    },
+    {
+     "fn": "0x00B47460",
+     "site": "0x00B476D6",
+     "off": "0x3C0",
+     "mask": null,
+     "sense": "count"
+    },
+    {
+     "fn": "0x00B47782",
+     "site": "0x00B478EA",
+     "off": "0x360",
+     "mask": null,
+     "sense": "unknown"
+    },
+    {
+     "fn": "0x00B47782",
+     "site": "0x00B478EE",
+     "off": "0x60",
+     "mask": null,
+     "sense": "unknown"
+    }
+   ],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48A8000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block (table walk)",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B4F31E",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x480",
+       "kind": "R",
+       "site": "0x00B4F344",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [
+    {
+     "fn": "0x00B4F31E",
+     "site": "0x00B4F344",
+     "off": "0x480",
+     "mask": null,
+     "sense": "count"
+    }
+   ],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF4800000",
+   "size": "0x1000",
+   "domain": "HS lane/PHY block (serial/stream helper)",
+   "model": "mapped",
+   "model_ref": "cp-hs 64 KiB plain storage (sony-a6700-cp.c:4505)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x0097066C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x304",
+       "kind": "RMW",
+       "site": "0x00970762",
+       "w": 4
+      },
+      {
+       "off": "0x304",
+       "kind": "RMW",
+       "site": "0x00970768",
+       "w": 4
+      },
+      {
+       "off": "0x308",
+       "kind": "RMW",
+       "site": "0x0097076C",
+       "w": 4
+      },
+      {
+       "off": "0x308",
+       "kind": "RMW",
+       "site": "0x00970776",
+       "w": 4
+      },
+      {
+       "off": "0x30C",
+       "kind": "RMW",
+       "site": "0x009707B4",
+       "w": 4
+      },
+      {
+       "off": "0x30C",
+       "kind": "RMW",
+       "site": "0x009707BA",
+       "w": 4
+      },
+      {
+       "off": "0x340",
+       "kind": "W",
+       "site": "0x009707DE",
+       "w": 4
+      },
+      {
+       "off": "0x800",
+       "kind": "W",
+       "site": "0x0097077E",
+       "w": 4
+      },
+      {
+       "off": "0x800",
+       "kind": "W",
+       "site": "0x009707A4",
+       "w": 4
+      },
+      {
+       "off": "0x904",
+       "kind": "RMW",
+       "site": "0x0097080A",
+       "w": 4
+      },
+      {
+       "off": "0x904",
+       "kind": "RMW",
+       "site": "0x00970810",
+       "w": 4
+      },
+      {
+       "off": "0x904",
+       "kind": "RMW",
+       "site": "0x00970824",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x0038F798",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x800",
+       "kind": "W",
+       "site": "0x0038F7A6",
+       "w": 4
+      },
+      {
+       "off": "0x808",
+       "kind": "RMW",
+       "site": "0x0038F7AE",
+       "w": 4
+      },
+      {
+       "off": "0x808",
+       "kind": "RMW",
+       "site": "0x0038F7B0",
+       "w": 4
+      },
+      {
+       "off": "0x808",
+       "kind": "RMW",
+       "site": "0x0038F7BE",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 2,
+   "poll_loops": [
+    {
+     "fn": "0x0097066C",
+     "site": "0x009707F2",
+     "off": "0xA00",
+     "mask": null,
+     "sense": "count"
+    }
+   ],
+   "evidence": [
+    "E9234",
+    "E9220"
+   ],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF4804000",
+   "size": "0x1000",
+   "domain": "HS lane block +0x4100..+0x4230 (E9234 s2.2)",
+   "model": "mapped",
+   "model_ref": "cp-hs 64 KiB plain storage (sony-a6700-cp.c:4505)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00795A74",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795E7A",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795E80",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795E8C",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795E92",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795E9E",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795EA4",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795EB0",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "RMW",
+       "site": "0x00795EB6",
+       "w": 4
+      },
+      {
+       "off": "0x104",
+       "kind": "RMW",
+       "site": "0x00795EC2",
+       "w": 4
+      },
+      {
+       "off": "0x104",
+       "kind": "RMW",
+       "site": "0x00795EC8",
+       "w": 4
+      },
+      {
+       "off": "0x104",
+       "kind": "RMW",
+       "site": "0x00795ED4",
+       "w": 4
+      },
+      {
+       "off": "0x104",
+       "kind": "RMW",
+       "site": "0x00795EDA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [
+    "E9234",
+    "E9220"
+   ],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF4808000",
+   "size": "0x1000",
+   "domain": "HS block +0x8000..+0x82A0 (E9234 s2.1)",
+   "model": "mapped",
+   "model_ref": "cp-hs 64 KiB plain storage (sony-a6700-cp.c:4505)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00A46BD0",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46C6A",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46D1E",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46D32",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46DC0",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46DE6",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46E40",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46E9C",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46EFA",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46F7C",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "R",
+       "site": "0x00A46F8E",
+       "w": 4
+      },
+      {
+       "off": "0xE8",
+       "kind": "R",
+       "site": "0x00A46C6E",
+       "w": 4
+      },
+      {
+       "off": "0xE8",
+       "kind": "R",
+       "site": "0x00A46D22",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A45F6E",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00A46072",
+       "w": 4
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00A46AF6",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45F9C",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45FA0",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45FB2",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45FB8",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45FEA",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A45FEE",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A46002",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A46006",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A46078",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "RMW",
+       "site": "0x00A46086",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A5BC0A",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x4",
+       "kind": "R",
+       "site": "0x00A5BE6E",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BDF8",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE0A",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE26",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE30",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE72",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE78",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE82",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE8C",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BE96",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BEA0",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "R",
+       "site": "0x00A5BEAA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A46B16",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x60",
+       "kind": "R",
+       "site": "0x00A46B22",
+       "w": 1
+      },
+      {
+       "off": "0x61",
+       "kind": "R",
+       "site": "0x00A46B60",
+       "w": 1
+      },
+      {
+       "off": "0x62",
+       "kind": "R",
+       "site": "0x00A46B7E",
+       "w": 1
+      },
+      {
+       "off": "0x63",
+       "kind": "R",
+       "site": "0x00A46B88",
+       "w": 1
+      },
+      {
+       "off": "0x64",
+       "kind": "R",
+       "site": "0x00A46B96",
+       "w": 4
+      },
+      {
+       "off": "0x68",
+       "kind": "R",
+       "site": "0x00A46BA0",
+       "w": 4
+      },
+      {
+       "off": "0x6C",
+       "kind": "R",
+       "site": "0x00A46BAA",
+       "w": 1
+      },
+      {
+       "off": "0x6D",
+       "kind": "R",
+       "site": "0x00A46BB8",
+       "w": 1
+      },
+      {
+       "off": "0x6E",
+       "kind": "R",
+       "site": "0x00A46BC2",
+       "w": 1
+      },
+      {
+       "off": "0x70",
+       "kind": "RMW",
+       "site": "0x00A46B66",
+       "w": 4
+      },
+      {
+       "off": "0x70",
+       "kind": "RMW",
+       "site": "0x00A46B6E",
+       "w": 4
+      },
+      {
+       "off": "0x74",
+       "kind": "RMW",
+       "site": "0x00A46B62",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A45EB0",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xE4",
+       "kind": "RMW",
+       "site": "0x00A45F04",
+       "w": 4
+      },
+      {
+       "off": "0xE4",
+       "kind": "RMW",
+       "site": "0x00A45F38",
+       "w": 4
+      },
+      {
+       "off": "0xE8",
+       "kind": "RMW",
+       "site": "0x00A45F08",
+       "w": 4
+      },
+      {
+       "off": "0xE8",
+       "kind": "RMW",
+       "site": "0x00A45F20",
+       "w": 4
+      },
+      {
+       "off": "0xEC",
+       "kind": "RMW",
+       "site": "0x00A45F0E",
+       "w": 4
+      },
+      {
+       "off": "0xEC",
+       "kind": "RMW",
+       "site": "0x00A45F64",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A65F2C",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x2A0",
+       "kind": "RMW",
+       "site": "0x00A66096",
+       "w": 1
+      },
+      {
+       "off": "0x2A0",
+       "kind": "RMW",
+       "site": "0x00A660A4",
+       "w": 1
+      },
+      {
+       "off": "0x2B4",
+       "kind": "RMW",
+       "site": "0x00A660A6",
+       "w": 4
+      },
+      {
+       "off": "0x2B4",
+       "kind": "RMW",
+       "site": "0x00A660AC",
+       "w": 4
+      },
+      {
+       "off": "0x2BC",
+       "kind": "RMW",
+       "site": "0x00A660AE",
+       "w": 4
+      },
+      {
+       "off": "0x2BC",
+       "kind": "RMW",
+       "site": "0x00A660B4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A45D14",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "RMW",
+       "site": "0x00A45E94",
+       "w": 4
+      },
+      {
+       "off": "0x0",
+       "kind": "RMW",
+       "site": "0x00A45E9A",
+       "w": 4
+      },
+      {
+       "off": "0x0",
+       "kind": "RMW",
+       "site": "0x00A45EA6",
+       "w": 4
+      },
+      {
+       "off": "0x0",
+       "kind": "RMW",
+       "site": "0x00A45EAC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00A64FAA",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x2A0",
+       "kind": "RMW",
+       "site": "0x00A651CC",
+       "w": 1
+      },
+      {
+       "off": "0x2A0",
+       "kind": "RMW",
+       "site": "0x00A651D4",
+       "w": 1
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 8,
+   "poll_loops": [
+    {
+     "fn": "0x00A46BD0",
+     "site": "0x00A46F66",
+     "off": "0x1E0",
+     "mask": "0x1",
+     "sense": "wait-clear"
+    }
+   ],
+   "evidence": [
+    "E9234"
+   ],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48A1000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B50018",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC04",
+       "kind": "RMW",
+       "site": "0x00B503D4",
+       "w": 4
+      },
+      {
+       "off": "0xC04",
+       "kind": "RMW",
+       "site": "0x00B503DC",
+       "w": 4
+      },
+      {
+       "off": "0xC08",
+       "kind": "RMW",
+       "site": "0x00B5041A",
+       "w": 4
+      },
+      {
+       "off": "0xC08",
+       "kind": "RMW",
+       "site": "0x00B50428",
+       "w": 4
+      },
+      {
+       "off": "0xC08",
+       "kind": "RMW",
+       "site": "0x00B5042A",
+       "w": 4
+      },
+      {
+       "off": "0xC1C",
+       "kind": "R",
+       "site": "0x00B505DC",
+       "w": 4
+      },
+      {
+       "off": "0xC2C",
+       "kind": "RMW",
+       "site": "0x00B503EC",
+       "w": 4
+      },
+      {
+       "off": "0xC2C",
+       "kind": "RMW",
+       "site": "0x00B503FA",
+       "w": 4
+      },
+      {
+       "off": "0xC2C",
+       "kind": "RMW",
+       "site": "0x00B503FC",
+       "w": 4
+      },
+      {
+       "off": "0xC30",
+       "kind": "RMW",
+       "site": "0x00B50448",
+       "w": 4
+      },
+      {
+       "off": "0xC30",
+       "kind": "RMW",
+       "site": "0x00B50456",
+       "w": 4
+      },
+      {
+       "off": "0xC34",
+       "kind": "R",
+       "site": "0x00B505F4",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x005131F8",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x00513210",
+       "w": 4
+      },
+      {
+       "off": "0xC00",
+       "kind": "RMW",
+       "site": "0x0051325E",
+       "w": 4
+      },
+      {
+       "off": "0xC0C",
+       "kind": "RMW",
+       "site": "0x005132A4",
+       "w": 4
+      },
+      {
+       "off": "0xC0C",
+       "kind": "RMW",
+       "site": "0x005132F2",
+       "w": 4
+      },
+      {
+       "off": "0xC14",
+       "kind": "R",
+       "site": "0x005133C8",
+       "w": 4
+      },
+      {
+       "off": "0xC18",
+       "kind": "RMW",
+       "site": "0x00513338",
+       "w": 4
+      },
+      {
+       "off": "0xC18",
+       "kind": "RMW",
+       "site": "0x00513386",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 2,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48A3000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B50018",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B5017A",
+       "w": 4
+      },
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B504B2",
+       "w": 4
+      },
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B50580",
+       "w": 4
+      },
+      {
+       "off": "0x400",
+       "kind": "RMW",
+       "site": "0x00B50582",
+       "w": 4
+      },
+      {
+       "off": "0x800",
+       "kind": "RMW",
+       "site": "0x00B501F4",
+       "w": 4
+      },
+      {
+       "off": "0x800",
+       "kind": "RMW",
+       "site": "0x00B50202",
+       "w": 4
+      },
+      {
+       "off": "0x804",
+       "kind": "RMW",
+       "site": "0x00B50212",
+       "w": 4
+      },
+      {
+       "off": "0x804",
+       "kind": "RMW",
+       "site": "0x00B50220",
+       "w": 4
+      },
+      {
+       "off": "0x808",
+       "kind": "RMW",
+       "site": "0x00B50230",
+       "w": 4
+      },
+      {
+       "off": "0x808",
+       "kind": "RMW",
+       "site": "0x00B5023E",
+       "w": 4
+      },
+      {
+       "off": "0x80C",
+       "kind": "RMW",
+       "site": "0x00B5024E",
+       "w": 4
+      },
+      {
+       "off": "0x80C",
+       "kind": "RMW",
+       "site": "0x00B5025C",
+       "w": 4
+      }
+     ],
+     "strings": []
+    },
+    {
+     "fn": "0x00B46A82",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x00B46D30",
+       "w": 4
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00B46D5A",
+       "w": 4
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00B46D68",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B46D3E",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B46D4C",
+       "w": 4
+      },
+      {
+       "off": "0xC",
+       "kind": "W",
+       "site": "0x00B46CD4",
+       "w": 4
+      },
+      {
+       "off": "0x10",
+       "kind": "W",
+       "site": "0x00B46CD8",
+       "w": 4
+      },
+      {
+       "off": "0x14",
+       "kind": "W",
+       "site": "0x00B46CDC",
+       "w": 4
+      },
+      {
+       "off": "0x18",
+       "kind": "W",
+       "site": "0x00B46CE0",
+       "w": 4
+      },
+      {
+       "off": "0x1C",
+       "kind": "W",
+       "site": "0x00B46CE4",
+       "w": 4
+      },
+      {
+       "off": "0x20",
+       "kind": "W",
+       "site": "0x00B46CE8",
+       "w": 4
+      },
+      {
+       "off": "0x24",
+       "kind": "W",
+       "site": "0x00B46CEC",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 2,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48A4000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B46A82",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x800",
+       "kind": "W",
+       "site": "0x00B46DCA",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48AA000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B46A82",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x0",
+       "kind": "W",
+       "site": "0x00B46EF4",
+       "w": 4
+      },
+      {
+       "off": "0x4",
+       "kind": "W",
+       "site": "0x00B46F00",
+       "w": 4
+      },
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B46F0C",
+       "w": 4
+      },
+      {
+       "off": "0x20",
+       "kind": "W",
+       "site": "0x00B46EE2",
+       "w": 4
+      },
+      {
+       "off": "0x100",
+       "kind": "W",
+       "site": "0x00B46E34",
+       "w": 4
+      },
+      {
+       "off": "0x114",
+       "kind": "RMW",
+       "site": "0x00B46E40",
+       "w": 4
+      },
+      {
+       "off": "0x114",
+       "kind": "RMW",
+       "site": "0x00B46E46",
+       "w": 4
+      },
+      {
+       "off": "0x114",
+       "kind": "RMW",
+       "site": "0x00B46E52",
+       "w": 4
+      },
+      {
+       "off": "0x114",
+       "kind": "RMW",
+       "site": "0x00B46E58",
+       "w": 4
+      },
+      {
+       "off": "0x118",
+       "kind": "RMW",
+       "site": "0x00B46E64",
+       "w": 4
+      },
+      {
+       "off": "0x118",
+       "kind": "RMW",
+       "site": "0x00B46E6A",
+       "w": 4
+      },
+      {
+       "off": "0x118",
+       "kind": "RMW",
+       "site": "0x00B46E76",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48AB000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B46A82",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0xC00",
+       "kind": "W",
+       "site": "0x00B46DD0",
+       "w": 4
+      },
+      {
+       "off": "0xE00",
+       "kind": "W",
+       "site": "0x00B46C98",
+       "w": 4
+      },
+      {
+       "off": "0xE04",
+       "kind": "W",
+       "site": "0x00B46CA4",
+       "w": 4
+      },
+      {
+       "off": "0xE14",
+       "kind": "R",
+       "site": "0x00B46CB0",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48AC000",
+   "size": "0x1000",
+   "domain": "unidentified F48A block",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "O",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x00B47782",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x8",
+       "kind": "W",
+       "site": "0x00B47A5E",
+       "w": 4
+      },
+      {
+       "off": "0xC",
+       "kind": "W",
+       "site": "0x00B47A6A",
+       "w": 4
+      },
+      {
+       "off": "0x18",
+       "kind": "W",
+       "site": "0x00B47A76",
+       "w": 4
+      },
+      {
+       "off": "0x1C",
+       "kind": "W",
+       "site": "0x00B47A82",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "movw-movt",
+   "verify": "sampled-pass-or-unsampled"
+  },
+  {
+   "page": "0xF48AF000",
+   "size": "0x1000",
+   "domain": "unidentified F48AF000 page",
+   "model": "unmapped",
+   "model_ref": "cp.unmapped catch-all (sony-a6700-cp.c:4243)",
+   "label": "U",
+   "reach": "unknown",
+   "functions": [
+    {
+     "fn": "0x001B4A38",
+     "mode": "thumb",
+     "acc": [
+      {
+       "off": "0x129",
+       "kind": "W",
+       "site": "0x001B4BAE",
+       "w": 4
+      }
+     ],
+     "strings": []
+    }
+   ],
+   "functions_total": 1,
+   "poll_loops": [],
+   "evidence": [],
+   "support": "lit-or-via-only",
+   "verify": "FAIL"
+  }
+ ],
+ "unconfirmed": [
+  {
+   "page": "0xF480F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF482F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4830000",
+   "refs": 1
+  },
+  {
+   "page": "0xF488F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF48DF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF490F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4984000",
+   "refs": 1
+  },
+  {
+   "page": "0xF49B4000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4A0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4A62000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4A8F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4AE2000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4B0F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4B82000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4BAF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4C4F000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4C82000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4D0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4D3F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4D5F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4D6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4D82000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4DBF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4E0F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4E52000",
+   "refs": 2
+  },
+  {
+   "page": "0xF4EEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4F3F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4F4F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4F6F000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4FEF000",
+   "refs": 1
+  },
+  {
+   "page": "0xF4FF4000",
+   "refs": 1
+  }
+ ],
+ "method": "Offline. Lead rows from cp_image_index query mmio --prefix 0xF4 (356 rows in range, 2810 total). Each lead site: linear Capstone decode (ARM or Thumb, the row mode) from the heuristic function start (or site-0x80) to site+0x200 with register value tracking (movw/movt, ldr-literal, adr, add/sub-imm, mov) and effective-address computation for every load/store whose EA lies in 0xF4800000..0xF4FFFFFF. Access sites are O (instruction addresses observed). Function attribution = nearest lead site. RMW = same function loads and stores the same EA. Reach: isr if the function address appears in the INTNO words 0xE8BD04..0xE8CC00, task if in 0xE9049C..0xE92000 [I]; otherwise unknown. Strings: literal-pool pointers to printable NUL-terminated text (short identifiers only).",
+ "notes": [
+  "Lead sites: 356 M4 rows (of 2810 F4 rows). 236 leads have an access whose base is exactly the lead constant; 120 do not (mostly data decoded as code, e.g. movs r0,r0 / adds r4,r4,r5 neighbourhoods).",
+  "Pages: 13 pages have at least one access in code; 31 lead pages are unconfirmed (unconfirmed[]). 0xF4BAF000 and 0xF4F3F000 had accesses that sit in data-like decode (repeating words) and were moved to unconfirmed. 0xF48AF000 is label I (single store, offset 0x129, not prologue-backed).",
+  "Labels: O = access in a function with a push prologue, or page cited by E9234; I = otherwise. Function attribution is approximate (nearest push-prologue start after a return, else the heuristic lead start).",
+  "Poll loops (8 unique back-edge loops that touch M4 MMIO in the lead windows): 4 counted table copies (sense count); 1 handshake at 0xA46F66 (write 1 to 0xF48081E0, then ldr; cmp #1; beq back), recorded as wait-clear with mask 0x1 [I]; 3 register-indexed/table loops with no MMIO wait (sense unknown). No bit-mask wait loop with a tst/ands on the loaded value exists in these windows.",
+  "DPLMON/DPLEXT pages 0xF4C06000 and 0xF4C46000 have no literal lead and no code access in cpapp-b.bin; the addresses are table data (E9480) and are outside this census. Lead rows exist only at 0xF4C4F251/0xF4C4F27C and 0xF4C82xxx.",
+  "Pages 0xF4830000, 0xF4840000, 0xF4850000, 0xF4930000 (cp-dev-f48x / f493, mapped as plain storage) have only unconfirmed lead rows here (no code access found).",
+  "Table-held addresses (DCD words, struct pointers) are invisible to this method and need a table scan; no ISR or task reach was found for any function here (INTNO 0xE8BD04..0xE8CC00, task region 0xE9049C..0xE92000).",
+  "Strings: no printable literal-pool strings were found in the lead windows, so strings[] is empty.",
+  "Brief discrepancy: the brief cites 156 F4 pages and a 34-ref page; the query gives 2810 F4 refs in total (the M4 half has 356) and the largest single-function count in M4 is 22 refs (0xB47782 to 0xF48A0000)."
+ ],
+ "verification": {
+  "verifier": "claude-sonnet-5-5 medium",
+  "seed": 5510,
+  "sampled": 8,
+  "pass": 6,
+  "fail": 2,
+  "precision": 0.75,
+  "rule": "page verify=FAIL if in verifier fail list; unverified-suspect + label U if the page constant has no movw/movt pair anywhere in the image (support=lit-or-via-only); otherwise sampled-pass-or-unsampled, label as written by the worker",
+  "poll_loops_sampled": {
+   "sampled": 3,
+   "pass": 0,
+   "fail": 3,
+   "fails": [
+    {
+     "key": "0xF48A2000@0xB478EE",
+     "why": "plain load, no backward branch"
+    },
+    {
+     "key": "0xF48A2000@0xB478EA",
+     "why": "plain load, no backward branch"
+    },
+    {
+     "key": "0xF48A8000@0xB4F344",
+     "why": "table walk of ldrb [sl,r4], not a re-read of one register"
+    }
+   ]
+  },
+  "page_marks": {
+   "movw-movt|FAIL": 1,
+   "movw-movt|sampled-pass-or-unsampled": 11,
+   "lit-or-via-only|FAIL": 1
+  }
+ }
+}

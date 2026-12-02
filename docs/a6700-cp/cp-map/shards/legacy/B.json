@@ -1,0 +1,3630 @@
+{
+ "shard": "B",
+ "tables": [
+  {
+   "va": "0x00E8B658",
+   "stride": 28,
+   "entries": 195,
+   "label": "O",
+   "note": "INTNO 0x1C records (word0 0xFFFFFFE1 except first slot 0x00E8B658 with word0=0, U; +0x0C INTID, +0x14 handler; +0x04/+0x08/+0x18 meaning U). 193 handler slots; 0x1B2 UART0 null handler; trailing null slot at 0x00E8CB90. Sub-VAs 0x00E8BD04 (JPEG 0x8E), 0x00E8C1F0 (VPH 0xA0; the base cited in E9224/E9227/E9236 is slot 105 here), 0x00E8C298 (GPE 0x7B)"
+  },
+  {
+   "va": "0x00E8CB98",
+   "stride": 4,
+   "entries": 512,
+   "label": "O",
+   "note": "name pointer array indexed by INTID (0..511 scanned); 194 valid ASCII names; 0 names not attached to an INTNO record"
+  }
+ ],
+ "counts": {
+  "intids": 194,
+  "with_name": 194,
+  "with_handler": 193,
+  "modelled": 34,
+  "unmodelled": 160
+ },
+ "intids": [
+  {
+   "intid": 288,
+   "hex": "0x120",
+   "name": "GPIO0",
+   "handler": "0x006299B2",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=0 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 292,
+   "hex": "0x124",
+   "name": "GPIO4",
+   "handler": "0x0062D976",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 410,
+   "hex": "0x19A",
+   "name": "SSI",
+   "handler": "0x0062D868",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF101C000",
+     "off": "0x30",
+     "kind": "status",
+     "site": "0x0062D7FE"
+    },
+    {
+     "page": "0xF101C000",
+     "off": "0x2C",
+     "kind": "status",
+     "site": "0x0062D7EA"
+    },
+    {
+     "page": "0xF101C000",
+     "off": "0x2C",
+     "kind": "clear",
+     "site": "0x0062D7F0"
+    },
+    {
+     "page": "0xF101C000",
+     "off": "0x48",
+     "kind": "status",
+     "site": "0x0062D80C"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 311,
+   "hex": "0x137",
+   "name": "EYE_DET",
+   "handler": "0x001A7DA4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 247,
+   "hex": "0xF7",
+   "name": "O_V_SCK1_EXT",
+   "handler": "0x006A7A3C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5411000",
+     "off": "0x410",
+     "kind": "status",
+     "site": "0x0052CE76"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x414",
+     "kind": "status",
+     "site": "0x0052CE78"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x418",
+     "kind": "status",
+     "site": "0x0052CE7A"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x800",
+     "kind": "status",
+     "site": "0x00B7F518"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x24",
+     "kind": "status",
+     "site": "0x00B7F19E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 245,
+   "hex": "0xF5",
+   "name": "O_V_SCK1_MONAB",
+   "handler": "0x006A7A30",
+   "mode": "thumb",
+   "flags": "w+04=4 w+08=8 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5411000",
+     "off": "0x410",
+     "kind": "status",
+     "site": "0x0052CE76"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x414",
+     "kind": "status",
+     "site": "0x0052CE78"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x418",
+     "kind": "status",
+     "site": "0x0052CE7A"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x800",
+     "kind": "status",
+     "site": "0x00B7F518"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x24",
+     "kind": "status",
+     "site": "0x00B7F19E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 246,
+   "hex": "0xF6",
+   "name": "O_V_SCK1_MONCD",
+   "handler": "0x006A7A36",
+   "mode": "thumb",
+   "flags": "w+04=4 w+08=8 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5411000",
+     "off": "0x410",
+     "kind": "status",
+     "site": "0x0052CE76"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x414",
+     "kind": "status",
+     "site": "0x0052CE78"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x418",
+     "kind": "status",
+     "site": "0x0052CE7A"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x800",
+     "kind": "status",
+     "site": "0x00B7F518"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x24",
+     "kind": "status",
+     "site": "0x00B7F19E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 251,
+   "hex": "0xFB",
+   "name": "RECV",
+   "handler": "0x006A7A42",
+   "mode": "thumb",
+   "flags": "w+04=4 w+08=8 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5411000",
+     "off": "0x410",
+     "kind": "status",
+     "site": "0x0052CE76"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x414",
+     "kind": "status",
+     "site": "0x0052CE78"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x418",
+     "kind": "status",
+     "site": "0x0052CE7A"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x800",
+     "kind": "status",
+     "site": "0x00B7F518"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x24",
+     "kind": "status",
+     "site": "0x00B7F19E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 205,
+   "hex": "0xCD",
+   "name": "REF_24_X2",
+   "handler": "0x006A7A9A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 202,
+   "hex": "0xCA",
+   "name": "REF_HD_X2",
+   "handler": "0x006A7A4E",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 253,
+   "hex": "0xFD",
+   "name": "STMV",
+   "handler": "0x006A7A48",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5411000",
+     "off": "0x410",
+     "kind": "status",
+     "site": "0x0052CE76"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x414",
+     "kind": "status",
+     "site": "0x0052CE78"
+    },
+    {
+     "page": "0xF5411000",
+     "off": "0x418",
+     "kind": "status",
+     "site": "0x0052CE7A"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x800",
+     "kind": "status",
+     "site": "0x00B7F518"
+    },
+    {
+     "page": "0xF5410000",
+     "off": "0x24",
+     "kind": "status",
+     "site": "0x00B7F19E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 308,
+   "hex": "0x134",
+   "name": "CAP_TP_INT_3V",
+   "handler": "0x006AEEC4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 33,
+   "hex": "0x21",
+   "name": "INT_MTG_ULOCK",
+   "handler": "0x00712E1A",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5412000",
+     "off": "0x4",
+     "kind": "other",
+     "site": "0x00B83510"
+    },
+    {
+     "page": "0xF5412000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00B83512"
+    },
+    {
+     "page": "0xF5412000",
+     "off": "0x10",
+     "kind": "status",
+     "site": "0x00B83616"
+    },
+    {
+     "page": "0xF5412000",
+     "off": "0x34",
+     "kind": "other",
+     "site": "0x00B84220"
+    },
+    {
+     "page": "0xF5412000",
+     "off": "0x30",
+     "kind": "other",
+     "site": "0x00B84222"
+    },
+    {
+     "page": "0xF5412000",
+     "off": "0x30",
+     "kind": "status",
+     "site": "0x00B84224"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 303,
+   "hex": "0x12F",
+   "name": "GPIO15",
+   "handler": "0x0072FC9C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 304,
+   "hex": "0x130",
+   "name": "GPIO16",
+   "handler": "0x00730C2C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 305,
+   "hex": "0x131",
+   "name": "GPIO17",
+   "handler": "0x0072FC98",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 49,
+   "hex": "0x31",
+   "name": "CAM",
+   "handler": "0x0077271A",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 50,
+   "hex": "0x32",
+   "name": "CAM0",
+   "handler": "0x002667B8",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 51,
+   "hex": "0x33",
+   "name": "CAM1",
+   "handler": "0x002667F8",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 52,
+   "hex": "0x34",
+   "name": "CLV",
+   "handler": "0x00266838",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 104,
+   "hex": "0x68",
+   "name": "FOPD_0",
+   "handler": "0x0077271C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3580000",
+     "off": "0x764",
+     "kind": "status",
+     "site": "0x00772734"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x764",
+     "kind": "clear",
+     "site": "0x0077273A"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x718",
+     "kind": "other",
+     "site": "0x00772740"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x71C",
+     "kind": "other",
+     "site": "0x00772742"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 105,
+   "hex": "0x69",
+   "name": "FOPD_1",
+   "handler": "0x007727A4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3580000",
+     "off": "0x774",
+     "kind": "status",
+     "site": "0x007727BC"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x774",
+     "kind": "clear",
+     "site": "0x007727C2"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x718",
+     "kind": "other",
+     "site": "0x007727C8"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x71C",
+     "kind": "other",
+     "site": "0x007727CA"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 106,
+   "hex": "0x6A",
+   "name": "FOPD_2",
+   "handler": "0x007728B4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3580000",
+     "off": "0x794",
+     "kind": "status",
+     "site": "0x007728CC"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x794",
+     "kind": "clear",
+     "site": "0x007728D2"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x718",
+     "kind": "other",
+     "site": "0x007728D8"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x71C",
+     "kind": "other",
+     "site": "0x007728DA"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 107,
+   "hex": "0x6B",
+   "name": "FOPD_3",
+   "handler": "0x0077282C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3580000",
+     "off": "0x784",
+     "kind": "status",
+     "site": "0x00772844"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x784",
+     "kind": "clear",
+     "site": "0x0077284A"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x718",
+     "kind": "other",
+     "site": "0x00772850"
+    },
+    {
+     "page": "0xF3580000",
+     "off": "0x71C",
+     "kind": "other",
+     "site": "0x00772852"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 48,
+   "hex": "0x30",
+   "name": "IIF",
+   "handler": "0x007726A4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3480000",
+     "off": "0x48",
+     "kind": "status",
+     "site": "0x007726AE"
+    },
+    {
+     "page": "0xF3480000",
+     "off": "0x4C",
+     "kind": "status",
+     "site": "0x007726B0"
+    },
+    {
+     "page": "0xF3480000",
+     "off": "0x4C",
+     "kind": "clear",
+     "site": "0x007726B4"
+    },
+    {
+     "page": "0xF3480000",
+     "off": "0x48",
+     "kind": "clear",
+     "site": "0x007726C0"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 188,
+   "hex": "0xBC",
+   "name": "XSYNC_CAM0_BLANK",
+   "handler": "0x00772716",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 162,
+   "hex": "0xA2",
+   "name": "ZPDPRE",
+   "handler": "0x00772690",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5800000",
+     "off": "0x904",
+     "kind": "status",
+     "site": "0x00772698"
+    },
+    {
+     "page": "0xF5800000",
+     "off": "0x904",
+     "kind": "clear",
+     "site": "0x0077269C"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 147,
+   "hex": "0x93",
+   "name": "DCVP",
+   "handler": "0x007945C0",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF54C0000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x007945D6"
+    },
+    {
+     "page": "0xF54C0000",
+     "off": "0x10",
+     "kind": "other",
+     "site": "0x007945F8"
+    },
+    {
+     "page": "0xF54C0000",
+     "off": "0x1C",
+     "kind": "status",
+     "site": "0x0079460E"
+    },
+    {
+     "page": "0xF54C0000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x0079463E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 116,
+   "hex": "0x74",
+   "name": "APL",
+   "handler": "0x00270CB8",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3850000",
+     "off": "0x610",
+     "kind": "other",
+     "site": "0x00794786"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 108,
+   "hex": "0x6C",
+   "name": "IDT0",
+   "handler": "0x00798944",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x104",
+     "kind": "status",
+     "site": "0x0079894C"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x104",
+     "kind": "clear",
+     "site": "0x0079894E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 109,
+   "hex": "0x6D",
+   "name": "IDT1",
+   "handler": "0x0079895C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x144",
+     "kind": "status",
+     "site": "0x00798964"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x144",
+     "kind": "clear",
+     "site": "0x00798966"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 110,
+   "hex": "0x6E",
+   "name": "IDT2",
+   "handler": "0x00798974",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x204",
+     "kind": "status",
+     "site": "0x0079897C"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x204",
+     "kind": "clear",
+     "site": "0x0079897E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 111,
+   "hex": "0x6F",
+   "name": "IDT3",
+   "handler": "0x0079898C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x304",
+     "kind": "status",
+     "site": "0x00798994"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x304",
+     "kind": "clear",
+     "site": "0x00798996"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 112,
+   "hex": "0x70",
+   "name": "IDT4",
+   "handler": "0x007989A4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x404",
+     "kind": "status",
+     "site": "0x007989AC"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x404",
+     "kind": "clear",
+     "site": "0x007989AE"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 113,
+   "hex": "0x71",
+   "name": "IDT5",
+   "handler": "0x007989BC",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x504",
+     "kind": "status",
+     "site": "0x007989C4"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x504",
+     "kind": "clear",
+     "site": "0x007989C6"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 114,
+   "hex": "0x72",
+   "name": "IDT6",
+   "handler": "0x007989D4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF3590000",
+     "off": "0x604",
+     "kind": "status",
+     "site": "0x007989DC"
+    },
+    {
+     "page": "0xF3590000",
+     "off": "0x604",
+     "kind": "clear",
+     "site": "0x007989DE"
+    }
+   ],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 36,
+   "hex": "0x24",
+   "name": "ETC",
+   "handler": "0x0038F75C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF4800000",
+     "off": "0x904",
+     "kind": "status",
+     "site": "0x0097083E"
+    },
+    {
+     "page": "0xF4800000",
+     "off": "0x904",
+     "kind": "clear",
+     "site": "0x00970844"
+    },
+    {
+     "page": "0xF4800000",
+     "off": "0x800",
+     "kind": "other",
+     "site": "0x009707A4"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 310,
+   "hex": "0x136",
+   "name": "LENS_CS_BODY_INT",
+   "handler": "0x00A2E050",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 309,
+   "hex": "0x135",
+   "name": "LENS_XDETECT_BODY_INT",
+   "handler": "0x00A2CEF6",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 72,
+   "hex": "0x48",
+   "name": "MBL_ISP0",
+   "handler": "0x00AA8218",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 80,
+   "hex": "0x50",
+   "name": "MBL_ISP1",
+   "handler": "0x00AA821E",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 88,
+   "hex": "0x58",
+   "name": "MBL_ISP2",
+   "handler": "0x00AA8224",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 96,
+   "hex": "0x60",
+   "name": "MBL_ISP3",
+   "handler": "0x00AA822A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 73,
+   "hex": "0x49",
+   "name": "SPC_ISP0",
+   "handler": "0x00AC89DC",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 81,
+   "hex": "0x51",
+   "name": "SPC_ISP1",
+   "handler": "0x00AC89E2",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 89,
+   "hex": "0x59",
+   "name": "SPC_ISP2",
+   "handler": "0x00AC89E8",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 97,
+   "hex": "0x61",
+   "name": "SPC_ISP3",
+   "handler": "0x00AC89EE",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 261,
+   "hex": "0x105",
+   "name": "INT_NO_ZPD_TRIG",
+   "handler": "0x00AEE232",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 37,
+   "hex": "0x25",
+   "name": "INT_NO_FRC0",
+   "handler": "0x007958B8",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 39,
+   "hex": "0x27",
+   "name": "INT_NO_FRC1",
+   "handler": "0x00795914",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 41,
+   "hex": "0x29",
+   "name": "INT_NO_FRC2",
+   "handler": "0x0079591A",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 117,
+   "hex": "0x75",
+   "name": "INT_NO_PRC",
+   "handler": "0x00277D6C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF35A0000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x0079A108"
+    },
+    {
+     "page": "0xF35A0000",
+     "off": "0x4",
+     "kind": "other",
+     "site": "0x0079A11A"
+    }
+   ],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 38,
+   "hex": "0x26",
+   "name": "INT_NO_RTG0",
+   "handler": "0x00795920",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 40,
+   "hex": "0x28",
+   "name": "INT_NO_RTG1",
+   "handler": "0x00795984",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 42,
+   "hex": "0x2A",
+   "name": "INT_NO_RTG2",
+   "handler": "0x0079598A",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 294,
+   "hex": "0x126",
+   "name": "XAFON_INT",
+   "handler": "0x00AC7174",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 301,
+   "hex": "0x12D",
+   "name": "XS1_BD_INT",
+   "handler": "0x00AC709C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 302,
+   "hex": "0x12E",
+   "name": "XS2_BD_INT",
+   "handler": "0x00AC7108",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 5,
+   "hex": "0x5",
+   "name": "INT_NO_ZPD_DETECT_END",
+   "handler": "0x00B40948",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 6,
+   "hex": "0x6",
+   "name": "INT_NO_ZPD_SCC_END",
+   "handler": "0x00B4095A",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 7,
+   "hex": "0x7",
+   "name": "INT_NO_ZPD_GENERAL",
+   "handler": "0x00B4096C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 142,
+   "hex": "0x8E",
+   "name": "INT_JPEG0",
+   "handler": "0x00B5B522",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-jpeg: sysbus_connect_irq(0x8E+n) (sony-a6700-cp.c:4520, a6700-cpjpeg.c:118)",
+   "label": "U",
+   "evidence": [
+    "E9470"
+   ]
+  },
+  {
+   "intid": 143,
+   "hex": "0x8F",
+   "name": "INT_JPEG1",
+   "handler": "0x00B5B560",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-jpeg: sysbus_connect_irq(0x8E+n) (sony-a6700-cp.c:4520, a6700-cpjpeg.c:118)",
+   "label": "U",
+   "evidence": [
+    "E9470"
+   ]
+  },
+  {
+   "intid": 144,
+   "hex": "0x90",
+   "name": "INT_JPEG2",
+   "handler": "0x00B5B566",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-jpeg: sysbus_connect_irq(0x8E+n) (sony-a6700-cp.c:4520, a6700-cpjpeg.c:118)",
+   "label": "U",
+   "evidence": [
+    "E9470"
+   ]
+  },
+  {
+   "intid": 145,
+   "hex": "0x91",
+   "name": "INT_JPEG3",
+   "handler": "0x00B5B56C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-jpeg: sysbus_connect_irq(0x8E+n) (sony-a6700-cp.c:4520, a6700-cpjpeg.c:118)",
+   "label": "U",
+   "evidence": [
+    "E9470"
+   ]
+  },
+  {
+   "intid": 146,
+   "hex": "0x92",
+   "name": "INT_JPEG4",
+   "handler": "0x00B5B572",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-jpeg: sysbus_connect_irq(0x8E+n) (sony-a6700-cp.c:4520, a6700-cpjpeg.c:118)",
+   "label": "U",
+   "evidence": [
+    "E9470"
+   ]
+  },
+  {
+   "intid": 56,
+   "hex": "0x38",
+   "name": "DST0_H",
+   "handler": "0x0052E2D0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 57,
+   "hex": "0x39",
+   "name": "DST0_V",
+   "handler": "0x0052E2D0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 58,
+   "hex": "0x3A",
+   "name": "DST1_H",
+   "handler": "0x0052E378",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 59,
+   "hex": "0x3B",
+   "name": "DST1_V",
+   "handler": "0x0052E378",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 60,
+   "hex": "0x3C",
+   "name": "DST2_H",
+   "handler": "0x0052E420",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 61,
+   "hex": "0x3D",
+   "name": "DST2_V",
+   "handler": "0x0052E420",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 62,
+   "hex": "0x3E",
+   "name": "DST3_H",
+   "handler": "0x0052E4C8",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 63,
+   "hex": "0x3F",
+   "name": "DST3_V",
+   "handler": "0x0052E4C8",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 66,
+   "hex": "0x42",
+   "name": "DSTLV0_H",
+   "handler": "0x0052E570",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 67,
+   "hex": "0x43",
+   "name": "DSTLV0_V",
+   "handler": "0x0052E570",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 68,
+   "hex": "0x44",
+   "name": "DSTLV1_H",
+   "handler": "0x0052E618",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 69,
+   "hex": "0x45",
+   "name": "DSTLV1_V",
+   "handler": "0x0052E618",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 76,
+   "hex": "0x4C",
+   "name": "SRC0_ISP0",
+   "handler": "0x0052E6C0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 84,
+   "hex": "0x54",
+   "name": "SRC0_ISP1",
+   "handler": "0x0052E8D0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 92,
+   "hex": "0x5C",
+   "name": "SRC0_ISP2",
+   "handler": "0x0052EAE0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 100,
+   "hex": "0x64",
+   "name": "SRC0_ISP3",
+   "handler": "0x0052ECF0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 115,
+   "hex": "0x73",
+   "name": "SRCD",
+   "handler": "0x0052EF00",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 159,
+   "hex": "0x9F",
+   "name": "SRCD_EXT",
+   "handler": "0x0052EFB0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 78,
+   "hex": "0x4E",
+   "name": "SRCE0_ISP0",
+   "handler": "0x0052E770",
+   "mode": "thumb",
+   "flags": "w+04=4 w+08=8 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 86,
+   "hex": "0x56",
+   "name": "SRCE0_ISP1",
+   "handler": "0x0052E980",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 94,
+   "hex": "0x5E",
+   "name": "SRCE0_ISP2",
+   "handler": "0x0052EB90",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 102,
+   "hex": "0x66",
+   "name": "SRCE0_ISP3",
+   "handler": "0x0052EDA0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 79,
+   "hex": "0x4F",
+   "name": "SRCE1_ISP0",
+   "handler": "0x0052E820",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 87,
+   "hex": "0x57",
+   "name": "SRCE1_ISP1",
+   "handler": "0x0052EA30",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 95,
+   "hex": "0x5F",
+   "name": "SRCE1_ISP2",
+   "handler": "0x0052EC40",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 103,
+   "hex": "0x67",
+   "name": "SRCE1_ISP3",
+   "handler": "0x0052EE50",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 75,
+   "hex": "0x4B",
+   "name": "STP0",
+   "handler": "0x00B8F76C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 83,
+   "hex": "0x53",
+   "name": "STP1",
+   "handler": "0x00B8F772",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 91,
+   "hex": "0x5B",
+   "name": "STP2",
+   "handler": "0x00B8F778",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 99,
+   "hex": "0x63",
+   "name": "STP3",
+   "handler": "0x00B8F77E",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 118,
+   "hex": "0x76",
+   "name": "VFXMIX0",
+   "handler": "0x00B93C7A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 119,
+   "hex": "0x77",
+   "name": "VFXMIX1",
+   "handler": "0x00B93E00",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 120,
+   "hex": "0x78",
+   "name": "VFXMIX2",
+   "handler": "0x00B93E06",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 239,
+   "hex": "0xEF",
+   "name": "INT_NO_XSYNC_VFXMIX0",
+   "handler": "0x00B93E0C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 240,
+   "hex": "0xF0",
+   "name": "INT_NO_XSYNC_VFXMIX1",
+   "handler": "0x00B93E74",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 241,
+   "hex": "0xF1",
+   "name": "INT_NO_XSYNC_VFXMIX2",
+   "handler": "0x00B93E7A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "VFXMIX pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": [
+    "E9480",
+    "E9481"
+   ]
+  },
+  {
+   "intid": 74,
+   "hex": "0x4A",
+   "name": "VFX0",
+   "handler": "0x00B972CC",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 82,
+   "hex": "0x52",
+   "name": "VFX1",
+   "handler": "0x00B972D2",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 90,
+   "hex": "0x5A",
+   "name": "VFX2",
+   "handler": "0x00B972D8",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 98,
+   "hex": "0x62",
+   "name": "VFX3",
+   "handler": "0x00B972DE",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "CAM/ISP/DST/SRC pages not modelled (no IRQ source)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 160,
+   "hex": "0xA0",
+   "name": "VPH",
+   "handler": "0x00BC7524",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF42A0000",
+     "off": "0xA0",
+     "kind": "status",
+     "site": "0x00B9FFE6"
+    },
+    {
+     "page": "0xF42A0000",
+     "off": "0xA4",
+     "kind": "clear",
+     "site": "0x00B9FFF0"
+    }
+   ],
+   "model": "none",
+   "model_ref": "VPH page 0xF42A0000 not mapped (no IRQ source)",
+   "label": "O",
+   "evidence": [
+    "E9481"
+   ]
+  },
+  {
+   "intid": 198,
+   "hex": "0xC6",
+   "name": "VPH_NTSCV",
+   "handler": "0x00BC72AA",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF42A0000",
+     "off": "0x38",
+     "kind": "status",
+     "site": "0x00B9FE04"
+    },
+    {
+     "page": "0xF42A0000",
+     "off": "0x38",
+     "kind": "clear",
+     "site": "0x00B9FE0A"
+    }
+   ],
+   "model": "none",
+   "model_ref": "VPH page 0xF42A0000 not mapped (no IRQ source)",
+   "label": "O",
+   "evidence": [
+    "E9481"
+   ]
+  },
+  {
+   "intid": 197,
+   "hex": "0xC5",
+   "name": "VPH_PALV",
+   "handler": "0x00BC7370",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF42A0000",
+     "off": "0x38",
+     "kind": "status",
+     "site": "0x00B9FE04"
+    },
+    {
+     "page": "0xF42A0000",
+     "off": "0x38",
+     "kind": "clear",
+     "site": "0x00B9FE0A"
+    }
+   ],
+   "model": "none",
+   "model_ref": "VPH page 0xF42A0000 not mapped (no IRQ source)",
+   "label": "O",
+   "evidence": [
+    "E9481"
+   ]
+  },
+  {
+   "intid": 290,
+   "hex": "0x122",
+   "name": "PCIEIF_INT_IN0_INT",
+   "handler": "0x00BD2330",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-link: CP_LINK_INTID_CH1 289 / CH0 290 (sony-a6700-cp.c:2814-2815, bell)",
+   "label": "U",
+   "evidence": [
+    "E9238"
+   ]
+  },
+  {
+   "intid": 289,
+   "hex": "0x121",
+   "name": "PCIEIF_INT_IN1_INT",
+   "handler": "0x00BD2348",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=2 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-link: CP_LINK_INTID_CH1 289 / CH0 290 (sony-a6700-cp.c:2814-2815, bell)",
+   "label": "U",
+   "evidence": [
+    "E9238"
+   ]
+  },
+  {
+   "intid": 403,
+   "hex": "0x193",
+   "name": "PCIE_I",
+   "handler": "0x00560D10",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dmac-model: CP_DMAC_INTID 403 (sony-a6700-cp.c:569, cp_create_dmac_model)",
+   "label": "U",
+   "evidence": [
+    "E9238"
+   ]
+  },
+  {
+   "intid": 123,
+   "hex": "0x7B",
+   "name": "GPE0_INT0",
+   "handler": "0x00BD725C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5500000",
+     "off": "0x14",
+     "kind": "status",
+     "site": "0x00BD726A"
+    },
+    {
+     "page": "0xF5500000",
+     "off": "0xC",
+     "kind": "enable",
+     "site": "0x00BD726C"
+    },
+    {
+     "page": "0xF5500000",
+     "off": "0x10",
+     "kind": "clear",
+     "site": "0x00BD729C"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-gpe=fifo|sync: sysbus irq[2u+c] -> GIC 0x7B+2u+c (sony-a6700-cp.c:4547, a6700-cpgpe.c:128)",
+   "label": "O",
+   "evidence": [
+    "E9502",
+    "E9503"
+   ]
+  },
+  {
+   "intid": 124,
+   "hex": "0x7C",
+   "name": "GPE0_INT1",
+   "handler": "0x00BD72A4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5500000",
+     "off": "0x108",
+     "kind": "status",
+     "site": "0x00BD72B4"
+    },
+    {
+     "page": "0xF5500000",
+     "off": "0x100",
+     "kind": "status",
+     "site": "0x00BD72B6"
+    },
+    {
+     "page": "0xF5500000",
+     "off": "0x100",
+     "kind": "clear",
+     "site": "0x00BD72CC"
+    },
+    {
+     "page": "0xF5500000",
+     "off": "0x104",
+     "kind": "other",
+     "site": "0x00BD72D8"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-gpe=fifo|sync: sysbus irq[2u+c] -> GIC 0x7B+2u+c (sony-a6700-cp.c:4547, a6700-cpgpe.c:128)",
+   "label": "O",
+   "evidence": [
+    "E9502",
+    "E9503"
+   ]
+  },
+  {
+   "intid": 125,
+   "hex": "0x7D",
+   "name": "GPE1_INT0",
+   "handler": "0x00BD72E0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5510000",
+     "off": "0x14",
+     "kind": "status",
+     "site": "0x00BD72EE"
+    },
+    {
+     "page": "0xF5510000",
+     "off": "0xC",
+     "kind": "enable",
+     "site": "0x00BD72F0"
+    },
+    {
+     "page": "0xF5510000",
+     "off": "0x10",
+     "kind": "clear",
+     "site": "0x00BD7320"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-gpe=fifo|sync: sysbus irq[2u+c] -> GIC 0x7B+2u+c (sony-a6700-cp.c:4547, a6700-cpgpe.c:128)",
+   "label": "I",
+   "evidence": [
+    "E9502",
+    "E9503"
+   ]
+  },
+  {
+   "intid": 126,
+   "hex": "0x7E",
+   "name": "GPE1_INT1",
+   "handler": "0x00BD7328",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF5510000",
+     "off": "0x108",
+     "kind": "status",
+     "site": "0x00BD7338"
+    },
+    {
+     "page": "0xF5510000",
+     "off": "0x100",
+     "kind": "status",
+     "site": "0x00BD733A"
+    },
+    {
+     "page": "0xF5510000",
+     "off": "0x100",
+     "kind": "clear",
+     "site": "0x00BD7350"
+    },
+    {
+     "page": "0xF5510000",
+     "off": "0x104",
+     "kind": "other",
+     "site": "0x00BD735C"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-gpe=fifo|sync: sysbus irq[2u+c] -> GIC 0x7B+2u+c (sony-a6700-cp.c:4547, a6700-cpgpe.c:128)",
+   "label": "O",
+   "evidence": [
+    "E9502",
+    "E9503"
+   ]
+  },
+  {
+   "intid": 452,
+   "hex": "0x1C4",
+   "name": "ADC0",
+   "handler": "0x00BD8EA0",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1040000",
+     "off": "0xC",
+     "kind": "status",
+     "site": "0x00BD8BD8"
+    },
+    {
+     "page": "0xF1040000",
+     "off": "0xC",
+     "kind": "clear",
+     "site": "0x00BD8BEE"
+    }
+   ],
+   "model": "none",
+   "model_ref": "cp-adc0/cp-adc1 plain storage (cp_create_regs); no IRQ",
+   "label": "O",
+   "evidence": [
+    "E9235",
+    "E9238"
+   ]
+  },
+  {
+   "intid": 453,
+   "hex": "0x1C5",
+   "name": "ADC1",
+   "handler": "0x00BD8ED2",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1041000",
+     "off": "0xC",
+     "kind": "status",
+     "site": "0x00BD8BD8"
+    },
+    {
+     "page": "0xF1041000",
+     "off": "0xC",
+     "kind": "clear",
+     "site": "0x00BD8BEE"
+    }
+   ],
+   "model": "none",
+   "model_ref": "cp-adc0/cp-adc1 plain storage (cp_create_regs); no IRQ",
+   "label": "O",
+   "evidence": [
+    "E9235",
+    "E9238"
+   ]
+  },
+  {
+   "intid": 312,
+   "hex": "0x138",
+   "name": "DMA330_0_0",
+   "handler": "0x00BD98F4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 313,
+   "hex": "0x139",
+   "name": "DMA330_0_1",
+   "handler": "0x00BD99A4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 314,
+   "hex": "0x13A",
+   "name": "DMA330_0_2",
+   "handler": "0x00BD99AC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 315,
+   "hex": "0x13B",
+   "name": "DMA330_0_3",
+   "handler": "0x00BD99B4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 316,
+   "hex": "0x13C",
+   "name": "DMA330_0_4",
+   "handler": "0x00BD99BC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 317,
+   "hex": "0x13D",
+   "name": "DMA330_0_5",
+   "handler": "0x00BD99C4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 318,
+   "hex": "0x13E",
+   "name": "DMA330_0_6",
+   "handler": "0x00BD99CC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 319,
+   "hex": "0x13F",
+   "name": "DMA330_0_7",
+   "handler": "0x00BD99D4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 345,
+   "hex": "0x159",
+   "name": "DMA330_1_0",
+   "handler": "0x00BD99E4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 346,
+   "hex": "0x15A",
+   "name": "DMA330_1_1",
+   "handler": "0x00BD99EC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 347,
+   "hex": "0x15B",
+   "name": "DMA330_1_2",
+   "handler": "0x00BD99F4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 348,
+   "hex": "0x15C",
+   "name": "DMA330_1_3",
+   "handler": "0x00BD99FC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 349,
+   "hex": "0x15D",
+   "name": "DMA330_1_4",
+   "handler": "0x00BD9A04",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 350,
+   "hex": "0x15E",
+   "name": "DMA330_1_5",
+   "handler": "0x00BD9A0C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 351,
+   "hex": "0x15F",
+   "name": "DMA330_1_6",
+   "handler": "0x00BD9A14",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 352,
+   "hex": "0x160",
+   "name": "DMA330_1_7",
+   "handler": "0x00BD9A1C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 344,
+   "hex": "0x158",
+   "name": "DMA330_0_ABORT",
+   "handler": "0x00BD99DC",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 377,
+   "hex": "0x179",
+   "name": "DMA330_1_ABORT",
+   "handler": "0x00BD9A24",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "raised",
+   "model_ref": "opt-in cp-dma330=on: cp_create_dma330 chan/mgr IRQs (sony-a6700-cp.c:1947-1949)",
+   "label": "U",
+   "evidence": [
+    "E9227",
+    "E9236"
+   ]
+  },
+  {
+   "intid": 378,
+   "hex": "0x17A",
+   "name": "DMAC_F32_0_0",
+   "handler": "0x00BDA8D0",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 379,
+   "hex": "0x17B",
+   "name": "DMAC_F32_0_1",
+   "handler": "0x00BDA910",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 381,
+   "hex": "0x17D",
+   "name": "DMAC_F32_0_3",
+   "handler": "0x00BDA916",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 382,
+   "hex": "0x17E",
+   "name": "DMAC_F32_0_4",
+   "handler": "0x00BDA91C",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 383,
+   "hex": "0x17F",
+   "name": "DMAC_F32_0_5",
+   "handler": "0x00BDA922",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 384,
+   "hex": "0x180",
+   "name": "DMAC_F32_0_6",
+   "handler": "0x00BDA928",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 385,
+   "hex": "0x181",
+   "name": "DMAC_F32_0_7",
+   "handler": "0x00BDA92E",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 386,
+   "hex": "0x182",
+   "name": "DMAC_F32_1_0",
+   "handler": "0x00BDA934",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 387,
+   "hex": "0x183",
+   "name": "DMAC_F32_1_1",
+   "handler": "0x00BDA93A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 388,
+   "hex": "0x184",
+   "name": "DMAC_F32_1_2",
+   "handler": "0x00BDA940",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 389,
+   "hex": "0x185",
+   "name": "DMAC_F32_1_3",
+   "handler": "0x00BDA946",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 390,
+   "hex": "0x186",
+   "name": "DMAC_F32_1_4",
+   "handler": "0x00BDA94C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 391,
+   "hex": "0x187",
+   "name": "DMAC_F32_1_5",
+   "handler": "0x00BDA952",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 392,
+   "hex": "0x188",
+   "name": "DMAC_F32_1_6",
+   "handler": "0x00BDA958",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 393,
+   "hex": "0x189",
+   "name": "DMAC_F32_1_7",
+   "handler": "0x00BDA95E",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 429,
+   "hex": "0x1AD",
+   "name": "I2C0",
+   "handler": "0x00BDB716",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "I2C pages in cp-i2c (0xF1012000) plain storage; no IRQ",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 430,
+   "hex": "0x1AE",
+   "name": "I2C1",
+   "handler": "0x00BDB71C",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "I2C pages in cp-i2c (0xF1012000) plain storage; no IRQ",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 431,
+   "hex": "0x1AF",
+   "name": "I2C2",
+   "handler": "0x00BDB722",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "I2C pages in cp-i2c (0xF1012000) plain storage; no IRQ",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 432,
+   "hex": "0x1B0",
+   "name": "I2C3",
+   "handler": "0x00BDB728",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "I2C pages in cp-i2c (0xF1012000) plain storage; no IRQ",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 433,
+   "hex": "0x1B1",
+   "name": "I2C4",
+   "handler": "0x00BDB72E",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "I2C pages in cp-i2c (0xF1012000) plain storage; no IRQ",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 444,
+   "hex": "0x1BC",
+   "name": "SIO0",
+   "handler": "0x00BDC364",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1005000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF1005000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 445,
+   "hex": "0x1BD",
+   "name": "SIO1",
+   "handler": "0x00BDC3AE",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1006000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF1006000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 446,
+   "hex": "0x1BE",
+   "name": "SIO2",
+   "handler": "0x00BDC3B4",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1007000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF1007000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 447,
+   "hex": "0x1BF",
+   "name": "SIO3",
+   "handler": "0x00BDC3BA",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1008000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF1008000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 448,
+   "hex": "0x1C0",
+   "name": "SIO4",
+   "handler": "0x00BDC3C0",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1009000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF1009000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 449,
+   "hex": "0x1C1",
+   "name": "SIO5",
+   "handler": "0x00BDC3C6",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF100A000",
+     "off": "0x0",
+     "kind": "status",
+     "site": "0x00BDBDD2"
+    },
+    {
+     "page": "0xF100A000",
+     "off": "0x0",
+     "kind": "clear",
+     "site": "0x00BDBF7E"
+    }
+   ],
+   "model": "none",
+   "model_ref": "SIO pages 0xF1005000..0xF100A000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 450,
+   "hex": "0x1C2",
+   "name": "SIRCS_GIRRXINTR",
+   "handler": "0x0057A5A8",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 451,
+   "hex": "0x1C3",
+   "name": "SIRCS_GIRRORINTR",
+   "handler": "0x0057A5A8",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "no modelled IRQ source for this INTID (page unmapped or plain storage)",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 422,
+   "hex": "0x1A6",
+   "name": "TIMER9",
+   "handler": "0x00BDE8AA",
+   "mode": "thumb",
+   "flags": "w+04=1 w+08=15 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF104B000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF104B000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 423,
+   "hex": "0x1A7",
+   "name": "TIMER10",
+   "handler": "0x00BDE8CA",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF104C000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF104C000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 424,
+   "hex": "0x1A8",
+   "name": "TIMER11",
+   "handler": "0x00BDE8EA",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF104D000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF104D000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 425,
+   "hex": "0x1A9",
+   "name": "TIMER12",
+   "handler": "0x00BDE90A",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF104E000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF104E000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 426,
+   "hex": "0x1AA",
+   "name": "TIMER13",
+   "handler": "0x00BDE92A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF104F000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF104F000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 427,
+   "hex": "0x1AB",
+   "name": "TIMER14",
+   "handler": "0x00BDE94A",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1050000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF1050000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 428,
+   "hex": "0x1AC",
+   "name": "TIMER15",
+   "handler": "0x00BDE96A",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1051000",
+     "off": "0x4",
+     "kind": "status",
+     "site": "0x00BDE76C"
+    },
+    {
+     "page": "0xF1051000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x00BDE772"
+    }
+   ],
+   "model": "none",
+   "model_ref": "TIMER9..15 pages 0xF104B000..0xF1051000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 435,
+   "hex": "0x1B3",
+   "name": "UART1",
+   "handler": "0x00BDFAD8",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1001000",
+     "off": "0x41",
+     "kind": "status",
+     "site": "0x00BDF5EE"
+    },
+    {
+     "page": "0xF1001000",
+     "off": "0x40",
+     "kind": "status",
+     "site": "0x00BDF5F8"
+    },
+    {
+     "page": "0xF1001000",
+     "off": "0x44",
+     "kind": "other",
+     "site": "0x00BDF6CC"
+    },
+    {
+     "page": "0xF1001000",
+     "off": "0x44",
+     "kind": "status",
+     "site": "0x00BDF6D2"
+    }
+   ],
+   "model": "none",
+   "model_ref": "UART pages 0xF1001000..0xF1003000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 436,
+   "hex": "0x1B4",
+   "name": "UART2",
+   "handler": "0x00BDFADE",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1002000",
+     "off": "0x41",
+     "kind": "status",
+     "site": "0x00BDF5EE"
+    },
+    {
+     "page": "0xF1002000",
+     "off": "0x40",
+     "kind": "status",
+     "site": "0x00BDF5F8"
+    },
+    {
+     "page": "0xF1002000",
+     "off": "0x44",
+     "kind": "other",
+     "site": "0x00BDF6CC"
+    },
+    {
+     "page": "0xF1002000",
+     "off": "0x44",
+     "kind": "status",
+     "site": "0x00BDF6D2"
+    }
+   ],
+   "model": "none",
+   "model_ref": "UART pages 0xF1001000..0xF1003000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 437,
+   "hex": "0x1B5",
+   "name": "UART3",
+   "handler": "0x00BDFAE4",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1003000",
+     "off": "0x41",
+     "kind": "status",
+     "site": "0x00BDF5EE"
+    },
+    {
+     "page": "0xF1003000",
+     "off": "0x40",
+     "kind": "status",
+     "site": "0x00BDF5F8"
+    },
+    {
+     "page": "0xF1003000",
+     "off": "0x44",
+     "kind": "other",
+     "site": "0x00BDF6CC"
+    },
+    {
+     "page": "0xF1003000",
+     "off": "0x44",
+     "kind": "status",
+     "site": "0x00BDF6D2"
+    }
+   ],
+   "model": "none",
+   "model_ref": "UART pages 0xF1001000..0xF1003000 not mapped",
+   "label": "O",
+   "evidence": []
+  },
+  {
+   "intid": 127,
+   "hex": "0x7F",
+   "name": "SA0_C0A",
+   "handler": "0x00C03C7E",
+   "mode": "thumb",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 128,
+   "hex": "0x80",
+   "name": "SA0_C0B",
+   "handler": "0x00C03D64",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 129,
+   "hex": "0x81",
+   "name": "SA0_C1A",
+   "handler": "0x00C03D6C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 130,
+   "hex": "0x82",
+   "name": "SA1_C0A",
+   "handler": "0x00C03D74",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 131,
+   "hex": "0x83",
+   "name": "SA1_C0B",
+   "handler": "0x00C03D7C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 132,
+   "hex": "0x84",
+   "name": "SA1_C1A",
+   "handler": "0x00C03D84",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 133,
+   "hex": "0x85",
+   "name": "SA2_C0A",
+   "handler": "0x00C03D8C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 134,
+   "hex": "0x86",
+   "name": "SA2_C0B",
+   "handler": "0x00C03D94",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 135,
+   "hex": "0x87",
+   "name": "SA2_C1A",
+   "handler": "0x00C03D9C",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 136,
+   "hex": "0x88",
+   "name": "SA3_C0A",
+   "handler": "0x00C03DA4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 137,
+   "hex": "0x89",
+   "name": "SA3_C0B",
+   "handler": "0x00C03DAC",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 138,
+   "hex": "0x8A",
+   "name": "SA3_C1A",
+   "handler": "0x00C03DB4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 139,
+   "hex": "0x8B",
+   "name": "SA4_C0A",
+   "handler": "0x00C03DBC",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 140,
+   "hex": "0x8C",
+   "name": "SA4_C0B",
+   "handler": "0x00C03DC4",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 141,
+   "hex": "0x8D",
+   "name": "SA4_C1A",
+   "handler": "0x00C03DCC",
+   "mode": "thumb",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "SA0..SA4 handlers: no mapped page in linear analysis; no IRQ source",
+   "label": "U",
+   "evidence": []
+  },
+  {
+   "intid": 413,
+   "hex": "0x19D",
+   "name": "HWTIMER0",
+   "handler": "0x005F29D8",
+   "mode": "arm",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1042000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x005F2A04"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-timer-irq: CP_TIMER_INTID0 413 + ch (sony-a6700-cp.c:120, a6700-timer compare)",
+   "label": "I",
+   "evidence": [
+    "E9224",
+    "E9235"
+   ]
+  },
+  {
+   "intid": 414,
+   "hex": "0x19E",
+   "name": "HWTIMER1",
+   "handler": "0x005F2C10",
+   "mode": "arm",
+   "flags": "w+04=1 w+08=1 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1043000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x005F2A04"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-timer-irq: CP_TIMER_INTID0 413 + ch (sony-a6700-cp.c:120, a6700-timer compare)",
+   "label": "I",
+   "evidence": [
+    "E9224",
+    "E9235"
+   ]
+  },
+  {
+   "intid": 415,
+   "hex": "0x19F",
+   "name": "HWTIMER2",
+   "handler": "0x005F2C18",
+   "mode": "arm",
+   "flags": "w+04=2 w+08=2 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1044000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x005F2A04"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-timer-irq: CP_TIMER_INTID0 413 + ch (sony-a6700-cp.c:120, a6700-timer compare)",
+   "label": "I",
+   "evidence": [
+    "E9224",
+    "E9235"
+   ]
+  },
+  {
+   "intid": 416,
+   "hex": "0x1A0",
+   "name": "HWTIMER3",
+   "handler": "0x005F2C20",
+   "mode": "arm",
+   "flags": "w+04=3 w+08=4 w+18=0 (meaning U)",
+   "regs": [
+    {
+     "page": "0xF1045000",
+     "off": "0x4",
+     "kind": "clear",
+     "site": "0x005F2A04"
+    }
+   ],
+   "model": "raised",
+   "model_ref": "opt-in cp-timer-irq: CP_TIMER_INTID0 413 + ch (sony-a6700-cp.c:120, a6700-timer compare)",
+   "label": "I",
+   "evidence": [
+    "E9224",
+    "E9235"
+   ]
+  },
+  {
+   "intid": 434,
+   "hex": "0x1B2",
+   "name": "UART0",
+   "handler": null,
+   "mode": null,
+   "flags": "w+04=4 w+08=8 w+18=0 (meaning U)",
+   "regs": [],
+   "model": "none",
+   "model_ref": "UART pages 0xF1001000..0xF1003000 not mapped",
+   "label": "U",
+   "evidence": []
+  }
+ ],
+ "notes": [
+  "Table layout: one contiguous 0x1C-stride run of 195 slots from 0x00E8B658; the first slot (INTID 0x120, handler 0x006299B3) has word0=0 where the rest have 0xFFFFFFE1.",
+  "Handler mode from pointer bit 0 (set=Thumb, clear=ARM); handler VA is stored with bit 0 cleared. HWTIMER0..3 (0x19D..0x1A0) are ARM (verified: mov r0,#ch; b 0x005F29E0).",
+  "Footprint: linear Thumb/ARM scan with register constant propagation (movw/movt, literal pools, adr, add/sub/lsl/orr/and/bic); bl = one call level, b tail jumps are transparent thunks; stops at pop/bx return; control flow merges ignored (approximation).",
+  "regs kind heuristic: load = status; store to an address loaded earlier in the same handler = clear (W1C candidate); other stores = other. Overrides: 0x7B/0x7D from E9503 (+0x0C enable, +0x10 W1C, +0x14 status); 0xA0 +0xA4 write-back clear from E9481; HWTIMER0..3 +0x4 clear (I, E9224).",
+  "Label U = handler disassembled but no MMIO resolved within depth 1 (indirect calls, RAM-pointer bases, or dispatch through tables); no footprint is claimed for those.",
+  "modelled = model raises the INTID in some configuration (all raised entries are opt-in; the default machine raises none). unmodelled = never raised by the model.",
+  "Evidence cross-checked against E9224, E9227, E9235, E9236, E9238, E9470, E9480, E9481, E9502, E9503 (cited per entry); the handler bytes were re-read from cpapp-b.bin in this pass.",
+  "Names: 194 valid ASCII name pointers; 0 names have no INTNO record (names-only INTIDs: )."
+ ],
+ "verification": {
+  "verifier": "claude-sonnet-5-5 medium",
+  "seed": 5510,
+  "sampled": 19,
+  "pass": 19,
+  "fail": 0,
+  "precision": 1.0,
+  "notes": [
+   "slot (+0x0C intid, +0x14 handler), mode, name pointer 0xE8CB98[intid] all matched; 12 regs entries checked incl. indexed families (UART2/3, TIMER12 recomputed). HWTIMER1 (414) regs site 0x5F2A04 is a bl to a helper, not a store: label I, accepted as inferred."
+  ]
+ }
+}

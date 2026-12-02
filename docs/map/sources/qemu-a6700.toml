@@ -245,6 +245,9 @@ records = [
   "E9521",
   # E9522 (static, CP census round 2): fieldscan/reach tools, VPH +0x38 refutation, set_flg(0x47) wake family (claims C8714-C8716).
   "E9522",
+  # E9523/E9524 (static, CP census round 3): P0 page contracts; recall audit and audit-source items (claims C8717-C8719).
+  "E9523",
+  "E9524",
   # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
   "E9498",
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
@@ -4095,3 +4098,24 @@ entities = ["qemu.a6700-cp-machine"]
 status = "inference"
 text = "E9518 [I static]: any sender reaches FUN_00174750 only as a kind-1 frame through 0x666EA8 with ADF mode 2 (u16(+8)==0x2004, class u16(+10)>>8 = 3); sender identity (reply argument of 0x69A72E, e.g. 0x928407B9) selects only the reply queue. All ADF-OUT commands are parked until ADF readiness, so enumerating sender ids is not needed to explain the missing reply."
 evidence = ["E9518"]
+
+[[claim]]
+id = "C8717"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9523 [O, verifier PASS]: the co-sim already serves the five CP SCU bit-24 waits (cp_is_scu_pll, sony-a6700-cp.c:1825-1850: bit 24 reads 1 once bit 27 is set in 0xF1388100..0xF138811F); the real SCU hazard is the command block +0xF48..+0xF58 (fn 0x00BEF642): +0xF48 := 0x101 followed by an unbounded poll for (v & 0x101) == 1 at 0x00BEF680 when arg1 == 1, while +0xF48 sits in a CLR-alias group and reads 0. 0xF13A8000 is bounded (nibble wait up to 10000 reads); the 'GIC-400' label of E9510 is an unverified range guess."
+evidence = ["E9523", "E9521"]
+
+[[claim]]
+id = "C8718"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9523 [O, verifier PASS]: sony-a6700-cp.c has no VPH region or tick model (0xF42A.... falls to cp.unmapped). The CP VPH sync ISRs (INTIDs 0xC6/0xC5) have no ack register: they call 0x00BA9380 (writes +0x38 on every pulse), set event flag 0x48 bit 0/1 and arm a timer chain 0x00BC7500 -> 0x007957C4 with callback 0x0054F368 that fires seven events (0x400,0x200,0x400,0x800,0x400,0x100,0x400); the frame apply 0x100 is the sixth, and a sync pulse alone applies a frame only in VPH modes 6/7/8. The status core is +0xA0 (read), +0xA4 (write-back clear), +0xA8 (0xF0 enable). 0xF5412000 lies outside the cp-pipe storage region and its ISR 0x00712E1A acks bits 8, 9, 10, 0, 17 and 1 by write-back."
+evidence = ["E9523", "E9522", "E9481"]
+
+[[claim]]
+id = "C8719"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9523 [O, verifier PASS]: 0xF35A0000 (PRC0 control): the stop loop 0x00799F12 spins forever unless +0x110 bit 0 clears after +0x100 is written 0, INTID 0x75 status is +0x004; 0xF35A1000: the +0x284 wait runs only if bit 31 is set on entry and nothing in the CP sets it; 0xF3590000: seven identical read-and-write-back IDT SA stubs for INTIDs 0x6C..0x72 jump through RAM slots 0x0170B2CC..E4 installed by 0x008552E8; 0xF3490000 is the CetusSlvsec SLVS-EC link/M-PHY block (identified from the image strings) with a bounded poll (<= 201 reads) at 0x0038E208."
+evidence = ["E9523", "E9228"]
