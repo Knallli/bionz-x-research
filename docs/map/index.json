@@ -3894,7 +3894,14 @@
         "C1201",
         "C1202",
         "C1203",
-        "C1204"
+        "C1204",
+        "C1980",
+        "C1981",
+        "C1982",
+        "C1984",
+        "C1985",
+        "C1986",
+        "C1987"
       ],
       "inactive_claims": [
         "C49",
@@ -3933,7 +3940,11 @@
         "C1082",
         "C1134",
         "C1209",
-        "C1210"
+        "C1210",
+        "C1211",
+        "C1212",
+        "C1991",
+        "C1995"
       ],
       "inactive_claims": [
         "C11",
@@ -4008,9 +4019,13 @@
       "anchor": "qemu-a6700.md#qemu-a6700-adc",
       "active_claims": [
         "C16",
-        "C27"
+        "C1988",
+        "C1989",
+        "C1994"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C27"
+      ]
     },
     "qemu.a6700-sysv": {
       "area": "qemu-a6700",
@@ -4046,7 +4061,9 @@
       "active_claims": [
         "C24",
         "C28",
-        "C1151"
+        "C1151",
+        "C1988",
+        "C1989"
       ],
       "inactive_claims": []
     },
@@ -4151,7 +4168,16 @@
         "C1175",
         "C1183",
         "C1205",
-        "C1206"
+        "C1206",
+        "C1980",
+        "C1982",
+        "C1983",
+        "C1986",
+        "C1989",
+        "C1990",
+        "C1992",
+        "C1993",
+        "C1996"
       ],
       "inactive_claims": [
         "C30",
@@ -4325,7 +4351,10 @@
         "C1143",
         "C1145",
         "C1172",
-        "C1206"
+        "C1206",
+        "C1990",
+        "C1993",
+        "C1994"
       ],
       "inactive_claims": [
         "C45"
@@ -4727,7 +4756,10 @@
         "C92",
         "C1040",
         "C1134",
-        "C1210"
+        "C1210",
+        "C1212",
+        "C1992",
+        "C1996"
       ],
       "inactive_claims": []
     },
@@ -29286,7 +29318,7 @@
         "kind": "claim",
         "id": "C27",
         "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md",
-        "status": "verified-offline"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -29308,6 +29340,20 @@
         "id": "C32",
         "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1987",
+        "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1988",
+        "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md",
+        "status": "verified-offline"
       },
       {
         "area": "qemu-a6700",
@@ -29916,6 +29962,15 @@
         "kind": "claim",
         "id": "C1196",
         "file": "9233-a6700-cp-backup-generation.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9235": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1985",
+        "file": "9235-a6700-cp-adc.md",
         "status": "verified-offline"
       }
     ],
@@ -34514,6 +34569,20 @@
         "id": "C1204",
         "file": "9425-a6700-m6-cp-service-delivery-and-pre-g2-request-triage.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1980",
+        "file": "9425-a6700-m6-cp-service-delivery-and-pre-g2-request-triage.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1982",
+        "file": "9425-a6700-m6-cp-service-delivery-and-pre-g2-request-triage.md",
+        "status": "verified-offline"
       }
     ],
     "E9426": [
@@ -34602,6 +34671,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1199",
+        "file": "9428-a6700-adam-stub-dma330-backup-overlay-cp-reaches-g8-loadfile-wait.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1984",
         "file": "9428-a6700-adam-stub-dma330-backup-overlay-cp-reaches-g8-loadfile-wait.md",
         "status": "verified-offline"
       }
@@ -34769,6 +34845,13 @@
         "id": "C1202",
         "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1981",
+        "file": "9437-a6700-m6b-cp-option-install-and-lif-servers-never-start-backup-map-a-gates.md",
+        "status": "verified-offline"
       }
     ],
     "E9438": [
@@ -34797,6 +34880,20 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1201",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1981",
+        "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1987",
         "file": "9438-a6700-m6c-map-a-overlay-co-sim-lif-start-crashes-the-cp-adam-g8-served-phase-task-stuck-in-0x546168.md",
         "status": "verified-offline"
       }
@@ -34901,6 +34998,204 @@
         "kind": "claim",
         "id": "C1210",
         "file": "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1211",
+        "file": "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9445": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1211",
+        "file": "9445-a6700-m0-cycle12-decoded-blend-glyphs-presented-osd-buffer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1212",
+        "file": "9445-a6700-m0-cycle12-decoded-blend-glyphs-presented-osd-buffer.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9446": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1980",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1981",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1982",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1983",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1984",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9447": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1985",
+        "file": "9447-a6700-cp-key-dial-scan-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1986",
+        "file": "9447-a6700-cp-key-dial-scan-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1987",
+        "file": "9447-a6700-cp-key-dial-scan-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1988",
+        "file": "9447-a6700-cp-key-dial-scan-contract.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9448": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1988",
+        "file": "9448-a6700-m0-input-ap-keys-adc-gpio-levels-reach-infrainput-and-the-app-ui-frame-loop-parks-on-the-ninth-osd-present.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1989",
+        "file": "9448-a6700-m0-input-ap-keys-adc-gpio-levels-reach-infrainput-and-the-app-ui-frame-loop-parks-on-the-ninth-osd-present.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1990",
+        "file": "9448-a6700-m0-input-ap-keys-adc-gpio-levels-reach-infrainput-and-the-app-ui-frame-loop-parks-on-the-ninth-osd-present.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1992",
+        "file": "9448-a6700-m0-input-ap-keys-adc-gpio-levels-reach-infrainput-and-the-app-ui-frame-loop-parks-on-the-ninth-osd-present.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9449": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1990",
+        "file": "9449-a6700-m0-input-cp-osd-bound-lookahead-enter-dismisses-the-ntsc-dialog-left-opens-the-drive-menu-then-a-zoom-sprite-is-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1991",
+        "file": "9449-a6700-m0-input-cp-osd-bound-lookahead-enter-dismisses-the-ntsc-dialog-left-opens-the-drive-menu-then-a-zoom-sprite-is-refused.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9450": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1991",
+        "file": "9450-a6700-m0-input-gpe-zoom-sprite-ui-navigation-with-ap-hardware-keys-drive-menu-up-down-enter-notices-and-disp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1992",
+        "file": "9450-a6700-m0-input-gpe-zoom-sprite-ui-navigation-with-ap-hardware-keys-drive-menu-up-down-enter-notices-and-disp.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9451": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1993",
+        "file": "9451-a6700-m0-input-front-key-0x90280132-sync-query-contract-backup-key-overlay-and-cp-front-key-stand-in-menu-opens-then-a-wrapped-texture-sprite-is-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1994",
+        "file": "9451-a6700-m0-input-front-key-0x90280132-sync-query-contract-backup-key-overlay-and-cp-front-key-stand-in-menu-opens-then-a-wrapped-texture-sprite-is-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1995",
+        "file": "9451-a6700-m0-input-front-key-0x90280132-sync-query-contract-backup-key-overlay-and-cp-front-key-stand-in-menu-opens-then-a-wrapped-texture-sprite-is-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1996",
+        "file": "9451-a6700-m0-input-front-key-0x90280132-sync-query-contract-backup-key-overlay-and-cp-front-key-stand-in-menu-opens-then-a-wrapped-texture-sprite-is-refused.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9452": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1995",
+        "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C1996",
+        "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
         "status": "verified-offline"
       }
     ],
@@ -41329,6 +41624,30 @@
       "qemu-a6700"
     ],
     "9444-a6700-m0-cycle11-gpe-draw-spc-first-non-clear-osd-frame.md": [
+      "qemu-a6700"
+    ],
+    "9445-a6700-m0-cycle12-decoded-blend-glyphs-presented-osd-buffer.md": [
+      "qemu-a6700"
+    ],
+    "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md": [
+      "qemu-a6700"
+    ],
+    "9447-a6700-cp-key-dial-scan-contract.md": [
+      "qemu-a6700"
+    ],
+    "9448-a6700-m0-input-ap-keys-adc-gpio-levels-reach-infrainput-and-the-app-ui-frame-loop-parks-on-the-ninth-osd-present.md": [
+      "qemu-a6700"
+    ],
+    "9449-a6700-m0-input-cp-osd-bound-lookahead-enter-dismisses-the-ntsc-dialog-left-opens-the-drive-menu-then-a-zoom-sprite-is-refused.md": [
+      "qemu-a6700"
+    ],
+    "9450-a6700-m0-input-gpe-zoom-sprite-ui-navigation-with-ap-hardware-keys-drive-menu-up-down-enter-notices-and-disp.md": [
+      "qemu-a6700"
+    ],
+    "9451-a6700-m0-input-front-key-0x90280132-sync-query-contract-backup-key-overlay-and-cp-front-key-stand-in-menu-opens-then-a-wrapped-texture-sprite-is-refused.md": [
+      "qemu-a6700"
+    ],
+    "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

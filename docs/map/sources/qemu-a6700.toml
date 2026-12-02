@@ -178,6 +178,10 @@ records = [
   "E9438",
   # E9439 (M6d/e): phase task fatal loop 0x7231B4 on Backup group 0x29A (map-B only); fixed by a [A] overlay, OptionInstall starts; then touch-panel type 0x01010002 missing -> null op (claims C1202-C1205).
   "E9439",
+  # E9446 (M6f-M6i): real CP answers request A (+4 = 3) and cmd 4 ({4,0} x2) after map-A gaps 0x01250005 and LENS_DATA 0xFA0112/0xFA00AB are carried over ([A]); make-mapb --grow-block0; AP still G1 (claims C1980-C1984).
+  "E9446",
+  # E9447 (static): CP key/dial scan contract; CP pulls mode/drive dial via its own ADC + Backup keymap, no CP->AP key frame (claims C1985-C1987).
+  "E9447",
   # E9429, E9433-E9436, E9440-E9444 (M0 zero-sync LOOKAHEAD PROBE loop): cp-seq-probe-zero-sync, PL330 DMAEND/MFIFO fix, LDEC decodes, gpe-draw-spc first non-clear OSD frame (claims C1206-C1210).
   "E9429",
   "E9433",
@@ -189,6 +193,14 @@ records = [
   "E9442",
   "E9443",
   "E9444",
+  "E9445",
+  # E9448-E9450 (M0 input, LOOKAHEAD): opt-in ap-keys (PBL-ADC/GPIO levels), input.ko key table decoded, cp-osd-bound, GPE zoom sprite; UI navigation with hardware keys; MAIN MENU needs the 0x90280132 FRONT producer (claims C1988-C1992).
+  "E9448",
+  "E9449",
+  "E9450",
+  # E9451-E9452 (M0 input, LOOKAHEAD): 0x90280132 front keys decoded on both sides (AP sync query, CP in-place reply; M6 contract), [A] Backup key overlay, cp-front-key stand-in, SPC texture wrap; main MENU navigated, MENU back, PLAY (claims C1993-C1996).
+  "E9451",
+  "E9452",
   # E9421 (device, unrun): opt-in a6700-ldec (machine property ldec), port of the A6000/A6400 LDEC LZ77 model; built, host decoder test only (claim C1135).
   "E9421",
   # E9417 (static): a6700-pciedma model vs GPL pcie_dma.c: 0x10001 in the BUG-341 Oops is the driver's channel-0 mask; remaining deviations with defer on (non-validated pulls double-complete, error-only completions never interrupt), fix list (claims C1118-C1125).
@@ -658,7 +670,8 @@ evidence = ["E9212"]
 [[claim]]
 id = "C27"
 entities = ["qemu.a6700-adc"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "C1988"
 text = "BK4 unit 0x01120000 is a legible 10-bit key table. Backup.bin has a 0x2C-byte BIN! header at file 0x74284 and 64-byte records from 0x742B0: +0x00 low, +0x04 high, +0x08 debounce ms (10), +0x0C=2, +0x10 key code, +0x14 key value, +0x2C ref count. The first five bands are 0/0x5B->0x1AC, 0x5C/0x111->0x003, 0x112/0x1B7->0x015, 0x1B8/0x257->0x030, 0x258/0x304->0x1AF, identical to the a7c port-F ladder. The unscaled 0x304 top band proves a 10-bit scale; released is above 0x304, so 0x3FF is a derived full-scale value, not an a6400 copy. Only the first five records are decoded; the record has no port field and GPIO/FRONT mapping remains open. Runtime `run-adc-1` reads 24/24 ports as `03FF` (15,792 result reads, 1,318 starts, zero `0x0000`), so the released latch and the no-key state are confirmed for the modelled scan."
 evidence = ["E9212"]
 
@@ -3051,3 +3064,136 @@ entities = ["qemu.a6700-gpe", "qemu.a6700-scanout"]
 status = "verified-offline"
 text = "E9444 [O run zs11-r1, LOOKAHEAD PROBE]: with the opt-in gpe-draw-spc (and zero-sync, pl330-dmaend-flush, ldec) 84 SPC texture blits execute and the AP scanout tap shows the first non-clear content frame: draw #46 is the shooting-screen OSD (NO CARD, RAW, H-X.FINE, 26M, 4:2:2, AF ON, MECH, icon column); 81 of 86 snapshots non-zero, 50 distinct. The blend byte order is [A]; the later 600x416 dark panel depends on it [U]. Refused: texture format 0x21 (constant colour 0x740/0x741), CME blend fills 0xB01 1/3; async completion not modelled."
 evidence = ["E9444"]
+
+[[claim]]
+id = "C1211"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9445 [O static, libgpe.so]: blend encoders: per-pixel flag -> PE[0x760] 1 (3 with global alpha 0x774) and PE[0x770] 0x05040501; no flag and alpha != 0xFF -> 0x760 1, 0x770 0x09080901, 0x772 = 0x773 = alpha; CME FillRect mirrors these in 0xB01..0xB06 (mode 2: 0x0c000100). So factor codes 4/5 = source alpha, 8/9 = constants 0x772/0x773; E9444's [A] codes are retracted. Byte order {src alpha, dst alpha, src colour, dst colour} is [I]. Op 0xE3 = 16-bit CME blend fill with RGBA4444 colour 0xB07; texture code 0x21 = 8-bit with constant colour 0x740/0x741. PE[0]=0 is written only for async draws without callback, which arm no interrupt."
+evidence = ["E9445", "E9444"]
+
+[[claim]]
+id = "C1212"
+entities = ["qemu.a6700-gpe", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9445 [O run zs12-r1, LOOKAHEAD PROBE]: with the decoded blend, CME blend fills and 8-bit glyph textures (gpe-draw-spc) 110 GPE draws execute with 0 refused commands; 5 PE-sync interrupts wake the libgpe DrawComp thread and run DoCallback(count 1). The UI OSD is double-buffered: libObj ExternalOSDIF presents MA unit 0x40F/0x40E (swap presents alternate with full redraws of 0x38fb4100 / 0x37216100, mapping [I]); the last presented buffer (0x40F) ends with the NTSC notice dialog (glyph text, German UI) over the dimmed shooting OSD; draw #110 hash = draw #59 hash 58826f09e7fd. The av-cam osdTrans -> VFX/AIF composition is not modelled."
+evidence = ["E9445"]
+
+[[claim]]
+id = "C1980"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9446 [O runs m6f-r1, m6i-r1]: in the lockstep co-sim with the [A] map-A overlays the real CP OptionInstall server 0x590498 answers request A (0x90280964) with 12 B 00 01 00 00 03 00 00 00 00 00 00 00 (u32[+4] = 3, E9425 expected 1) and request B with 00 02 00 00 + 8 zero bytes; the AP consumes both and sends the third 0x90280964 row (byte 1 = 3), which gets no reply. Bytes recovered by SHA-256 candidate match of the AP pull lines."
+evidence = ["E9446", "E9425"]
+
+[[claim]]
+id = "C1981"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9446 [O, I]: starting the CP LIF tasks (item 0x01250003 = 1) without further inputs ends in a data abort on CPU 2 (DFSR 0x807, DFAR 0) at PC 0xA74668 (strb through [0x01939B38] = 0), read from the firmware's own abort frame (VBAR 0x128180, common handler 0x1281D4, frame at sp_abt - 0x4C, CPU 2 sp_abt 0x01B13000) with the PC sampler. InitializeLensDataArea 0x3D6104 leaves the pointer 0 when Backup blob 0x01250005 (0x402 B, type 0xFF, map B only) is unreadable or when 0x3D6BF8 cannot place the LENS_DATA area from items 0x00FA0112 (address, map B 0x8_08000500) and 0x00FA00AB (size, map B 0xB980; >= 0x86B8 required), both all-ones sentinels in map A."
+evidence = ["E9446", "E9438", "E9437"]
+
+[[claim]]
+id = "C1982"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9446 [O run m6i-r1]: with 0x01250005, 0x00FA0112 and 0x00FA00AB also carried from map B ([A], decoded readers) the LIF task starts with no CP exception for 40 s, receives both AP cmd-4 rows (0x912503D0) and the real CP replies 8 B 04 00 00 00 00 00 00 00 twice (E9425 contract {4, 0}); the CP also answers 0x909C07FD (12 B) and the new AP row 0x9004015E (16 B to 0x803061CE). 61 peer pulls, 0 refusals."
+evidence = ["E9446", "E9425"]
+
+[[claim]]
+id = "C1983"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9446 [O]: with request A, B and cmd 4 answered by the real CP the AP still reaches G1 only (G2 0 hits, icount 12,237,182,507). Requests with a reply queue and no CP reply in the pending-slot lines: 0x9101085C, 0x916C0738, 0x928708F7, 0x92F00962 and the 0x90280964 set row [O-neg, I: candidates for the pre-G2 wait]."
+evidence = ["E9446"]
+
+[[claim]]
+id = "C1984"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9446 [O build/tests]: a6700_cp_backup_overlay make-mapb --grow-block0 (opt-in) grows block 0 to the next 4 KiB when the rebuilt map A exceeds its span and moves later blocks unchanged, following the CP chain rule round4k(+0x18 + +0x1C); without the flag outputs are byte-identical (g29a-tp-lif 1644abac... reproduced). Used for ...-g29a-tp-lif-l5 48e2a57e... and ...-l5-ld 1390c6f8... (block 1 at 0xE5000)."
+evidence = ["E9446", "E9428"]
+
+[[claim]]
+id = "C1985"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9447 [O static]: the CP reads keys only by pull: mode dial 0x71C9/0x71CA (FUN_0063F39A, compared in FUN_00165244 with Backup item 0x0089100E = {-2,1,3}), drive mode 0x70FA/0x708E (FUN_00165B8C), through keymap lookup FUN_0016C290, which polls the CP's own liro_adc queue 0x00720018 (handler 0xBD90FA, cache 0x016AE488, 2 units x 12 u16) filled by scan callbacks 0xBD8F3E/0xBD8F7A reading 0xF1040000+unit*0x1000+0x14+4*port. No CP code builds a key frame for the AP; MSG_ID_INFRABB_SYS_POWERON_REC_KEY_SCAN_STOP is a CP-internal BizBB completion message (FUN_001C4364)."
+evidence = ["E9447", "E9235"]
+
+[[claim]]
+id = "C1986"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9447 [O, I]: the EV dial pair 0x70D2/0x70D3 is requested by the CP (FUN_003277C4, message id 0x326) with a 20 B sync message {1, key, 0, 0, 0} to queue 0x00410025, reply in word 3, sentinels 0x7FFFFFFE/0x7FFFFFFD; no CP-side registration of that queue was found (movw/movt and literal sweep), so the server is outside the CP image [I: AP]. Shutter S1 reaches the CP as AP-originated sequencer parameters (SET_S1_KEYON, s1_key_on) [I]."
+evidence = ["E9447"]
+
+[[claim]]
+id = "C1987"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9447 [O]: the Backup.bin key unit 0x01120000 holds 6 records (5 ladder bands 0x000-0x05B key 0x1AC, 0x05C-0x111 key 0x003, 0x112-0x1B7 key 0x015, 0x1B8-0x257 key 0x030, 0x258-0x304 key 0x1AF, plus a 0/0 entry key 0x066), none of the CP-requested keys 0x71C9/0x71CA/0x70FA/0x708E, so those lookups return -2 [I]. tools.research.cp_volume reports the id absent while the raw BK4 parse (E9212) finds it [U]. The CP PBL ADC is plain storage in sony-a6700-cp.c (no START/results/IRQ 452/453); opt-in cp-keys contract specified in E9447 section 7, not built."
+evidence = ["E9447", "E9212", "E9438"]
+
+[[claim]]
+id = "C1988"
+entities = ["qemu.a6700-adc", "qemu.a6700-gpio"]
+status = "verified-offline"
+text = "E9448 [O static, input.ko 272fb357]: input.ko reads Backup 0x01120000 (blob: BIN!, area size, infra number, effective size, set count, set sizes, then 64-byte records at blob 0x18 = Backup.bin 0x7429C): +0x04 source (1 ADC, 2 GPIO, 4 FRONT = sub-micro 0x90280132 reply, 7 VGRIP = 0x918A04D1 reply), +0x08 ADC index unit*12+port or GPIO port, +0x0C GPIO pin, +0x10 active level, +0x14/+0x18 band, +0x1C period ms, +0x20 debounce count, +0x24 key code. Map A (this Backup) holds ENTER 0x1AC / UP 0x003 / LEFT 0x015 / DOWN 0x030 / RIGHT 0x1AF on ADC unit 0 port 0 and CUSTOM 0x066 on GPIO 17.18 active low. Map B (Backup.bin 0x155944, also eMMC 0x20ea344) is the 42-record retail table: mode dial 0x71C9/0x71CA on ADC, GPIO keys on ports 6/7/11/17, and FRONT keys (word 0x6000) POWER 0x2 bit 0, PLAY 0x1F7 bit 1, MENU 0x1AB bit 2. input.ko registers sync queue 0x00410025 (the AP server of the CP EV-dial request, E9447). Supersedes C27's record layout; C27's 10-bit scale, the derived released level 0x3FF and the run-adc-1 observation (24/24 ports read 0x03FF) stay valid."
+evidence = ["E9448", "E9212", "E9447"]
+
+[[claim]]
+id = "C1989"
+entities = ["qemu.a6700-adc", "qemu.a6700-gpio", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9448 [O runs nav1-nav3, LOOKAHEAD]: opt-in ap-keys=<file> ('<guest_ms> <key> press|release') sets only device inputs (PBL-ADC per-port result latched on START, a6700-gpio input line); input.ko's own scan turns them into key messages: InfraInput RecvThread (0x807A0020) defined-key path, MainThread forwards 32-byte InfraInputEvents to subscriber 0x007AE115, appFw App::input_infra_callback (ELF 0x190b558) posts them to the app queue 0x005503E0 read by L2_poll_core. All 13 press/release pairs (5 ADC keys and GPIO CUSTOM) arrive."
+evidence = ["E9448"]
+
+[[claim]]
+id = "C1990"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9448/E9449 [O]: grm::ExternalOSDIF::handleExternalMsg (libObj FUN_00210e44) unlocks the present semaphore (grm::Semaphore 0x0288604D, locked by the frame loop before each frame) only on osdTrans reply 0x6003 (swap) or 0x6005 (update); with cp-osd-reply bounded at the [A] 8 replies the 9th osdTrans 0x2001 request is unanswered and the UI main thread parks for good. Opt-in cp-osd-bound=N (LOOKAHEAD, default 8) removes that stop: one 0x2001 reply per swap present (nav7-r1: 22)."
+evidence = ["E9448", "E9449"]
+
+[[claim]]
+id = "C1991"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9449/E9450 [O]: libgpe cslSetCmSprite word counts: type 0x0 1, 0x1/0x9 4, 0x2 11, 0x4 9, 0x6 (h&7)+3, 0x7 (h&7)+4, 0x8 6, 0xB/0xE 2((h&7)+1), 0xC/0xD 1, 0xF (h&0xF)+2. Type 0x2 is cslMakeZoomSprite (dest x/y/w-1/h-1, texture origin u/v, source extent-1, u/v start and step x 2048). A refused type-2 command leaves the libObj FBRM worker waiting on a libgpe completion (osal_rcv_msg_tmo 0x808261CD, 5 s, repeated) and the main thread waiting on the worker (completion FUN_0021c05c). gpe-draw-spc now draws type 2 with nearest texels [A]; nav14-r1: 1,078 draws, 0 refused."
+evidence = ["E9449", "E9450"]
+
+[[claim]]
+id = "C1992"
+entities = ["qemu.a6700-appfw", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9450 [O run nav14-r1, LOOKAHEAD: zero-sync stand-ins, cp-osd-bound]: with AP hardware keys the firmware UI navigates: ENTER dismisses the NTSC notice (dlg_etc019); LEFT opens drive mode scr7036_0009 ('Bildfolgemodus'), DOWN moves the selection to 'Selbstausl.(Einzel): 10 Sek.' with its sub-option row, UP returns (same frame hash), ENTER closes; RIGHT and CUSTOM show exclusionreason_2line ('not available' in Intelligent Auto); ENTER on the shooting screen toggles AF-C to AF-S; UP cycles DISP. The MAIN MENU is not reachable: MENU 0x1AB is not in map A, and in map B it is a sub-micro FRONT bit whose 0x90280132 producer is not located [U]."
+evidence = ["E9450", "E9448"]
+
+[[claim]]
+id = "C1993"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9451 [O static]: the front-key service 0x90280132 is an AP->CP synchronous query, not a notification. AP input.ko FUN_001000e8 sends 24 bytes {[0]=0, [1]=sub, [2]=rc} with osal_snd_sync_msg (mode-1 page, desc+0x18 = waiter), polled each key period (10 ms) only when the key table has type-4 FRONT records. The CP server is cpapp-b.bin FUN_0058b6e4, registered by FUN_00bf2288 through FUN_00558884(0x90280132, 0x1aceb6c, 0x58b6e5, 0): [0]!=0 rc 1; sub 0 = FUN_00bf97c8 + FUN_00bf65c4 + FUN_00bf94b8, sub 1/2/3 one part each, else rc 2; FUN_00bf97c8 copies the CAkey words from the key-state struct FUN_00bfc69e()+0x18..+0x27 to msg+0x08..+0x17 in place; a change against cache 0x016b1cc8 calls FUN_00bf2a46(2,2,5,0xd,...). The key-state producer is [U]; no CP server for VGRIP 0x918A04D1 was found [O-neg]."
+evidence = ["E9451"]
+
+[[claim]]
+id = "C1994"
+entities = ["qemu.a6700-cp-peer", "qemu.a6700-adc"]
+status = "verified-offline"
+text = "E9451 [O run menu1-r1, LOOKAHEAD]: opt-in cp-front-key=on answers the 0x90280132 sync query (ch 0, len 24, sub 0/1, stage 3) by writing the 24-byte reply {rc 0, [4] 0, +0x08 word 0x6000} back to desc+0x00 before the status-0 ack; the AP waiter wakes and input.ko keeps polling (15,317 replies, 0 trips). ap-keys menu/play/power set bits 2/1/0 with the map-B polarity (released 0x601 [I], MENU 0x605, PLAY 0x603). With the [A] composite Backup key overlay (map A 6 records + map B FRONT records 27..33; tools.research.a6700_backup_keys_overlay, output sha256 0f5a8efe...) MENU opens rep_menu -> scr7001_1003."
+evidence = ["E9451"]
+
+[[claim]]
+id = "C1995"
+entities = ["qemu.a6700-gpe"]
+status = "verified-offline"
+text = "E9451/E9452 [O static, I semantics]: libgpe BitBlitSPC (0xbc4c..0xbcf8) writes SPC reg 1 = umask | vmask << 16, where a mask is 0x1fff when destination and texture sizes match and texture size - 1 (power of two) otherwise, plus PE[0x474] = (w-1) << 16 | (h-1) and PE[0x473] = 0. The MENU's 458x2 sprite from a 32x2 tile (reg 1 0x1fff001f) was refused as 'texture out of DRAM or stride' and stopped all drawing (menu1-r1, 380 draws); gpe-draw-spc now wraps texels with the masks (identity masks keep the old path) and menu3-r1 draws 1,766 with 0 refused."
+evidence = ["E9451", "E9452"]
+
+[[claim]]
+id = "C1996"
+entities = ["qemu.a6700-appfw", "qemu.a6700-scanout"]
+status = "verified-offline"
+text = "E9452 [O run menu3-r1, LOOKAHEAD: cp-front-key, Backup key overlay, zero-sync stand-ins]: MENU opens the firmware main MENU on Netzwerk page 35/56; DOWN moves through pages 37 and 38, LEFT enters the sub-menu list, DOWN reaches 40 and 41, RIGHT opens 42 (Netzwerkoption) and DOWN moves its selection; MENU closes the MENU to the shooting OSD and a second MENU reopens it at the remembered position; PLAY opens rep_playback with 'Keine Speicherkarte eingesetzt.' (no card) and PLAY returns to shooting. This resolves the C1992 boundary for the AP-only lookahead; the real CP key-state producer stays [U]."
+evidence = ["E9452", "E9451"]

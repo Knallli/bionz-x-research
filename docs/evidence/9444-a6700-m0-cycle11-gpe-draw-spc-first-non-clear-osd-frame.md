@@ -1,5 +1,9 @@
 # E9444 - ILCE-6700 M0 cycle 11: opt-in `gpe-draw-spc` (decoded libgpe SPC sprites and CME start) executes the frame loop's GPE commands; the AP scanout shows the first non-clear content frame, the shooting-screen OSD ("NO CARD RAW H-X.FINE 26M 4:2:2", AF ON, MECH, the left icon column)
 
+**Superseded in part (E9445):**
+- The [A] blend factor codes are retracted: the encoders show 4/5 = source alpha and 8/9 = the constants `0x772`/`0x773`. The dark 600x416 panel was an artifact of the wrong codes.
+- "PE[0]=0 async draws need a callback interrupt" is retracted: PE[0] = 0 draws have no callback and arm no interrupt.
+
 Date: 2026-12-02. Scope: one cycle (C change, one incremental build, one ladder, ONE run, not repeated: owner run-minimization order). LOOKAHEAD PROBE: the zero-sync CP stand-ins (E9429) are still on, so this frame is not a fidelity claim for the CP contract. Follows E9443.
 
 ## 1. Static decode (libgpe.so, rootfs15 `/lib`, disassembly addresses) [O unless marked]

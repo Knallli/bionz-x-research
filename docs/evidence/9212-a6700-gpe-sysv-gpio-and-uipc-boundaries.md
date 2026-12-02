@@ -1,5 +1,7 @@
 # E9212 ILCE-6700 GPE S-FIFO, SYSV line 69, GPIO/FUSB polling and the UIPC 0x86F transport boundary
 
+**Superseded in part (E9448):** the key-table record layout of section 7 is retracted. `input.ko` reads the records from blob offset 0x18 (`0x7429C` in `Backup.bin`, not `0x742B0`): `+0x04` source (1 ADC, 2 GPIO, 4 FRONT, 7 VGRIP), `+0x08` ADC index or GPIO port, `+0x0C` GPIO pin, `+0x10` active level, `+0x14`/`+0x18` band, `+0x24` key code. The bands themselves are unchanged (ADC unit 0 port 0).
+
 Date: 2026-11-28. Static analysis and emulator contracts only; no camera, no `/dev/mem`, no
 physical SD or USB access. Supersedes the unverified working notes `verify-intid69.md`,
 `verify-queue86f.md`, `cross-body-inspiration.md` and the model notes under the git-ignored
