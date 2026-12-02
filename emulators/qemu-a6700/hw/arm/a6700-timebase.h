@@ -21,13 +21,21 @@
  *   timebase-epoch   number of boundaries reached so far
  *   vclock-ns        QEMU_CLOCK_VIRTUAL now, in nanoseconds
  *
- * [I] The stop is exact in virtual time: the timer runs in the main loop, which
- * holds the BQL from the timer callback until the run-state check, so the vCPU
- * thread cannot execute past the boundary.  Under icount the instruction count at
- * each boundary (QMP query-replay icount) is therefore comparable between runs;
- * that comparison is the repeatability check.  It has not been run yet [U].
+ * The stop is exact in virtual time (E9393) only with all three parts: the timer callback
+ * requests the stop and marks every vCPU stopped (cpu->stop + kick) so a vCPU thread cannot
+ * run another slice, and a main-loop poll notifier honours the request before
+ * icount_start_warp_timer() can warp an idle machine to its next timer deadline.  Under icount
+ * the instruction count at each boundary (QMP query-replay icount) is comparable between runs;
+ * that comparison is the repeatability check.
  *
  * The header is included by both machines; with Q = 0 nothing is created.
+ *
+ * Pair snapshots (E9413): with Q > 0 the barrier state (epoch, next boundary, the timer's
+ * absolute expiry, Q itself) is a vmstate section `a6700-timebase`.  Its pre_save refuses a
+ * save unless QEMU_CLOCK_VIRTUAL is exactly at the last boundary (next_ns - Q): a snapshot of
+ * a lockstep pair is valid only at a boundary, and a clock that moved past it (an icount warp
+ * in the stop path, E9396 section 8) fails the save instead of being stored.  post_load
+ * refuses a stream taken with another quantum.
  */
 #ifndef A6700_TIMEBASE_H
 #define A6700_TIMEBASE_H
@@ -39,24 +47,110 @@
 #include "qapi/visitor.h"
 #include "qom/object.h"
 #include "system/runstate.h"
+#include "qemu/main-loop.h"
+#include "system/cpus.h"
+#include "hw/core/cpu.h"
+#include "migration/vmstate.h"
 
 typedef struct A6700Timebase {
     uint64_t quantum_ns;   /* 0 = off */
     uint64_t epoch;
     int64_t next_ns;
     QEMUTimer *timer;
+    uint64_t snap_quantum_ns;  /* E9413: quantum_ns as written to / read from a snapshot */
 } A6700Timebase;
+
+/* E9413: a lockstep snapshot is valid only with the clock exactly at the last boundary. */
+static int a6700_timebase_pre_save(void *opaque)
+{
+    A6700Timebase *tb = opaque;
+    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+    int64_t last = tb->next_ns - (int64_t)tb->quantum_ns;
+
+    if (now != last || (uint64_t)last != tb->epoch * tb->quantum_ns) {
+        error_report("a6700-timebase: refusing the snapshot: virtual clock %" PRId64
+                     " ns is not the last boundary %" PRId64 " ns (epoch %" PRIu64
+                     ", quantum %" PRIu64 " ns): a save mid-epoch or a warped stop",
+                     now, last, tb->epoch, tb->quantum_ns);
+        return -EINVAL;
+    }
+    tb->snap_quantum_ns = tb->quantum_ns;
+    return 0;
+}
+
+static int a6700_timebase_post_load(void *opaque, int version_id)
+{
+    A6700Timebase *tb = opaque;
+
+    if (tb->snap_quantum_ns != tb->quantum_ns) {
+        error_report("a6700-timebase: refusing the load: the snapshot was taken with "
+                     "quantum %" PRIu64 " ns, this machine has %" PRIu64 " ns",
+                     tb->snap_quantum_ns, tb->quantum_ns);
+        return -EINVAL;
+    }
+    return 0;
+}
+
+static const VMStateDescription vmstate_a6700_timebase = {
+    .name = "a6700-timebase",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .pre_save = a6700_timebase_pre_save,
+    .post_load = a6700_timebase_post_load,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT64(snap_quantum_ns, A6700Timebase),
+        VMSTATE_UINT64(epoch, A6700Timebase),
+        VMSTATE_INT64(next_ns, A6700Timebase),
+        VMSTATE_TIMER_PTR(timer, A6700Timebase),
+        VMSTATE_END_OF_LIST()
+    }
+};
+
+/*
+ * Honour a pending vmstop request right after the main loop's poll returns, before
+ * main_loop_wait() calls icount_start_warp_timer().  Without it, an idle machine under
+ * -icount sleep=off warps QEMU_CLOCK_VIRTUAL to its next timer deadline in that very
+ * iteration (the vCPUs are already stopped, the run state is still "running"): M1 run
+ * m1-t6 showed the AP stopping 0.3..1 ms past the boundary (at its own 60 Hz timer),
+ * skew -333333 ns.  vm_stop() here makes runstate_is_running() false, so no warp happens.
+ * Calling qemu_clock_enable(false) from the timer callback self-deadlocks; do not.
+ */
+static void a6700_timebase_poll_done(Notifier *n, void *data)
+{
+    MainLoopPoll *poll = data;
+    RunState r;
+
+    if (poll->state == MAIN_LOOP_POLL_FILL) {
+        return;
+    }
+    if (qemu_vmstop_requested(&r)) {
+        vm_stop(r);
+    }
+}
+
+static Notifier a6700_timebase_poll_notifier = { .notify = a6700_timebase_poll_done };
 
 static void a6700_timebase_fire(void *opaque)
 {
     A6700Timebase *tb = opaque;
+    CPUState *cpu;
 
     tb->epoch++;
     tb->next_ns += (int64_t)tb->quantum_ns;
     timer_mod(tb->timer, tb->next_ns);
-    /* Deferred stop: the main loop calls vm_stop() before it polls again. */
+    /*
+     * Under -icount this callback runs in the vCPU thread (icount_handle_deadline)
+     * or in the main loop, whichever takes the timer lock first.  A deferred vmstop
+     * request alone lets the vCPU run another slice before the main loop honours it
+     * (M1 run m1-v1: 0.5..400 us overshoot, nonzero AP/CP skew).  Also mark every
+     * vCPU stopped now (BQL held), so cpu_can_run() is false when it re-enters.
+     */
     qemu_system_vmstop_request_prepare();
     qemu_system_vmstop_request(RUN_STATE_PAUSED);
+    CPU_FOREACH(cpu) {
+        cpu->stop = true;
+        qemu_cpu_kick(cpu);
+    }
 }
 
 /* Call once at the end of machine init; a no-op while quantum_ns is 0. */
@@ -71,6 +165,8 @@ static inline void a6700_timebase_start(A6700Timebase *tb, const char *who)
     tb->next_ns = (now / (int64_t)tb->quantum_ns + 1) * (int64_t)tb->quantum_ns;
     tb->timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, a6700_timebase_fire, tb);
     timer_mod(tb->timer, tb->next_ns);
+    main_loop_poll_add_notifier(&a6700_timebase_poll_notifier);
+    vmstate_register(NULL, 0, &vmstate_a6700_timebase, tb);   /* E9413 pair snapshots */
     error_printf("%s: timebase lockstep on: pause every %" PRIu64 " virtual ns "
                  "(first boundary at %" PRId64 " ns); the harness must `cont`\n",
                  who, tb->quantum_ns, tb->next_ns);

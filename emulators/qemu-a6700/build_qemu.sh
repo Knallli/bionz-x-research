@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build qemu-system-aarch64 10.0.0 with the sony-a6700 machine (Debian packages: build-essential
 # ninja-build pkg-config libglib2.0-dev libpixman-1-dev python3-venv flex bison zlib1g-dev libslirp-dev).
-# usage: build_qemu.sh /path/to/qemu-10.0.0 [PRIVATE_DIR]
+# usage: build_qemu.sh /path/to/qemu-10.0.0 [PRIVATE_DIR]   (env PLUGIN_OUT overrides the plugin output dir)
 #        (tarball SHA-256 22c075601fdcf8c7b2671a839ebdcef1d4f2973eb6735254fd2e1bd0f30b3896)
 #
 # Without PRIVATE_DIR the machine sources are copied into the given tree and it is built in
@@ -41,4 +41,28 @@ else
   JOBS=$(sysctl -n hw.ncpu)
 fi
 ninja -j"$JOBS" qemu-system-aarch64
+# Plugins: every tools/*.c is built against this tree's include/qemu/qemu-plugin.h into
+# PLUGIN_OUT (default <repo>/artifacts/a6700-boot/plugins/<build-id>) as lib<name>.dylib (macOS) or lib<name>.so.
+# Plugin symbols resolve from the running QEMU (-undefined dynamic_lookup on macOS); one binary works
+# with patched and unpatched QEMU (pc_gate_trace detects qemu_plugin_runctl_event with dlsym).
+# A compile failure is reported but does not fail the QEMU build.
+# Per build: plugins/<build-id>/ where build-id is the PRIVATE_DIR name ("shared" without one), so a
+# private build never overwrites another build's plugin and the runners find the plugin next to QBIN.
+BUILD_ID="shared"; [ -n "$PRIVATE" ] && BUILD_ID="$(basename "$PRIVATE")"
+PLUGIN_OUT="${PLUGIN_OUT:-$HERE/../../artifacts/a6700-boot/plugins/$BUILD_ID}"
+mkdir -p "$PLUGIN_OUT"; PLUGIN_OUT="$(cd "$PLUGIN_OUT" && pwd)"
+if [ "$(uname -s)" = Darwin ]; then PEXT=dylib; PLDFLAGS="-undefined dynamic_lookup"; else PEXT=so; PLDFLAGS=""; fi
+GLIB_CFLAGS="$(pkg-config --cflags glib-2.0 2>/dev/null || true)"
+for csrc in "$HERE"/tools/*.c; do
+  [ -f "$csrc" ] || continue
+  pname="lib$(basename "$csrc" .c).$PEXT"
+  # shellcheck disable=SC2086
+  if cc -O2 -Wall -Wextra -Wno-unused-parameter -fPIC -shared $PLDFLAGS $GLIB_CFLAGS \
+        -I"$SRC/include/qemu" "$csrc" -o "$PLUGIN_OUT/.$pname.tmp"; then
+    mv -f "$PLUGIN_OUT/.$pname.tmp" "$PLUGIN_OUT/$pname"
+    echo "PLUGIN=$PLUGIN_OUT/$pname sha256=$(shasum -a 256 "$PLUGIN_OUT/$pname" | cut -d' ' -f1)"
+  else
+    rm -f "$PLUGIN_OUT/.$pname.tmp"; echo "WARNING: plugin build failed: $csrc" >&2
+  fi
+done
 echo "QBIN=$SRC/build/qemu-system-aarch64"

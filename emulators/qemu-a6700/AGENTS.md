@@ -47,6 +47,8 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   passes them with `--ap-extra`/`--cp-extra`. The CP prints nothing on `cp-uart.log` yet, so its
   `--stall-after` is a wall gate.
 - Use event-driven stops (UART marker, breakpoint hit, quiescence), never a guessed sleep.
+- AP runs start from the snapshot ladder (auto in runctl mode); `--cold` only when the boot itself is
+  under test, with the reason in the record.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from
   `free_gdb_port()`, never a hardcoded `-s` or 1234.
 - Kill only your own QEMU, never by name or pattern. Ad-hoc scripts: `a6700_run._detach_kwargs()`
@@ -54,12 +56,12 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   QEMU); SIGKILL on a runner orphans QEMU. After each run, verify with `ps`.
 - Host RAM is not a blocker: full guest RAM, parallel QEMU is fine. Never skip, shorten or
   memory-limit a run, and do not check host RAM.
-- macOS limits AF_UNIX paths to about 104 bytes. Use short run-directory names (for example
-  `artifacts/a6700-boot/r35-x`). `a6700_run` puts `hmp.sock` in the run directory with HMP.
+- macOS limits AF_UNIX paths to about 104 bytes. Use short run-directory names.
+  `a6700_run` puts `hmp.sock` in the run directory with HMP.
 - A console socket must be drained from `connect()`. A send-only client wedges the guest after
   8,192 bytes of output (setup section 3). Prefer `-serial file:`.
-- Logs stay bounded: `a6700_run` deletes logs above 50 MB unless `--keep-big-logs`. Check
-  `df -h` before a long run; keep about 6 GiB free.
+- Logs stay bounded (`a6700_run` deletes logs above 50 MB unless `--keep-big-logs`); keep about
+  6 GiB free (`df -h`).
 - Gdb single-stepping over hot breakpoints starves eMMC interrupts; prefer one stop plus reads.
 - Build in your own tree, never the shared one (parallel ninja runs corrupt it):
   `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a6700-build/<id>`,

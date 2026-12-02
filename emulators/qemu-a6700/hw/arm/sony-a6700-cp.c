@@ -48,6 +48,10 @@
 #include "target/arm/gtimer.h"
 #include "target/arm/cpregs.h"
 #include "a6700-timebase.h"
+#include "a6700-runctl.h"
+#include "a6700-uart-tap.h"
+#include "a6700-logrl.h"
+#include "a6700-snap.h"
 
 #define CP_ENTRY        0x00108000ULL
 /*
@@ -611,8 +615,12 @@ typedef struct SonyA6700CpState {
     char *pc_sample_window;
     char *cp_link;
     CpLinkChardev *cp_link_dev;
+    bool cp_link_bell_out;   /* M5c: CP P18.3/P18.2 level changes become link BELL frames */
+    bool cp_link_snap;       /* E9413: pair snapshots of a quiescent link (no blocker) */
     uint32_t cp_cores;
     A6700Timebase tb;        /* M1 lockstep time base, off by default */
+    A6700Runctl rc;          /* run controller (plan P1), off by default */
+    A6700UartTap uart_tap;   /* runctl-uart-stop/-fail line tap (plan 3.3), off by default */
 } SonyA6700CpState;
 
 #define TYPE_SONY_A6700_CP_MACHINE MACHINE_TYPE_NAME("sony-a6700-cp")
@@ -655,6 +663,34 @@ static struct {
     hwaddr seen[CP_MAX_LOGGED];
 } cp_mmio;
 
+/* runctl refusal name; the OSPI refusal paths set "ospi-refuse" before calling cp_unmapped. */
+static const char *cp_refuse_name = "cp-unmapped";
+
+/*
+ * Exact refusal stop (RUN_TERMINATION_PLAN section 6, P3a).  With runctl on, cp_unmapped
+ * records the refusal and requests the stop under the BQL (cpu->stop + cpu_exit on every
+ * vCPU).  A plain return would let the faulting instruction complete.  MemoryRegionOps
+ * callbacks get no host return address, but a *_with_attrs callback may return
+ * MEMTX_ERROR: accel/tcg/cputlb.c then calls cpu_transaction_failed() with the access's
+ * retaddr, ARM restores the exact guest state at the faulting instruction (cpu_restore_state)
+ * and raises an external abort.  The stop request is already pending, so the vCPU loop
+ * leaves after taking the abort and no handler instruction runs.  The access neither
+ * returns data nor stores.  Guest-visible side effect: the vCPU is stopped in abort-mode
+ * entry (PC at the abort vector, LR_abt = faulting PC + 8 in AArch32); only the first
+ * refusal matters, the run ends there.  Only with runctl on; otherwise _exit(2) as before.
+ * Set and consumed under the BQL (MMIO dispatch), so a plain flag is enough.
+ */
+static bool cp_refuse_pending;
+
+static MemTxResult cp_take_refusal(void)
+{
+    if (cp_refuse_pending) {
+        cp_refuse_pending = false;
+        return MEMTX_ERROR;
+    }
+    return MEMTX_OK;
+}
+
 static void cp_unmapped(hwaddr addr, unsigned size, const char *what, uint64_t val)
 {
     ARMCPU *cpu = ARM_CPU(current_cpu);
@@ -677,6 +713,13 @@ static void cp_unmapped(hwaddr addr, unsigned size, const char *what, uint64_t v
     }
     fflush(stderr);
     if (cp_mmio.stop) {
+        if (a6700_runctl_on()) {
+            /* runctl: a recorded refusal and an exact stop replace _exit(2) */
+            a6700_runctl_event_g(cp_refuse_name, A6700_RC_REFUSED);
+            cp_refuse_pending = current_cpu != NULL;  /* a device DMA has no insn to abort */
+            return;
+        }
+        a6700_logrl_flush();
         _exit(2);
     }
 }
@@ -715,6 +758,18 @@ static void cp_trace_access(hwaddr addr, unsigned size, bool is_write, uint64_t 
     if (cp_mmio.traced > CP_MMIO_TRACE_MAX) {
         return;
     }
+    /*
+     * log-level=summary: the first A6700_LOGRL_FIRST accesses per (op, addr, pc) are written,
+     * later ones are counted and summarised at exit (a6700-log: summary ...). log-level=full
+     * writes every line as before.
+     */
+    {
+        static A6700LogRL mmio_rl = { .name = "cp-mmio-trace" };
+
+        if (!a6700_logrl_allow(&mmio_rl, true, is_write, addr, pc)) {
+            return;
+        }
+    }
     cp_mmio.traced++;
     snprintf(line, sizeof(line),
              "a6700-cp: MMIO-TRACE t_ns=%" PRId64 " op=%s addr=0x%08" HWADDR_PRIx
@@ -745,9 +800,23 @@ static void cp_unmapped_write(void *opaque, hwaddr addr, uint64_t val, unsigned 
     }
 }
 
+static MemTxResult cp_unmapped_read_attrs(void *opaque, hwaddr addr, uint64_t *data,
+                                          unsigned size, MemTxAttrs attrs)
+{
+    *data = cp_unmapped_read(opaque, addr, size);
+    return cp_take_refusal();
+}
+
+static MemTxResult cp_unmapped_write_attrs(void *opaque, hwaddr addr, uint64_t val,
+                                           unsigned size, MemTxAttrs attrs)
+{
+    cp_unmapped_write(opaque, addr, val, size);
+    return cp_take_refusal();
+}
+
 static const MemoryRegionOps cp_unmapped_ops = {
-    .read = cp_unmapped_read,
-    .write = cp_unmapped_write,
+    .read_with_attrs = cp_unmapped_read_attrs,
+    .write_with_attrs = cp_unmapped_write_attrs,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = { .min_access_size = 1, .max_access_size = 8 },
 };
@@ -847,6 +916,7 @@ static void cp_ospi_flash_refuse(const char *why, uint32_t cmd, uint64_t val)
     fprintf(stderr, "a6700-cp: OSPI-REFUSE stig %s cmd=0x%08x (E9356: not decoded)\n",
             why, cmd);
     cp_mmio.stop = true;
+    cp_refuse_name = "ospi-refuse";
     cp_unmapped(CP_OSPI_BASE + 0x90, 4, "write", val);  /* exits with status 2 */
 }
 
@@ -1063,6 +1133,7 @@ static uint64_t cp_ospi_refuse_read(hwaddr off, unsigned size)
     fprintf(stderr, "a6700-cp: OSPI-REFUSE read +0x%x (polled status, no producer "
             "decoded; E9353)\n", (unsigned)off);
     cp_mmio.stop = true;
+    cp_refuse_name = "ospi-refuse";
     cp_unmapped(CP_OSPI_BASE + off, size, "read", 0);  /* exits with status 2 */
     return 0;
 }
@@ -1126,9 +1197,23 @@ static void cp_ospi_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
     }
 }
 
+static MemTxResult cp_ospi_read_attrs(void *opaque, hwaddr off, uint64_t *data,
+                                      unsigned size, MemTxAttrs attrs)
+{
+    *data = cp_ospi_read(opaque, off, size);
+    return cp_take_refusal();  /* exact stop on an OSPI-REFUSE or catch-all refusal */
+}
+
+static MemTxResult cp_ospi_write_attrs(void *opaque, hwaddr off, uint64_t val,
+                                       unsigned size, MemTxAttrs attrs)
+{
+    cp_ospi_write(opaque, off, val, size);
+    return cp_take_refusal();
+}
+
 static const MemoryRegionOps cp_ospi_ops = {
-    .read = cp_ospi_read,
-    .write = cp_ospi_write,
+    .read_with_attrs = cp_ospi_read_attrs,
+    .write_with_attrs = cp_ospi_write_attrs,
     .endianness = DEVICE_NATIVE_ENDIAN,
     .valid = { .min_access_size = 1, .max_access_size = 4 },
 };
@@ -1221,6 +1306,14 @@ static MemoryRegion *cp_create_regs(MemoryRegion *sysmem, const char *name,
     s->r = g_new0(uint32_t, size / 4);
     memory_region_init_io(&s->mr, NULL, &cp_regs_ops, s, name, size);
     memory_region_add_subregion_overlap(sysmem, base, &s->mr, 1);
+    {
+        /* E9413 snapshot state: the register words (one section per window base) */
+        A6700SnapBlob *b = a6700_snap_register("cp-regs", (int)(base >> 12), s, sizeof(*s));
+
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpRegs, mr));
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpRegs, r));
+        a6700_snap_buf(b, s->r, size);
+    }
     return &s->mr;
 }
 
@@ -1304,6 +1397,13 @@ static void cp_create_zpd(MemoryRegion *sysmem)
     memory_region_init_io(&s->mr, NULL, &cp_zpd_ops, s, "cp-zpd-window",
                           CP_ZPD_PAGE);
     memory_region_add_subregion_overlap(sysmem, CP_ZPD_BASE, &s->mr, 1);
+    {
+        A6700SnapBlob *b = a6700_snap_register("cp-zpd", 0, s, sizeof(*s));   /* E9413 */
+
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpZpdPage, mr));
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpZpdPage, r));
+        a6700_snap_buf(b, s->r, CP_ZPD_PAGE);
+    }
 }
 
 /*
@@ -1357,6 +1457,8 @@ static void cp_create_pcie_ep(MemoryRegion *sysmem)
     memory_region_init_alias(alias, NULL, "cp.pcie-ep-alias", &s->mr, 0,
                              CP_PCIE_EP_SIZE);
     memory_region_add_subregion_overlap(sysmem, CP_PCIE_EP_ALIAS, alias, 1);
+    a6700_snap_keep(a6700_snap_register("cp-pcie-ep", 0, s, sizeof(*s)),   /* E9413 */
+                    A6700_SNAP_FIELD(CpPcieEp, mr));
 }
 
 /* cp-link publish hooks, implemented with the link endpoint further below. */
@@ -1841,6 +1943,16 @@ static CpDmac *cp_create_dmac_model(MemoryRegion *sysmem, qemu_irq irq)
     memory_region_init_io(&s->mr, NULL, &cp_dmac_ops, s,
                           "cp.pcie-dmac-model", CP_DMAC_WINDOW);
     memory_region_add_subregion_overlap(sysmem, CP_DMAC_BASE, &s->mr, 1);
+    {
+        /* E9413 snapshot state: status, kicks, slots, the peer shadow (heap) */
+        A6700SnapBlob *b = a6700_snap_register("cp-dmac", 0, s, sizeof(*s));
+
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpDmac, mr));
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpDmac, peer));
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpDmac, link));
+        a6700_snap_keep(b, A6700_SNAP_FIELD(CpDmac, irq));
+        a6700_snap_buf(b, s->peer, CP_DMAC_PEER_SIZE);
+    }
     cp_dmac_log("model on 0xF6780000: measured set 0x1200 bytes (C1-C16, "
                 "fail-closed); peer shadow 0x80000 bytes separate from guest "
                 "DRAM; INTID 403 line wired");
@@ -1967,6 +2079,14 @@ struct CpLinkChardev {
         struct CpLinkChardev *l;
         unsigned ch;
     } bell_ctx[2];
+    /*
+     * E9413 pair snapshots (cp-link-snap=on).  `resume` is set by the load of a snapshot: the
+     * next CHR_EVENT_OPENED reconnects the restored endpoint (sequence numbers kept, no HELLO)
+     * instead of starting a new connection.  `snap_marker` is the control section's checked word.
+     */
+    bool snap;
+    bool resume;
+    uint32_t snap_marker;
 };
 
 /* [O] E9240 section 5.4: the words the CP owns on its own ring page. */
@@ -2072,6 +2192,7 @@ static bool cp_link_send(CpLinkChardev *l, uint8_t type, const uint8_t *body,
         }
     }
     l->tx_seq++;
+    a6700_runctl_event_g("link-tx", A6700_RC_PROGRESS);
     if (l->txq_len) {
         cp_link_txq_drain(l);
     }
@@ -2359,6 +2480,7 @@ static void cp_link_handle(CpLinkChardev *l, uint8_t type, uint16_t flags,
         return;
     }
     l->rx_seq++;
+    a6700_runctl_event_g("link-rx", A6700_RC_PROGRESS);
 
     if (type == CP_LINK_F_HELLO) {
         uint32_t role, max_payload;
@@ -2535,6 +2657,15 @@ static void cp_link_event(void *opaque, QEMUChrEvent event)
     if (event == CHR_EVENT_OPENED) {
         uint8_t hello[8];
 
+        if (l->resume) {
+            /* E9413: the harness reconnects a pair loaded from a snapshot (link quiescent) */
+            l->resume = false;
+            l->opened = true;
+            error_printf("a6700-cp-link: chardev opened after a snapshot load: endpoint "
+                         "restored (ready %d, tx_seq %u, rx_seq %u); no HELLO\n",
+                         l->ready, l->tx_seq, l->rx_seq);
+            return;
+        }
         l->opened = true;
         l->failed = false;
         l->hello_sent = false;
@@ -2634,6 +2765,42 @@ static bool cp_link_publish_flush(CpLinkChardev *l)
     return ok;
 }
 
+/*
+ * M5c (cp-link-bell-out): the CP rings the AP through the P18.3 (channel 0) /
+ * P18.2 (channel 1) output latch, one read-and-invert toggle per call of
+ * 0xBD2380 (E9407 3.1; call sites 0x55E8EC, 0x55FC52, 0x560478).  Mirror of the
+ * AP's E9376 wire: every level change of the pin sends one link BELL frame
+ * {ch, kind 1, level 1}; the AP raises P17.4 / INTID 92 on receipt.  A change
+ * while the peer is not ready is counted and dropped, never queued.
+ */
+typedef struct CpLinkBellOutWire {
+    CpLinkChardev *l;
+    unsigned ch;
+    unsigned sent, dropped;
+    int last;
+} CpLinkBellOutWire;
+
+static void cp_link_bell_out_wire(void *opaque, int n, int level)
+{
+    CpLinkBellOutWire *w = opaque;
+    uint8_t body[CP_LINK_BELL_SIZE] = { w->ch, 1, 1, 0 };
+
+    if (!!level == w->last) {
+        return;
+    }
+    w->last = !!level;
+    if (!cp_link_send(w->l, CP_LINK_F_BELL, body, sizeof(body))) {
+        w->dropped++;
+        error_printf("a6700-cp-link: CP doorbell P18.%u -> %d with the peer "
+                     "not ready: no BELL (dropped %u)\n", w->ch ? 2 : 3,
+                     level, w->dropped);
+        return;
+    }
+    w->sent++;
+    error_printf("a6700-cp-link: CP doorbell P18.%u -> %d: BELL ch %u -> peer "
+                 "(sent %u)\n", w->ch ? 2 : 3, level, w->ch, w->sent);
+}
+
 static CpLinkChardev *cp_link_chardev_create(const char *id, CpDmac *dmac,
                                              qemu_irq bell0, qemu_irq bell1)
 {
@@ -2677,6 +2844,118 @@ static CpLinkChardev *cp_link_chardev_create(const char *id, CpDmac *dmac,
     error_printf("a6700-cp-link: typed link backend on chardev '%s' "
                  "(HELLO role CP, WRITE/READ_REQ/READ_RESP/BELL/ERROR)\n", id);
     return l;
+}
+
+/*
+ * E9413 pair snapshots (cp-link-snap=on).  The endpoint may be saved only while the link is
+ * quiescent: open and ready, not failed, no partial inbound frame, no outbound backlog and no
+ * half-built WRITE batch.  Anything else refuses the save (the migration blocker of the
+ * default configuration, applied per save instead of per machine).  The harness checks the
+ * frame-level side (sequence numbers equal on both ends, nothing held in the bridge, no READ_REQ
+ * outstanding) before it asks for the save.
+ */
+#define CP_LINK_SNAP_MARKER 0x43504c4bU   /* "CPLK" */
+
+static const char *cp_link_quiescent(CpLinkChardev *l)
+{
+    if (!l->opened || !l->ready || l->failed) {
+        return "the link is not open and ready";
+    }
+    if (l->rx_len) {
+        return "a partial inbound frame is buffered";
+    }
+    if (l->txq_len) {
+        return "the outbound backlog is not empty";
+    }
+    if (l->nparts || l->tx_len) {
+        return "a WRITE batch is half built";
+    }
+    return NULL;
+}
+
+static int cp_link_snap_pre_save(void *opaque)
+{
+    CpLinkChardev *l = opaque;
+    const char *why = cp_link_quiescent(l);
+
+    if (why) {
+        error_report("a6700-cp-link: refusing the snapshot: %s (tx_seq %u rx_seq %u "
+                     "rx_len %zu txq_len %zu nparts %u)", why, l->tx_seq, l->rx_seq,
+                     l->rx_len, l->txq_len, l->nparts);
+        return -EINVAL;
+    }
+    l->snap_marker = CP_LINK_SNAP_MARKER;
+    return 0;
+}
+
+static int cp_link_snap_post_load(void *opaque, int version_id)
+{
+    CpLinkChardev *l = opaque;
+
+    if (l->snap_marker != CP_LINK_SNAP_MARKER) {
+        error_report("a6700-cp-link: snapshot control word 0x%08x is not 0x%08x; refusing "
+                     "the load", l->snap_marker, CP_LINK_SNAP_MARKER);
+        return -EINVAL;
+    }
+    l->resume = true;    /* the next CHR_EVENT_OPENED reconnects, no HELLO */
+    return 0;
+}
+
+static const VMStateDescription vmstate_cp_link_ctl = {
+    .name = "cp-link-ctl",
+    .version_id = 1,
+    .minimum_version_id = 1,
+    .pre_save = cp_link_snap_pre_save,
+    .post_load = cp_link_snap_post_load,
+    .fields = (const VMStateField[]) {
+        VMSTATE_UINT32(snap_marker, CpLinkChardev),
+        VMSTATE_END_OF_LIST()
+    }
+};
+
+static void cp_link_snap_register(CpLinkChardev *l)
+{
+    /* the control section first: its pre_save refuses before any link byte is written */
+    A6700SnapBlob *b;
+
+    vmstate_register(NULL, 0, &vmstate_cp_link_ctl, l);
+    b = a6700_snap_register("cp-link", 0, l, sizeof(*l));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, chr));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, dmac));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, bell));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, tx_timer));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, bell_timer));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, bell_ctx));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, opened));   /* the live connection */
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, snap));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, resume));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpLinkChardev, snap_marker));
+    a6700_snap_timer(b, l->tx_timer);
+    a6700_snap_timer(b, l->bell_timer[0]);
+    a6700_snap_timer(b, l->bell_timer[1]);
+    l->snap = true;
+}
+
+/* Read-only machine property cp-link-status (QMP qom-get): one JSON object for the harness. */
+static char *cp_link_status_json(CpLinkChardev *l)
+{
+    const char *why;
+
+    if (!l) {
+        return g_strdup("{\"link\":false}");
+    }
+    why = cp_link_quiescent(l);
+    return g_strdup_printf("{\"link\":true,\"snap\":%s,\"opened\":%s,\"ready\":%s,"
+                           "\"failed\":%s,\"tx_seq\":%u,\"rx_seq\":%u,\"rx_len\":%zu,"
+                           "\"txq_len\":%zu,\"nparts\":%u,\"resume\":%s,\"writes_in\":%u,"
+                           "\"writes_out\":%u,\"reads_served\":%u,\"bells_in\":%u,"
+                           "\"quiescent\":%s,\"why\":\"%s\"}",
+                           l->snap ? "true" : "false", l->opened ? "true" : "false",
+                           l->ready ? "true" : "false", l->failed ? "true" : "false",
+                           l->tx_seq, l->rx_seq, l->rx_len, l->txq_len, l->nparts,
+                           l->resume ? "true" : "false", l->writes_in, l->writes_out,
+                           l->reads_served, l->bells_in, why ? "false" : "true",
+                           why ? why : "");
 }
 
 /*
@@ -3055,6 +3334,7 @@ static void sony_a6700_cp_init(MachineState *machine)
         cp_pc_sample_start(s->pc_sample_probe, s->pc_sample_window);
     }
     a6700_timebase_start(&s->tb, "sony-a6700-cp");
+    a6700_runctl_start(&s->rc, "sony-a6700-cp");
     if (s->ospi_flash && !s->ospi_model) {
         error_report("sony-a6700-cp: cp-ospi-flash=on needs cp-ospi-model=on");
         exit(1);
@@ -3074,6 +3354,21 @@ static void sony_a6700_cp_init(MachineState *machine)
 
         memory_region_init_io(ospi, NULL, &cp_ospi_ops, NULL, "cp-ospi", CP_OSPI_SIZE);
         memory_region_add_subregion_overlap(sysmem, CP_OSPI_BASE, ospi, 1);
+        /* E9413 snapshot state of the controller (globals); the flash image is an input */
+        a6700_snap_register("cp-ospi", 0, &cp_ospi_config, sizeof(cp_ospi_config));
+        a6700_snap_register("cp-ospi", 1, cp_ospi_words, sizeof(cp_ospi_words));
+        a6700_snap_register("cp-ospi", 2, &cp_ospi_cmd, sizeof(cp_ospi_cmd));
+        a6700_snap_register("cp-ospi", 3, &cp_ospi_rd_lo, sizeof(cp_ospi_rd_lo));
+        a6700_snap_register("cp-ospi", 4, &cp_ospi_rd_hi, sizeof(cp_ospi_rd_hi));
+    }
+    /* E9413: catch-all log bookkeeping (first-seen addresses) and the PC sampler's timer */
+    a6700_snap_register("cp-mmio", 0, &cp_mmio, sizeof(cp_mmio));
+    if (s->pc_sample) {
+        A6700SnapBlob *b = a6700_snap_register("cp-pc-sample", 0, &cp_pc_samples,
+                                               sizeof(cp_pc_samples));
+
+        a6700_snap_timer(b, cp_pc_timer);
+        a6700_snap_register("cp-pc-sample", 1, &cp_pc_fast_until, sizeof(cp_pc_fast_until));
     }
     if (s->cp_link && *s->cp_link) {
         Error *blocker = NULL;
@@ -3093,15 +3388,25 @@ static void sony_a6700_cp_init(MachineState *machine)
             s->cp_link, dmac,
             qdev_get_gpio_in(gic, CP_LINK_SPI_CH0),
             qdev_get_gpio_in(gic, CP_LINK_SPI_CH1));
-        error_setg(&blocker, "cp-link keeps the typed frame endpoint, the "
-                   "outbound backlog and the peer-shadow writes outside "
-                   "vmstate; snapshots are blocked");
-        migrate_add_blocker(&blocker, &error_fatal);
+        if (s->cp_link_snap) {
+            /* E9413: endpoint in vmstate; each save is refused unless the link is quiescent */
+            cp_link_snap_register(s->cp_link_dev);
+        } else {
+            error_setg(&blocker, "cp-link keeps the typed frame endpoint, the "
+                       "outbound backlog and the peer-shadow writes outside "
+                       "vmstate; snapshots are blocked");
+            migrate_add_blocker(&blocker, &error_fatal);
+        }
         error_printf("sony-a6700-cp: cp-link enabled (chardev '%s'): HELLO "
                      "role CP, WRITE into CP_RING or the AP peer shadow, "
                      "READ_REQ/READ_RESP from CP DRAM, BELL on INTID %d "
-                     "(ch 0) / %d (ch 1); snapshots blocked\n", s->cp_link,
-                     CP_LINK_INTID_CH0, CP_LINK_INTID_CH1);
+                     "(ch 0) / %d (ch 1); %s\n", s->cp_link,
+                     CP_LINK_INTID_CH0, CP_LINK_INTID_CH1,
+                     s->cp_link_snap ? "cp-link-snap=on: pair snapshots of a "
+                     "quiescent link only (E9413)" : "snapshots blocked");
+    } else if (s->cp_link_snap) {
+        error_report("sony-a6700-cp: cp-link-snap=on needs cp-link");
+        exit(1);
     }
 
     /*
@@ -3117,7 +3422,8 @@ static void sony_a6700_cp_init(MachineState *machine)
      * (0x1000 stride), same IP assumed on the CP LSI; serial 0 goes to the
      * -serial backend, IRQ unwired.
      */
-    pl011_create(0xF1000000ULL, NULL, serial_hd(0));
+    pl011_create(0xF1000000ULL, NULL,
+                 a6700_uart_tap_chardev(&s->uart_tap, 0, serial_hd(0)));
 
     /*
      * [A] Five DesignWare-I2C-like controllers i2c0..i2c4 at 0xF1012000 + n*0x1000
@@ -3313,8 +3619,38 @@ static void sony_a6700_cp_init(MachineState *machine)
     }
 
     gpio = qdev_new("a6700-gpio");
+    if (s->cp_link_bell_out && s->cp_link_dev) {
+        /* [A] M5c: the latch is read back (RDATA = driven level) for P18.3/2. */
+        qdev_prop_set_uint32(gpio, "p18-bell-mask", BIT(2) | BIT(3));
+        qdev_prop_set_bit(gpio, "p18-latch-rdata", true);
+    }
     sysbus_realize_and_unref(SYS_BUS_DEVICE(gpio), &error_fatal);
     sysbus_mmio_map(SYS_BUS_DEVICE(gpio), 0, 0xF101D000ULL);
+    if (s->cp_link_bell_out) {
+        unsigned ch;
+
+        if (!s->cp_link_dev) {
+            error_printf("sony-a6700-cp: cp-link-bell-out is on but cp-link "
+                         "is off: no BELL leaves\n");
+        }
+        for (ch = 0; s->cp_link_dev && ch < 2; ch++) {
+            CpLinkBellOutWire *w = g_new0(CpLinkBellOutWire, 1);
+
+            w->l = s->cp_link_dev;
+            w->ch = ch;
+            if (s->cp_link_snap) {
+                /* E9413: the last level decides whether the next change is a toggle */
+                a6700_snap_keep(a6700_snap_register("cp-link-bell-out", ch, w, sizeof(*w)),
+                                A6700_SNAP_FIELD(CpLinkBellOutWire, l));
+            }
+            /* port 18, pin 3 (ch 0) / pin 2 (ch 1); 32 pins per port */
+            qdev_connect_gpio_out_named(gpio, "out", 18 * 32 + (ch ? 2 : 3),
+                                        qemu_allocate_irq(
+                                            cp_link_bell_out_wire, w, 0));
+        }
+        error_printf("sony-a6700-cp: cp-link-bell-out=on: every P18.3 (ch 0) "
+                     "and P18.2 (ch 1) level change sends one BELL frame\n");
+    }
 
     if (!s->cp_image) {
         error_report("sony-a6700-cp: cp-image=<path> is required");
@@ -3505,6 +3841,18 @@ static bool cp_get_mmio_stop(Object *obj, Error **errp)
 static void cp_set_mmio_stop(Object *obj, bool value, Error **errp)
 {
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = value;
+}
+
+static char *cp_get_log_level(Object *obj, Error **errp)
+{
+    return g_strdup(a6700_logrl_full ? "full" : "summary");
+}
+
+static void cp_set_log_level(Object *obj, const char *value, Error **errp)
+{
+    if (!a6700_logrl_parse(value, &a6700_logrl_full)) {
+        error_setg(errp, "log-level must be full or summary, got '%s'", value);
+    }
 }
 
 static bool cp_get_mmio_trace(Object *obj, Error **errp)
@@ -3785,6 +4133,31 @@ static void cp_set_link(Object *obj, const char *value, Error **errp)
     s->cp_link = g_strdup(value ? value : "");
 }
 
+static bool cp_get_link_bell_out(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_link_bell_out;
+}
+
+static void cp_set_link_bell_out(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_link_bell_out = value;
+}
+
+static bool cp_get_link_snap(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->cp_link_snap;
+}
+
+static void cp_set_link_snap(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->cp_link_snap = value;
+}
+
+static char *cp_get_link_status(Object *obj, Error **errp)
+{
+    return cp_link_status_json(SONY_A6700_CP_MACHINE(obj)->cp_link_dev);
+}
+
 static void cp_get_cores(Object *obj, Visitor *v, const char *name, void *opaque,
                          Error **errp)
 {
@@ -3825,6 +4198,7 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->camtdl_ports = 0;
     SONY_A6700_CP_MACHINE(obj)->rdcl0_groups = 0;
     SONY_A6700_CP_MACHINE(obj)->dmac_model = false;
+    a6700_runctl_init_defaults(&SONY_A6700_CP_MACHINE(obj)->rc);
     SONY_A6700_CP_MACHINE(obj)->cp_link = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = true;
     SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
@@ -3838,6 +4212,8 @@ static void sony_a6700_cp_instance_init(Object *obj)
 }
 
 A6700_TIMEBASE_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
+A6700_RUNCTL_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
+A6700_UART_TAP_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
 
 static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
 {
@@ -3896,6 +4272,12 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "Exit 2 on the first unmapped access (default: on); "
                                           "off logs the first 64 distinct addresses and "
                                           "returns 0 (diagnostic only)");
+    object_class_property_add_str(oc, "log-level", cp_get_log_level, cp_set_log_level);
+    object_class_property_set_description(oc, "log-level",
+                                          "summary (default): high-frequency diagnostic lines "
+                                          "(MMIO-TRACE) are written for the first 64 per "
+                                          "(op, addr, pc), later ones are counted and summarised "
+                                          "at exit; full: every line, as before");
     object_class_property_add_bool(oc, "mmio-trace", cp_get_mmio_trace,
                                    cp_set_mmio_trace);
     object_class_property_set_description(oc, "mmio-trace",
@@ -4077,6 +4459,23 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "unmodelled words logged once and "
                                           "fail-closed (default: off, plain "
                                           "storage)");
+    object_class_property_add_bool(oc, "cp-link-bell-out",
+                                   cp_get_link_bell_out, cp_set_link_bell_out);
+    object_class_property_set_description(oc, "cp-link-bell-out",
+                                          "M5c: every level change of the CP "
+                                          "doorbell latch P18.3 (ch 0) / P18.2 "
+                                          "(ch 1) sends one BELL frame to the AP; "
+                                          "needs cp-link (default: off)");
+    object_class_property_add_bool(oc, "cp-link-snap", cp_get_link_snap, cp_set_link_snap);
+    object_class_property_set_description(oc, "cp-link-snap",
+                                          "E9413: with cp-link, the link endpoint is in "
+                                          "vmstate and a snapshot is allowed only while the "
+                                          "link is quiescent (each save checks; default: off, "
+                                          "cp-link blocks snapshots)");
+    object_class_property_add_str(oc, "cp-link-status", cp_get_link_status, NULL);
+    object_class_property_set_description(oc, "cp-link-status",
+                                          "Read-only JSON: link endpoint state (sequence "
+                                          "numbers, buffers, quiescence) for the harness");
     object_class_property_add_str(oc, "cp-link", cp_get_link, cp_set_link);
     object_class_property_set_description(oc, "cp-link",
                                           "Chardev id of the typed CP<->AP link "
@@ -4096,6 +4495,8 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, void *data)
                                           "(bounded backlog, 1 ms drain timer); "
                                           "blocks snapshots");
     sony_a6700_cp_tb_class_props(oc);
+    sony_a6700_cp_rc_class_props(oc);
+    sony_a6700_cp_uart_tap_class_props(oc);
 }
 
 static const TypeInfo sony_a6700_cp_machine_type = {

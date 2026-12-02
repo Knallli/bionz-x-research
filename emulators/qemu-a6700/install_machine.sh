@@ -7,9 +7,16 @@ SRC="$1"; HERE="$(cd "$(dirname "$0")" && pwd)"
 cp "$HERE/hw/arm/sony-a6700.c" "$SRC/hw/arm/sony-a6700.c"
 cp "$HERE/hw/arm/sony-a6700-cp.c" "$SRC/hw/arm/sony-a6700-cp.c"
 cp "$HERE/hw/arm/a6700-timebase.h" "$SRC/hw/arm/a6700-timebase.h"
+cp "$HERE/hw/arm/a6700-runctl.h" "$SRC/hw/arm/a6700-runctl.h"
+cp "$HERE/hw/arm/a6700-uart-tap.h" "$SRC/hw/arm/a6700-uart-tap.h"
+cp "$HERE/hw/arm/a6700-logrl.h" "$SRC/hw/arm/a6700-logrl.h"
+cp "$HERE/hw/arm/a6700-snap.h" "$SRC/hw/arm/a6700-snap.h"
 # CXD90045 DWC3 device model (E9283 M0). Derived from the a6400 overlay; built only into
 # the a6700 machine and created only with dwc3-gadget=on.
 cp "$HERE/hw/usb/cxd90045_dwc3.c" "$SRC/hw/usb/cxd90045_dwc3.c"
+# CXD90057 LDEC LZ77 device (E9421); created only with ldec=on.
+cp "$HERE/hw/misc/a6700-ldec.c" "$SRC/hw/misc/a6700-ldec.c"
+cp "$HERE/hw/misc/a6700-ldec-lz77.h" "$SRC/hw/misc/a6700-ldec-lz77.h"
 python3 - "$SRC/hw/arm/Kconfig" <<'PY'
 import re, sys
 path = sys.argv[1]
@@ -35,7 +42,8 @@ path = sys.argv[1]
 text = open(path).read()
 new = ["arm_ss.add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('sony-a6700.c'))",
        "arm_ss.add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('sony-a6700-cp.c'))",
-       "arm_ss.add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../usb/cxd90045_dwc3.c'))"]
+       "arm_ss.add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../usb/cxd90045_dwc3.c'))",
+       "arm_ss.add(when: ['CONFIG_SONY_A6700', 'TARGET_AARCH64'], if_true: files('../misc/a6700-ldec.c'))"]
 for line in new:
   if line not in text:
     lines = text.splitlines()
@@ -55,4 +63,8 @@ python3 "$HERE/patch_pl330_log.py" "$SRC"
 python3 "$HERE/patch_sdhci_adma_log.py" "$SRC"
 # Opt-in producer-readiness gate for the crypt window (see patch_sdhci_crypt_wait.py).
 python3 "$HERE/patch_sdhci_crypt_wait.py" "$SRC"
+# Plugin API event call for run control (see patch_plugin_runctl.py, RUN_TERMINATION_PLAN 3.2).
+python3 "$HERE/patch_plugin_runctl.py" "$SRC"
+# Round-robin TCG schedule survives pause/cont and -loadvm (see patch_rr_resume.py, E9396).
+python3 "$HERE/patch_rr_resume.py" "$SRC"
 echo installed
