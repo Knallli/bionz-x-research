@@ -9,6 +9,12 @@ section 4.  Runs end at stop gates; --max-wall is only the backstop, not the end
       [--max-wall 120] [--stop-on-uart REGEX] [--fail-on-uart REGEX]... [--stall-after SECONDS]
       [--stall-kill] [--unimp] [--snapshot-at SECONDS | --load-snapshot TAG] [--keep-big-logs]
 
+Default mode is the in-machine run controller (docs/a6700-cp/RUN_TERMINATION_PLAN.md): --budget GUEST_S,
+--idle GUEST_S, --until/--fault-on/--gates, literal --stop-on-uart/--fail-on-uart; the process exit code
+is the verdict code (0 reached, 10 idle, 11 budget, 20 fault, 30 refused, 40 guard, 2 error) and
+summary.json is schema v2 (`run_verdict`). --max-wall is then only the host guard. Everything below
+is the v1 host-time monitor, selected with --legacy (implied by --qmp, --cp-link, snapshot flags).
+
 Stop gates (observer-free: they only read uart0.log, run.out and the QEMU process state):
   --stop-on-uart REGEX   success marker; a matching uart0.log line ends the run (verdict success-marker)
   --fail-on-uart REGEX   failure marker, repeatable; a matching line ends the run (fail-marker)
@@ -36,6 +42,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -48,6 +55,10 @@ from pathlib import Path
 from typing import Iterable, Iterator
 
 from project_paths import PROJECT_ROOT, host_config
+from tools.research import a6700_runctl_run as rcr
+from tools.research import a6700_snapshot as snapshots
+from tools.research import a6700_verdict as verdicts
+from tools.research import log_store
 from tools.research.a6700_gates import GateWatch
 
 BOOT = PROJECT_ROOT / "artifacts" / "a6700-boot"
@@ -83,6 +94,8 @@ BACKUP = Path(os.environ.get(
 AVCAM = BOOT / "av-cam.bin"
 KEMCO = BOOT / "kemco.txt"
 DEFAULT_OPTS = "gpe-execute=on,hwtimer-irq=on"
+DEFAULT_LADDER = PROJECT_ROOT / "tools" / "research" / "a6700_snapshot_ladder.toml"
+SNAPSHOT_ICOUNT = "shift=1,sleep=off"  # the -icount mode of build_qemu_cmd; part of a snapshot's identity
 BIG_LOG_BYTES = 50 * 1024 * 1024
 UART_TS = re.compile(r"^\[\s*(\d+\.\d+)\]")
 # The prefix itself may contain dashes (a6700-pcie-ep, a6700-crypt-window); a
@@ -195,13 +208,50 @@ def make_overlay_cmd(base: Path, overlay: Path) -> list[str]:
     return ["qemu-img", "create", "-q", "-f", "qcow2", "-b", str(base), "-F", "raw", str(overlay)]
 
 
+PC_GATE_PLUGIN = BOOT / "plugins" / ("libpc_gate_trace.so" if sys.platform != "darwin"
+                                     else "libpc_gate_trace.dylib")
+
+
+def default_gate_plugin() -> Path:
+    """The pc_gate_trace plugin built with QBIN: plugins/<build-id>/ (build_qemu.sh), else the flat legacy path."""
+    return rcr.find_gate_plugin(BOOT / "plugins", QBIN)
+
+
+def pc_gate_plugin_arg(plugin: Path, gates: Path, out: Path) -> str:
+    """Value of -plugin for the log-only AP gate plugin (emulators/qemu-a6700/tools/pc_gate_trace.c)."""
+    for part in (plugin, gates, out):
+        if "," in str(part):
+            raise ValueError(f"a comma in the plugin path would split the -plugin option: {part}")
+    return f"{plugin},gates={gates},out={out}"
+
+
+def parse_pc_gates(path: Path) -> dict:
+    """Parse a pc_gates.log: GATE lines (written at exit) else the HIT lines (a killed run)."""
+    gates: dict[str, dict] = {}
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        return {}
+    for line in text.splitlines():
+        kind, _, rest = line.partition(" ")
+        if kind not in ("HIT", "GATE"):
+            continue
+        fields = dict(f.split("=", 1) for f in rest.split() if "=" in f)
+        name = fields.get("name", "")
+        if kind == "GATE" or name not in gates:
+            gates[name] = dict(fields, source=kind)
+    return gates
+
+
 def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
                    load_tag: str | None = None,
                    cp_link: str | None = None,
-                   qmp: str | None = None) -> list[str]:
+                   qmp: str | None = None,
+                   pc_gates: tuple[Path, Path] | None = None,
+                   runctl_opts: str = "", start_paused: bool = False) -> list[str]:
     if Path(drive).resolve() == EMMC_BASE.resolve() or Path(drive).suffix != ".qcow2":
         raise ValueError(f"refusing to boot the raw base image or a non-overlay drive: {drive}")
-    machine = f"sony-a6700,{opts}"
+    machine = f"sony-a6700,{opts}{runctl_opts}"
     chardev: list[str] = []
     if cp_link:
         if "cp-link=" in opts:
@@ -226,11 +276,33 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
         cmd += ["-icount", "shift=1,sleep=off"]
     if qmp:
         cmd += ["-qmp", f"unix:{qmp},server=on,wait=off"]  # M1 harness clock access
+    if pc_gates:
+        cmd += ["-plugin", pc_gate_plugin_arg(*pc_gates, rundir / "pc_gates.log")]
     if unimp:
         cmd += ["-d", "unimp,guest_errors", "-D", f"{rundir}/unimp.log"]
     if load_tag:
         cmd += ["-loadvm", load_tag]
+    if start_paused:  # P4: the runner sends `cont` over QMP after the snapshot is loaded
+        cmd += ["-S"]
     return cmd
+
+
+def kemco_emu_text() -> str:
+    """The kernel command-line loader file written to <rundir>/kemco.emu.txt (console on the PL011)."""
+    return KEMCO.read_text().replace(
+        "console=ttynull0", "console=ttyAMA0,460800 earlycon=pl011,0xf1000000")
+
+
+def ap_snapshot_identity(machine_opts: str, *, kemco_text: str | None = None,
+                         plugin: Path | None = None, gates_source: Path | None = None) -> dict:
+    """Identity of everything an AP snapshot depends on (P4): QBIN hash, machine options, icount mode,
+    kernel/dtb/initrd/backup/av-cam hashes, the generated kemco text and the raw eMMC base.  The same
+    function serves the runner and the ladder helper, so a manifest compares like for like."""
+    return snapshots.collect_identity(
+        machine="sony-a6700", machine_opts=machine_opts, icount=SNAPSHOT_ICOUNT, qbin=QBIN,
+        inputs={"kernel": KERNEL, "dtb": DTB, "initrd": INITRD, "backup": BACKUP, "av-cam": AVCAM},
+        generated={"kemco.emu.txt": kemco_text if kemco_text is not None else kemco_emu_text()},
+        backing=EMMC_BASE, plugin=plugin, gates_source=gates_source)
 
 
 def last_uart(path: Path) -> tuple[str | None, float | None]:
@@ -433,26 +505,132 @@ def snapshot_watcher(rundir: Path, at: float, tag: str, proc: subprocess.Popen, 
         time.sleep(0.5)
 
 
+def clone_overlay(src: Path, dst: Path) -> str:
+    """Copy-on-write copy of a qcow2 overlay; returns the method used."""
+    if dst.exists():
+        raise SystemExit(f"{dst} exists; refusing to reuse a run directory")
+    if sys.platform == "darwin":
+        if subprocess.run(["cp", "-c", str(src), str(dst)]).returncode == 0:
+            return "clonefile"
+    elif os.name == "posix":
+        if subprocess.run(["cp", "--reflink=auto", str(src), str(dst)]).returncode == 0:
+            return "reflink-or-copy"
+    shutil.copy2(src, dst)
+    return "copy"
+
+
+LADDER_HINT = "venv/bin/python -m tools.research.a6700_snapshot_ladder build"
+
+
+def run_target_keys(args: argparse.Namespace, until: list[str], gate_kinds: dict) -> list[str]:
+    """The run's target events as ladder keys (gate/machine names, ``uart:<text>``)."""
+    uart = f"uart:{args.stop_on_uart.pattern}" if getattr(args, "stop_on_uart", None) else None
+    keys = []
+    for name in list(until) + [n for n, k in gate_kinds.items() if k == rcr.STOP_TARGET]:
+        keys.append(uart if name == "uart-stop" and uart else name)
+    if uart:
+        keys.append(uart)
+    return list(dict.fromkeys(keys))
+
+
+def choose_start(args: argparse.Namespace, runctl_mode: bool, until: list[str], gate_kinds: dict,
+                 gates_src, rundir: Path) -> dict:
+    """Cold or snapshot start (owner order, E9396).  Sets args.load_snapshot/snapshot_dir/budget when a
+    ladder rung is used; returns the summary block ``{start, reason, ...}``."""
+    if getattr(args, "cold", None):
+        return {"start": "cold", "reason": f"--cold: {args.cold}", "auto": False}
+    if args.load_snapshot:
+        return {"start": f"snapshot:{args.load_snapshot}", "reason": "explicit --load-snapshot",
+                "auto": False}
+    if args.cp_link or getattr(args, "qmp_external", False):
+        return {"start": "cold (co-sim)", "auto": False,
+                "reason": "co-sim: the link harness owns pair snapshots (E9413, lockstep); "
+                          "no AP ladder enforcement"}
+    if not runctl_mode:
+        return {"start": "cold", "reason": "legacy mode (no run controller, no ladder)", "auto": False}
+    if getattr(args, "snapshot_on", None):
+        return {"start": "cold", "reason": "--snapshot-on without a parent (ladder base build)",
+                "auto": False}
+    if os.environ.get("A6700_MTTCG") == "1":
+        return {"start": "cold", "reason": "A6700_MTTCG=1 (no -icount, snapshots need it)", "auto": False}
+    from tools.research import a6700_snapshot_ladder as ladders
+    targets = run_target_keys(args, until, gate_kinds)
+    budget_ns = int(args.budget * 1e9) if args.budget is not None else None
+    detail: dict = {"auto": True, "targets": targets, "ladder": str(args.ladder)}
+    try:
+        ladder = ladders.load_ladder(args.ladder)
+        if snapshots.machine_option_tokens(ladder.machine_opts) != snapshots.machine_option_tokens(
+                args.machine_opts):
+            rung, manifest, reasons = None, None, [
+                f"the ladder {ladder.name!r} is built for other machine options"]
+        else:
+            plugin = None
+            if gates_src:
+                plugin = Path(getattr(args, "pc_gate_plugin", None) or default_gate_plugin()).resolve()
+            identity = ap_snapshot_identity(args.machine_opts,
+                                            kemco_text=(rundir / "kemco.emu.txt").read_text(),
+                                            plugin=plugin, gates_source=gates_src)
+            rung, manifest, reasons = ladders.select_start(
+                ladder, identity, targets, budget_ns=budget_ns,
+                from_rung=getattr(args, "from_rung", None))
+    except (ladders.LadderError, snapshots.SnapshotError, OSError) as exc:
+        rung, manifest, reasons = None, None, [f"ladder unusable: {exc}"]
+    detail["rejected"] = reasons
+    if rung is None:
+        why = "; ".join(reasons) or "no fresh rung"
+        msg = (f"a6700_run: NOTICE: cold boot, no usable snapshot rung for this run ({why[:400]}). "
+               f"Build the ladder once per QEMU build: {LADDER_HINT}; pass --cold REASON when the boot "
+               "itself is under test.")
+        if getattr(args, "require_snapshot", False):
+            raise SystemExit(msg.replace("NOTICE: cold boot", "REFUSED (--require-snapshot)"))
+        print(msg, file=sys.stderr)
+        return dict(detail, start="cold", reason=f"no usable ladder rung: {why}")
+    args.load_snapshot = rung.tag
+    args.snapshot_dir = str(ladder.snapshot_dir)
+    detail.update(start=f"snapshot:{rung.tag}", rung=rung.name, snapshot_dir=str(ladder.snapshot_dir),
+                  rung_guest_ns=manifest.get("guest_ns"), rung_icount=manifest.get("icount"),
+                  reason=f"auto: latest fresh rung {rung.name!r} before the run's targets/budget")
+    if args.budget is not None:
+        # The cold run's budget ends at guest time `budget`; runctl counts from the load point.
+        detail["budget_s_requested"] = args.budget
+        args.budget = (budget_ns - int(manifest["guest_ns"])) / 1e9
+        detail["budget_s_effective"] = args.budget
+    if args.fault_on or args.fail_on_uart:
+        detail["note"] = ("--fault-on/--fail-on-uart watch only the part after the load point; the rung "
+                          "chain reached its events without these watches")
+    print(f"a6700_run: start from snapshot rung {rung.name!r} (guest {manifest.get('guest_ns')} ns, "
+          f"icount {manifest.get('icount')}); --cold REASON boots cold", file=sys.stderr)
+    return detail
+
+
 def run(args: argparse.Namespace) -> dict:
     rundir = Path(args.rundir).resolve()
-    overlay = rundir / "emmc.qcow2"
+    # P4: --snapshot-dir keeps the qcow2 overlay (one per rung chain) and the manifests apart from
+    # the run outputs; without it the overlay lives in the run directory as before.
+    snap_dir = Path(args.snapshot_dir).resolve() if getattr(args, "snapshot_dir", None) else rundir
+    overlay = snap_dir / snapshots.OVERLAY_NAME
+    snap_on = getattr(args, "snapshot_on", None)
     if args.load_snapshot:
         if not overlay.exists():
-            raise SystemExit(f"--load-snapshot needs {overlay} from a --snapshot-at run")
+            raise SystemExit(f"--load-snapshot needs {overlay} from a --snapshot-at/--snapshot-on run")
+        rundir.mkdir(parents=True, exist_ok=True)
     else:
         if overlay.exists():
-            raise SystemExit(f"{overlay} exists; refusing to reuse a run directory")
+            raise SystemExit(f"{overlay} exists; refusing to reuse a run/snapshot directory "
+                             "(extend an existing chain with --load-snapshot TAG)")
         rundir.mkdir(parents=True, exist_ok=True)
-        subprocess.run(make_overlay_cmd(EMMC_BASE, overlay), check=True)
-    (rundir / "kemco.emu.txt").write_text(KEMCO.read_text().replace(
-        "console=ttynull0", "console=ttyAMA0,460800 earlycon=pl011,0xf1000000"))
+        snap_dir.mkdir(parents=True, exist_ok=True)
+    (rundir / "kemco.emu.txt").write_text(kemco_emu_text())
     for stale in ("uart0.log", "run.out", "unimp.log", "hmp.sock",
-                  "gates.json", "gates.json.tmp"):
+                  "gates.json", "gates.json.tmp", "pc_gates.log", "runctl.jsonl",
+                  "qmp.sock", "gates.effective.txt"):
         (rundir / stale).unlink(missing_ok=True)
     if args.cp_link:
         Path(args.cp_link).unlink(missing_ok=True)
     tag = f"t{int(args.snapshot_at)}" if args.snapshot_at is not None else None
     machine_opts = args.machine_opts
+    if getattr(args, "log_level", ""):
+        machine_opts += f",log-level={args.log_level}"
     scanout_dir = rundir / "scanout"
     if args.scanout:
         # Log-only display-scanout tap (E9271, per-draw log E9392); never reuse a directory.
@@ -462,29 +640,140 @@ def run(args: argparse.Namespace) -> dict:
             raise SystemExit(f"{scanout_dir} exists; refusing to reuse a scanout directory")
         scanout_dir.mkdir()
         machine_opts += f",display-scanout=on,scanout-dir={scanout_dir},scanout-console=off"
+    # runctl mode (default): the machine's run controller ends the run; legacy: the v1 monitor.
+    runctl_mode = not getattr(args, "legacy", True)
+    until = rcr.split_names(getattr(args, "until", None))
+    fault_on = rcr.split_names(getattr(args, "fault_on", None))
+    snap_tag = None
+    if snap_on:  # P4: the snapshot event must end the run, so it is a target event
+        if not runctl_mode:
+            raise SystemExit("--snapshot-on needs the run controller (runctl mode)")
+        if args.cp_link or getattr(args, "qmp_external", False):
+            raise SystemExit("--snapshot-on does not support --cp-link/--qmp-external (the link harness "
+                             "owns QMP; the AP machine blocks snapshots with cp-link)")
+        snap_tag = snapshots.validate_tag(getattr(args, "snapshot_tag", None)
+                                          or snapshots.default_tag(snap_on))
+        until = list(dict.fromkeys(until + [snap_on]))
+    if (snap_on or args.load_snapshot) and runctl_mode and os.environ.get("A6700_MTTCG") == "1":
+        raise SystemExit("snapshots need -icount (deterministic clock): unset A6700_MTTCG")
+    pc_gates = None
+    gates_src = getattr(args, "pc_gates", None)
+    gate_kinds: dict = {}
+    plugin_sha = None
+    if gates_src:
+        plugin = Path(getattr(args, "pc_gate_plugin", None) or default_gate_plugin()).resolve()
+        gate_file = Path(gates_src).resolve()
+        for need in (plugin, gate_file):
+            if not need.is_file():
+                raise SystemExit(f"--gates/--pc-gates needs {need} "
+                                 "(build: emulators/qemu-a6700/build_qemu.sh writes plugins/<build-id>/)")
+        plugin_sha = rcr.sha256_file(plugin)
+        if runctl_mode:
+            effective = rundir / "gates.effective.txt"
+            gate_kinds = rcr.effective_gates(gate_file, effective, until, fault_on)
+            pc_gates = (plugin, effective)
+        else:
+            pc_gates = (plugin, gate_file)
+    elif runctl_mode and fault_on:
+        raise SystemExit("--fault-on names PC gates: it needs --gates FILE")
+    # Owner order (E9396): AP runs start from the snapshot ladder; a cold boot needs --cold REASON.
+    start = choose_start(args, runctl_mode, until, gate_kinds, gates_src, rundir)
+    if start["start"].startswith("snapshot:") and start.get("auto"):
+        snap_dir = Path(start["snapshot_dir"])
+        overlay = snap_dir / snapshots.OVERLAY_NAME
+    runctl_opts = ""
+    jsonl = rundir / "runctl.jsonl"
+    qmp_path = getattr(args, "qmp", None)
+    uart_stop = [rcr.literal_marker(args.stop_on_uart, "--stop-on-uart")] if (
+        runctl_mode and args.stop_on_uart) else []
+    uart_fail = [rcr.literal_marker(p, "--fail-on-uart") for p in args.fail_on_uart] if runctl_mode else []
+    if runctl_mode:
+        qmp_path = str(rcr.qmp_socket_path(rundir, qmp_path))
+        until_all = list(dict.fromkeys(
+            until + [n for n, k in gate_kinds.items() if k == rcr.STOP_TARGET]
+            + (["uart-stop"] if uart_stop else [])))
+        runctl_opts = rcr.runctl_machine_opts(
+            out=jsonl, budget_s=args.budget, idle_s=args.idle,
+            idle_max_insns=args.idle_max_insns, until=until_all,
+            uart_stop=uart_stop, uart_fail=uart_fail)
+    # P4: identity of everything a snapshot depends on; a --load-snapshot run verifies the manifest first.
+    snap_identity: dict | None = None
+    snap_manifest: dict | None = None
+    snap_load = bool(args.load_snapshot and runctl_mode)
+    if snap_on or snap_load:
+        try:
+            if snap_on:
+                snapshots.check_event_known(snap_on, gate_kinds, bool(uart_stop))
+            snap_identity = ap_snapshot_identity(
+                args.machine_opts, kemco_text=(rundir / "kemco.emu.txt").read_text(),
+                plugin=pc_gates[0] if pc_gates else None, gates_source=gates_src)
+            if snap_load:
+                snap_manifest = snapshots.verify_for_load(snap_dir, args.load_snapshot, snap_identity)
+        except snapshots.SnapshotError as exc:
+            raise SystemExit(f"a6700_run: {exc}")
+    if snap_load and not snap_on and snap_dir != rundir:
+        # A load-only run never writes the ladder/chain overlay: it boots a clone (APFS clonefile or
+        # reflink where possible), so the rung tags stay immutable and parallel runs do not collide.
+        clone = rundir / snapshots.OVERLAY_NAME
+        start["overlay_clone"] = {"source": str(overlay), "path": str(clone),
+                                  "method": clone_overlay(overlay, clone)}
+        overlay = clone
+    elif not args.load_snapshot:
+        subprocess.run(make_overlay_cmd(EMMC_BASE, overlay), check=True)
     cmd = build_qemu_cmd(rundir, overlay, machine_opts, args.unimp,
-                         hmp=tag is not None or bool(args.load_snapshot),
+                         hmp=(tag is not None or bool(args.load_snapshot)) and not runctl_mode,
                          load_tag=args.load_snapshot, cp_link=args.cp_link,
-                         qmp=getattr(args, "qmp", None))
+                         qmp=qmp_path,
+                         pc_gates=pc_gates, runctl_opts=runctl_opts, start_paused=snap_load)
     qsha = hashlib.sha256(QBIN.read_bytes()).hexdigest()
     t0 = time.time()
     snap: dict = {}
+    snap_state: dict = {}
     gate_state: dict = {}
     watch = GateWatch()
     rules = StopRules(t0=t0, success=args.stop_on_uart, fail=tuple(args.fail_on_uart),
                       stall_after=args.stall_after, max_wall=args.max_wall)
+    outcome = None
     with open(rundir / "run.out", "w") as out:
         proc = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, **_detach_kwargs())
         try:
-            if tag:
-                threading.Thread(target=snapshot_watcher, daemon=True,
-                                 args=(rundir, args.snapshot_at, tag, proc, snap)).start()
-            verdict, reason = monitor(rundir, proc, watch, rules, args.stall_kill, gate_state)
+            if runctl_mode:
+                guard = args.max_wall if getattr(args, "max_wall_set", False) else rcr.RUNCTL_GUARD_AP_S
+                if getattr(args, "qmp_external", False):  # P3: the link harness owns QMP
+                    outcome = rcr.wait_external(proc, jsonl, guard, t0, terminate_tree,
+                                                [rundir / "uart0.log", rundir / "run.out"])
+                else:
+                    outcome = rcr.drive(proc, Path(qmp_path), jsonl, guard, t0, terminate_tree,
+                                        [rundir / "uart0.log", rundir / "run.out"],
+                                        on_final=snapshots.make_on_final(snap_on, snap_tag, snap_state)
+                                        if snap_on else None,
+                                        cont_on_connect=snap_load)
+                verdict, reason = outcome.verdict["name"], outcome.reason
+            else:
+                if tag:
+                    threading.Thread(target=snapshot_watcher, daemon=True,
+                                     args=(rundir, args.snapshot_at, tag, proc, snap)).start()
+                verdict, reason = monitor(rundir, proc, watch, rules, args.stall_kill, gate_state)
         finally:
             # Ctrl-C, SIGTERM (install_term_handler) or a monitor error: never leave QEMU.
             terminate_tree(proc)
         wall = round(time.time() - t0, 1)
-    if verdict == "exited":
+    if runctl_mode:
+        # QEMU is gone: feed the finished logs to the gate table (post hoc, observer-free) and keep
+        # the model lines, which run.out loses when the big logs are deleted.
+        for line in LineTail(rundir / "uart0.log").poll():
+            watch.feed("uart", line)
+        mtail = LineTail(rundir / "run.out")
+        with open(rundir / "model.log", "a", encoding="utf-8") as fh:
+            for line in mtail.poll():
+                watch.feed("model", line)
+                if line.startswith("a6700-"):
+                    fh.write(line + "\n")
+        state, gate, why = watch.verdict(watch.guest_time)
+        gate_state["gate_verdict"] = [state, gate, why]
+        wall = outcome.wall_seconds
+        status = rcr.summary_fields(outcome)["exit_status"]
+    elif verdict == "exited":
         status = f"exit {proc.returncode}"
     else:
         status = f"{verdict} at {wall} s wall: {reason}; QEMU terminated"
@@ -497,14 +786,99 @@ def run(args: argparse.Namespace) -> dict:
                            "stall_after": args.stall_after, "max_wall": args.max_wall,
                            "stall_kill": args.stall_kill, "log_cap_bytes": rules.log_cap},
             "gates": write_gates_json(rundir, watch)}
+    if runctl_mode:
+        info["mode"] = "runctl"
+        info["runctl_config"] = {"budget_s": args.budget, "idle_s": args.idle,
+                                 "idle_max_insns": args.idle_max_insns, "until": until,
+                                 "fault_on": fault_on, "guard_wall_s": guard,
+                                 "ended_by": outcome.ended_by, "qmp_error": outcome.qmp_error,
+                                 "qmp_socket": qmp_path, "runctl_out": str(jsonl),
+                                 "qmp_owner": "harness" if getattr(args, "qmp_external", False)
+                                 else "runner"}
+        info = verdicts.summary_v2(info, outcome.verdict, outcome.runctl)
+    else:
+        info["mode"] = "legacy"
+    info["start"] = start["start"]
+    info["start_reason"] = start["reason"]
+    info["start_detail"] = start
     if snap or tag:
         info["snapshot"] = dict(snap, tag=tag)
+    if snap_on:
+        # QEMU is gone: pin the qcow2 snapshot entry and write the manifest (never before the exit).
+        snapshots.finalize_manifest(state=snap_state, snapdir=snap_dir, identity=snap_identity,
+                                    verdict=outcome.verdict, parent=args.load_snapshot or None)
+        if not snap_state:
+            snap_state.update(requested=snap_on, tag=snap_tag, saved=False,
+                              reason="the run ended before a verdict hook ran")
+        info["snapshot"] = dict(snap_state, snapshot_dir=str(snap_dir))
+    if snap_load:
+        info["snapshot_loaded"] = {"tag": args.load_snapshot, "snapshot_dir": str(snap_dir),
+                                   "manifest": str(snapshots.manifest_path(snap_dir, args.load_snapshot)),
+                                   "identity_sha256": snap_manifest.get("identity_sha256"),
+                                   "event": snap_manifest.get("event"),
+                                   "guest_ns": snap_manifest.get("guest_ns"),
+                                   "icount": snap_manifest.get("icount"),
+                                   "first_runctl_line": snapshots.first_runctl_line(jsonl),
+                                   "connect_wall_s": outcome.connect_wall_s}
+    if pc_gates:
+        info["pc_gates"] = {"plugin": str(pc_gates[0]), "plugin_sha256": plugin_sha,
+                            "gates_file": str(pc_gates[1]),
+                            "gates_source": str(gates_src), "gates_source_sha256": rcr.sha256_file(Path(gates_src)),
+                            "gates": parse_pc_gates(rundir / "pc_gates.log")}
     if args.scanout:
         from tools.research import a6700_scanout
         info["scanout"] = a6700_scanout.summarize(scanout_dir)
         if args.scanout_png:
             info["scanout"]["png"] = a6700_scanout.write_pngs(scanout_dir, info["scanout"])
-    return write_summary(rundir, info, args.keep_big_logs)
+    summary = write_summary(rundir, info, args.keep_big_logs)
+    # QEMU is gone and summary.json/verdict are final: only now compress the large logs.
+    return log_store.finish_run(rundir, summary, getattr(args, "no_compress_logs", False))
+
+
+class _MaxWallAction(argparse.Action):
+    """Store --max-wall and remember that it was given (runctl mode has its own guard default)."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        namespace.max_wall_set = True
+
+
+def resolve_legacy(args: argparse.Namespace, ap: argparse.ArgumentParser) -> bool:
+    """Mode selection: runctl by default, ``--legacy`` for v1.
+
+    A caller that owns the QMP socket (``--qmp``, the link harness) or uses the HMP snapshot
+    flags keeps the v1 behaviour unless ``--runctl`` forces runctl.  The v1-only stall flags are
+    refused in runctl mode.
+    """
+    if args.legacy and args.runctl:
+        ap.error("--legacy and --runctl exclude each other")
+    if getattr(args, "qmp_external", False) is True:
+        # P3: the link harness owns QMP; runctl mode with --qmp/--cp-link allowed.
+        if args.legacy:
+            ap.error("--qmp-external is a runctl mode option; it excludes --legacy")
+        if not args.qmp:
+            ap.error("--qmp-external needs --qmp SOCKET (the socket the harness connects to)")
+        args.runctl = True
+    if getattr(args, "snapshot_on", None):
+        # P4: --snapshot-on is a runctl feature (savevm at the controller's stop, manifest after the exit).
+        if args.legacy:
+            ap.error("--snapshot-on needs the run controller; it excludes --legacy")
+        args.runctl = True
+    elif (getattr(args, "snapshot_tag", None) or getattr(args, "snapshot_dir", None)) and not (
+            args.load_snapshot or args.snapshot_at is not None):
+        ap.error("--snapshot-tag/--snapshot-dir need --snapshot-on, --load-snapshot or --snapshot-at")
+    implied = bool(args.qmp or args.cp_link or args.snapshot_at is not None or args.load_snapshot)
+    legacy = args.legacy or (implied and not args.runctl)
+    if not legacy:
+        if args.stall_after is not None or args.stall_kill:
+            ap.error("--stall-after/--stall-kill are host-time gates: use --legacy (verdict "
+                     "legacy-stall), or --idle/--budget in runctl mode")
+        if args.snapshot_at is not None:
+            ap.error("--snapshot-at needs HMP: use --legacy (runctl mode: --snapshot-on EVENT)")
+    elif not args.legacy:
+        print("a6700_run: --qmp/--cp-link/--snapshot flag given: v1 (legacy) monitor; pass --runctl to force "
+              "the run controller", file=sys.stderr)
+    return legacy
 
 
 def main(argv=None) -> int:
@@ -515,10 +889,37 @@ def main(argv=None) -> int:
                "and a small --max-wall. The verdict is written as `verdict` in summary.json.")
     ap.add_argument("rundir")
     ap.add_argument("--machine-opts", default=DEFAULT_OPTS)
-    ap.add_argument("--max-wall", "--timeout", dest="max_wall", type=float,
+    ap.add_argument("--max-wall", "--timeout", dest="max_wall", type=float, action=_MaxWallAction,
                     default=MAX_WALL_DEFAULT, metavar="SECONDS",
-                    help=f"hard wall cap in seconds (default {MAX_WALL_DEFAULT:g}; "
-                         "--timeout is the old name)")
+                    help=f"host guard in wall seconds (verdict `guard`, exit 40, never a guest result). "
+                         f"Default: runctl mode {rcr.RUNCTL_GUARD_AP_S:g}, --legacy {MAX_WALL_DEFAULT:g} "
+                         "(the v1 hard cap); --timeout is the old name")
+    ap.add_argument("--legacy", action="store_true",
+                    help="v1 host-time monitor (uart0.log tail, --stall-after, --stall-kill, wall cap, "
+                         "exit code 0) instead of the run controller; implied by --qmp, --cp-link "
+                         "(link harness, P3) and --snapshot-at/--load-snapshot")
+    ap.add_argument("--runctl", action="store_true",
+                    help="force runctl mode even with --qmp/--snapshot flags (the runner then owns the "
+                         "QMP socket)")
+    ap.add_argument("--qmp-external", action="store_true",
+                    help="P3 runctl mode where the link harness owns QMP (needs --qmp): the runner only "
+                         "launches QEMU, waits for the exit and reads the verdict from runctl.jsonl; "
+                         "implies --runctl")
+    ap.add_argument("--budget", type=float, default=None, metavar="GUEST_S",
+                    help="runctl: guest-time budget since machine start (verdict `budget`, exit 11); "
+                         "WFE/busy-poll spins end here, not as idle")
+    ap.add_argument("--idle", type=float, default=None, metavar="GUEST_S",
+                    help="runctl: idle window in guest seconds (verdict `idle`, exit 10; machine "
+                         "default 5, 0 = off)")
+    ap.add_argument("--idle-max-insns", type=int, default=None, metavar="N",
+                    help="runctl: idle needs fewer than N guest instructions per window (machine "
+                         "default 50000000, 0 = off; tuning value)")
+    ap.add_argument("--until", action="append", default=[], metavar="EVENT[,EVENT]",
+                    help="runctl: target events that end the run as `reached` (exit 0): gate names of "
+                         "--gates (gets stop=target), content-frame, uart-stop, ...; repeatable")
+    ap.add_argument("--fault-on", action="append", default=[], metavar="GATE[,GATE]",
+                    help="runctl: gate names of --gates that end the run as `fault` (exit 20; "
+                         "gets stop=fault)")
     ap.add_argument("--stop-on-uart", type=_regex, metavar="REGEX",
                     help="success marker: a matching uart0.log line ends the run")
     ap.add_argument("--fail-on-uart", type=_regex, action="append", default=[], metavar="REGEX",
@@ -526,7 +927,11 @@ def main(argv=None) -> int:
     ap.add_argument("--stall-after", type=float, default=None, metavar="SECONDS",
                     help="end the run when no new uart bytes arrive for SECONDS (off by default; "
                          "use 120 or more for kernel boots: 20 s stops a slow phase)")
-    ap.add_argument("--unimp", action="store_true", help="enable -d unimp,guest_errors log")
+    ap.add_argument("--unimp", action="store_true", help="enable -d unimp,guest_errors log (default off)")
+    ap.add_argument("--log-level", choices=("full", "summary"), default="",
+                    help="append log-level=... to the machine options: summary (the model default) "
+                         "caps high-frequency -d unimp lines at 64 per site plus an exit summary; "
+                         "full writes every line. Not passed unless given (older binaries lack it)")
     ap.add_argument("--cp-link", metavar="SOCKET",
                     help="typed CP link peer: adds -chardev socket,id=chl,path=SOCKET "
                          "(server) and cp-link=chl to --machine-opts; the fake peer "
@@ -534,8 +939,34 @@ def main(argv=None) -> int:
     ap.add_argument("--qmp", metavar="SOCKET",
                     help="M1: add -qmp unix:SOCKET,server=on,wait=off (link harness clock access)")
     g = ap.add_mutually_exclusive_group()
-    g.add_argument("--snapshot-at", type=float, metavar="GUEST_SECONDS")
-    g.add_argument("--load-snapshot", metavar="TAG")
+    g.add_argument("--snapshot-at", type=float, metavar="GUEST_SECONDS",
+                   help="legacy (HMP, host UART time): savevm t<N> once the UART guest clock passes N")
+    g.add_argument("--load-snapshot", metavar="TAG",
+                   help="resume from TAG (-loadvm). Legacy: <rundir>/emmc.qcow2 from --snapshot-at. With "
+                        "--runctl (or --snapshot-on): the manifest <snapshot-dir>/TAG.manifest.json is verified "
+                        "first (QEMU binary hash, machine options, icount, input hashes, qcow2 snapshot "
+                        "entry; any mismatch refuses), budget/idle then count from the load point")
+    ap.add_argument("--snapshot-on", metavar="EVENT",
+                    help="runctl: end the run at EVENT (a --gates name, content-frame or uart-stop), take one "
+                         "savevm over QMP while paused there, write <snapshot-dir>/<tag>.manifest.json and "
+                         "quit (exit 50 if the verdict was fine but no snapshot was written). Combine with "
+                         "--load-snapshot PARENT to extend a chain in the same overlay")
+    ap.add_argument("--snapshot-tag", metavar="TAG", default=None,
+                    help="tag for --snapshot-on (1..32 chars [A-Za-z0-9_.-]; default ev-<event>)")
+    ap.add_argument("--snapshot-dir", metavar="DIR", default=None,
+                    help="directory holding emmc.qcow2 (the overlay with all tags of a chain) and the "
+                         "manifests; default: the run directory. Run outputs always go to <rundir>")
+    ap.add_argument("--cold", metavar="REASON", default=None,
+                    help="runctl: boot cold instead of from the snapshot ladder (only when the boot itself "
+                         "is under test); REASON goes into summary.json `start_reason`")
+    ap.add_argument("--require-snapshot", action="store_true",
+                    help="runctl: refuse to boot cold when no usable ladder rung exists (agents)")
+    ap.add_argument("--from-rung", metavar="RUNG", default=None,
+                    help="runctl: the run's targets lie after ladder rung RUNG (for targets the ladder's "
+                         "event_order does not know, e.g. a new gate after G7b)")
+    ap.add_argument("--ladder", type=Path, default=None, metavar="FILE",
+                    help="snapshot ladder definition for the automatic start (default "
+                         "tools/research/a6700_snapshot_ladder.toml)")
     ap.add_argument("--scanout", action="store_true",
                     help="log-only display-scanout tap: <rundir>/scanout/draws.jsonl and "
                          "snapshots; summary.json gets a `scanout` block (draws_logged, "
@@ -543,17 +974,43 @@ def main(argv=None) -> int:
     ap.add_argument("--scanout-png", action="store_true",
                     help="with --scanout: PNGs for the first non-clear, first content and "
                          "last snapshots")
+    ap.add_argument("--pc-gates", "--gates", dest="pc_gates", metavar="FILE", type=Path,
+                    help="AP PC-gate plugin: first hit, hit count, icount per gate listed in "
+                         "FILE (pc_gate_trace.c syntax, appFw gates are module-relative; a "
+                         "`stop=target|fault` token ends the run in runctl mode); output "
+                         "<rundir>/pc_gates.log and a `pc_gates` block (plugin SHA-256) in "
+                         "summary.json; off by default")
+    ap.add_argument("--pc-gate-plugin", metavar="PATH", type=Path, default=None,
+                    help="plugin library for --gates (default: plugins/<build-id>/ next to QBIN's "
+                         "build, see build_qemu.sh)")
     ap.add_argument("--keep-big-logs", action="store_true")
+    ap.add_argument("--no-compress-logs", action="store_true",
+                    help="keep large logs uncompressed (default: gzip logs >= 8 MiB after the run, "
+                         "verified, SHA-256 in compressed.json; summary.json `compressed_logs`)")
     ap.add_argument("--stall-kill", action="store_true",
                     help="head-freeze stop: end QEMU when a gate misses its guest-time deadline")
     args = ap.parse_args(argv)
     if args.scanout_png and not args.scanout:
         ap.error("--scanout-png needs --scanout")
+    args.legacy = resolve_legacy(args, ap)
+    if args.cold and (args.load_snapshot or args.require_snapshot or args.from_rung):
+        ap.error("--cold excludes --load-snapshot, --require-snapshot and --from-rung")
+    if args.ladder is None:
+        args.ladder = DEFAULT_LADDER
     install_term_handler()
     s = run(args)
     print(f"verdict={s['verdict']} ({s['verdict_reason']}); {s['exit_status']}; "
           f"last UART t={s['last_uart_guest_time']}")
-    return 0
+    if args.legacy:
+        return 0  # v1 behaviour: the exit code never carried the verdict
+    code = (s.get("run_verdict") or {"exit_code": 0})["exit_code"]
+    snap = s.get("snapshot") or {}
+    if getattr(args, "snapshot_on", None):
+        print(f"snapshot: {'saved ' + snap.get('tag', '') if snap.get('saved') else 'NOT TAKEN: ' + str(snap.get('reason'))}"
+              f" ({snap.get('manifest') or 'no manifest'})")
+        if code == 0 and not snap.get("saved"):
+            return snapshots.EXIT_SNAPSHOT_FAILED
+    return code
 
 
 if __name__ == "__main__":

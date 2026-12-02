@@ -13,7 +13,11 @@ try:  # discover -s tests puts tests/ on sys.path; `-m unittest tests.<module>` 
     from cp_qemu_stub import write_qemu_stub
 except ImportError:
     from tests.cp_qemu_stub import write_qemu_stub
+from unittest import mock
+
 from tools.research import a6700_cp_run as cp
+from tools.research import a6700_runctl_run as rcr
+from tools.research import a6700_verdict as verdicts
 
 LINE = ("a6700-cp: UNMAPPED write addr=0xf1000004 size=4 val=0x1 pc=0x00108abc\n")
 
@@ -184,6 +188,7 @@ OPT_INS = (
     ("rdcl0_groups", 1, "cp-rdcl0-groups=1"), ("dmac_model", True, "cp-dmac-model=on"),
     ("mmio_trace", True, "mmio-trace=on"), ("ospi_model", True, "cp-ospi-model=on"),
     ("pc_sample", True, "cp-pc-sample=on"), ("dram_window", True, "cp-dram-window=on"),
+    ("log_level", "full", "log-level=full"), ("log_level", "summary", "log-level=summary"),
 )
 # Counted switches and their valid ranges (outside it the runner refuses before QEMU).
 RANGES = {"aif_family": 9, "tdlaif_ports": 3, "camtdl_ports": 5, "rdcl0_groups": 2}
@@ -239,6 +244,121 @@ class OptInFlagTests(unittest.TestCase):
         self.assertEqual(data["cp_camtdl_ports"], 4)
         self.assertEqual(data["cp_tdlaif_ports"], 0)
         self.assertIn("cp-camtdl-ports=4", machine_opts(data["command"]))
+
+
+def fake_outcome(name, event=None):
+    ctl = {"final": True, "verdict": name, "event": event, "end_guest_ns": 5, "end_icount": 2}
+    return rcr.Outcome(verdicts.resolve(verdicts.parse_qom_json(ctl)), f"{name} (fake)", 1.5,
+                       "qmp-stop", {"events": [], "windows": [], "truncated": False}, None)
+
+
+class RunctlModeTests(unittest.TestCase):
+    """runctl is the default CP mode; --legacy restores v1 (QEMU stubbed, no guest)."""
+
+    def run_main(self, extra, outcome=None):
+        d = Path(tempfile.mkdtemp(prefix="cpr"))
+        stub = write_qemu_stub(d)
+        img = d / "img.bin"
+        img.write_bytes(b"\x00" * 16)
+        run = d / "run"
+        calls = []
+
+        def fake_drive(*a, **k):
+            calls.append(a)
+            return outcome or fake_outcome("idle")
+
+        with contextlib.ExitStack() as st:
+            st.enter_context(mock.patch.object(cp, "QBIN", stub))
+            st.enter_context(mock.patch.object(rcr, "drive", fake_drive))
+            st.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            code = cp.main([str(run), "--image", str(img), "--tomco", "none", "--backup", "none"]
+                           + extra)
+        return code, json.loads((run / "summary.json").read_text()), calls
+
+    def test_default_is_runctl_with_icount_qmp_and_no_hmp(self):
+        code, s, calls = self.run_main(["--idle", "1.5", "--budget", "9"])
+        self.assertEqual((code, len(calls)), (10, 1))
+        cmd = s["command"]
+        self.assertIn(",runctl=on,", cmd[cmd.index("-M") + 1])
+        self.assertIn("runctl-budget-ns=9000000000", cmd[cmd.index("-M") + 1])
+        self.assertEqual(cmd[cmd.index("-icount") + 1], "shift=1,sleep=off")
+        self.assertIn("-qmp", cmd)
+        self.assertEqual(cmd[cmd.index("-monitor") + 1], "none")  # no HMP sampler socket
+        self.assertEqual(s["mode"], "runctl")
+        self.assertEqual(s["schema_version"], 2)
+        self.assertEqual(s["run_verdict"]["name"], "idle")
+        self.assertEqual(s["verdict"], "idle")
+        self.assertIn("exit_status", s)
+        self.assertEqual(s["runctl_config"]["guard_wall_s"], rcr.RUNCTL_GUARD_CP_S)
+
+    def test_no_icount_opt_out(self):
+        _, s, _ = self.run_main(["--no-icount"])
+        self.assertNotIn("-icount", s["command"])
+
+    def test_exit_codes_follow_the_verdict(self):
+        for name, code in (("reached", 0), ("idle", 10), ("budget", 11), ("fault", 20),
+                           ("refused", 30), ("guard", 40), ("error", 2)):
+            with self.subTest(name):
+                got, s, _ = self.run_main([], fake_outcome(name) if name not in ("guard", "error")
+                                          else rcr.Outcome(verdicts.resolve(None, "max-wall" if name == "guard" else "x"),
+                                                           "r", 1.0, "guard", {}, None))
+                self.assertEqual(got, code)
+                self.assertEqual(s["run_verdict"]["exit_code"], code)
+
+    def test_refused_keeps_the_unmapped_stop_record(self):
+        # the stderr UNMAPPED line stays the source of the stop block; stub QEMU prints none
+        code, s, _ = self.run_main([], fake_outcome("refused", {"name": "cp-unmapped", "kind": "refused"}))
+        self.assertEqual(code, 30)
+        self.assertEqual(s["run_verdict"]["event"]["name"], "cp-unmapped")
+        self.assertIsNone(s["stop"])
+
+    def test_legacy_restores_v1(self):
+        code, s, calls = self.run_main(["--legacy", "--timeout", "2"])
+        self.assertEqual((code, calls), (0, []))
+        self.assertEqual(s["mode"], "legacy")
+        self.assertNotIn("run_verdict", s)
+        self.assertNotIn("schema_version", s)
+        self.assertNotIn("-icount", s["command"])
+        self.assertNotIn("-qmp", s["command"])
+        self.assertNotIn("runctl", s["command"][s["command"].index("-M") + 1])
+        self.assertTrue(s["command"][s["command"].index("-monitor") + 1].startswith("unix:"))
+        self.assertEqual(s["gates"]["max_wall"], 2.0)
+
+    def test_legacy_only_flags_are_refused_in_runctl_mode(self):
+        for flag in (["--stall-after", "5"], ["--hmp-sample"], ["--dump-klog", "--runctl"]):
+            with self.subTest(flag), self.assertRaises(SystemExit), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                cp.main(["x"] + flag)
+
+    def test_harness_flags_imply_legacy(self):
+        for flag in (["--qmp", "/q"], ["--cp-link", "/l"]):
+            with self.subTest(flag), contextlib.redirect_stderr(io.StringIO()):
+                code, s, calls = self.run_main(["--timeout", "2"] + flag)
+                self.assertEqual((code, calls, s["mode"]), (0, [], "legacy"))
+
+    def test_gates_fault_on_and_plugin_sha(self):
+        d = Path(tempfile.mkdtemp(prefix="cpg"))
+        gates, plugin = d / "g.txt", d / "libpc_gate_trace.so"
+        gates.write_text("cp_fault_store abs 44c536\ncp_abort_stub abs 1282f0 stop=fault\n")
+        plugin.write_bytes(b"p")
+        code, s, _ = self.run_main(["--gates", str(gates), "--pc-gate-plugin", str(plugin),
+                                    "--fault-on", "cp_fault_store"], fake_outcome("fault"))
+        self.assertEqual(code, 20)
+        eff = Path(s["pc_gates"]["gates_file"]).read_text()
+        self.assertIn("cp_fault_store abs 44c536 stop=fault", eff)
+        self.assertEqual(s["pc_gates"]["plugin_sha256"], rcr.sha256_file(plugin))
+        self.assertIn("-plugin", s["command"])
+        with self.assertRaises(SystemExit):
+            self.run_main(["--fault-on", "x"])  # needs --gates
+
+    def test_build_cmd_runctl_opts_default_off(self):
+        base = cp.build_cmd(Path("/x.bin"), "on")
+        self.assertNotIn("runctl", base[base.index("-M") + 1])
+        self.assertNotIn("-plugin", base)
+        on = cp.build_cmd(Path("/x.bin"), "on", runctl_opts=",runctl=on",
+                          pc_gates=(Path("/p/lib.so"), Path("/g.txt")), gates_out=Path("/o.log"))
+        self.assertTrue(on[on.index("-M") + 1].endswith(",runctl=on"))
+        self.assertEqual(on[on.index("-plugin") + 1], "/p/lib.so,gates=/g.txt,out=/o.log")
 
 
 # These boot the real CP machine for 20-45 s each and pin receipts that move with host load

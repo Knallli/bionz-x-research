@@ -1,0 +1,45 @@
+# ILCE-6700 AP snapshot ladder (P4, E9396; tools/research/a6700_snapshot_ladder.py).
+# One qcow2 overlay holds all rung tags; rung N+1 is created by loading rung N and running to its event.
+# Rungs and budgets from E9399/E9402 cold-run data (E9396): every rung is built with the E9401 gate plugin,
+# so a run with --gates loads the same instrumentation it was built with.
+# a6700_run (runctl mode) starts from the latest fresh rung that lies before the run's targets and budget.
+
+[ladder]
+name = "ap-boot"
+snapshot_dir = "artifacts/a6700-boot/snapshots/ap-boot"   # emmc.qcow2 + <tag>.manifest.json
+rundir_root = "artifacts/a6700-boot/ladder-runs/ap-boot"  # run outputs (summary.json, uart0.log, ...)
+machine_opts_file = "artifacts/a6700-boot/h28-base-opts.txt"
+gates = "artifacts/a6700-boot/gates/e9401_appfw_gates.txt"  # E9401 appFw gates G1..G7b (module-relative)
+min_free_gib = 6
+# Cold-run order of known events ([O] E9399 sections 3 and 3.1: UART line at guest 0.596 s, then the
+# gate first hits). A run target listed here (or a rung event) can be placed relative to the rungs;
+# any other target needs `a6700_run --from-rung RUNG` or a cold start.
+event_order = [
+  "uart:Brought up 4 CPUs",
+  "G1_frame_loop",
+  "G2_msg_poll",
+  "G3_first_screen_req",
+  "G7_open_screen_i",
+  "G4_open_screen_ii",
+  "G5_controller_ctor",
+  "G6_boot_presenter",
+  "G6b_view_create_screen",
+  "G7b_post_open",
+]
+
+[[rung]]
+name = "boot-uart"               # kernel SMP up: UART "Brought up 4 CPUs" (E9399 P2c: guest 0.596 s)
+event = "uart-stop"
+uart = "Brought up 4 CPUs"       # literal text: the in-machine UART tee rejects regex characters
+gates = true
+budget_s = 60
+
+[[rung]]
+name = "appfw-G1"                # appFw frame loop reached (E9401 G1; first hit before G7 at 27.1 s)
+event = "G1_frame_loop"
+budget_s = 60                    # counted from the boot-uart load point
+
+[[rung]]
+name = "first-screen-G7b"        # boot screen open path finished (E9401 G7b, E9402)
+event = "G7b_post_open"
+budget_s = 30                    # counted from the appfw-G1 load point

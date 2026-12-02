@@ -61,6 +61,8 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.research.log_store import log_exists, tail_log_bytes
+
 # A6700_RAM_BASE of the QEMU sony-a6700 machine (gpe-draw-contract-verify.md 5.2).
 RAM_BASE = 0x400000000
 # Monitor sampling of the early window before this guest time ends the run
@@ -470,12 +472,9 @@ def uart_guest_time(path: Path) -> float | None:
 
     Same convention as tools/research/a6700_run.py (a6700_run.UART_TS).
     """
-    if not path.exists():
+    if not log_exists(path):
         return None
-    with open(path, "rb") as f:
-        f.seek(0, 2)
-        f.seek(max(0, f.tell() - 65536))
-        tail = f.read().decode(errors="replace")
+    tail = tail_log_bytes(path, 65536).decode(errors="replace")
     stamps = [float(m.group(1)) for line in tail.splitlines()
               if (m := UART_TS.match(line))]
     return stamps[-1] if stamps else None

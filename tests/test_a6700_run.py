@@ -1,10 +1,19 @@
+import contextlib
+import io
 import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+try:  # discover -s tests puts tests/ on sys.path; `-m unittest tests.<module>` does not
+    from cp_qemu_stub import write_qemu_stub
+except ImportError:
+    from tests.cp_qemu_stub import write_qemu_stub
 from tools.research import a6700_run as r
+from tools.research import a6700_runctl_run as rcr
+from tools.research import a6700_verdict as verdicts
 
 
 class A6700RunTests(unittest.TestCase):
@@ -23,6 +32,29 @@ class A6700RunTests(unittest.TestCase):
         hmp = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, True, "t5")
         self.assertTrue(hmp[hmp.index("-monitor") + 1].startswith("unix:"))
         self.assertEqual(hmp[-2:], ["-loadvm", "t5"])
+
+    def test_pc_gates_option_is_default_off_and_builds_plugin_arg(self):
+        base = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
+        self.assertNotIn("-plugin", base)
+        cmd = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False,
+                               pc_gates=(Path("/p/lib.dylib"), Path("/g/gates.txt")))
+        self.assertEqual(cmd[cmd.index("-plugin") + 1],
+                         "/p/lib.dylib,gates=/g/gates.txt,out=/x/pc_gates.log")
+        self.assertNotIn("-gdb", cmd)
+        with self.assertRaises(ValueError):
+            r.pc_gate_plugin_arg(Path("/p,q/lib"), Path("/g"), Path("/o"))
+
+    def test_parse_pc_gates_prefers_exit_table(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "pc_gates.log"
+            f.write_text("HIT name=G1 hits=1 seq=0 vcpu=2 pc=0x1 base=0x7f000 icount=5 wall_ns=1\n"
+                         "HIT name=G2 hits=1 seq=1 vcpu=2 pc=0x2 base=0x7f000 icount=9 wall_ns=2\n"
+                         "GATE name=G1 kind=rel va=0x1 hits=3 first_icount=5 last_icount=8\n")
+            g = r.parse_pc_gates(f)
+            self.assertEqual(g["G1"]["source"], "GATE")
+            self.assertEqual(g["G1"]["hits"], "3")
+            self.assertEqual(g["G2"]["source"], "HIT")
+            self.assertEqual(r.parse_pc_gates(Path(d) / "none"), {})
 
     def test_refuses_raw_base(self):
         with self.assertRaises(ValueError):
@@ -80,6 +112,482 @@ class A6700RunTests(unittest.TestCase):
         self.assertEqual(rules.check(5.0, {"run.out": r.LOG_CAP_BYTES + 1})[0], "log-cap")
         self.assertEqual(rules.check(5.0, {}, head_freeze="gate missed")[0], "head-freeze")
         self.assertIsNone(r.StopRules(t0=0.0).check(1e6, {}))  # all rules off by default
+
+
+def fake_outcome(name, event=None):
+    ctl = {"final": True, "verdict": name, "event": event, "end_guest_ns": 5, "end_icount": 2}
+    return rcr.Outcome(verdicts.resolve(verdicts.parse_qom_json(ctl)), f"{name} (fake)", 1.5,
+                       "qmp-stop", {"events": [], "windows": [], "truncated": False}, None)
+
+
+class RunctlModeTests(unittest.TestCase):
+    """runctl is the default; --legacy keeps v1 (no guest, QEMU and the overlay are stubbed)."""
+
+    def run_main(self, extra, outcome=None, gates=None):
+        d = Path(tempfile.mkdtemp(prefix="apr"))
+        kemco = d / "kemco.txt"
+        kemco.write_text("console=ttynull0\n")
+        stub = write_qemu_stub(d)
+        run = d / "run"
+        calls = []
+
+        def fake_drive(*a, **k):
+            calls.append(a)
+            return outcome or fake_outcome("budget")
+
+        def fake_sub_run(cmd, check=False, **kw):
+            Path(cmd[-1]).write_text("overlay")
+            return mock.Mock(returncode=0)
+
+        argv = [str(run)] + extra
+        with contextlib.ExitStack() as st:
+            st.enter_context(mock.patch.object(r, "QBIN", stub))
+            st.enter_context(mock.patch.object(r, "KEMCO", kemco))
+            st.enter_context(mock.patch.object(r.subprocess, "run", fake_sub_run))
+            st.enter_context(mock.patch.object(rcr, "drive", fake_drive))
+            st.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            code = r.main(argv)
+        summary = json.loads((run / "summary.json").read_text())
+        return code, summary, calls
+
+    def test_default_is_runctl_with_qmp_and_no_observers(self):
+        code, s, calls = self.run_main(["--budget", "3", "--idle", "2", "--idle-max-insns", "7"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(code, 11)  # budget
+        self.assertEqual(s["schema_version"], 2)
+        self.assertEqual(s["mode"], "runctl")
+        self.assertEqual(s["run_verdict"]["name"], "budget")
+        self.assertEqual(s["verdict"], "budget")  # v1 key kept
+        self.assertIn("exit_status", s)
+        cmd = s["command"]
+        machine = cmd[cmd.index("-M") + 1]
+        self.assertIn(",runctl=on,", machine)
+        self.assertIn("runctl-budget-ns=3000000000", machine)
+        self.assertIn("runctl-idle-ns=2000000000", machine)
+        self.assertIn("runctl-idle-max-insns=7", machine)
+        self.assertIn("-qmp", cmd)
+        self.assertEqual(cmd[cmd.index("-monitor") + 1], "none")
+        self.assertNotIn("-gdb", cmd)
+        self.assertEqual(s["runctl_config"]["guard_wall_s"], rcr.RUNCTL_GUARD_AP_S)
+
+    def test_exit_codes_follow_the_verdict(self):
+        for name, code in (("reached", 0), ("idle", 10), ("budget", 11), ("fault", 20),
+                           ("refused", 30)):
+            with self.subTest(name):
+                got, s, _ = self.run_main([], fake_outcome(name))
+                self.assertEqual(got, code)
+                self.assertEqual(s["run_verdict"]["exit_code"], code)
+
+    def test_explicit_max_wall_is_the_guard(self):
+        _, s, calls = self.run_main(["--max-wall", "42"])
+        self.assertEqual(s["runctl_config"]["guard_wall_s"], 42.0)
+        self.assertEqual(calls[0][3], 42.0)
+
+    def test_legacy_restores_v1(self):
+        with mock.patch.object(r, "monitor", lambda *a, **k: ("exited", "qemu exited with status 0")):
+            code, s, calls = self.run_main(["--legacy"])
+        self.assertEqual((code, calls), (0, []))
+        self.assertEqual(s["mode"], "legacy")
+        self.assertNotIn("run_verdict", s)
+        self.assertNotIn("schema_version", s)
+        self.assertEqual(s["verdict"], "exited")
+        machine = s["command"][s["command"].index("-M") + 1]
+        self.assertNotIn("runctl", machine)
+        self.assertNotIn("-qmp", s["command"])
+        self.assertEqual(s["stop_rules"]["max_wall"], r.MAX_WALL_DEFAULT)
+
+    def test_stall_flags_need_legacy(self):
+        for flag in (["--stall-after", "5"], ["--stall-kill"]):
+            with self.subTest(flag), self.assertRaises(SystemExit), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                r.main(["x"] + flag)
+
+    def test_qmp_and_cp_link_imply_legacy_unless_forced(self):
+        ap = mock.Mock()
+        ns = lambda **k: mock.Mock(**dict(dict(legacy=False, runctl=False, qmp=None, cp_link=None,
+                                              snapshot_at=None, load_snapshot=None, stall_after=None,
+                                              stall_kill=False, snapshot_on=None, snapshot_tag=None,
+                                              snapshot_dir=None), **k))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertTrue(r.resolve_legacy(ns(qmp="/q"), ap))
+            self.assertTrue(r.resolve_legacy(ns(cp_link="/l"), ap))
+            self.assertTrue(r.resolve_legacy(ns(snapshot_at=3.0), ap))
+        self.assertFalse(r.resolve_legacy(ns(qmp="/q", runctl=True), ap))
+        self.assertFalse(r.resolve_legacy(ns(), ap))
+
+    def test_uart_markers_are_literal_and_add_uart_stop(self):
+        _, s, _ = self.run_main(["--stop-on-uart", "boot done", "--fail-on-uart", "PANIC"])
+        machine = s["command"][s["command"].index("-M") + 1]
+        self.assertIn("runctl-uart-stop=boot done", machine)
+        self.assertIn("runctl-uart-fail=PANIC", machine)
+        self.assertIn("runctl-until=uart-stop", machine)
+        with self.assertRaises(SystemExit):
+            self.run_main(["--stop-on-uart", "a|b"])
+
+    def test_gates_get_stop_tokens_and_plugin_sha_is_recorded(self):
+        d = Path(tempfile.mkdtemp(prefix="apg"))
+        gates, plugin = d / "gates.txt", d / "libpc_gate_trace.so"
+        gates.write_text("G7 rel 1a2b3c deadbeef00112233\nG1 rel 1a2b3d deadbeef00112233\n")
+        plugin.write_bytes(b"plugin")
+        _, s, _ = self.run_main(["--gates", str(gates), "--pc-gate-plugin", str(plugin),
+                                 "--until", "G7,content-frame"])
+        cmd = s["command"]
+        machine = cmd[cmd.index("-M") + 1]
+        self.assertIn("runctl-until=G7,,content-frame", machine)
+        eff = Path(s["pc_gates"]["gates_file"])
+        self.assertEqual(eff.name, "gates.effective.txt")
+        self.assertIn("G7 rel 1a2b3c deadbeef00112233 stop=target", eff.read_text())
+        self.assertNotIn("G1 rel 1a2b3d deadbeef00112233 stop", eff.read_text())
+        self.assertEqual(s["pc_gates"]["plugin_sha256"], rcr.sha256_file(plugin))
+        self.assertEqual(s["pc_gates"]["gates_source_sha256"], rcr.sha256_file(gates))
+        plugin_arg = cmd[cmd.index("-plugin") + 1]
+        self.assertIn(f"gates={eff}", plugin_arg)
+
+    def test_build_cmd_runctl_opts_default_off(self):
+        base = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
+        self.assertNotIn("runctl", base[base.index("-M") + 1])
+        on = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False,
+                              runctl_opts=",runctl=on")
+        self.assertEqual(on[on.index("-M") + 1], "sony-a6700,a=on,runctl=on")
+
+    def test_default_gate_plugin_follows_the_build(self):
+        with mock.patch.object(r, "QBIN", Path("/h/qemu-a6700-build/rc3/qemu-10.0.0/build/q")):
+            self.assertEqual(r.default_gate_plugin(),
+                             r.BOOT / "plugins" / "rc3" / rcr.plugin_filename())
+
+
+class FakeQmp:
+    """Records QMP commands; answers qom-get runctl-verdict and the savevm HMP calls."""
+
+    def __init__(self, hmp_savevm="", listing="Snapshot list:\nID TAG\n1  {tag}\n", stop=None):
+        self.calls, self.hmp_savevm, self.listing, self.tag = [], hmp_savevm, listing, None
+        self.stop = stop or {"stop_guest_ns": 1000, "stop_icount": 500, "loaded_from_snapshot": False}
+
+    def command(self, name, args=None, timeout_s=None):
+        self.calls.append((name, args))
+        if name == "qom-get":
+            return json.dumps(dict(self.stop, verdict="reached"))
+        line = (args or {}).get("command-line", "")
+        if line.startswith("savevm"):
+            self.tag = line.split()[1]
+            return self.hmp_savevm
+        return self.listing.format(tag=self.tag)
+
+
+class SnapshotRunTests(unittest.TestCase):
+    """--snapshot-on / --load-snapshot in runctl mode (QEMU, QMP and qemu-img are fakes)."""
+
+    EVENT = {"name": "G1", "kind": "target", "guest_ns": 900, "icount": 450, "vcpu": 0, "pc": "0x10"}
+    ENTRY = {"id": "1", "name": "ev-G1", "vm-state-size": 1234, "date-sec": 5, "date-nsec": 6,
+             "vm-clock-sec": 0, "vm-clock-nsec": 1000}
+
+    def setUp(self):
+        self.d = Path(tempfile.mkdtemp(prefix="aps"))
+        self.inputs = {}
+        for name in ("KERNEL", "DTB", "INITRD", "BACKUP", "AVCAM", "EMMC_BASE"):
+            p = self.d / name.lower()
+            p.write_bytes(name.encode())
+            self.inputs[name] = p
+        (self.d / "kemco.txt").write_text("console=ttynull0\n")
+        self.gates = self.d / "gates.txt"
+        self.gates.write_text("G1 abs 1000\nG2 abs 2000\n")
+        self.plugin = self.d / "libpc_gate_trace.so"
+        self.plugin.write_bytes(b"plugin")
+        self.qbin = write_qemu_stub(self.d)
+        self.snapdir = self.d / "snaps"
+        self.drive_kwargs = []
+        self.entries = [dict(self.ENTRY)]
+
+    def run_main(self, extra, outcome=None, hook_final=None, qmp=None, snapdir=True):
+        calls = []
+        run = self.d / f"run{len(list(self.d.glob('run*')))}"
+
+        def fake_drive(*a, **k):
+            calls.append(a)
+            self.drive_kwargs.append(k)
+            if k.get("on_final") and hook_final:
+                k["on_final"](qmp or FakeQmp(), hook_final)
+            return outcome or fake_outcome("reached", self.EVENT)
+
+        def fake_sub_run(cmd, check=False, **kw):
+            Path(cmd[-1]).write_text("overlay")
+            return mock.Mock(returncode=0)
+
+        def fake_info(path, qemu_img=None, run=None):
+            return {"snapshots": self.entries, "virtual-size": 1}
+
+        argv = [str(run)] + (["--snapshot-dir", str(self.snapdir)] if snapdir else []) + extra
+        out = io.StringIO()
+        with contextlib.ExitStack() as st:
+            st.enter_context(mock.patch.object(r, "QBIN", self.qbin))
+            st.enter_context(mock.patch.object(r, "KEMCO", self.d / "kemco.txt"))
+            for name, p in self.inputs.items():
+                st.enter_context(mock.patch.object(r, name, p))
+            st.enter_context(mock.patch.object(r.subprocess, "run", fake_sub_run))
+            st.enter_context(mock.patch.object(r.snapshots, "qcow2_info", fake_info))
+            st.enter_context(mock.patch.object(rcr, "drive", fake_drive))
+            st.enter_context(contextlib.redirect_stdout(out))
+            code = r.main(argv)
+        summary = json.loads((run / "summary.json").read_text())
+        return code, summary, calls
+
+    def snap_flags(self, tag="ev-G1"):
+        return ["--snapshot-on", "G1", "--snapshot-tag", tag, "--gates", str(self.gates),
+                "--pc-gate-plugin", str(self.plugin)]
+
+    # -- flag parsing ---------------------------------------------------------------------
+    def parse(self, argv):
+        ap = mock.Mock()
+        ns = mock.Mock(**dict(dict(legacy=False, runctl=False, qmp=None, cp_link=None, snapshot_at=None,
+                                   load_snapshot=None, stall_after=None, stall_kill=False,
+                                   snapshot_on=None, snapshot_tag=None, snapshot_dir=None),
+                              **argv))
+        return r.resolve_legacy(ns, ap), ap, ns
+
+    def test_snapshot_on_forces_runctl(self):
+        legacy, ap, ns = self.parse({"snapshot_on": "G1"})
+        self.assertFalse(legacy)
+        self.assertTrue(ns.runctl)
+        ap.error.assert_not_called()
+
+    def test_snapshot_on_excludes_legacy(self):
+        _, ap, _ = self.parse({"snapshot_on": "G1", "legacy": True})
+        ap.error.assert_called_once()
+
+    def test_load_snapshot_stays_legacy_unless_runctl(self):
+        self.assertTrue(self.parse({"load_snapshot": "t60"})[0])
+        legacy, ap, _ = self.parse({"load_snapshot": "t60", "runctl": True})
+        self.assertFalse(legacy)
+        ap.error.assert_not_called()
+
+    def test_snapshot_at_is_refused_in_runctl_mode(self):
+        _, ap, _ = self.parse({"snapshot_at": 3.0, "runctl": True})
+        ap.error.assert_called_once()
+
+    def test_tag_or_dir_alone_is_an_error(self):
+        _, ap, _ = self.parse({"snapshot_tag": "x"})
+        ap.error.assert_called_once()
+
+    def test_real_parser_accepts_the_flags(self):
+        code, s, calls = self.run_main(self.snap_flags())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(s["mode"], "runctl")
+        machine = s["command"][s["command"].index("-M") + 1]
+        self.assertIn("runctl-until=G1", machine)       # the snapshot event is a target event
+        eff = Path(s["pc_gates"]["gates_file"]).read_text()
+        self.assertIn("G1 abs 1000 stop=target", eff)
+        self.assertNotIn("-loadvm", s["command"])
+        self.assertNotIn("-S", s["command"])
+
+    # -- snapshot-on -----------------------------------------------------------------------
+    def final(self, name="reached", event=None):
+        return {"final": True, "verdict": name, "event": event or self.EVENT}
+
+    def test_snapshot_on_saves_and_writes_manifest(self):
+        code, s, _ = self.run_main(self.snap_flags(), hook_final=self.final())
+        self.assertEqual(code, 0)
+        snap = s["snapshot"]
+        self.assertTrue(snap["saved"], snap)
+        manifest = json.loads(Path(snap["manifest"]).read_text())
+        self.assertEqual(manifest["tag"], "ev-G1")
+        self.assertEqual(manifest["event"], "G1")
+        self.assertEqual(manifest["guest_ns"], 1000)
+        self.assertEqual(manifest["icount"], 500)
+        self.assertEqual(manifest["qcow2"]["entry"], self.ENTRY)
+        self.assertEqual(manifest["identity"]["qemu"]["sha256"], s["qemu_sha256"])
+        self.assertEqual(manifest["identity"]["plugin"]["sha256"], rcr.sha256_file(self.plugin))
+        self.assertEqual(snap["identity_sha256"], manifest["identity_sha256"])
+        self.assertTrue((self.snapdir / "emmc.qcow2").exists())   # overlay lives in the snapshot dir
+        self.assertFalse(list(Path(s["command"][0]).parent.glob("run*/emmc.qcow2")))
+
+    def test_savevm_is_only_issued_at_the_stop(self):
+        q = FakeQmp()
+        self.run_main(self.snap_flags(), hook_final=self.final(), qmp=q)
+        hmp = [c[1]["command-line"] for c in q.calls if c[0] == "human-monitor-command"]
+        self.assertEqual(hmp, ["savevm ev-G1", "info snapshots"])
+
+    def test_event_mismatch_takes_no_snapshot_and_exits_50(self):
+        other = dict(self.EVENT, name="G2")
+        code, s, _ = self.run_main(self.snap_flags(), hook_final=self.final(event=other),
+                                   outcome=fake_outcome("reached", other))
+        self.assertEqual(code, 50)
+        self.assertFalse(s["snapshot"]["saved"])
+        self.assertIn("G2", s["snapshot"]["reason"])
+        self.assertFalse(list(self.snapdir.glob("*.manifest.json")))
+
+    def test_failing_verdict_keeps_its_own_exit_code(self):
+        code, s, _ = self.run_main(self.snap_flags(), hook_final=self.final("budget", None),
+                                   outcome=fake_outcome("budget"))
+        self.assertEqual(code, 11)
+        self.assertFalse(s["snapshot"]["saved"])
+
+    def test_hmp_error_is_not_a_snapshot(self):
+        q = FakeQmp(hmp_savevm="Error: Device 'x' is writable but does not support snapshots")
+        code, s, _ = self.run_main(self.snap_flags(), hook_final=self.final(), qmp=q)
+        self.assertEqual(code, 50)
+        self.assertIn("savevm failed", s["snapshot"]["reason"])
+        self.assertFalse(list(self.snapdir.glob("*.manifest.json")))
+
+    def test_unknown_event_is_refused_before_launch(self):
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(["--snapshot-on", "G9_typo", "--gates", str(self.gates),
+                           "--pc-gate-plugin", str(self.plugin)])
+        self.assertIn("G9_typo", str(cm.exception))
+        with self.assertRaises(SystemExit):
+            self.run_main(["--snapshot-on", "uart-stop"])      # needs --stop-on-uart
+
+    def test_existing_overlay_is_not_reused_without_load(self):
+        self.snapdir.mkdir()
+        (self.snapdir / "emmc.qcow2").write_text("x")
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.snap_flags())
+        self.assertIn("--load-snapshot", str(cm.exception))
+
+    # -- load ------------------------------------------------------------------------------
+    def build_parent(self):
+        code, s, _ = self.run_main(self.snap_flags(), hook_final=self.final())
+        self.assertEqual(code, 0)
+        return s
+
+    def load_flags(self):
+        return ["--runctl", "--load-snapshot", "ev-G1"]
+
+    def test_load_verifies_then_starts_paused_and_conts(self):
+        self.build_parent()
+        code, s, calls = self.run_main(self.load_flags() + ["--budget", "2"],
+                                       outcome=fake_outcome("budget"))
+        self.assertEqual(len(calls), 1)
+        cmd = s["command"]
+        self.assertEqual(cmd[cmd.index("-loadvm") + 1], "ev-G1")
+        self.assertIn("-S", cmd)
+        self.assertEqual(cmd[cmd.index("-monitor") + 1], "none")          # no HMP socket in runctl mode
+        self.assertTrue(self.drive_kwargs[-1]["cont_on_connect"])
+        loaded = s["snapshot_loaded"]
+        self.assertEqual(loaded["tag"], "ev-G1")
+        self.assertEqual(loaded["guest_ns"], 1000)
+        self.assertEqual(s["run_verdict"]["name"], "budget")
+
+    # -- automatic start from the ladder (owner order, E9396) --------------------------------
+    def ladder_file(self):
+        f = self.d / "ladder.toml"
+        f.write_text(f'''[ladder]
+name = "t"
+snapshot_dir = "{self.snapdir}"
+rundir_root = "{self.d / 'runs'}"
+machine_opts = "{r.DEFAULT_OPTS}"
+gates = "{self.gates}"
+event_order = ["G1", "G2"]
+
+[[rung]]
+name = "ev-G1"
+event = "G1"
+''')
+        return f
+
+    def auto_flags(self, *extra):
+        return ["--ladder", str(self.ladder_file()), "--gates", str(self.gates),
+                "--pc-gate-plugin", str(self.plugin)] + list(extra)
+
+    def test_auto_start_loads_the_latest_rung_from_a_clone(self):
+        self.build_parent()
+        code, s, _ = self.run_main(self.auto_flags("--until", "G2", "--budget", "5"),
+                                   outcome=fake_outcome("reached", dict(self.EVENT, name="G2")), snapdir=False)
+        self.assertEqual(s["start"], "snapshot:ev-G1")
+        self.assertTrue(s["start_detail"]["auto"])
+        cmd = s["command"]
+        self.assertEqual(cmd[cmd.index("-loadvm") + 1], "ev-G1")
+        self.assertIn("-S", cmd)
+        rundir = Path(s["start_detail"]["overlay_clone"]["path"]).parent
+        self.assertIn(f"file={rundir / 'emmc.qcow2'}", " ".join(cmd))  # the clone, never the ladder overlay
+        self.assertAlmostEqual(s["start_detail"]["budget_s_effective"], 5 - 1000 / 1e9)
+        machine = cmd[cmd.index("-M") + 1]
+        self.assertIn("runctl-budget-ns=4999999000", machine)
+
+    def test_target_at_or_before_the_rung_boots_cold(self):
+        self.build_parent()
+        code, s, _ = self.run_main(self.auto_flags("--until", "G1"), snapdir=False)
+        self.assertEqual(s["start"], "cold")
+        self.assertIn("rung", s["start_reason"])
+        self.assertNotIn("-loadvm", s["command"])
+
+    def test_cold_flag_records_the_reason(self):
+        self.build_parent()
+        code, s, _ = self.run_main(self.auto_flags("--until", "G2", "--cold", "boot under test"), snapdir=False)
+        self.assertEqual(s["start"], "cold")
+        self.assertIn("boot under test", s["start_reason"])
+        self.assertNotIn("-loadvm", s["command"])
+
+    def test_no_rung_is_a_notice_or_with_require_snapshot_a_refusal(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code, s, _ = self.run_main(self.auto_flags("--until", "G2"), snapdir=False)
+        self.assertEqual(s["start"], "cold")
+        self.assertIn("a6700_snapshot_ladder build", err.getvalue())
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.auto_flags("--until", "G2", "--require-snapshot"), snapdir=False)
+        self.assertIn("REFUSED", str(cm.exception))
+
+    def test_cold_excludes_snapshot_flags(self):
+        with self.assertRaises(SystemExit):
+            self.run_main(["--cold", "x", "--require-snapshot"], snapdir=False)
+
+    def test_load_refuses_without_manifest(self):
+        self.snapdir.mkdir()
+        (self.snapdir / "emmc.qcow2").write_text("x")
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.load_flags())
+        self.assertIn("no snapshot manifest", str(cm.exception))
+
+    def test_load_refuses_a_changed_qemu_binary(self):
+        self.build_parent()
+        self.qbin.write_bytes(self.qbin.read_bytes() + b"\n# rebuilt\n")
+        calls = []
+        with self.assertRaises(SystemExit) as cm:
+            _, _, calls = self.run_main(self.load_flags())
+        self.assertIn("does not match this run", str(cm.exception))
+        self.assertIn("qemu binary", str(cm.exception))
+        self.assertEqual(calls, [])                                     # QEMU was never started
+
+    def test_load_refuses_changed_machine_options(self):
+        self.build_parent()
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.load_flags() + ["--machine-opts", "gpe-execute=on"])
+        self.assertIn("machine_opts", str(cm.exception))
+
+    def test_load_refuses_a_changed_input(self):
+        self.build_parent()
+        self.inputs["AVCAM"].write_bytes(b"other av-cam")
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.load_flags())
+        self.assertIn("input av-cam", str(cm.exception))
+
+    def test_load_refuses_a_changed_qcow2_entry(self):
+        self.build_parent()
+        self.entries = [dict(self.ENTRY, **{"vm-state-size": 99})]
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.load_flags())
+        self.assertIn("qcow2 snapshot entry changed", str(cm.exception))
+
+    def test_load_refuses_a_missing_tag_in_the_qcow2(self):
+        self.build_parent()
+        self.entries = []
+        with self.assertRaises(SystemExit) as cm:
+            self.run_main(self.load_flags())
+        self.assertIn("no snapshot tag", str(cm.exception))
+
+    def test_chain_step_loads_the_parent_and_records_it(self):
+        self.build_parent()
+        self.entries = [dict(self.ENTRY), dict(self.ENTRY, id="2", name="ev-G2", **{"vm-state-size": 77})]
+        other = dict(self.EVENT, name="G2")
+        code, s, _ = self.run_main(
+            ["--snapshot-on", "G2", "--snapshot-tag", "ev-G2", "--load-snapshot", "ev-G1",
+             "--gates", str(self.gates), "--pc-gate-plugin", str(self.plugin)],
+            hook_final=self.final(event=other), outcome=fake_outcome("reached", other))
+        self.assertEqual(code, 0)
+        self.assertTrue(s["snapshot"]["saved"], s["snapshot"])
+        m = json.loads(Path(s["snapshot"]["manifest"]).read_text())
+        self.assertEqual(m["parent"], "ev-G1")
+        self.assertIn("-S", s["command"])
 
 
 if __name__ == "__main__":

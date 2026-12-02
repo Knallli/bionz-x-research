@@ -24,15 +24,17 @@ import argparse
 import json
 from pathlib import Path
 
+from tools.research.log_store import log_exists, read_log_text
+
 LOG_NAME = "draws.jsonl"
 
 
 def read_draws(scanout_dir: Path) -> list[dict]:
     path = Path(scanout_dir) / LOG_NAME
-    if not path.is_file():
+    if not log_exists(path):
         return []
     rows = []
-    for line in path.read_text().splitlines():
+    for line in read_log_text(path).splitlines():
         line = line.strip()
         if line:
             rows.append(json.loads(line))

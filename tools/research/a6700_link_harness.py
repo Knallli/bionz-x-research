@@ -95,10 +95,13 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from project_paths import PROJECT_ROOT
+from tools.research import a6700_cosim_snapshot as pairsnap
 from tools.research import a6700_cp_run
 from tools.research import a6700_link as link
 from tools.research import a6700_run
 from tools.research import a6700_timebase as tbase
+from tools.research import a6700_verdict as verdicts
+from tools.research import log_store
 
 __all__ = [
     "HarnessError",
@@ -191,6 +194,10 @@ AP_RING_HIGH = AP_RING_LOW + 4 * link.RING_PAGE_SIZE         # 0x404000000
 
 DEFAULT_QEMU_TIMEOUT = 35.0     # the run-cp-link-5 wall timeout
 DEFAULT_CONNECT_TIMEOUT = 40.0  # peer connect window (QEMU listens within seconds)
+#: E9413: extra connect window of a loaded pair (both -loadvm finish before QMP answers).
+PAIR_LOAD_CONNECT_S = 900.0
+#: E9413: poll step while waiting for both restored link endpoints to reopen after a load.
+PAIR_REOPEN_POLL_S = 0.05
 DEFAULT_PEER_TIMEOUT = 70.0     # fake peer frame window (E9225 section 4)
 #: Absolute wall backstop.  The runner kills its own QEMU group at
 #: --qemu-timeout and exits within seconds; the margin only has to cover the
@@ -206,6 +213,66 @@ RELAY_STEP_S = 0.25
 #: anyway; this only caps the receipt size against a flood).
 FRAME_LOG_CAP = 256
 RECEIPT_SCHEMA = "a6700-link-harness/1"
+
+#: P3 (RUN_TERMINATION_PLAN 3.4): in runctl mode the relay/connect/peer waits and ``--qemu-timeout``
+#: are host guards (verdict ``guard``, exit 40).  Default guard when ``--qemu-timeout`` is not given.
+RUNCTL_GUARD_S = 1800.0
+
+#: Cross-machine target events, derived from the bridge's frame counters (``--until`` names).
+#: Each fires on the first frame counted: (counter group, direction, meaning).  Lockstep: seen at
+#: the epoch boundary that drained the frame (guest ns = epoch * quantum, an upper bound of the
+#: send time by one quantum); icount: ``guest_ns`` is None.
+CROSS_EVENTS = {
+    "link-first-ap-publish": ("writes", "ap->cp", "first AP bank-A WRITE routed to the CP"),
+    "link-first-cp-publish": ("writes", "cp->ap", "first CP WRITE routed into the AP shadow"),
+    "link-first-cp-read-req": ("reads", "ap->cp", "first AP READ_REQ routed to the CP"),
+    "link-first-cp-reply-in-ap-bank": ("reads", "cp->ap",
+                                       "first CP READ_RESP routed back to the AP (the CP reply"
+                                       " an AP bank pull is waiting for)"),
+}
+
+
+class CrossEvents:
+    """First-hit record of the :data:`CROSS_EVENTS`, read from the router's counters.
+
+    ``targets`` are the ones named in ``--until``; the first of them to fire (dictionary order when
+    several fire at the same observation, so the choice is deterministic) is ``target_hit``.
+    """
+
+    def __init__(self, targets=()):
+        unknown = [t for t in targets if t not in CROSS_EVENTS]
+        if unknown:
+            raise HarnessError(f"unknown cross-machine event(s) {unknown}; known: {sorted(CROSS_EVENTS)}")
+        self.targets = tuple(targets)
+        self.hits: dict = {}
+        self.target_hit: Optional[dict] = None
+
+    def observe(self, counters: dict, epoch: Optional[int], guest_ns: Optional[int]) -> list:
+        new = []
+        for name, (group, direction, _meaning) in CROSS_EVENTS.items():
+            if name in self.hits:
+                continue
+            count = (counters.get(group) or {}).get(direction, 0)
+            if count >= 1:
+                rec = {"name": name, "kind": "target" if name in self.targets else "progress",
+                       "epoch": epoch, "guest_ns": guest_ns, "count": count,
+                       "frames_in": dict(counters.get("frames_in") or {})}
+                self.hits[name] = rec
+                new.append(rec)
+                if name in self.targets and self.target_hit is None:
+                    self.target_hit = rec
+        return new
+
+    def summary(self) -> dict:
+        return {"targets": list(self.targets), "hits": dict(self.hits)}
+
+
+def split_event_names(values) -> list:
+    """``["a,b", "c"]`` -> ``["a", "b", "c"]`` (the ``--until`` / ``--fault-on`` list syntax)."""
+    out: list = []
+    for value in values or ():
+        out += [p.strip() for p in str(value).split(",") if p.strip()]
+    return out
 
 #: [O] AP-DRAM mirror of a CP ring page: exactly the ``0x4_0000_0000``
 #: translation of 9242-a6700-link-protocol.md 5.1 (page base difference).
@@ -270,6 +337,10 @@ class HarnessPlan:
     receipt_path: Path
     timebase: str = "host"            # M1: host | icount | lockstep
     quantum_ns: int = 0               # lockstep barrier quantum (guest ns)
+    runctl: Optional[dict] = None     # P3: runctl config (None = v1 / legacy semantics)
+    #: E9413 pair snapshots (lockstep only): {"cp_drive", "save": {...} | None,
+    #: "load": {"tag", "rung", "epoch"} | None, "stop_epoch": X | None}.
+    pair: Optional[dict] = None
 
     @property
     def sides(self) -> list:
@@ -333,7 +404,9 @@ def _cp_runner_command(rundir: Path, socket_path: Path, qemu_timeout: float,
 
 
 def _cp_qemu_command(rundir: Path, socket_path: Path, timebase: str = "host",
-                     quantum_ns: int = 0, qmp_path: Optional[Path] = None) -> list:
+                     quantum_ns: int = 0, qmp_path: Optional[Path] = None,
+                     snapshot_drive: Optional[Path] = None,
+                     load_tag: Optional[str] = None) -> list:
     """The QEMU command ``a6700_cp_run`` expands for the same options."""
     return a6700_cp_run.build_cmd(
         image=CP_IMAGE, mmio_stop="on", cores=CP_CORES, tomco=CP_TOMCO,
@@ -345,7 +418,8 @@ def _cp_qemu_command(rundir: Path, socket_path: Path, timebase: str = "host",
         tdlaif_ports=CP_TDLAIF_PORTS,
         dmac_model=True, cp_link=str(socket_path),
         icount=tbase.ICOUNT_SPEC if timebase != "host" else None, qmp=qmp_path,
-        timebase_quantum_ns=quantum_ns if timebase == "lockstep" else 0)
+        timebase_quantum_ns=quantum_ns if timebase == "lockstep" else 0,
+        link_snap=snapshot_drive is not None, snapshot_drive=snapshot_drive, load_tag=load_tag)
 
 
 def _check_cp_inputs() -> None:
@@ -366,7 +440,13 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                peer_timeout: float = DEFAULT_PEER_TIMEOUT,
                dry_run: bool = False, cp_extra: tuple = (),
                ap_extra: tuple = (), timebase: str = "host",
-               quantum_ns: int = tbase.DEFAULT_QUANTUM_NS) -> HarnessPlan:
+               quantum_ns: int = tbase.DEFAULT_QUANTUM_NS,
+               runctl: bool = False, budget_s: Optional[float] = None,
+               idle_s: Optional[float] = None, until: tuple = (), ap_until: tuple = (),
+               cp_until: tuple = (), fault_on: tuple = (), ap_fault_on: tuple = (),
+               cp_fault_on: tuple = (), pair_save: Optional[dict] = None,
+               pair_load: Optional[dict] = None,
+               stop_epoch: Optional[int] = None) -> HarnessPlan:
     """Validate the configuration and build every command, starting nothing.
 
     Raises :class:`HarnessError` (pre-flight refusal, exit 2) for an
@@ -396,6 +476,30 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         raise HarnessError(
             "--machine-opts must not contain cp-link=; the runner adds cp-link=chl "
             "from --cp-link and refuses a second source itself")
+    if "cp-link-snap" in machine_opts:
+        raise HarnessError("--machine-opts must not contain cp-link-snap; the harness adds it "
+                           "in lockstep (E9413 pair snapshots)")
+    if (pair_save or pair_load or stop_epoch is not None) and timebase != "lockstep":
+        raise HarnessError("pair snapshots and --stop-at-epoch need --timebase lockstep "
+                           "(a pair rung is an epoch boundary)")
+    if pair_save and pair_load:
+        raise HarnessError("--pair-save and --load-pair exclude each other (one rung per run, "
+                           "saved from a cold base run)")
+    if pair_save is not None:
+        if pair_save.get("at_epoch") is None and pair_save.get("on_event") is None:
+            raise HarnessError("--pair-save needs --snapshot-at-epoch N or --snapshot-on EVENT")
+        if pair_save.get("on_event") is not None and pair_save["on_event"] not in CROSS_EVENTS:
+            raise HarnessError(f"--snapshot-on {pair_save['on_event']!r}: known events "
+                               f"{sorted(CROSS_EVENTS)}")
+        if stop_epoch is not None and pair_save.get("at_epoch") is not None \
+                and stop_epoch <= pair_save["at_epoch"]:
+            raise HarnessError("--stop-at-epoch must lie after --snapshot-at-epoch")
+    if pair_load is not None and stop_epoch is not None and stop_epoch <= pair_load["epoch"]:
+        raise HarnessError(f"--stop-at-epoch {stop_epoch} is not after the rung epoch "
+                           f"{pair_load['epoch']}")
+    if pair_load is not None and budget_s is not None \
+            and int(round(budget_s * 1e9)) <= pair_load["epoch"] * quantum_ns:
+        raise HarnessError("--budget ends at or before the rung epoch")
     if harness_dir.exists():
         raise HarnessError(f"{harness_dir} exists; refusing to reuse a harness directory")
     for name, value in (("qemu-timeout", qemu_timeout), ("connect-timeout", connect_timeout),
@@ -451,8 +555,67 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         _check_socket_path_length(qmp_ap)
         _check_socket_path_length(qmp_cp)
     ap_machine_opts = machine_opts
+    pair_cfg = None
+    pair_ap: tuple = ()
+    pair_cp: tuple = ()
     if timebase == "lockstep":
-        ap_machine_opts += f",timebase-quantum-ns={quantum_ns}"
+        # E9413: every lockstep co-sim can save or load a pair rung, so the endpoints always carry
+        # the snapshot-capable link (savevm still refuses a non-quiescent link) and the CP a state
+        # drive.  Same options in save, load and plain runs: one pair identity for all of them.
+        ap_machine_opts += f",timebase-quantum-ns={quantum_ns},cp-link-snap=on"
+        cp_drive = harness_dir / pairsnap.CP_DRIVE_NAME
+        pair_cp = ("--cp-link-snap", "--snapshot-drive", str(cp_drive))
+        if pair_load is not None:
+            rung = Path(pair_load["rung"])
+            pair_ap = ("--load-snapshot", pair_load["tag"], "--snapshot-dir", str(rung / "ap"))
+            pair_cp += ("--load-snapshot", pair_load["tag"])
+        pair_cfg = {"cp_drive": str(cp_drive), "save": dict(pair_save) if pair_save else None,
+                    "load": dict(pair_load) if pair_load else None, "stop_epoch": stop_epoch}
+    # A loaded pair re-arms the runner budget at the load point: pass what remains of it, so the
+    # absolute budget end stays the cold run's (E9413).
+    runner_budget = budget_s
+    if pair_load is not None and budget_s is not None:
+        runner_budget = (int(round(budget_s * 1e9)) - pair_load["epoch"] * quantum_ns) / 1e9
+
+    # P3: runctl mode needs the harness's QMP (both machines, icount or lockstep).  Host mode has
+    # no QMP and keeps the v1 runners; event flags there are a refusal, not silently ignored.
+    until_all, ap_until, cp_until = split_event_names(until), split_event_names(ap_until), split_event_names(cp_until)
+    fault_all, ap_fault, cp_fault = split_event_names(fault_on), split_event_names(ap_fault_on), split_event_names(cp_fault_on)
+    wants_events = any(v is not None for v in (budget_s, idle_s)) or any(
+        (until_all, ap_until, cp_until, fault_all, ap_fault, cp_fault))
+    runctl_cfg = None
+    if runctl and qmp_ap is not None:
+        cross_targets = [n for n in until_all if n.startswith("link-")]
+        CrossEvents(cross_targets)  # refuses an unknown link-* name
+        machine_until = [n for n in until_all if not n.startswith("link-")]
+
+        def machine_flags(own_until, own_fault):
+            flags = ["--qmp-external"]
+            if runner_budget is not None:
+                flags += ["--budget", f"{runner_budget:.9f}".rstrip("0").rstrip(".")
+                          if runner_budget != budget_s else f"{budget_s:g}"]
+            if idle_s is not None:
+                flags += ["--idle", f"{idle_s:g}"]
+            if machine_until or own_until:
+                flags += ["--until", ",".join(machine_until + own_until)]
+            if fault_all or own_fault:
+                flags += ["--fault-on", ",".join(fault_all + own_fault)]
+            return tuple(flags)
+
+        ap_extra = machine_flags(ap_until, ap_fault) + tuple(ap_extra)
+        cp_extra = machine_flags(cp_until, cp_fault) + tuple(cp_extra)
+        runctl_cfg = {"budget_s": budget_s, "runner_budget_s": runner_budget,
+                      "idle_s": idle_s, "until": until_all,
+                      "cross_targets": cross_targets, "ap_until": ap_until, "cp_until": cp_until,
+                      "fault_on": fault_all, "ap_fault_on": ap_fault, "cp_fault_on": cp_fault,
+                      "qmp_owner": "harness", "guard_s": qemu_timeout}
+    elif wants_events:
+        raise HarnessError(
+            "--budget/--idle/--until/--fault-on need runctl mode: --side both with "
+            "--timebase icount or lockstep, and no --legacy (host mode has no QMP)")
+    if runctl_cfg is None and (pair_save or pair_load or stop_epoch is not None):
+        raise HarnessError("pair snapshots and --stop-at-epoch need runctl mode (no --legacy): "
+                           "the runners load a snapshot only under the harness's QMP")
 
     ap_plan = None
     if side in ("ap", "both"):
@@ -464,6 +627,7 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                           "--keep-big-logs"]
         if qmp_ap is not None:
             runner_command += ["--qmp", str(qmp_ap)]
+        runner_command += list(pair_ap)   # E9413: load the AP half of a pair rung
         # Extra a6700_run arguments (gates such as --stop-on-uart/--stall-after), last.
         runner_command += list(ap_extra)
         # The exact QEMU command the runner will expand (observer-free: no -gdb,
@@ -480,10 +644,12 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         rundir = harness_dir / "cp"
         cp_plan = SidePlan(name="cp", rundir=rundir, socket_path=socket_cp_path,
                            runner_command=_cp_runner_command(
-                               rundir, socket_cp_path, qemu_timeout, cp_extra,
+                               rundir, socket_cp_path, qemu_timeout, pair_cp + tuple(cp_extra),
                                timebase, quantum_ns, qmp_cp),
-                           qemu_command=_cp_qemu_command(rundir, socket_cp_path, timebase,
-                                                         quantum_ns, qmp_cp),
+                           qemu_command=_cp_qemu_command(
+                               rundir, socket_cp_path, timebase, quantum_ns, qmp_cp,
+                               Path(pair_cfg["cp_drive"]) if pair_cfg else None,
+                               pair_load["tag"] if pair_load else None),
                            expected_hello_role=link.Role.CP, qmp_path=qmp_cp)
 
     peer_command = None
@@ -504,7 +670,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         peer_command=peer_command,
         log_path=harness_dir / "harness.log",
         receipt_path=harness_dir / "harness.json",
-        timebase=timebase, quantum_ns=quantum_ns if timebase == "lockstep" else 0)
+        timebase=timebase, quantum_ns=quantum_ns if timebase == "lockstep" else 0,
+        runctl=runctl_cfg, pair=pair_cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -1334,6 +1501,72 @@ class ProtocolAPSession:
         return s
 
 
+class FrameReader:
+    """Non-blocking whole-frame assembly on a link socket (M1: no read timeouts).
+
+    ``fill()`` takes the bytes that are there (``MSG_DONTWAIT``: an empty socket is EAGAIN,
+    not a wait); ``next_frame()`` hands one complete frame (header + payload) to the
+    ``link.Peer`` that wraps this object as its stream.  A partial frame stays buffered
+    until its remaining bytes arrive; nothing waits for them and nothing times out.
+    Before ``streaming`` is set (the HELLO handshake) ``recv`` is the socket's own
+    blocking, deadline-bounded read.
+    """
+
+    def __init__(self, sock: socket.socket):
+        self.sock = sock
+        self.buf = bytearray()
+        self.staged = b""
+        self.streaming = False
+        self.eof = False
+
+    # -- stream interface used by link.Peer ----------------------------------
+    def recv(self, size: int) -> bytes:
+        if not self.streaming:
+            return self.sock.recv(size)
+        chunk, self.staged = self.staged[:size], self.staged[size:]
+        return chunk
+
+    def sendall(self, data: bytes) -> None:
+        self.sock.sendall(data)
+
+    def close(self) -> None:
+        self.sock.close()
+
+    # -- non-blocking intake --------------------------------------------------
+    def fill(self) -> int:
+        """Read everything available now; returns the byte count (0 at EAGAIN)."""
+        total = 0
+        while True:
+            try:
+                chunk = self.sock.recv(65536, socket.MSG_DONTWAIT)
+            except (BlockingIOError, InterruptedError):
+                return total
+            if not chunk:
+                self.eof = True
+                return total
+            self.buf += chunk
+            total += len(chunk)
+
+    def next_frame(self) -> bool:
+        """Stage the next complete frame for ``Peer.recv``; False when none is complete."""
+        if len(self.buf) < link.HEADER_SIZE:
+            return False
+        payload_len = link._HEADER.unpack_from(self.buf)[6]
+        # An absurd length is staged as a bare header: Peer.recv refuses it (BAD_LENGTH)
+        # instead of this reader waiting for bytes that never come.
+        total = link.HEADER_SIZE + (payload_len if payload_len <= link.MAX_PAYLOAD else 0)
+        if len(self.buf) < total:
+            return False
+        self.staged = bytes(self.buf[:total])
+        del self.buf[:total]
+        return True
+
+    @property
+    def partial(self) -> int:
+        """Bytes of an incomplete frame still buffered."""
+        return len(self.buf)
+
+
 class BridgeSession:
     """Two peers in the middle: AP machine --(role CP)-- bridge --(role AP)-- CP.
 
@@ -1344,15 +1577,22 @@ class BridgeSession:
     """
 
     def __init__(self, ap_sock: socket.socket, cp_sock: socket.socket,
-                 deadline: float, log: Callable[[str], None], clock=None):
+                 deadline: float, log: Callable[[str], None], clock=None, cross=None,
+                 stop_epoch: Optional[int] = None):
+        self.cross = cross  # P3 CrossEvents (runctl mode) or None
+        self.stop_epoch = stop_epoch   # E9413: end the lockstep co-sim at this boundary
+        self.saver = None              # E9413: a6700_cosim_snapshot.PairSaver (boundary hook)
+        self.resume_state: Optional[dict] = None   # E9413: bridge state of a loaded pair rung
         self.clock = clock  # M1 a6700_timebase.LockstepClock (None: no clock, frames at once)
         self.ap_sock = ap_sock
         self.cp_sock = cp_sock
         self.deadline = deadline
         self._log = log
-        self.ap = link.Peer(ap_sock, link.Role.CP, name="bridge->ap")
-        self.cp = link.Peer(cp_sock, link.Role.AP, name="bridge->cp")
+        self.readers = {"ap": FrameReader(ap_sock), "cp": FrameReader(cp_sock)}
+        self.ap = link.Peer(self.readers["ap"], link.Role.CP, name="bridge->ap")
+        self.cp = link.Peer(self.readers["cp"], link.Role.AP, name="bridge->cp")
         self.deferred = None
+        self.partial_max = 0  # largest incomplete frame left in a reader at a boundary
         if clock is not None and clock.lockstep:
             # Lockstep: the router forwards into queues; the clock releases them at a boundary.
             self.deferred = {"ap": tbase.DeferredEndpoint(self.ap, "ap"),
@@ -1392,35 +1632,93 @@ class BridgeSession:
                 "role": hello.role.name, "max_payload": hello.max_payload}
             self._log(f"{name} machine HELLO role {hello.role.name} "
                       f"max payload {hello.max_payload}; link open")
+            # From here on: non-blocking frame intake.  A socket with a Python timeout polls
+            # before every recv (even with MSG_DONTWAIT), so go back to plain blocking mode.
+            sock.settimeout(None)
+            self.readers[name].streaming = True
         return True
 
+    def _resume(self) -> bool:
+        """E9413: a loaded pair needs no HELLO; both endpoints kept their sequence numbers.
+
+        The machines were restored (``-loadvm``) with their link endpoints open and quiescent;
+        the bridge peers take the sequence state recorded with the rung.  The caller has
+        already checked the restored epoch and resumes both machines after this.
+        """
+        try:
+            pairsnap.bridge_restore(self, self.resume_state)
+        except (link.LinkError, KeyError, ValueError) as exc:
+            self.summary["error"] = f"pair resume refused: {type(exc).__name__}: {exc}"
+            return False
+        for name, sock in (("ap", self.ap_sock), ("cp", self.cp_sock)):
+            sock.settimeout(None)
+            peer = self.resume_state["peers"][name]
+            self.summary["handshakes"][name] = {
+                "role": peer.get("remote_role"), "max_payload": peer.get("remote_max_payload"),
+                "restored": True}
+        self._log("pair resume: bridge peers restored (no HELLO); "
+                  f"sequence state {self.resume_state['peers']}")
+        return True
+
+    def _on_boundary(self, epoch: int) -> None:
+        """E9413 hook inside ``LockstepClock.advance`` (both machines paused at ``epoch``)."""
+        try:
+            self.saver(epoch)
+        except pairsnap.PairSnapshotError as exc:
+            raise tbase.TimebaseError(f"pair snapshot refused: {exc}") from exc
+
+    def _stop_check(self) -> bool:
+        """Boundary stop: a cross-machine target (P3) or ``--stop-at-epoch`` (E9413)."""
+        if self.cross is not None and self._cross_stop():
+            self.summary["closed_by"]["cross-event"] = self.cross.target_hit["name"]
+            return True
+        if self.stop_epoch is not None and self.clock.epochs >= self.stop_epoch:
+            self.summary["closed_by"]["stop-epoch"] = self.clock.epochs
+            self.summary["stop_epoch"] = self.clock.epochs
+            self._log(f"--stop-at-epoch {self.stop_epoch}: co-sim ends at epoch {self.clock.epochs}")
+            return True
+        return False
+
     def _service(self, socks: dict, ready: list) -> bool:
-        """Read one frame from each ready link socket and route it; False ends the relay."""
+        """Take the bytes of each ready link socket and route every complete frame in them.
+
+        Never blocks: a partial frame waits in the reader for the rest.  False ends the relay.
+        """
         for sock in ready:
             name, peer = socks[sock]
-            sock.settimeout(max(0.05, min(READ_STEP_S, self._remaining())))
+            reader = self.readers[name]
             try:
-                body = peer.recv()
-            except (socket.timeout, TimeoutError):
-                self.summary["error"] = (
-                    f"{name}: read timed out inside a frame; the partial "
-                    "frame is not resynchronised")
-                self.summary["closed_by"][name] = "mid-frame timeout"
-                return False
-            except link.StreamClosed:
-                self.summary["closed_by"][name] = (
-                    "stream closed by the machine (QEMU exit)")
-                self._log(f"{name} machine closed the link")
-                return False
-            except (link.LinkError, OSError) as exc:
+                reader.fill()
+            except OSError as exc:
                 self.summary["error"] = f"{name}: {type(exc).__name__}: {exc}"
                 self.summary["closed_by"][name] = "refused a frame"
                 return False
-            self.summary["frames_rx"][name] += 1
-            self.router.handle(name, body)
-            if self.router.error:
-                self.summary["error"] = self.router.error
-                self.summary["closed_by"][name] = "refused a frame"
+            while reader.next_frame():
+                try:
+                    body = peer.recv()
+                except link.StreamClosed:
+                    self.summary["closed_by"][name] = (
+                        "stream closed by the machine (QEMU exit)")
+                    return False
+                except (link.LinkError, OSError) as exc:
+                    self.summary["error"] = f"{name}: {type(exc).__name__}: {exc}"
+                    self.summary["closed_by"][name] = "refused a frame"
+                    return False
+                self.summary["frames_rx"][name] += 1
+                self.router.handle(name, body)
+                if self.router.error:
+                    self.summary["error"] = self.router.error
+                    self.summary["closed_by"][name] = "refused a frame"
+                    return False
+            if reader.eof:
+                if reader.partial:
+                    self.summary["error"] = (f"{name}: stream closed inside a frame "
+                                             f"({reader.partial} bytes buffered)")
+                    self.summary["closed_by"][name] = "closed inside a frame"
+                else:
+                    self.summary["closed_by"][name] = (
+                        "stream closed by the machine (QEMU exit)")
+                    self._log(f"{name} machine closed the link")
                 return False
         return True
 
@@ -1433,6 +1731,8 @@ class BridgeSession:
         while True:
             ready, _, _ = select.select(list(socks), [], [], 0)
             if not ready:
+                self.partial_max = max([self.partial_max] +
+                                       [r.partial for r in self.readers.values()])
                 return self._held()
             if not self._service(socks, ready):
                 raise tbase.TimebaseError(
@@ -1444,23 +1744,71 @@ class BridgeSession:
         except (link.LinkError, OSError) as exc:
             raise tbase.TimebaseError(f"releasing held frames failed: {exc}") from exc
 
+    def _cross_stop(self) -> bool:
+        """Record cross-machine events from the router counters; True when a target fired.
+
+        Lockstep calls this at the boundary (inside ``advance``): the guest time of a hit is that
+        boundary, ``epoch * quantum`` (the frame was sent within the epoch before it).
+        """
+        clock = self.clock
+        epoch = clock.epochs if clock is not None and clock.lockstep else None
+        ns = epoch * clock.quantum_ns if epoch is not None else None
+        for rec in self.cross.observe(self.router.counters, epoch, ns):
+            self._log(f"cross-machine event {rec['name']} ({rec['kind']}) at epoch {epoch}")
+        return self.cross.target_hit is not None
+
     def _relay(self) -> None:
         socks = {self.ap_sock: ("ap", self.ap), self.cp_sock: ("cp", self.cp)}
         self._socks = socks
         open_socks = list(socks)
         clock = self.clock
         qmp_socks = ({c: n for n, c in clock.clients.items()}
-                     if clock is not None and clock.lockstep else {})
+                     if clock is not None and (clock.lockstep or clock.read_verdicts) else {})
+        lockstep = clock is not None and clock.lockstep
         while open_socks:
             remaining = self._remaining()
             if remaining <= 0:
                 self.summary["closed_by"]["both"] = "deadline"
+                self.summary["guard"] = "relay deadline (host wall time, not a guest result)"
                 return
             try:
-                ready, _, _ = select.select(open_socks + list(qmp_socks), [], [],
-                                            min(RELAY_STEP_S, remaining))
+                if lockstep:
+                    # A STOP may already sit in a QMP buffer (read while a command waited
+                    # for its reply): select() cannot see it, so look before waiting.
+                    clock.poll()
+                    if clock.both_paused():
+                        # P3: a runctl stop mid-quantum is not a boundary; read the verdicts first.
+                        if clock.resolve_stops() is not None:
+                            self.summary["closed_by"]["runctl"] = "terminal runctl verdict"
+                            return
+                        stop = (self._stop_check if self.cross is not None
+                                or self.stop_epoch is not None else None)
+                        if clock.advance(self._drain_links, self._flush_held, stop,
+                                         on_boundary=self._on_boundary if self.saver else None):
+                            return
+                        continue
+                elif clock is not None and clock.read_verdicts:
+                    # icount + runctl: a STOP read into a buffer by a sample command is invisible
+                    # to select(); every STOP is a runctl stop (no barrier), read its verdict.
+                    clock.poll()
+                    if clock.resolve_stops() is not None:
+                        self.summary["closed_by"]["runctl"] = "terminal runctl verdict"
+                        return
+                # Event-driven wait: wakes on a link frame, a QMP reply or event, or EOF.
+                # The timeout is only the run deadline (and, in icount mode, the next
+                # skew sample), never a polling interval.
+                wait = remaining
+                if clock is not None and not lockstep:
+                    wait = min(wait, clock.next_sample_in())
+                ready, _, _ = select.select(open_socks + list(qmp_socks), [], [], wait)
             except (OSError, ValueError) as exc:
                 self.summary["error"] = f"select: {exc}"
+                return
+            except tbase.TimebaseError as exc:
+                if "closed by the machine" in str(exc):  # QEMU exit, not a failure
+                    self.summary["closed_by"]["qmp"] = str(exc)
+                else:
+                    self.summary["error"] = f"timebase: {exc}"
                 return
             links = [s for s in ready if s in socks]
             try:
@@ -1468,12 +1816,14 @@ class BridgeSession:
                     clock.pump(qmp_socks[client])
                 if not self._service(socks, links):
                     return
-                if clock is not None:
-                    if clock.lockstep:
-                        if clock.both_paused():
-                            clock.advance(self._drain_links, self._flush_held)
-                    else:
-                        clock.sample_if_due()
+                if clock is not None and not lockstep:
+                    if clock.resolve_stops() is not None:  # icount: any STOP is runctl's
+                        self.summary["closed_by"]["runctl"] = "terminal runctl verdict"
+                        return
+                    clock.sample_if_due()
+                    if self.cross is not None and self._cross_stop():
+                        self.summary["closed_by"]["cross-event"] = self.cross.target_hit["name"]
+                        return
             except tbase.TimebaseError as exc:
                 if "closed by the machine" in str(exc):  # QEMU exit, not a failure
                     self.summary["closed_by"]["qmp"] = str(exc)
@@ -1481,9 +1831,20 @@ class BridgeSession:
                     self.summary["error"] = f"timebase: {exc}"
                 return
 
-    def run(self) -> dict:
+    def run(self, after_resume: Optional[Callable[[], None]] = None) -> dict:
+        """Handshake (or, for a loaded pair, restore and ``after_resume``), then relay."""
         try:
-            if self._handshake():
+            if self.resume_state is not None:
+                ok = self._resume()
+                if ok and after_resume is not None:
+                    try:
+                        after_resume()
+                    except tbase.TimebaseError as exc:
+                        self.summary["error"] = f"pair resume: {exc}"
+                        ok = False
+            else:
+                ok = self._handshake()
+            if ok:
                 self._relay()
         finally:
             self.ap.close()
@@ -1492,9 +1853,12 @@ class BridgeSession:
             s["frames_rx"] = dict(self.router.counters["frames_in"])
             s["frames_tx"] = dict(self.router.counters["frames_out"])
             s["counters"] = self.router.counters
+            if self.cross is not None:
+                s["cross_events"] = self.cross.summary()
             if self.deferred:
                 s["deferred"] = {n: {"max_held": d.max_held, "released": d.released}
                                  for n, d in self.deferred.items()}
+                s["partial_frame_bytes_at_boundary_max"] = self.partial_max
             s["decisions"] = list(self.router.decisions)
             s["refusals"] = list(self.router.refusals)
             s["unserved_reads"] = self.router.unserved_reads()
@@ -1542,7 +1906,7 @@ def input_identities(plan: HarnessPlan) -> dict:
 def tail_line(path: Path) -> Optional[str]:
     """Last non-empty line of a log, message part after the ``[epoch] `` stamp."""
     try:
-        lines = [ln for ln in Path(path).read_text(errors="replace").splitlines() if ln.strip()]
+        lines = [ln for ln in log_store.read_log_text(path).splitlines() if ln.strip()]
     except OSError:
         return None
     if not lines:
@@ -1578,14 +1942,14 @@ def collect_ap_side(plan: HarnessPlan) -> dict:
             out["summary_error"] = f"summary.json unreadable: {exc}"
     else:
         out["summary_error"] = "summary.json missing (the runner did not complete)"
-    model_path = rundir / "model.log"
-    out["model_log_present"] = model_path.is_file()
+    model_path = rundir / "model.log"   # the runner may have gzipped it (log_store)
+    out["model_log_present"] = log_store.log_exists(model_path)
     out["model_log"] = parse_ap_model_log(
-        model_path.read_text(errors="replace") if model_path.is_file() else "")
+        log_store.read_log_text(model_path) if log_store.log_exists(model_path) else "")
     uart_path = rundir / "uart0.log"
-    out["uart_transfer_fail"] = (uart_path.read_text(errors="replace")
+    out["uart_transfer_fail"] = (log_store.read_log_text(uart_path)
                                  .count("PCIeDMAC transfer fail")
-                                 if uart_path.is_file() else None)
+                                 if log_store.log_exists(uart_path) else None)
     return out
 
 
@@ -1601,12 +1965,12 @@ def collect_cp_side(plan: HarnessPlan) -> dict:
             out["summary_error"] = f"summary.json unreadable: {exc}"
     else:
         out["summary_error"] = "summary.json missing (the runner did not complete)"
-    log_path = rundir / "stderr.log"
-    out["model_log_present"] = log_path.is_file()
+    log_path = rundir / "stderr.log"   # the runner may have gzipped it (log_store)
+    out["model_log_present"] = log_store.log_exists(log_path)
     out["model_log"] = parse_cp_model_log(
-        log_path.read_text(errors="replace") if log_path.is_file() else "")
+        log_store.read_log_text(log_path) if log_store.log_exists(log_path) else "")
     uart_path = rundir / "cp-uart.log"
-    out["cp_uart_present"] = uart_path.is_file()
+    out["cp_uart_present"] = log_store.log_exists(uart_path)
     return out
 
 
@@ -1760,10 +2124,22 @@ def validate_both_run(receipt: dict, plan: HarnessPlan) -> None:
     check("cp-runner-summary", "exit_status" in cp_summary,
           cp_summary.get("exit_status") or cp.get("summary_error")
           or "CP summary.json missing")
-    check("ap-handshake", ap_log.get("handshake_open") is not None,
-          f"AP model.log handshake open (CP role): {ap_log.get('handshake_open')}")
-    check("cp-handshake", cp_log.get("handshake_open") is not None,
-          f"CP model.log handshake open (AP role): {cp_log.get('handshake_open')}")
+    loaded = bool((plan.pair or {}).get("load"))
+    if loaded:
+        # E9413: a loaded pair has no HELLO and no first publish of its own; those were checked
+        # in the run that saved the rung.  Here: both restored endpoints reopened, quiescent.
+        resume = (receipt.get("pair_snapshot") or {}).get("resume") or {}
+        st = resume.get("link_status") or {}
+        for name in ("ap", "cp"):
+            s = st.get(name) or {}
+            check(f"{name}-link-reopened", bool(s.get("opened") and s.get("quiescent")),
+                  f"{name} endpoint after the pair load: opened {s.get('opened')}, "
+                  f"quiescent {s.get('quiescent')} ({s.get('why')})")
+    else:
+        check("ap-handshake", ap_log.get("handshake_open") is not None,
+              f"AP model.log handshake open (CP role): {ap_log.get('handshake_open')}")
+        check("cp-handshake", cp_log.get("handshake_open") is not None,
+              f"CP model.log handshake open (AP role): {cp_log.get('handshake_open')}")
     handshakes = bridge.get("handshakes") or {}
     check("bridge-handshake",
           (handshakes.get("ap") or {}).get("role") == "AP"
@@ -1775,23 +2151,105 @@ def validate_both_run(receipt: dict, plan: HarnessPlan) -> None:
     unserved = bridge.get("unserved_reads") or []
     check("bridge-routes", not refusals and not unserved,
           f"refusals: {refusals}; unserved reads: {unserved}")
-    publishes = ap_log.get("publishes") or []
-    first_parts = publishes[0]["parts"] if publishes else None
-    geometry = (validate_publish_geometry([(pa, n) for pa, n in first_parts])
-                if first_parts else None)
-    check("ap-first-publish", bool(geometry and geometry["ok"]),
-          f"AP first bank-A publish geometry: {describe_geometry(geometry)}")
     writes = (counters.get("writes") or {})
+    if not loaded:
+        publishes = ap_log.get("publishes") or []
+        first_parts = publishes[0]["parts"] if publishes else None
+        geometry = (validate_publish_geometry([(pa, n) for pa, n in first_parts])
+                    if first_parts else None)
+        check("ap-first-publish", bool(geometry and geometry["ok"]),
+              f"AP first bank-A publish geometry: {describe_geometry(geometry)}")
     check("ap-to-cp-publish", writes.get("ap->cp", 0) >= 1,
-          f"AP->CP WRITE frames forwarded: {writes.get('ap->cp', 0)}")
-    cp_applied = [w for w in (cp_log.get("writes") or []) if w.get("space") == "CP_RING"]
-    check("cp-applied", len(cp_applied) >= 1,
-          f"CP applied WRITE lines (space CP_RING): {len(cp_applied)}")
+          f"AP->CP WRITE frames forwarded: {writes.get('ap->cp', 0)}"
+          + (" (cumulative, counters restored from the rung)" if loaded else ""))
+    if not loaded:
+        cp_applied = [w for w in (cp_log.get("writes") or []) if w.get("space") == "CP_RING"]
+        check("cp-applied", len(cp_applied) >= 1,
+              f"CP applied WRITE lines (space CP_RING): {len(cp_applied)}")
     check("no-link-error", not ap_log.get("errors") and not cp_log.get("errors"),
           f"link ERROR lines: AP {ap_log.get('errors')}, CP {cp_log.get('errors')}")
     transfer_fail = ap.get("uart_transfer_fail")
     check("no-dma-fail", transfer_fail == 0,
           f"PCIeDMAC transfer fail lines in AP uart0.log: {transfer_fail}")
+
+
+def _runner_run_verdict(side: Optional[dict]) -> Optional[dict]:
+    """The ``run_verdict`` block of a runner's summary.json (None when absent)."""
+    return ((side or {}).get("summary") or {}).get("run_verdict")
+
+
+def harness_verdict(plan: HarnessPlan, receipt: dict, clock=None, cross=None) -> dict:
+    """The co-sim verdict (``run_verdict`` block of harness.json, plan 3.4 / phase P3).
+
+    Order of precedence, each a fact the harness read or counted, never a host-time guess:
+
+    1. a machine's terminal ``runctl-verdict`` read on a STOP (the earlier guest-time event wins);
+    2. a cross-machine target from the bridge counters (``--until link-...``);
+    3. a bridge refusal (``refused``, source ``bridge``);
+    4. a host guard: relay deadline, connect/peer deadline, runner guard (``guard``, exit 40);
+    5. a verdict a runner wrote from its ``runctl.jsonl`` after the process exit (QEMU exited by
+       itself, e.g. a crash or ``runctl-stop=shutdown``);
+    6. otherwise ``error`` (link or QMP failure, QEMU exit without a verdict).
+    """
+    bridge = receipt.get("bridge") or {}
+    tb = receipt.get("timebase") or {}
+    out = {"mode": "runctl", "timebase": plan.timebase,
+           "epochs": clock.epochs if clock is not None else None,
+           "quantum_ns": plan.quantum_ns or None, "source": None, "ended_by": None,
+           "event": None, "machine_end": {}, "reason": ""}
+    ap_v, cp_v = (_runner_run_verdict(receipt.get("ap")), _runner_run_verdict(receipt.get("cp")))
+    out["runner_verdicts"] = {"ap": ap_v and {"name": ap_v.get("name"), "source": ap_v.get("source")},
+                              "cp": cp_v and {"name": cp_v.get("name"), "source": cp_v.get("source")}}
+    term = clock.terminal if clock is not None else None
+    refusals = bridge.get("refusals") or []
+    errors = [e for e in (tb.get("errors") or [])]
+    if term is not None:
+        v = term["verdict"]
+        out.update(name=v["verdict"], source=term["machine"], ended_by="machine-verdict",
+                   event=v.get("event"), mid_quantum=bool(term.get("mid_quantum")),
+                   epochs=term["epoch"],
+                   reason=f"{term['machine']} runctl verdict {v['verdict']}")
+        out["machine_end"] = {m: {"verdict": x["verdict"], "end_guest_ns": x.get("end_guest_ns"),
+                                  "end_icount": x.get("end_icount")} for m, x in term["all"].items()}
+    elif cross is not None and cross.target_hit is not None:
+        hit = cross.target_hit
+        out.update(name="reached", source="bridge", ended_by="cross-event", event=dict(hit),
+                   reason=f"cross-machine event {hit['name']}")
+    elif bridge.get("stop_epoch") is not None:
+        n = bridge["stop_epoch"]
+        out.update(name="reached", source="bridge", ended_by="stop-epoch",
+                   event={"name": f"epoch {n}", "epoch": n,
+                          "guest_ns": n * plan.quantum_ns if plan.quantum_ns else None},
+                   reason=f"--stop-at-epoch {n}")
+    elif refusals:
+        out.update(name="refused", source="bridge", ended_by="bridge-refusal",
+                   reason=str(refusals[0].get("reason") or bridge.get("error")))
+    elif bridge.get("guard") or receipt.get("guard"):
+        out.update(name="guard", source="harness", ended_by="guard",
+                   reason=str(bridge.get("guard") or receipt.get("guard")))
+    else:
+        finals = [(side, v) for side, v in (("ap", ap_v), ("cp", cp_v))
+                  if v and v.get("source") == "controller"]
+        guards = [side for side, v in (("ap", ap_v), ("cp", cp_v)) if v and v.get("name") == "guard"]
+        if finals:
+            def key(item):
+                ev = item[1].get("event") or {}
+                return (ev.get("guest_ns") if isinstance(ev.get("guest_ns"), int) else 0, item[0])
+            side, v = min(finals, key=key)
+            out.update(name=v["name"], source=side, ended_by="runner-summary", event=v.get("event"),
+                       reason=f"{side} runner verdict {v['name']} (read after the exit)")
+        elif guards:
+            out.update(name="guard", source=guards[0], ended_by="guard",
+                       reason=f"{guards[0]} runner host guard")
+        else:
+            why = (bridge.get("error") or "; ".join(errors)
+                   or "; ".join(str(f) for f in receipt.get("failures", [])[:1])
+                   or "the link ended without a runctl verdict")
+            out.update(name="error", source="harness", ended_by="error", reason=str(why).splitlines()[0])
+    out["exit_code"] = verdicts.exit_code(out["name"])
+    if cross is not None:
+        out["cross_events"] = cross.summary()
+    return out
 
 
 def write_receipt(path: Path, payload: dict) -> None:
@@ -1807,6 +2265,83 @@ def write_receipt(path: Path, payload: dict) -> None:
 # ---------------------------------------------------------------------------
 # Run
 # ---------------------------------------------------------------------------
+
+
+def resume_pair(clock, epoch: int, deadline: float, log: Callable[[str], None],
+                t0: float) -> dict:
+    """E9413: both machines are loaded and paused; reopen the link, check, resume the lockstep.
+
+    1. wait (bounded) until both restored endpoints report the reconnected chardev open
+       (``cp-link-status`` ``opened``, ``resume`` consumed) and quiescent;
+    2. ``LockstepClock.resume_loaded``: both are paused at the rung epoch, clock exactly
+       ``epoch * quantum`` (no warp);
+    3. ``cont`` both.  Raises ``TimebaseError`` on any refusal (the relay never starts).
+    """
+    t = time.monotonic()
+    polls = 0
+    while True:
+        got = clock._both([("qom-get", {"path": "/machine", "property": "cp-link-status"})])
+        status = {}
+        for name, (value,) in got.items():
+            if isinstance(value, Exception):
+                raise tbase.TimebaseError(f"{name}: cp-link-status unreadable: {value}")
+            try:
+                status[name] = pairsnap.parse_link_status(value)
+            except pairsnap.PairSnapshotError as exc:
+                raise tbase.TimebaseError(str(exc)) from exc
+        polls += 1
+        if all(s.get("opened") and not s.get("resume") for s in status.values()):
+            break
+        if time.monotonic() >= deadline:
+            raise tbase.TimebaseError(f"restored link endpoints did not reopen: {status}")
+        time.sleep(PAIR_REOPEN_POLL_S)
+    bad = {n: s.get("why") for n, s in status.items() if not s.get("quiescent")}
+    if bad:
+        raise tbase.TimebaseError(f"restored link endpoints are not quiescent: {bad}")
+    loaded = clock.resume_loaded(epoch)
+    clock.cont_all()
+    out = {"epoch": epoch, "machines": loaded, "link_status": status, "reopen_polls": polls,
+           "reopen_wall_s": round(time.monotonic() - t, 3),
+           "harness_wall_s_at_cont": round(time.monotonic() - t0, 3)}
+    log(f"pair resume: both machines at epoch {epoch} ({loaded}); link reopened after "
+        f"{polls} polls; cont at harness wall {out['harness_wall_s_at_cont']} s")
+    return out
+
+
+def _clone_file(src: Path, dst: Path) -> str:
+    try:
+        return a6700_run.clone_overlay(Path(src), Path(dst))
+    except SystemExit as exc:
+        raise pairsnap.PairSnapshotError(str(exc)) from exc
+
+
+def finalize_pair(plan: HarnessPlan, saver, log: Callable[[str], None]) -> dict:
+    """E9413: after both QEMUs exited, write the pair rung of a saved boundary (or say why not)."""
+    pair = plan.pair
+    out = {"due_epoch": saver.due_epoch if saver else None,
+           "skipped": list(saver.skipped[:8]) if saver else [],
+           "saved": None, "rung": None}
+    if saver is None or saver.record is None:
+        out["reason"] = ("the save point was not reached" if saver is None or saver.due_epoch is None
+                         else "no quiescent boundary before the run ended")
+        return out
+    rec = saver.record
+    try:
+        rung = pairsnap.finalize_rung(
+            record=rec, root=Path(pair["save"]["root"]), ap_overlay=plan.ap.rundir / "emmc.qcow2",
+            cp_drive=Path(pair["cp_drive"]), identity=pair["identity"],
+            ap_identity=pair["ap_identity"], clone=_clone_file,
+            options={"machine_opts": plan.machine_opts, "quantum_ns": plan.quantum_ns,
+                     "ap_runner": plan.ap.runner_command, "cp_runner": plan.cp.runner_command,
+                     "harness_dir": str(plan.harness_dir), "save": pair["save"]})
+    except pairsnap.PairSnapshotError as exc:
+        out["reason"] = f"rung not written: {exc}"
+        out["saved"] = rec
+        return out
+    out["saved"] = rec
+    out["rung"] = str(rung)
+    log(f"pair rung written: {rung}")
+    return out
 
 
 def run_harness(plan: HarnessPlan) -> dict:
@@ -1871,6 +2406,26 @@ def run_harness(plan: HarnessPlan) -> dict:
 
     procs = ProcessSet()
     peer_proc = None
+    clock = cross = None   # P3: set by the --side both branch, read by the runctl verdict
+    # Owner order (E9396, E9413): a lockstep co-sim starts from a matching pair rung when one
+    # exists (main() chose it), otherwise cold with the recorded reason.
+    pair = plan.pair or {}
+    start = pair.get("start") or {}
+    if pair.get("load"):
+        receipt["start"] = f"pair:{pair['load']['tag']}"
+    else:
+        receipt["start"] = "cold"
+    receipt["start_reason"] = start.get("reason") or (
+        "no lockstep timebase: pair snapshots need the epoch barrier" if not plan.pair
+        else "cold co-sim")
+    if plan.pair is not None:
+        receipt["pair_snapshot"] = {"config": {k: v for k, v in plan.pair.items()
+                                               if k not in ("identity", "ap_identity")},
+                                    "identity_sha256": (pairsnap.identity_digest(plan.pair["identity"])
+                                                        if plan.pair.get("identity") else None)}
+    if plan.runctl is not None:
+        receipt["schema_version"] = 2
+        receipt["runctl"] = dict(plan.runctl)
     try:
         prepare_socket_path(plan.socket_path)
         log(f"socket path prepared: {plan.socket_path}")
@@ -1881,8 +2436,11 @@ def run_harness(plan: HarnessPlan) -> dict:
             receipt["verdict"] = "dry-run"
             log("dry-run: no process started")
             return receipt
-        connect_deadline = t0 + plan.connect_timeout
-        end_deadline = t0 + plan.connect_timeout + plan.qemu_timeout + RUNNER_MARGIN_S
+        # E9413: -loadvm runs before QEMU's main loop, so the QMP greeting of a loaded pair waits
+        # for the whole state load; the connect window grows by a bounded load allowance.
+        connect_window = plan.connect_timeout + (PAIR_LOAD_CONNECT_S if pair.get("load") else 0.0)
+        connect_deadline = t0 + connect_window
+        end_deadline = t0 + connect_window + plan.qemu_timeout + RUNNER_MARGIN_S
 
         if plan.side == "ap":
             # Documented order (E9225 4): the peer first; it retries the connect
@@ -1941,7 +2499,7 @@ def run_harness(plan: HarnessPlan) -> dict:
                                   plan.harness_dir / "cp-runner.out")
             log("CP runner spawned; QEMU owns the CP listening socket")
             ap_sock = cp_sock = None
-            clock = None
+            saver = None
             receipt["timebase"] = {"mode": plan.timebase,
                                    "determinism": tbase.describe_mode(plan.timebase)}
             try:
@@ -1952,16 +2510,43 @@ def run_harness(plan: HarnessPlan) -> dict:
                         tbase.QmpClient(plan.ap.qmp_path, "ap-qmp"),
                         tbase.QmpClient(plan.cp.qmp_path, "cp-qmp"),
                         plan.quantum_ns, log, lockstep=plan.timebase == "lockstep")
+                    clock.skew.sink = open(plan.harness_dir / "timebase-samples.jsonl", "w")
+                    clock.read_verdicts = plan.runctl is not None
                     clock.connect(connect_deadline)
                     log(f"timebase {plan.timebase}: QMP connected to both machines")
-                bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log, clock)
+                if plan.runctl is not None:
+                    cross = CrossEvents(plan.runctl.get("cross_targets") or ())
+                bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log, clock, cross,
+                                       stop_epoch=pair.get("stop_epoch"))
+                after_resume = None
+                if pair.get("save"):
+                    sv = pair["save"]
+                    ev = sv.get("on_event")
+                    saver = pairsnap.PairSaver(
+                        sv["tag"], clock, lambda: bridge, at_epoch=sv.get("at_epoch"),
+                        on_event=(ev, *CROSS_EVENTS[ev][:2]) if ev else None,
+                        uart_paths={"ap": plan.ap.rundir / "uart0.log",
+                                    "cp": plan.cp.rundir / "cp-uart.log"},
+                        log=log, t0=t0)
+                    bridge.saver = saver
+                if pair.get("load"):
+                    manifest = pairsnap.read_pair_manifest(Path(pair["load"]["rung"]))
+                    bridge.resume_state = manifest["bridge"]
+
+                    def after_resume():
+                        receipt["pair_snapshot"]["resume"] = resume_pair(
+                            clock, pair["load"]["epoch"], connect_deadline, log, t0)
                 log("both sockets connected; driving the bridge")
-                receipt["bridge"] = bridge.run()
+                receipt["bridge"] = bridge.run(after_resume)
             except tbase.TimebaseError as exc:
                 receipt["failures"].append(f"timebase: {exc}")
             finally:
                 if clock is not None:
+                    if plan.runctl is not None:
+                        clock.quit_all()   # co-sim over (verdict, guard or error): end both QEMUs
                     receipt["timebase"] = clock.summary(plan.timebase)
+                    if clock.skew.sink is not None:
+                        clock.skew.sink.close()
                     clock.close()
                 for sock in (ap_sock, cp_sock):
                     if sock is not None:
@@ -1975,14 +2560,28 @@ def run_harness(plan: HarnessPlan) -> dict:
             wait_runner("cp-runner", cp_proc, "cp")
             receipt["ap"] = collect_ap_side(plan)
             receipt["cp"] = collect_cp_side(plan)
+            if pair.get("save"):
+                t_fin = time.monotonic()
+                receipt["pair_snapshot"].update(finalize_pair(plan, saver, log))
+                receipt["pair_snapshot"]["finalize_wall_s"] = round(time.monotonic() - t_fin, 3)
+                if not receipt["pair_snapshot"].get("rung"):
+                    receipt["failures"].append(
+                        f"pair save {pair['save']['tag']!r}: {receipt['pair_snapshot'].get('reason')}")
             validate_both_run(receipt, plan)
             for err in (receipt.get("timebase") or {}).get("errors", []):
                 receipt["failures"].append(f"timebase: {err}")
+            if plan.runctl is not None:   # the content checks stay, as a block of their own
+                receipt["checks"] = {"name": "content-checks", "ok": not any(
+                    not c["ok"] for c in receipt["validation"]),
+                    "items": list(receipt["validation"]),
+                    "failed": [c["check"] for c in receipt["validation"] if not c["ok"]]}
 
         receipt["verdict"] = "pass" if not receipt["failures"] else "fail"
     except HarnessError as exc:
         receipt["failures"].append(f"harness refusal: {exc}")
         receipt["verdict"] = "fail"
+        if plan.runctl is not None and "before the deadline" in str(exc):
+            receipt["guard"] = f"connect deadline (host wall time, not a guest result): {exc}"
     except Exception:
         receipt["failures"].append(
             "unexpected harness error:\n" + traceback.format_exc(limit=8))
@@ -1999,11 +2598,102 @@ def run_harness(plan: HarnessPlan) -> dict:
                 Path(path).unlink(missing_ok=True)   # our own paths only
             except OSError:
                 pass
+        if plan.runctl is not None and not plan.dry_run:
+            try:
+                receipt["run_verdict"] = harness_verdict(plan, receipt, clock, cross)
+                log(f"harness verdict: {receipt['run_verdict']['name']} "
+                    f"({receipt['run_verdict']['reason']})")
+            except Exception:   # a verdict bug must not lose the receipt
+                receipt["run_verdict"] = {"name": "error", "exit_code": verdicts.exit_code("error"),
+                                          "reason": "harness verdict failed:\n" + traceback.format_exc(limit=4)}
         log_fh.close()
         receipt["finished_epoch"] = time.time()
         receipt["wall_seconds"] = round(receipt["finished_epoch"] - t0_wall, 1)
         write_receipt(plan.receipt_path, receipt)
     return receipt
+
+
+def _flag_values(cmd: list, flag: str) -> list:
+    return [cmd[i + 1] for i, a in enumerate(cmd[:-1]) if a == flag]
+
+
+def pair_identity_for_plan(plan: HarnessPlan) -> tuple:
+    """(pair identity, AP snapshot identity) of a lockstep plan, as the runners will see them."""
+    cmd = plan.ap.runner_command
+    machine_opts = _flag_values(cmd, "--machine-opts")[-1]
+    gates = (_flag_values(cmd, "--gates") + _flag_values(cmd, "--pc-gates"))
+    gates_src = Path(gates[-1]) if gates else None
+    plugin = None
+    if gates_src is not None:
+        given = _flag_values(cmd, "--pc-gate-plugin")
+        plugin = Path(given[-1] if given else a6700_run.default_gate_plugin()).resolve()
+    ap_identity = a6700_run.ap_snapshot_identity(
+        machine_opts, kemco_text=a6700_run.kemco_emu_text(), plugin=plugin, gates_source=gates_src)
+    identity = pairsnap.pair_identity(
+        qemu_sha256=_sha256(a6700_run.QBIN), quantum_ns=plan.quantum_ns, ap_runner=cmd,
+        cp_runner=plan.cp.runner_command, ap_identity=ap_identity)
+    return identity, ap_identity
+
+
+def choose_pair_start(plan: HarnessPlan, kwargs: dict, args) -> HarnessPlan:
+    """E9413 start choice of a lockstep co-sim: --cold, --load-pair, a pair save (cold base run)
+    or the latest matching rung (auto-start, analogous to the E9396 AP ladder)."""
+    root = Path(args.pair_root)
+    if plan.dry_run:
+        identity = ap_identity = None
+    else:
+        identity, ap_identity = pair_identity_for_plan(plan)
+    rc = plan.runctl or {}
+    start: dict = {"auto": False, "root": str(root)}
+    load = None
+    manifest = None
+    if args.cold:
+        start["reason"] = f"--cold: {args.cold}"
+    elif args.load_pair:
+        rung = pairsnap.rung_dir(root, args.load_pair)
+        try:
+            manifest = (pairsnap.read_pair_manifest(rung) if identity is None
+                        else pairsnap.verify_pair_for_load(rung, identity))
+        except pairsnap.PairSnapshotError as exc:
+            raise HarnessError(str(exc)) from exc
+        hit = [t for t in rc.get("cross_targets") or ()
+               if t in ((manifest.get("bridge") or {}).get("cross_hits") or {})]
+        if hit:
+            raise HarnessError(f"--load-pair {args.load_pair}: target(s) {hit} were already hit "
+                               "at the rung")
+        start["reason"] = "explicit --load-pair"
+    elif plan.pair.get("save"):
+        start["reason"] = "--pair-save: a pair rung is saved from a cold base run"
+    elif identity is None:
+        start["reason"] = "dry-run: no rung selection"
+    else:
+        machine_targets = []
+        for side in plan.sides:
+            for flag in ("--until", "--fault-on", "--stop-on-uart"):
+                machine_targets += _flag_values(side.runner_command, flag)
+        budget_ns = int(round(rc["budget_s"] * 1e9)) if rc.get("budget_s") is not None else None
+        manifest, reasons = pairsnap.select_rung(
+            root, identity, budget_ns=budget_ns, stop_epoch=plan.pair.get("stop_epoch"),
+            cross_targets=rc.get("cross_targets") or (), machine_targets=machine_targets)
+        start["candidates_refused"] = reasons[:16]
+        if manifest is not None:
+            start.update(auto=True, reason=f"latest matching pair rung {manifest['tag']!r}")
+        else:
+            why = "; ".join(reasons[:3]) or f"no pair rung under {root}"
+            if args.require_snapshot:
+                raise HarnessError(f"REFUSED (--require-snapshot): no matching pair rung: {why}")
+            start["reason"] = f"no matching pair rung: {why}"
+            print(f"a6700-link-harness: NOTICE: cold co-sim boot ({why}). Save a rung once per "
+                  "build with --pair-save TAG --snapshot-on link-first-ap-publish; pass --cold "
+                  "REASON to boot cold on purpose", file=sys.stderr)
+    if manifest is not None:
+        load = {"tag": manifest["tag"], "rung": str(pairsnap.rung_dir(root, manifest["tag"])),
+                "epoch": manifest["epoch"], "guest_ns": manifest["guest_ns"],
+                "icount": manifest["icount"]}
+        plan = build_plan(plan.harness_dir, **dict(kwargs, pair_load=load))
+        start["start"] = f"pair:{manifest['tag']}"
+    plan.pair.update(start=start, identity=identity, ap_identity=ap_identity)
+    return plan
 
 
 def main(argv=None) -> int:
@@ -2023,7 +2713,10 @@ def main(argv=None) -> int:
     ap.add_argument("--socket-cp", metavar="PATH", default=None,
                     help="CP link socket path for --side both (default: the AP "
                          "socket with -cp before .sock)")
-    ap.add_argument("--qemu-timeout", type=float, default=DEFAULT_QEMU_TIMEOUT)
+    ap.add_argument("--qemu-timeout", type=float, default=None,
+                    help=f"wall seconds the runners may run.  Default {DEFAULT_QEMU_TIMEOUT:g} "
+                         f"(--legacy / host mode) or {RUNCTL_GUARD_S:g} in runctl mode, where it is "
+                         "only a host guard (verdict `guard`, exit 40), never a guest result")
     ap.add_argument("--connect-timeout", type=float, default=DEFAULT_CONNECT_TIMEOUT)
     ap.add_argument("--peer-timeout", type=float, default=DEFAULT_PEER_TIMEOUT,
                     help="fake peer frame window (--peer fake only)")
@@ -2040,20 +2733,99 @@ def main(argv=None) -> int:
                          "barrier, frames delivered at boundaries")
     ap.add_argument("--quantum-us", type=float, default=tbase.DEFAULT_QUANTUM_NS / 1000,
                     help="lockstep barrier quantum in guest microseconds (default 1000)")
+    ap.add_argument("--legacy", action="store_true",
+                    help="v1 semantics exactly: runners in their v1 (legacy) monitor mode, host "
+                         "deadlines, exit code 0 pass / 1 fail, no verdict block.  Runctl mode "
+                         "(default with --side both and --timebase icount|lockstep) ends the co-sim "
+                         "on guest events; host mode has no QMP and is always v1")
+    ap.add_argument("--budget", type=float, default=None, metavar="GUEST_S",
+                    help="runctl: guest-time budget per machine (verdict `budget`, exit 11)")
+    ap.add_argument("--idle", type=float, default=None, metavar="GUEST_S",
+                    help="runctl: idle window per machine in guest seconds (verdict `idle`, exit 10; "
+                         "machine default 5; the first idle machine ends the co-sim)")
+    ap.add_argument("--until", action="append", default=[], metavar="EVENT[,EVENT]",
+                    help="runctl: target events ending the co-sim as `reached` (exit 0), repeatable. "
+                         f"Cross-machine events: {', '.join(sorted(CROSS_EVENTS))}; any other name "
+                         "goes to both machines (gate name, content-frame, uart-stop, ...)")
+    ap.add_argument("--ap-until", action="append", default=[], metavar="EVENT[,EVENT]",
+                    help="runctl: target events of the AP machine only")
+    ap.add_argument("--cp-until", action="append", default=[], metavar="EVENT[,EVENT]",
+                    help="runctl: target events of the CP machine only")
+    ap.add_argument("--fault-on", action="append", default=[], metavar="GATE[,GATE]",
+                    help="runctl: gate names (--gates in --ap-extra/--cp-extra) that end the run "
+                         "as `fault` (exit 20); passed to both machines")
+    ap.add_argument("--ap-fault-on", action="append", default=[], metavar="GATE[,GATE]",
+                    help="runctl: fault gates of the AP machine only")
+    ap.add_argument("--cp-fault-on", action="append", default=[], metavar="GATE[,GATE]",
+                    help="runctl: fault gates of the CP machine only")
+    ap.add_argument("--no-compress-logs", action="store_true",
+                    help="pass --no-compress-logs to both runners (default: they gzip logs "
+                         ">= 8 MiB after QEMU exits; readers here handle .gz transparently)")
     ap.add_argument("--dry-run", action="store_true",
                     help="write the plan receipt without starting any process")
+    # E9413 co-sim pair snapshots (lockstep only).
+    ap.add_argument("--pair-save", metavar="TAG", default=None,
+                    help="save a pair rung TAG (AP+CP savevm plus the bridge state) at the first "
+                         "quiescent boundary at/after --snapshot-at-epoch or --snapshot-on; the run "
+                         "boots cold and continues after the save")
+    ap.add_argument("--snapshot-at-epoch", type=int, default=None, metavar="N",
+                    help="with --pair-save: the earliest boundary of the save")
+    ap.add_argument("--snapshot-on", choices=sorted(CROSS_EVENTS), default=None,
+                    help="with --pair-save: save at the first quiescent boundary after this "
+                         "cross-machine event")
+    ap.add_argument("--load-pair", metavar="TAG", default=None,
+                    help="start both machines from pair rung TAG (refused unless its identity "
+                         "matches this run); default: the latest matching rung, if any")
+    ap.add_argument("--pair-root", default=str(pairsnap.PAIR_ROOT), metavar="DIR",
+                    help="directory of the pair rungs (default artifacts/a6700-boot/snapshots/cosim)")
+    ap.add_argument("--stop-at-epoch", type=int, default=None, metavar="X",
+                    help="lockstep: end the co-sim at boundary X (verdict reached, exit 0)")
+    ap.add_argument("--cold", metavar="REASON", default=None,
+                    help="boot both machines cold although a matching pair rung exists")
+    ap.add_argument("--require-snapshot", action="store_true",
+                    help="refuse a cold start when no pair rung matches")
     args = ap.parse_args(argv)
     try:
         import shlex
-        plan = build_plan(Path(args.harness_dir), side=args.side, peer_mode=args.peer,
-                          cp_extra=tuple(shlex.split(args.cp_extra)),
-                          ap_extra=tuple(shlex.split(args.ap_extra)),
-                          machine_opts=args.machine_opts, socket_path=args.socket,
-                          socket_cp=args.socket_cp,
-                          qemu_timeout=args.qemu_timeout,
-                          connect_timeout=args.connect_timeout,
-                          peer_timeout=args.peer_timeout, dry_run=args.dry_run,
-                          timebase=args.timebase, quantum_ns=int(args.quantum_us * 1000))
+        no_gz = ("--no-compress-logs",) if args.no_compress_logs else ()
+        runctl = not args.legacy and args.side == "both" and args.timebase != "host"
+        qemu_timeout = args.qemu_timeout
+        if qemu_timeout is None:
+            qemu_timeout = RUNCTL_GUARD_S if runctl else DEFAULT_QEMU_TIMEOUT
+        pair_save = None
+        if args.pair_save:
+            try:
+                tag = pairsnap.snapshots.validate_tag(args.pair_save)
+            except pairsnap.snapshots.SnapshotError as exc:
+                raise HarnessError(f"--pair-save: {exc}") from exc
+            if pairsnap.rung_dir(Path(args.pair_root), tag).exists():
+                raise HarnessError(f"pair rung {tag!r} exists under {args.pair_root}; "
+                                   "refusing to overwrite it")
+            pair_save = {"tag": tag, "at_epoch": args.snapshot_at_epoch,
+                         "on_event": args.snapshot_on, "root": str(Path(args.pair_root).resolve())}
+        elif args.snapshot_at_epoch is not None or args.snapshot_on is not None:
+            raise HarnessError("--snapshot-at-epoch/--snapshot-on need --pair-save TAG")
+        if args.cold and (args.load_pair or args.require_snapshot):
+            raise HarnessError("--cold excludes --load-pair and --require-snapshot")
+        kwargs = dict(side=args.side, peer_mode=args.peer,
+                      cp_extra=tuple(shlex.split(args.cp_extra)) + no_gz,
+                      ap_extra=tuple(shlex.split(args.ap_extra)) + no_gz,
+                      machine_opts=args.machine_opts, socket_path=args.socket,
+                      socket_cp=args.socket_cp,
+                      qemu_timeout=qemu_timeout,
+                      connect_timeout=args.connect_timeout,
+                      peer_timeout=args.peer_timeout, dry_run=args.dry_run,
+                      timebase=args.timebase, quantum_ns=int(args.quantum_us * 1000),
+                      runctl=runctl, budget_s=args.budget, idle_s=args.idle,
+                      until=tuple(args.until), ap_until=tuple(args.ap_until),
+                      cp_until=tuple(args.cp_until), fault_on=tuple(args.fault_on),
+                      ap_fault_on=tuple(args.ap_fault_on), cp_fault_on=tuple(args.cp_fault_on),
+                      pair_save=pair_save, stop_epoch=args.stop_at_epoch)
+        plan = build_plan(Path(args.harness_dir), **kwargs)
+        if plan.pair is not None:
+            plan = choose_pair_start(plan, kwargs, args)
+        elif args.load_pair or args.require_snapshot:
+            raise HarnessError("--load-pair/--require-snapshot need --timebase lockstep")
     except HarnessError as exc:
         print(f"a6700-link-harness: {exc}", file=sys.stderr)
         return 2
@@ -2067,6 +2839,12 @@ def main(argv=None) -> int:
           f"checks failed; receipt {plan.receipt_path}")
     for failure in receipt.get("failures", []):
         print(f"  {str(failure).splitlines()[0]}")
+    run_verdict = receipt.get("run_verdict")
+    if run_verdict is not None:   # P3 runctl mode: the exit code is the verdict code
+        ev = run_verdict.get("event") or {}
+        print(f"run verdict: {run_verdict['name']} (exit {run_verdict['exit_code']}) from "
+              f"{run_verdict.get('source')}, event {ev.get('name')}, epochs {run_verdict.get('epochs')}")
+        return run_verdict["exit_code"]
     return 0 if receipt.get("verdict") == "pass" else 1
 
 

@@ -736,6 +736,46 @@ class ValidationTests(unittest.TestCase):
         self.assertIn("sequence", {c["check"] for c in receipt["validation"] if not c["ok"]})
 
 
+class HarnessVerdictTests(unittest.TestCase):
+    """P3: the harness verdict block and exit codes (pure function over a receipt)."""
+
+    def plan(self):
+        return h.build_plan(Path(tempfile.mkdtemp(prefix="hv")) / "h", side="both", dry_run=True,
+                            timebase="lockstep", runctl=True)
+
+    class Clock:
+        epochs, terminal = 7, None
+
+    def test_machine_verdict_wins_and_maps_to_the_exit_code(self):
+        clock = self.Clock()
+        clock.terminal = {"machine": "cp", "epoch": 7, "mid_quantum": True, "all": {"cp": {
+            "verdict": "fault", "end_guest_ns": 7500, "end_icount": 3, "event": {"name": "cp_fault"}}},
+            "verdict": {"verdict": "fault", "event": {"name": "cp_fault"}}}
+        v = h.harness_verdict(self.plan(), {"bridge": {}}, clock, h.CrossEvents(["link-first-ap-publish"]))
+        self.assertEqual((v["name"], v["exit_code"], v["source"], v["epochs"]), ("fault", 20, "cp", 7))
+        self.assertEqual(v["event"]["name"], "cp_fault")
+
+    def test_cross_event_refusal_guard_and_error(self):
+        cross = h.CrossEvents(["link-first-cp-read-req"])
+        cross.observe({"writes": {}, "reads": {"ap->cp": 1}}, 4, 4000)
+        v = h.harness_verdict(self.plan(), {"bridge": {}}, self.Clock(), cross)
+        self.assertEqual((v["name"], v["exit_code"], v["source"], v["event"]["epoch"]),
+                         ("reached", 0, "bridge", 4))
+        v = h.harness_verdict(self.plan(), {"bridge": {"refusals": [{"reason": "no route"}]}}, self.Clock())
+        self.assertEqual((v["name"], v["exit_code"]), ("refused", 30))
+        v = h.harness_verdict(self.plan(), {"bridge": {"guard": "relay deadline"}}, self.Clock())
+        self.assertEqual((v["name"], v["exit_code"]), ("guard", 40))
+        v = h.harness_verdict(self.plan(), {"bridge": {"error": "link broke"}, "failures": []}, self.Clock())
+        self.assertEqual((v["name"], v["exit_code"]), ("error", 2))
+
+    def test_runner_summary_verdict_is_used_when_nothing_was_read_over_qmp(self):
+        receipt = {"bridge": {}, "ap": {"summary": {"run_verdict": {
+            "name": "budget", "source": "controller", "event": None}}},
+            "cp": {"summary": {"run_verdict": {"name": "peer-stop", "source": "legacy"}}}}
+        v = h.harness_verdict(self.plan(), receipt, self.Clock())
+        self.assertEqual((v["name"], v["source"], v["exit_code"]), ("budget", "ap", 11))
+
+
 class GoldenFrameTests(unittest.TestCase):
     def test_the_pinned_first_write_decodes_and_reencodes(self):
         frame = link.decode_frame(h.GOLDEN_WRITE[:16], h.GOLDEN_WRITE[16:])

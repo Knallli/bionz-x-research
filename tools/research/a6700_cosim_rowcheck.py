@@ -32,6 +32,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tools.research.log_store import log_exists, read_log_text
+
 # (dst, cmd) -> expected CP behaviour.  cmd None = any.  [O] unless labelled.
 # handler = (entry, length) in CP image VAs (Ghidra a6700-cp, E9347/E9356/E9352).
 EXPECTED: dict[tuple[int, int | None], dict] = {
@@ -110,7 +112,7 @@ class Report:
 
 
 def _lines(path: Path) -> list[str]:
-    return path.read_text(errors="replace").splitlines() if path.is_file() else []
+    return read_log_text(path).splitlines() if log_exists(path) else []
 
 
 def _expected_for(ident: dict | None) -> dict | None:

@@ -14,20 +14,39 @@ from tools.research import a6700_timebase as tb
 class FakeMachine:
     """Stands in for QmpClient: a machine whose clock is frozen while paused."""
 
-    def __init__(self, vclock, icount):
-        self.v, self.i, self.cmds, self.events = vclock, icount, [], []
+    def __init__(self, vclock, icount, state="paused"):
+        self.v, self.i, self.state = vclock, icount, state
+        self.cmds, self.events, self.replies = [], [], []
+        self.pending_replies = 0
+        self.deferred_errors = []
 
     def status(self):
-        return "paused"
-
-    def vclock_ns(self):
-        return self.v
-
-    def icount(self):
-        return self.i
+        return self.state
 
     def command(self, name, args=None):
         self.cmds.append(name)
+
+    def send_requests(self, cmds, expect_reply=True):
+        for name, args in cmds:
+            self.cmds.append(name)
+            if not expect_reply:
+                self.pending_replies += 1
+                continue
+            if name == "query-status":
+                self.replies.append({"status": self.state, "running": False})
+            elif name == "qom-get":
+                self.replies.append(self.v)
+            elif name == "query-replay":
+                self.replies.append({"icount": self.i})
+            else:
+                self.replies.append({})
+
+    def gather(self, count, timeout_s=0):
+        out, self.replies = self.replies[:count], self.replies[count:]
+        return out
+
+    def pump(self):
+        pass
 
     def take_events(self, name):
         return 0
@@ -68,6 +87,7 @@ class BoundaryTest(unittest.TestCase):
         clock.advance(lambda: held.pop(0), lambda: flushed.append(1) or 1)
         self.assertEqual(len(flushed), 2)
         self.assertEqual((ap.cmds[-1], cp.cmds[-1]), ("cont", "cont"))
+        self.assertEqual((ap.pending_replies, cp.pending_replies), (1, 1))  # cont: no wait
         self.assertFalse(any(clock.paused.values()))
         self.assertEqual(clock.summary("lockstep")["errors"], [])
 
@@ -76,10 +96,77 @@ class BoundaryTest(unittest.TestCase):
         clock.advance(lambda: 0, lambda: 0)
         self.assertTrue(clock.summary("lockstep")["errors"])
 
+    def test_a_machine_that_is_not_paused_at_the_sample_is_an_error(self):
+        clock, ap, _ = self._clock()
+        ap.state = "running"
+        clock.advance(lambda: 0, lambda: 0)
+        self.assertTrue(any("ap is running" in e for e in clock.summary("lockstep")["errors"]))
+
+    def test_boundary_work_is_accounted_per_phase(self):
+        clock, _, _ = self._clock()
+        clock.advance(lambda: 0, lambda: 0)
+        wall = clock.summary("lockstep")["wall_s"]
+        self.assertEqual(set(wall), {"run", "drain", "flush", "sync", "sample", "cont"})
+
     def test_ping_pong_is_bounded(self):
         clock, _, _ = self._clock()
         with self.assertRaises(tb.TimebaseError):
             clock.advance(lambda: 1, lambda: 1)
+
+
+class VerdictMachine(FakeMachine):
+    """FakeMachine that answers ``qom-get runctl-verdict`` and reports one STOP once."""
+
+    def __init__(self, vclock, icount, verdict=None, stops=0):
+        super().__init__(vclock, icount)
+        self.verdict, self.stops = verdict, stops
+
+    def send_requests(self, cmds, expect_reply=True):
+        for name, args in cmds:
+            if name == "qom-get" and (args or {}).get("property") == "runctl-verdict":
+                self.cmds.append(name)
+                self.replies.append(json.dumps(self.verdict) if self.verdict else '{"verdict":"running"}')
+            else:
+                super().send_requests([(name, args)], expect_reply)
+
+    def take_events(self, name):
+        n, self.stops = self.stops, 0
+        return n
+
+
+class ResolveStopsTest(unittest.TestCase):
+    FINAL = {"verdict": "reached", "end_guest_ns": 1500, "end_icount": 750,
+             "event": {"name": "G7", "kind": "target", "guest_ns": 1500, "icount": 750,
+                       "vcpu": 0, "pc": "0x10"}}
+
+    def _clock(self, ap, cp, read=True):
+        clock = tb.LockstepClock(ap, cp, 1000)
+        clock.read_verdicts = read
+        return clock
+
+    def test_a_running_verdict_is_a_boundary(self):
+        clock = self._clock(VerdictMachine(1000, 1, stops=1), VerdictMachine(1000, 1, stops=1))
+        clock.poll()
+        self.assertTrue(clock.both_paused())
+        self.assertIsNone(clock.resolve_stops())
+        self.assertFalse(clock.unchecked)
+
+    def test_a_final_verdict_off_the_quantum_grid_is_mid_quantum_and_resume_is_not_sent(self):
+        ap, cp = VerdictMachine(1500, 1, self.FINAL, stops=1), VerdictMachine(2000, 1, stops=1)
+        clock = self._clock(ap, cp)
+        clock.poll()
+        term = clock.resolve_stops()
+        self.assertEqual((term["machine"], term["mid_quantum"], clock.epochs), ("ap", True, 0))
+        clock.quit_all()
+        self.assertEqual((ap.cmds[-1], cp.cmds[-1]), ("quit", "quit"))
+        self.assertNotIn("cont", ap.cmds + cp.cmds)
+
+    def test_verdicts_are_not_read_without_runctl(self):
+        ap, cp = VerdictMachine(1000, 1, self.FINAL, stops=1), VerdictMachine(1000, 1, stops=1)
+        clock = self._clock(ap, cp, read=False)
+        clock.poll()
+        self.assertIsNone(clock.resolve_stops())
+        self.assertNotIn("qom-get", ap.cmds)
 
 
 class QmpClientTest(unittest.TestCase):
@@ -132,6 +219,25 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(any("timebase-quantum-ns=500000" in a for a in plan.ap.runner_command))
         self.assertIn("-icount", plan.cp.qemu_command)
         self.assertTrue(plan.ap.qmp_path and plan.cp.qmp_path)
+
+    def test_runctl_flags_reach_both_runners_and_cross_events_stay_in_the_harness(self):
+        plan = self._plan(timebase="lockstep", runctl=True, budget_s=2, until=["G7,link-first-cp-read-req"],
+                          cp_until=["cpg"], fault_on=["gx"])
+        for side in (plan.ap, plan.cp):
+            self.assertIn("--qmp-external", side.runner_command)
+            self.assertIn("--budget", side.runner_command)
+        self.assertEqual(plan.ap.runner_command[plan.ap.runner_command.index("--until") + 1], "G7")
+        self.assertEqual(plan.cp.runner_command[plan.cp.runner_command.index("--until") + 1], "G7,cpg")
+        self.assertEqual(plan.runctl["cross_targets"], ["link-first-cp-read-req"])
+        # v1 (--legacy) and host mode: no runctl flags at all
+        self.assertNotIn("--qmp-external", self._plan(timebase="lockstep").ap.runner_command)
+        self.assertNotIn("--qmp-external", self._plan(runctl=True).ap.runner_command)
+
+    def test_event_flags_without_runctl_mode_or_with_an_unknown_link_event_are_refused(self):
+        with self.assertRaises(harness.HarnessError):
+            self._plan(runctl=True, budget_s=1)  # host mode: no QMP
+        with self.assertRaises(harness.HarnessError):
+            self._plan(timebase="lockstep", runctl=True, until=["link-nope"])
 
     def test_lockstep_needs_both_sides(self):
         with self.assertRaises(harness.HarnessError):
