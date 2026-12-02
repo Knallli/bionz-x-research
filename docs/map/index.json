@@ -3837,7 +3837,8 @@
         "C8675",
         "C8814",
         "C8815",
-        "C8825"
+        "C8825",
+        "C8833"
       ],
       "inactive_claims": [
         "C09"
@@ -4015,9 +4016,18 @@
         "C8821",
         "C8822",
         "C8823",
-        "C8824",
         "C8825",
         "C8826",
+        "C8827",
+        "C8828",
+        "C8829",
+        "C8830",
+        "C8831",
+        "C8832",
+        "C8833",
+        "C8834",
+        "C8835",
+        "C8836",
         "C8717",
         "C8718",
         "C8719"
@@ -4028,7 +4038,8 @@
         "C54",
         "C1004",
         "C8625",
-        "C8812"
+        "C8812",
+        "C8824"
       ]
     },
     "qemu.a6700-gpe": {
@@ -36990,6 +37001,13 @@
         "id": "C8714",
         "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8835",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "inference"
       }
     ],
     "E9513": [
@@ -37172,7 +37190,7 @@
         "kind": "claim",
         "id": "C8824",
         "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -37187,6 +37205,85 @@
         "id": "C8826",
         "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8827",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "inference"
+      }
+    ],
+    "E9519": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8827",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8828",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8829",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8830",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8831",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8832",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8833",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8834",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8835",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8836",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "open"
       }
     ],
     "E9520": [
@@ -43817,6 +43914,9 @@
       "qemu-a6700"
     ],
     "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md": [
+      "qemu-a6700"
+    ],
+    "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md": [
       "qemu-a6700"
     ],
     "9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md": [

@@ -238,6 +238,8 @@ records = [
   "E9517",
   # E9518 (co-sim + static): the HDMI-format message is a framed kind-1 message parked in the ADF pending queue (mode 0); readiness callbacks never fire; rungs e9518-e28500/e28250
   "E9518",
+  # E9519 (co-sim + static): both ADF readiness callbacks (AUDIOIP 0x6669C9, AVIO 0x66694D) are driven only by the ADF kind-4 tick, run on a SYS_EVENT class-5 broadcast raised only by the ISR of INTID 0xFB; zero ticks in 13.5 s; no evidence-backed source contract (claims C8827-C8836)
+  "E9519",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4081,7 +4083,8 @@ evidence = ["E9518"]
 [[claim]]
 id = "C8824"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C8827"
 text = "E9518 [O + A + U]: root-cause candidate: the real-firmware path needs a device/Backup state. The AVIO system (GleeSystem/HibikiSystem chosen in 0x21B164 by Backup item 0x5E028A) and the AUDIOIP never signal init-complete. [O] avio_cfg (0x21B17C): the Backup read 0xBCCD8A(0x5E028A,&x,4) returned -1; the stack value is unreadable in the gate. [A] item 0x5E028A is absent from overlay a8736fb2...1056. [U] item semantics and real value; what AUDIOIP 0x513468 and the AVIO inner object wait for; where each calls its callback."
 evidence = ["E9518"]
 
@@ -4098,6 +4101,76 @@ entities = ["qemu.a6700-cp-machine"]
 status = "inference"
 text = "E9518 [I static]: any sender reaches FUN_00174750 only as a kind-1 frame through 0x666EA8 with ADF mode 2 (u16(+8)==0x2004, class u16(+10)>>8 = 3); sender identity (reply argument of 0x69A72E, e.g. 0x928407B9) selects only the reply queue. All ADF-OUT commands are parked until ADF readiness, so enumerating sender ids is not needed to explain the missing reply."
 evidence = ["E9518"]
+
+[[claim]]
+id = "C8827"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static]: supersedes C8824 as the first cause. Neither the AVIO object (0x16EAE20, callback 0x66694D) nor AUDIOIP (0x19C0A64, callback 0x6669C9) calls its callback by itself; both are advanced only by the ADF kind-4 tick handler 0x666990 (registered at the end of 0x666896). Backup item 0x5E028A is a possible second blocker after ticks run, not shown to block."
+evidence = ["E9519", "E9518"]
+
+[[claim]]
+id = "C8828"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static]: SYS_EVENT service = task 0x33 (entry 0x1E3258, mailbox 0x928C0786, dispatcher 0x1E3494: op 0 notify class [+0xC], 1 subscribe {qid,value,class}, 2 unsubscribe, 3/4 start/stop). ADF subscribes at 0x669C8C with {op 1, qid 0x9058003F, value 1, class 5}; broadcast frames carry source 0x928C0786. Other subsystems (VDF 0x6B1292, 0x6C51E8, 0x6C6520, 0x672E18) subscribe to the same class 5."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8829"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static]: the tick path is kind-2 router 0x1943F0 case source 0x928C0786 -> 0x669D1A (handlers kinds 0..4 of table 0x10B1470) -> kind-4 handler 0x666990, which calls AUDIOIP(1)/(2) vtable +0x1C, the AVIO wrapper vtable +0x18 and the 0x53F11C object vtable +0x14. The kind-2 path does not check the ADF mode word, so it is independent of the mode-0 parking of E9518."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8830"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static + A]: class 5 is produced only by notify routine 0x1E396C(5) via stub 0x6A7A42 (movs r0,#5; b.w 0x1E396C), which is the ISR handler of INTNO slot 7, INTID 0xFB (INT_NO_ZPD_GENERAL, name alignment of array 0xE8CB98 is [A]). The stub reads no device register. Task 0x33 enables INTID 0xFB at start (0x6A78F0). One data reference to the stub (0xE8B730); indirect producers are not excluded (H24)."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8831"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static]: AUDIOIP chain: 0x513468 (vtable +0x10, one-shot) stores the callback in [0x10E5F14+4] and registers handler {kind 2, 0xB52DA3} in table 0x10E5E10; tick 0xB5106A -> 0xB52CB4 -> handler 0xB52DAE calls cb(0) at 0xB52DCA when 0x512EE0 returns 1: ready at once if [obj+4] != 0, otherwise after counter*0x512F6C() >= 0xA0 (8..10 ticks). No MMIO, Backup item or AP message on this chain; the only external dependency is the tick."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8832"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I static]: AVIO chain: wrapper 0x16EAE20 forwards to the inner object chosen by 0x21B164 from Backup 0x5E028A (legal values 0x20, 0x60, 0x202, 0x240, 0x242, 0x302, 0x602; any other value incl. failed read selects ERROR_GLEE = same object as 0x20). Registration 0x214444 enqueues 13 records into a 50-slot ring; consumer 0x21463C (ProcVsync) -> 0x216848 dequeues one record per tick (guard 0x6F7272 when [obj+0x21] != 0) -> step 0x2170B4; the callback fires after 13 consumer ticks if no step errors. Glee boot init 0x6F739C reads about 300 Backup items 0x5E0157..0x5E0280. Guard, steps beyond the first two and query 0xB status are [U]."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8833"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-board"]
+status = "verified-offline"
+text = "E9519 [O-neg, run e9519-r1 from rung e9518-e28500 to epoch 42000, 13.5 s guest, plugin gates only]: 0 hits for all 13 new gates (SYS_EVENT dispatcher 0x1E3494, notify 0x1E396C, ADF cycle 0x669D1A, tick handler 0x666990, AUDIOIP tick 0xB5106A/handler 0xB52DAE/ready 0xB52DBE/callback site 0xB52DCA, AVIO tick 0x21463C, power consumer 0x216848/0x216860/0x2168C0, boot step 0x2170B4) and for the E9518 callback and drain gates. The first load of rung e9518-e28500 matches e9518-c1: w_src r0 0x928407B9 r4 0x9058003F, identical frame bytes, mode_chk r0 = 0, pend_fwd frame identical; AP uart0 empty after load."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8834"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9519 [U]: SYS_EVENT task 0x33 running and holding the ADF class-5 subscription was not observed (the rung is after the subscription; no earlier gate existed). The 0 hits show only that nothing triggers a broadcast after the rung."
+evidence = ["E9519"]
+
+[[claim]]
+id = "C8835"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9519 [I + A, classification]: unsatisfied dependency of both chains is (a) the unmodelled CP INTID 0xFB (INT_NO_ZPD_GENERAL), with the SYS_EVENT class-5 message (c, CP-internal) as its carrier; no AP message is a dependency. Backup items (b) are secondary and not shown to block; the ADF query status, guard 0x6F7272 and AVIO step functions are (d) [U]. INTID 0xFB is not among the 34 modelled INTIDs of E9510."
+evidence = ["E9519", "E9510"]
+
+[[claim]]
+id = "C8836"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9519 [U]: no evidence-backed opt-in contract exists. The ISR stub touches no register, so a pulse on INTID 0xFB would exercise the real path, but the hardware source, period and trigger type of INT_NO_ZPD_GENERAL are unknown; only a labelled PROBE stand-in (period [A], default off) is possible and is not implemented. No Backup overlay value is justified (0x5E028A has seven legal values; the ILCE-6700 value is unknown). Next boundary: identify what raises INTID 0xFB on hardware and gate the SYS_EVENT subscription before the rung."
+evidence = ["E9519"]
 
 [[claim]]
 id = "C8717"
