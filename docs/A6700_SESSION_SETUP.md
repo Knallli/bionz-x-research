@@ -752,6 +752,18 @@ These rules apply exactly as written; the AGENTS file keeps a one-line pointer t
   matching pair rung (auto). Save one pair rung per QEMU build with `--pair-save TAG --snapshot-on link-first-ap-publish`,
   end runs with `--stop-at-epoch X`, and check identity with
   `python -m tools.research.a6700_cosim_snapshot compare COLD LOADED`.
+- **Frontier rungs (E9517, opt-in):** a co-sim that stalls at an unknown point leaves its last pre-stall state as a rung if it saves
+  rolling pair rungs: `--pair-save TAG --snapshot-at-epoch N --pair-save-every E --pair-keep K` saves `TAG-e<epoch>` every `E` epochs
+  and writes rungs for the newest `K` (default 2); with `--load-pair` the first save must be after the loaded epoch. The newest rung
+  before the stall is the frontier rung; the next run loads it (`--load-pair TAG-e<epoch> --stop-at-epoch X`) and carries the gates for
+  the next question, and the log up to the blocker must match the run that saved it (that check is the rung's verification). Identity
+  pins: QEMU sha256, quantum, RTC base, AP/CP runner arguments and input hashes; gates, `--pc-gate-plugin` and the AP plugin/gate-list
+  identity are ignored (log-only observers), a different plugin *build* is still refused by the AP snapshot layer. A rung is invalid
+  after any binary, option, input or Backup-overlay change; rebuild it then. Choose the first save **well before** the suspected
+  event: plugin icounts run ahead of the machine icount under `-icount` (E9517: rung `e9517hdmi` was saved after the event it was meant
+  to precede), so pick epochs from harness/bridge logs (request numbers, `bridge ap->cp` lines), not from plugin icounts. Rungs are
+  large (about 1.7 GB each with the eMMC overlay): delete superseded ones. CP registers in gates: `regs=r0,...,r15,aa32_cpsr` need a
+  binary with `patch_gdb_aa32_view.py` (`bins/aa32v-07a4879c` and later); `x0..x30`/`sp`/`pc` log `stale(aa32)` for CP vCPUs.
 - **Tree layout (E9460):** `q11.1.4` is G14's tree (AP-only probe) and `q11.1.4b` is M6a's (co-sim). Both are rebuilt
   incrementally only (rerun `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/q11.1.4[b]`);
   a new tree is a full build and needs a reason in the record. 10.0.0 trees are frozen (reproducing records before E9460).

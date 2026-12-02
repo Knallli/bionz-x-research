@@ -46,6 +46,14 @@
  *                    max=N         dump at most N hits (default 64)
  *                  Plugin argument reglist=on logs one REGLIST line with every register name the
  *                  API offers.
+ *                  AArch32 vCPUs (the ILCE-6700 CP, E9517): QEMU's aarch64-core registers (x0..x30,
+ *                  sp, pc, cpsr) are stale while an AArch64-capable vCPU runs in AArch32 state
+ *                  (E9516: every CP gate logged x0=0x108000). Use regs=r0,..,r15,aa32_cpsr and
+ *                  deref=r4+0x8:12 there; those names come from patch_gdb_aa32_view.py (QEMU
+ *                  feature org.qemu.a6700.aarch32-view, r13/r14 = SP/LR of the current mode) and
+ *                  read "unreadable" on a QEMU without the patch and in AArch64 state (fail
+ *                  closed). With the patch, an aarch64-core name read while the vCPU is in AArch32
+ *                  state logs "<name>=stale(aa32)" instead of a value.
  *   out=<path>     output file (default stderr)
  *   icount=on|off  count executed instructions per vCPU with one inline add per translation
  *                  block (default on); counts are exact at TB start, so a hit is accurate to
@@ -212,6 +220,23 @@ static struct qemu_plugin_register *tkey_sp;
 static struct qemu_plugin_register *tkey_h[MAX_TKEY];
 static char tkey_name[MAX_TKEY][24];
 static int n_tkey;
+/* patch_gdb_aa32_view.py: readable only while the vCPU is in AArch32 state (E9517) */
+static struct qemu_plugin_register *aa32_cpsr_h;
+
+static bool vcpu_in_aa32(void)
+{
+    GByteArray *b = g_byte_array_new();
+    bool ok = aa32_cpsr_h && A6700_READ_REG_OK(aa32_cpsr_h, b);
+    g_byte_array_free(b, TRUE);
+    return ok;
+}
+
+/* aarch64-core register names: stale in AArch32 state (QEMU syncs xregs only on AArch64 entry) */
+static bool aa64_core_name(const char *n)
+{
+    return (n[0] == 'x' && n[1] >= '0' && n[1] <= '9') || !strcmp(n, "sp") || !strcmp(n, "pc") ||
+           !strcmp(n, "cpsr");
+}
 
 static void vcpu_init_cb A6700_VCPU_CB_PARAMS(vcpu_index)
 {
@@ -235,6 +260,8 @@ static void vcpu_init_cb A6700_VCPU_CB_PARAMS(vcpu_index)
         qemu_plugin_reg_descriptor *rd = &g_array_index(d, qemu_plugin_reg_descriptor, i);
         if (!strcmp(rd->name, "sp")) {
             tkey_sp = rd->handle;
+        } else if (!strcmp(rd->name, "aa32_cpsr")) {
+            aa32_cpsr_h = rd->handle;
         } else if (rd->name && (strcasestr(rd->name, "tpidr")) && n_tkey < MAX_TKEY) {
             tkey_h[n_tkey] = rd->handle;
             snprintf(tkey_name[n_tkey++], sizeof tkey_name[0], "%s", rd->name);
@@ -297,10 +324,13 @@ static bool read_guest(uint64_t addr, unsigned len, const char *tag, const char 
 
 static void dump_gate(Gate *g, uint64_t hit, uint64_t modbase, unsigned cpu)
 {
+    bool aa32 = vcpu_in_aa32();
     if (g->tkey) {
         uint64_t v;
         fprintf(out, "TKEY name=%s hit=%" PRIu64 " vcpu=%u", g->name, hit, cpu);
-        if (read_reg_u64(tkey_sp, &v)) {
+        if (aa32) {
+            fprintf(out, " sp=stale(aa32)");
+        } else if (read_reg_u64(tkey_sp, &v)) {
             fprintf(out, " sp=0x%" PRIx64, v);
         } else {
             fprintf(out, " sp=unreadable");
@@ -318,7 +348,9 @@ static void dump_gate(Gate *g, uint64_t hit, uint64_t modbase, unsigned cpu)
         fprintf(out, "REGS name=%s hit=%" PRIu64, g->name, hit);
         for (int r = 0; r < g->n_regs; r++) {
             uint64_t v;
-            if (read_reg_u64(g->reg_handle[r], &v)) {
+            if (aa32 && aa64_core_name(g->reg_name[r])) {
+                fprintf(out, " %s=stale(aa32)", g->reg_name[r]);
+            } else if (read_reg_u64(g->reg_handle[r], &v)) {
                 fprintf(out, " %s=0x%" PRIx64, g->reg_name[r], v);
             } else {
                 fprintf(out, " %s=unreadable", g->reg_name[r]);
@@ -336,6 +368,9 @@ static void dump_gate(Gate *g, uint64_t hit, uint64_t modbase, unsigned cpu)
                 uint64_t unused;
                 read_guest(first8 + (uint64_t)g->deref2_off, g->deref2_len, "DEREF2", g->name, hit, &unused);
             }
+        } else if (aa32 && aa64_core_name(g->deref_reg)) {
+            fprintf(out, "DEREF name=%s hit=%" PRIu64 " addr=- len=%u data=unreadable(stale aa32 %s)\n",
+                    g->name, hit, g->deref_len, g->deref_reg);
         } else if (!read_reg_u64(g->deref_handle, &base)) {
             fprintf(out, "DEREF name=%s hit=%" PRIu64 " addr=- len=%u data=unreadable\n", g->name,
                     hit, g->deref_len);

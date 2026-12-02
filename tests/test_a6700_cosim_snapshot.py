@@ -51,6 +51,23 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(any("ap_args" in d for d in ps.identity_diff(a, b)))
 
 
+    def test_observer_gates_do_not_change_the_pair_identity(self):
+        # E9517: a rung saved observer-free serves a gated run (log-only pc_gate_trace plugin)
+        bare = ["py", "-m", "tools.research.a6700_run", "/r/ap", "--machine-opts", "a=on"]
+        gated = bare + ["--gates", "/g/ap.txt", "--pc-gate-plugin", "/p/libpc_gate_trace.so"]
+        free_id = {"qemu": {"sha256": "q"}, "plugin": None, "gates_source": None}
+        gated_id = {"qemu": {"sha256": "q"}, "plugin": {"sha256": "p"}, "gates_source": {"sha256": "g"}}
+        a = ps.pair_identity(qemu_sha256="q", quantum_ns=Q, ap_runner=bare, cp_runner=[],
+                             ap_identity=free_id)
+        b = ps.pair_identity(qemu_sha256="q", quantum_ns=Q, ap_runner=gated,
+                             cp_runner=["--gates=/g/cp.txt"], ap_identity=gated_id)
+        self.assertEqual(ps.identity_digest(a), ps.identity_digest(b))
+        # a guest-relevant difference still changes it
+        c = ps.pair_identity(qemu_sha256="q", quantum_ns=Q, ap_runner=gated + ["--backup", "/b"],
+                             cp_runner=[], ap_identity=gated_id)
+        self.assertNotEqual(ps.identity_digest(a), ps.identity_digest(c))
+
+
 class QuiescenceTests(unittest.TestCase):
     def proof(self, **kw):
         status = kw.pop("status", {"ap": _status(tx=5, rx=7), "cp": _status(tx=4, rx=3)})
@@ -193,6 +210,23 @@ class PairSaverTests(unittest.TestCase):
         self.bridge.router.counters["writes"]["ap->cp"] = 1
         self.boundary(s, 10)
         self.assertEqual(s.record["epoch"], 10)
+
+    def test_rolling_saves_rearm_and_keep_the_newest(self):
+        # E9517: every N epochs a new tag <tag>-e<epoch>; only the newest K records are kept
+        s = self.saver(at_epoch=3, every=4, keep=2)
+        for e in range(3, 16):
+            self.boundary(s, e)
+        self.assertEqual([tag for _c, tag in self.saved][::2],
+                         ["pair1-e3", "pair1-e7", "pair1-e11", "pair1-e15"])
+        self.assertEqual([r["epoch"] for r in s.records], [11, 15])
+        self.assertEqual(s.record["tag"], "pair1-e15")
+        self.bridge.deferred["ap"].held = 1          # a non-quiescent due boundary is skipped
+        self.boundary(s, 19)
+        self.bridge.deferred["ap"].held = 0
+        self.boundary(s, 20)
+        self.assertEqual([r["epoch"] for r in s.records], [15, 20])
+        with self.assertRaises(ps.PairSnapshotError):
+            self.saver(at_epoch=1, every=0)
 
     def test_search_bound_and_savevm_refusal(self):
         s = self.saver(at_epoch=1, search_max=2)
@@ -393,6 +427,12 @@ class HarnessPlanTests(unittest.TestCase):
             self.plan(pair_save={"tag": "p", "at_epoch": 5, "on_event": None}, stop_epoch=5)
         with self.assertRaises(h.HarnessError):
             self.plan(machine_opts=h.AP_MACHINE_OPTS + ",cp-link-snap=on")
+        load = {"tag": "p", "rung": "/x", "epoch": 10, "guest_ns": 10 * Q, "icount": {}}
+        with self.assertRaises(h.HarnessError):     # E9517: a save in a loaded run lies after the rung
+            self.plan(pair_load=load, pair_save={"tag": "q", "at_epoch": 10, "on_event": None})
+        p = self.plan(pair_load=load, pair_save={"tag": "q", "at_epoch": 11, "on_event": None,
+                                                 "every": 5, "keep": 2})
+        self.assertEqual(p.pair["save"]["every"], 5)
 
     def test_stop_epoch_verdict(self):
         p = self.plan(stop_epoch=12)

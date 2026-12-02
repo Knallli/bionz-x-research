@@ -488,9 +488,12 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
     if (pair_save or pair_load or stop_epoch is not None) and timebase != "lockstep":
         raise HarnessError("pair snapshots and --stop-at-epoch need --timebase lockstep "
                            "(a pair rung is an epoch boundary)")
-    if pair_save and pair_load:
-        raise HarnessError("--pair-save and --load-pair exclude each other (one rung per run, "
-                           "saved from a cold base run)")
+    if pair_save and pair_load and (pair_save.get("at_epoch") is None
+                                    or pair_save["at_epoch"] <= pair_load["epoch"]):
+        # E9517: a loaded run may save (rolling) rungs into its run-local clones, from a boundary
+        # after the loaded rung on; the rung it loaded stays immutable.
+        raise HarnessError("--pair-save with --load-pair needs --snapshot-at-epoch after the "
+                           f"loaded rung epoch {pair_load['epoch']}")
     if pair_save is not None:
         if pair_save.get("at_epoch") is None and pair_save.get("on_event") is None:
             raise HarnessError("--pair-save needs --snapshot-at-epoch N or --snapshot-on EVENT")
@@ -2376,22 +2379,30 @@ def finalize_pair(plan: HarnessPlan, saver, log: Callable[[str], None]) -> dict:
         out["reason"] = ("the save point was not reached" if saver is None or saver.due_epoch is None
                          else "no quiescent boundary before the run ended")
         return out
-    rec = saver.record
-    try:
-        rung = pairsnap.finalize_rung(
-            record=rec, root=Path(pair["save"]["root"]), ap_overlay=plan.ap.rundir / "emmc.qcow2",
-            cp_drive=Path(pair["cp_drive"]), identity=pair["identity"],
-            ap_identity=pair["ap_identity"], clone=_clone_file,
-            options={"machine_opts": plan.machine_opts, "quantum_ns": plan.quantum_ns,
-                     "ap_runner": plan.ap.runner_command, "cp_runner": plan.cp.runner_command,
-                     "harness_dir": str(plan.harness_dir), "save": pair["save"]})
-    except pairsnap.PairSnapshotError as exc:
-        out["reason"] = f"rung not written: {exc}"
-        out["saved"] = rec
-        return out
-    out["saved"] = rec
-    out["rung"] = str(rung)
-    log(f"pair rung written: {rung}")
+    # E9517 rolling saves: one rung per kept record, oldest first; "rung"/"saved" = the newest.
+    records = list(getattr(saver, "records", None) or [saver.record])
+    rungs = []
+    for rec in records:
+        try:
+            rung = pairsnap.finalize_rung(
+                record=rec, root=Path(pair["save"]["root"]),
+                ap_overlay=plan.ap.rundir / "emmc.qcow2",
+                cp_drive=Path(pair["cp_drive"]), identity=pair["identity"],
+                ap_identity=pair["ap_identity"], clone=_clone_file,
+                options={"machine_opts": plan.machine_opts, "quantum_ns": plan.quantum_ns,
+                         "ap_runner": plan.ap.runner_command, "cp_runner": plan.cp.runner_command,
+                         "harness_dir": str(plan.harness_dir), "save": pair["save"],
+                         "load": pair.get("load")})
+        except pairsnap.PairSnapshotError as exc:
+            out["reason"] = f"rung not written: {exc}"
+            out["saved"] = rec
+            return out
+        rungs.append({"tag": rec["tag"], "epoch": rec["epoch"], "rung": str(rung)})
+        log(f"pair rung written: {rung}")
+    out["saved"] = records[-1]
+    out["rung"] = rungs[-1]["rung"]
+    if getattr(saver, "every", None) is not None:
+        out["rungs"] = rungs
     return out
 
 
@@ -2605,7 +2616,7 @@ def run_harness(plan: HarnessPlan) -> dict:
                         on_event=(ev, *CROSS_EVENTS[ev][:2]) if ev else None,
                         uart_paths={"ap": plan.ap.rundir / "uart0.log",
                                     "cp": plan.cp.rundir / "cp-uart.log"},
-                        log=log, t0=t0)
+                        log=log, t0=t0, every=sv.get("every"), keep=sv.get("keep") or 1)
                     bridge.saver = saver
                 if pair.get("load"):
                     manifest = pairsnap.read_pair_manifest(Path(pair["load"]["rung"]))
@@ -2862,6 +2873,12 @@ def main(argv=None) -> int:
     ap.add_argument("--snapshot-on", choices=sorted(CROSS_EVENTS), default=None,
                     help="with --pair-save: save at the first quiescent boundary after this "
                          "cross-machine event")
+    ap.add_argument("--pair-save-every", type=int, default=None, metavar="N",
+                    help="E9517 rolling pair saves (opt-in): after each save, save again N epochs "
+                         "later as <TAG>-e<epoch>; with --load-pair the first save must lie after "
+                         "the loaded rung")
+    ap.add_argument("--pair-keep", type=int, default=2, metavar="K",
+                    help="with --pair-save-every: write rungs for the newest K saves (default 2)")
     ap.add_argument("--load-pair", metavar="TAG", default=None,
                     help="start both machines from pair rung TAG (refused unless its identity "
                          "matches this run); default: the latest matching rung, if any")
@@ -2897,6 +2914,12 @@ def main(argv=None) -> int:
                                    "refusing to overwrite it")
             pair_save = {"tag": tag, "at_epoch": args.snapshot_at_epoch,
                          "on_event": args.snapshot_on, "root": str(Path(args.pair_root).resolve())}
+            if args.pair_save_every is not None:
+                if args.pair_save_every < 1 or args.pair_keep < 1:
+                    raise HarnessError("--pair-save-every and --pair-keep need values >= 1")
+                pair_save.update(every=args.pair_save_every, keep=args.pair_keep)
+        elif args.pair_save_every is not None:
+            raise HarnessError("--pair-save-every needs --pair-save TAG")
         elif args.snapshot_at_epoch is not None or args.snapshot_on is not None:
             raise HarnessError("--snapshot-at-epoch/--snapshot-on need --pair-save TAG")
         if args.cold and (args.load_pair or args.require_snapshot):

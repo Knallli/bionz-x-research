@@ -3819,6 +3819,8 @@
         "C8642",
         "C8643",
         "C8644",
+        "C8800",
+        "C8801",
         "C8703",
         "C8635",
         "C8636",
@@ -3832,7 +3834,9 @@
         "C8672",
         "C8673",
         "C8674",
-        "C8675"
+        "C8675",
+        "C8814",
+        "C8815"
       ],
       "inactive_claims": [
         "C09"
@@ -3982,6 +3986,9 @@
         "C8682",
         "C8683",
         "C8684",
+        "C8801",
+        "C8802",
+        "C8803",
         "C8700",
         "C8702",
         "C8637",
@@ -3990,7 +3997,20 @@
         "C8691",
         "C8692",
         "C8693",
-        "C8694"
+        "C8694",
+        "C8710",
+        "C8711",
+        "C8712",
+        "C8713",
+        "C8714",
+        "C8715",
+        "C8716",
+        "C8810",
+        "C8811",
+        "C8812",
+        "C8813",
+        "C8814",
+        "C8815"
       ],
       "inactive_claims": [
         "C49",
@@ -29627,6 +29647,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8713",
+        "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F05",
         "file": "9212-a6700-gpe-sysv-gpio-and-uipc-boundaries.md"
@@ -29955,6 +29982,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C8610",
+        "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8800",
         "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md",
         "status": "verified-offline"
       },
@@ -30300,6 +30334,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C1184",
+        "file": "9239-a6700-cp-dmac.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8712",
         "file": "9239-a6700-cp-dmac.md",
         "status": "verified-offline"
       }
@@ -32201,6 +32242,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8802",
+        "file": "9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F12",
         "file": "9347-a6700-f12-cmd-0330-set-volume-cp-handler-static.md"
@@ -33921,6 +33969,13 @@
         "id": "C1155",
         "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8802",
+        "file": "9407-a6700-cp-033f-handler-and-cp-to-ap-doorbell-trigger.md",
+        "status": "open"
       }
     ],
     "E9408": [
@@ -35964,6 +36019,13 @@
         "id": "C8692",
         "file": "9465-a6700-cosim-capidtbl-op1-4kib-pull-split-cp-capidtbl-server-task-never-started-tsk-final-gate.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8715",
+        "file": "9465-a6700-cosim-capidtbl-op1-4kib-pull-split-cp-capidtbl-server-task-never-started-tsk-final-gate.md",
+        "status": "verified-offline"
       }
     ],
     "E9470": [
@@ -36133,6 +36195,13 @@
         "id": "C8694",
         "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8714",
+        "file": "9481-a6700-cp-vph-task-register-contract-frame-apply-irqs-slot-map.md",
+        "status": "verified-offline"
       }
     ],
     "E9485": [
@@ -36817,6 +36886,13 @@
         "id": "C8701",
         "file": "9507-a6700-cosim-tsk-final-is-the-cp-shutdown-finalizer-capidtbl-server-null-store-on-backup-item-0xfa006c.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8715",
+        "file": "9507-a6700-cosim-tsk-final-is-the-cp-shutdown-finalizer-capidtbl-server-null-store-on-backup-item-0xfa006c.md",
+        "status": "verified-offline"
       }
     ],
     "E9510": [
@@ -36861,9 +36937,44 @@
         "id": "C8694",
         "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8710",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8711",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8712",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8714",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "verified-offline"
       }
     ],
     "E9513": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8800",
+        "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -36891,6 +37002,156 @@
         "id": "C8703",
         "file": "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
         "status": "open"
+      }
+    ],
+    "E9516": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8800",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8801",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8802",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8803",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8810",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8811",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8814",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "open"
+      }
+    ],
+    "E9517": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8810",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8811",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8812",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8813",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8814",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8815",
+        "file": "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9520": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8710",
+        "file": "9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9521": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8711",
+        "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8712",
+        "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8713",
+        "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9522": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8714",
+        "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8715",
+        "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8716",
+        "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -43420,6 +43681,21 @@
       "qemu-a6700"
     ],
     "9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md": [
+      "qemu-a6700"
+    ],
+    "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md": [
+      "qemu-a6700"
+    ],
+    "9517-a6700-cosim-hdmi-adf-out-message-received-by-agent-0x9058003f-and-dropped-by-source-router-0x1943f0-aa32-register-view-and-rolling-pair-rungs.md": [
+      "qemu-a6700"
+    ],
+    "9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md": [
+      "qemu-a6700"
+    ],
+    "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md": [
+      "qemu-a6700"
+    ],
+    "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

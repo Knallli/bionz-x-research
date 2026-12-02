@@ -232,8 +232,17 @@ records = [
   "E9507",
   # E9513 (static + co-sim, Backup item 0x00FA006C): the item is the CP physical base of the 0x4014-byte capidtbl; map-B 0x8_09000000 ([A] as map A) passes capsrv 0x5816d2, op-1 reply and mpr::Init; G2 not reached (AP in cold-boot step 0x323A450) (claims C8700-C8703).
   "E9513",
+  # E9516 (co-sim + static, init_hdmi): cold-boot step 0x323A450 is sequence_cold_boot::init_hdmi; the AP blocks in send_and_wait_cmp_i on the adf_set_hdmi_format 0x032F reply; the CP forwards it (DISP 0x20 -> bbcon seq 0x21 -> ADF-OUT 0x9058003F cmd 0x0304) and no reply returns (claims C8800-C8803).
+  "E9516",
+  # E9517 (co-sim + static): the HDMI-format message is received by the 0x9058003F agent loop and dropped by the kind-2 source router 0x1943F0 (no handler for src 0x928407B9); AArch32 register view for CP gates; rolling pair rungs (claims C8810-C8815).
+  "E9517",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
+  # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
+  "E9520",
+  "E9521",
+  # E9522 (static, CP census round 2): fieldscan/reach tools, VPH +0x38 refutation, set_flg(0x47) wake family (claims C8714-C8716).
+  "E9522",
   # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
   "E9498",
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
@@ -3756,6 +3765,34 @@ evidence = ["E9507", "E9297", "E9300", "E9397"]
 
 
 [[claim]]
+id = "C8800"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9516 [O gates e9516-g1/g2, byte-identical observer-free e9516-of]: AP cold-boot step appFw 0x323A450 is model::sequence_cold_boot::init_hdmi(). Its first callee 0x3494504 (lock id 0x26) calls adf_set_hdmi_format 0x34B2FC4 (format byte 0), which calls send_and_wait_cmp_i 0x34AD058 (qid 0x92840747, body 0d 20 2f 03 0a 00 01 80 00 00, out len 12); osal_snd_msg returns 0 (AP icount 14,186,979,846) and osal_rcv_msg_tmo(-1) at 0x34AD2B0 never returns up to 60 s (AP icount 29,798,132,201). 0x3495AC4, usleep, 0x356ECD4, CB_r_done and G2 have 0 hits. This supersedes the E9513 [U] on which callee blocks."
+evidence = ["E9516", "E9513", "E9216"]
+
+[[claim]]
+id = "C8801"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9516 [O e9516-of CP stderr]: the 0x032F request (AP request #63, dst 0x92840747, src 0x81CF61CE, len 0xA) is pulled into CP DRAM 0x1E1E8C0 and its ring slot acked; no CP->AP message to 0x81CF61CE follows in 60 s and the CP log shows no unmapped access, refusal or exception after it. The link is not the blocker."
+evidence = ["E9516"]
+
+[[claim]]
+id = "C8802"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9516 [O gate hit order, I static roles; CP register dumps unusable]: on the CP, DISP receiver task 0x20 (0x1BBDD8, rcv 0x92840747 at 0x1BBDF4) receives the request once (CP icount 441,450,928), passes wai_sem(5), maps ADF cmd 0x032F to function id 0xC5 in 0x1C2204 and sends a 28-byte function message to 0x92840748; bbcon sequence task 0x21 (rcv at 0x1C35D0, EventDispatcher 0x1BE620) handles it and returns. Static: case 0xC5 (0x1C18DE) calls 0x1C7F78, which sends infra message {0x2004, 0x0304, 0xC, 1, fmt} to ADF-OUT qid 0x9058003F with reply qid 0x928407B9, then frees the AP request without replying. The ADF-OUT dispatcher FUN_00174750 routes cmd 0x0304 to FUN_00174A10 ([ADF]SetHdmiFormat), which stores the format (0x654E70), calls ProcHdmiAudioMon 0x65D794(obj, 3) and replies {0x2004, 0x8304, 0xC, 1, status} from 0x9058003F."
+evidence = ["E9516", "E9347", "E9407"]
+
+[[claim]]
+id = "C8803"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9516 [O-neg, U]: no completion re-enters either DISP queue in 60 s (disp_rcv_ret and seq_rcv_ret 1 hit each), so the missing producer is on the CP between the 0x0304 send to 0x9058003F and the 0x8304 completion: the ADF-OUT agent does not drain 0x9058003F, or FUN_00174A10 blocks in 0x65D794's virtual call on FUN_00516110(1) (request 0x13D), or the completion is not routed back. No AP-side value or stand-in is justified. Next: one combined gated run on FUN_00174750/FUN_00174A10/0x65D794/0x685A9E after fixing AArch32 register reads in pc_gate_trace (x names log 0x108000, r names unreadable)."
+evidence = ["E9516"]
+
+[[claim]]
 id = "C8700"
 entities = ["qemu.a6700-cp-caminit", "qemu.a6700-cp-machine"]
 status = "open"
@@ -3915,3 +3952,94 @@ entities = ["qemu.a6700-cp-machine"]
 status = "inference"
 text = "E9510 [I, prior not measured]: ranked next-stop prediction for the co-sim CP (reachability from boot lists was not computed): 1 VPH 0xF42A0000 with INTIDs 0xA0/0xC5/0xC6, 2 the bit-31 wait-clear at 0xF35A1000 +0x284 (fn 0x0079A0C8, verified), 3 0xF5412000 next to the mapped cp-pipe pages, 4 VPH sub-pages 0xF42A6000/AE000/A7000, 5 the 0xF4808000 +0x1E0 wait on a plain-storage page (fn 0x00A46BD0), 6 the F48A.... block, 7 0xF4009000, 8 0xF3591000, 9 0xF1246000..0xF1248000, 10 ADC IRQs and the SCU wait-set poll at 0xF1388100..0x10C. Overview: docs/A6700_CP_RESEARCH_MAP.md."
 evidence = ["E9510", "E9481", "E9503"]
+
+[[claim]]
+id = "C8710"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9520 [O]: the CP static census tooling (tools/research/cpmap_*) rebuilds deterministically from cpapp-b.bin (SHA-256 61b7fe5c...3559, VA = offset + 0x108000) using the ghidra-cp function extents (48,721 functions), an off-function prologue/pointer sweep and a declared table-indirect page list; fixed denominators are 22 contracts, 163 pages, 2,765 registers, 3,746 accessor functions, 194 INTIDs, 280 tasks. The task record base is 0x00E8E0D4 + id*0x28 (0x00E9049C is the record of task 0xE5)."
+evidence = ["E9520", "E9510"]
+
+[[claim]]
+id = "C8711"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9521 [O, verifier PASS]: CP wait loops that spin without timeout until a hardware bit appears and that a plain-storage model never ends: SCU +0x100..+0x110 bit 24 (five loops 0x00B58944, 0x00B58A40, 0x00B58AA4, 0x00B58B88, 0x00B58BE8; these pass in the co-sim because cp_is_scu_pll reports bit 24 once bit 27 is set, corrected in round 3), 0xF48081E0 (fn 0x00A46F5A, store 1 then spin while 1) and 0xF35A1000 +0x284 bit 31 (fn 0x0079A0C8, only if bit 31 is set on entry)."
+evidence = ["E9521", "E9510"]
+
+[[claim]]
+id = "C8712"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9521 [O, verifier PASS]: the CP PCIDMA init at 0x00561320 writes eight DMAC registers (+0x0C,+0x2C,+0x54,+0x58,+0x90,+0xA8,+0xAC,+0xC4) and RMWs PHY 0xF11E0274 unless [0x011A742C] is 0, contradicting the statement in E9239 section 2.4 that these are never accessed; the cp-pipe +0x400/+0x404/+0x408 'count polls' of E9510 are bounded table write/read-back loops, not hardware waits; ISP pages 0xF40BB000/0xF40BD000/0xF41BB000 are reached through the base table 0x010E7A80."
+evidence = ["E9521", "E9239", "E9510"]
+
+[[claim]]
+id = "C8713"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9521 [O, verifier PASS]: CP ADC block page = 0xF1040000 + ch*0x1000 (ch 0/1, INTIDs 452/453, ISRs 0x00BD8EA0/0x00BD8ED2, dispatch table 0x019CC650): +0x04 bit 0 start, +0x0C bit 0 status, bit 8 enable, bit 4 set by the ISR (write-1-to-clear is not proven), 16-bit helper accesses. 0xF1030000 is the CP gpioint block (INV,TTS,HE,LE,OEMASK), not GPIO RDATA; 0xF101D010 is GPIO port 0 RDATA."
+evidence = ["E9521", "E9212"]
+
+[[claim]]
+id = "C8714"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9522 [O, verifier PASS]: the CP VPH sync ISRs 0x00BC72AA (INTID 0xC6) and 0x00BC7370 (0xC5) do not read or clear VPH +0x38 as E9510 item 5 claimed; they RMW a RAM halfword (0x02267730) through 0x00BA9380 and 0x00B9FDFE, which is the only code that writes 0xF42A0038. The VPH status core is +0xA0 (read by 0x00B9FFE0), +0xA4 and +0xA8 (written by 0x00B9FFEA/0x00B9FFF4); ISR 0x00BC7524 (INTID 0xA0) maps status bits 4..7 to event flag 0x48 via 0x00BCC5D8 and writes the status back."
+evidence = ["E9522", "E9481", "E9510"]
+
+[[claim]]
+id = "C8715"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9522 [O, verifier PASS]: CP interrupt handlers in 0x0052E2xx..0x0052F0xx end in set_flg(0x47, bit) gated by 0xB89146(obj)==1 and wake the flag-0x47 dispatcher task 0xAF (clr_flg(0x47,0xFFF00000), wai_flg(0x47,0xFFFFF,1)); there are 20 set_flg(0x47) sites in 0x52E336..0x52F018. 43 RTOS tasks share the trampoline entry 0x00B277DC (object via 0x005FA064, blx r1 at 0x00B27810) so their bodies are registered at runtime. The TCB 0x01A6CD2C is task 0x10 (phase task entry 0x00670172); 0x0066DDF2 is reached only from tsk_init 0x00153354."
+evidence = ["E9522", "E9507", "E9465"]
+
+[[claim]]
+id = "C8716"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9522 [I]: static call-graph reach from boot lists 1/2 and the phase task covers only 6 of 163 census pages (99.4 % of 20,738 indirect transfers are unresolved C++ virtual calls), so 'not reached statically' must not be read as unreachable. Simulator classes (docs/a6700-cp/cp-map/sim-priority.json): P0 10 pages (0xF1247000, 0xF1250000, 0xF1388000, 0xF13A8000, 0xF3490000, 0xF3590000, 0xF35A0000, 0xF35A1000, 0xF42A0000, 0xF5412000), P1 98, P2 3, P3 52. About 2,400 functions and 900 registers are DECODED by a deterministic classifier that states mechanics only."
+evidence = ["E9522"]
+
+[[claim]]
+id = "C8810"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9517 [O, run e9517-g1, bins/aa32v-07a4879c]: CP gates read AArch32 registers once the QEMU patch patch_gdb_aa32_view.py (read-only gdb/plugin feature org.qemu.a6700.aarch32-view: r0..r15, aa32_cpsr; no bytes in AArch64 state) is in the binary; pc_gate_trace logs x0..x30/sp/pc/cpsr of an AArch32 vCPU as stale(aa32) instead of the stale value (E9516: x0=0x108000 at every CP gate). Observed: c7f78_send r0=0x9058003f r1=0x2b41f84 r2=0xc r3=0x928407b9, bytes at r1 04 20 04 03 0c 00 01 00 00 00 00 00 = {0x2004, 0x0304, 0xC, 1, fmt 0}."
+evidence = ["E9517", "E9516"]
+
+[[claim]]
+id = "C8811"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9517 [O gates e9517-g1]: the 0x0304 message is received on queue 0x9058003F: the wrapper 0x1A35D8 re-enters its infinite receive (osal receive entry 0x559334, r0=0x9058003f r2=0xffffffff r14=0x1a3617) 1,502 plugin instructions before osal_snd_msg returns (send ret 0, CP plugin icount 441,491,884); the receiver ran about 18,300 instructions. FUN_00174750 (ADF-OUT dispatcher), FUN_00174A10 (SetHdmiFormat), 0x65D794 (ProcHdmiAudioMon), the 0x174A94 reply send, task-0x28 receive 0x685A9E and DISP known-src arm 0x1BBE5E have 0 hits in 60 s. E9516 hypotheses (a) nobody drains 0x9058003F and (b) FUN_00174A10 hangs in 0x65D794 are refuted."
+evidence = ["E9517", "E9516"]
+
+[[claim]]
+id = "C8812"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9517 [I static, ghidra-cp + Capstone]: queue 0x9058003F is drained by the agent loop at 0x1994C8 (0x1A35D8 then 0x666DC0). Wrapper 0x1A35D8 sets frame kind 2 unless body word +4 == 0xA0A0A0A0 and the source is not in {0x80C2019F, 0x61003C, 0xC00695, 0x1590438, 0xC20219} (kind 1 = 0x1000 container, sub 0x103/0x105); the HDMI message body word +4 is 0x0001000C, so kind 2. 0x666DC0 kind 2 -> 0x1943F0 switches only on the source id: 0x807C0038, 0x80920021 (class-1 object 0x10A9D38 vtable +0x1C), 0x905D0046 (0x64F2F0 object), 0x90FF0481, 0x928C0786; any other source logs through 0x66A176 (0x20010000, 0x142) at 0x1944EC and returns without handler or reply. With reply 0x928407B9 as source (0x69A72E passes reply to the source word via 0x677DF4/0x677D8C, I) the message is dropped there, which fits the observed 18 k instructions. The stored source word was not observed [U]."
+evidence = ["E9517"]
+
+[[claim]]
+id = "C8813"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9517 [I static]: FUN_00174750 (ADF-OUT dispatcher) is reached only through the kind-1 path of 0x666DC0 -> 0x666EA8 (u16 at +8 == 0x2004, class = u16(+10) >> 8, FUN_0018D47C(3) = object 0x10A9BB8, image vtable 0xCF0864, slot +0x18 = 0x174751). Which sender/format delivers HDMI-format commands to it on the real camera is [U]: the call sites of 0x69A72E with dst 0x9058003F and their reply arguments were not enumerated."
+evidence = ["E9517"]
+
+[[claim]]
+id = "C8814"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "open"
+text = "E9517 [O-neg, U]: rung e9517hdmi (epoch 28745) is a post-event rung: the loaded run e9517-r2 (28745 -> 29400) hit no HDMI-path gate (AP IH_entry..SW_r_snd 0, CP disp/c7f78 0) and its first recorded AP request is #64 (0x92b4086f), so request #63 (dst 0x92840747) was delivered before the boundary. Plugin icounts run ahead of the machine icount under -icount, so the epoch chosen from them was too late. The routing gates w_* (gates/e9517_cp_gates_r2.txt) are untested; the stored source word and the router outcome need a run from a rung before AP request #63."
+evidence = ["E9517", "E9516"]
+
+[[claim]]
+id = "C8815"
+entities = ["qemu.a6700-board", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9517 [O run e9517-r2, tests]: opt-in rolling pair rungs (--pair-save TAG --snapshot-at-epoch N --pair-save-every E --pair-keep K) save TAG-e<epoch> every E epochs and write rungs for the newest K, also in a run that loaded a rung (first save after the loaded epoch). The pair identity ignores --gates/--pc-gates/--pc-gate-plugin and blanks the AP identity plugin/gates_source, so a gated rung serves gated and observer-free runs. e9517-r2 saved e9517r2-e28746, -e28996, -e29246 and wrote rungs for the newest two (1.7 GB each). Focused tests: tests/test_a6700_cosim_snapshot.py, tests/test_a6700_gdb_aa32_view_patch.py."
+evidence = ["E9517"]

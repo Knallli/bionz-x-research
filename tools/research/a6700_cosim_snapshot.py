@@ -61,6 +61,14 @@ DROP_WITH_VALUE = frozenset({
     "--cold", "--ladder", "--from-rung"})
 DROP_FLAG = frozenset({"--keep-big-logs", "--no-compress-logs", "--qmp-external",
                        "--require-snapshot", "--no-hmp-sample"})
+#: Observer-only runner arguments (E9517): the log-only pc_gate_trace plugin and its gate list.
+#: They do not change guest state (E9516: gated and observer-free cold runs end byte-identical), so a
+#: rung saved observer-free serves gated runs, as the AP snapshot layer already allows
+#: (``a6700_snapshot.compare_identity``: a plugin is compared only when both sides have one; the AP
+#: runner still refuses a rung saved with a different plugin build).  Dropped from the pair identity.
+OBSERVER_WITH_VALUE = frozenset({"--gates", "--pc-gates", "--pc-gate-plugin"})
+#: AP snapshot identity keys that name the observer plugin and gate list (blanked in the digest).
+OBSERVER_IDENTITY_KEYS = ("plugin", "gates_source")
 
 
 class PairSnapshotError(RuntimeError):
@@ -85,7 +93,7 @@ def runner_identity_args(cmd: Iterable[str]) -> list:
             skip = False
             continue
         key = a.split("=", 1)[0]
-        if key in DROP_WITH_VALUE:
+        if key in DROP_WITH_VALUE or key in OBSERVER_WITH_VALUE:
             skip = "=" not in a
             continue
         if a in DROP_FLAG:
@@ -122,8 +130,18 @@ def pair_identity(*, qemu_sha256: str, quantum_ns: int, ap_runner: list, cp_runn
         "cp_args": cp_args,
         "ap_files": file_entries(ap_args),
         "cp_files": file_entries(cp_args),
-        "ap_identity_sha256": snapshots.identity_digest(ap_identity),
+        "ap_identity_sha256": snapshots.identity_digest(observer_free_identity(ap_identity)),
     }
+
+
+def observer_free_identity(ap_identity: dict) -> dict:
+    """``ap_identity`` with the observer keys blanked (``None``, as in a run without gates), so a
+    gate-free run keeps the digest it had before E9517 and a gated run gets the same digest."""
+    out = dict(ap_identity)
+    for key in OBSERVER_IDENTITY_KEYS:
+        if key in out:
+            out[key] = None
+    return out
 
 
 def identity_digest(identity: dict) -> str:
@@ -247,15 +265,30 @@ class PairSaver:
     cross-machine event (``a6700_link_harness.CROSS_EVENTS``).  A non-quiescent boundary is
     recorded (bounded) and skipped; after :data:`SAVE_SEARCH_MAX` skipped boundaries the saver
     refuses (``PairSnapshotError``).  ``savevm`` failures (a machine's pre_save refusal) refuse too.
+
+    Rolling saves (E9517, opt-in ``every``): after each save the next one is due ``every`` epochs
+    later, under the tag ``<tag>-e<epoch>``; only the newest ``keep`` records are kept (older
+    internal snapshots stay in the run's qcow2 files but get no rung).  A run that stalls thus leaves
+    its last pre-stall boundary as a rung without knowing the stall position in advance.
+    ``record`` is always the newest save.
     """
 
     def __init__(self, tag: str, clock, bridge_getter: Callable, *, at_epoch: Optional[int] = None,
                  on_event: Optional[tuple] = None, uart_paths: Optional[dict] = None,
                  log: Callable[[str], None] = lambda m: None, savevm: Optional[Callable] = None,
-                 search_max: int = SAVE_SEARCH_MAX, t0: Optional[float] = None):
+                 search_max: int = SAVE_SEARCH_MAX, t0: Optional[float] = None,
+                 every: Optional[int] = None, keep: int = 1):
         if at_epoch is None and on_event is None:
             raise PairSnapshotError("a pair save needs --snapshot-at-epoch N or --snapshot-on EVENT")
+        if every is not None and (every < 1 or keep < 1):
+            raise PairSnapshotError(f"rolling pair saves need every >= 1 and keep >= 1 "
+                                    f"(every={every}, keep={keep})")
         self.tag = snapshots.validate_tag(tag)
+        if every is not None:
+            snapshots.validate_tag(f"{tag}-e{10 ** 9}")   # room for the epoch suffix
+        self.every = every
+        self.keep = keep
+        self.records: list = []
         self.clock = clock
         self.bridge_getter = bridge_getter
         self.at_epoch = at_epoch
@@ -284,7 +317,7 @@ class PairSaver:
         return {n: c.gather(1)[0] for n, c in self.clock.clients.items()}
 
     def __call__(self, epoch: int) -> None:
-        if self.record is not None:
+        if self.record is not None and self.every is None:
             return
         bridge = self.bridge_getter()
         if not self._due(epoch, bridge):
@@ -313,24 +346,31 @@ class PairSaver:
             return
         uart = {n: (Path(p).stat().st_size if Path(p).is_file() else 0)
                 for n, p in self.uart_paths.items()}
+        tag = self.tag if self.every is None else f"{self.tag}-e{epoch}"
         times = {}
         for name, client in self.clock.clients.items():
             t = time.monotonic()
             try:
-                self._savevm(client, self.tag)
+                self._savevm(client, tag)
             except Exception as exc:   # SnapshotError (HMP refusal) or a QMP failure
-                raise PairSnapshotError(f"{name}: savevm {self.tag} refused: {exc}") from exc
+                raise PairSnapshotError(f"{name}: savevm {tag} refused: {exc}") from exc
             times[name] = round(time.monotonic() - t, 3)
         self.record = {
-            "tag": self.tag, "epoch": epoch, "guest_ns": epoch * self.clock.quantum_ns,
+            "tag": tag, "epoch": epoch, "guest_ns": epoch * self.clock.quantum_ns,
             "icount": {"ap": last.get("ap_icount"), "cp": last.get("cp_icount")},
             "due_epoch": self.due_epoch, "skipped": list(self.skipped),
             "proof": proof, "link_status": status, "bridge": state,
             "uart_offsets": uart, "savevm_wall_s": times,
             "harness_wall_s_at_save": round(time.monotonic() - self.t0, 3),
         }
-        self._log(f"pair snapshot {self.tag!r} saved at epoch {epoch} (requested at "
+        self._log(f"pair snapshot {tag!r} saved at epoch {epoch} (requested at "
                   f"{self.due_epoch}, {len(self.skipped)} boundaries skipped); savevm wall {times}")
+        self.records = (self.records + [self.record])[-self.keep:]
+        if self.every is not None:   # rolling: re-arm for the next boundary
+            self.at_epoch = epoch + self.every
+            self.on_event = None
+            self.due_epoch = None
+            self.skipped = []
 
 
 # --- rung files ------------------------------------------------------------------------------

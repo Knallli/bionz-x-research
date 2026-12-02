@@ -125,6 +125,9 @@ if [ "$QVER" != "10.0" ]; then
   # Plugin API icount fast-forward and slice query, inert unless a plugin calls them (spin_ff E9491,
   # loop_watch action=ff E9505; see patch_plugin_icount_ff.py).
   python3 "$HERE/patch_plugin_icount_ff.py" "$SRC"
+  # Read-only AArch32 register view (r0..r15, aa32_cpsr) for AArch64-capable CPUs in AArch32 state
+  # (the CP): plugins and gdb read live r-registers instead of stale xregs (see patch_gdb_aa32_view.py, E9517).
+  python3 "$HERE/patch_gdb_aa32_view.py" "$SRC"
 fi
 # GIC debug stderr prints opt-in via A6700_GICDBG=1, default off (see patch_gic_dbg.py, E9427).
 python3 "$HERE/patch_gic_dbg.py" "$SRC"
