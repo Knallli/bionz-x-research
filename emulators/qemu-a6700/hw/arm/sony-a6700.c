@@ -577,6 +577,38 @@ static A6700CryptWindow *a6700_create_crypt_window(MemoryRegion *sysmem)
     return s;
 }
 
+/*
+ * E9453 sd-card-detect (opt-in): mcmn_drv.ko card detect for root 0x20 (mmca, bound to
+ * /nondev/rm2 by Backup key 0xD9013E = 2) reads the ioremapped word PA 0xF1388F44
+ * (mcmnd_insmedia_arch_init) and returns bit 24 raw (FUN_0010ffa0 kind 1, not inverted);
+ * the caller maps raw 0 to media code 3 (SD inserted) and raw 1 to 0 (none)
+ * (FUN_001104a8, via case 6 of mcmnd_insmedia_checkinsertedmedia for slot 2 = mmca | 0xb0),
+ * so the line is active low.  Write protect for mmca is bit 25 (getwpsw: protected when raw
+ * != 0) [O].  With the property the word reads bits 24 and 25 as 0 (inserted, not
+ * protected); without it the SCU RAM value (0 unless written, which also reads as
+ * inserted).  The first reads are logged.
+ */
+#define A6700_SCU_MEDIA_DETECT 0xF1388F44
+static bool a6700_sd_detect;
+static unsigned a6700_sd_detect_reads;
+
+/* E9453: pass-through of the removable SDHCI interrupt (SPI 180) that logs the first raises. */
+static qemu_irq a6700_sd_irq_out;
+static unsigned a6700_sd_irq_raises;
+
+static void a6700_sd_irq_set(void *opaque, int n, int level)
+{
+    if (level) {
+        a6700_sd_irq_raises++;
+        if (a6700_sd_irq_raises <= 8 ||
+            !(a6700_sd_irq_raises & (a6700_sd_irq_raises - 1))) {
+            qemu_log_mask(LOG_UNIMP, "a6700-sd: SDHCI 0xF10D2000 IRQ (SPI 180) raise #%u\n",
+                          a6700_sd_irq_raises);
+        }
+    }
+    qemu_set_irq(a6700_sd_irq_out, level);
+}
+
 static uint32_t a6700_regs_word(A6700Regs *s, hwaddr off)
 {
     uint32_t v = s->r[off >> 2];
@@ -587,6 +619,16 @@ static uint32_t a6700_regs_word(A6700Regs *s, hwaddr off)
     }
     if (abs == 0xF1080020) {
         v |= BIT(18);
+    }
+    if (abs == A6700_SCU_MEDIA_DETECT && a6700_sd_detect) {
+        v &= ~(BIT(24) | BIT(25));
+        a6700_sd_detect_reads++;
+        if (a6700_sd_detect_reads <= 4 ||
+            !(a6700_sd_detect_reads & (a6700_sd_detect_reads - 1))) {
+            qemu_log_mask(LOG_UNIMP, "a6700-sd: card detect word 0xF1388F44 read #%u -> "
+                          "0x%08x (bit 24 = 0: SD inserted, bit 25 = 0: not protected)\n",
+                          a6700_sd_detect_reads, v);
+        }
     }
     if (abs == A6700_CRYPT_EMMC_BASE + 4) {
         /*
@@ -4501,6 +4543,10 @@ typedef struct SonyA6700MachineState {
     char *ap_keys;              /* E9448 ap-keys: hardware key-level schedule file */
     uint32_t cp_osd_bound;      /* E9449 LOOKAHEAD: OSD row bound, default 8 */
     bool cp_front_key;          /* E9451 LOOKAHEAD: 0x90280132 front-key stand-in */
+    bool sd_slot;               /* E9453: removable SD SDHCI at 0xF10D2000, SPI 180 */
+    uint32_t cp_front_media_ms; /* E9453 LOOKAHEAD: front media notify time, 0 = off */
+    uint32_t cp_udate_ms;       /* E9454 LOOKAHEAD: CP udate clock distribution time, 0 = off */
+    bool sd_card_detect;       /* E9453: SCU 0xF1388F44 bit 24 (mmca inserted) */
     struct A6700CpStub *front_cp;   /* the stub serving it, for ap-keys */
     struct A6700ApKeys *ap_keys_run;
     bool cp_dmm_reply;
@@ -4915,6 +4961,13 @@ typedef struct A6700CpStub {
     uint32_t front_last;        /* last word served, for change logging */
     unsigned front_replies;
     unsigned front_trips;
+    /* E9453 LOOKAHEAD cp-front-media: one CP->AP front media notify */
+    uint32_t front_media_ms;    /* guest ms of the notify; 0 = off */
+    bool front_media_sent;
+    /* E9454 LOOKAHEAD cp-udate: CP->AP udate clock distribution */
+    uint32_t udate_ms;          /* guest ms of the cmd-1 notify; 0 = off */
+    bool udate_sent;
+    unsigned udate_replies, udate_dones;
 } A6700CpStub;
 
 /*
@@ -5599,6 +5652,8 @@ typedef enum {
     A6700_CP_ACT_SVC9004_4037,  /* consume + ack only (E9314 0x4037 send-only) */
     A6700_CP_ACT_ZSYNC,         /* E9429 LOOKAHEAD PROBE: consume + ack + family-shaped zero-status reply (r.zs_*) */
     A6700_CP_ACT_FRONT,         /* E9451 LOOKAHEAD: sync 0x90280132, in-place reply + ack */
+    A6700_CP_ACT_UDATE_REQ,     /* E9454 LOOKAHEAD: udate cmd 2 to 0x909005C5, ack + 44-byte date reply */
+    A6700_CP_ACT_UDATE_DONE,    /* E9454 LOOKAHEAD: udate cmd 4 (send-only done), ack only */
 } A6700CpAct;
 
 typedef struct A6700CpReq {
@@ -8020,6 +8075,10 @@ static A6700CpAct a6700_cp_osd_shape(A6700CpStub *s, A6700CpReq *r)
  */
 #define A6700_CP_FRONT_QID        0x90280132U   /* [O] CP front-key service */
 #define A6700_CP_FRONT_LEN        24U           /* [O] input.ko request */
+/* E9454 udate clock distribution (contract at the cp-udate publish) */
+#define A6700_CP_UDATE_LEN        0x2CU         /* [O] udate.ko / cpapp 0x44EB90 frame */
+#define A6700_CP_UDATE_AP_QID     0x809005C5U   /* [O] AP udate_distribution_thread */
+#define A6700_CP_UDATE_CP_QID     0x909005C5U   /* [O] cpapp-b.bin 0x44E68A movw/movt */
 #define A6700_CP_FRONT_RELEASED   0x601U        /* [I] word 0x6000, no key down */
 
 static A6700CpAct a6700_cp_front_shape(A6700CpStub *s, unsigned ch,
@@ -9845,6 +9904,126 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
         }
     }
 
+    /*
+     * E9453 LOOKAHEAD cp-front-media (default off): the CP's front media
+     * notify, as a labelled stand-in.  [O] cpapp-b.bin FUN_00af2cac allocates
+     * 7 bytes from 0x8028017C and sends {0x02, 0, 0, b3, b4, b5, b6} to AP qid
+     * 0x8028017C, where b3..b6 are bytes 3..6 of the CP media state at
+     * 0x019D71D4 (FUN_00af2bb2: b3 = src+0x10, b4..b6 = (old & 0x0C) |
+     * (src+0x11..0x13 & 0x33/0xF3)).  [O] AP mcmn_drv.ko thread RMCMND-RM
+     * (FUN_00100eb0) receives it on 0x8028017C, keeps the last one (first one
+     * logged "First Event From Front") and forwards it to the media notify id
+     * (libInfraMediaDetect); [O] libInfraMediaDetect names the fields: b3 =
+     * EnFlag RM1/RM2/RM3 Enable (bits 0/1/2), b4..b6 = rm1..rm3 {hold bit 0,
+     * port_state bit 1, RemoveCnt bits 4..7}.  Stand-in [A]: RM2 (slot 2 =
+     * mmca, /nondev/rm2) enabled with port_state 1, all else 0, sent once at
+     * guest cp-front-media ms.  Not migrated: a run loaded from a snapshot
+     * taken after that time sends it once more (same content).
+     */
+    if (ch == 0 && mode == 0 && s->front_media_ms && !s->front_media_sent &&
+        s->stage >= 3 && s->handshake_pulsed &&
+        qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) >=
+        (int64_t)s->front_media_ms * 1000000LL &&
+        a6700_cp_peer_room(s, page, true, p->cp_tail_hi)) {
+        static const uint8_t fm[7] = { 0x02, 0, 0, 0x02, 0x00, 0x02, 0x00 };
+        unsigned k;
+
+        for (k = 0; k < A6700_CP_MSG_N && p->msg[k].used; k++) {
+        }
+        if (k < A6700_CP_MSG_N) {
+            A6700CpMsg *m = &p->msg[k];
+            uint8_t md[32] = { 0 };
+            uint64_t ppa = A6700_CP_POOL_BASE + pgi * A6700_CP_POOL_SLICE +
+                           k * A6700_CP_MSG_BUF;
+            uint32_t new_tail = (p->cp_tail_hi + 1) % A6700_CP_RING_N;
+
+            memset(m, 0, sizeof(*m));
+            m->used = true;
+            m->len = sizeof(fm);
+            m->dst = 0x8028017CU;
+            m->src = 0x8028017CU;
+            memcpy(m->data, fm, sizeof(fm));
+            stq_le_p(md, ppa);
+            stl_le_p(md + 0x08, m->len);
+            stl_le_p(md + 0x0c, m->dst);
+            stl_le_p(md + 0x10, m->src);
+            stl_le_p(md + 0x14, 0);
+            if (a6700_cp_peer_put(s, page, A6700_CP_SLOTS +
+                                  a6700_cp_off(p->cp_tail_hi), md, sizeof(md)) &&
+                a6700_cp_peer_put32(s, page, A6700_CP_SLOTS + 4, new_tail)) {
+                p->cp_tail_hi = new_tail;
+                p->msgs++;
+                set_hi = true;
+                s->front_media_sent = true;
+                error_printf("a6700-cp: front media notify LOOKAHEAD stand-in "
+                             "(E9453): 7 bytes {02 00 00 02 00 02 00} (EnFlag "
+                             "RM2, rm2 port_state 1) to AP qid 0x8028017C "
+                             "published (payload pool PA 0x%" PRIx64 ", ring "
+                             "tail %u, msgs %u)\n", ppa, new_tail, p->msgs);
+            } else {
+                m->used = false;
+            }
+        }
+    }
+
+    /*
+     * E9454 LOOKAHEAD cp-udate (default off): the CP side of the udate clock
+     * distribution, as a labelled stand-in.  [O] AP udate.ko
+     * udate_distribution_thread receives 44-byte messages on 0x809005C5:
+     * cmd 1 (+0x00) makes it ask the sender (msg src) for its clock with cmd 2
+     * (FUN_001019b0 -> udate_snd_msg_wait: +0x08 = 1, +0x0C = a dynamic reply
+     * qid | 0x80000000), apply the reply's date (+0x10, 16 bytes) and tz
+     * (+0x20, 8 bytes) with udate_set_distribute_clock and, when the kind
+     * (+0x28, u16) is not 4, send cmd 4 (done, send-only) back.  [O] cpapp-b.bin
+     * 0x0044EB90 builds the same 44-byte frame {cmd, +0x08 reply flag, +0x28
+     * kind} to 0x809005C5 | cpu << 28 with src 0x909005C5.  Stand-in [A]: cmd 1,
+     * kind 0, sent once at guest cp-udate ms.  Which cmd/kind the CP sends at
+     * boot and the CP's clock source are [U] (M6).
+     */
+    if (ch == 0 && mode == 0 && s->udate_ms && !s->udate_sent &&
+        s->stage >= 3 && s->handshake_pulsed &&
+        qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) >=
+        (int64_t)s->udate_ms * 1000000LL &&
+        a6700_cp_peer_room(s, page, true, p->cp_tail_hi)) {
+        unsigned k;
+
+        for (k = 0; k < A6700_CP_MSG_N && p->msg[k].used; k++) {
+        }
+        if (k < A6700_CP_MSG_N) {
+            A6700CpMsg *m = &p->msg[k];
+            uint8_t md[32] = { 0 };
+            uint64_t ppa = A6700_CP_POOL_BASE + pgi * A6700_CP_POOL_SLICE +
+                           k * A6700_CP_MSG_BUF;
+            uint32_t new_tail = (p->cp_tail_hi + 1) % A6700_CP_RING_N;
+
+            memset(m, 0, sizeof(*m));
+            m->used = true;
+            m->len = A6700_CP_UDATE_LEN;
+            m->dst = A6700_CP_UDATE_AP_QID;
+            m->src = A6700_CP_UDATE_CP_QID;
+            stl_le_p(m->data, 1);                       /* cmd 1 */
+            stq_le_p(md, ppa);
+            stl_le_p(md + 0x08, m->len);
+            stl_le_p(md + 0x0c, m->dst);
+            stl_le_p(md + 0x10, m->src);
+            stl_le_p(md + 0x14, 0);
+            if (a6700_cp_peer_put(s, page, A6700_CP_SLOTS +
+                                  a6700_cp_off(p->cp_tail_hi), md, sizeof(md)) &&
+                a6700_cp_peer_put32(s, page, A6700_CP_SLOTS + 4, new_tail)) {
+                p->cp_tail_hi = new_tail;
+                p->msgs++;
+                set_hi = true;
+                s->udate_sent = true;
+                error_printf("a6700-cp: udate cmd 1 LOOKAHEAD stand-in (E9454): "
+                             "44 bytes {cmd 1, kind 0} to AP qid 0x809005C5 src "
+                             "0x909005C5 published (payload pool PA 0x%" PRIx64
+                             ", ring tail %u, msgs %u)\n", ppa, new_tail, p->msgs);
+            } else {
+                m->used = false;
+            }
+        }
+    }
+
     /* Consume the AP's requests from the shadow HIGH window. */
     for (guard = 0; guard < A6700_CP_RING_N; guard++) {
         uint32_t head = p->cp_head_hi;
@@ -9887,6 +10066,21 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
             error_printf("\n");
         }
         act = a6700_cp_classify(s, ch, mode, &r);
+        /*
+         * E9454 LOOKAHEAD cp-udate: exact udate rows to 0x909005C5 (contract
+         * at the cmd-1 publish above).  cmd 2 must carry status 0, reply flag
+         * 1 and a reply qid with bit 31; cmd 4 must be send-only (flag 0).
+         * Any other shape keeps the classifier's verdict.
+         */
+        if (s->udate_ms && ch == 0 && mode == 0 &&
+            r.dst == A6700_CP_UDATE_CP_QID && r.len == A6700_CP_UDATE_LEN) {
+            if (r.w[0] == 2 && r.w[1] == 0 && r.w[2] == 1 &&
+                (r.w[3] & 0x80000000U)) {
+                act = A6700_CP_ACT_UDATE_REQ;
+            } else if (r.w[0] == 4 && r.w[2] == 0) {
+                act = A6700_CP_ACT_UDATE_DONE;
+            }
+        }
         /*
          * E9419 PROBE cp-seq-probe-ackall (default off; with it off this
          * block is skipped and the verdict above is untouched): an async,
@@ -10367,6 +10561,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                    act == A6700_CP_ACT_SVC0165 ||
                    act == A6700_CP_ACT_PROBEZ ||
                    act == A6700_CP_ACT_ZSYNC ||
+                   act == A6700_CP_ACT_UDATE_REQ ||
                    act == A6700_CP_ACT_VDFTC ||
                    act == A6700_CP_ACT_SVC9004 ||
                    act == A6700_CP_ACT_CAPID_0102;
@@ -10403,6 +10598,7 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                              act == A6700_CP_ACT_SVC0165 ? "SVC 0x92840747 cmd 0x0165" :
                              act == A6700_CP_ACT_PROBEZ ? "E9426 PROBE" :
                              act == A6700_CP_ACT_ZSYNC ? "E9429 ZSYNC PROBE" :
+                             act == A6700_CP_ACT_UDATE_REQ ? "E9454 udate cmd 2" :
                              act == A6700_CP_ACT_VDFTC ? "VDF 0x9059000E cmd 0x0205" :
                              act == A6700_CP_ACT_SVC9004 ? "SVC 0x90040193" :
                              "CAPID 0x1001/0x1002");
@@ -10847,6 +11043,25 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                 m->src = r.dst;     /* the queue that "answers" */
                 /* m->dst stays r.src (the reply qid the sender waits on). */
                 memcpy(m->data, r.zs_reply, r.zs_len);
+            } else if (act == A6700_CP_ACT_UDATE_REQ) {
+                /*
+                 * E9454: the responder's reply (mirror of the AP's own
+                 * udate_distribution_thread case 2 + FUN_00101bc0): the
+                 * request frame with status +0x04 = 0, the date at +0x10
+                 * (u16 year, u8 month, day, hour, min, sec, -, u16 ms,
+                 * flag +0x0C = 0) and tz/dst at +0x20, sent to the reply qid
+                 * at +0x0C.  The date is a fixed [A] value.
+                 */
+                m->len = A6700_CP_UDATE_LEN;
+                m->src = A6700_CP_UDATE_CP_QID;
+                m->dst = r.w[3];
+                a6700_cp_read(s->as, r.pa, m->data, A6700_CP_UDATE_LEN);
+                stl_le_p(m->data + 0x04, 0);
+                memset(m->data + 0x10, 0, 0x18);
+                stw_le_p(m->data + 0x10, 2026);
+                m->data[0x12] = 12;
+                m->data[0x13] = 2;
+                m->data[0x14] = 12;
             } else if (act == A6700_CP_ACT_VDFTC) {
                 m->len = A6700_CP_VDFTC_REPLY_LEN;
                 m->src = A6700_CP_VDFTC_QID;
@@ -11099,6 +11314,14 @@ static bool a6700_cp_peer_page(A6700CpStub *s, unsigned ch, unsigned mode)
                     error_printf(" %02x", m->data[b]);
                 }
                 error_printf("\n");
+            } else if (act == A6700_CP_ACT_UDATE_REQ) {
+                s->udate_replies++;
+                error_printf("a6700-cp: replied udate cmd 2 LOOKAHEAD stand-in "
+                             "(E9454): 44 bytes {status 0, date 2026-12-02 "
+                             "12:00:00 [A], tz 0, kind %u} to reply qid 0x%08x "
+                             "published (ring tail %u, msgs %u, udate replies "
+                             "%u)\n", lduw_le_p(m->data + 0x28), m->dst,
+                             new_tail, p->msgs, s->udate_replies);
             } else if (act == A6700_CP_ACT_ZSYNC) {
                 unsigned b;
 
@@ -15690,6 +15913,64 @@ static void sony_a6700_set_cp_osd_reply(Object *obj, bool value, Error **errp)
     s->cp_osd_reply = value;
 }
 
+static void sony_a6700_get_cp_front_media(Object *obj, Visitor *v, const char *name,
+                                          void *opaque, Error **errp)
+{
+    uint32_t value = ((SonyA6700MachineState *)obj)->cp_front_media_ms;
+
+    visit_type_uint32(v, name, &value, errp);
+}
+
+static void sony_a6700_set_cp_front_media(Object *obj, Visitor *v, const char *name,
+                                          void *opaque, Error **errp)
+{
+    uint32_t value;
+
+    if (!visit_type_uint32(v, name, &value, errp)) {
+        return;
+    }
+    ((SonyA6700MachineState *)obj)->cp_front_media_ms = value;
+}
+
+static void sony_a6700_get_cp_udate(Object *obj, Visitor *v, const char *name,
+                                    void *opaque, Error **errp)
+{
+    uint32_t value = ((SonyA6700MachineState *)obj)->cp_udate_ms;
+
+    visit_type_uint32(v, name, &value, errp);
+}
+
+static void sony_a6700_set_cp_udate(Object *obj, Visitor *v, const char *name,
+                                    void *opaque, Error **errp)
+{
+    uint32_t value;
+
+    if (!visit_type_uint32(v, name, &value, errp)) {
+        return;
+    }
+    ((SonyA6700MachineState *)obj)->cp_udate_ms = value;
+}
+
+static bool sony_a6700_get_sd_slot(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->sd_slot;
+}
+
+static void sony_a6700_set_sd_slot(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->sd_slot = value;
+}
+
+static bool sony_a6700_get_sd_card_detect(Object *obj, Error **errp)
+{
+    return ((SonyA6700MachineState *)obj)->sd_card_detect;
+}
+
+static void sony_a6700_set_sd_card_detect(Object *obj, bool value, Error **errp)
+{
+    ((SonyA6700MachineState *)obj)->sd_card_detect = value;
+}
+
 static bool sony_a6700_get_cp_front_key(Object *obj, Error **errp)
 {
     return ((SonyA6700MachineState *)obj)->cp_front_key;
@@ -17159,6 +17440,8 @@ static void sony_a6700_init(MachineState *machine)
                 cp->osd_reply = ms->cp_osd_reply;
                 cp->osd_bound = ms->cp_osd_bound;
                 cp->front_key = ms->cp_front_key;
+                cp->front_media_ms = ms->cp_front_media_ms;
+                cp->udate_ms = ms->cp_udate_ms;
                 cp->front_word = A6700_CP_FRONT_RELEASED;
                 cp->front_last = A6700_CP_FRONT_RELEASED;
                 if (cp->front_key) {
@@ -17727,6 +18010,51 @@ static void sony_a6700_init(MachineState *machine)
         }
     }
 
+    if (ms->sd_card_detect && !ms->sd_slot) {
+        error_report("sd-card-detect requires sd-slot=on");
+        exit(1);
+    }
+    if (ms->sd_slot) {
+        /*
+         * E9453 removable SD slot (opt-in).  mmc_drv.ko device 0 (mmca) uses IP 0
+         * (mmc_hwconf_get_ipid), the first udif MMC resource; the kernel udif table
+         * gives mmc0 = 0xF10D2000 size 0x2000, IRQ 212 (SPI 180) (E9284 2.2) [O table,
+         * I order].  Capabilities are an [A] copy of the eMMC controller's.  The card is
+         * a QEMU SD card on IF_SD index 1 (a6700_run: A6700_SD=<raw image>, used through a
+         * per-run qcow2 overlay sd.qcow2 because QEMU refuses a read-only SD drive);
+         * without that drive the slot has no card.
+         */
+        DeviceState *sd2 = qdev_new("generic-sdhci");
+        DeviceState *card2;
+        DriveInfo *di2 = drive_get(IF_SD, 0, 1);
+
+        object_property_set_link(OBJECT(sd2), "dma", OBJECT(dma), &error_fatal);
+        qdev_prop_set_uint8(sd2, "sd-spec-version", 3);
+        qdev_prop_set_uint64(sd2, "capareg", 0x156CC8B0);
+        qdev_prop_set_bit(sd2, "adma64-16byte", true);
+        /*
+         * mmc_drv.ko runs the IP in SD Host Controller v4 mode and writes the block count
+         * as 32 bits to 0x00 (mmc_hw_set_adma, non-UHS-II path) [O disassembly]
+         * (patch_sdhci_v4_blkcnt.py).
+         */
+        qdev_prop_set_bit(sd2, "v4-blkcnt32", true);
+        sysbus_realize_and_unref(SYS_BUS_DEVICE(sd2), &error_fatal);
+        sysbus_mmio_map_overlap(SYS_BUS_DEVICE(sd2), 0, 0xF10D2000, 1);
+        a6700_sd_irq_out = qdev_get_gpio_in(gic, 180);
+        sysbus_connect_irq(SYS_BUS_DEVICE(sd2), 0,
+                           qemu_allocate_irq(a6700_sd_irq_set, NULL, 0));
+        card2 = qdev_new("sd-card");
+        qdev_prop_set_drive_err(card2, "drive",
+                                di2 ? blk_by_legacy_dinfo(di2) : NULL, &error_fatal);
+        qdev_realize_and_unref(card2, qdev_get_child_bus(sd2, "sd-bus"),
+                               &error_fatal);
+        a6700_sd_detect = ms->sd_card_detect;
+        error_printf("a6700-sd: removable SD slot 0xF10D2000 SPI 180 (E9453), card %s, "
+                     "card detect %s\n", di2 ? "present (IF_SD index 1)" : "absent",
+                     a6700_sd_detect ? "asserted (0xF1388F44 bits 24/25 = 0, active low)" :
+                     "SCU RAM value");
+    }
+
     a6700_load_boot(machine);
     a6700_timebase_start(&ms->tb, "sony-a6700");
     a6700_runctl_start(&ms->rc, "sony-a6700");
@@ -18155,6 +18483,41 @@ static void sony_a6700_machine_class_init(ObjectClass *oc, A6700_CLASS_DATA *dat
                                           "at 8; every other shape is a visible tripwire "
                                           "with no ack and no reply (requires "
                                           "cp-peer=on; stage 3 only; default: off)");
+    object_class_property_add(oc, "cp-udate", "uint32",
+                              sony_a6700_get_cp_udate,
+                              sony_a6700_set_cp_udate, NULL, NULL);
+    object_class_property_set_description(oc, "cp-udate",
+                                          "E9454 LOOKAHEAD stand-in for the CP udate clock "
+                                          "distribution: at this guest time (ms) publish one "
+                                          "44-byte cmd-1 message to AP qid 0x809005C5 (src "
+                                          "0x909005C5); answer the AP's cmd-2 request on "
+                                          "0x909005C5 with a fixed [A] date (2026-12-02 "
+                                          "12:00:00, tz 0) at its +0xC reply qid; ack its "
+                                          "send-only cmd-4 done (requires cp-peer=on; stage 3; "
+                                          "default: 0 = off)");
+    object_class_property_add(oc, "cp-front-media", "uint32",
+                              sony_a6700_get_cp_front_media,
+                              sony_a6700_set_cp_front_media, NULL, NULL);
+    object_class_property_set_description(oc, "cp-front-media",
+                                          "E9453 LOOKAHEAD stand-in for the CP front media "
+                                          "notify (cpapp FUN_00af2cac): at this guest time "
+                                          "(ms) publish one 7-byte message {02 00 00 02 00 02 "
+                                          "00} (EnFlag RM2, rm2 port_state 1) to AP qid "
+                                          "0x8028017C (requires cp-peer=on; stage 3; "
+                                          "default 0 = off)");
+    object_class_property_add_bool(oc, "sd-slot", sony_a6700_get_sd_slot,
+                                   sony_a6700_set_sd_slot);
+    object_class_property_set_description(oc, "sd-slot",
+                                          "E9453: removable SD SDHCI at 0xF10D2000, SPI 180 "
+                                          "(udif mmc0), with a QEMU SD card on IF_SD index 1 "
+                                          "when that drive is given (default: off)");
+    object_class_property_add_bool(oc, "sd-card-detect", sony_a6700_get_sd_card_detect,
+                                   sony_a6700_set_sd_card_detect);
+    object_class_property_set_description(oc, "sd-card-detect",
+                                          "E9453: report the mmca card as inserted (SCU "
+                                          "0xF1388F44 bit 24 = 0 (active low), write protect "
+                                          "bit 25 = 0) "
+                                          "(requires sd-slot=on; default: off)");
     object_class_property_add_bool(oc, "cp-front-key",
                                    sony_a6700_get_cp_front_key,
                                    sony_a6700_set_cp_front_key);
