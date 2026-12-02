@@ -48,7 +48,10 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   `--stall-after` is a wall gate.
 - Use event-driven stops (UART marker, breakpoint hit, quiescence), never a guessed sleep.
 - AP runs start from the snapshot ladder (auto in runctl mode); `--cold` only when the boot itself is
-  under test, with the reason in the record.
+  under test, with the reason in the record. Lockstep co-sims (`a6700_link_harness --timebase
+  lockstep`) start from the latest matching pair rung (E9413, auto); save one per QEMU build with
+  `--pair-save TAG --snapshot-on link-first-ap-publish`, end runs with `--stop-at-epoch X`, and check
+  identity with `python -m tools.research.a6700_cosim_snapshot compare COLD LOADED`.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from
   `free_gdb_port()`, never a hardcoded `-s` or 1234.
 - Kill only your own QEMU, never by name or pattern. Ad-hoc scripts: `a6700_run._detach_kwargs()`
