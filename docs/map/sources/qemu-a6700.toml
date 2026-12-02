@@ -180,6 +180,8 @@ records = [
   "E9439",
   # E9446 (M6f-M6i): real CP answers request A (+4 = 3) and cmd 4 ({4,0} x2) after map-A gaps 0x01250005 and LENS_DATA 0xFA0112/0xFA00AB are carried over ([A]); make-mapb --grow-block0; AP still G1 (claims C1980-C1984).
   "E9446",
+  # E9453 (M6j/M6k): AP frame loop waits before G2 in model_future::wait for sequence 0x1E = sequence_cold_boot::run; request A +4 = 3 does not block (claims C8543-C8546).
+  "E9453",
   # E9447 (static): CP key/dial scan contract; CP pulls mode/drive dial via its own ADC + Backup keymap, no CP->AP key frame (claims C1985-C1987).
   "E9447",
   # E9429, E9433-E9436, E9440-E9444 (M0 zero-sync LOOKAHEAD PROBE loop): cp-seq-probe-zero-sync, PL330 DMAEND/MFIFO fix, LDEC decodes, gpe-draw-spc first non-clear OSD frame (claims C1206-C1210).
@@ -3265,5 +3267,33 @@ evidence = ["E9463", "E9460", "E9431", "E9432", "E9393"]
 id = "C2004"
 entities = ["qemu.a6700-gpe"]
 status = "verified-offline"
-text = "E9463 cut-over [O, 2026-12-02]: bins/current now points to bins/det-b69f3fc7 (SHA-256 b69f3fc7..., carries patch_icount_det.py and every machine opt-in of q11-a-990609c7 plus cp-udate; plugins/det-b69f3fc7 exists so build_id_of resolves it). The ap-boot ladder was rebuilt on it: boot-uart 595,720,400 ns / icount 145,058,138 (canonical), appfw-G1 23,192,197,692 ns / 11,360,762,230; one loaded run from appfw-G1 reached G7_open_screen_i at 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8 (identical to the E9463 cold and loaded runs). The first-screen-G7b rung is not built: the ladder refused at 4.61 GiB free (minimum 6 GiB)."
+text = "E9463 cut-over [O, 2026-12-02]: bins/current now points to bins/det-b69f3fc7 (SHA-256 b69f3fc7..., carries patch_icount_det.py and every machine opt-in of q11-a-990609c7 plus cp-udate; plugins/det-b69f3fc7 exists so build_id_of resolves it). The ap-boot ladder was rebuilt on it: boot-uart 595,720,400 ns / icount 145,058,138 (canonical), appfw-G1 23,192,197,692 ns / 11,360,762,230; one loaded run from appfw-G1 reached G7_open_screen_i at 26,920,034,784 ns / icount 13,149,742,544, vcpu 0, pc 0x7f532930c8 (identical to the E9463 cold and loaded runs). The first-screen-G7b rung was built afterwards (27,184,244,574 ns / 13,281,847,439) once free disk exceeded the 6 GiB ladder minimum."
 evidence = ["E9463", "E9460", "E9431"]
+
+[[claim]]
+id = "C8543"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9453 [O static]: initialize_time_manager (libInfraOptionInstall.so ELF 0x16fd0) checks the request-A reply s8[+2] == 0 and u32[+4] == 1; on a mismatch (the real CP sends 3) it logs, frees the reply and continues to request B with value 0; B's (byte[+4] & 0xC1) == 0xC1 check falls back to AP Backup item 0x02770015. Neither blocks the AP."
+evidence = ["E9453", "E9446"]
+
+[[claim]]
+id = "C8544"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9453 [O run m6j-r1]: with request A, B and cmd 4 answered by the real CP, the AP frame-loop thread enters FUN_01a0c144 after G1 (icount 12,237,182,507), passes its first virtual call and lock helper, and never returns from FUN_02f056ec (call 0x01a0c180) to guest 40 s; G2 0 hits."
+evidence = ["E9453"]
+
+[[claim]]
+id = "C8545"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9453 [O run m6k-r1, O static]: inside FUN_02f056ec the model-default init FUN_02f03f4c reaches create_sequence FUN_02de74f4 (returns at icount 13,516,476,598) and then blocks in FUN_03237d14 = model::model_future::wait() for the sequence queued by FUN_02de90ec(seq, 1, 0), type 0x1E; table 0x048eccb8[0x1E] -> 0x02dc0a54 -> vtable 0x04f36298 run 0x0333a594 = model::sequence_cold_boot::run."
+evidence = ["E9453", "E9420"]
+
+[[claim]]
+id = "C8546"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9453 [O static, O-neg runs]: sequence_cold_boot::run starts with three GetMediaIDByAttribute calls (FUN_0360bb58: osal_snd_sync_msg to the AP-local infra-wrapper queue 0x80CF016D, request {0x00480003, 0x1004, attr}) before its HDMI/ADF sync rows 0x909A015A/0x92840747 (E9216); those rows never reach the co-sim link, so the sequence stops earlier [I]; the 0x80CF016D server is [U]."
+evidence = ["E9453", "E9216"]

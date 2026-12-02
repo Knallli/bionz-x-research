@@ -4209,7 +4209,11 @@
         "C1992",
         "C1993",
         "C1996",
-        "C2001"
+        "C2001",
+        "C8543",
+        "C8544",
+        "C8545",
+        "C8546"
       ],
       "inactive_claims": [
         "C30",
@@ -29704,6 +29708,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8546",
+        "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F10",
         "file": "9216-a6700-cp-reply-chain-first-draw-and-framebuffer-capture.md"
@@ -34356,6 +34367,13 @@
         "id": "C1171",
         "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8545",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "verified-offline"
       }
     ],
     "E9421": [
@@ -35143,6 +35161,13 @@
         "id": "C1984",
         "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8543",
+        "file": "9446-a6700-m6f-m6i-request-a-and-cmd-4-answered-by-the-real-cp-lif-needs-lens-data-area-and-blob-0x01250005.md",
+        "status": "verified-offline"
       }
     ],
     "E9447": [
@@ -35280,6 +35305,36 @@
         "kind": "claim",
         "id": "C1996",
         "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9453": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8543",
+        "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8544",
+        "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8545",
+        "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8546",
+        "file": "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md",
         "status": "verified-offline"
       }
     ],
@@ -41817,6 +41872,9 @@
       "qemu-a6700"
     ],
     "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md": [
+      "qemu-a6700"
+    ],
+    "9453-a6700-m6j-m6k-ap-frame-loop-waits-in-model-future-for-sequence-cold-boot-before-g2.md": [
       "qemu-a6700"
     ],
     "9460-a6700-qemu-11.1.4-default-cut-over.md": [
