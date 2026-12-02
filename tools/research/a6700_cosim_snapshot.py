@@ -202,7 +202,10 @@ def bridge_export(bridge) -> dict:
         "peers": {"ap": bridge.ap.export_state(), "cp": bridge.cp.export_state()},
         "held": {n: d.held for n, d in deferred.items()},
         "partial": {n: r.partial for n, r in bridge.readers.items()},
-        "pending_reads": sorted(str(k) for k in bridge.router.pending_reads),
+        # AP READ_REQs, then CP AP_DRAM peer pulls (E9422 4) as "cp:<id>": both block a save
+        "pending_reads": (sorted(str(k) for k in bridge.router.pending_reads)
+                          + sorted(f"cp:{k}" for k in
+                                   getattr(bridge.router, "pending_cp_reads", {}))),
         "counters": json.loads(json.dumps(bridge.router.counters)),
         "cross_hits": dict(bridge.cross.hits) if bridge.cross is not None else {},
     }
@@ -220,6 +223,15 @@ def bridge_restore(bridge, state: dict) -> None:
     if bridge.cross is not None:
         for name, rec in (state.get("cross_hits") or {}).items():
             bridge.cross.hits[name] = dict(rec, restored=True)
+        # A counter that had fired by the rung without a recorded hit (old hook order): a hit at or
+        # before the rung epoch, never a new event of the loaded run.
+        manifest_like = {"bridge": state}
+        from tools.research.a6700_link_harness import CROSS_EVENTS   # lazy: the harness imports us
+        for name in CROSS_EVENTS:
+            if name not in bridge.cross.hits and _hit_at_rung(manifest_like, name):
+                bridge.cross.hits[name] = {"name": name, "kind": "progress", "epoch": None,
+                                           "guest_ns": None, "restored": True,
+                                           "note": "fired at or before the rung epoch"}
     for name, reader in bridge.readers.items():
         reader.streaming = True
 
@@ -420,6 +432,18 @@ def list_rungs(root: Path) -> list:
     return out
 
 
+def _hit_at_rung(manifest: dict, event: str) -> bool:
+    """True when cross event ``event`` had fired by the rung: recorded in its hit list, or its
+    bridge counter is already non-zero (rungs saved before E9413's hook-order fix recorded the
+    hits of the save boundary itself only in the counters)."""
+    bridge = manifest.get("bridge") or {}
+    if event in (bridge.get("cross_hits") or {}):
+        return True
+    from tools.research.a6700_link_harness import CROSS_EVENTS   # lazy: the harness imports us
+    spec = CROSS_EVENTS.get(event)
+    return bool(spec) and ((bridge.get("counters") or {}).get(spec[0]) or {}).get(spec[1], 0) >= 1
+
+
 def select_rung(root: Path, identity: dict, *, budget_ns: Optional[int] = None,
                 stop_epoch: Optional[int] = None, cross_targets: Iterable[str] = (),
                 machine_targets: Iterable[str] = (), pair_save: bool = False) -> tuple:
@@ -448,7 +472,7 @@ def select_rung(root: Path, identity: dict, *, budget_ns: Optional[int] = None,
         if budget_ns is not None and m["guest_ns"] >= budget_ns:
             reasons.append(f"{tag}: guest {m['guest_ns']} ns is not before the budget end")
             continue
-        hit = [t for t in cross_targets if t in ((m.get("bridge") or {}).get("cross_hits") or {})]
+        hit = [t for t in cross_targets if _hit_at_rung(m, t)]
         if hit:
             reasons.append(f"{tag}: target(s) {hit} already hit at the rung")
             continue

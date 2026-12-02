@@ -207,6 +207,10 @@ class Space(enum.IntEnum):
     accepted for an inbound write); ``CP_POOL`` (2) is the CP payload pool
     ``0x6_0000_0000 + q*0x40_0000`` (A6700_CP_LINK_AP 2, [O] for the constants
     and the AP-side routing, [I] for a CP-side model that does not exist yet).
+    ``AP_DRAM`` (3) is a CP ``READ_REQ`` of an AP request body in AP DRAM
+    (E9422 section 4, opt-in ``cp-link-peer-pull`` / ``cp-link-serve-pull``):
+    the PA is the 64-bit payload address the AP itself published in a CP ring
+    request slot, and the AP answers only that exact ``(pa, len)``.
 
     The values are the wire's, not ``Side``'s: ``Side.AP`` is 1 and
     ``Side.CP`` is 2, while the CP *page* space is 0.
@@ -215,6 +219,7 @@ class Space(enum.IntEnum):
     CP_RING = 0
     AP = 1
     CP_POOL = 2
+    AP_DRAM = 3
 
 
 #: A ring page's space: the CP page is CP_RING, the AP mirror is AP.

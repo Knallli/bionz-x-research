@@ -280,6 +280,11 @@ class RungTests(unittest.TestCase):
         self.assertTrue(any("late" in r for r in reasons))
         best, _ = ps.select_rung(root, self.identity, cross_targets=["link-first-cp-read-req"])
         self.assertEqual(best["tag"], "early")
+        # a hit only visible in the counters (rung saved before the hook-order fix) also counts
+        m = ps.read_pair_manifest(root / "early")
+        m["bridge"]["counters"] = {"writes": {"ap->cp": 1}}
+        self.assertTrue(ps._hit_at_rung(m, "link-first-ap-publish"))
+        self.assertFalse(ps._hit_at_rung(m, "link-first-cp-read-req"))
         best, _ = ps.select_rung(root, self.identity, budget_ns=50 * Q)
         self.assertIsNone(best)
         best, reasons = ps.select_rung(root, self.identity, machine_targets=["content-frame"])

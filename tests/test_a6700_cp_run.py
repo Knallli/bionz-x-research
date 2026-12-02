@@ -275,6 +275,14 @@ class RunctlModeTests(unittest.TestCase):
                            + extra)
         return code, json.loads((run / "summary.json").read_text()), calls
 
+    def test_rr_slice_is_opt_in(self):
+        # E9432: the icount round-robin slice grid stays off unless --rr-slice-ns is given.
+        _, s, _ = self.run_main(["--budget", "9"])
+        self.assertNotIn("cp-rr-slice-ns", s["command"][s["command"].index("-M") + 1])
+        _, s, _ = self.run_main(["--budget", "9", "--rr-slice-ns", "1000000"])
+        self.assertIn(",cp-rr-slice-ns=1000000", s["command"][s["command"].index("-M") + 1])
+        self.assertEqual(s["cp_rr_slice_ns"], 1000000)
+
     def test_default_is_runctl_with_icount_qmp_and_no_hmp(self):
         code, s, calls = self.run_main(["--idle", "1.5", "--budget", "9"])
         self.assertEqual((code, len(calls)), (10, 1))

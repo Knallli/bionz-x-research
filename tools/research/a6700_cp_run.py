@@ -186,6 +186,44 @@ DEFAULT_BACKUP = Path(os.environ.get(
 DEFAULT_IMAGE = PROJECT_ROOT / "artifacts" / "a6700-boot" / "cp-fw" / "cpapp-b.bin"
 # E9353: an undecoded polled OSPI status read ends the run (cp-ospi-model refusal).
 OSPI_REFUSE = re.compile(r"a6700-cp: OSPI-REFUSE .*")
+# E9428: an adam-stub contract refusal (runctl reason adam-refuse).
+ADAM_REFUSE = re.compile(r"adam-stub: REFUSE .*")
+
+
+def parse_adam_status(text: str) -> list[tuple[int, int | None, int]]:
+    """Validate an adam-stub-status script (E9428): lines ``boot polls value``, ``#`` comments.
+
+    ``boot`` is 1 or 2, ``polls`` a positive count or ``-`` (every later poll), ``value`` a
+    32-bit word. The script is a declared [A] input: the runner refuses a malformed one before
+    QEMU starts, so the machine never reads a half-understood script.
+    """
+    out: list[tuple[int, int | None, int]] = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 3:
+            raise SystemExit(f"adam-stub-status line {n}: expected 'boot polls value': {line!r}")
+        try:
+            boot, value = int(parts[0], 0), int(parts[2], 0)
+            polls = None if parts[1] == "-" else int(parts[1], 0)
+        except ValueError:
+            raise SystemExit(f"adam-stub-status line {n}: not a number: {line!r}") from None
+        if boot not in (1, 2):
+            raise SystemExit(f"adam-stub-status line {n}: boot must be 1 or 2")
+        if polls is not None and polls <= 0:
+            raise SystemExit(f"adam-stub-status line {n}: polls must be > 0 or '-'")
+        if not 0 <= value <= 0xFFFFFFFF:
+            raise SystemExit(f"adam-stub-status line {n}: value is not a 32-bit word")
+        if out and out[-1][0] == boot and out[-1][1] is None:
+            raise SystemExit(f"adam-stub-status line {n}: boot {boot} already ends with '-'")
+        out.append((boot, polls, value))
+    if len(out) > 32:
+        raise SystemExit("adam-stub-status: more than 32 lines (machine limit)")
+    if not out:
+        raise SystemExit("adam-stub-status: no entries")
+    return out
 UNMAPPED = re.compile(
     r"a6700-cp: UNMAPPED (read|write) addr=(0x[0-9a-fA-F]+) size=(\d+) "
     r"val=0x[0-9a-fA-F]+ pc=(0x[0-9a-fA-F]+)")
@@ -334,6 +372,7 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               ospi_flash: Path | None = None,
               pc_sample: bool = False,
               link_bell_out: bool = False,
+              link_peer_pull: bool = False,
               dram_window: bool = False,
               qemu_args: tuple = (), pc_probe: str = "", pc_window: str = "",
               icount: str | None = None, qmp: Path | str | None = None,
@@ -344,7 +383,8 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
               log_level: str = "",
               link_snap: bool = False,
               snapshot_drive: Path | str | None = None,
-              load_tag: str | None = None) -> list[str]:
+              load_tag: str | None = None,
+              adam_opts: str = "") -> list[str]:
     uart = uart or Path(os.devnull)
     if load_tag and not snapshot_drive:
         raise SystemExit("--load-snapshot needs --snapshot-drive")
@@ -385,11 +425,13 @@ def build_cmd(image: Path, mmio_stop: str, cores: int = 4,
             + (f",cp-ospi-flash=on,cp-ospi-flash-image={ospi_flash}" if ospi_flash else "")
             + (",cp-pc-sample=on" if pc_sample else "")
             + (",cp-link-bell-out=on" if link_bell_out else "")
+            + (",cp-link-peer-pull=on" if link_peer_pull else "")
             + (",cp-dram-window=on" if dram_window else "")
             + (f",cp-pc-sample-probe={pc_probe}" if pc_probe else "")
             + (f",cp-pc-sample-window={pc_window}" if pc_window else "")
             + (f",timebase-quantum-ns={timebase_quantum_ns}" if timebase_quantum_ns else "")
             + (",cp-link-snap=on" if link_snap else "")
+            + adam_opts
             + runctl_opts)
     if cp_link:
         opts = append_cp_link(opts, cp_link)
@@ -491,6 +533,28 @@ def run(args: argparse.Namespace) -> dict:
             raise SystemExit(f"--cp-ospi-flash image not found: {ospi_flash}")
         if "," in str(ospi_flash):
             raise SystemExit("--cp-ospi-flash path must not contain ','")
+    # E9428: cp-dma330 / adam-stub / adam-stub-status (all default off)
+    dma330 = getattr(args, "cp_dma330", False)
+    adam_stub = getattr(args, "adam_stub", False)
+    adam_status = getattr(args, "adam_stub_status", None)
+    adam_status_sha = None
+    if adam_stub and (ospi_flash is None or not dma330):
+        raise SystemExit("--adam-stub needs --cp-ospi-flash and --cp-dma330 (E9423 section 5)")
+    if adam_status is not None:
+        if not adam_stub:
+            raise SystemExit("--adam-stub-status needs --adam-stub")
+        adam_status = Path(adam_status).resolve()
+        if "," in str(adam_status) or ";" in str(adam_status):
+            raise SystemExit("--adam-stub-status path must not contain ',' or ';'")
+        data = adam_status.read_bytes()
+        parse_adam_status(data.decode("ascii"))
+        adam_status_sha = hashlib.sha256(data).hexdigest()
+    adam_opts = ((",cp-dma330=on" if dma330 else "") + (",adam-stub=on" if adam_stub else "")
+                 + (f",adam-stub-status={adam_status}" if adam_status else ""))
+    # E9432: opt-in virtual deadline grid that bounds the -icount round-robin slices
+    rr_slice_ns = getattr(args, "rr_slice_ns", 0) or 0
+    if rr_slice_ns:
+        adam_opts += f",cp-rr-slice-ns={rr_slice_ns}"
     cores = args.cores
     if loader_exec:
         loader = True
@@ -539,6 +603,12 @@ def run(args: argparse.Namespace) -> dict:
         until_all = list(dict.fromkeys(
             until + [n for n, k in gate_kinds.items() if k == rcr.STOP_TARGET]
             + (["uart-stop"] if uart_stop else [])))
+        if (icount and loader_exec and not args.idle and not rr_slice_ns
+                and not (getattr(args, "timebase_quantum_ns", 0) or 0)):
+            print("a6700_cp_run: WARNING: -icount with no idle poll, no time-base quantum and no "
+                  "--rr-slice-ns: core 0 can finish both loader releases before cores 1..3 start "
+                  "and they stay in the pen 0xFE0494CC (E9432); pass --rr-slice-ns 1000000",
+                  file=sys.stderr)
         runctl_opts = rcr.runctl_machine_opts(
             out=jsonl, budget_s=args.budget, idle_s=args.idle,
             idle_max_insns=args.idle_max_insns, until=until_all,
@@ -567,6 +637,7 @@ def run(args: argparse.Namespace) -> dict:
                     ospi_model=ospi_model, ospi_flash=ospi_flash,
                     pc_sample=getattr(args, "cp_pc_sample", False),
                     link_bell_out=getattr(args, "cp_link_bell_out", False),
+                    link_peer_pull=getattr(args, "cp_link_peer_pull", False),
                     dram_window=getattr(args, "cp_dram_window", False),
                     qemu_args=tuple(getattr(args, "qemu_arg", None) or ()),
                     pc_probe=getattr(args, "cp_pc_sample_probe", "") or "",
@@ -578,7 +649,7 @@ def run(args: argparse.Namespace) -> dict:
                     log_level=getattr(args, "log_level", "") or "",
                     gates_out=rundir / "pc_gates.log",
                     link_snap=getattr(args, "cp_link_snap", False),
-                    snapshot_drive=snap_drive, load_tag=load_tag)
+                    snapshot_drive=snap_drive, load_tag=load_tag, adam_opts=adam_opts)
     pcs: list = []
     lrs: list = []
     verdict = "exited"
@@ -654,6 +725,9 @@ def run(args: argparse.Namespace) -> dict:
     refusals = [m.group(0) for m in OSPI_REFUSE.finditer(stderr_text)]
     if refusals and verdict == "exited":
         verdict = "ospi-refuse"
+    adam_refusals = [m.group(0) for m in ADAM_REFUSE.finditer(stderr_text)]
+    if adam_refusals and verdict == "exited":
+        verdict = "adam-refuse"
     if verdict == "stalled" and stop is None:
         stop = {"kind": "stalled", "pcs": pcs[-1], "lrs": lrs[-1]}
     summary = {"exit_status": status, "verdict": verdict,
@@ -688,6 +762,12 @@ def run(args: argparse.Namespace) -> dict:
                "cp_ospi_flash_sha256": (hashlib.sha256(ospi_flash.read_bytes()).hexdigest()
                                         if ospi_flash else None),
                "ospi_refuse": refusals[-1] if refusals else None,
+               "cp_dma330": dma330,
+               "cp_rr_slice_ns": rr_slice_ns,
+               "adam_stub": adam_stub,
+               "adam_stub_status": str(adam_status) if adam_status else None,
+               "adam_stub_status_sha256": adam_status_sha,
+               "adam_refuse": adam_refusals[0] if adam_refusals else None,
                "mmio_trace": mmio_trace,
                "cp_link": cp_link,
                "cp_link_chardev": "chl_2" if cp_link else None,
@@ -934,6 +1014,11 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-link-bell-out", action="store_true",
                     help="M5c: pass cp-link-bell-out=on (needs --cp-link): every CP P18.3/P18.2 "
                          "doorbell latch level change sends one BELL frame to the AP; default off")
+    ap.add_argument("--cp-link-peer-pull", action="store_true",
+                    help="M6a (E9422 section 4): pass cp-link-peer-pull=on (needs --cp-link and "
+                         "--dmac-model): a bank-B list whose source equals an AP request slot "
+                         "the AP wrote into the CP ring is served by a READ_REQ in space "
+                         "AP_DRAM; done bit and INTID 403 wait for the READ_RESP; default off")
     ap.add_argument("--cp-link-snap", action="store_true",
                     help="E9413: pass cp-link-snap=on (needs --cp-link): the link endpoint is in "
                          "vmstate and a save is allowed only while the link is quiescent (the link "
@@ -960,6 +1045,19 @@ def main(argv=None) -> int:
     ap.add_argument("--cp-dram-window", action="store_true",
                     help="E9358 opt-in: pass cp-dram-window=on (back PA [0x10000000, 0x80000000) "
                          "as RAM, window table row 1); default off")
+    ap.add_argument("--rr-slice-ns", type=int, default=0, metavar="NS",
+                    help="E9432: pass cp-rr-slice-ns=NS, a no-op virtual timer grid that bounds "
+                         "-icount round-robin slices so cores 1..3 start with core 0 (loader pen "
+                         "release); 0 = off (default); the lockstep co-sim quantum is 1000000")
+    ap.add_argument("--cp-dma330", action="store_true",
+                    help="E9428: pass cp-dma330=on (QEMU pl330 pair with the image's INTIDs; "
+                         "replaces cp-dma-window); default off")
+    ap.add_argument("--adam-stub", action="store_true",
+                    help="E9428: pass adam-stub=on (E9423 section 5 contract; needs "
+                         "--cp-ospi-flash and --cp-dma330); default off")
+    ap.add_argument("--adam-stub-status", metavar="PATH", default=None,
+                    help="E9428: declared [A] status script (lines 'boot polls value'); "
+                         "validated before QEMU starts")
     ap.add_argument("--cp-ospi-flash", type=Path, metavar="IMAGE", default=None,
                     help="E9356: pass cp-ospi-flash=on with the constructed NOR image "
                          "(implies --cp-ospi-model): STIG RDSR, PHY-ready; default off")

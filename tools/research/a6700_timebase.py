@@ -19,7 +19,8 @@ declared time bases (``--timebase`` of ``a6700_link_harness``):
 
 Everything here is host tooling: no camera, no firmware write.  QMP is used only through
 ``qom-get``, ``query-replay``, ``query-status`` and ``cont`` on a Unix socket the harness
-created.  [I] Reading ``vclock-ns`` does not perturb the guest; lockstep pauses it on purpose.
+created, plus (E9413 pair snapshots, a6700_cosim_snapshot) ``human-monitor-command`` ``savevm`` /
+``info snapshots`` while both machines are paused at a boundary.  [I] Reading ``vclock-ns`` does not perturb the guest; lockstep pauses it on purpose.
 [U] No two-run comparison exists yet (needs a QEMU slot).
 """
 
