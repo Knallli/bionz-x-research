@@ -258,6 +258,8 @@ records = [
   "E9524",
   # E9525 (static, CP census round 4): Haiku page families, ADF P0 overrides, failure patterns (claims C8720-C8723).
   "E9525",
+  # E9526 (static, CP census round 5, partial): Haiku register/function work, Icdt CP side, bundled gate list, resume list (claims C8724-C8726).
+  "E9526",
   # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
   "E9498",
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
@@ -4378,3 +4380,25 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9525 [U, escalation list]: AIF dumper pages F3822000/F3832000/F3922000/F3932000, F3830000, F3850000 and register F3411304 failed verification twice (per-block gates F3822204, F3832204, F3922204, F3932204; accessor 0x7948C8 reads F3850700); census denominator misses 31 registers (list workers/r4/retry-aif-gaps.txt)."
 evidence = ["E9525"]
+
+[[claim]]
+id = "C8724"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9526 [O, verifier PASS]: the CP has no register-level step for an AP bank-A q=5 Icdt transfer: the AP writes CP DRAM and rings INTID 290 (IN0, handler 0xBD2330) or 289 (IN1, handler 0xBD2348), binding table 0xE8C244/0xE8C260; the E9551 refusal is an AP-side link-model decision; CP init 0x561320 writes F6780000 +0x0C/+0x2C/+0x54/+0xA8/+0x90/+0xC4."
+evidence = ["E9526", "E9551"]
+
+[[claim]]
+id = "C8725"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9526 [O, verifier PASS for tasks 0xb9/0xba]: trampoline 0xB277DC dispatches [obj+0] pmf with obj = [0x1A73B20+4*id]; the 43 tasks 0x7d..0xaa have RAM objects (wrappers 0xB27816/0xBFE4C2) and are not statically resolvable (back at LOCATED); task:0xb9/0xba are two receivers on mailbox id 0x008F013A (body 0x55BBA4, endless receive, timeout -1); ISP 0x00b5f4dc is not a poll; VPH state word 0x017059b0 gates the block writers 0x7942a8/0x794334/0x2708c0."
+evidence = ["E9526"]
+
+[[claim]]
+id = "C8726"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9526 [U, partial round]: page-level CONTRACT synthesis for F3830000/F3850000 (Sonnet escalation) was cancelled unstarted; F3822000/F3832000/F3922000/F3932000, register F3411304, 0xF3932204 (gate overwritten by mov.w at 0x25E1B2) and the census gap page F3A50000 remain open; bundled probe gate list artifacts/a6700-boot/gates/cpmap_r5_probe_gates.txt not run."
+evidence = ["E9526"]
+

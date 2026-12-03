@@ -20,6 +20,46 @@
         },
         "round": 1,
         "rule": "new pages, registers and functions carry source=audit (state LOCATED); existing items keep state, evidence, verifier mark and note; contracts, INTIDs and tasks are unchanged"
+      },
+      {
+        "added": {
+          "contracts": 0,
+          "functions": 6,
+          "intids": 0,
+          "pages": 0,
+          "registers": 25,
+          "tasks": 0
+        },
+        "previous_counts": {
+          "contracts": 22,
+          "functions": 4093,
+          "intids": 194,
+          "pages": 175,
+          "registers": 3071,
+          "tasks": 280
+        },
+        "round": 2,
+        "rule": "new pages, registers and functions carry source=audit (state LOCATED); existing items keep state, evidence, verifier mark and note; contracts, INTIDs and tasks are unchanged"
+      },
+      {
+        "added": {
+          "contracts": 0,
+          "functions": 0,
+          "intids": 0,
+          "pages": 0,
+          "registers": 55,
+          "tasks": 0
+        },
+        "previous_counts": {
+          "contracts": 22,
+          "functions": 4099,
+          "intids": 194,
+          "pages": 175,
+          "registers": 3096,
+          "tasks": 280
+        },
+        "round": 3,
+        "rule": "new pages, registers and functions carry source=audit (state LOCATED); existing items keep state, evidence, verifier mark and note; contracts, INTIDs and tasks are unchanged"
       }
     ]
   },
@@ -28,10 +68,10 @@
     "AIF": {
       "contracts": 2,
       "filename": "AIF.json",
-      "functions": 153,
+      "functions": 159,
       "intids": 29,
       "pages": 52,
-      "registers": 864,
+      "registers": 944,
       "tasks": 0
     },
     "GPE": {
@@ -143,13 +183,13 @@
       "tasks": 0
     }
   },
-  "functions_count": 4093,
+  "functions_count": 4099,
   "image_base": "0x00108000",
   "image_bytes": 17892024,
   "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
   "intids_count": 194,
   "pages_count": 175,
-  "registers_count": 3071,
+  "registers_count": 3151,
   "schema": "cpmap-denominators-v1",
   "sources": {
     "by_domain": {
@@ -158,7 +198,7 @@
           "table": 2
         },
         "functions": {
-          "audit": 31,
+          "audit": 37,
           "ghidra": 102,
           "sweep": 20
         },
@@ -171,7 +211,7 @@
           "sweep": 15
         },
         "registers": {
-          "audit": 113,
+          "audit": 193,
           "ghidra": 378,
           "sweep": 373
         },
@@ -446,7 +486,7 @@
         "table": 22
       },
       "functions": {
-        "audit": 347,
+        "audit": 353,
         "ghidra": 1864,
         "sweep": 1882
       },
@@ -460,7 +500,7 @@
         "table-indirect": 43
       },
       "registers": {
-        "audit": 306,
+        "audit": 386,
         "ghidra": 1663,
         "sweep": 1102
       },
@@ -471,7 +511,7 @@
   },
   "sources_rule": "Every item counts once in its metric denominator and in the overall percentage, whatever its source; the per-source counts below split the same totals (ghidra + sweep + table-indirect + table = denominator).",
   "tasks_count": 280,
-  "version": 2,
+  "version": 4,
   "weights": {
     "contracts": 0.2,
     "functions": 0.15,

@@ -9,7 +9,7 @@ Nothing here was run: no QEMU, no camera, no USB. Labels: **[O]** observed in di
 
 ## For development agents (live; updated at the end of every round)
 
-- **Round:** 4 complete ([E9525](evidence/9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md)); all workers and verifiers are Haiku 5.5 (owner rule 2026-12-03). Overall maturity **40.9 %** (`python -m tools.research.cpmap_dashboard --check`). ADF readiness (E9519/E9550/E9551): INTID `0xFB` is the MTG RECV sync channel; 13 declared P0 items in [p0-overrides.json](a6700-cp/cp-map/p0-overrides.json) and the `items` section of sim-priority.json; chain in [adf-readiness-chain.md](a6700-cp/cp-map/contracts/adf-readiness-chain.md).
+- **Round:** 5 partial ([E9526](evidence/9526-a6700-cp-static-census-round-5-partial-haiku-register-function-level-icdt-cp-side-gate-list-and-resume-list.md)); round 4 complete ([E9525](evidence/9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md)); all workers and verifiers are Haiku 5.5 (owner rule 2026-12-03). Overall maturity **40.9 %** (`python -m tools.research.cpmap_dashboard --check`). ADF readiness (E9519/E9550/E9551): INTID `0xFB` is the MTG RECV sync channel; 13 declared P0 items in [p0-overrides.json](a6700-cp/cp-map/p0-overrides.json) and the `items` section of sim-priority.json; chain in [adf-readiness-chain.md](a6700-cp/cp-map/contracts/adf-readiness-chain.md).
 - **Query:** `python -m tools.research.cpmap_query <cp-address | page:0xF42A0000 | intid:0xA0 | task:0xE5 | fn:0x00BC7524 | domain id>`. Every answer prints the item **state** (`LOCATED` = tool-found lead, `DECODED` = code read, `CONTRACT`, `RESIDUE`), the **verifier mark** (`PASS` / `FAIL` / `unverified`) and a `reach [I static]` line. Shards: [docs/a6700-cp/cp-map/shards/](a6700-cp/cp-map/shards/); method: [cp-map/README.md](a6700-cp/cp-map/README.md).
 - **Simulator priority:** [sim-priority.json](a6700-cp/cp-map/sim-priority.json) classes every page P0 (unmodelled/partial and reached early, or polled, or an IRQ source without a model), P1 (unmodelled/partial, reached via tasks/ISRs), P2 (opt-in/mapped with an unmodelled poll), P3. Counts (round 4): P0 15, P1 103, P2 4, P3 53, plus 13 declared P0 items (INTID/task/function). P0 pages: `0xF1247000`, `0xF1250000` (also reached early: boot list 1 depth 2), `0xF1388000`, `0xF13A8000`, `0xF3490000`, `0xF3590000`, `0xF35A0000`, `0xF35A1000`, `0xF42A0000`, `0xF5412000`. Contracts for them: `docs/a6700-cp/cp-map/contracts/` (round 3). Ranking by static reach: [reach-ranking.md](a6700-cp/cp-map/reach-ranking.md).
 - **Quality caveats:** (1) `DECODED` + `unverified` is a worker reading nobody checked; rely on `PASS`. Round-1/2 verifier precision on random samples was 88-100 % per worker. A `FAIL` item is back at `LOCATED` and its note says what is wrong. (2) About 2,400 functions and 900 registers are `DECODED` by the deterministic classifier `cpmap_fieldscan` (verified 66/67 functions, 42/42 registers by an independent re-execution): that is **mechanics only** (address, width, direction, mask, shift, constants), not field meaning. (3) Sites are static candidates, never runtime observations. (4) Static reach is weak: only 6 of 163 pages are reached from boot lists 1/2 or the phase task, because 99 % of indirect calls (C++ virtual calls) are unresolved; "not reached statically" is not "unreachable". (5) Denominators miss computed-base pages (about 33) and some code outside Ghidra functions (the round-3 coverage audit is checking). Round 4: page-level CONTRACT claims by Haiku workers failed verification (13 of 13 AIF pages); rely on PASS marks and the escalation list in E9525; register-level Haiku work verified 90-100 %.
@@ -25,22 +25,34 @@ Nothing here was run: no QEMU, no camera, no USB. Labels: **[O]** observed in di
 
 ## Progress
 
-| Metric | Weight | Denominator | Maturity | States (round 4) |
+| Metric | Weight | Denominator | Maturity | States (round 5, partial) |
 | --- | ---: | ---: | ---: | --- |
 | Research contracts | 20 % | 22 | 28.9 % | CONTRACT 2, DECODED 1, LOCATED 15, UNMAPPED 4 |
 | Target device pages | 15 % | 175 | 43.3 % | CONTRACT 3, CONTRACT (needs-runtime) 7, DECODED 74, LOCATED 91 |
-| Register addresses | 30 % | 3,071 | 45.5 % | DECODED 1,764, LOCATED 1,293, RESIDUE 14 |
-| Accessor functions | 15 % | 4,093 | 49.4 % | DECODED 2,846, LOCATED 1,242, RESIDUE 5 |
+| Register addresses | 30 % | 3,151 | 46.8 % | DECODED 1,935, LOCATED 1,202, RESIDUE 14 |
+| Accessor functions | 15 % | 4,099 | 50.5 % | DECODED 2,974, LOCATED 1,120, RESIDUE 5 |
 | INTIDs | 10 % | 194 | 42.7 % | DECODED 98, LOCATED 96 |
-| RTOS tasks | 10 % | 280 | 32.9 % | DECODED 63, LOCATED 217 |
+| RTOS tasks | 10 % | 280 | 27.5 % | DECODED 20, LOCATED 260 |
 
-History: Phase A 27.02 % -> round 1 29.05 % -> round 2 38.63 % -> round 3 38.56 % (denominators grew) -> round 4 40.87 % (of which about 2,400 functions and 900 registers are classifier mechanics). Sections 1-5 below are the Phase-0 text ([E9510](evidence/9510-a6700-cp-static-mmio-intno-task-census.md), noisy MMIO leads); its denominators and ranked list are **superseded** by this page's top sections, [E9520](evidence/9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md), [E9521](evidence/9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md) and E9522.
+History: Phase A 27.02 % -> round 1 29.05 % -> round 2 38.63 % -> round 3 38.56 % (denominators grew) -> round 4 40.87 % -> round 5 (partial) 40.90 % (tasks lost 43 unresolvable DECODED; of which about 2,400 functions and 900 registers are classifier mechanics). Sections 1-5 below are the Phase-0 text ([E9510](evidence/9510-a6700-cp-static-mmio-intno-task-census.md), noisy MMIO leads); its denominators and ranked list are **superseded** by this page's top sections, [E9520](evidence/9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md), [E9521](evidence/9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md) and E9522.
 
 | Item | Value |
 | --- | --- |
 | Input | `artifacts/a6700-boot/cp-fw/cpapp-b.bin`, SHA-256 `61b7fe5c...3559`, CP VA = file offset + `0x108000` |
 | Swarm | 9 Haiku 5.5 workers (7 MMIO range shards, INTNO, tasks), 1 Sonnet 5.5 verifier (seed 5510) |
 | Quality | INTNO and task shards 100 % on the sample; MMIO shards 0-88 % (below). Treat the raw MMIO counts as leads |
+
+
+### Resume here (round 5 was closed early; state 2026-12-03)
+
+Denominators 3,151 registers (incl. 80 declared via `declared-items.json`) / 4,099 functions; 40.90 %; `cpmap_dashboard --check`, cpmap tests (138) and `knowledge_map build/check` green. P0 declared items: 19 (6 CP-side Icdt items added). Round-5 workers and verifiers: E9526.
+
+1. **Escalation list (page level, one Sonnet child at a time, P1 first):** pages `0xf3830000`, `0xf3850000` (a Sonnet child was cancelled unstarted; brief reusable from E9526 section 1 and `artifacts/analysis/cpmap/briefs/r5_common.md`), then `0xf3822000`, `0xf3832000`, `0xf3922000`, `0xf3932000` (P3), register `0xf3411304`. Known: `0xf3932204` gate is overwritten by `mov.w r0,#0x10000` at `0x25E1B2` (verifier FAIL of the old note).
+2. **Census gaps:** page `0xf3a50000` (9 registers, `workers/r5/declare-unknown-pages.json`) needs a page declaration; `F300C434..F300C46C` slots, `F4331420..143C`, `F41010fc..F46010fc`, `f1280404` not in denominators.
+3. **Round-5 leftovers for Haiku:** the 41 LOCATED trampoline tasks (`task:0x4b..0x73`) plus the 43 re-demoted `0x7d..0xaa` need the writers of the RAM objects behind `0xB27816`/`0xBFE4C2` (separate trace) or the probe; `0x0069A880` second exinf dispatcher; ISP bases `0x0051cb1c`, `0x0051c308`, `0x0051c7c8`, `0x00519bf4`, `0x00519cc8`, `0x0050aa10`; RES `0xf1246000`, f1248000 loop registers, `0x0038ea70`, `0x0038efac`; `0xf5410814/004/af0/aa8`; the 107 LOCATED `f4808000` registers; AIF blocks after `0x25D3D2` and `F3820600+`; 8 callers of `0x00afe89a`; `0x002708c0` and `0x00ba7a42` bodies; VPH `f54c1200/1280` (E9480/E9481) not covered.
+4. **FAIL items back at LOCATED (retry):** `0x007942a8`, `0xf5410214`, `0x005897fc`, `0x00afe89a`, `0xf300c304`, `0xf811e700`, `0xf67800c4`, `0xf678000c`, `0xf3932204`; r5 DECODED items beyond the verifier samples are still `unverified` (rerun verifiers on the remainder).
+5. **Needs-runtime probes:** one bundled, un-run gate list `artifacts/a6700-boot/gates/cpmap_r5_probe_gates.txt` (task struct `0x016EF8A4`/table `0x01A73B20`, ADF chain, `0x38E6CE`, `0x58737E`, `0xBB749E`, `0xA46F64` f4808000 spin, ISP reads, VPH state word, dumper gates, Icdt bells, mailbox tasks); `regs=` placeholders must be refined before the run.
+6. **Later rounds:** the 22 contracts (4 UNMAPPED), RESIDUE decisions (`0xF0000000`, INTID `0x1B2`), computed-base pages (about 33), 258 audit misses, then final report at 100 % or a documented residual.
 
 ## 1. Denominators
 

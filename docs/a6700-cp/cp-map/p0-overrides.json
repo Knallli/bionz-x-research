@@ -2,18 +2,177 @@
  "schema": "cpmap-p0-overrides-v1",
  "label": "Declared P0 items for the simulator; evidence-cited, IDs and addresses only. Source of the `items` section of sim-priority.json.",
  "items": [
-  {"key": "intid:0x0fb", "kind": "intid", "reason": "ADF readiness: SYS_EVENT class-5 tick source (MTG RECV sync channel, period register 0xF5410A30 bit 31 enable, counter 0xF54115BC); nothing in the sim raises it", "evidence": ["E9519", "E9550", "contracts/adf-readiness-chain.md"]},
-  {"key": "task:0x33", "kind": "task", "reason": "SYS_EVENT service task (entry 0x1E3258, mailbox 0x928C0786, dispatcher 0x1E3494) turns the INTID 0xFB tick into the class-5 broadcast", "evidence": ["E9519", "E9550", "contracts/adf-readiness-chain.md"]},
-  {"key": "fn:0x001e396c", "kind": "function", "reason": "notify routine and ISR body of INTID 0xFB (class-5 send; reads MTG counter 0xF54115BC and 0xF5410800 bit 28)", "evidence": ["E9550"]},
-  {"key": "fn:0x001e3494", "kind": "function", "reason": "SYS_EVENT dispatcher; broadcasts class 5 to the subscriber queue", "evidence": ["E9519"]},
-  {"key": "fn:0x006a7a42", "kind": "function", "reason": "INTNO slot 7 stub of INTID 0xFB: movs r0,#5; b.w 0x1E396C", "evidence": ["E9519", "E9550"]},
-  {"key": "fn:0x00666990", "kind": "function", "reason": "ADF tick handler (kind-4 entry of table 0x10B1470); advances AVIO and AUDIOIP readiness callbacks", "evidence": ["E9519"]},
-  {"key": "fn:0x00669d1a", "kind": "function", "reason": "ADF cycle over table 0x10B1470, called from router 0x1943F0 case 0x928C0786", "evidence": ["E9519"]},
-  {"key": "fn:0x001943f0", "kind": "function", "reason": "kind-2 router; case source 0x928C0786 starts the ADF cycle", "evidence": ["E9519"]},
-  {"key": "fn:0x00193aa4", "kind": "function", "reason": "ADF mode word 0x10B05E8 := 2 only after both completion flags 0x10B05EC/0x10B05F0 are set", "evidence": ["E9519", "contracts/adf-readiness-chain.md"]},
-  {"key": "fn:0x00193b30", "kind": "function", "reason": "AVIO readiness callback (completion thunk 0x66694C path)", "evidence": ["E9519"]},
-  {"key": "fn:0x00193a18", "kind": "function", "reason": "AUDIOIP readiness callback (completion thunk 0x6669C8 path)", "evidence": ["E9519"]},
-  {"key": "fn:0x00513468", "kind": "function", "reason": "AUDIOIP 0x19C0A64 init on the ADF readiness path", "evidence": ["E9519"]},
-  {"key": "fn:0x006f739c", "kind": "function", "reason": "Glee boot init reading Backup items 0x5E016A.. and 0xF900D2/0xF90486/0xF90487; Backup item 0x5E028A blocks AVIO/AUDIOIP when unmapped", "evidence": ["E9519", "contracts/adf-readiness-chain.md"]}
+  {
+   "key": "intid:0x0fb",
+   "kind": "intid",
+   "reason": "ADF readiness: SYS_EVENT class-5 tick source (MTG RECV sync channel, period register 0xF5410A30 bit 31 enable, counter 0xF54115BC); nothing in the sim raises it. OBSERVED [O] in E9551: tick raised by cp-mtg-recv-tick, ADF mode 2 reached, parked HDMI frame drained",
+   "evidence": [
+    "E9519",
+    "E9550",
+    "contracts/adf-readiness-chain.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "task:0x33",
+   "kind": "task",
+   "reason": "SYS_EVENT service task (entry 0x1E3258, mailbox 0x928C0786, dispatcher 0x1E3494) turns the INTID 0xFB tick into the class-5 broadcast. OBSERVED [O] in E9551: tick raised by cp-mtg-recv-tick, ADF mode 2 reached, parked HDMI frame drained",
+   "evidence": [
+    "E9519",
+    "E9550",
+    "contracts/adf-readiness-chain.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x001e396c",
+   "kind": "function",
+   "reason": "notify routine and ISR body of INTID 0xFB (class-5 send; reads MTG counter 0xF54115BC and 0xF5410800 bit 28). OBSERVED [O] in E9551 with opt-in cp-mtg-recv-tick: sys_ev_notify gate hit",
+   "evidence": [
+    "E9550",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x001e3494",
+   "kind": "function",
+   "reason": "SYS_EVENT dispatcher; broadcasts class 5 to the subscriber queue",
+   "evidence": [
+    "E9519"
+   ]
+  },
+  {
+   "key": "fn:0x006a7a42",
+   "kind": "function",
+   "reason": "INTNO slot 7 stub of INTID 0xFB: movs r0,#5; b.w 0x1E396C",
+   "evidence": [
+    "E9519",
+    "E9550"
+   ]
+  },
+  {
+   "key": "fn:0x00666990",
+   "kind": "function",
+   "reason": "ADF tick handler (kind-4 entry of table 0x10B1470); advances AVIO and AUDIOIP readiness callbacks. OBSERVED [O] in E9551 with opt-in cp-mtg-recv-tick: adf_tick4 gate hit",
+   "evidence": [
+    "E9519",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00669d1a",
+   "kind": "function",
+   "reason": "ADF cycle over table 0x10B1470, called from router 0x1943F0 case 0x928C0786. OBSERVED [O] in E9551 with opt-in cp-mtg-recv-tick: adf_cycle gate hit",
+   "evidence": [
+    "E9519",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x001943f0",
+   "kind": "function",
+   "reason": "kind-2 router; case source 0x928C0786 starts the ADF cycle. OBSERVED [O] in E9551 with opt-in cp-mtg-recv-tick: w_by_src gate hit",
+   "evidence": [
+    "E9519",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00193aa4",
+   "kind": "function",
+   "reason": "ADF mode word 0x10B05E8 := 2 only after both completion flags 0x10B05EC/0x10B05F0 are set. OBSERVED [O] in E9551 with opt-in cp-mtg-recv-tick: ready_chk gate (2 hits, ADF mode 2) hit",
+   "evidence": [
+    "E9519",
+    "contracts/adf-readiness-chain.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00193b30",
+   "kind": "function",
+   "reason": "AVIO readiness callback (completion thunk 0x66694C path)",
+   "evidence": [
+    "E9519"
+   ]
+  },
+  {
+   "key": "fn:0x00193a18",
+   "kind": "function",
+   "reason": "AUDIOIP readiness callback (completion thunk 0x6669C8 path)",
+   "evidence": [
+    "E9519"
+   ]
+  },
+  {
+   "key": "fn:0x00513468",
+   "kind": "function",
+   "reason": "AUDIOIP 0x19C0A64 init on the ADF readiness path",
+   "evidence": [
+    "E9519"
+   ]
+  },
+  {
+   "key": "fn:0x006f739c",
+   "kind": "function",
+   "reason": "Glee boot init reading Backup items 0x5E016A.. and 0xF900D2/0xF90486/0xF90487; Backup item 0x5E028A blocks AVIO/AUDIOIP when unmapped",
+   "evidence": [
+    "E9519",
+    "contracts/adf-readiness-chain.md"
+   ]
+  },
+  {
+   "key": "fn:0x00bd2330",
+   "kind": "fn",
+   "reason": "Icdt path: CP doorbell INTID 290 (IN0) handler; CP side of the AP bank-A q=5 transfer (AP writes CP DRAM, then rings the bell)",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00bd2348",
+   "kind": "fn",
+   "reason": "Icdt path: CP doorbell INTID 289 (IN1) handler; dispatches 0xBD27D2(idx) to event objects at 0x016ADE20/0x016ADED0",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00bd27d2",
+   "kind": "fn",
+   "reason": "Icdt path: CP event dispatch for AP PCIe-DMA notifications",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "fn:0x00561320",
+   "kind": "fn",
+   "reason": "Icdt path: CP init writing the Icdt link registers (+0x0C/+0x2C/+0x54/+0xA8/+0x90/+0xC4 at 0xF6780000)",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "intid:0x122",
+   "kind": "intid",
+   "reason": "Icdt path: CP doorbell INTID 290 (IN0), see icdt-pcidma-cp-side.md",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  },
+  {
+   "key": "intid:0x121",
+   "kind": "intid",
+   "reason": "Icdt path: CP doorbell INTID 289 (IN1), see icdt-pcidma-cp-side.md",
+   "evidence": [
+    "contracts/icdt-pcidma-cp-side.md",
+    "E9551"
+   ]
+  }
  ]
 }

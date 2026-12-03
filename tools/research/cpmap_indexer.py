@@ -578,6 +578,36 @@ def slice_items(map_dir: Path, domain: str | None, states: set[str], metric: str
 # --------------------------------------------------------------------------- cli
 
 
+def apply_declared(db: Path, declared: Path, out: Path) -> dict:
+    """Copy ``db`` to ``out`` and add the registers/functions of a declared-items file (items that code read by
+    workers proves but the literal census misses). Rows get zero access counts and origin ``declared``."""
+    import shutil
+    doc = json.loads(declared.read_text(encoding="utf-8"))
+    shutil.copyfile(db, out)
+    conn = sqlite3.connect(out)
+    added = {"registers": 0, "functions": 0}
+    try:
+        for it in doc.get("registers", []):
+            addr = int(it["key"], 16)
+            row = conn.execute("SELECT domain FROM pages WHERE page=?", (addr & ~0xFFF,)).fetchone()
+            if row is None:
+                raise IndexError_(f"declared register {it['key']} is on no census page")
+            if conn.execute("SELECT 1 FROM registers WHERE address=?", (addr,)).fetchone():
+                continue
+            conn.execute("INSERT INTO registers VALUES (?,?,?,0,0,0,0,0,'','declared','')", (addr, addr & ~0xFFF, row[0]))
+            added["registers"] += 1
+        for it in doc.get("functions", []):
+            va = int(it["key"], 16)
+            if conn.execute("SELECT 1 FROM functions WHERE va=?", (va,)).fetchone():
+                continue
+            conn.execute("INSERT INTO functions VALUES (?,?,0,?,'',0,0,0,0)", (va, it.get("mode", "thumb"), it["domain"]))
+            added["functions"] += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return added
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Build, slice and merge the CP static census map.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -597,6 +627,10 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--no-cache", action="store_true",
                    help="ignore the scan/sweep result cache in artifacts/cache/cpmap (always recompute)")
     b.add_argument("--workers", type=int, help="scan worker processes (default: CPU count; 1 = single process)")
+    dc = sub.add_parser("declare")
+    dc.add_argument("--db", default="artifacts/analysis/cpmap/cpmap.sqlite")
+    dc.add_argument("--declared", default="docs/a6700-cp/cp-map/declared-items.json")
+    dc.add_argument("--out", default="artifacts/analysis/cpmap/cpmap-declared.sqlite")
     lc = sub.add_parser("compare-legacy")
     lc.add_argument("--db", default="artifacts/analysis/cpmap/cpmap.sqlite")
     lc.add_argument("--legacy-dir", default="docs/a6700-cp/cp-map/shards/legacy")
@@ -648,6 +682,9 @@ def main(argv: list[str] | None = None) -> int:
         counts = shards.build_shards(db, map_out, legacy, allow_drop=args.allow_drop, audit_round=args.audit_round)
         summary = dashboard.write(map_out)
         print(f"cpmap index built: {counts}, overall maturity {summary['overall_pct']:.2f} %")
+        return 0
+    if args.cmd == "declare":
+        print(json.dumps(apply_declared(Path(args.db), Path(args.declared), Path(args.out))))
         return 0
     if args.cmd == "compare-legacy":
         r = compare_legacy(Path(args.db), Path(args.legacy_dir), Path(args.image))

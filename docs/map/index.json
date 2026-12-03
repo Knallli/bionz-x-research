@@ -4052,7 +4052,10 @@
         "C8720",
         "C8721",
         "C8722",
-        "C8723"
+        "C8723",
+        "C8724",
+        "C8725",
+        "C8726"
       ],
       "inactive_claims": [
         "C49",
@@ -37531,6 +37534,29 @@
         "status": "open"
       }
     ],
+    "E9526": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8724",
+        "file": "9526-a6700-cp-static-census-round-5-partial-haiku-register-function-level-icdt-cp-side-gate-list-and-resume-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8725",
+        "file": "9526-a6700-cp-static-census-round-5-partial-haiku-register-function-level-icdt-cp-side-gate-list-and-resume-list.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8726",
+        "file": "9526-a6700-cp-static-census-round-5-partial-haiku-register-function-level-icdt-cp-side-gate-list-and-resume-list.md",
+        "status": "open"
+      }
+    ],
     "E9550": [
       {
         "area": "qemu-a6700",
@@ -37680,6 +37706,13 @@
         "id": "C8856",
         "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8724",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "open"
       }
     ],
     "E9552": [
@@ -44276,6 +44309,9 @@
       "qemu-a6700"
     ],
     "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md": [
+      "qemu-a6700"
+    ],
+    "9526-a6700-cp-static-census-round-5-partial-haiku-register-function-level-icdt-cp-side-gate-list-and-resume-list.md": [
       "qemu-a6700"
     ],
     "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md": [

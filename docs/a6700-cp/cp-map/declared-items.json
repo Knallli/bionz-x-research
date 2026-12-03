@@ -1,0 +1,699 @@
+{
+ "schema": "cpmap-declared-items-v1",
+ "label": "Registers and functions that code read by workers proves but the literal census misses (E9525); ingested by `cpmap_indexer declare`; IDs and addresses only.",
+ "registers": [
+  {
+   "key": "0xf300c300",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c304",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c308",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c30c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c310",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c400",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf300c430",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf341041c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3410420",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf382041c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820420",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820820",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820900",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820910",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820918",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf382091c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3820920",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3830018",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf383001c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3830020",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3830028",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf383002c",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3830048",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3830400",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3850604",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ],
+   "via": "worker-read, base through pointer or movw/movt gap"
+  },
+  {
+   "key": "0xf3950604",
+   "evidence": [
+    "disasm:0x0079474c",
+    "disasm:0x0079476a"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3950610",
+   "evidence": [
+    "disasm:0x00794798",
+    "disasm:0x007947b6"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3850700",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x007948d0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507c8",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794906"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507cc",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794922"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507d0",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x0079491e"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507d4",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x0079491a"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507e8",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794916"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38507ec",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794912"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3950700",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x0079490a"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507c8",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794906"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507cc",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794922"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507d0",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x0079491e"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507d4",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x0079491a"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507e8",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794916"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39507ec",
+   "evidence": [
+    "disasm:0x007948c8",
+    "disasm:0x00794912"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c600",
+   "evidence": [
+    "disasm:0x00b54ffe",
+    "disasm:0x00b55014"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c900",
+   "evidence": [
+    "disasm:0x00b54ffe",
+    "disasm:0x00b55014"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c604",
+   "evidence": [
+    "disasm:0x00b55018",
+    "disasm:0x00b5502e"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c904",
+   "evidence": [
+    "disasm:0x00b55018",
+    "disasm:0x00b5502e"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c608",
+   "evidence": [
+    "disasm:0x00b55032",
+    "disasm:0x00b55048"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c908",
+   "evidence": [
+    "disasm:0x00b55032",
+    "disasm:0x00b55048"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c60c",
+   "evidence": [
+    "disasm:0x00b5504c",
+    "disasm:0x00b55062"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c90c",
+   "evidence": [
+    "disasm:0x00b5504c",
+    "disasm:0x00b55062"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c610",
+   "evidence": [
+    "disasm:0x00b55066",
+    "disasm:0x00b5507c"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c910",
+   "evidence": [
+    "disasm:0x00b55066",
+    "disasm:0x00b5507c"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c700",
+   "evidence": [
+    "disasm:0x00b54fc4",
+    "disasm:0x00b54fd6"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300ca00",
+   "evidence": [
+    "disasm:0x00b54fc4",
+    "disasm:0x00b54fd6"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300c730",
+   "evidence": [
+    "disasm:0x00b54fe0",
+    "disasm:0x00b54ffa"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf300ca30",
+   "evidence": [
+    "disasm:0x00b54fe0",
+    "disasm:0x00b54ffa"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820400",
+   "evidence": [
+    "disasm:0x0025d1bc",
+    "disasm:0x0025d1d2"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820410",
+   "evidence": [
+    "disasm:0x0025d1d8",
+    "disasm:0x0025d1dc"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820418",
+   "evidence": [
+    "disasm:0x0025d1e0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820800",
+   "evidence": [
+    "disasm:0x0025d2c6",
+    "disasm:0x0025d2d2"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820810",
+   "evidence": [
+    "disasm:0x0025d2d8"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820818",
+   "evidence": [
+    "disasm:0x0025d2e0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf382081c",
+   "evidence": [
+    "disasm:0x0025d2e4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820018",
+   "evidence": [
+    "disasm:0x0025d196"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf382001c",
+   "evidence": [
+    "disasm:0x0025d198"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820020",
+   "evidence": [
+    "disasm:0x0025d19a"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820024",
+   "evidence": [
+    "disasm:0x0025d19c"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820028",
+   "evidence": [
+    "disasm:0x0025d192"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3820048",
+   "evidence": [
+    "disasm:0x0025d194"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3830410",
+   "evidence": [
+    "disasm:0x0025d3a0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3830418",
+   "evidence": [
+    "disasm:0x0025d3a4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf383041c",
+   "evidence": [
+    "disasm:0x0025d3ae"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3830420",
+   "evidence": [
+    "disasm:0x0025d3b0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3832388",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8b4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf383238c",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8b8"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3832394",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8bc"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3832398",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8be"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf383239c",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8c0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38323a0",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8f4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf38323a8",
+   "evidence": [
+    "disasm:0x004969a8",
+    "disasm:0x00afe8f8"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3932388",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8b4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf393238c",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8b8"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3932394",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8bc"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf3932398",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8be"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf393239c",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8c0"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39323a0",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8f4"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  },
+  {
+   "key": "0xf39323a8",
+   "evidence": [
+    "disasm:0x004969bc",
+    "disasm:0x00afe8f8"
+   ],
+   "via": "worker-read, round 5 (r5-gaps)"
+  }
+ ],
+ "functions": [
+  {
+   "key": "0x0079474c",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  },
+  {
+   "key": "0x00794798",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  },
+  {
+   "key": "0x00afe89a",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  },
+  {
+   "key": "0x00b54fc4",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  },
+  {
+   "key": "0x00b54fe0",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  },
+  {
+   "key": "0x00b54ffe",
+   "domain": "AIF",
+   "evidence": [
+    "disasm: round-4 retry (E9525)"
+   ]
+  }
+ ]
+}
