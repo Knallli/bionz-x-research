@@ -240,6 +240,8 @@ records = [
   "E9518",
   # E9519 (co-sim + static): both ADF readiness callbacks (AUDIOIP 0x6669C9, AVIO 0x66694D) are driven only by the ADF kind-4 tick, run on a SYS_EVENT class-5 broadcast raised only by the ISR of INTID 0xFB; zero ticks in 13.5 s; no evidence-backed source contract (claims C8827-C8836)
   "E9519",
+  # E9550 (static): INTID 0xFB is the MTG RECV sync channel (name array is INTID-indexed, not INT_NO_ZPD_GENERAL); the ISR reads MTG state; period is the guest-programmed RECV register 0xF5410A30; contract proposal (claims C8837-C8845)
+  "E9550",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4126,7 +4128,8 @@ evidence = ["E9519"]
 [[claim]]
 id = "C8830"
 entities = ["qemu.a6700-cp-machine"]
-status = "inference"
+status = "retracted"
+superseded_by = "C8837"
 text = "E9519 [I static + A]: class 5 is produced only by notify routine 0x1E396C(5) via stub 0x6A7A42 (movs r0,#5; b.w 0x1E396C), which is the ISR handler of INTNO slot 7, INTID 0xFB (INT_NO_ZPD_GENERAL, name alignment of array 0xE8CB98 is [A]). The stub reads no device register. Task 0x33 enables INTID 0xFB at start (0x6A78F0). One data reference to the stub (0xE8B730); indirect producers are not excluded (H24)."
 evidence = ["E9519"]
 
@@ -4161,16 +4164,81 @@ evidence = ["E9519"]
 [[claim]]
 id = "C8835"
 entities = ["qemu.a6700-cp-machine"]
-status = "inference"
+status = "retracted"
+superseded_by = "C8837"
 text = "E9519 [I + A, classification]: unsatisfied dependency of both chains is (a) the unmodelled CP INTID 0xFB (INT_NO_ZPD_GENERAL), with the SYS_EVENT class-5 message (c, CP-internal) as its carrier; no AP message is a dependency. Backup items (b) are secondary and not shown to block; the ADF query status, guard 0x6F7272 and AVIO step functions are (d) [U]. INTID 0xFB is not among the 34 modelled INTIDs of E9510."
 evidence = ["E9519", "E9510"]
 
 [[claim]]
 id = "C8836"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C8844"
 text = "E9519 [U]: no evidence-backed opt-in contract exists. The ISR stub touches no register, so a pulse on INTID 0xFB would exercise the real path, but the hardware source, period and trigger type of INT_NO_ZPD_GENERAL are unknown; only a labelled PROBE stand-in (period [A], default off) is possible and is not implemented. No Backup overlay value is justified (0x5E028A has seven legal values; the ILCE-6700 value is unknown). Next boundary: identify what raises INTID 0xFB on hardware and gate the SYS_EVENT subscription before the rung."
 evidence = ["E9519"]
+
+[[claim]]
+id = "C8837"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [O name pointer, I meaning; corrects E9519 C8830/C8835]: the name array 0xE8CB98 is INTID-indexed (validated by GPE0_INT0 at 0x7B, INT_JPEG0 at 0x8E, VPH at 0xA0). name[0xFB] = 0xFD044E = 'RECV' (tail of 'CAM_PERF_RECV'), so INTID 0xFB is the MTG RECV sync channel, not INT_NO_ZPD_GENERAL (that is INTID 7, INTNO slot 60, handler 0xB4096D). Stub names: 0xF5 O_V_SCK1_MONAB, 0xF6 O_V_SCK1_MONCD, 0xF7 O_V_SCK1_EXT, 0xFB RECV, 0xFD STMV, 0xCA REF_HD_X2, 0xCD REF_24_X2 (SYS_EVENT classes 2, 3, 4, 5, 6 and the class-7 path). The ZPD hypothesis is void."
+evidence = ["E9550", "E9519", "E9510"]
+
+[[claim]]
+id = "C8838"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [O + I; corrects E9519 'reads no register']: the notify routine 0x1E396C(5) is the ISR body and reads cp-pipe plain-storage MTG state per tick: counter block of channel 7 (0xF54115B8 halfword, 0xF54115BC 24-bit frame counter), 0xF5410800 bit 28, 0xF5410024, CDC_RECV_SEL 0xF5410210 (selects expected-period table 0xD02BE8: 16666/20000/20833 us) and CDC_RECV_OFST 0xF5410214 (converted by about 1/300.5, 27 MHz to 90 kHz). A counter that does not increment only grows the miss statistic [0x16E74D4+4*class]; the state byte 0x1A16D46 gates only log events, every path reaches the send at 0x1E3D28..0x1E3D7E (also corrects the adf-readiness-chain contract file)."
+evidence = ["E9550"]
+
+[[claim]]
+id = "C8839"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [O + I]: INTID 251 (GIC line 219) is enabled by task 0x33 at start via 0x6A78F0 (clear pending 0x603184, then ena_int 0x5D8C0C -> 0x602E84 ISENABLER); old CP boot logs record GICD_ISENABLER off=0x11f val=8 (then 0xCA, 0xCD) in code order. [O-neg] no ICFGR write for INTID 240..255 in 252 logs: trigger type is the GIC default [U]; INTNO word 6 = 2 for 28 pulse-like handlers incl. 0xFB (candidate edge, [A], applying code not found). No acknowledge register: INT_RAW/MASK/ENABLE 0xF5410400/404/408 are touched only by debug-shell handlers and self-tests, so the source is an edge-like one-shot pulse [I]."
+evidence = ["E9550"]
+
+[[claim]]
+id = "C8840"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [O bytes, I + A unit]: the tick period is guest-programmed: RECV period register 0xF5410A30 (bits 21:0 = clocks - 1, bit 31 enable via 0xB82856), window 0xF5410A34, hsmode 0xF541080C bit 24, written by 0xB7B8FE -> 0xB828B6 from table 0xE777C4 (10 rows: 900900..2252250 clocks = exactly 29.97/25/24/23.976/14.985/12.5/12/11.988/30/15 Hz at 27 MHz, 33.3..83.4 ms) in the MTG init 0x671C5E (chain 0x671096 -> 0x67153C -> 0x671B52). 27 MHz is [I+A]. The boot mode row and whether 0x671C5E ran in the simulated boot are [U]. AUDIOIP's own tick constants 0x10/0x14 (table 0x512FAC) are 2..4x smaller than this table; the real period is [U]."
+evidence = ["E9550"]
+
+[[claim]]
+id = "C8841"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [I static]: class 5 is the system frame tick of the MTG RECV channel; its other consumers are the video-timing manager (subscribe 0x672E18 {1, 0x90C00857, 2, 5}, wait loop 0x672E4E, format change applied after a tick via 0x672FDE) and VDF subscribers 0x6B1292, 0x6C51E8, 0x6C6520. No AP-to-CP path to INTID 251 exists in the model (only link bells 289/290 and DMAC 403); the sole GICD_ISPENDR setter 0x6031F4 has one generic caller 0x5FE62C; appFw has no vsync/frame-sync strings (0 matches)."
+evidence = ["E9550"]
+
+[[claim]]
+id = "C8842"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9550 [I static; extends C8832/C8833]: AVIO guard 0x6F7272(obj) = 1 iff halfword [[obj+8]+0x2C] == 0 and halfword [[obj+4]+0x40] == 0 (RAM flags, zero by default, passes). Step function 0x2170B4: steps 0 and 3..0xC no-op, step 1 (about 250 RAM-shadow Glee setters) and step 2 return 0, other steps return 1; no F0..F7 MMIO constant found by movt scan in 0x6F6000..0x702000 and 0x214000..0x218000. Query 0xB (0x214748 -> 0x214986) calls 0x21DF40 with mode 9 if [0x1A16F2C] != 0 else 8, fills a capability array (words default 1; mode 8 clears 2,4,5,7; mode 9 clears 2,7), returns 0, so AUDIOIP flag [obj+4] = 0 and the 8..10 tick path applies. The AVIO callback fires after 13 ticks with status 0."
+evidence = ["E9550", "E9519"]
+
+[[claim]]
+id = "C8843"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9550 [U]: Backup item 0x5E028A (legal values 0x20, 0x60, 0x202, 0x240, 0x242, 0x302, 0x602; any other value selects the 0x20 object) has no retail ILCE-6700 value in the image or repository; the decoded callbacks, guard and step function contain no Backup read or MMIO, so no ready-state difference between the objects is expected for the ADF tick path. No overlay value is justified."
+evidence = ["E9550", "E9519"]
+
+[[claim]]
+id = "C8844"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9550 [contract proposal, derived part]: opt-in model (default off) = pulse on CP INTID 251 (GIC line 219, held about 1 ms, doorbell precedent sony-a6700-cp.c:2802, no ack) with period ((reg 0xF5410A30 & 0x3FFFFF) + 1) / 27 MHz, active only while bit 31 is set, incrementing the 24-bit counter at 0xF54115BC per pulse. Not derivable: boot mode row, trigger type, whether the guest programs 0xF5410A30 in the simulated boot. A fixed-period fallback (33.367 ms row 0, or 16.667 ms) is a labelled PROBE [A] used only if gates show no write to 0xF5410A30. Supersedes C8836."
+evidence = ["E9550"]
+
+[[claim]]
+id = "C8845"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9550 [U + next boundary]: no run data can show MTG programming (cp-pipe is plain storage, accesses untraced, no earlier gate on 0x671C5E/0xB7B8FE/0xB828B6). Next: one run from rung e9518-e28500 with the opt-in model and gates 0x671C5E, 0xB7B8FE, 0xB828B6 (r0), 0xB82856, 0x1E3494, 0x1E396C, 0x669D1A, 0x666990, 0xB52DCA, 0x512F18/0x512F1C, 0x2170B4 return, 0x6F7272 return, 0x193AA4, 0x19457C, 0x672E4E, 0x672FDE; pass = ADF mode 2 and the parked HDMI message drains."
+evidence = ["E9550", "E9518"]
 
 [[claim]]
 id = "C8717"

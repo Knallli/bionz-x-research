@@ -4021,13 +4021,19 @@
         "C8827",
         "C8828",
         "C8829",
-        "C8830",
         "C8831",
         "C8832",
         "C8833",
         "C8834",
-        "C8835",
-        "C8836",
+        "C8837",
+        "C8838",
+        "C8839",
+        "C8840",
+        "C8841",
+        "C8842",
+        "C8843",
+        "C8844",
+        "C8845",
         "C8717",
         "C8718",
         "C8719"
@@ -4039,7 +4045,10 @@
         "C1004",
         "C8625",
         "C8812",
-        "C8824"
+        "C8824",
+        "C8830",
+        "C8835",
+        "C8836"
       ]
     },
     "qemu.a6700-gpe": {
@@ -37007,6 +37016,13 @@
         "kind": "claim",
         "id": "C8835",
         "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8837",
+        "file": "9510-a6700-cp-static-mmio-intno-task-census.md",
         "status": "inference"
       }
     ],
@@ -37212,6 +37228,13 @@
         "id": "C8827",
         "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8845",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "open"
       }
     ],
     "E9519": [
@@ -37241,7 +37264,7 @@
         "kind": "claim",
         "id": "C8830",
         "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
-        "status": "inference"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -37276,12 +37299,33 @@
         "kind": "claim",
         "id": "C8835",
         "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
-        "status": "inference"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C8836",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8837",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8842",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8843",
         "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
         "status": "open"
       }
@@ -37376,6 +37420,71 @@
         "id": "C8719",
         "file": "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md",
         "status": "verified-offline"
+      }
+    ],
+    "E9550": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8837",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8838",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8839",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8840",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8841",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8842",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8843",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8844",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8845",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "open"
       }
     ],
     "README": [
@@ -43932,6 +44041,9 @@
       "qemu-a6700"
     ],
     "9524-a6700-cp-static-census-round-3-recall-audit-scanner-sweep-fixes-and-audit-source-items.md": [
+      "qemu-a6700"
+    ],
+    "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
