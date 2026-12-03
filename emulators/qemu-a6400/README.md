@@ -308,18 +308,21 @@ writes the same tiny 1920×1080 L4.2 stream for any request, so the clip size sa
 the bit rate. `CODEC_LIMITS=1` (device property `cxd90045-imola.codec-limits=on`, default off)
 makes the model follow what av-cam asks for in `ENC_START`:
 
-- access units sized `target bit rate / frame rate` (H.264 filler-data NAL padding), so the
-  clip size follows the requested bit rate;
+- access units padded to a nominal `target bit rate / frame rate` (H.264 filler-data NAL
+  units; rounded, capped at a quarter of the ES ring; an IDR can be larger than a small
+  target), so the clip size follows the requested bit rate;
 - an SPS with the requested size, profile, level and frame rate, and an IDR every `N` pictures;
 - one user-data SEI per IDR that records the parameters the model received.
 
 `CODEC_REPORT=PATH` appends one JSON object per event (`create_ch`, `enc_start`, `enc_stop`). Each
 `enc_start` lists the load and its headroom against reference values, each with a class:
-**A** proven in the firmware or on the camera, **B** an external standard (H.264 Annex A
-Table A-1, SD speed classes), **C** an estimate. B and C references are report-only: they never
-refuse, stop or alter a recording. `CODEC_REF_CARD_BPS` (default 30 MB/s, the UHS Speed
-Class 3 / V30 minimum) and `CODEC_REF_ENCODER_MBPS` (default 983,040, the Level 5.1 MaxMBPS)
-change two of them.
+**A** proven in the firmware or on the camera, **B** an external standard (a subset of H.264
+Annex A Table A-1, no Level 1b; SD speed classes), **C** an estimate. B and C references are
+report-only: they never refuse, stop or alter a recording. `CODEC_REF_CARD_BPS` (default
+30 MB/s, the UHS Speed Class 3 / V30 minimum) and `CODEC_REF_ENCODER_MBPS` (default 983,040
+macroblocks/s, the Level 5.1 MaxMBPS) change two of them; a changed value is reported as
+class `operator`. An AU that does not fit the ES ring is not published and is counted as
+`au_dropped`. The clip check reads only the `stsz` sample-size table.
 
 ```bash
 python -m tools.research.qemu_wbi_media_flows movie --codec-limits --out-dir OUT ...
@@ -327,8 +330,8 @@ python -m tools.research.qemu_codec_report OUT/codec-report.jsonl --clip OUT/exp
 ```
 
 Known limits: the model encodes no picture (zero-residual I slices, all-skip P slices, no
-B pictures); in the muxed clip only the IDR samples carry the model's bytes, the P samples
-are zero-filled (open, also with the layer off); the encoder is fed at ~29.97 pictures per
+B pictures); without the XDMAC descriptor-chain fix (E0804) the P samples of a muxed clip
+are mostly zero-filled (also with the layer off); the encoder is fed at ~29.97 pictures per
 virtual second whatever the declared frame rate; the SD card has no throughput model.
 
 ### USB baseline before streaming
@@ -341,14 +344,30 @@ gate on the **original Sony gadget** (MSC, or PTP `GetDeviceInfo` and a
 session/object read) before attempting UVC or PTP liveview. The QEMU USB
 fixture is not evidence that the Sony DWC3 device/OTG path enumerates.
 
-For the stock PC Remote gate, use `tools.research.qemu_usb_host_probe`
-with `--stock-attach before-first-view --stock-ptp-info` and the qualified
-inputs in [E0655](../../docs/evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md).
-The probe requires native UDC configuration and a validated Sony
-`GetDeviceInfo` data/response pair. Stock firmware currently suppresses the
-USB input before gadget start, even after Play restores `ModelCamera`
-readiness. Do not count diagnostic HID enumeration or native bulk OUT
-fixtures as a Sony PTP transfer.
+For the stock PC Remote gate on the packaged ILCE-6400 2.00 inputs, use
+`tools.research.qemu_pc_remote_ptp` ([E0818](../../docs/evidence/0818-qemu-stock-pc-remote-ptp-session-on-packaged-inputs.md)).
+It needs the body's own `idt_cam.bin` in the data directory (without
+`IDT_CAM` VBUS starts no gadget), sets `NFC_RFDET_IDLE=1`, selects PC Remote
+through the stock menu with rear keys only (Network → Ctrl w/ Smartphone →
+Off, then Setup4 → USB Connection → PC Remote), plugs VBUS and runs a Sony
+PTP session on the strict DWC3 socket:
+
+```bash
+python3 -m tools.research.qemu_pc_remote_ptp --qemu-dir "$Q" --data-dir "$DATA" \
+    --ulogio "$ULOGIO" --report-dir artifacts/qemu-a6400/pc-remote-1
+```
+
+It passes only on guest bytes: `054C:0CAA` enumeration, GetDeviceInfo for an
+ILCE-6400, OpenSession, SDIOConnect 1/2/3, `0x9202`, `0x9209`, a white-balance
+SetControlDeviceA read back, and a live-view JPEG. Live view is the bars
+fixture, so the JPEG content is not a picture.
+
+The earlier captured-profile gate, `tools.research.qemu_usb_host_probe`
+with `--stock-attach before-first-view --stock-ptp-info` and the inputs in
+[E0655](../../docs/evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md),
+runs without `IDT_CAM` and still stops before gadget start (USB input
+suppressed with reason `0x11`). Do not count diagnostic HID enumeration or
+native bulk OUT fixtures as a Sony PTP transfer.
 
 ## Milestone 2: Main firmware boot (E0521)
 
@@ -484,6 +503,49 @@ wizard, take an HMP `savevm` on the shooting screen and resume with `SNAPSHOT_OV
 `LOADVM`. With a reused `PERSIST_EMMC_OVERLAY`, `BACKUP_PICK_NEWER=1` preloads `Backup.bin` or
 `Backup.bak` using backup.ko's own load rule
 ([E0797](../../docs/evidence/0797-ilce-7m3-settings-persistence-backup-bin-bak-and-snapshot-state.md)).
+
+For the ILCE-7RM4A 1.13 package pass `--body ilce_7rm4a`. A CRC scan of the body's own
+`nflasha5` puts its sub-micro frames at PA `0x034433A4`. That is the a6400 address, found by
+the scan on this image, not copied. The `sony-a7rm4a` boot needs four options, each confirmed
+in this body's own kernel and av-cam:
+
+```sh
+MACHINE_NAME=sony-a7rm4a A6400_PACKAGED_DATA_DIR=<inputs> RUN_DIR=<new> SUBMICRO_PAGE= ULOGIO= \
+CRCDC_MODEL=1 PCIE_LINKUP=1 DFE_DDR_READY=1 DFE_DDR_LP=1 bash run.sh
+```
+
+With these options it reaches `DMP_2D_Initialize` at about 0.8 s of guest time with no BUG
+(3/3). It does not need `FE_DMAC_POLL`, because this body reads Denali INT_STATUS directly.
+With the powered frames, also add `PCIE_ROOTPORT=1`: the firmware then draws its
+software-version notice for `ILCE-7RM4A`. Without it the boot BUG()s on the missing PCIe
+slot 2 ([E0812](../../docs/evidence/0812-ilce-7rm4a-qemu-first-boot-dmp-and-submicro-ui.md)).
+
+`REAR_CONTROLS=1` drives the stock UI. Use short holds, for example QMP `send-key` with
+`hold-time` 200: a 1 s host hold auto-repeats in the guest. `down`, `enter` on the version
+notice open the shooting screen, and `m` opens and closes the menu. The default
+`PCIE_CARD_READER=1` endpoint (1217:8520) is not this body's contract. Its `mmc_drv` maps only
+1217:8750 / 8751 to its two PCI-bus slots, so add `PCIE_CARD_READER_DEVICE=0x8750+0x8751`
+(one two-function device behind RC1). A card goes in the optional drive `pcie-sd0`
+(slot 1; `pcie-sd1` is slot 2). Start it empty with
+`QEMU_EXTRA="… -drive if=none,id=pcie-sd0"`, then insert the card at run time with QMP
+`blockdev-change-medium` (`device` `pcie-sd0`). The firmware powers the reader up, reads the
+card and shows the SLOT 1 icon
+([E0813](../../docs/evidence/0813-ilce-7rm4a-rear-keys-menu-and-two-function-pcie-card-reader.md)).
+For the card to be used, add `IDT_CAM=<inputs>/idt_cam.bin` (this body's own file, which the
+gate pins for its av-cam/kernel pair), `LIVEVIEW_SOURCE=bars` and `EVSEL_LATE_US=500`. The firmware
+waits for the capture pipeline before it changes media, and these three are exactly the ones
+it needs. Then both slots work: hot-inserted cards in `pcie-sd0` and `pcie-sd1` get the stock
+`PRIVATE/M4ROOT`, `PRIVATE/AVCHD` and `AVF_INFO` tree. The shooting screen shows the bars chart
+and SLOT 1 with the remaining shots (177 for 4 GiB at `3:2 60M FINE`). A shutter press does not
+yet record
+([E0816](../../docs/evidence/0816-ilce-7rm4a-sd-slot-1-and-2-admitted-with-live-view-prerequisites.md)).
+A full shutter press then writes `DCIM/100MSDCF/DSC00001.JPG` (9504x6336 MPO with a 1616x1080
+preview and EXIF thumbnail; the pixels are the model's bars) with `STILL_CAPTURE=1
+FE_DMAC_POLL=1 ZMA1_STARTUP=1 ZMA1_JPEG_FILL=1 ZMA1_JPEG_DECODE=1 CLKRST_MODEL=1
+CAIF_CAPTURE_SYNC=1` and `QEMU_EXTRA_ADD="-global cxd90045-campig.iif1-model=on"`, about 6 min
+(wall) after the press, 12/12 runs. Check the card only after QEMU has exited
+([E0819](../../docs/evidence/0819-ilce-7rm4a-still-capture-chain-completes-write-not-issued.md),
+[E0820](../../docs/evidence/0820-ilce-7rm4a-shutter-press-writes-jpeg-to-card.md)).
 
 The builder needs `mkfs.fat` and `mcopy`. It records in `data/manifest.json` which bytes are
 packaged and which are constructed. Partitions the updater does not carry are zero-filled.

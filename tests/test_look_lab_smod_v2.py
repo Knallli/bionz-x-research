@@ -315,8 +315,8 @@ class Machine:
                 ret = 4
             else:
                 raise AssertionError(f"unexpected open({path!r})")
-        elif nr == 192:  # mmap2(addr=0, len=4096, prot=3, flags=1, fd, pgoff)
-            if a[0] != 0 or a[1] != PAGE or a[2] != 3 or a[3] != 1 or a[4] != 3:
+        elif nr == 192:  # mmap2(addr=0, len=4096, prot=1|3, flags=1, fd, pgoff)
+            if a[0] != 0 or a[1] != PAGE or a[2] not in (1, 3) or a[3] != 1 or a[4] != 3:
                 raise AssertionError(f"unexpected mmap2 args {a}")
             ret = self.page(a[5])
         elif nr == 4:  # write
@@ -361,6 +361,11 @@ def seeded(mod: bytes, addrs: dict, table: dict) -> Machine:
     machine.poke(addrs["color_b2_pa"], pack_i16(table["stock_b2"]))
     machine.poke(addrs["cc_tuning_pa"], b"\xff\xff")
     machine.poke(addrs["refadr0_pa"], b"\x00" * 1215)
+    oril_b8 = struct.unpack("<I", payload_bytes(mod, "oril_b8", 4, record))[0]
+    oril_bc = struct.unpack("<I", payload_bytes(mod, "oril_bc", 4, record))[0]
+    if oril_b8 or oril_bc:
+        machine.poke(0x035C6000, b"ORIL")
+        machine.poke(0x035C6000 + 0xB8, struct.pack("<II", oril_b8, oril_bc))
     return machine
 
 
@@ -397,7 +402,7 @@ class TestLookLabSmodV2(unittest.TestCase):
         return fixture().mod(stem, target)
 
     def test_parser_accepts_every_shipped_preset_for_both_bodies(self):
-        self.assertEqual(len(SHIPPED), 12, f"expected the twelve shipped presets, found {SHIPPED}")
+        self.assertEqual(len(SHIPPED), 13, f"expected the thirteen shipped presets, found {SHIPPED}")
         for stem in SHIPPED:
             for target in KNOWN_TARGETS:
                 mod = self.mod(stem, target)

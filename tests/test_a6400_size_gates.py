@@ -28,6 +28,34 @@ class DecoderTests(unittest.TestCase):
         self.assertEqual(gates._size("2560x1440"), (2560, 1440))
 
 
+class RunSentinelTests(unittest.TestCase):
+    """``_run`` must reach the return sentinel; a stop on the instruction budget is an error."""
+
+    CODE = 0x1000
+
+    def _uc(self, thumb: bytes):
+        try:
+            from unicorn import UC_ARCH_ARM, UC_MODE_THUMB, Uc
+        except ImportError as exc:  # pragma: no cover
+            self.skipTest(f"needs unicorn: {exc}")
+        uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
+        uc.mem_map(0, 0x2000, 7)
+        uc.mem_write(self.CODE, thumb)
+        uc.mem_map(gates.STACK, 0x10000, 3)
+        return uc
+
+    def test_routine_that_returns(self):
+        from unicorn.arm_const import UC_ARM_REG_R0
+        uc = self._uc(bytes.fromhex("0720" "7047"))  # movs r0, #7 ; bx lr
+        gates._run(uc, self.CODE, {}, limit=10)
+        self.assertEqual(uc.reg_read(UC_ARM_REG_R0), 7)
+
+    def test_budget_exhaustion_raises(self):
+        uc = self._uc(bytes.fromhex("0720" "fee7"))  # movs r0, #7 ; b .
+        with self.assertRaisesRegex(RuntimeError, "return sentinel"):
+            gates._run(uc, self.CODE, {}, limit=50)
+
+
 @unittest.skipUnless(gates.DEFAULT_LIBMPR.is_file() and gates.DEFAULT_AVCAM.is_file(),
                      "retail 8.2.5.7 images not unpacked under firmware/extracted_a6400/")
 class RetailReplayTests(unittest.TestCase):

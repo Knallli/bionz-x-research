@@ -198,10 +198,11 @@ def build_wbi_env(
         env['IDT_CAM'] = str(resolved_idt)
     else:
         env.pop('IDT_CAM', None)
-    for forbidden in ('GATE_FORCE_PROBE', 'ENTRY_FORCE_PROBE'):
-        env.pop(forbidden, None)
     if extra_env:
         env.update(extra_env)
+    # Last, so neither the caller's environment nor extra_env can reopen the force probes.
+    for forbidden in ('GATE_FORCE_PROBE', 'ENTRY_FORCE_PROBE'):
+        env.pop(forbidden, None)
     return env
 
 
@@ -931,10 +932,11 @@ def run_movie_flow(
         receipt['codec_limits'] = {
             'report': str(report_path),
             'recordings': ccr.summarize(events),
-            'clip_checks': [
-                {'path': c['path'], **ccr.check_clip(recs[-1], (export_dir / c['path']).read_bytes())}
-                for c in clips if recs and c['path'].lower().endswith('.mp4')
-            ],
+            # stsz sample-size-table check, each clip against its own recording
+            'clip_checks': ccr.check_clips(recs, [
+                (c['path'], (export_dir / c['path']).read_bytes())
+                for c in sorted(clips, key=lambda c: c['path']) if c['path'].lower().endswith('.mp4')
+            ]),
         }
     (out_dir / 'receipt.json').write_text(json.dumps(receipt, indent=2), encoding='utf-8')
     return receipt

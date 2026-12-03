@@ -78,8 +78,12 @@ fn ycc_of(r: i32, g: i32, b: i32) -> vec3<i32> {
     let maxv = max(params.gamma_max, 1);
     let yn = (2126 * r + 7152 * g + 722 * b + 5000) / 10000;
     let y = clamp((yn * 256 + maxv / 2) / maxv, 0, 256);
-    let cb = clamp(((b - yn) * 13796) / (maxv * 100), -128, 128);
-    let cr = clamp(((r - yn) * 16256) / (maxv * 100), -128, 128);
+    let den = max(maxv * 100, 1);
+    let half = den / 2;
+    let cb_num = (b - yn) * 13796;
+    let cr_num = (r - yn) * 16256;
+    let cb = clamp((cb_num + select(-half, half, cb_num >= 0)) / den, -128, 128);
+    let cr = clamp((cr_num + select(-half, half, cr_num >= 0)) / den, -128, 128);
     return vec3<i32>(y, cb, cr);
 }
 
@@ -111,15 +115,15 @@ fn sample_lut(y: i32, cb: i32, cr: i32) -> vec3<i32> {
                 let wr = select(16 - (irf.y >> 12), irf.y >> 12, dz == 1);
                 let w = wy * wb * wr;
                 let idx = ((iyf.x + dx) * 9 + (ibf.x + dy)) * 9 + (irf.x + dz);
-                let level = clamp(params.lut_level, 0, 7);
-                let d0 = (level * delta[idx * 3]) >> 3;
-                let d1 = (level * delta[idx * 3 + 1]) >> 3;
-                let d2 = (level * delta[idx * 3 + 2]) >> 3;
+                let level = clamp(params.lut_level, 0, 8);
+                let d0 = select((level * delta[idx * 3]) >> 3u, delta[idx * 3], level >= 8);
+                let d1 = select((level * delta[idx * 3 + 1]) >> 3u, delta[idx * 3 + 1], level >= 8);
+                let d2 = select((level * delta[idx * 3 + 2]) >> 3u, delta[idx * 3 + 2], level >= 8);
                 acc = acc + vec3<i32>(w * d0, w * d1, w * d2);
             }
         }
     }
-    return (acc + vec3<i32>(2048, 2048, 2048)) / vec3<i32>(4096, 4096, 4096);
+    return (acc + vec3<i32>(2048, 2048, 2048)) >> vec3<u32>(12u, 12u, 12u);
 }
 
 fn develop(r_in: i32, g_in: i32, b_in: i32) -> vec3<i32> {
@@ -175,6 +179,40 @@ fn develop(r_in: i32, g_in: i32, b_in: i32) -> vec3<i32> {
     return vec3<i32>(r, g, b);
 }
 
+struct Finished {
+    rgb: vec3<i32>,
+    ycc: vec3<i32>,
+    enc: vec3<i32>,
+}
+
+// Stages 11 (YCbCr), 12 (residual LUT) and 14 (encoder) from post-detail RGB.
+fn grade_and_encode(rgb: vec3<i32>) -> Finished {
+    var ycc = vec3<i32>(0, 0, 0);
+    if (!bypass(10u)) {
+        ycc = ycc_of(rgb.x, rgb.y, rgb.z);
+    }
+    if (!bypass(11u)) {
+        let d = sample_lut(ycc.x, ycc.y, ycc.z);
+        ycc = vec3<i32>(clamp(ycc.x + d.x, 0, 256), clamp(ycc.y + d.y, -128, 128), clamp(ycc.z + d.z, -128, 128));
+    }
+    var enc = vec3<i32>(0, 128, 128);
+    if (!bypass(13u)) {
+        let yg = select(255, 219, params.legal != 0);
+        let cg = select(255, 224, params.legal != 0);
+        let off = select(0, 16, params.legal != 0);
+        let y_lo = select(0, 16, params.legal != 0);
+        let y_hi = select(255, 235, params.legal != 0);
+        let c_lo = select(0, 16, params.legal != 0);
+        let c_hi = select(255, 240, params.legal != 0);
+        enc = vec3<i32>(
+            clamp(((ycc.x * yg + 128) >> 8u) + off, y_lo, y_hi),
+            clamp(((ycc.y * cg + 128) >> 8u) + 128, c_lo, c_hi),
+            clamp(((ycc.z * cg + 128) >> 8u) + 128, c_lo, c_hi),
+        );
+    }
+    return Finished(rgb, ycc, enc);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let i = gid.x + gid.y * (65535u * 64u);
@@ -200,40 +238,15 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
         rgb = clamp(acc / vec3<i32>(256, 256, 256), vec3<i32>(0, 0, 0), vec3<i32>(4095, 4095, 4095));
     }
-    let r = rgb.x;
-    let g = rgb.y;
-    let b = rgb.z;
-    var ycc = vec3<i32>(0, 0, 0);
-    if (!bypass(10u)) {
-        ycc = ycc_of(r, g, b);
-    }
-    if (!bypass(11u)) {
-        let d = sample_lut(ycc.x, ycc.y, ycc.z);
-        ycc = vec3<i32>(clamp(ycc.x + d.x, 0, 256), clamp(ycc.y + d.y, -128, 128), clamp(ycc.z + d.z, -128, 128));
-    }
-    var ey = 0;
-    var ecb = 128;
-    var ecr = 128;
-    if (!bypass(13u)) {
-        let yg = select(255, 219, params.legal != 0);
-        let cg = select(255, 224, params.legal != 0);
-        let off = select(0, 16, params.legal != 0);
-        let y_lo = select(0, 16, params.legal != 0);
-        let y_hi = select(255, 235, params.legal != 0);
-        let c_lo = select(0, 16, params.legal != 0);
-        let c_hi = select(255, 240, params.legal != 0);
-        ey = clamp((ycc.x * yg + 128) / 256 + off, y_lo, y_hi);
-        ecb = clamp((ycc.y * cg + 128) / 256 + 128, c_lo, c_hi);
-        ecr = clamp((ycc.z * cg + 128) / 256 + 128, c_lo, c_hi);
-    }
-    output_px[i * 8u] = r;
-    output_px[i * 8u + 1u] = g;
-    output_px[i * 8u + 2u] = b;
-    output_px[i * 8u + 3u] = ycc.x;
-    output_px[i * 8u + 4u] = ycc.y;
-    output_px[i * 8u + 5u] = ycc.z;
-    output_px[i * 8u + 6u] = ey;
-    output_px[i * 8u + 7u] = ecb | (ecr << 8);
+    let f = grade_and_encode(rgb);
+    output_px[i * 8u] = f.rgb.x;
+    output_px[i * 8u + 1u] = f.rgb.y;
+    output_px[i * 8u + 2u] = f.rgb.z;
+    output_px[i * 8u + 3u] = f.ycc.x;
+    output_px[i * 8u + 4u] = f.ycc.y;
+    output_px[i * 8u + 5u] = f.ycc.z;
+    output_px[i * 8u + 6u] = f.enc.x;
+    output_px[i * 8u + 7u] = f.enc.y | (f.enc.z << 8);
 }
 
 @compute @workgroup_size(64)
@@ -245,12 +258,6 @@ fn cache_rgb(@builtin(global_invocation_id) gid: vec3<u32>) {
     cache_px[i * 3u] = rgb.x;
     cache_px[i * 3u + 1u] = rgb.y;
     cache_px[i * 3u + 2u] = rgb.z;
-}
-
-struct Finished {
-    rgb: vec3<i32>,
-    ycc: vec3<i32>,
-    enc: vec3<i32>,
 }
 
 // Stages 13 (detail), 11 (YCbCr), 12 (residual LUT) and 14 (encoder) from the post-gain cache.
@@ -275,30 +282,7 @@ fn finish_at(i: u32, count: u32) -> Finished {
         }
         rgb = clamp(acc / vec3<i32>(256, 256, 256), vec3<i32>(0, 0, 0), vec3<i32>(4095, 4095, 4095));
     }
-    var ycc = vec3<i32>(0, 0, 0);
-    if (!bypass(10u)) {
-        ycc = ycc_of(rgb.x, rgb.y, rgb.z);
-    }
-    if (!bypass(11u)) {
-        let d = sample_lut(ycc.x, ycc.y, ycc.z);
-        ycc = vec3<i32>(clamp(ycc.x + d.x, 0, 256), clamp(ycc.y + d.y, -128, 128), clamp(ycc.z + d.z, -128, 128));
-    }
-    var enc = vec3<i32>(0, 128, 128);
-    if (!bypass(13u)) {
-        let yg = select(255, 219, params.legal != 0);
-        let cg = select(255, 224, params.legal != 0);
-        let off = select(0, 16, params.legal != 0);
-        let y_lo = select(0, 16, params.legal != 0);
-        let y_hi = select(255, 235, params.legal != 0);
-        let c_lo = select(0, 16, params.legal != 0);
-        let c_hi = select(255, 240, params.legal != 0);
-        enc = vec3<i32>(
-            clamp((ycc.x * yg + 128) / 256 + off, y_lo, y_hi),
-            clamp((ycc.y * cg + 128) / 256 + 128, c_lo, c_hi),
-            clamp((ycc.z * cg + 128) / 256 + 128, c_lo, c_hi),
-        );
-    }
-    return Finished(rgb, ycc, enc);
+    return grade_and_encode(rgb);
 }
 
 @compute @workgroup_size(64)

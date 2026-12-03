@@ -16,7 +16,8 @@ CORE_MAGIC, CORE_VERSION, CORE_MAX = 0x52434C4D, 2, 64 * 1024
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("out", type=Path)
-parser.add_argument("--target", choices=("ilce_6400", "ilce_6400a", "a6100", "ilce_6100", "a7c", "ilce_7c", "ilce_7m3"), default="ilce_6400")
+parser.add_argument("--target", choices=("ilce_6400", "ilce_6400a", "a6100", "ilce_6100", "a7c", "ilce_7c", "ilce_7m3",
+                                        "ilce_7rm3a", "zv_e10"), default="ilce_6400")
 args = parser.parse_args()
 out = args.out
 SHIM_ADDR = 0x05D76800 if args.target == "ilce_6400a" else 0x05662800
@@ -53,7 +54,9 @@ if init != 1 or len(core) > CORE_MAX:
 core_bin = struct.pack("<5I", CORE_MAGIC, CORE_VERSION, len(core), fnv1a_32(core), init) + core
 (out / "core.bin").write_bytes(core_bin)
 
+target_id = "ilce_6100" if args.target in ("a6100", "ilce_6100") else args.target
 info = {
+    "target": target_id,
     "shim": {"addr": hex(shim_addr), "bytes": len(shim), "cap": SHIM_CAP, "fnv1a_32": hex(fnv1a_32(shim)),
              "sha256": hashlib.sha256(shim).hexdigest(), "entries": {k: hex(v) for k, v in entries.items()},
              "relocs": {"testcmd": [hex(r) for r in relocs if not r >> 30],
@@ -67,7 +70,7 @@ print(json.dumps(info, indent=2))
 # Guard request (ML2Q v1): v2 hook entries plus the hook entries of every known v1 build, so an
 # "upgrade" recognizes whichever v1 loader is resident. Triples come from the v1 install requests
 # (header words 5..7) and are re-checked against those files when they are present.
-if args.target in ("ilce_6400a", "a6100", "ilce_6100", "a7c", "ilce_7c", "ilce_7m3"):
+if args.target in ("ilce_6400a", "a6100", "ilce_6100", "a7c", "ilce_7c", "ilce_7m3", "ilce_7rm3a", "zv_e10"):
     V1_BUILDS = {
         "none": ((0, 0, 0), None),
     }

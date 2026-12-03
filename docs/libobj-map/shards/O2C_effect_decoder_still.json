@@ -499,9 +499,10 @@
       "tag": "RECMODE_STILL_CAPTURE",
       "occurrences": 1,
       "sample_vaddr": "0x01066e77",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
@@ -517,27 +518,30 @@
       "tag": "STILL_ASPECT_16_9",
       "occurrences": 1,
       "sample_vaddr": "0x0106d140",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
       "tag": "STILL_ASPECT_3_2",
       "occurrences": 1,
       "sample_vaddr": "0x0106d0ca",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
       "tag": "STILL_ASPECT_4_3",
       "occurrences": 1,
       "sample_vaddr": "0x0106d105",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
@@ -562,36 +566,40 @@
       "tag": "STILL_SIZE_L",
       "occurrences": 1,
       "sample_vaddr": "0x0106cfbe",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
       "tag": "STILL_SIZE_M",
       "occurrences": 1,
       "sample_vaddr": "0x0106cff5",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
       "tag": "STILL_SIZE_S",
       "occurrences": 1,
       "sample_vaddr": "0x0106d02c",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {
       "tag": "STILL_SIZE_VGA",
       "occurrences": 1,
       "sample_vaddr": "0x0106d063",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8547"
       ]
     },
     {

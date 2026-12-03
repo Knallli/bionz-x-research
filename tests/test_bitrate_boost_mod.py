@@ -36,7 +36,7 @@ from project_paths import PROJECT_ROOT
 from src.a6400.mod_manager.smod import parse_smod
 
 MOD_PATH = PROJECT_ROOT / "mods/ilce_6400_8257/BitrateBoost.mod"
-MOD_SHA = "e3fdd25087dfe734d834f74a1eac3443b495bab680095be942208912dc4fda32"
+MOD_SHA = "04813cd26ed7a47d0accc7cf33eebdc0f3aa94f84514aa7982723cbacb5573a8"
 BUILD_SCRIPT = PROJECT_ROOT / "mods/bitrate_boost/build_wsl.sh"
 AVCAM_PATH = (
     PROJECT_ROOT
@@ -181,6 +181,24 @@ class Machine:
         self.fds: dict[int, str] = {}
         self.next_fd = 3
         mu.hook_add(uc.UC_HOOK_INTR, self._svc)
+        self._stuck_pending: list[tuple[int, bytes]] = []
+
+    def stick_word(self, va: int) -> None:
+        """Make one table word refuse writes: every store to it is undone before the next instruction."""
+        mu = self.mu
+
+        def on_write(m, _access, addr, size, _value, _ud):
+            if addr <= va < addr + size or va <= addr < va + 4:
+                self._stuck_pending.append((va, bytes(m.mem_read(va, 4))))
+
+        def revert(m, _addr, _size, _ud):
+            while self._stuck_pending:
+                at, old = self._stuck_pending.pop()
+                m.mem_write(at, old)
+
+        mu.hook_add(uc.UC_HOOK_MEM_WRITE, on_write, begin=va - 3, end=va + 3)
+        mu.hook_add(uc.UC_HOOK_CODE, revert, begin=MOD_BASE, end=MOD_BASE + len(self.code))
+        mu.ctl_flush_tb()  # code translated before the hooks were added must see them
 
     # ---- mod side: emulated Linux syscalls ----
     def _svc(self, mu, _intno, _ud):
@@ -392,7 +410,7 @@ class TestBitrateBoostPackaging(unittest.TestCase):
         self.assertEqual((info["version"], info["name"], info["hook_count"]), (2, "Bitrate Boost", 0))
         self.assertFalse(info["has_reloc"])
         code, bss, on_off, off_off, cfg_off, flags, cnt, bss_off = _mod_parts(blob)
-        self.assertEqual((len(code), bss, cnt, bss_off), (3660, 64, 4, 4))
+        self.assertEqual((len(code), bss, cnt, bss_off), (3860, 64, 4, 4))
         self.assertTrue(flags & 0x20)  # SMOD_V2_FLAG_SUBMENU
         self.assertTrue(on_off & 1 and off_off & 1 and cfg_off & 1)  # Thumb entry points
         for label in (b"HD 24-60p", b"4K 24-30p", b"HD Slices", b"100 Mbps", b"Stock 50 Mbps",
@@ -458,6 +476,30 @@ class TestBitrateBoostSyntheticTable(unittest.TestCase):
                 self.assertEqual(m.image(), bytes(img))
                 self.assertIn("err=preflight", m.off())
                 self.assertEqual(m.image(), bytes(img))
+
+
+    def test_rollback_continues_past_a_failed_restore_write(self) -> None:
+        """A word that refuses writes fails the apply and its own restore; every other word is still restored."""
+        m = Machine(self.blob, self.img)
+        m.set_cfg(0, 3, 1, 1)  # HD 100M, 4K 240, 8 slices, short GOP
+        self.assertIn(" st=ok ", m.on())
+        stuck = TABLE + 10 * STRIDE + 0x1C  # row 10 (HD 59.94p) M/N word, 8th write of the loop
+        boosted = m.r32(stuck)
+        self.assertNotEqual(boosted, GOP_STOCK[10][0] | GOP_STOCK[10][1] << 16)
+        m.stick_word(stuck)
+        m.set_cfg(0, 2, 1, 0)  # GOP back to stock: the apply must write the stuck word and fail
+        log = m.cfg()
+        img = bytearray(m.image())
+        o = stuck - B
+        self.assertEqual(bytes(img[o : o + 4]), struct.pack("<I", boosted))
+        img[o : o + 4] = self.img[o : o + 4]
+        self.assertEqual(bytes(img), self.img, "rows after the failed restore write were not restored: " + log)
+        self.assertIn(" st=write_err rb=fail ", log, log)
+        self.assertIn(" rbf=1 ", log, log)  # exactly one restore word failed ...
+        self.assertIn(" rbat=08 ", log, log)  # ... the 8th of the write loop, row 10 M/N
+        self.assertIn(" bad=1 ", log, log)  # the read-back of all 55 words finds that one only
+        st = m.bss_state()
+        self.assertEqual((st["err"], st["active"]), (6, 0))
 
 
 class TestBitrateBoostRealFirmwareUnicorn(unittest.TestCase):

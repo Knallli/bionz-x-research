@@ -10,6 +10,11 @@ Mod Loader v2 in QEMU and on cameras, command items, nested SMNU submenus, stand
 evidence_span = "see record index"
 reviewed = "2026-12-01"
 records = [
+  "E9245:bm74",
+  "E9257:bm74",
+  "E0802:bm-blockers",
+  "E9283:m4",
+  "E9316:m4",
   "E0575-E0577",
   "E0592",
   "E9101-E9104",
@@ -34,6 +39,9 @@ records = [
   "external-wifisync-retail-200/*",
   "external-a6000-mods/*",
   "E2766",
+  "E2768",
+  "E2770",
+  "E0820:qemu-pc-remote",
 ]
 
 [[entity]]
@@ -85,6 +93,42 @@ name = "OpenGate32 / OpenGateSensor"
 aliases = ["OpenGate32.mod", "OpenGateSensor.mod", "open_gate_32", "open_gate_sensor"]
 related = ["mod.loader-v2"]
 summary = "RAM-only 3-tier SMOD v2 + SMNU nested-submenu mods (5.1K True 4K 5064x3376/4140x2760 default, 6K Reg01 Full 6000x4000 + reg 0x0001=0x40 + S-Ele crash guard, and Full-FOV 2K Mode 10 1996x1332) synchronizing ExlHelper, DMM, VPI, ZIMA DVENC, and libmpr.so EncOpen (.text + .rodata) for 3240x2160, 1620x1080, or Anamorphic recording on ILCE-6400 and ILCE-6400A."
+
+[[entity]]
+id = "mod.film-sims-live-picker"
+kind = "module"
+name = "FilmSimulations Live Picker"
+aliases = ["FilmSimulations.mod", "live picker", "Film Simulations mod"]
+related = ["mod.loader-v2"]
+summary = "SMOD v2 live-view Film Simulation cycler for the ILCE-6400: hooks EventManager::push, rewrites the ISP EC/FC/A0/A1/B2/RefAdr/CC tables in RAM, draws an OSD banner, and restores Stock on disarm."
+
+[[claim]]
+id = "C997"
+entities = ["mod.film-sims-live-picker"]
+status = "verified-offline"
+text = "The Live Picker records a Playback disarm in bit 1 of its u32 `armed` field instead of a new state byte: LIVE_ARMED (1) is capture-on and LIVE_DISARMED_BY_PLAYBACK (2) is playback-disarmed awaiting the return id, so bit 0 stays the plain capture flag, the unarmed path tests `armed != LIVE_ARMED`, and MENU/the ENTER lock/the power lever keep writing 0 so a return id cannot re-arm there. The encoding keeps `struct live_state` at exactly 48 bytes (magic 4 + status 16 + six u32 = 24 + two u16 = 4, i.e. 4+16+24+4), the loader's `--bss 48` reservation; a `_Static_assert(sizeof(struct live_state) == 48, ...)` enforces it at compile time and a unit case asserts the bss size. The rebuilt skeleton is 41,908 B (code 41,752, SHA-256 3cee83e290f9bc71ede52fc35b7dad0081f779042fe23492c3fdcc6cbfabd9f7, flags 0x14 ACTION|RELOC, one RLC1 word) and the Unicorn suite is 21/21 including the disarm-without-stock-restore, playback-return-rearm, playback-release-forwarded, forward-counter-calibration and MENU-disarm-stays-disarmed cases."
+evidence = ["E9245:bm74"]
+
+[[claim]]
+id = "C998"
+entities = ["mod.film-sims-live-picker"]
+status = "verified-offline"
+text = "The Live Picker template handles the power lever: the lever-exclusive push id 0x15010012 (E9256; no release id, the lever latches) clears `armed`, clears the OSD banner, restores the stock EC/FC/A0/A1/B2 tables and the BM-7.3 captured CC word via `apply_preset(0)`, logs `power_off_disarm`, and still forwards the event to `live_original_event_push` without adding a payload field (48-byte bss). The restore is defensive because the power-off -> Unit 0x30001 flush ordering is still open (E9256). Playback is handled too (E9245): the press 0x150100E2 disarms into a playback-marked `armed` without any stock restore (the look persists in ISP RAM; only the banner is cleared and `playback_disarm` logged), and the shooting return 0x150702A2 re-arms, re-applies the look and redraws the banner, but only after a Playback disarm. The Mode-Dial half stays emulator-input-blocked (E9276). Verified by 21/21 Unicorn cases over the rebuilt 41,908-byte skeleton (3cee83e2…)."
+evidence = ["E9257:bm74", "E9256:cp13", "E9276:bm74", "E9245:bm74"]
+
+[[entity]]
+id = "mod.remote-keypad"
+kind = "module"
+name = "Remote Keypad (kpguard)"
+aliases = ["kpguard", "remote_keypad", "CtrlCode2InputKey", "0xD2F1"]
+summary = "RAM-only ptrace-guard patch of libInfraRemote.so (ILCE-6400 2.00, 8.2.5.7) adding PC Remote 0x9207 codes 0xD2F1-0xD2FA for MENU, Fn, C1, Enter, Play and the body arrows; emulator only."
+
+[[claim]]
+id = "C942"
+entities = ["mod.remote-keypad"]
+status = "verified-offline"
+text = "The Remote Keypad guard (mods/remote_keypad, kpguard 7ec47540..., 8,664 B) adds 0x9207 codes 0xD2F1 MENU, 0xD2F2 Fn, 0xD2F3 C1, 0xD2F5 Enter, 0xD2F6 Play and 0xD2F7-0xD2FA body Up/Down/Left/Right to libInfraRemote.so (sha256 5e4685fb...) in RAM: 158 of the 274 bytes of CtrlCode2InputKey (0xb522) rewritten as a table lookup (Unicorn, 65,536 codes x 6 values: only the nine new codes differ, stock returns 0 for them), 9 tbh halfwords (0xb8f6) from the no-op 0xbc76 to the value-1 click handler 0xbbfc, and 9 entries of the heap copy of PhyKeyConfig(0x1A) (slots of indices 0x2F-0x34, never sent, and of 0x13/0x15/0x26). In QEMU sony-a6400 every key acted (menus, Fn panel, C1 dialog, Play refused by the firmware in PC Remote), stock codes behaved as without it, remove and a fresh boot gave stock, and after a VBUS cycle the text stayed patched, the heap copy came back stock and the new keys were inert until install ran again. Nothing is written to Backup, NAND, files or /tmp; power and format are excluded. Never run on a camera."
+evidence = ["E0820:qemu-pc-remote"]
 
 [[entity]]
 id = "mod.bitrate-boost"
@@ -343,42 +387,42 @@ evidence = ["doc:external-wifisync-retail-200/README.md"]
 id = "C25"
 entities = ["mod.bitrate-boost"]
 status = "verified-offline"
-text = "BitrateBoost.mod (4,288 B, e3fdd250...) for the ILCE-6400 2.00 public-updater build (8.2.5.7, av-cam 90d515cf...) patches config_start_param_avc (VA 0x63E24648) rows 10-14 (HD 50 to 100 Mbps, level 5.1), 0/1/4 (4K 150/200/240 Mbps) and the M/N/Nd words of all eight rows (GOP Stock, Short with N halved to a multiple of M, Short without B-frames). In Unicorn on the retail image, Sony's unmodified lookup (0x639C8AF8), start-parameter packing and open-complete code carry the expected target/peak/CPB, level and M/N/Nd for all 48 option combinations; OFF restores the image byte for byte; a wrong build header, a foreign word or a wrong-address build writes nothing. In the E0786 emulator with the nfc-rfdet-idle option, Mod Loader v2 loaded the mod and it was switched from the real Mods menu; Sony's encoder start message read live carried M/N/Nd 3/15/30 (Short) or 1/15/30 (Short no-B), level 51 and 97.0/99.999/104 Mbit for HD 59.94p (stock 3/30/60, level 42, 50.0/59.998/64), and the clip closed. The encoder is a stub. The QoS update can cap the target at the trace bitrate (0x639CA06C) only after a SET_QOS_PARAM message, which did not occur in the emulated recordings. No physical camera and no measured bitrate."
+text = "BitrateBoost.mod (4,488 B, 04813cd2...) for the ILCE-6400 2.00 public-updater build (8.2.5.7, av-cam 90d515cf...) patches config_start_param_avc (VA 0x63E24648) rows 10-14 (HD 50 to 100 Mbps, level 5.1), 0/1/4 (4K 150/200/240 Mbps) and the M/N/Nd words of all eight rows (GOP Stock, Short with N halved to a multiple of M, Short without B-frames). In Unicorn on the retail image, Sony's unmodified lookup (0x639C8AF8), start-parameter packing and open-complete code carry the expected target/peak/CPB, level and M/N/Nd for all 48 option combinations; OFF restores the image byte for byte; a wrong build header, a foreign word or a wrong-address build writes nothing; after a failed write, a failed restore write no longer stops the other restores. In the E0786 emulator with the nfc-rfdet-idle option, Mod Loader v2 loaded the previous package (e3fdd250..., same source except the write-error restore path) and it was switched from the real Mods menu; Sony's encoder start message read live carried M/N/Nd 3/15/30 (Short) or 1/15/30 (Short no-B), level 51 and 97.0/99.999/104 Mbit for HD 59.94p (stock 3/30/60, level 42, 50.0/59.998/64), and the clip closed. The encoder is a stub. The QoS update can cap the target at the trace bitrate (0x639CA06C) only after a SET_QOS_PARAM message, which did not occur in the emulated recordings. No physical camera and no measured bitrate."
 evidence = ["doc:external-bitrate-boost-retail-200/README.md"]
 
 [[claim]]
 id = "C26"
 entities = ["mod.movie-nr"]
 status = "verified-offline"
-text = "MovieNR.mod (2,756 B, 04a8db1a...) clears bytes 0..5 of the NR tuning working copy (VA 0x64338B70, from Backup property 0x3002E) that NR::CalcOnOff (0x6397CA18) copies into the movie NR output for ApiIdx 2/4/7, and restores the saved bytes on OFF. Unicorn on the retail image: Sony's NR::CalcOnOff returns 01 01 01 01 01 00 before, 00x6 after ON, stock after OFF. In the E0786 emulator (Mod Loader v2, real Mods menu) CAMNRMOV::job_YC_CalcParam ran with ApiIdx 7 in live view and while recording, and its output switches were 00x6 with the mod ON. A run with both pack mods ON and a control run with fail-closed wrong-address builds and the same keys wrote the same eMMC regions (/setting 843,935 B, /tmp 1,958,195 B) and the same Backup file offsets; no Backup RAM byte changed in the pack run that did not also change in the control runs. The emulator ISP applies no NR; no physical camera."
+text = "MovieNR.mod (earlier package 2,756 B, 04a8db1a...; the shipped package bbb0f391... keeps this block-1 behaviour) clears bytes 0..5 of the NR tuning working copy (VA 0x64338B70, from Backup property 0x3002E) that NR::CalcOnOff (0x6397CA18) copies into the movie NR output for ApiIdx 2/4/7, and restores the saved bytes on OFF. Unicorn on the retail image: Sony's NR::CalcOnOff returns 01 01 01 01 01 00 before, 00x6 after ON, stock after OFF. In the E0786 emulator (Mod Loader v2, real Mods menu) CAMNRMOV::job_YC_CalcParam ran with ApiIdx 7 in live view and while recording, and its output switches were 00x6 with the mod ON. A run with both pack mods ON and a control run with fail-closed wrong-address builds and the same keys wrote the same eMMC regions (/setting 843,935 B, /tmp 1,958,195 B) and the same Backup file offsets; no Backup RAM byte changed in the pack run that did not also change in the control runs. The emulator ISP applies no NR; no physical camera."
 evidence = ["doc:external-movie-nr-retail-200/README.md"]
 
 [[claim]]
 id = "C27"
 entities = ["mod.movie-nr"]
 status = "verified-offline"
-text = "The NR working copy MovieNR clears is CamShadow's shadow of Backup 0x3002E (0x300D7 in PAL): CamShadowWriteBackup (0x638F1738, adjust command 0x0404/0xE2) and CamShadowFinalize (0x638F1548, av-cam teardown) copy it back into Backup RAM. In QEMU, with the earlier package a58fc104... ON, adjstctl.elf 0x0404 0x00e2 d:0x0003002E stored 00x6 in Backup RAM 0x3002E, and a reload (0x00e1) brought NR off back with the mod OFF; seven menu changes (NR, ISO, Picture Profile, movie format, NTSC/PAL) never wrote 0x3002E. Package 04a8db1a... points CamShadow's slot 0x64542568 at the Backup live copy while ON: the same save, a save-all and a reload left Backup stock; 20 Unicorn tests include Sony's CamShadowWriteBackup on the retail image and a red check. The trigger of the teardown task on a real body is not identified; no physical camera."
+text = "The NR working copy MovieNR clears is CamShadow's shadow of Backup 0x3002E (0x300D7 in PAL): CamShadowWriteBackup (0x638F1738, adjust command 0x0404/0xE2) and CamShadowFinalize (0x638F1548, av-cam teardown) copy it back into Backup RAM. In QEMU, with the earlier package a58fc104... ON, adjstctl.elf 0x0404 0x00e2 d:0x0003002E stored 00x6 in Backup RAM 0x3002E, and a reload (0x00e1) brought NR off back with the mod OFF; seven menu changes (NR, ISO, Picture Profile, movie format, NTSC/PAL) never wrote 0x3002E. Package 04a8db1a... points CamShadow's slot 0x64542568 at the Backup live copy while ON: the same save, a save-all and a reload left Backup stock; 20 Unicorn tests include Sony's CamShadowWriteBackup on the retail image and a red check. The shipped package bbb0f391... keeps the redirect and re-reads the slot on every ON and option change (36 Unicorn tests, incl. Sony's CamShadowWriteBackup after the slot was put back); the QEMU save, save-all and reload run was not repeated with it. The trigger of the teardown task on a real body is not identified; no physical camera."
 evidence = ["doc:external-movie-nr-retail-200/README.md"]
 
 [[claim]]
 id = "C28"
 entities = ["mod.movie-nr"]
 status = "verified-offline"
-text = "MovieNR.mod (3,880 B, c559e9be...) adds a '2nd NR block' option for the CAMNRSTL block (0x63977E7C, ApiIdx 2, every frame before CAMNRMOV): Off writes 0 to working copy +0xA60..+0xA65 and to the two q<t gate tables (+0x1B00, +0x1B10) and 0xFFFF to the four q>=t tables (+0x1B20, +0x1B30, +0x1B40, +0x2FA0), the inputs of Sony's on/off routine 0x63975820, so its twelve outputs are 0 as in Sony's own CamNrOnOff==1 path. In Unicorn on the retail image Sony's routine gives the stock outputs before ON (banks 0..7, 15 queries), all zero with Off, stock after OFF, and SetNrOnOff (0x63975A4C) publishes 00 00 00 00 01 00. In the E0786 emulator the hardware set sequence (0x639A2514 -> 0x63975B98) copied the CAMNRSTL output into a hardware parameter buffer (0x6440A550) in live view and around a recording; with the mod ON through Mod Loader v2 that buffer held 00 00 00 00 01 00 and zero switches, CamShadow's slot pointed at the Backup live copy, and against a fail-closed control with the same keys no Backup RAM byte changed that a stock recording did not also change. Which stage each switch controls (luma or chroma) is not decoded; the emulator ISP applies no NR; no physical camera."
+text = "MovieNR.mod (3,880 B, c559e9be..., the package of the QEMU runs; shipped as bbb0f391... with the same writes) adds a '2nd NR block' option for the CAMNRSTL block (0x63977E7C, ApiIdx 2, every frame before CAMNRMOV): Off writes 0 to working copy +0xA60..+0xA65 and to the two q<t gate tables (+0x1B00, +0x1B10) and 0xFFFF to the four q>=t tables (+0x1B20, +0x1B30, +0x1B40, +0x2FA0), the inputs of Sony's on/off routine 0x63975820, so its twelve outputs are 0 as in Sony's own CamNrOnOff==1 path, for every query up to 65,534 (a query of 65,535 still passes the four q>=t gates; not observed). In Unicorn on the retail image Sony's routine gives the stock outputs before ON (banks 0..7, 15 queries), all zero with Off, stock after OFF, and SetNrOnOff (0x63975A4C) publishes 00 00 00 00 01 00. In the E0786 emulator the hardware set sequence (0x639A2514 -> 0x63975B98) copied the CAMNRSTL output into a hardware parameter buffer (0x6440A550) in live view and around a recording; with the mod ON through Mod Loader v2 that buffer held 00 00 00 00 01 00 and zero switches, CamShadow's slot pointed at the Backup live copy, and against a fail-closed control with the same keys no Backup RAM byte changed that a stock recording did not also change. Which stage each switch controls (luma or chroma) is not decoded; the emulator ISP applies no NR; no physical camera."
 evidence = ["doc:external-movie-nr-retail-200/README.md"]
 
 [[claim]]
 id = "C29"
 entities = ["mod.dcv-soft"]
 status = "verified-offline"
-text = "DcvSoft.mod (1,968 B, ac736c04...) for the ILCE-6400 2.00 public-updater build (8.2.5.7) reads the retail /usr/sabin dcv_psf_table_movie.bin, _movie_4k.bin and _movie_bayer.bin (exact size and FNV-1a), scales every zone record by 1/2 with the corrected layout (rounding folded into the centre tap), checks the result against the host generator tools/research/dcv_psf_table.py and bind-mounts it from /tmp_bt; OFF detaches. In Unicorn the mod code writes tables byte-identical to the generator and restores the stock view; a 3/5-gain mutant mounts nothing. The retail loader 0x6395C414 picks movie_4k only for class 1 with flag bit 0x02 and movie_bayer only for class 2 with bit 0x04; in the E0786 emulator every call chose dcv_psf_table_movie.bin with the load flag clear, so the emulator never read any table. Host model at Q14 (assumed): half strength lowers white-noise gain 1.49 to 1.24 and MTF50 0.272 to 0.254 cy/px. No physical camera."
+text = "DcvSoft.mod (2,344 B, 481713ef...) for the ILCE-6400 2.00 public-updater build (8.2.5.7) reads the retail /usr/sabin dcv_psf_table_movie.bin, _movie_4k.bin and _movie_bayer.bin (exact size and FNV-1a), scales every zone record by 1/2 with the corrected layout (rounding folded into the centre tap), checks the result against the host generator tools/research/dcv_psf_table.py and bind-mounts it from a checked /tmp_bt staging directory (links refused); OFF detaches only its own mounts (same st_dev/st_ino as its staging file) and checks each detach. In Unicorn the mod code writes tables byte-identical to the generator, restores the stock view and leaves a foreign bind with identical bytes mounted; a 3/5-gain mutant mounts nothing. The retail loader 0x6395C414 picks movie_4k only for class 1 with flag bit 0x02 and movie_bayer only for class 2 with bit 0x04 and ctx+0xC4 == 0; in the sampled E0786 runs (live view, an HD recording, ON/OFF, earlier package ac736c04) every call chose dcv_psf_table_movie.bin with the load flag clear, so the emulator never read any table in those runs. Host model at Q14 (assumed): half strength lowers white-noise gain 1.49 to 1.24 and MTF50 0.272 to 0.254 cy/px. No physical camera."
 evidence = ["doc:external-dcv-soft-retail-200/README.md"]
 
 [[claim]]
 id = "C30"
 entities = ["mod.slog3-ext"]
 status = "verified-offline"
-text = "In the E0786 emulator with Picture Profile PP8 the EC work record selects curve slot 63 = record 31 (VA 0x63E3C9D8): codes 84 ... 799 then 803 for knots 87..95 (inputs 4096 ... 8191) and five runtime copies of the curve, none in Backup RAM. Sony's knots 40..87 fit the published S-Log3 formula with rms 0.27 code; the stock clip at input 4096 is 4.94 stops over 18% grey. SLog3Ext.mod (1,456 B, dcb3656d...) writes knots 88..95 = 816 828 839 849 858 867 874 882 after checking the build, slot 63 and an FNV-1a of the other 97 words; in Unicorn only those 32 bytes change and Sony's three-stage EC evaluator (0x63BA88B8) returns the same result for all 1,024 inputs with the live wide flag 0; through Mod Loader v2 all five curve copies carried the new codes and a fail-closed control run with the same keys showed no extra persistent write. Assuming round(v/4) to 8 bit, the top input stop gets 21 codes instead of 1. Whether a real sensor/ISP delivers EC input above 4096 is unknown; no physical camera."
+text = "In the E0786 emulator with Picture Profile PP8 the EC work record selects curve slot 63 = record 31 (VA 0x63E3C9D8): codes 84 ... 799 then 803 for knots 87..95 (inputs 4096 ... 8191) and five runtime copies of the curve, none in Backup RAM. Sony's knots 40..87 fit the published S-Log3 formula with rms 0.27 code; the stock clip at input 4096 is 4.94 stops over 18% grey. SLog3Ext.mod (1,624 B, d7df39d4...) writes knots 88..95 = 816 828 839 849 858 867 874 882 after checking the build, slot 63 and an FNV-1a of the other 97 words; in Unicorn only those 32 bytes change and Sony's three-stage EC evaluator (0x63BA88B8) returns the same result for all 1,024 inputs with the live wide flag 0 (a safety property: exposure control is not disturbed at that flag value); a failed write is rolled back and read back (rb=stock, or rb=fail if a word does not return to stock); through Mod Loader v2 (earlier package dcb3656d..., same success-path writes) all five curve copies carried the new codes and a fail-closed control run with the same keys showed no extra persistent write. Assuming round(v/4) to 8 bit, the top input stop gets 21 codes instead of 1. Whether a real sensor/ISP delivers EC input above 4096 is unknown; no physical camera."
 evidence = ["doc:external-slog3-ext-retail-200/README.md"]
 
 [[claim]]
@@ -387,6 +431,13 @@ entities = ["mod.loader-v2"]
 status = "verified-offline"
 text = "The mlv2 a7c target called setTextDirect and setMode at viewUnified2.so +0x181c44 and +0x188b3c, 0x40 below their PLT entries (+0x181c84, +0x188b7c) in the pinned ILCE-7C 2.00 file: the old offsets are 8 bytes inside the entries of WidgetBase::setAnimate and ACT_LabelCaptureTime::cast, and the repository's own a7c_layout.verify() rejects them on that file. mlv2.h and a7c_layout.py now use the PLT entries, and verify() also checks the imported symbol. Corrects E9203 section 2; not run on an ILCE-7C or in qemu-a7c."
 evidence = ["E2766", "E9203"]
+
+[[claim]]
+id = "C38"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "Mod Loader v2 has an ilce_7rm3a target. The ILCE-7RM3A 8.2.6.0 viewUnified2.so carries the ILCE-7M3 4.04 PAS_MenuListTab code (4.04 hook signals unique, every address the loader uses 0x14020 lower, root at menu + 0x181ac, exported openLevel2Popup), and the five sites tools/fw_profiles left to a person are set_root 0x56e8aa, refresh 0x56ea00, open_item 0x56efb0, menu refresh 0x56f06c (slot 107 of the PAS_MenuListTab vtable, as 0x5ac110 on the ILCE-6400) and tab rectangle table 2 slot 6 0x77c77c; the other eight sites equal the tool's values. In Unicorn on the owner's dump the build_wsl.sh guard passes 24/24 checks (including one changed byte at each hook site, a non-zero slot 6 and the guards of the five other targets, all refused with nothing written) and shim + core 46/46, including WiFiSync.mod listed with its submenu, its RLC1 words moved to the live libmpr.so and no loader write in libmpr.so. Not run on an ILCE-7RM3A or in qemu-a7rm3a."
+evidence = ["E2768", "E0807"]
 
 [[claim]]
 id = "C35"
@@ -401,6 +452,20 @@ entities = ["mod.loader-v2"]
 status = "verified-offline"
 text = "The anonymous mapping that follows a library in a maps capture is not always its bss: for 27 of the 90 ILCE-7M3 reference libraries it differs between QEMU and the camera because the kernel merges a neighbour into it (libInfraHdmi.so: none vs 200,704 bytes). pack_mod_v2.read_layout now caps that extension at the library's own ELF bss (page_up(p_vaddr+p_memsz) - page_up(p_vaddr+p_filesz) of the last PT_LOAD) from a <layout>.bss.json sidecar pinned to the layout's SHA-256 (tools/research/layout_bss_caps.py); in the ILCE-7M3 reference this removes 520,192 bytes from 12 library ranges, leaves libObj.so and RearLcd60fps's relocation unchanged, and layouts without a sidecar behave as before. The core uses a library's reference end only to classify hook targets."
 evidence = ["E0811"]
+
+[[claim]]
+id = "C37"
+entities = ["mod.film-sims-live-picker", "mod.loader-v2"]
+status = "verified-offline"
+text = "FilmSimulations.mod (universal TGT1+LVT1, a6400/a6400_8257, LIVE_PUBLISH_FILM_POST_CFG 1) packs per-recipe [film_post] settings into film_post_cfg[21][4] via bionz-preset/bionz-cli/bionz-app and publishes /tmp_bt/mods/fuji_recipe_state.bin (FRC1, 32 B) for FilmPost.mod Follow mode; verified with Round-4 safety hardening across Unicorn (62/62 LivePicker, 9/9 FilmPost), Ubuntu Linux ptrace (test_mlv2_guard_host.py), and packaged sony-a6400 QEMU Follow-mode IPC (DSC00002.JPG 6000x4000, frs_follow 00000001 cfg=00000002, fp_jpg #0001, 0 faults). No physical camera or hardware /dev/mem run."
+evidence = ["E9316:m4", "E9283:m4"]
+
+[[claim]]
+id = "C39"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "Mod Loader v2 has a target zv_e10 for the ZV-E10 2.02 (build 8.2.7.6). tools.fw_profiles resolves 11 of the loader's 13 sites; the two it flags were resolved by hand: the refresh hook is the PAS_MenuListTab row draw at viewUnified2.so +0x862320, whose only caller is the menu refresh +0x8629f8 (8th call, as on the ILCE-7C and 6400A), rebuilt with a 0x74/0x18 frame and the menu in r5, so the guard checks and the trampoline replays the 2.02 bytes; slot 6 of the second tab-rectangle table is +0xa8b2f8, read by the tab layout loop like table 1, with no other reference. Menu and row members are the ILCE-6400 ones. In Unicorn the gcc guard passes 26 checks against the 2.02 libraries (the guards of the six other targets refuse them) and the shim and core pass 51 on the real hook sites, including a WiFiSync package relocated against libmpr.so; the five other targets build byte-identical. Not run on a ZV-E10; no emulator boots 2.02."
+evidence = ["E2770"]
 
 [[frontier]]
 id = "F02"

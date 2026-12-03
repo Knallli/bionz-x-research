@@ -4,7 +4,7 @@
 
 - **Scope:** Original UsbControl/OSAL message paths, SETCONFIG delivery, bus-power lanes, QEMU USB cable, VBUS, FUSB, DWC3 and EP0 models, the USB key inhibit and ModelCamera readiness.
 - **Evidence span:** see record index; last reviewed 2026-11-22.
-- **Deep review:** 44 of 44 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 44 of 46 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -14,8 +14,8 @@ The evidence records are authoritative; follow the links before acting on a clai
 ### <a id="f01"></a>F01 - Stock USB startup inside the emulators
 
 - **State:** `open`
-- **Next:** Reach authentic still-recording initialization/release so the original clear helper lifts the reason-0x11 inhibit; qualify native OTG/class/gadgetcore startup, then original event production, SETCONFIG and teardown. No injected USB event or ready flag.
-- **Evidence:** [E0613](../evidence/0613-original-usb-key-inhibit-owner-and-release-boundary.md), [E0619](../evidence/0619-native-usb-release-model-camera-readiness.md), [E0654](../evidence/0654-usb-stock-attach-and-fusb-start-guard.md), [E0655](../evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md)
+- **Next:** E0818: on the packaged inputs with IDT_CAM and PC Remote chosen in the stock menu, the original gadget starts and a full Sony PTP session runs (C940 in qemu-a6400). Observe the reason-0x11 inhibit release itself (libObj base under ASLR, setPhysicalKeyInh), then MSC/MTP modes, SETCONFIG teardown and the captured profile. No injected USB event or ready flag.
+- **Evidence:** [E0613](../evidence/0613-original-usb-key-inhibit-owner-and-release-boundary.md), [E0619](../evidence/0619-native-usb-release-model-camera-readiness.md), [E0654](../evidence/0654-usb-stock-attach-and-fusb-start-guard.md), [E0655](../evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md), [E0818](../evidence/0818-qemu-stock-pc-remote-ptp-session-on-packaged-inputs.md)
 
 ## Entities
 
@@ -109,7 +109,7 @@ Current knowledge:
 - **C12** `OFFLINE` Original USB attach/detach reaches I-InputRecv (0x007A0020) and I-InputMain (0x007A804C); startup inhibits USB physical key 0x07000001 and I-InputMain suppresses it with reason 0x11; binding group 1 gets not-ready replies from ModelCamera (0x0B) while ModelStillRec (0x0F) is ready. ([E0611](../evidence/0611-qemu-usb-input-chain-identity-boundary.md), [E0612](../evidence/0612-captured-usb-receive-and-ready-gate.md), [E0613](../evidence/0613-original-usb-key-inhibit-owner-and-release-boundary.md), [E0619](../evidence/0619-native-usb-release-model-camera-readiness.md))
 - **C13** `OFFLINE` With the stock P display, VBUS reaches the original jack handler but starts no DWC3 gadget; early native cable delivery passes FirstView checks and a stock Play press restores ModelCamera readiness, yet USB stays suppressed with reason 0x11. The Unicorn E305 replay enters the bound DWC3 reset and stops before the PL310 sync write. ([E0654](../evidence/0654-usb-stock-attach-and-fusb-start-guard.md), [E0655](../evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md))
 
-## Record index (44 files)
+## Record index (46 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -159,3 +159,5 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E0619](../evidence/0619-native-usb-release-model-camera-readiness.md) | 2026-11-19 | Native USB release waits for ModelCamera readiness | yes |  |
 | [E0654](../evidence/0654-usb-stock-attach-and-fusb-start-guard.md) | 2026-11-19 | Stock USB attach and the original FUSB start boundary | yes | \| `usb-stock-13a3-final-stock-03` \| Corrected OSD gate; native rear LCD shows `P` before insert. Original `SetJackStatus(1,1)` and `(1,0)`, IRQ 230 `0 -> 1 -> 2`, IRQ 229 stays 0, RUN clear, `NAK 0`. No qualified `Acti |
 | [E0655](../evidence/0655-qemu-first-view-ptp-and-native-dwc3-reset.md) | 2026-11-19 | Original FirstView USB checks, bulk OUT, and the DWC3 reset entry | yes |  |
+| [E0818](../evidence/0818-qemu-stock-pc-remote-ptp-session-on-packaged-inputs.md) | 2026-12-02 | Stock PC Remote (PTP) session in QEMU `sony-a6400` on packaged inputs |  |  |
+| [E0820](../evidence/0820-qemu-pc-remote-0x9207-controls-and-remote-keypad.md) | 2026-12-02 | Stock PC Remote `0x9207` controls and a RAM-only "remote keypad" in QEMU `sony-a6400` |  | corrects an earlier static reading that listed `0x19` as reachable by no control code. |

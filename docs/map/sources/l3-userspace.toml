@@ -8,7 +8,7 @@ title = "L3 user space: original im.elf under InterpreterProbe"
 scope = """
 Original Sony user-space processes (interpreter, linker, libc/NPTL, UIPC/OSAL, DMM, timers, GRM, GLES/Sugilite) executed under InterpreterProbe with explicit guest contracts."""
 evidence_span = "see record index"
-reviewed = "2026-11-26"
+reviewed = "2026-12-01"
 records = [
   "notes/2026-11-21-l3-osd-progress.md",
   "E0001-E0008",
@@ -64,6 +64,7 @@ records = [
   "E8529",
   "E8530",
   "E8532",
+  "E8569",
   "E8533",
   "E8534",
   "E8535",
@@ -72,6 +73,41 @@ records = [
   "E8538",
   "E8540",
   "E8542",
+  "E0812:zve10",
+  "E8543",
+  "E8544",
+  "E8545",
+  "E8567",
+  "E8555",
+  "E8547",
+  "E8548",
+  "E8549",
+  "E8550",
+  "E8558",
+  "E8551",
+  "E8552",
+  "E8553",
+  "E8546",
+  "E8554",
+  "E8565",
+  "E8556",
+  "E8557",
+  "E8559",
+  "E8560",
+  "E8561",
+  "E8562",
+  "E8563",
+  "E8564",
+  "E8566",
+  "E8568",
+  "E8580",
+  "E8581",
+  "E8582",
+  "E8583",
+  "E8584",
+  "E8585",
+  "E8586",
+  "E8587",
 ]
 deep_reviewed = [
   "E0015-E0020",
@@ -1020,6 +1056,230 @@ status = "verified-offline"
 text = "Shard O1B (`docs/libobj-map/shards/O1B_ux_viewbase_input.json`) reads five `ux::wgtsys::WidgetBase` exports to their last byte from the FW 2.00 updater libObj.so (SHA-256 `60ffd2b0...`, load base 0) and raises them `LOCATED -> DECOMPILED` (E8542). All five reach the same `.bss` registry pointer `0x013ef718` through `.got` slot `0x01371514` (R_ARM_RELATIVE addend `0x013ef718`, PC-built base `0x0136a320` plus index `0x71f4`). `setMouseCapture(uchar,bool)` 0x006068fc (88 B) first asks 0x0060688c/0x00606830 for the maximum `byte [node+0x21]` along the `this+4` parent chain and vetoes capture when it is nonzero, otherwise 0x005f0ff4 reads the owner at `*(WidgetBase**)(*g + index*0x14 + 0x4b8)`; the gate is asymmetric (acquire `cmp r6,r0; beq 0x00606948` at 0x00606920 stores only when `this` != owner, and only the release path is owner-gated, `cmp r6,r0; bne 0x00606948` at 0x00606936), and both surviving paths reach tail 0x005f1488 through 0x00606944 to store `this` (or 0 on release) there and set/clear bit `1<<index` in `*(uint32*)(*g+0x520)`; `setAnimate(bool)` 0x006069c8 (80 B) compares its argument with `isAnimate` (PLT 0x00103d58 -> 0x006069ba, bit 2 of `[this+0x20]`), then sets/clears that bit and tail-calls 0x005f14e4/0x005f14f4 to `++`/`--` `*(int*)(*g+0x510)`; `addTimer(TimerType,uint,ID const&)` 0x00606a18 (52 B) places the ID pointer at `[sp]` and marshals `r0=*g`, `r1=this`, `r2=type`, `r3=value` into 0x005f2ff0, returning its result, and `removeTimer(ID const&)` 0x00606a4c (36 B) marshals `r0=*g`, `r1=this`, `r2=ID*` and tail-calls the 160-byte 0x005f2d30 helper; `onDrawNotice()` 0x00606ba4 is a 12-byte thunk to unnamed 0x00606b70, which if bit 3 of `[this+0x20]` is clear sets it and tail-calls 0x005f1514 to decrement `*(int*)(*g+0x514)`, so later calls are inert; its `.data.rel.ro` pointers put it after onAnimate and before onDump (virtual slot +0x84 in the table whose address point is 0x0133a4b8 with typeinfo 0x0133a4b4 -> 0x0133a5c0, word 0x0133a53c, between onAnimate +0x80 and onDump +0x88). The indexed 84-byte row 0x00606ba4..0x00606bf8 also contains separate bodies at 0x00606bb0/0x00606bd0/0x00606bf0; the `ux::core::ID::ZERO` and `0x013ef7a4` references at 0x00606bbc are not part of the 12-byte method. The shard `functions` summary stays `407 / 0 / 213 / 75 / 119` because these are `.dynsym` exports; new ledger `docs/libobj-map/O1B-widgetbase-timers.jsonl` has five rows. No original byte was executed, so nothing rises above `DECOMPILED`; helper internals, the meaning of the index/mode bytes and counters, and the concrete vtable overrides stay open."
 evidence = ["E8542"]
 
+[[claim]]
+id = "C8543"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Shard O1C (`docs/libobj-map/shards/O1C_gen_widgets_menus.json`) reads seven libObj.so balloon/label exports to their last byte from the updater 2.00 image (`60ffd2b0...`, load base 0) and moves them `LOCATED -> DECOMPILED` (E8543): `GEN_IconBalloon::setSize(float,float)` 0x003c7812 (12 B: prologue then `b.w` the `GEN_Icon::setSize` .plt slot 0x000fffd4, arguments forwarded; `refs` puts its own vtable word at 0x0133a604 = class address point 0x0133a5d8 + 0x2c), `GEN_IconBalloon::~GEN_IconBalloon()` 0x003c7820 (`vptr <- vtable header 0x0133a5d0 + 8` = 0x0133a5d8, `AppWidgetBase::deleteOwnList` .plt 0x001019b0, `GEN_Icon::~GEN_Icon` 0x003e19fc, returns `this`, no `operator delete` so no `D0`; cold pad 0x3c7840 + `__cxa_end_cleanup` 0x000fee50), `GEN_IconBalloon::GEN_IconBalloon()` 0x003c7b70 (`GEN_Icon::GEN_Icon` 0x003e1a8c at 0x3c7b7a, vptr 0x0133a5d8 at 0x3c7b86, three `WidgetBase::ActionHandler` ctors 0x00100b04 at +0x220/+0x228/+0x230, `Vector2::Vector2(0,0)` 0x00102a78 at +0x238, u16 zero +0x240..+0x246 and +0x26a/+0x26c/+0x26e, u32 zero +0x248/+0x254/+0x258, `Vector2::ZERO` copied to +0x24c and +0x260, bytes zero +0x25c..+0x25e, u16 5 at +0x268, then framebuffer width/height 0x001031f8/0x00102920 after `GraphicsEngine::sys_getInstance` 0x000fcc98 -> `setActiveArea(Vector2::ZERO,w,h)` .plt 0x00101c30 (definition 0x003c7b44) -> `createOwnList` .plt 0x000fdda0; object at least 0x270 B), `GEN_IconBalloon::setBalloonPointWorldPos(Vector2)` 0x003c7ef0 (argument stored to +0x238/+0x23c, `ResourceManager::getImageSize` .plt 0x000fd224 on the id from virtual slot +0x108 = `GEN_Icon::getImage` 0x003e16ce, early return on a zero dimension or `Widget::getMode()==3`, then `0x3c79ec`/`0x3c7a10` return `(float)(u16[+0x244]+u16[+0x240])+w` and `(float)(u16[+0x246]+u16[+0x242])+h`, `0x3c7a6e` builds a local `Vector2`, `0x3c7c88` clamps its x into `[+0x24c, +0x24c + +0x254]`, `0x3c7ea6` applies it with a temporary `ux::core::ID`), `GEN_IconBalloon::setImage(unsigned int,bool)` 0x003c81d6 (skipped when u8[+0x25c] != 0, `getImageSize` on the new id, the current id through slot +0x108 word 0x0133a6e0, `0x3c7e14(this,0)` on both paths, `GEN_Icon::setImage` .plt 0x001011f4 only when the id changes, then `0x3c8138(this,(float)w,(float)h)`), `GEN_PanoramaSweepPosition::~GEN_PanoramaSweepPosition()` 0x003c82c4 (`vptr <- vtable header 0x0133a818 + 8` = 0x0133a820, `deleteOwnList`, then `GEN_Icon::~GEN_Icon` .plt 0x000ff59c on +0x6d8/+0x4b8/+0x298, `WidgetNode` destructor 0x003c82a0 on +0x15c, base `GeneralWidgetBase` D1 0x0041cd50, returns `this`, no `D0`; cold pad repeats the five calls) and `GEN_PanoramaSweepPosition::GEN_PanoramaSweepPosition()` 0x003c835c (base C1 0x0041cd84 first, vptr 0x0133a820, `WidgetNode::WidgetNode` .plt 0x00101d1c at +0x15c, three `GEN_Icon::GEN_Icon` .plt 0x00100888 at +0x298/+0x4b8/+0x6d8, u32 zero +0x8f8 and u16 zero +0x8fc/+0x8fe/+0x900, `Widget::setParent` .plt 0x00102efc (+0x298 -> this, +0x15c -> this, +0x4b8 and +0x6d8 -> +0x15c), `createOwnList`, returns `this`; object at least 0x904 B). Vtables: `GEN_IconBalloon` head 0x0133a5d0 / address point 0x0133a5d8 / typeinfo 0x0133a750 `\"15GEN_IconBalloon\"`, slot +0x108 = 0x0133a6e0 = `GEN_Icon::getImage` 0x003e16ce; `GEN_PanoramaSweepPosition` head 0x0133a818 / address point 0x0133a820 / typeinfo 0x0133a928 `\"25GEN_PanoramaSweepPosition\"`; both derive from `GeneralWidgetBase` (vtable 0x01340f28, C1 0x0041cd84, D1 0x0041cd50) and `GEN_Icon` (C1 0x003e1a8c, D1 0x003e19fc). Shard `exports` `located 193 -> 186` / `decompiled 162 -> 169` and `functions` `located 201 -> 194` / `decompiled 154 -> 161` (totals unchanged), ledger `docs/libobj-map/O1C-gen-label-balloon.jsonl`; no tag or ABI item changes, no bytes were executed, so nothing is claimed above `DECOMPILED`."
+evidence = ["E8543"]
+
+[[claim]]
+id = "C8544"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Shard O1C (`docs/libobj-map/shards/O1C_gen_widgets_menus.json`) reads eight libObj.so `GEN_Label` text/blink exports to their last byte from the updater 2.00 image (`60ffd2b0...`, load base 0) and moves them `LOCATED -> DECOMPILED` (E8544): `GEN_Label::stopBlink()` 0x003c8770 (the literal words 0x003c87ac = 0x00fa1b9e and 0x003c87b0 = 0x00006320 with `add r3,pc`/`ldr r5,[r3,r2]` resolve the relocated GOT pointer 0x01370640 = `_ZN2ux4core2ID4ZEROE`; `ux::core::ID::operator!=` .plt 0x000fddf8 at 0x3c8786 against the id at `+0x160`, then `WidgetBase::removeTimer(this,this+0x160)` .plt 0x000ff46c at 0x3c8790 and `str.w` of the ID::ZERO word back over `+0x160`; virtual slot `+0x44` of address point 0x0133ab38 (relocated word 0x0133ab7c = `_ZN2ux6wgtsys6Widget14setFilterAlphaEh`) called with 0xff, `strh.w` 0 to `+0x15c` at 0x3c87a6; 0x3c87ac..0x3c87b4 literal pool), `GEN_Label::changeClipSize(float,float)` 0x003c87b4 (w to `+0x164`, h to `+0x168`, `Widget::setSize` .plt 0x000fe4b4, then `b.w 0x005ffba6` at 0x3c87d8 into the float-pair branch of the unnamed 252 B 0x005ffb86..0x005ffc82 where `[sprite+0xcc]`/`[sprite+0xd0]` are compared, stored and 0x5ff9b4/0x5ff23c/0x5ff5d4 called), `GEN_Label::setVariantInfo(VariantInfoArray)` 0x003c88ec (the by-value argument arrives as a pointer in r1; lazy `malloc(0x10)` .plt 0x000feea8, ctor 0x007a5940, assign helper 0x003c4aa0 returning the destination, stored at `+0x2d8`; then `b.w 0x0060034a`, the unnamed 162 B TextSprite helper before `TextSprite::setFont` 0x006003ed, which stores the pointer at `sprite+0xa0`), `GEN_Label::setTextDirect(char const*)` 0x003c8946 (`TextSprite::setString` .plt 0x000fd134, dirty byte `+0x2d5`=1, `drawText`/`freezeDrawText` .plt 0x000fe7b4/0x000fcfc8 only for an empty string, `+0x378`=0 for every non-null string), and the four 38 B setters `setDirectionType` 0x003c898e (`+0x2c4`), `setHorizontalAlign` 0x003c89b4 (`+0x2c0`), `setFontStyle` 0x003c89da (`+0x2bc`) and `setFontSize` 0x003c8a00 (`+0x2b8`), each returning when the argument is the sentinel 0xffffffff, writing one word of the six-word block `+0x2b4..+0x2c8` that the initialiser 0x3c8ba8 fills with 0xffffffff, re-submitting the block through the ARM-state .plt 0x00104570 (stub e28fc612/e28cca68/e5bcf45c, `R_ARM_JUMP_SLOT` GOT 0x0136c9d4 = `_ZN2ux6gfxeng10TextSprite7setFontEPjh` 0x006003ed) with count 6, and setting the dirty byte `+0x2d5`; no tail branches in these four). Shard `functions` `located 194 -> 186` / `decompiled 161 -> 169` (total 472 unchanged), ledger `docs/libobj-map/O1C-gen-label-balloon.jsonl`; no tag, ABI or import item changes and no bytes were executed, so nothing rises above `DECOMPILED`."
+evidence = ["E8544"]
+
+[[claim]]
+id = "C8545"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "GEN_GridList base-class layout on ILCE-6400 v2.00: setScrollAreaLineNum (0x003e8430) and setScrollAreaStepNum (0x003e844c) store words at +0x31c and +0x318 and call restartItemRequest. setOrientation (0x003e8e6c) writes +0x330 and dispatches only on change. getItemNoFromLineNo (0x003e8802) returns (first line + input line) times step modulo 2^32. getScrollAreaPixelOffset (0x003e9418) returns -Y, Y, -X, X for orientations 0 through 3 and +0.0 otherwise. setSrparatorLineNo (0x003e882e) and isSeparatorLine (0x003e884e) guard a byte array at +0x38c with a virtual line count. setSelectMode (0x003e8e90), setScrollLastPageMode (0x003e8eb4) and setLoop (0x003e8ed8) update +0x32c, +0x33c and byte +0x1d4 only on change. Forty-eight bounded zero-stub replays use stock vtables and the inactive restart path. The active request path at 0x3eb29a and subclass overrides remain open."
+evidence = ["E8545"]
+
+[[claim]]
+id = "C8567"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "GEN_GridList returns container plus child coordinates for a visible match. A suppressed first match ends the lookup and preserves the orientation-dependent fallback. Three O1C exports advance to SPEC_READY after 3,802 original returns. The stock getListItem, getItemPos and calcItemIndex paths use the list at +0x350, suppression byte at +0x369 and item count at +0x320. Rendered placement and client-specific widget overrides remain open."
+evidence = ["E8567"]
+
+[[claim]]
+id = "C8555"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "GEN_IconBalloon and GEN_Balloon calcAnimePos (0x003c7d28, 0x003d6cac) use per-axis binary32 interpolation with byte progress/total and fall back to the endpoint for a truncated delta outside [-8388607,8388607] on the tested finite paths. GEN_Icon setPosOffset (0x003e16e2) writes both coordinates and the dirty byte on change. GEN_GridList setFitInterpRate (0x003e87dc) multiplies the input by binary32 0.2, and setStopAnimOffset (0x003e8872) stores only ordered nonnegative inputs. Thirty-two zero-stub original-code replays reached return."
+evidence = ["E8555"]
+
+[[claim]]
+id = "C8547"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "On ILCE-6400 v2.00, the recorder and ImageMgr handlers (0x0099d280 and 0x00df0614) interpret still metadata parameter 0x1005 as JPEG quality at +4, file format at +12 and mode-dependent size/aspect at +24/+28. For parameter 0x100e, color-space word zero selects sRGB and every other word selects Adobe RGB. The GPS helpers (0x0099ccac and 0x00df0054) each check seven presence bytes before selecting reference labels from parameter 0x1007. The independent recorder object diagnostic (0x0098c3c0) reads its own mode, processing, quality and image-size fields. At +0x110 its +0xf8 context word selects direction for 1 and dimensions for 5. Across all five consumers, 9,804 bounded word selections reached the expected logger arguments. Sixty-six tags reach DECOMPILED. The log call and message producers remain open."
+evidence = ["E8547"]
+
+[[claim]]
+id = "C8548"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The unnamed libObj.so movie recorder initializer at 0x0061b9f4 reads a word from object+0x18. Across 32 comparisons it tests that value against IdGenerator::Get(key). A match selects the corresponding M_MRec-family label. The last mismatch selects a separate default. At 0x0061c176 the arguments to strncpy are object+0x326, the selected source and 64. The instruction at 0x0061c17e writes zero to the last byte. E8548 validates 32 key setups, 128 comparison fragments and one post-call fragment. Runtime registry contents and the copy itself remain open. O9R credits 32 tags at DECOMPILED."
+evidence = ["E8548"]
+
+[[claim]]
+id = "C8549"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The ModelFocusToInstance, ModelFocusRevisionToInstance, ModelHighlightPointEditToInstance, ModelHistogramToInstance, ModelPaintToInstance, ModelPbZoomToInstance, ModelRedEyeToInstance, ModelRetouchArtFilterToInstance, ModelRotateToInstance and ModelTrimmingToInstance exports each allocate a typed object, call its matched constructor, store incoming r1 at object+0x20 and return that object. The constructors install class-specific address points at +0 and +0x24. E8549 identifies all ten classes by relocated RTTI and records allocation sizes and cleanup PCs. Ten O2A exports advance to DECOMPILED. The allocation and subobject constructor behavior remain open."
+evidence = ["E8549"]
+
+[[claim]]
+id = "C8550"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "ModelCalendarToInstance, ModelContShotsPbToInstance, ModelGroupingBrowseToInstance, ModelHighlightToInstance, ModelIndexPbToInstance, ModelMixPbToInstance, ModelScrollSinglePbToInstance, ModelSinglePbToInstance and ModelSlideshowToInstance return the ModelBase subobject at a class-specific offset inside the allocation. They store the incoming r1 word at returned base+0x20. The word at primary vptr-0x10 gives the offset. Nine original constructor prefixes and 27 factory suffix replays agree with the static offsets. E8550 credits nine O2A exports at DECOMPILED."
+evidence = ["E8550"]
+
+[[claim]]
+id = "C8558"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "ModelClusterToInstance, ModelClusterIndexToInstance, ModelContentPositionToInstance, ModelFolderToInstance, ModelSelectFolderToInstance, ModelSelectEditToInstance, ModelDemoPbToInstance, ModelMvPbToInstance, ModelPanoramaPbToInstance, ModelRichSlideShowToInstance. Ten collection and playback model factories return their original allocation and store the second argument at +0x20. The common base initializes two state words to −10 and one to −1 before requesting a 16-byte clear. Ten O2A exports advance to DECOMPILED."
+evidence = ["E8558"]
+
+[[claim]]
+id = "C8551"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The nine MWF::ParamStd_Template scalar getter/setter pairs imported by libObj.so use a field at offset zero. All setters store the supplied 32-bit word. Boolean reads normalize the full word, plain char reads as unsigned, signed and unsigned byte and halfword reads extend their low bits, and int, unsigned int and pointer reads return the full word. E8551 verifies 170 original caller handoffs and matches 85 E2751 linked proofs to the libMWF.so accessors. Eighteen O9R imports advance to DECOMPILED."
+evidence = ["E8551"]
+
+[[claim]]
+id = "C8552"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The ModelMediaToInstance factory installs a query handler at 0x005d176c. When the byte at model+0xa0 is clear the handler returns -1. ModelMedia initializes the gate to zero at 0x005d163e. Its enable and disable methods store one at 0x0036e94c and zero at 0x0036e92c after logging returns. Under selector 0x41 (PARAMID_IS_CNT_LOADED) it searches the selected medium's content keys. Selector 0x42 (PARAMID_IS_FAKE_MEDIA) reads the selected status byte. An unknown medium returns zero to the result constructor. A separate diagnostic requests the current-media DV number list (PARAMID_CURRENT_MEDIA_DV) at key 0x104, type 11. E8552 links the callers to two stock branches and verifies three tags, the factory, PrmNumberList::GET and PrmNumberList::getNumber. The ModelCamera transition producer remains open."
+evidence = ["E8552"]
+
+[[claim]]
+id = "C8553"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The O2A model-camera-state ABI reaches DECOMPILED for the ModelCamera transitions in E8553 and the M_MEDIA readiness queries in E8552. ModelCameraToInstance constructs the receiver whose 0x004a52ec handler writes the requested state and action at model+0x0c and +0x10. For event 0x11004005, states 0 and 3 request state 1, and state 6 requests state 5 with action 1. The dispatcher at 0x00842f48 looks up the action before storing the requested state at 0x00842fd8 and calling the entry callback. Original selector runs returned in 48 fixtures. Admitted record deliveries stopped inside logging at memset. Separate callback runs reached snprintf, memcpy or a missing ModelManager context. Whole admitted transitions and physical shooting-mode effects remain open."
+evidence = ["E8552", "E8553"]
+
+[[claim]]
+id = "C8554"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Eight CmnViewMenuData exports reach SPEC_READY in E8554. The getSuperItemById and cursorMoveToById calls resolve a parent and move the cursor by child ID. The cursorMoveTo path deselects the old child, stores the new cursor index and selects the target. A greyed registered child changes from attribute 4 to 5 on selection and returns to 4 on deselection. The enable test reads byte 2 of the three-byte item record and requires exactly 1. getIndexCursor, both isItemGreyout overloads and both setGreyOut overloads agree across array and ordered-map backing. All 257 bounded calls returned through original code with zero stubbed calls. Menu registration, exclusive policy and executing the selected item remain open."
+evidence = ["E8554"]
+
+[[claim]]
+id = "C8565"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Menu categories inherit an icon through their selected descendants. Four O1C child and option getters advance to SPEC_READY. Seven exports returned 1,822 times, and nine probes stopped at a client resource callback. CmnViewMenuData::getIconResID reads a category cursor at 0x0040ca92, then recurses through 0x0040ca9c when the stored icon is -1. Explicit icons stop the search. The callback receives the item ID and a pointer to the default resource. Dynamic replacement remains open."
+evidence = ["E8565"]
+
+[[claim]]
+id = "C8556"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "ObjConverterUtil::JpgCnvInfo holds separate 28-byte source and destination descriptors at +0xa0 and +0xbc. The original source transfer 0x009b4c54 and output transfer 0x009b4d5e returned in ten fixtures. The 0x009b4f38 diagnostic reads rotation, file type and color space at descriptor offsets +8, +0x0c and +0x10. It also distinguishes conversion status, output size and camera or media. E8556 verifies every indexed use for nineteen O9R tags and the O2A CAMERA tag at the MonCtrl::ConPrintfMessage boundary. Pixel conversion and the live producer of the destination record remain open."
+evidence = ["E8556"]
+
+[[claim]]
+id = "C8557"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "GEN_Calendar maps a cell to a positive in-month date or a negative adjoining-month date. getIndexFmCntID returns the first matching content index plus the leading-cell count, or leading count minus one on a miss. setItemStepLine divides truncated dimensions by the step and line counts in the embedded GEN_GridList. calcCoordinate multiplies the cell column and row by the stored binary32 gaps. Five exports reach SPEC_READY. The onHighlightEnterKey handler returns on an adjoining-month cell or an invalid ID and reaches operator new(20) on a valid day, earning DECOMPILED. E8557 records 2,206 original returns and three allocation stops. Posting the playback event and the external date provider remain open."
+evidence = ["E8557"]
+
+[[claim]]
+id = "C8559"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Two stock clock routines select year, month, day, hour, minute and second from typed event parameters. The first also decodes the area offset. The unsorted linear list picks the last equal ID and type, while lower bound on a sorted list picks the first. Seven tags and one O9R export advance to DECOMPILED. The measured fields are PARAMID_YEAR, PARAMID_MONTH, PARAMID_DATE, PARAMID_HOUR, PARAMID_MINUTE, PARAMID_SECOND, PARAMID_AREA_TIME_MINUTE. ParamList::get (_ZNK9ParamList3getEmm) returned 72 times. A list requiring a move stopped on memmove."
+evidence = ["E8559"]
+
+[[claim]]
+id = "C8560"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Three stock consumers agree on four colorimetry and two luminance-range values. Two producer paths select the original dataflow setter arguments. A reader packs colorimetry and range into bytes 1 and 2 of a 28-byte record. Six O9R tags and four caller-side import contracts advance to DECOMPILED. The tags are COLORIMETRY_601, COLORIMETRY_709, COLORIMETRY_XV709, COLORIMETRY_ADOBE, Y_RANGE_16_235, Y_RANGE_0_235. C_DataflowInfra_Entry_YcStateInfo receives the setter byte in r1 or the getter destination in r1. The provider and pixel conversion remain open."
+evidence = ["E8560"]
+
+[[claim]]
+id = "C8561"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The 28-byte Y/C geometry record carries aspect, canvas dimensions, and separate valid and target sizes and offsets. The stock producer and all eleven setters agreed in five independent layouts. Twenty-two O9R caller-side import contracts advance to DECOMPILED. The C_DataflowInfra_Entry_ImageSizeInfo fields are Aspect, CanvasSizeX/Y, ValidSizeX/Y, ValidOffsetX/Y, TargetSizeX/Y and TargetOffsetX/Y. At 0x002512d0 the firmware passes the 28-byte record to the MWF constructor. At 0x00251df0 only control byte 1 enables the setters. Provider calls stop at their original PLT entries."
+evidence = ["E8561"]
+
+[[claim]]
+id = "C8562"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The effect accessor keeps four metadata records of 60, 6, 28 and 32 bytes. Its optional right-image record contains two separate rectangles. Only the clear flag skips publication. Twenty-four O9R caller-side import contracts advance to DECOMPILED. The OBJEFFECT::YcSdsAcsr uses ImageSizeInfo, YcStateInfo, ImageOutTimInfo and RightImageSizeInfo. At 0x00e36c40 the byte at +0x1bd selects publication. The 32-byte input at +0x184 holds unit identity, valid and target geometry, and compression. The provider implementation remains open."
+evidence = ["E8562"]
+
+[[claim]]
+id = "C8563"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The OSD caller walks 32-byte layers in descending index order and passes distinct source dimensions and target rectangles. Only the full input word 1 sets the mute byte. Twenty-two O9R caller-side import contracts advance to DECOMPILED. The Thumb caller at 0x00711ec4 passes OsdImageSize records to the dataflow provider. A zero count still publishes an empty image entry. The three target cache halfwords start at context+0x3c. The OsdMute path starts at 0x0071168c. Provider behavior and visible results remain open."
+evidence = ["E8563"]
+
+[[claim]]
+id = "C8564"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Sixteen playback and editing callers resolve a media ID through one catalog. A matched zero type selects the unknown-media branch. Fifteen O9R subsystem tags advance to DECOMPILED. The lookup at 0x0038a410 returns the first matching descriptor word. On-screen playback zoom, panorama and other consumers use two columns of the 20-row media-type table. Missing IDs can reach an external iterator. The physical catalog and playback output remain open."
+evidence = ["E8564"]
+
+[[claim]]
+id = "C8566"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The stock player prepares five distinct audio decoder requests. Playback speed uses two unsigned bytes for the numerator and denominator. Five O2B caller-side imports advance to DECOMPILED. The player passes embedded parameters to MprIf AudioDecOpen, AudioDecStart, AudioDecStop, AudioDecClose and AudioDecChangeSpeed. The change-speed bridge at 0x0097cce8 forwards the pair at dispatcher+0x3676. A zero status returns directly. The external decoder remains open."
+evidence = ["E8566"]
+
+[[claim]]
+id = "C8580"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Both gallery widgets map grid indices into a scrolled viewport. When saving a positive group with item zero, GEN_GridListContent stores −3 and GEN_ContentsListBase preserves zero. Seven O1C exports reach SPEC_READY after 2,568 original returns. The grid-to-display conversion checks both bounds. Display-to-grid checks the upper bound only. The catalog provider and visible meaning of the saved selection remain open."
+evidence = ["E8580"]
+
+[[claim]]
+id = "C8581"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "The touch gallery returns one-based item IDs from a cached group and marks trailing cells −2. For a group header its output list receives (0, 0), while the ordinary gallery appends (group, 0). Eight O1C exports have 1,876 original returns and four separate client callback stops. Six exports reach SPEC_READY on the verified paths. The two ordinary reverse conversions retain a provider count boundary at 0x0041588a."
+evidence = ["E8581"]
+
+[[claim]]
+id = "C8582"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Two playback receivers share one destination for filtered and ordinary counts. A missing optional value preserves the existing word. Five O9R tags advance to DECOMPILED across ten reply handlers. Two set-condition continuations reach a 32-row status table. MWF message services and delivery into a gallery callback remain open."
+evidence = ["E8582"]
+
+[[claim]]
+id = "C8583"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Two content queries verify distinct reply IDs before copying a 32-bit count. The group query reads an unsigned message value. The item query requires one result and reads the third word of its supplied result area. Two O9R tags and four caller-side imports advance to DECOMPILED. The send and receive status continuations preserve errors for translation. Provider delivery and a connection to the gallery widget remain open."
+evidence = ["E8583"]
+
+[[claim]]
+id = "C8584"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Two zoom crop paths differ on odd sizes and shifted centers. Eight O9R tags connect crop offsets, dimensions and normalized positions to their consumers. Both mode-zero calculators returned in 720 original-code replays. Property dispatch and display remain open."
+evidence = ["E8584"]
+
+[[claim]]
+id = "C8585"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Fourteen O9R tags identify the calendar fields in two distinct start and end parameters. The original consumers store two halfwords and five byte fields per date. Message delivery and the result set remain open."
+evidence = ["E8585"]
+
+[[claim]]
+id = "C8586"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Thirteen O9R tags identify the filter words and entry identifiers of a media query. Four ID selections share the same all-items encoding. Sort order, filtering and highlight filtering have separate words. Message delivery and the result set remain open."
+evidence = ["E8586"]
+
+[[claim]]
+id = "C8587"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "GEN_BarScroll translates list lines into thumb pixels, enforces end-cap and last-page placement, and resizes five receivers. Four exports advance to DECOMPILED. Sixteen full original-code resize returns support one SPEC_READY export. Event delivery and rendering remain open."
+evidence = ["E8587"]
+
 [[frontier]]
 id = "F01"
 title = "Advance DefRootView past the transparent root view"
@@ -1027,3 +1287,52 @@ state = "open"
 entities = ["problem.l3-display", "process.im-elf"]
 evidence = ["E0657"]
 next = "Qualify the external av-cam.bin / sub-micro UPM (0x920572 / 0x920021) and ObjPower (0x0059000E) producers so CheckerBootState / CheckerBootType can advance, without injecting replies."
+
+[[entity]]
+id = "l3.avsystemsound-f0"
+kind = "source"
+name = "avsystemsound 32-byte F0 system sound assets"
+aliases = ["avsystemsound", "F0 audio", "Dslr_Emnt_10FPS_Kasha.bin"]
+summary = "System sound .bin assets under share/avsystemsound across ZV-E10, ILCE-6400, and ILCE-6400A."
+
+[[claim]]
+id = "C0812"
+entities = ["l3.avsystemsound-f0"]
+status = "verified-offline"
+text = "All share/avsystemsound/*.bin assets across ZV-E10 2.03 (36/36), ILCE-6400 2.00 (29/29), and ILCE-6400A 1.01 (29/29) are non-empty multiples of 32 bytes, consistent with the Sony 24 kHz F0 32-byte block format (31 samples/block). Dslr_Emnt_10FPS_Kasha.bin is byte-identical between ILCE-6400 2.00 and ILCE-6400A 1.01 (49b002a4...) and distinct on ZV-E10 2.03 (957ae893...)."
+evidence = ["E0812:zve10"]
+
+[[entity]]
+id = "l3.elf-abi-softfloat"
+kind = "source"
+name = "im.elf ARM EABI5 soft-float ABI and glibc baseline"
+aliases = ["EABI5 soft-float", "GLIBC_2.4", "GLIBC_2.11.2", "im.elf ABI"]
+summary = "ELF ABI flags and DT_NEEDED symbol-version baseline for im.elf across ZV-E10, ILCE-6400, and ILCE-6400A."
+
+[[claim]]
+id = "C0812-2"
+entities = ["l3.elf-abi-softfloat"]
+status = "verified-offline"
+text = "Across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01, im.elf is ET_EXEC EM_ARM with e_flags = 0x05000002 (EABI5, EF_ARM_ABI_FLOAT_HARD clear) and .gnu.version_r requiring only GLIBC_2.4 and GCC_3.5 (plus OPENSSL_3.0.0 on ZV-E10 2.03 and ILCE-6400A 1.01)."
+evidence = ["E0812:zve10"]
+
+[[claim]]
+id = "C8546"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Shard O2B (`docs/libobj-map/shards/O2B_movie_encoder_mpracsr.json`) moves the tags `XAVC` (2 occurrences) and `PARAMID_XAVC_REPAIR` (3) `LOCATED -> DECOMPILED` (E8546), because every code site that loads them sits in a function read in full from the updater 2.00 `libObj.so` (`60ffd2b0...`): `XAVC` at 0x0084df0c (`InfraSalvageStatus` contentType name, site 0x0084e0f6) and 0x0084e3a8 (site 0x0084e4f2); `PARAMID_XAVC_REPAIR` at 0x005d36c0 (site 0x005d3800), 0x005d4c9c (site 0x005d4dd8) and 0x005d50c0 (site 0x005d51a4), each only feeding a `testmode_debugPrint` label. Nothing is executed and no function row or `SPEC_READY` is raised; `InfMovieEncoder` (413), `MprAcsr` (244) and the `inf-movie-encoder-abi` item stay as they were, because their consumer sets are too large for this slice."
+evidence = ["E8546"]
+
+[[claim]]
+id = "C8568"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Shard O2B (`docs/libobj-map/shards/O2B_movie_encoder_mpracsr.json`) reads in full the eight libObj.so functions that load the CallbackPointForMprAcsr, MP4, MP4AVC, PARAMID_HAS_XAVC_ERROR and SetMp4CompositeConfig tag strings (MP4: 11 load sites, 9 distinct strings, 4 loader functions) and promotes those five tags LOCATED -> DECOMPILED (occurrences and sample_vaddr unchanged, evidence E2742 + E8568). No function count moves; the eight functions are not in the shard functions block, so no ledger rows. No SPEC_READY is claimed."
+evidence = ["E8568"]
+
+[[claim]]
+id = "C8569"
+entities = ["lib.libobj"]
+status = "verified-offline"
+text = "Shard O2A (`docs/libobj-map/shards/O2A_model_camera_media.json`) reads seven libObj.so camera/media init exports in full from the updater 2.00 image (SHA-256 `60ffd2b0...`, load base 0): `InfraMediaConfig_Init`, `InfraAdjMedia_Init`, `CameraBackground_act`, `CameraBackground_init`, `CameraBackground_inact`, `initializeModelConfig` and `initializeModelTree`, raising them `LOCATED -> DECOMPILED` (E8569). The tag `CAMPRF_SRV` (seven strings, one consumer function `0x003e4a00`) also moves `LOCATED -> DECOMPILED` after that consumer is read in full. Each export allocates or tail-calls through a pc-relative data word; helper targets are not graded. Nothing is `SPEC_READY`: no original byte was executed."
+evidence = ["E8569"]

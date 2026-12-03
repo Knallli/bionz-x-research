@@ -1643,6 +1643,7 @@ fn recipe_controls(ui: &mut egui::Ui, r: &mut Recipe) -> ControlEvents {
         slider(ui, &mut r.mid_contrast, 0.6..=1.8, "Contrast", "Midtone slope around the crossover");
         slider(ui, &mut r.shadow_toe, -0.5..=0.5, "Shadows", "Negative crushes, positive lifts");
         slider(ui, &mut r.highlight_rolloff, 0.0..=1.0, "Highlight roll-off", "Soft shoulder");
+        slider(ui, &mut r.shoulder, 0.0..=1.0, "Shoulder", "Upper highlight knee compression");
         slider(ui, &mut r.black_fade, 0.0..=0.08, "Black fade", "Lifted black floor");
         slider(ui, &mut r.white_ceiling, 0.85..=1.0, "White ceiling", "Peak white");
         slider(ui, &mut r.crossover, 0.1..=0.5, "Crossover", "Anchor of the contrast curve");
@@ -1651,6 +1652,7 @@ fn recipe_controls(ui: &mut egui::Ui, r: &mut Recipe) -> ControlEvents {
         slider(ui, &mut r.saturation, 0.0..=1.8, "Saturation", "Global chroma");
         slider(ui, &mut r.warmth, -0.2..=0.2, "Warmth", "Positive warms, negative cools");
         slider(ui, &mut r.highlight_desat, 0.0..=0.8, "Highlight desat.", "Chroma roll-off in highlights");
+        slider(ui, &mut r.shadow_desat, 0.0..=0.6, "Shadow desat.", "Chroma roll-off in shadows");
         slider(ui, &mut r.red_amber, -0.5..=0.5, "Red to amber", "Hue shift of reds");
         slider(ui, &mut r.green_olive, -0.5..=0.5, "Green to olive", "Hue shift of greens");
         slider(ui, &mut r.blue_cyan, -0.5..=0.5, "Blue to cyan", "Hue shift of blues");
@@ -1661,7 +1663,9 @@ fn recipe_controls(ui: &mut egui::Ui, r: &mut Recipe) -> ControlEvents {
         slider(ui, &mut r.foliage_luma, -0.5..=0.5, "Foliage luma", "");
         slider(ui, &mut r.foliage_sat, -0.5..=0.5, "Foliage saturation", "");
         slider(ui, &mut r.red_luma, -0.5..=0.5, "Red luma", "");
+        slider(ui, &mut r.red_sat, -0.5..=0.5, "Red saturation", "");
         slider(ui, &mut r.red_highlight_hue, -0.5..=0.5, "Bright red hue", "Push bright reds toward copper");
+        slider(ui, &mut r.yellow_hue, -0.5..=0.5, "Yellow hue", "Push yellows toward warm gold");
         slider(ui, &mut r.skin_protect, 0.0..=1.0, "Skin protection", "Reduces hue twist on skin");
     });
     section(ui, "Split toning", false, |ui| {
@@ -1670,7 +1674,9 @@ fn recipe_controls(ui: &mut egui::Ui, r: &mut Recipe) -> ControlEvents {
         slider(ui, &mut r.highlight_warmth, -0.2..=0.2, "Highlight warmth", "");
         slider(ui, &mut r.highlight_tint, -0.2..=0.2, "Highlight tint", "");
     });
-    if ui.checkbox(&mut r.monochrome, "Monochrome").changed() {
+    let mono_changed = ui.checkbox(&mut r.monochrome, "Monochrome").changed();
+    let sepia_changed = ui.checkbox(&mut r.sepia, "Sepia").changed();
+    if mono_changed || sepia_changed {
         ev.changed = true;
         ev.started = true;
         ev.finished = true;
@@ -2461,7 +2467,7 @@ mod tests {
         let a6400 = dir.join("a6400").join("mods").join("FilmSimulations.mod");
         let a6100 = dir.join("a6100").join("mods").join("FilmSimulations.mod");
         assert_eq!(detail.lines().collect::<Vec<_>>(), vec![a6400.display().to_string(), a6100.display().to_string()]);
-        assert!(summary.contains("12 look(s)"), "{summary}");
+        assert!(summary.contains("13 look(s)"), "{summary}");
         for path in [&a6400, &a6100] {
             let blob = std::fs::read(path).unwrap();
             assert_eq!(&blob[..4], b"SMOD");

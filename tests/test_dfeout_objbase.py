@@ -33,7 +33,7 @@ class TestScriptSites(unittest.TestCase):
         img = _image()
         # 0x100: script in header slot +0x08 (one pair off the target pages).
         _put(img, 0x100, 0xFC0A1304, 7, 0xFC0AD0D0, 0, 0xFC0A1308, 3, 0)
-        # 0x140: referenced script in an undeclared slot (+0x00) -> lead only.
+        # 0x140: referenced script in a slot not passed to script_sites (+0x00) -> lead only.
         _put(img, 0x140, 0xFC0A1208, 1, 0)
         # 0x160: script nothing points at -> ignored entirely.
         _put(img, 0x160, 0xFC0A1210, 9, 0)
@@ -144,15 +144,17 @@ class TestA6400ObjectBaseCounts(unittest.TestCase):
         for a in regs:
             d = domains.domain_for_address(a)
             by_domain[d] = by_domain.get(d, 0) + 1
-        self.assertEqual(by_domain, {"O1B": 144, "O2B": 80, "O1A": 4})
+        # O1B: 144 LnkSgc/imgSgc script registers (E8101) + 35 RcvSgc and 12 ZpdPre_PreSgc (E8108).
+        self.assertEqual(by_domain, {"O1B": 191, "O2B": 80, "O1A": 4})
         for a in (0xFC0A0000, 0xFC0A0004, 0xFC0A0200, 0xFC0A0204):
             self.assertIn(a, regs)
         self.assertEqual(len({s.function_va for s in self.replay + self.scripts}), 23)
         self.assertEqual(len(self.stats.headers), 13)
         self.assertEqual(self.stats.lookup_failed_ids, [])
-        self.assertEqual(self.stats.script_slots, {"+0x08": 12, "+0x0c": 1, "+0x18": 6, "+0x38": 12})
-        self.assertEqual((self.stats.scripts, len(self.scripts)), (31, 1536))
-        self.assertEqual(self.stats.script_leads, {"0xfc099000": 3, "0xfc0a1000": 30})
+        self.assertEqual(self.stats.script_slots, {"+0x00": 12, "+0x04": 1, "+0x08": 12, "+0x0c": 1, "+0x18": 6,
+                                                   "+0x24": 13, "+0x38": 12, "+0x54": 3})
+        self.assertEqual((self.stats.scripts, len(self.scripts)), (60, 1992))
+        self.assertEqual(self.stats.script_leads, {"0xfc0a1000": 18})
 
     def test_only_the_unbounded_stop_polls_are_incomplete(self) -> None:
         # OutSgc stop (E8100) and TrsSgc stop [1] (E8102) wait on a busy bit without a bound.

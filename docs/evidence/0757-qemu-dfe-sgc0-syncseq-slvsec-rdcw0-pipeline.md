@@ -1,5 +1,7 @@
 # E0757 — Cross-Body `DrvSGC0` / `SyncSeq` / `DfeTop` / `SYSV` Contract Map, Bare-Metal Stall Diagnosis, and QEMU `dfe-sensor=on` / `sysv-cold=on` Bayer RAW Pipeline
 
+> **ID note:** a second, unrelated record also carries the E0757 id. This record is the cross-body `DrvSGC0`/`SyncSeq`/`DfeTop`/`SYSV` + QEMU `dfe-sensor`/`sysv-cold` pipeline one; the other is the OpenGateA1 `libmpr` hooks kit ([0757-opengate-a1-captured-libmpr-hooks-and-fast-loop-kit.md](0757-opengate-a1-captured-libmpr-hooks-and-fast-loop-kit.md)).
+
 > **a6400 receiver register correction.** The firmware diagnostic maps `OCMA_LOCK` to `0xFC0F0080` / `0xFC0F0180` and `OERR_VAL` to `0xFC0F00B0` / `0xFC0F01B0`. The model now exposes its lock predicate at the `OCMA_LOCK` pair. The `+0x0B0` transitions below describe the original model. The diagnostic establishes the register labels, while physical lock encoding and error behavior remain open. [Receiver mapping](../avcam-map/shards/S2B_sensor_readout.json) · [Original mapping PR](https://github.com/ivica00/bionz-x-research/pull/204)
 
 ```text

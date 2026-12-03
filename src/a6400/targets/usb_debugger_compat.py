@@ -175,6 +175,24 @@ USB_DEBUGGER_TARGETS: Mapping[str, DebuggerTargetSpec] = {
             "installer cannot treat this body as compatible."
         ),
     ),
+    "ilce_6100": DebuggerTargetSpec(
+        target_id="ilce_6100",
+        model_name="ILCE-6100",
+        firmware_versions=("1.00",),
+        qualification="reference",
+        usb_extcmd_size=14796,
+        usb_extcmd_normalized_sha256="unverified",
+        usb_extcmd_exact_sha256s=(),
+        usb_extcmd_reference_paths=(),
+        libusbcmd_size=15996,
+        libusbcmd_sha256="unverified",
+        bootstrap_mode="sd_boot_only",
+        notes=(
+            "E0707/E9102/E9103/E9104 ILCE-6100 (FW 1.00) reference profile. "
+            "No Senser FileControl debugger installer is qualified; SD-boot (MLV2.TAR) "
+            "and Mod Loader v2 (MLV2_TARGET=a6100) are used for runtime mods."
+        ),
+    ),
     "zv_e10": DebuggerTargetSpec(
         target_id="zv_e10",
         model_name="ZV-E10",
@@ -211,6 +229,8 @@ def get_debugger_target(target_id: str) -> DebuggerTargetSpec:
     key = target_id.strip().lower().replace("-", "_")
     if key == "zve10":
         key = "zv_e10"
+    elif key == "a6100":
+        key = "ilce_6100"
     if key not in USB_DEBUGGER_TARGETS:
         known = ", ".join(list_debugger_targets())
         raise KeyError(

@@ -215,8 +215,26 @@ class RunShIdtCamGateTests(unittest.TestCase):
         # The pair is checked together, inside the packaged/prepared branch.
         self.assertLess(gate.index(self.A7M3_AVCAM), gate.index(self.A7M3_IMAGE))
         self.assertIn('if [ "$PREPARED" = 1 ] || [ "$PACKAGED" = 1 ]', gate)
-        self.assertIn(f'{self.IDT_CAM} "$IDT_CAM"', gate)
+        # The pinned file hash defaults to the shared ILCE-6400 / 7M3 file and is
+        # checked both on the input and on the staged copy.
+        self.assertIn(f'IDT_SHA={self.IDT_CAM}\n', text)
+        self.assertIn('"$IDT_SHA" "$IDT_CAM"', gate)
+        self.assertIn('"$IDT_SHA" "$R/idt_cam.bin"', text)
         self.assertIn('[ "$(file_size "$IDT_CAM")" != 176528 ]', gate)
+
+    def test_ilce_7rm4a_pair_pins_its_own_idt_file(self):
+        # E0816: the ILCE-7RM4A 1.13 pair is admitted only with its own idt_cam.bin.
+        text = self.RUN_SH.read_text(encoding='utf-8')
+        start = text.index('IDT_BOOT=()')
+        gate = text[start:text.index('SD=()', start)]
+        avcam = '44e0c17bde9477fca8e2b3b6c2b0c93f309491a78134a4ec230dceeecb9c49fa'
+        image = '8d02896458cd8927d3122d72548852d274c21962f5130faba71361ad10f44905'
+        idt = '45ffdff1354dd236111572df69b63e902c3d4603e0a04016706de6b163794778'
+        branch = gate[gate.index(avcam):]
+        branch = branch[:branch.index('fi\n')]
+        self.assertIn(f'{image} "$D/nflasha3-Image"', branch)
+        self.assertIn(f'IDT_SHA={idt}', branch)
+        self.assertEqual(text.count(f'IDT_SHA={idt}'), 1)
 
     def test_dfe_ddr_lp_maps_to_machine_option(self):
         text = self.RUN_SH.read_text(encoding='utf-8')

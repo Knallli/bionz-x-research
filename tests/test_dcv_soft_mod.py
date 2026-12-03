@@ -23,6 +23,7 @@ import hashlib
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,7 +36,7 @@ from src.a6400.mod_manager.smod import parse_smod
 from tools.research import dcv_psf_table as T
 
 MOD_PATH = PROJECT_ROOT / "mods/ilce_6400_8257/DcvSoft.mod"
-MOD_SHA = "ac736c0454ed57fd0ea1c41a5d8176d2efdf0620ad43bd77cf163ea0cc9ed50f"
+MOD_SHA = "481713ef0cf26278024125bd6a6a093a398564972813caed7a6595a55dca49c0"
 BUILD_SCRIPT = PROJECT_ROOT / "mods/dcv_soft/build_wsl.sh"
 SABIN = PROJECT_ROOT / "firmware/extracted_a6400/firmware.tar_unpacked/0700_part_image/dev/nflasha15_unpacked/sabin"
 NAMES = ("dcv_psf_table_movie.bin", "dcv_psf_table_movie_4k.bin", "dcv_psf_table_movie_bayer.bin")
@@ -79,9 +80,15 @@ class Machine:
         self.code, self.bss, self.on_off, self.off_off, _ = _mod_parts(mod_blob)
         self.files = dict(files)
         self.mounts: dict[str, str] = {}
+        self.links: dict[str, str] = {}
+        self.dirs = {"/", "/tmp_bt", "/tmp_bt/mods", "/usr", "/usr/sabin", "/other"}
+        self.inodes: dict[str, int] = {}
+        self.umount_fail: set[str] = set()
+        self.tamper_after_mount = False
         self.fds: dict[int, list] = {}
         self.next_fd = 3
         self.opened_for_write: list[str] = []
+        self.outside_writes: list[tuple[str, str]] = []
         self.syscalls: list[int] = []
         self.anon_next = ANON
         mu = self.mu = uc.Uc(uc.UC_ARCH_ARM, uc.UC_MODE_THUMB)
@@ -91,11 +98,50 @@ class Machine:
         mu.mem_map(STACK, 0x100000)
         mu.hook_add(uc.UC_HOOK_INTR, self._svc)
 
+    def canon(self, path: str, follow_last: bool = True) -> str:
+        """Resolve symlinks in the directory part (and in the last component if follow_last)."""
+        for _ in range(8):
+            parts = path.split("/")
+            for k in range(2, len(parts) + 1):
+                pre = "/".join(parts[:k])
+                if pre in self.links and (k < len(parts) or follow_last):
+                    rest = parts[k:]
+                    path = self.links[pre] + ("/" + "/".join(rest) if rest else "")
+                    break
+            else:
+                return path
+        raise AssertionError("symlink loop")
+
     def resolve(self, path: str) -> str:
-        return self.mounts.get(path, path)
+        c = self.canon(path)
+        return self.mounts.get(c, c)
 
     def visible(self, path: str) -> bytes | None:
         return self.files.get(self.resolve(path))
+
+    def _ino(self, real: str) -> int:
+        return self.inodes.setdefault(real, 100 + len(self.inodes))
+
+    def _stat(self, path: str, follow: bool) -> tuple[int, int, int] | None:
+        """-> (mode, inode, size) as the kernel would report for stat64/lstat64."""
+        c = self.canon(path, follow_last=follow)
+        if not follow and c in self.links:
+            return (0o120777, self._ino("link:" + c), len(self.links[c]))
+        if c in self.dirs:
+            return (0o040755, self._ino("dir:" + c), 0)
+        real = self.mounts.get(c, c)
+        if real in self.files:
+            return (0o100644, self._ino(real), len(self.files[real]))
+        return None
+
+    def _put_stat(self, va: int, st: tuple[int, int, int]) -> None:
+        mode, ino, size = st
+        buf = bytearray(104)
+        struct.pack_into("<Q", buf, 0, 1)
+        struct.pack_into("<IIII", buf, 12, ino, mode, 1, 0)
+        struct.pack_into("<q", buf, 48, size)
+        struct.pack_into("<Q", buf, 96, ino)
+        self.mu.mem_write(va, bytes(buf))
 
     def _str(self, va: int) -> str:
         return bytes(self.mu.mem_read(va, 128)).split(b"\0")[0].decode()
@@ -111,19 +157,26 @@ class Machine:
             if path == "/dev/mem":
                 raise AssertionError("DcvSoft must not open /dev/mem")
             flags = a[1]
-            real = self.resolve(path)
-            if flags & 3:
+            if flags & 0o100000 and self.canon(path, follow_last=False) in self.links:
+                ret = -40  # O_NOFOLLOW on a symlink: ELOOP
+            elif flags & 3:
+                real = self.resolve(path)
                 if not path.startswith("/tmp_bt/mods/"):
                     raise AssertionError(f"write-open outside /tmp_bt/mods: {path}")
-                self.opened_for_write.append(path)
-                if flags & 0o1000 or real not in self.files:
-                    self.files[real] = b""
+                if real.rsplit("/", 1)[0] not in self.dirs:
+                    ret = -2
+                else:
+                    if not real.startswith("/tmp_bt/mods/"):
+                        self.outside_writes.append((path, real))
+                    self.opened_for_write.append(path)
+                    if flags & 0o1000 or real not in self.files:
+                        self.files[real] = b""
+                    ret = self.next_fd
+                    self.fds[ret] = [real, len(self.files[real]) if flags & 0o2000 else 0]
+                    self.next_fd += 1
+            elif self.resolve(path) in self.files:
                 ret = self.next_fd
-                self.fds[ret] = [real, len(self.files[real]) if flags & 0o2000 else 0]
-                self.next_fd += 1
-            elif real in self.files:
-                ret = self.next_fd
-                self.fds[ret] = [real, 0]
+                self.fds[ret] = [self.resolve(path), 0]
                 self.next_fd += 1
             else:
                 ret = -2
@@ -143,18 +196,38 @@ class Machine:
         elif nr == 6:
             self.fds.pop(a[0], None)
         elif nr == 39:  # mkdir
-            ret = 0
+            c = self.canon(self._str(a[0]), follow_last=False)
+            if c in self.dirs or c in self.links or c in self.files:
+                ret = -17
+            elif c.rsplit("/", 1)[0] not in self.dirs:
+                ret = -2
+            else:
+                self.dirs.add(c)
+        elif nr in (195, 196):  # stat64, lstat64
+            st = self._stat(self._str(a[0]), follow=nr == 195)
+            if st is None:
+                ret = -2
+            else:
+                self._put_stat(a[1], st)
+        elif nr == 197:  # fstat64
+            real = self.fds[a[0]][0]
+            self._put_stat(a[1], (0o100644, self._ino(real), len(self.files[real])))
         elif nr == 21:  # mount
-            src, dst, flags = self._str(a[0]), self._str(a[1]), a[3]
+            src, dst, flags = self.canon(self._str(a[0])), self.canon(self._str(a[1])), a[3]
             assert flags == 4096, "only MS_BIND expected"
             if src not in self.files or dst not in self.files:
                 ret = -2
             else:
                 self.mounts[dst] = src
+                if self.tamper_after_mount:
+                    self.files[src] = self.files[src][:-1] + bytes([self.files[src][-1] ^ 1])
         elif nr == 52:  # umount2
-            dst = self._str(a[0])
+            dst = self.canon(self._str(a[0]))
             assert a[1] == 2
-            ret = 0 if self.mounts.pop(dst, None) else -22
+            if dst in self.umount_fail:
+                ret = -16  # EBUSY
+            else:
+                ret = 0 if self.mounts.pop(dst, None) else -22
         elif nr == 192:  # mmap2 anonymous only
             assert a[3] == 0x22 and (a[4] & 0xFFFFFFFF) == 0xFFFFFFFF, "only anonymous mmap expected"
             size = (a[1] + 0xFFF) & ~0xFFF
@@ -226,6 +299,48 @@ class TestDcvSoftAlways(unittest.TestCase):
         self.assertEqual(m.mounts, {})
 
 
+def _synthetic_9x9() -> bytes:
+    """A layout-valid 9x9 table (not retail bytes): size field, 9x7 grid, centre tap 16384 per zone."""
+    b = bytearray(T.SIZE_9X9)
+    struct.pack_into("<H", b, 0x30, T.SIZE_9X9)
+    struct.pack_into("<2H", b, 0x40, 9, 7)
+    for z in range(T.NZ):
+        struct.pack_into("<h", b, T.DATA + z * 168 + 80, 16384)
+    return bytes(b)
+
+
+class TestDcvTableGeneratorInputs(unittest.TestCase):
+    """Generator input validation and CLI (no retail files needed)."""
+
+    def test_gain_needs_positive_denominator(self) -> None:
+        blob = _synthetic_9x9()
+        for num, den in ((0, 0), (1, 0), (-1, 2), (3, 2), (1, -2)):
+            with self.assertRaises(ValueError, msg=f"{num}/{den}"):
+                T.build(blob, num, den)
+        self.assertEqual(T.records(T.build(blob, 1, 2))[0][40], 8192)
+
+    def test_short_or_invalid_file_is_an_input_error(self) -> None:
+        with self.assertRaises(ValueError):
+            T.layout(b"\0" * 20)
+        with tempfile.TemporaryDirectory() as td:
+            short = Path(td) / "short.bin"
+            short.write_bytes(b"\0" * 20)
+            for argv in (["check", str(short)], ["scale", str(short), "1", "2", str(Path(td) / "o.bin")],
+                         ["scale", str(short), "x", "2", str(Path(td) / "o.bin")], ["check", str(Path(td) / "missing.bin")]):
+                r = subprocess.run([sys.executable, "-m", "tools.research.dcv_psf_table", *argv],
+                                   cwd=PROJECT_ROOT, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 2, (argv, r.stderr))
+                self.assertIn("input error", r.stderr, argv)
+                self.assertNotIn("Traceback", r.stderr, argv)
+
+    def test_usage_names_the_module_command(self) -> None:
+        r = subprocess.run([sys.executable, "-m", "tools.research.dcv_psf_table"],
+                           cwd=PROJECT_ROOT, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("python3 -m tools.research.dcv_psf_table scale SRC NUM DEN OUT", r.stdout + r.stderr)
+        self.assertNotIn("dcv_table.py", r.stdout + r.stderr)
+
+
 class TestDcvSoftRetail(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -271,7 +386,93 @@ class TestDcvSoftRetail(unittest.TestCase):
         m.on()
         m.off()
         self.assertTrue(all(p.startswith("/tmp_bt/mods/") for p in m.opened_for_write))
-        self.assertLessEqual(set(m.syscalls), {3, 4, 5, 6, 21, 39, 52, 91, 192})
+        self.assertEqual(m.outside_writes, [])
+        self.assertLessEqual(set(m.syscalls), {3, 4, 5, 6, 21, 39, 52, 91, 192, 195, 196, 197})
+
+
+MOV = "/usr/sabin/dcv_psf_table_movie.bin"
+STAGE_MOV = "/tmp_bt/mods/dcv_soft/dcv_psf_table_movie.bin"
+
+
+class TestDcvSoftOwnership(unittest.TestCase):
+    """OFF detaches only the mod's own bind mounts; staging refuses links and checks every detach."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        tables = _stock_tables()
+        if tables is None:
+            raise unittest.SkipTest("retail /usr/sabin tables not staged under firmware/extracted_a6400")
+        cls.stock = tables
+        cls.blob = MOD_PATH.read_bytes()
+
+    def _foreign(self) -> Machine:
+        """Another actor has bind-mounted its own half-strength copy (same bytes, other source)."""
+        m = Machine(self.blob, _fs(self.stock))
+        m.files["/other/movie_half.bin"] = T.build(self.stock[NAMES[0]], 1, 2)
+        m.mounts[MOV] = "/other/movie_half.bin"
+        return m
+
+    def test_off_on_fresh_mod_keeps_foreign_bind_with_identical_bytes(self) -> None:
+        m = self._foreign()
+        log = m.off()
+        self.assertIn("mov=f 4k=s bay=s", log, log)
+        self.assertEqual(m.mounts, {MOV: "/other/movie_half.bin"})
+
+    def test_on_does_not_adopt_foreign_bind_and_off_keeps_it(self) -> None:
+        m = self._foreign()
+        self.assertIn("mov=f 4k=m bay=m", m.on())
+        self.assertEqual(m.mounts[MOV], "/other/movie_half.bin")
+        self.assertIn("mov=f 4k=u bay=u", m.off())
+        self.assertEqual(m.mounts, {MOV: "/other/movie_half.bin"})
+
+    def test_lost_state_still_detaches_own_mount_next_to_foreign(self) -> None:
+        m = Machine(self.blob, _fs(self.stock))
+        self.assertIn("mov=m 4k=m bay=m", m.on())
+        m.reset_bss()
+        m.files["/other/bay_half.bin"] = T.build(self.stock[NAMES[2]], 1, 2)
+        bay = f"/usr/sabin/{NAMES[2]}"
+        m.mounts.pop(bay)
+        m.mounts[bay] = "/other/bay_half.bin"
+        self.assertIn("mov=u 4k=u bay=f", m.off())
+        self.assertEqual(m.mounts, {bay: "/other/bay_half.bin"})
+
+    def test_failed_detach_is_reported_not_logged_as_unmounted(self) -> None:
+        m = Machine(self.blob, _fs(self.stock))
+        m.on()
+        m.umount_fail.add(MOV)
+        self.assertIn("mov=e 4k=u bay=u", m.off())
+        self.assertIn(MOV, m.mounts)
+
+    def test_on_verify_failure_rollback_completed_vs_failed(self) -> None:
+        m = Machine(self.blob, _fs(self.stock))
+        m.tamper_after_mount = True
+        self.assertIn("mov=v 4k=v bay=v", m.on())
+        self.assertEqual(m.mounts, {})
+        m = Machine(self.blob, _fs(self.stock))
+        m.tamper_after_mount = True
+        m.umount_fail.add(MOV)
+        self.assertIn("mov=k 4k=v bay=v", m.on())
+        self.assertEqual(set(m.mounts), {MOV})
+
+    def test_stale_link_in_staging_dir_is_refused(self) -> None:
+        m = Machine(self.blob, _fs(self.stock))
+        m.dirs.add("/tmp_bt/mods/dcv_soft")
+        m.links[STAGE_MOV] = MOV
+        log = m.on()
+        self.assertIn("mov=w 4k=m bay=m", log, log)
+        self.assertEqual(m.outside_writes, [])
+        self.assertEqual(m.files[MOV], self.stock[NAMES[0]])
+        self.assertNotIn(MOV, m.mounts)
+
+    def test_staging_dir_that_is_a_link_is_refused(self) -> None:
+        m = Machine(self.blob, _fs(self.stock))
+        m.links["/tmp_bt/mods/dcv_soft"] = "/usr/sabin"
+        log = m.on()
+        self.assertIn("mov=d 4k=d bay=d", log, log)
+        self.assertEqual(m.outside_writes, [])
+        self.assertEqual(m.mounts, {})
+        for n in NAMES:
+            self.assertEqual(m.files[f"/usr/sabin/{n}"], self.stock[n])
 
 
 class TestDcvTableGenerator(unittest.TestCase):

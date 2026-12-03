@@ -162,8 +162,9 @@ hook".
 ## 7. Safety boundaries
 
 * No `/dev/mem`, no bulk physical reads, no flash reads/writes, no SD mount.
-* WL_REG_ON uses `/dev/gpio` ioctl `0xC0104702` (group 9, bit 18; mode 9 = high,
-  17 = low), the same contract as the physically verified
+* WL_REG_ON uses `/dev/gpio` ioctl `0xC0104702` on the camera profile's pin (group 9,
+  bit 18 on the ILCE-6400, group 7, bit 5 on the ILCE-7C; mode 9 = high, 17 = low), the
+  same contract as the physically verified
   `custom_os/launcher/wlan_gpio.c`; the mod does not use the helper binary.
 * Only `/tmp_bt/wifisync/` is written (script, config mirror, log, state,
   leases, pid files, wpa config). The card is read-only via Fsys

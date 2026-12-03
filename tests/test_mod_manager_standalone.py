@@ -105,13 +105,29 @@ class WebViewRuntimeTests(unittest.TestCase):
         self.assertTrue(status["bundled"])
         self.assertEqual(status["version"], "131.0.2903.112")
 
+    def test_prepare_webview_uses_native_backend_off_windows(self) -> None:
+        for plat in ("darwin", "linux"):
+            with mock.patch.object(webview_runtime.sys, "platform", plat):
+                prepared = webview_runtime.prepare_webview(mock.Mock(), self.tmp / "data", base=self.tmp / "none")
+            self.assertNotIn("gui", prepared["start_kwargs"], plat)
+
+    def test_desktop_runtime_available_off_windows(self) -> None:
+        with mock.patch.object(webview_runtime.sys, "platform", "darwin"):
+            self.assertTrue(webview_runtime.desktop_runtime_available(self.tmp / "none"))
+        with mock.patch.object(webview_runtime.sys, "platform", "linux"):
+            with mock.patch.dict(webview_runtime.os.environ, {}, clear=True):
+                self.assertFalse(webview_runtime.desktop_runtime_available(self.tmp / "none"))
+            with mock.patch.dict(webview_runtime.os.environ, {"DISPLAY": ":0"}, clear=True):
+                self.assertTrue(webview_runtime.desktop_runtime_available(self.tmp / "none"))
+
     def test_prepare_webview_points_pywebview_at_bundle(self) -> None:
         fake_webview = mock.Mock()
         fake_webview.settings = {"WEBVIEW2_RUNTIME_PATH": None}
         calls: list[list[str]] = []
-        prepared = webview_runtime.prepare_webview(
-            fake_webview, self.tmp / "data", base=self.tmp, runner=lambda cmd: calls.append(cmd) or 0
-        )
+        with mock.patch.object(webview_runtime.sys, "platform", "win32"):
+            prepared = webview_runtime.prepare_webview(
+                fake_webview, self.tmp / "data", base=self.tmp, runner=lambda cmd: calls.append(cmd) or 0
+            )
         self.assertEqual(fake_webview.settings["WEBVIEW2_RUNTIME_PATH"], str(self.runtime.resolve()))
         kwargs = prepared["start_kwargs"]
         self.assertEqual(kwargs["gui"], "edgechromium")
@@ -245,7 +261,8 @@ class DesktopLaunchTests(unittest.TestCase):
     def test_main_falls_back_to_browser(self) -> None:
         with mock.patch.object(gui, "ModManagerApi", return_value=_FakeApi(self.tmp)), \
                 mock.patch.object(gui, "launch_desktop", side_effect=gui.DesktopUnavailable("no runtime")), \
-                mock.patch.object(gui, "launch_web_mode") as web:
+                mock.patch.object(gui, "launch_web_mode") as web, \
+                mock.patch.dict(gui.os.environ, {"DISPLAY": ":0"}):
             self.assertEqual(gui.main([]), 0)
         web.assert_called_once()
         self.assertTrue(web.call_args.kwargs["app_window"])  # Edge app window, not a browser tab
@@ -451,6 +468,14 @@ class WebDialogDispatchTests(unittest.TestCase):
         pick.assert_called_once_with("t", ("Sony Mod Files (*.mod)",))
         folder.assert_called_once_with("t")
 
+    def test_linux_without_display_raises_clear_error(self) -> None:
+        with mock.patch.object(gui.os, "name", "posix"), \
+                mock.patch.object(gui.sys, "platform", "linux"), \
+                mock.patch.dict(gui.os.environ, {}, clear=True):
+            api = self._api()
+            with self.assertRaises(RuntimeError):
+                api._pick_file_dialog("t", ("Sony Mod Files (*.mod)",))
+
     def test_linux_still_uses_tk(self) -> None:
         fake_tk = mock.MagicMock()
         fake_dialogs = mock.MagicMock()
@@ -459,6 +484,7 @@ class WebDialogDispatchTests(unittest.TestCase):
         fake_tk.filedialog = fake_dialogs
         with mock.patch.object(gui.os, "name", "posix"), \
                 mock.patch.object(gui.sys, "platform", "linux"), \
+                mock.patch.dict(gui.os.environ, {"DISPLAY": ":0"}), \
                 mock.patch.dict(sys.modules, {"tkinter": fake_tk, "tkinter.filedialog": fake_dialogs}), \
                 mock.patch.object(native_dialogs, "mac_open_file") as mac_pick:
             api = self._api()

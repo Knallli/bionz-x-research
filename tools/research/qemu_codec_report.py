@@ -7,9 +7,10 @@ reference carries a class:
 
 - A: proven in the firmware or on the camera (e.g. the ES ring av-cam allocates).
 - B: external standard, not a hardware capacity (H.264 Annex A levels, SD speed classes).
-- C: estimate (e.g. the largest load a stock row requests, read as a capacity).
+- C: estimate (e.g. 978,222 macroblocks/s, the stock 1080p119.88 request, as a reference point).
+- operator: a reference value set on the command line (CODEC_REF_*), not a standard.
 
-Classes B and C are report-only: an ``exceeds`` flag is a measurement, never a verdict
+Classes B, C and operator are report-only: an ``exceeds`` flag is a measurement, never a verdict
 that the camera would fail.
 
   python -m tools.research.qemu_codec_report REPORT.jsonl [--clip C0001.MP4] [--json]
@@ -36,15 +37,42 @@ H264_LEVELS: dict[int, tuple[int, int, int, int]] = {
 }
 LPCM_BYTES_PER_S = 192_000  # 48 kHz, 16-bit, stereo (E0786 audio ring)
 
+# (rate word, shift base, decoded value): boundary vectors shared by the Python tests and the
+# QEMU qtest (test_qemu_imola_codec_limits.py), so both decoders follow one rule.
+RATE_BOUNDARY_VECTORS: tuple[tuple[int, int, int], ...] = (
+    (0x0BEBC100, 6, 50_000_000),                 # stock HD target
+    (0x03D08F04, 4, 64_000_000),                 # stock HD CPB
+    (0x00000000, 6, 64),
+    ((0xFFFFFF << 8) | 1, 6, 1 << 31),           # largest value, still in range
+    ((0xFFFFFF << 8) | 2, 6, 0xFFFFFFFF),        # 2**32: saturates
+    ((0x0000FF << 8) | 15, 6, 256 << 21),        # scale 15: largest 4-bit scale
+    ((0xFFFFFF << 8) | 15, 6, 0xFFFFFFFF),       # 2**45: saturates
+    ((0xFFFFFF << 8) | 12, 4, 0xFFFFFFFF),
+    ((0x000001 << 8) | 16, 6, 0),                # scale 16: not a 4-bit scale -> invalid (0)
+    ((0x000002 << 8) | 58, 6, 0),                # shift 64 in C
+    ((0x000002 << 8) | 64, 4, 0),
+    ((0x000002 << 8) | 0xFF, 4, 0),
+)
+
 
 def nal_factor(profile_idc: int) -> int:
     """H.264 Table A-2 cpbBrNalFactor."""
     return {100: 1500, 110: 3600, 122: 4800, 244: 4800, 44: 4800}.get(profile_idc, 1200)
 
 
+RATE_SCALE_MAX = 15  # H.264 bit_rate_scale / cpb_size_scale are 4-bit fields
+
+
 def decode_rate(word: int, shift_base: int) -> int:
-    """av-cam rate word: bits[31:8] = value_minus1, bits[7:0] = scale."""
-    return ((word >> 8) + 1) << (shift_base + (word & 0xFF))
+    """av-cam rate word: bits[31:8] = value_minus1, bits[7:0] = scale.
+
+    Same rule as ``cl_rate()`` in the QEMU model: a scale above 15 is not a rate and
+    decodes as 0 (invalid); the result saturates at 2**32 - 1.
+    """
+    scale = word & 0xFF
+    if scale > RATE_SCALE_MAX:
+        return 0
+    return min(((word >> 8) + 1) << (shift_base + scale), 0xFFFFFFFF)
 
 
 def decode_start_block(w2: bytes) -> dict:
@@ -109,7 +137,11 @@ def recordings(events: list[dict], *, with_frames: bool = True) -> list[dict]:
 
 
 def mp4_track_sample_bytes(data: bytes) -> list[dict]:
-    """Return per-track handler type, sample count and summed sample size (stsz)."""
+    """Return per-track handler type, sample count and summed sample size (stsz).
+
+    Every read stays inside its box: a truncated header ends the walk, and an
+    ``stsz``/``hdlr`` too short for what it declares is reported as ``error`` with 0 samples.
+    """
     tracks: list[dict] = []
 
     def walk(buf: bytes, start: int, end: int, ctx: dict | None) -> None:
@@ -118,6 +150,8 @@ def mp4_track_sample_bytes(data: bytes) -> list[dict]:
             size, typ = struct.unpack_from('>I4s', buf, pos)
             hdr = 8
             if size == 1:
+                if pos + 16 > end:
+                    return
                 size = struct.unpack_from('>Q', buf, pos + 8)[0]
                 hdr = 16
             elif size == 0:
@@ -132,14 +166,21 @@ def mp4_track_sample_bytes(data: bytes) -> list[dict]:
             elif typ in (b'moov', b'mdia', b'minf', b'stbl'):
                 walk(buf, body, pos + size, ctx)
             elif typ == b'hdlr' and ctx is not None:
-                ctx['handler'] = buf[body + 8:body + 12].decode('latin1')
+                if body + 12 <= pos + size:
+                    ctx['handler'] = buf[body + 8:body + 12].decode('latin1')
             elif typ == b'stsz' and ctx is not None:
-                fixed, count = struct.unpack_from('>II', buf, body + 4)
-                ctx['samples'] = count
-                if fixed:
-                    ctx['bytes'] = fixed * count
+                box_end = pos + size
+                if body + 12 > box_end:
+                    ctx['error'] = 'stsz header truncated'
                 else:
-                    ctx['bytes'] = sum(struct.unpack_from(f'>{count}I', buf, body + 12))
+                    fixed, count = struct.unpack_from('>II', buf, body + 4)
+                    if fixed:
+                        ctx['samples'], ctx['bytes'] = count, fixed * count
+                    elif body + 12 + 4 * count > box_end:
+                        ctx['error'] = f'stsz declares {count} entries, box holds fewer'
+                    else:
+                        ctx['samples'] = count
+                        ctx['bytes'] = sum(struct.unpack_from(f'>{count}I', buf, body + 12))
             pos += size
 
     walk(data, 0, len(data), None)
@@ -147,12 +188,17 @@ def mp4_track_sample_bytes(data: bytes) -> list[dict]:
 
 
 def check_clip(rec: dict, clip: bytes) -> dict:
-    """Compare the clip's video samples with what the codec-limits model produced."""
+    """Sample-size-table check of one clip against one recording of the report.
+
+    Reads only the video track's ``stsz`` table and the recording's requested frame rate:
+    it does not read MP4 timing and does not look at the sample payloads, so a clip whose
+    samples are empty but correctly sized passes (``check`` = ``stsz_sample_sizes``).
+    """
     tracks = mp4_track_sample_bytes(clip)
     video = next((t for t in tracks if t['handler'] == 'vide'), None)
     stop = rec.get('stop') or {}
     start = rec['start']
-    res = {'clip_bytes': len(clip), 'tracks': tracks}
+    res = {'check': 'stsz_sample_sizes', 'clip_bytes': len(clip), 'tracks': tracks}
     if video is None or not stop:
         res['size_follows_bitrate'] = False
         res['reason'] = 'no video track' if video is None else 'no enc_stop event'
@@ -168,6 +214,20 @@ def check_clip(rec: dict, clip: bytes) -> dict:
     # The muxer stores every AU the HLE produced; allow the AUs written after the muxer stopped.
     res['size_follows_bitrate'] = 0.97 <= res['ratio_to_target'] <= 1.03
     return res
+
+
+def check_clips(recs: list[dict], clips: list[tuple[str, bytes]]) -> list[dict]:
+    """Check each clip against its own recording.
+
+    Clips (in name order) and recordings with pictures (in report order) are paired one to
+    one only when their counts match; otherwise no clip is checked and each result says why.
+    """
+    if len(recs) != len(clips):
+        reason = f'{len(clips)} clips vs {len(recs)} recordings with pictures: not paired'
+        return [{'path': p, 'check': 'stsz_sample_sizes', 'size_follows_bitrate': False,
+                 'reason': reason} for p, _ in clips]
+    return [{'path': p, 'recording': i, **check_clip(rec, data)}
+            for i, (rec, (p, data)) in enumerate(zip(recs, clips))]
 
 
 def summarize(events: list[dict]) -> list[dict]:
@@ -206,6 +266,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('report', type=Path)
     ap.add_argument('--clip', type=Path)
+    ap.add_argument('--recording', type=int, default=-1,
+                    help='index of the recording with pictures to check --clip against (default: last)')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args()
     events = load_report(a.report)
@@ -213,7 +275,8 @@ def main() -> int:
     out: dict = {'recordings': rows}
     if a.clip is not None:
         recs = recordings(events)
-        out['clip'] = check_clip(recs[-1], a.clip.read_bytes()) if recs else {'error': 'no recording in report'}
+        out['clip'] = (check_clip(recs[a.recording], a.clip.read_bytes())
+                       if recs else {'error': 'no recording in report'})
     if a.json:
         print(json.dumps(out, indent=1))
     else:

@@ -104,8 +104,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get emptyTitle => 'Aucune photo pour l\'instant';
 
   @override
-  String get emptyHintHome =>
-      'Touchez la carte de l\'appareil pour vous connecter au Wi-Fi 5 GHz de l\'a6400.';
+  String emptyHintHome(String camera, String vowel) {
+    String _temp0 = intl.Intl.selectLogic(vowel, {
+      'yes': 'de l\'',
+      'other': 'du ',
+    });
+    return 'Touchez la carte de l\'appareil pour vous connecter au Wi-Fi 5 GHz $_temp0$camera.';
+  }
 
   @override
   String get emptyHintGallery =>
@@ -122,6 +127,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get syncOff => 'La synchro en arrière-plan est arrêtée.';
+
+  @override
+  String get syncPausedAndroidLimit =>
+      'Android a mis la synchro en pause pour aujourd\'hui : elle avait tourné trop longtemps en arrière-plan. Touchez Démarrer pour la relancer.';
+
+  @override
+  String get syncPausedAndroidRefused =>
+      'Android n\'a pas laissé la synchro tourner en arrière-plan. Touchez Démarrer pour la relancer.';
+
+  @override
+  String get syncPausedNoCamera =>
+      'Aucun appareil depuis 10 minutes : la synchro s\'est arrêtée pour économiser la batterie. Touchez Démarrer quand l\'appareil est allumé.';
 
   @override
   String syncFilesWaiting(int count) {
@@ -548,6 +565,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get testNotOnCameraWifiJoin =>
       'Votre téléphone n\'est pas encore sur le Wi-Fi de l\'appareil. Vérifiez le nom et le mot de passe du réseau, puis connectez-vous d\'ici.';
+
+  @override
+  String get testPhoneWifiOff =>
+      'Le Wi-Fi du téléphone est coupé : il ne peut pas joindre l\'appareil. Activez-le, puis refaites le test.';
 
   @override
   String get addressCustomNotice =>
@@ -1061,18 +1082,25 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get cameraLinkWifiOff =>
+      'Le Wi-Fi du téléphone est coupé. Activez-le pour rejoindre l\'appareil : l\'app s\'y connecte toute seule dès que le Wi-Fi revient.';
+
+  @override
+  String get cameraLinkTurnOnWifi => 'Activer le Wi-Fi';
+
+  @override
   String cameraLinkNotFound(String ssid) {
     return '$ssid est introuvable. L\'appareil est-il allumé, avec WiFiSync activé dans MENU → Mods ?';
   }
 
   @override
   String cameraLinkNotJoined(String ssid) {
-    return 'Le téléphone n\'a pas rejoint $ssid : la fenêtre d\'Android a été fermée, ou le mot de passe ne correspond pas à wifisync.cfg. Vérifiez le mot de passe, puis touchez Se connecter.';
+    return 'Le téléphone n\'a pas rejoint $ssid. Android ne dit pas pourquoi. Le plus souvent, la fenêtre d\'Android a été fermée, le mot de passe n\'est pas celui de wifisync.cfg, ou l\'appareil s\'est mis en veille ou est trop loin. Touchez Se connecter pour réessayer.';
   }
 
   @override
   String cameraLinkRefused(String ssid) {
-    return 'Android a redemandé et la demande a été refusée, ou le mot de passe est faux. Touchez Se connecter, puis choisissez $ssid dans la fenêtre d\'Android.';
+    return 'Android a refusé $ssid deux fois de suite, en quelques secondes. Le plus souvent, sa fenêtre est revenue et a été fermée. Touchez Se connecter, puis choisissez $ssid dans la fenêtre d\'Android. Si cela se reproduit, vérifiez le mot de passe dans wifisync.cfg.';
   }
 
   @override
@@ -1166,8 +1194,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get obCameraTitle => 'Votre appareil';
 
   @override
-  String get obCameraBody =>
-      'Les photos passent par WiFiSync, un mod qui tourne sur l\'appareil. Pour l\'instant, il existe pour un seul boîtier.';
+  String obCameraBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count boîtiers',
+      two: 'deux boîtiers',
+      one: 'un seul boîtier',
+    );
+    return 'Les photos passent par WiFiSync, un mod qui tourne sur l\'appareil. Pour l\'instant, il existe pour $_temp0.';
+  }
 
   @override
   String get obGroupSupported => 'Compatible WiFiSync';
@@ -1176,13 +1212,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get obGroupNotYet => 'Pas encore compatible';
 
   @override
-  String obCameraFirmware(String first, String second) {
-    return 'Firmware 2.00, dans ses deux versions internes ($first et $second). Chacune a son propre paquet WiFiSync.';
+  String obCameraFirmware(String firmware, String first, String second) {
+    return 'Firmware $firmware, dans ses deux versions internes ($first et $second). Chacune a son propre paquet WiFiSync.';
+  }
+
+  @override
+  String obCameraFirmwareOne(String firmware, String build) {
+    return 'Firmware $firmware, version interne $build.';
   }
 
   @override
   String get obCameraEarly =>
-      'WiFiSync a tourné sur un ILCE-6400 en firmware 2.00, version interne 8.2.5.7, y compris une synchro reprise après la mise en veille de l\'appareil. La version 8.2.6.0 n\'est vérifiée que hors ligne pour l\'instant.';
+      'WiFiSync a tourné sur un ILCE-6400 en firmware 2.00, version interne 8.2.5.7, y compris une synchro reprise après la mise en veille de l\'appareil. La version 8.2.6.0 n\'est vérifiée que hors ligne pour l\'instant. Pour l\'ILCE-6400A (firmware 1.01, version interne 8.2.7.6), WiFiSync n\'est testé que dans un émulateur pour l\'instant.';
 
   @override
   String get obNotYetDetail =>
@@ -1451,8 +1492,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String obInstallPackageAny(String first, String second) {
-    return 'Le firmware 2.00 existe en deux versions internes : $first, et $second, celle qu\'installe la mise à jour publique de Sony. Chacune a son paquet WiFiSync : prenez celui de la version de votre appareil.';
+  String obInstallPackageAny(String firmware, String first, String second) {
+    return 'Le firmware $firmware existe en deux versions internes : $first, et $second, celle qu\'installe la mise à jour publique de Sony. Chacune a son paquet WiFiSync : prenez celui de la version de votre appareil.';
+  }
+
+  @override
+  String obInstallPackageOne(String firmware, String build) {
+    return 'Sur cet appareil, WiFiSync est fait pour le firmware $firmware (version interne $build). Vérifiez la version du firmware dans le menu de l\'appareil.';
   }
 
   @override
@@ -1461,8 +1507,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get obCompatBody =>
-      'WiFiSync, le mod qui envoie les photos à l\'app, n\'existe pour l\'instant que pour l\'ILCE-6400 (firmware 2.00).';
+  String obCompatBody(String cameras) {
+    return 'WiFiSync, le mod qui envoie les photos à l\'app, n\'existe pour l\'instant que pour ces boîtiers : $cameras.';
+  }
+
+  @override
+  String obCompatCamera(String model, String firmware) {
+    return '$model (firmware $firmware)';
+  }
 
   @override
   String get obCompatPhotosTitle => 'Photos en Wi-Fi';

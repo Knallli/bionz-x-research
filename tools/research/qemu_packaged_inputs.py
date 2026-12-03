@@ -19,8 +19,9 @@ What is packaged and what is constructed is recorded per output in manifest.json
 
 The frames sit at a body-specific physical address in the warm-boot image (``--body``,
 SUBMICRO_RX_BY_BODY): ILCE-6400 2.00 at 0x034433A4 (E0651), ILCE-7M3 4.04 0x11000 lower at
-0x034323A4 (E0792).  The address is checked, never searched: all three 128-byte slots must
-pass their CRC, or the build stops.
+0x034323A4 (E0792), ILCE-7RM4A 1.13 at 0x034433A4 (E0812, found by its own CRC scan; equal
+to the a6400 value, not copied from it).  The address is checked, never searched: all three
+128-byte slots must pass their CRC, or the build stops.
 
 Boot the powered menu with
 SUBMICRO_FRAMES=<out>/submicro-frames-powered.bin SUBMICRO_FRAMES_SHA=<its SHA-256>.
@@ -54,11 +55,14 @@ PACKAGED_IMAGES = (3, 5, 7, 15)
 APPLI_DIRS = {"setting": "/setting", "lens": "/lens", "tmp": "/tmp"}
 #: The 384-byte SIO ch3 sub-micro RX slots A/C/B in the warm-boot image (E0651).
 SUBMICRO_RX = (0x034433A4, 0x03443524)
-#: The same 384-byte A/C/B block per body: ILCE-6400 2.00 (E0651) and ILCE-7M3 4.04 (E0792,
-#: found by a CRC scan of the packaged nflasha5 and pinned here, not searched at build time).
+#: The same 384-byte A/C/B block per body: ILCE-6400 2.00 (E0651), ILCE-7M3 4.04 (E0792) and
+#: ILCE-7RM4A 1.13 (E0812), each found by a CRC scan of that body's own packaged nflasha5 and
+#: pinned here, not searched at build time.  The a7R IVA block sits at the a6400 address; the
+#: scan of its own image found it there, so the entry is a separate claim, not an alias.
 SUBMICRO_RX_BY_BODY = {
     "ilce_6400": SUBMICRO_RX,
     "ilce_7m3": (0x034323A4, 0x03432524),
+    "ilce_7rm4a": (0x034433A4, 0x03443524),
 }
 DEFAULT_BODY = "ilce_6400"
 #: Slot B TLV 0x03 data: hibernate as packaged, powered as E0527 section 0.2 records it.

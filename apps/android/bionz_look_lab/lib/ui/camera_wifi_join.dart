@@ -7,13 +7,15 @@ import 'lab_widgets.dart';
 import 'tokens.dart';
 
 /// "Connect to the camera's Wi-Fi" and, under it, where the request stands
-/// in plain words: what is happening, or what to do next.
+/// in plain words: what is happening, or what to do next. With the phone's
+/// Wi-Fi off, the button turns it on instead: asking Android then is useless.
 class CameraWifiJoinPanel extends StatelessWidget {
   const CameraWifiJoinPanel({
     super.key,
     required this.state,
     required this.ssid,
     required this.onJoin,
+    required this.onTurnOnWifi,
     this.detail = '',
     this.pendingFiles = 0,
   });
@@ -21,6 +23,9 @@ class CameraWifiJoinPanel extends StatelessWidget {
   final CameraLinkState state;
   final String ssid;
   final VoidCallback onJoin;
+
+  /// Opens Android's Wi-Fi panel, for [CameraLinkState.wifiOff].
+  final VoidCallback onTurnOnWifi;
 
   /// Error text from Android, for [CameraLinkState.error].
   final String detail;
@@ -32,6 +37,13 @@ class CameraWifiJoinPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final joining = state == CameraLinkState.joining;
+    // While Android is asked, the button waits; with the phone's Wi-Fi off,
+    // it opens Android's Wi-Fi panel instead of asking for the camera.
+    final (label, onPressed) = switch (state) {
+      CameraLinkState.joining => (l.cameraLinkConnecting, null),
+      CameraLinkState.wifiOff => (l.cameraLinkTurnOnWifi, onTurnOnWifi),
+      _ => (l.cameraLinkAction, onJoin),
+    };
     final (message, color, dot) = switch (state) {
       CameraLinkState.idle => (l.cameraLinkHelp, LabColors.muted, null),
       CameraLinkState.joining => (
@@ -49,6 +61,7 @@ class CameraWifiJoinPanel extends StatelessWidget {
         LabColors.inkSoft,
         LabColors.warning,
       ),
+      CameraLinkState.wifiOff => (l.cameraLinkWifiOff, LabColors.warning, null),
       CameraLinkState.notFound => (
         l.cameraLinkNotFound(ssid),
         LabColors.warning,
@@ -90,7 +103,7 @@ class CameraWifiJoinPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         OutlinedButton(
-          onPressed: joining ? null : onJoin,
+          onPressed: onPressed,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -102,7 +115,7 @@ class CameraWifiJoinPanel extends StatelessWidget {
               const SizedBox(width: Space.xs),
               Flexible(
                 child: Text(
-                  joining ? l.cameraLinkConnecting : l.cameraLinkAction,
+                  label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

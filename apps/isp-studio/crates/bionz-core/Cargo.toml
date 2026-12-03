@@ -9,4 +9,3 @@ description = "CPU reference for the BIONZ X color stages"
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true

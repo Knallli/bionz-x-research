@@ -14,7 +14,7 @@ quality.**
 | `MovieNR.mod` loaded by Mod Loader v2 and switched from the real Mods menu (QEMU) | Verified (machine option `nfc-rfdet-idle=on`, #678) |
 | Block 1 (`CAMNRMOV`) output computed by Sony's code with `Movie NR` = `Off` (QEMU) | six stage switches `00` (stock `01 01 01 01 01 00`), both pipelines, also while recording |
 | Block 2 (`CAMNRSTL`) with `2nd NR block` = `Off` (QEMU) | its outputs `00`; the hardware parameter buffer `0x6440A550` holds `00 00 00 00 01 00` (Sony's own all-off state) |
-| CamShadow save of the cleared switches into Backup | Found with the earlier package (NR off survived a reload with the mod OFF); fixed: while ON the CamShadow slot points at the Backup live copy, and a save, a save-all and a reload left Backup stock |
+| CamShadow save of the cleared switches into Backup | Found with the earlier package `a58fc104…` (NR off survived a reload with the mod OFF); fixed: while ON the CamShadow slot points at the Backup live copy. QEMU (package `04a8db1a…`, run `nf`): a save, a save-all and a reload left Backup stock. Shipped package: Unicorn only (the QEMU run was not repeated with it) |
 | Persistent storage: eMMC and Backup RAM against fail-closed controls with the same keys (QEMU) | No difference attributable to the mod |
 | Image effect of NR | Not verifiable: the emulator's ISP applies no NR |
 | Physical camera | Not used |
@@ -24,9 +24,10 @@ quality.**
 | Input | Size (B) | SHA-256 |
 | --- | ---: | --- |
 | `nflasha3_unpacked/av-cam.bin` | `16,674,456` | `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` |
-| `mods/ilce_6400_8257/MovieNR.mod` (this change) | `3,880` | `c559e9be40163bab5789b786ecd1af6c0dbf3dcb377f8630bb92a6aa1909c433` |
-| earlier package, block 1 + CamShadow redirect | `2,756` | `04a8db1a6de3e8a9099bcb718f874969062c333c92c94d425fed3a52c1f908c2` |
-| earlier package, block 1 only (the CamShadow finding) | `1,700` | `a58fc104…` |
+| `mods/ilce_6400_8257/MovieNR.mod` (this change, after the review fixes) | `4,564` | `bbb0f391a3e147fd64d645087e163b4c317429cab3f8c5ee4524d465c0936f92` |
+| previous package, both blocks (QEMU run `p1`) | `3,880` | `c559e9be40163bab5789b786ecd1af6c0dbf3dcb377f8630bb92a6aa1909c433` |
+| earlier package, block 1 + CamShadow redirect (QEMU run `nf`) | `2,756` | `04a8db1a6de3e8a9099bcb718f874969062c333c92c94d425fed3a52c1f908c2` |
+| earlier package, block 1 only (the CamShadow finding; runs `pk`, `ct`, `of`, `nb`…`ne`) | `1,700` | `a58fc104…` |
 | Mod Loader v2 build | — | `mlv2-fw200-build-1` (`core_load edb08afb`) |
 
 Emulator: `sony-a6400` with the `nfc-rfdet-idle` option (#678) and the continuous 48 kHz audio
@@ -57,7 +58,15 @@ While ON the mod therefore also points the CamShadow slot at the property's live
 like av-cam itself, `memrsv=0x1A5E000@0x02E68000`): a CamShadow save then copies Backup onto itself.
 ON first checks the slot, the id for the current NTSC/PAL flag (`0x6448FBB4`) and that the working
 copy equals the Backup live copy (12,544 B, Backup RAM mapped read-only). OFF restores the bytes,
-then the slot. Every Backup write of the property also triggers Sony's change callback `0x63D3A6E0`
+then the slot.
+Since the PR #863 review (2026-11-30) every ON and every option change re-reads the slot: if it no
+longer holds the live copy, the saved words are written back first and the ON is redone (preflight,
+redirect, save) or refused (`cs_lost`, slot elsewhere: left alone, `err=cs_tab`). OFF writes every
+saved word back, past a failed one, and gives the slot back only once all are back; whatever could
+not be restored stays pending (saved words and redirect kept), is retried by the next OFF or ON, and
+that OFF logs `st=fail err=restore` / `st=fail err=cs_restore`, never `st=ok`. An ON never saves
+words while a restore is pending, so a failed restore cannot turn cleared switches into the saved
+"stock". The log's `cs=` is the slot value read at the end of the call. Every Backup write of the property also triggers Sony's change callback `0x63D3A6E0`
 (registered for all 169 properties by `CamShadowRegisterCallbacks` with the working-copy address),
 which copies the Backup data into the working copy: after a CamShadow save while ON the switches
 come back on (nothing persists; the mod is undone until OFF/ON).
@@ -99,7 +108,8 @@ the `Backup.bin` size); the mod maps four Backup RAM pages read-only.
 
 ## `2nd NR block` option
 
-Package 3,880 B, `c559e9be40163bab5789b786ecd1af6c0dbf3dcb377f8630bb92a6aa1909c433`; options
+Package 3,880 B, `c559e9be…` (the one QEMU run `p1` used; the shipped package keeps the same
+writes and adds the ownership checks above); options
 `Movie NR` (`Off` default, `Stock`) and `2nd NR block` (`Stock` default, `Off`). `Off` for block 2
 writes `0` to `+0xA60..+0xA65`, `0` to `+0x1B00`/`+0x1B10` and `0xFFFF` to `+0x1B20`/`+0x1B30`/`+0x1B40`/
 `+0x2FA0` (8 banks each): 26 words. Unicorn (`tests/test_movie_nr_mod.py`, 27 tests): Sony's
@@ -107,6 +117,10 @@ writes `0` to `+0xA60..+0xA65`, `0` to `+0x1B00`/`+0x1B10` and `0xFFFF` to `+0x1
 0..7 and 15 queries), all zero with block 2 `Off`, stock after OFF; Sony's `SetNrOnOff` publishes
 `00 00 00 00 01 00`; option changes while ON; odd switch bytes keep block 2 stock; Sony's
 `CamShadowWriteBackup` while ON keeps Backup stock, and stores `00 ×6` at `+0xA60` without the redirect.
+Boundary: the four `q >= t` gates are closed with `t = 0xFFFF`, so a query of exactly 65,535 still
+passes them (Unicorn on the retail routine, all 8 banks: outputs not all zero at `0xFFFF`, all zero at
+`0xFFFE`). Block 2 is all-off for queries 0..65,534; whether the movie path can produce 65,535 is
+not known (QEMU live view used bank 1 with queries far below).
 
 QEMU run p1 (Mod Loader v2, real Mods menu, `2nd NR block` = Off, `Movie NR` = Off, ON; then PP8,
 15 s recording, power lever): log `NR_ON rsn=1 mov=o stl=o st=ok w=0000001a …`; both `CAMNRSTL`
@@ -131,7 +145,12 @@ outputs `00 ×8` / `00 ×4`; hardware buffer `0x6440A550` = `00 00 00 00 01 00` 
   wrong-slot build write nothing; OFF leaves a slot someone else moved; every Backup RAM page is
   mapped `PROT_READ` and Backup is never written.
 
-The current package passes 27 tests in `tests/test_movie_nr_mod.py` (block 1, CamShadow and block 2).
+The shipped package (4,564 B, `bbb0f391…`) passes 36 tests in `tests/test_movie_nr_mod.py` (block 1,
+CamShadow and block 2). The 9 added for the review cover: ON after an OFF that found the slot put
+back, an option change after the slot was put back (synthetic, and Sony's `CamShadowWriteBackup` on the
+retail image still saving from the Backup live copy), an option change with a foreign slot, a failed
+slot restore and a failed word restore (reported as `st=fail`, retried, never re-saved as stock), and
+the `0xFFFF` query boundary. None of the QEMU runs in this record used the shipped package.
 
 ### QEMU runs (Mod Loader v2, real Mods menu)
 

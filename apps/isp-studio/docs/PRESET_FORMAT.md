@@ -55,3 +55,14 @@ matrix or spatial `/usr/sabin` data: the Film Sims header addresses are still/li
 B8/record-31 path belongs to `mods/arri_isp/arrivederci`.
 
 `bionz-cli pack` reads these tables and writes `film_sim_data.h` or `film_sim_live_data.h` in the form `live_picker/film_sim_live.c` already includes.
+
+## Optional `[film_post]` section (M4 IPC)
+
+`intent/recipe.toml` may also include an optional `[film_post]` section carrying four `u8` post-processing fields packed into `FilmSimulations.mod`'s `film_post_cfg` table (`bionz-preset::film_post_cfg_for_recipe`) and published to `/tmp_bt/mods/fuji_recipe_state.bin` (`E9283`, `E9316`) for `FilmPost.mod` Follow mode:
+
+| Key | Valid range | Default | Meaning |
+| --- | --- | --- | --- |
+| `halation` | `0..=4` | `4` | `0=35mm`, `1=35mm No Remjet`, `2=16mm`, `3=8mm No Remjet`, `4=Off` |
+| `halation_mix` | `0..=3` | `0` | `0=100%`, `1=75%`, `2=50%`, `3=125%` |
+| `grain` | `0..=4` | `0` | Fujifilm grain mode: `0=Off`, `1=Weak Small`, `2=Weak Large`, `3=Strong Small`, `4=Strong Large` |
+| `quality` | `0..=4` | `0` | JPEG re-encode quality preset (`0=High`, `1=Very High`, `2=Medium`, `3=Verbose`, `4=Dry-Run`) |

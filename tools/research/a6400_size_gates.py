@@ -78,8 +78,13 @@ def decode_rec_fmt_table(blob: bytes) -> list[dict]:
     return rows
 
 
+class ReplayIncomplete(RuntimeError):
+    """Sony's routine did not return to the sentinel within the instruction budget."""
+
+
 def _run(uc, entry: int, regs: dict, stack_words: Sequence[int] = (), stubs: dict | None = None,
          limit: int = 20000) -> None:
+    """Run ``entry`` until it returns to ``RETURN``; raise ``ReplayIncomplete`` if it does not."""
     from unicorn import UC_HOOK_CODE
     from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
 
@@ -101,6 +106,10 @@ def _run(uc, entry: int, regs: dict, stack_words: Sequence[int] = (), stubs: dic
         uc.emu_start(entry | 1, RETURN, count=limit)
     finally:
         uc.hook_del(hook)
+    pc = uc.reg_read(UC_ARM_REG_PC)
+    if pc & ~1 != RETURN:
+        raise ReplayIncomplete(f"0x{entry:X} stopped at pc 0x{pc:X} after at most {limit} instructions "
+                               f"without reaching the return sentinel 0x{RETURN:X}")
 
 
 def load_libmpr(path: Path):

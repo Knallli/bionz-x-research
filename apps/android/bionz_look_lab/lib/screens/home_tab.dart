@@ -11,6 +11,7 @@ import '../ui/camera_art.dart';
 import '../ui/camera_status.dart';
 import '../ui/lab_icons.dart';
 import '../ui/lab_widgets.dart';
+import '../ui/mods_labels.dart' show vowelOf;
 import '../ui/motion.dart';
 import '../ui/photo_widgets.dart';
 import '../ui/sync_widgets.dart';
@@ -227,12 +228,18 @@ class HomeTab extends StatelessWidget {
       SyncActivity(snapshot: snapshot, onStartService: onStartService),
       const SizedBox(height: Space.sm),
       if (files.isEmpty && cameraItems.isEmpty)
-        EmptyPhotosState(
-          hint: l.emptyHintHome,
-          serviceRunning: snapshot.serviceRunning,
-          syncBusy: snapshot.syncNowBusy,
-          onStartService: onStartService,
-          onSyncNow: onSyncNow,
+        Builder(
+          builder: (context) {
+            // "the a6400 5 GHz hotspot": the camera chosen in the setup.
+            final camera = SetupScope.cameraOf(context).shortName;
+            return EmptyPhotosState(
+              hint: l.emptyHintHome(camera, vowelOf(camera)),
+              serviceRunning: snapshot.serviceRunning,
+              syncBusy: snapshot.syncNowBusy,
+              onStartService: onStartService,
+              onSyncNow: onSyncNow,
+            );
+          },
         )
       else
         MasonryGallery(

@@ -10,14 +10,23 @@
     {
       "id": "iif-input-select-preview",
       "description": "IIF0/IIF1 input select and timing used by stock preview (secondary CamPig front end)",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118",
+        "E8128",
+        "E8147"
+      ]
     },
     {
       "id": "mif-handoff",
       "description": "MIF0/MIF1 INSEL/virtual channel/drive values that accept the DFE output",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8118",
+        "E8128",
+        "E8135",
+        "E8155"
+      ]
     }
   ],
   "pages": [
@@ -27,8 +36,10 @@
       "prior_evidence": [
         "E5002"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "page": "0xf3121000",
@@ -37,8 +48,10 @@
         "E5002",
         "E1786"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "page": "0xf3122000",
@@ -46,8 +59,10 @@
       "prior_evidence": [
         "E5000"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "page": "0xf3123000",
@@ -55,8 +70,10 @@
       "prior_evidence": [
         "E5000"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     }
   ],
   "registers": [
@@ -67,8 +84,10 @@
       "writes": 0,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf312001c",
@@ -77,8 +96,10 @@
       "writes": 0,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3120028",
@@ -87,8 +108,10 @@
       "writes": 0,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3120038",
@@ -97,8 +120,10 @@
       "writes": 2,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf312003c",
@@ -107,8 +132,10 @@
       "writes": 0,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3120048",
@@ -117,8 +144,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf312004c",
@@ -127,8 +156,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3120314",
@@ -137,8 +168,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3120414",
@@ -147,8 +180,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3121214",
@@ -157,8 +192,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3121314",
@@ -167,8 +204,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "address": "0xf3121414",
@@ -177,8 +216,10 @@
       "writes": 1,
       "functions": 1,
       "constant_values": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     }
   ],
   "functions": [
@@ -198,8 +239,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 1,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8128"
+      ]
     },
     {
       "va": "0x63756cb8",
@@ -218,8 +261,10 @@
       "bases": 6,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "va": "0x6375a090",
@@ -236,8 +281,10 @@
       "bases": 1,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375a120",
@@ -254,8 +301,10 @@
       "bases": 1,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375a1d0",
@@ -272,8 +321,10 @@
       "bases": 1,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375a2b0",
@@ -290,8 +341,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375a9a6",
@@ -308,8 +361,10 @@
       "bases": 0,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375af74",
@@ -326,8 +381,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375b03e",
@@ -344,8 +401,10 @@
       "bases": 1,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124"
+      ]
     },
     {
       "va": "0x6375b6d8",
@@ -364,8 +423,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8128"
+      ]
     },
     {
       "va": "0x6375bbbc",
@@ -382,8 +443,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6375bcc8",
@@ -400,8 +463,11 @@
       "bases": 1,
       "direct_callers": 3,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8124",
+        "E8128"
+      ]
     },
     {
       "va": "0x6375c0a8",
@@ -418,8 +484,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8128"
+      ]
     },
     {
       "va": "0x6375c298",
@@ -436,8 +504,10 @@
       "bases": 1,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     },
     {
       "va": "0x6378adb4",
@@ -455,8 +525,10 @@
       "bases": 2,
       "direct_callers": 1,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8128"
+      ]
     },
     {
       "va": "0x6378af74",
@@ -474,8 +546,10 @@
       "bases": 2,
       "direct_callers": 0,
       "chain_roots": 0,
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8118"
+      ]
     }
   ],
   "strings": [
@@ -485,43 +559,55 @@
       "referencing_functions": [
         "0x63756bc8"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8119"
+      ]
     },
     {
       "va": "0x63ee9173",
       "keyword": "iif",
       "referencing_functions": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8119"
+      ]
     },
     {
       "va": "0x63eea666",
       "keyword": "iif",
       "referencing_functions": [],
       "state": "UNMAPPED",
-      "evidence": []
+      "evidence": [
+        "E8141"
+      ]
     },
     {
       "va": "0x63eeb1e4",
       "keyword": "campig",
       "referencing_functions": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8120"
+      ]
     },
     {
       "va": "0x63eeb24f",
       "keyword": "campig",
       "referencing_functions": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8120"
+      ]
     },
     {
       "va": "0x63eeb277",
       "keyword": "campig",
       "referencing_functions": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8120"
+      ]
     },
     {
       "va": "0x63ef58f6",
@@ -529,8 +615,10 @@
       "referencing_functions": [
         "0x6378adb4"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8119"
+      ]
     },
     {
       "va": "0x63ef5928",
@@ -538,8 +626,10 @@
       "referencing_functions": [
         "0x6378af74"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8137"
+      ]
     },
     {
       "va": "0x63ef5956",
@@ -547,15 +637,19 @@
       "referencing_functions": [
         "0x6378afee"
       ],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8137"
+      ]
     },
     {
       "va": "0x63ef7a7c",
       "keyword": "mif_",
       "referencing_functions": [],
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "SPEC_READY",
+      "evidence": [
+        "E8119"
+      ]
     }
   ]
 }

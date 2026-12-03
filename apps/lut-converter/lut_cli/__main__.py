@@ -57,12 +57,61 @@ def main(argv=None):
     ap.add_argument("--interpolation", choices=("trilinear", "tetrahedral"),
                     help="override the preset interpolation model")
     ap.add_argument("--video-range", choices=("legal", "full"), help="override the default output range")
+    ap.add_argument("--fuji-bridge", choices=("off", "cine", "standard", "both"), default="off",
+                    help="re-base a Fujifilm .cube (F-Log, F-Log2 or F-Log2 C) onto a Sony S-Log3 input "
+                         "domain (off by default)")
+    ap.add_argument("--fuji-space", default="auto",
+                    choices=("auto", "flog-rec2020", "flog2-rec2020", "flog2c-fgamutc"),
+                    help="override Fujifilm log-space detection (auto by default, fail-closed)")
+    ap.add_argument("--fuji-ev", choices=("0", "-1", "both"), default="both",
+                    help="emit 0 EV, -1 EV or both bridge variants (default both)")
+    ap.add_argument("--fuji-kelvin-map", metavar="REFERENCE_BODY", default=None,
+                    help="opt-in Fuji->CIE Kelvin/WB translation for a documented reference body "
+                         "(e.g. x-e5); OFF by default (D2)")
     a = ap.parse_args(argv)
     if a.spatial_test:
         from lut_core.spatial_test import run_spatial_comparison
         out_png = run_spatial_comparison(a.out_dir)
         print(f"Wrote spatial comparison chart: {out_png}")
         return 0
+    if a.fuji_bridge != "off":
+        if not a.cube or a.arri:
+            ap.error("--fuji-bridge takes input Fujifilm .cube files and cannot be combined with --arri")
+        from lut_core.aces_fuji import bridge_cube, kelvin_map_gains, load_fuji_cube
+        from lut_core.cube import cube_to_text
+        if a.fuji_kelvin_map is not None:
+            try:
+                kelvin_map_gains(a.fuji_kelvin_map)  # fail closed on an unevidenced body
+            except ValueError as error:
+                ap.error(str(error))
+        targets = {"cine": ("S-Gamut3.Cine",), "standard": ("S-Gamut3",),
+                   "both": ("S-Gamut3.Cine", "S-Gamut3")}[a.fuji_bridge]
+        evs = {"0": (0.0,), "-1": (-1.0,), "both": (0.0, -1.0)}[a.fuji_ev]
+        a.out_dir.mkdir(parents=True, exist_ok=True)
+        rc = 0
+        for path in a.cube:
+            try:
+                cube, space = load_fuji_cube(
+                    path, override=None if a.fuji_space == "auto" else a.fuji_space)
+                for target in targets:
+                    for ev in evs:
+                        bridged = bridge_cube(cube, target=target, ev=ev, source=space,
+                                              kelvin_body=a.fuji_kelvin_map)
+                        slug = "s-gamut3-cine" if target == "S-Gamut3.Cine" else "s-gamut3"
+                        ev_tag = "0" if ev == 0 else f"{ev:+g}"
+                        base = a.out_dir / f"{Path(path).stem}-slog3-{slug}-ev{ev_tag}"
+                        base.with_name(base.name + ".cube").write_text(
+                            cube_to_text(bridged.cube), encoding="utf-8")
+                        base.with_name(base.name + ".report.json").write_text(
+                            json.dumps(bridged.report, indent=2) + "\n", encoding="utf-8")
+                        print(f"{base.name}: {space.label} -> S-Log3/{target} "
+                              f"ev{ev:+g} ({bridged.cube.size}^3)")
+            except (OSError, ValueError) as error:
+                print(f"{Path(path).stem}: ERROR {error}", file=sys.stderr)
+                rc = 1
+        return rc
+    if a.fuji_kelvin_map is not None:
+        ap.error("--fuji-kelvin-map requires --fuji-bridge")
     if bool(a.cube) == bool(a.arri):
         ap.error("supply input .cube files or choose --arri")
     if a.arri and a.source != SONY_SOURCE:

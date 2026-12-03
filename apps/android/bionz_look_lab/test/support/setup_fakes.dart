@@ -129,6 +129,9 @@ class SetupSyncBridge implements SyncBridge, CameraWifiJoining {
     calls.add('join');
   }
 
+  @override
+  Future<void> openWifiPanel() async => calls.add('wifiPanel');
+
   /// The camera Wi-Fi request's state, as the native side reports it.
   void link(CameraLinkState state) =>
       _ctrl.add(SyncSnapshot(serviceRunning: true, cameraLink: state.name));

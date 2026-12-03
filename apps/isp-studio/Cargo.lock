@@ -593,6 +593,7 @@ dependencies = [
  "bionz-gpu",
  "bionz-preset",
  "bionz-raw",
+ "bionz-target",
  "clap",
  "image",
  "serde_json",
@@ -602,11 +603,9 @@ dependencies = [
 name = "bionz-compare"
 version = "0.1.0"
 dependencies = [
- "image",
  "serde",
  "serde_json",
  "sha2",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -615,7 +614,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]

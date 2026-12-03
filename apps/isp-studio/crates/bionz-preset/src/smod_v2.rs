@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
-use crate::{err, known_target, CompiledTables, Result};
+use crate::{err, known_target, CompiledTables, Result, TargetAddrs};
 
 pub const SMOD_MAGIC: u32 = 0x444F_4D53; // "SMOD"
 pub const SMOD_VERSION: u32 = 2;
@@ -32,8 +32,16 @@ pub const HEADER_LEN: usize = 68;
 pub const HOOK_LEN: usize = 40;
 /// `SMOD v2` rejects names longer than 31 ASCII bytes.
 const MAX_NAME: usize = 31;
-/// Looks the Live Picker payload can carry (slot 0 is "Stock (Off)").
-pub const LIVE_MAX_LOOKS: usize = 15;
+/// Multi-target descriptor table (`TGT1`) flag bit in `SMOD v2`.
+pub const FLAG_TARGETS: u32 = 64;
+const TARGET_MAGIC: u32 = 0x3154_4754; // "TGT1"
+const LVT1_MAGIC: u32 = 0x4C56_5431;   // "LVT1"
+const REF_LIBOBJ_BASE: u32 = 0x05D1_8000;
+const LIVE_TARGET_IDX_BSS_OFF: u32 = 48;
+/// Looks the Live Picker payload can carry (slot 0 is "Stock (Off)"). Twenty looks are 40,999
+/// payload bytes, far inside the Mod Loader v2 1 MiB mod cap (`mlv2/core.c`,
+/// `code_size + bss_size <= 1024 * 1024`).
+pub const LIVE_MAX_LOOKS: usize = 20;
 /// Mod Loader v2 menu entry name for the Live Picker.
 pub const LIVE_MOD_NAME: &str = "Film Simulations";
 /// Mod Loader v2 file name for the Live Picker.
@@ -99,6 +107,15 @@ impl TemplateLayout {
     /// Absolute offset of a payload field inside the code blob.
     pub fn code_field(&self, name: &str) -> Result<usize> {
         Ok(self.payload_offset + self.field(name)?)
+    }
+
+    /// Absolute offset of an optional payload field inside the code blob.
+    pub fn optional_code_field(&self, name: &str) -> Option<usize> {
+        let offset = *self.fields.get(name)?;
+        if offset >= self.payload_size {
+            return None;
+        }
+        Some(self.payload_offset + offset)
     }
 }
 
@@ -217,7 +234,8 @@ fn check_table(name: &str, len: usize, want: usize) -> Result<()> {
 /// Color Mode base matrix the Film Sims payload cannot express.
 pub fn emit_smod_v2(name: &str, target: &str, table: &CompiledTables) -> Result<Vec<u8>> {
     let layout = template_layout()?;
-    let profile = known_target(target).ok_or_else(|| err(format!("unknown target {target}: expected a6400 or a6100")))?;
+    let profile = known_target(target).ok_or_else(|| err(format!("unknown target {target}: expected a6400, a6100, or a6400_8257")))?;
+    profile.require_known()?;
     if table.has_synthetic_stock() {
         return Err(err(format!(
             "{name}: the {target} stock tables are synthetic (no av-cam.bin hash). A .mod restores them on the \
@@ -260,6 +278,12 @@ pub fn emit_smod_v2(name: &str, target: &str, table: &CompiledTables) -> Result<
     put_u32(&mut code, at("color_b2_pa")?, profile.color_b2_pa);
     put_u32(&mut code, at("cc_tuning_pa")?, profile.cc_tuning_pa);
     put_u32(&mut code, at("refadr0_pa")?, profile.refadr0_pa);
+    if let Some(off) = layout.optional_code_field("oril_b8") {
+        put_u32(&mut code, off, profile.oril_b8);
+    }
+    if let Some(off) = layout.optional_code_field("oril_bc") {
+        put_u32(&mut code, off, profile.oril_bc);
+    }
     put_bytes(&mut code, at("mod_tag")?, 32, tag.as_bytes())?;
     put_bytes(&mut code, at("mod_log_path")?, 64, log_path.as_bytes())?;
     write_u32s(&mut code, at("ec_stock")?, &table.stock_ec);
@@ -327,8 +351,15 @@ struct LiveTemplateRecord {
     code_offset: usize,
     code_len: usize,
     code_fnv1a_32: String,
+    event_push_offset: String,
+    resume_event_push_offset: String,
     payload: TemplatePayloadRecord,
 }
+
+/// Offset of the single hook record (target VA, prologue, trampoline) after the SMOD v2 header.
+const LIVE_HOOK_OFFSET: usize = HEADER_LEN;
+/// Prologue bytes inside a hook record: `u32 target, u8 len, u8 fixup, u8[2] pad, u8[16] orig`.
+const HOOK_ORIG_AT: usize = 8;
 
 /// Layout of the committed Live Picker skeleton, validated against the bytes it describes.
 #[derive(Clone, Debug)]
@@ -345,6 +376,14 @@ pub struct LiveTemplateLayout {
     pub code_fnv1a_32: u32,
     pub payload_offset: usize,
     pub payload_size: usize,
+    /// `EventManager::push` VA the skeleton's hook record was built for.
+    pub hook_target_va: u32,
+    /// The 12 prologue bytes the hook replaces.
+    pub hook_orig_bytes: [u8; 12],
+    /// Code offsets the RLC1 table relocates (one word: the trampoline resume address).
+    pub reloc_words: Vec<u32>,
+    pub event_push_offset: u32,
+    pub resume_event_push_offset: usize,
     fields: BTreeMap<String, usize>,
 }
 
@@ -356,6 +395,15 @@ impl LiveTemplateLayout {
             return Err(err(format!("live payload field {name} at {offset} is outside {} bytes", self.payload_size)));
         }
         Ok(self.code_offset + self.payload_offset + offset)
+    }
+
+    /// Absolute offset of an optional payload field, `None` when the skeleton predates it.
+    pub fn optional_code_field(&self, name: &str) -> Option<usize> {
+        let offset = *self.fields.get(name)?;
+        if offset >= self.payload_size {
+            return None;
+        }
+        Some(self.code_offset + self.payload_offset + offset)
     }
 }
 
@@ -405,6 +453,26 @@ fn load_live_layout() -> std::result::Result<LiveTemplateLayout, String> {
     if on_off & 1 == 0 || on_off as usize >= record.code_len {
         return Err(format!("live lifecycle entry {on_off:#x} is not a Thumb offset inside the code"));
     }
+    let hook_target_va = u32::from_le_bytes(
+        LIVE_TEMPLATE_MOD[LIVE_HOOK_OFFSET..LIVE_HOOK_OFFSET + 4].try_into().unwrap(),
+    );
+    let hook_orig_bytes: [u8; 12] = LIVE_TEMPLATE_MOD
+        [LIVE_HOOK_OFFSET + HOOK_ORIG_AT..LIVE_HOOK_OFFSET + HOOK_ORIG_AT + 12]
+        .try_into()
+        .unwrap();
+    let (nlib, nrel) = (
+        u16::from_le_bytes(trailer[4..6].try_into().unwrap()) as usize,
+        u16::from_le_bytes(trailer[6..8].try_into().unwrap()) as usize,
+    );
+    let reloc_at = 8 + nlib * 32;
+    if nrel == 0 || trailer.len() < reloc_at + nrel * 4 + 4 {
+        return Err("the live skeleton's relocation table is truncated".into());
+    }
+    let reloc_words = (0..nrel)
+        .map(|i| u32::from_le_bytes(trailer[reloc_at + i * 4..reloc_at + i * 4 + 4].try_into().unwrap()))
+        .collect::<Vec<u32>>();
+    let event_push_offset = parse_hex(&record.event_push_offset).map_err(|e| e.to_string())?;
+    let resume_event_push_offset = parse_hex(&record.resume_event_push_offset).map_err(|e| e.to_string())? as usize;
     let layout = LiveTemplateLayout {
         mod_bytes: record.mod_bytes,
         name: record.name,
@@ -418,6 +486,11 @@ fn load_live_layout() -> std::result::Result<LiveTemplateLayout, String> {
         code_fnv1a_32: checksum,
         payload_offset: payload.offset,
         payload_size: payload.size,
+        hook_target_va,
+        hook_orig_bytes,
+        reloc_words,
+        event_push_offset,
+        resume_event_push_offset,
         fields: payload.fields.clone(),
     };
     for name in [
@@ -425,6 +498,7 @@ fn load_live_layout() -> std::result::Result<LiveTemplateLayout, String> {
         "n_presets", "n_looks", "log_path", "names", "lut_idx",
         "ec_stock", "fc_stock", "a0_stock", "a1_stock", "b2_stock",
         "ec", "fc", "a0", "a1", "b2", "refadr",
+        "oril_b8", "oril_bc", "osd_a_pa", "osd_b_pa",
     ] {
         if !layout.fields.contains_key(name) {
             return Err(format!("live payload has no {name} field"));
@@ -463,14 +537,238 @@ pub fn live_picker_skip_reason(name: &str, table: &CompiledTables) -> Option<&'s
     }
 }
 
-/// `ILCE-6400`/`ILCE-6100` `FilmSimulations.mod` bytes carrying `looks` (1..=15).
+fn decode_hex_bytes(text: &str, len: usize) -> Result<Vec<u8>> {
+    if text.len() != len * 2 {
+        return Err(err(format!("{text:?} is {} hex characters, need {}", text.len(), len * 2)));
+    }
+    (0..len)
+        .map(|i| u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).map_err(|e| err(format!("{text:?}: {e}"))))
+        .collect()
+}
+
+fn hex_string(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Absolute offset of a payload field the skeleton must declare.
+fn at_optional(layout: &LiveTemplateLayout, field: &str) -> Result<usize> {
+    layout.optional_code_field(field).ok_or_else(|| {
+        err(format!(
+            "the committed live skeleton payload has no {field}. Rebuild it with \
+             mods/film_sims/live_picker/build_live_template_wsl.sh (or build_live_template_macos.sh) and commit \
+             the .mod and .json assets."
+        ))
+    })
+}
+
+/// Point the skeleton's `event_push` hook and its trampoline resume address at the target build.
+///
+/// The committed skeleton carries the 8.2.6.0 `libObj.so` `EventManager::push` target, prologue and
+/// resume address. Another build is accepted only when the profile carries the same 12 prologue
+/// bytes at its own VA plus its own resume address; otherwise the packer refuses rather than ship a
+/// mod whose hook would jump into the middle of a different function.
+fn apply_target_hook(out: &mut [u8], layout: &LiveTemplateLayout, profile: &TargetAddrs) -> Result<()> {
+    if profile.event_push_va == 0 {
+        return Err(err(format!("{}: the target profile carries no EventManager::push VA", profile.key)));
+    }
+    if profile.event_push_orig_bytes.is_empty() {
+        return Err(err(format!(
+            "{}: the target profile carries no 12-byte EventManager::push prologue. The committed live skeleton's \
+             hook replaces {} bytes at {:#x}; capture the target's libObj.so, verify the prologue, and set \
+             event_push_orig_bytes and event_push_resume_va in the profile.",
+            profile.key,
+            hex_string(&layout.hook_orig_bytes),
+            layout.hook_target_va
+        )));
+    }
+    let want = decode_hex_bytes(profile.event_push_orig_bytes, 12)?;
+    if want != layout.hook_orig_bytes {
+        return Err(err(format!(
+            "{}: the profile's EventManager::push prologue {} differs from the committed skeleton's {}; rebuild \
+             mods/film_sims/live_picker with this target's hook.",
+            profile.key,
+            profile.event_push_orig_bytes,
+            hex_string(&layout.hook_orig_bytes)
+        )));
+    }
+    if profile.event_push_resume_va == 0 {
+        return Err(err(format!(
+            "{}: the target profile carries no EventManager::push resume address",
+            profile.key
+        )));
+    }
+    if layout.reloc_words.len() != 1 {
+        return Err(err(format!(
+            "the live skeleton relocates {} words; expected exactly one (the trampoline resume address)",
+            layout.reloc_words.len()
+        )));
+    }
+    let (tmpl, fix) = thumb_abs_template(profile.event_push_va, layout.event_push_offset, 12)?;
+    put_u32(out, LIVE_HOOK_OFFSET, profile.event_push_va);
+    out[LIVE_HOOK_OFFSET + 5] = fix;
+    out[LIVE_HOOK_OFFSET + 24..LIVE_HOOK_OFFSET + 40].copy_from_slice(&tmpl);
+    let reloc_off = (layout.reloc_words[0] & 0x00FF_FFFF) as usize;
+    let resume_at = layout.code_offset + reloc_off;
+    if resume_at + 4 > layout.code_offset + layout.code_len {
+        return Err(err("the live skeleton's relocated resume word is outside the code"));
+    }
+    put_u32(out, resume_at, profile.event_push_resume_va);
+    Ok(())
+}
+
+fn check_consistent_stock(looks: &[(String, CompiledTables)], context: &str) -> Result<()> {
+    let stock = &looks[0].1;
+    for (name, table) in looks.iter().skip(1) {
+        if table.stock_ec != stock.stock_ec
+            || table.stock_fc != stock.stock_fc
+            || table.stock_a0 != stock.stock_a0
+            || table.stock_a1 != stock.stock_a1
+            || table.stock_b2 != stock.stock_b2
+        {
+            return Err(err(format!(
+                "{name}: its stock tables differ from {}'s{context}",
+                looks[0].0
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Default `FilmPost` `cfg[4]` for Fujifilm recipes: Halation Off (4), 100% mix (0),
+/// Grain Off (0), High JPEG quality (0). Matches `frs_default_cfg` in `fuji_recipe_state.h`.
+pub const DEFAULT_FILM_POST_CFG: [u8; 4] = [4, 0, 0, 0];
+
+/// Parse optional `[film_post]` fields (`halation`, `halation_mix`, `grain`, `quality`) from a
+/// recipe TOML string into a bounded 4-byte `FilmPost` config (`fuji_recipe_state.h` `FRS_*`).
+pub fn film_post_cfg_for_recipe(recipe_toml: &str) -> [u8; 4] {
+    let mut cfg = DEFAULT_FILM_POST_CFG;
+    let mut in_section = false;
+    for raw in recipe_toml.lines() {
+        let line = raw.split('#').next().unwrap_or("").trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with('[') && line.ends_with(']') {
+            in_section = line == "[film_post]";
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        let Some((k, v)) = line.split_once('=') else { continue };
+        let key = k.trim();
+        let val = v.trim();
+        let Ok(n) = val.parse::<u8>() else { continue };
+        match key {
+            "halation" if n <= 4 => cfg[0] = n,
+            "halation_mix" if n <= 3 => cfg[1] = n,
+            "grain" if n <= 4 => cfg[2] = n,
+            "quality" if n <= 4 => cfg[3] = n,
+            _ => {}
+        }
+    }
+    cfg
+}
+
+fn write_live_film_post_cfgs(
+    buf: &mut [u8],
+    cfg_off: usize,
+    cfgs: Option<&[[u8; 4]]>,
+    n_looks: usize,
+) -> Result<()> {
+    let total_bytes = (LIVE_MAX_LOOKS + 1) * 4;
+    if cfg_off + total_bytes > buf.len() {
+        return Err(err("film_post_cfg exceeds live template buffer"));
+    }
+    buf[cfg_off..cfg_off + total_bytes].fill(0);
+    buf[cfg_off..cfg_off + 4].copy_from_slice(&DEFAULT_FILM_POST_CFG);
+    for slot in 1..=n_looks {
+        let val = cfgs
+            .and_then(|list| list.get(slot - 1))
+            .copied()
+            .unwrap_or(DEFAULT_FILM_POST_CFG);
+        let at = cfg_off + slot * 4;
+        buf[at..at + 4].copy_from_slice(&val);
+    }
+    Ok(())
+}
+
+fn write_live_names_and_lut_idx(
+    buf: &mut [u8],
+    names_off: usize,
+    lut_idx_off: usize,
+    looks: &[(String, CompiledTables)],
+) -> Result<()> {
+    // Slot 0 is "Stock (Off)"; slots 1.. are the looks in library order.
+    for slot in 0..=looks.len() {
+        let text = if slot == 0 { "Stock (Off)" } else { looks[slot - 1].0.as_str() };
+        let text: String = text.chars().take(15).collect();
+        put_bytes(buf, names_off + slot * 16, 16, text.as_bytes())?;
+    }
+    // Slot 0 is Stock (no RefAdr); the rest index `looks`. LIVE_MAX_SLOTS bytes are reserved.
+    buf[lut_idx_off..lut_idx_off + LIVE_MAX_LOOKS + 1].fill(0);
+    buf[lut_idx_off] = 0xFF; // -1: Stock, no RefAdr
+    for slot in 1..=looks.len() {
+        buf[lut_idx_off + slot] = (slot - 1) as u8;
+    }
+    Ok(())
+}
+
+fn write_inline_bank0(
+    buf: &mut [u8],
+    looks: &[(String, CompiledTables)],
+    field_off: impl Fn(&str) -> Result<usize>,
+) -> Result<()> {
+    let stock = &looks[0].1;
+    write_u32s(buf, field_off("ec_stock")?, &stock.stock_ec);
+    write_u16s(buf, field_off("fc_stock")?, &stock.stock_fc);
+    write_i16s(buf, field_off("a0_stock")?, &stock.stock_a0);
+    write_i16s(buf, field_off("a1_stock")?, &stock.stock_a1);
+    write_i16s(buf, field_off("b2_stock")?, &stock.stock_b2);
+    let ec = field_off("ec")?;
+    let fc = field_off("fc")?;
+    let a0 = field_off("a0")?;
+    let a1 = field_off("a1")?;
+    let b2 = field_off("b2")?;
+    let refadr = field_off("refadr")?;
+    for (slot, (_, table)) in looks.iter().enumerate() {
+        write_u32s(buf, ec + slot * 96 * 4, &table.ec);
+        write_u16s(buf, fc + slot * 96 * 2, &table.fc);
+        write_i16s(buf, a0 + slot * 9 * 2, &table.a0);
+        write_i16s(buf, a1 + slot * 9 * 2, &table.a1);
+        write_i16s(buf, b2 + slot * 9 * 2, &table.b2);
+        put_bytes(buf, refadr + slot * 1215, 1215, &table.refadr)?;
+    }
+    Ok(())
+}
+
+/// `ILCE-6400`/`ILCE-6100` `FilmSimulations.mod` bytes carrying `looks` (1..=20).
 ///
 /// The looks keep their library order: slot 0 of the picker is always "Stock (Off)", slots 1.. are
 /// `looks`. Every look needs a table for the same body and the same stock tables, because the picker
 /// writes one stock set when it returns to Off.
 pub fn emit_live_smod_v2(target: &str, looks: &[(String, CompiledTables)]) -> Result<Vec<u8>> {
+    emit_live_smod_v2_with_cfgs(target, looks, None)
+}
+
+/// Like [`emit_live_smod_v2`], optionally populating per-look `FilmPost` `cfg[4]` entries
+/// (`cfgs.len() == looks.len()`, placed at `LP->film_post_cfg[1..=looks.len()]`).
+pub fn emit_live_smod_v2_with_cfgs(
+    target: &str,
+    looks: &[(String, CompiledTables)],
+    cfgs: Option<&[[u8; 4]]>,
+) -> Result<Vec<u8>> {
+    if let Some(c) = cfgs {
+        if c.len() != looks.len() {
+            return Err(err(format!(
+                "film_post_cfg count {} does not match look count {}",
+                c.len(),
+                looks.len()
+            )));
+        }
+    }
     let layout = live_template_layout()?;
-    let profile = known_target(target).ok_or_else(|| err(format!("unknown target {target}: expected a6400 or a6100")))?;
+    let profile = known_target(target).ok_or_else(|| err(format!("unknown target {target}: expected a6400, a6100, or a6400_8257")))?;
     if looks.is_empty() {
         return Err(err("the Live Picker needs at least one look"));
     }
@@ -503,19 +801,10 @@ pub fn emit_live_smod_v2(target: &str, looks: &[(String, CompiledTables)]) -> Re
             return Err(err("every look needs a name for the picker banner"));
         }
     }
-    let stock = &looks[0].1;
-    for (name, table) in looks.iter().skip(1) {
-        if table.stock_ec != stock.stock_ec || table.stock_fc != stock.stock_fc
-            || table.stock_a0 != stock.stock_a0 || table.stock_a1 != stock.stock_a1
-            || table.stock_b2 != stock.stock_b2
-        {
-            return Err(err(format!(
-                "{name}: its stock tables differ from {}'s. The picker stores one stock set; export presets compiled \
-                 against the same av-cam.bin.",
-                looks[0].0
-            )));
-        }
-    }
+    check_consistent_stock(
+        looks,
+        ". The picker stores one stock set; export presets compiled against the same av-cam.bin.",
+    )?;
     if LIVE_LOG_PATH.len() > 63 {
         return Err(err("the Live Picker log path exceeds 63 bytes"));
     }
@@ -525,6 +814,19 @@ pub fn emit_live_smod_v2(target: &str, looks: &[(String, CompiledTables)]) -> Re
     let ascii = &layout.name.as_bytes()[..layout.name.len().min(MAX_NAME)];
     menu_name[..ascii.len()].copy_from_slice(ascii);
     out[12..44].copy_from_slice(&menu_name);
+
+    // The hook, the payload identity and the ISP addresses all come from the target profile: a
+    // `.mod` for another build must never keep the 8.2.6.0 hook bytes or a zero address.
+    apply_target_hook(&mut out, layout, &profile)?;
+    for (field, value) in [
+        ("oril_b8", profile.oril_b8),
+        ("oril_bc", profile.oril_bc),
+        ("osd_a_pa", profile.osd_a_pa),
+        ("osd_b_pa", profile.osd_b_pa),
+    ] {
+        put_u32(&mut out, at_optional(layout, field)?, value);
+    }
+    profile.require_known()?;
 
     let at = |field: &str| layout.code_field(field);
     put_u32(&mut out, at("ec_gamma_pa")?, profile.ec_gamma_pa);
@@ -538,48 +840,293 @@ pub fn emit_live_smod_v2(target: &str, looks: &[(String, CompiledTables)]) -> Re
     put_u32(&mut out, at("n_looks")?, looks.len() as u32);
     put_bytes(&mut out, at("log_path")?, 64, LIVE_LOG_PATH.as_bytes())?;
 
-    // Slot 0 is "Stock (Off)"; slots 1.. are the looks in library order.
-    let names = at("names")?;
-    for slot in 0..=looks.len() {
-        let text = if slot == 0 { "Stock (Off)" } else { looks[slot - 1].0.as_str() };
-        let text: String = text.chars().take(15).collect();
-        put_bytes(&mut out, names + slot * 16, 16, text.as_bytes())?;
-    }
-    let lut_idx = at("lut_idx")?;
-    out[lut_idx..lut_idx + 16].fill(0);
-    out[lut_idx] = 0xFF; // -1: Stock, no RefAdr
-    for slot in 1..=looks.len() {
-        out[lut_idx + slot] = (slot - 1) as u8;
-    }
-
-    // One stock set, then each look's tables.
-    let ec_stock = at("ec_stock")?;
-    let fc_stock = at("fc_stock")?;
-    let a0_stock = at("a0_stock")?;
-    let a1_stock = at("a1_stock")?;
-    let b2_stock = at("b2_stock")?;
-    write_u32s(&mut out, ec_stock, &stock.stock_ec);
-    write_u16s(&mut out, fc_stock, &stock.stock_fc);
-    write_i16s(&mut out, a0_stock, &stock.stock_a0);
-    write_i16s(&mut out, a1_stock, &stock.stock_a1);
-    write_i16s(&mut out, b2_stock, &stock.stock_b2);
-    let ec = at("ec")?;
-    let fc = at("fc")?;
-    let a0 = at("a0")?;
-    let a1 = at("a1")?;
-    let b2 = at("b2")?;
-    let refadr = at("refadr")?;
-    for (slot, (_, table)) in looks.iter().enumerate() {
-        write_u32s(&mut out, ec + slot * 96 * 4, &table.ec);
-        write_u16s(&mut out, fc + slot * 96 * 2, &table.fc);
-        write_i16s(&mut out, a0 + slot * 9 * 2, &table.a0);
-        write_i16s(&mut out, a1 + slot * 9 * 2, &table.a1);
-        write_i16s(&mut out, b2 + slot * 9 * 2, &table.b2);
-        put_bytes(&mut out, refadr + slot * 1215, 1215, &table.refadr)?;
+    write_live_names_and_lut_idx(&mut out, at("names")?, at("lut_idx")?, looks)?;
+    write_inline_bank0(&mut out, looks, at)?;
+    if let Some(cfg_off) = layout.optional_code_field("film_post_cfg") {
+        write_live_film_post_cfgs(&mut out, cfg_off, cfgs, looks.len())?;
     }
 
     let checksum = fnv1a_32(&out[layout.code_offset..layout.code_offset + layout.code_len]);
     out[48..52].copy_from_slice(&checksum.to_le_bytes());
+    Ok(out)
+}
+
+/// One camera/firmware target's compiled look list for [`emit_universal_live_smod_v2`].
+pub struct UniversalTargetLooks<'a> {
+    pub target: &'a str,
+    pub looks: Vec<(String, CompiledTables)>,
+}
+
+fn thumb_abs_template(lib_off: u32, entry_off: u32, length: usize) -> Result<([u8; 16], u8)> {
+    let mut tmpl = [0u8; 16];
+    let fix: u8;
+    if lib_off % 4 == 0 {
+        tmpl[..8].copy_from_slice(&[0xdf, 0xf8, 0x04, 0xf0, 0x00, 0xbf, 0x00, 0xbf]);
+        tmpl[8..12].copy_from_slice(&entry_off.to_le_bytes());
+        fix = 8;
+    } else if lib_off % 4 == 2 {
+        tmpl[..6].copy_from_slice(&[0x00, 0xbf, 0xdf, 0xf8, 0x00, 0xf0]);
+        tmpl[6..10].copy_from_slice(&entry_off.to_le_bytes());
+        fix = 6;
+    } else {
+        return Err(err("hook offset must be halfword aligned"));
+    }
+    if length < 10 || length > 16 {
+        return Err(err(format!("invalid hook length {length}")));
+    }
+    Ok((tmpl, fix))
+}
+
+fn write_bank_tables(buf: &mut [u8], base: usize, looks: &[(String, CompiledTables)]) -> Result<()> {
+    let stock = &looks[0].1;
+    let mut off = base;
+    write_u32s(buf, off, &stock.stock_ec);
+    off += 96 * 4;
+    write_u16s(buf, off, &stock.stock_fc);
+    off += 96 * 2;
+    write_i16s(buf, off, &stock.stock_a0);
+    off += 9 * 2;
+    write_i16s(buf, off, &stock.stock_a1);
+    off += 9 * 2;
+    write_i16s(buf, off, &stock.stock_b2);
+    off += 9 * 2;
+    // Align to 4 for uint32_t ec[20][96]
+    off = (off + 3) & !3;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        write_u32s(buf, off + slot * 96 * 4, &t.ec);
+    }
+    off += LIVE_MAX_LOOKS * 96 * 4;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        write_u16s(buf, off + slot * 96 * 2, &t.fc);
+    }
+    off += LIVE_MAX_LOOKS * 96 * 2;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        write_i16s(buf, off + slot * 9 * 2, &t.a0);
+    }
+    off += LIVE_MAX_LOOKS * 9 * 2;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        write_i16s(buf, off + slot * 9 * 2, &t.a1);
+    }
+    off += LIVE_MAX_LOOKS * 9 * 2;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        write_i16s(buf, off + slot * 9 * 2, &t.b2);
+    }
+    off += LIVE_MAX_LOOKS * 9 * 2;
+    for (slot, (_, t)) in looks.iter().enumerate() {
+        put_bytes(buf, off + slot * 1215, 1215, &t.refadr)?;
+    }
+    Ok(())
+}
+
+/// Emit one universal `FilmSimulations.mod` carrying `LVT1` + `TGT1` for multiple camera targets.
+pub fn emit_universal_live_smod_v2(targets: &[UniversalTargetLooks<'_>]) -> Result<Vec<u8>> {
+    emit_universal_live_smod_v2_with_cfgs(targets, None)
+}
+
+/// Like [`emit_universal_live_smod_v2`], optionally populating per-look `FilmPost` `cfg[4]` entries.
+pub fn emit_universal_live_smod_v2_with_cfgs(
+    targets: &[UniversalTargetLooks<'_>],
+    cfgs: Option<&[[u8; 4]]>,
+) -> Result<Vec<u8>> {
+    if targets.is_empty() || targets.len() > 16 {
+        return Err(err(format!("universal live mod supports 1..16 targets, got {}", targets.len())));
+    }
+    let layout = live_template_layout()?;
+    if LIVE_LOG_PATH.len() > 63 {
+        return Err(err("the Live Picker log path exceeds 63 bytes"));
+    }
+
+    let first_looks = &targets[0].looks;
+    if let Some(c) = cfgs {
+        if c.len() != first_looks.len() {
+            return Err(err(format!(
+                "film_post_cfg count {} does not match look count {}",
+                c.len(),
+                first_looks.len()
+            )));
+        }
+    }
+    if first_looks.is_empty() || first_looks.len() > LIVE_MAX_LOOKS {
+        return Err(err(format!("Live Picker takes 1..={LIVE_MAX_LOOKS} looks, got {}", first_looks.len())));
+    }
+
+    let mut profiles = Vec::with_capacity(targets.len());
+    let mut bank_indices = Vec::with_capacity(targets.len());
+    let mut banks: Vec<&Vec<(String, CompiledTables)>> = Vec::new();
+    let mut seen_oril: Vec<(u32, u32)> = Vec::with_capacity(targets.len());
+
+    for t in targets {
+        let profile = known_target(t.target).ok_or_else(|| err(format!("unknown target {:?}", t.target)))?;
+        profile.require_known()?;
+        if profile.oril_b8 == 0 && profile.oril_bc == 0 {
+            return Err(err(format!("target {:?} has (0, 0) ORIL signature", t.target)));
+        }
+        if seen_oril.contains(&(profile.oril_b8, profile.oril_bc)) {
+            return Err(err(format!(
+                "target {:?} duplicates ORIL signature ({:#010x}, {:#010x})",
+                t.target, profile.oril_b8, profile.oril_bc
+            )));
+        }
+        seen_oril.push((profile.oril_b8, profile.oril_bc));
+        if profile.event_push_orig_bytes.is_empty() {
+            return Err(err(format!("target {:?} has no 12-byte EventManager::push prologue", t.target)));
+        }
+        let orig_bytes = decode_hex_bytes(profile.event_push_orig_bytes, 12)?;
+        if orig_bytes != layout.hook_orig_bytes {
+            return Err(err(format!("target {:?} prologue differs from committed skeleton", t.target)));
+        }
+        if profile.event_push_va < REF_LIBOBJ_BASE || profile.event_push_resume_va < REF_LIBOBJ_BASE {
+            return Err(err(format!("target {:?} EventManager::push VA below REF_LIBOBJ_BASE", t.target)));
+        }
+        if t.looks.len() != first_looks.len() {
+            return Err(err(format!("target {:?} look count differs from {}", t.target, targets[0].target)));
+        }
+        for (idx, (name, table)) in t.looks.iter().enumerate() {
+            if name != &first_looks[idx].0 {
+                return Err(err(format!("target {:?} look[{idx}] name differs from {}", t.target, targets[0].target)));
+            }
+            if let Some(reason) = live_picker_skip_reason(name, table) {
+                return Err(err(format!("{name}: {reason}")));
+            }
+        }
+        check_consistent_stock(&t.looks, &format!(" within target {:?}", t.target))?;
+        let bank_idx = banks
+            .iter()
+            .position(|b| {
+                b.iter().zip(t.looks.iter()).all(|((_, a), (_, c))| {
+                    a.stock_ec == c.stock_ec && a.stock_fc == c.stock_fc
+                        && a.stock_a0 == c.stock_a0 && a.stock_a1 == c.stock_a1
+                        && a.stock_b2 == c.stock_b2 && a.ec == c.ec && a.fc == c.fc
+                        && a.a0 == c.a0 && a.a1 == c.a1 && a.b2 == c.b2 && a.refadr == c.refadr
+                })
+            })
+            .unwrap_or_else(|| {
+                banks.push(&t.looks);
+                banks.len() - 1
+            });
+        if banks.len() > 4 {
+            return Err(err("universal live mod supports at most 4 distinct sensor banks"));
+        }
+        profiles.push(profile);
+        bank_indices.push(bank_idx as u32);
+    }
+
+    // Start from the skeleton's .text slice only (no header hook record, no RLC1 trailer).
+    let mut code = LIVE_TEMPLATE_MOD[layout.code_offset..layout.code_offset + layout.code_len].to_vec();
+    let payload_off = layout.payload_offset;
+    let pf = |field: &str| -> Result<usize> {
+        let off = layout.code_field(field)?;
+        Ok(off - layout.code_offset)
+    };
+
+    put_u32(&mut code, pf("n_presets")?, first_looks.len() as u32 + 1);
+    put_u32(&mut code, pf("n_looks")?, first_looks.len() as u32);
+    put_bytes(&mut code, pf("log_path")?, 64, LIVE_LOG_PATH.as_bytes())?;
+
+    write_live_names_and_lut_idx(&mut code, pf("names")?, pf("lut_idx")?, first_looks)?;
+
+    // Bank 0 into inline LVL1 arrays; any extra distinct sensor banks appended to code.
+    let bank0 = banks[0];
+    write_inline_bank0(&mut code, bank0, pf)?;
+
+    // Extra banks (bank_idx >= 1), 4-byte aligned, sized as struct live_sensor_bank.
+    let stock_aligned = (96 * 4 + 96 * 2 + 27 * 2 + 3) & !3;
+    let bank_byte_size = (stock_aligned + LIVE_MAX_LOOKS * (96 * 4 + 96 * 2 + 27 * 2 + 1215) + 3) & !3;
+    let mut bank_offs = [0u32; 4];
+    for (bi, bank) in banks.iter().enumerate().skip(1) {
+        while code.len() % 4 != 0 {
+            code.push(0);
+        }
+        let start = code.len();
+        code.resize(start + bank_byte_size, 0);
+        write_bank_tables(&mut code, start, bank)?;
+        bank_offs[bi] = (start - payload_off) as u32;
+    }
+    while code.len() % 4 != 0 {
+        code.push(0);
+    }
+    if code.len() + layout.bss_size as usize > 1024 * 1024 {
+        return Err(err("universal live mod exceeds 1 MiB MLV2 cap"));
+    }
+    if let Some(bss_rel_at) = layout.optional_code_field("bss_rel_off") {
+        let bss_rel = (code.len() - payload_off) as u32;
+        put_u32(&mut code, bss_rel_at - layout.code_offset, bss_rel);
+    }
+    if let Some(cfg_at) = layout.optional_code_field("film_post_cfg") {
+        write_live_film_post_cfgs(&mut code, cfg_at - layout.code_offset, cfgs, first_looks.len())?;
+    }
+
+    // Populate LVT1 tail inside live_payload.
+    put_u32(&mut code, pf("tgt_magic")?, LVT1_MAGIC);
+    put_u32(&mut code, pf("n_targets")?, profiles.len() as u32);
+    put_u32(&mut code, pf("n_banks")?, banks.len() as u32);
+    let boff = pf("bank_off")?;
+    for i in 0..4 {
+        put_u32(&mut code, boff + i * 4, bank_offs[i]);
+    }
+    let tbase = pf("targets")?;
+    for (ti, p) in profiles.iter().enumerate() {
+        let row = tbase + ti * 48;
+        for (j, w) in [
+            p.oril_b8, p.oril_bc, p.ec_gamma_pa, p.fc_gamma_pa,
+            p.color_a0_pa, p.color_a1_pa, p.color_b2_pa, p.cc_tuning_pa,
+            p.refadr0_pa, p.osd_a_pa, p.osd_b_pa, bank_indices[ti],
+        ].iter().enumerate() {
+            put_u32(&mut code, row + j * 4, *w);
+        }
+    }
+
+    // Build 68-byte SMOD v2 header (hook_count = 0, FLAG_ACTION | FLAG_TARGETS).
+    let mut out = Vec::with_capacity(HEADER_LEN + code.len() + 512);
+    out.extend_from_slice(&SMOD_MAGIC.to_le_bytes());
+    out.extend_from_slice(&SMOD_VERSION.to_le_bytes());
+    out.extend_from_slice(&(FLAG_ACTION | FLAG_TARGETS).to_le_bytes());
+    let mut menu_name = [0u8; 32];
+    let ascii = &layout.name.as_bytes()[..layout.name.len().min(MAX_NAME)];
+    menu_name[..ascii.len()].copy_from_slice(ascii);
+    out.extend_from_slice(&menu_name);
+    out.extend_from_slice(&(code.len() as u32).to_le_bytes());
+    out.extend_from_slice(&fnv1a_32(&code).to_le_bytes());
+    out.extend_from_slice(&layout.bss_size.to_le_bytes());
+    out.extend_from_slice(&layout.on_off.to_le_bytes());
+    out.extend_from_slice(&layout.off_off.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // hook_count = 0
+    out.extend_from_slice(&code);
+
+    // Build TGT1 trailer.
+    let mut tgt = Vec::new();
+    tgt.extend_from_slice(&TARGET_MAGIC.to_le_bytes());
+    tgt.extend_from_slice(&(profiles.len() as u16).to_le_bytes());
+    tgt.extend_from_slice(&0u16.to_le_bytes());
+    tgt.extend_from_slice(&LIVE_TARGET_IDX_BSS_OFF.to_le_bytes());
+    tgt.extend_from_slice(&0u32.to_le_bytes());
+    let mut lib_name = [0u8; 24];
+    lib_name[..9].copy_from_slice(b"libObj.so");
+    for p in &profiles {
+        let lib_off = p.event_push_va - REF_LIBOBJ_BASE;
+        let resume_off = p.event_push_resume_va - REF_LIBOBJ_BASE;
+        let (tmpl, fix) = thumb_abs_template(lib_off, layout.event_push_offset, 12)?;
+        tgt.extend_from_slice(&p.oril_b8.to_le_bytes());
+        tgt.extend_from_slice(&p.oril_bc.to_le_bytes());
+        tgt.push(1); // hook_count
+        tgt.push(1); // patch_count
+        tgt.extend_from_slice(&0u16.to_le_bytes());
+        // SmodTargetHook (64 B)
+        tgt.extend_from_slice(&lib_name);
+        tgt.extend_from_slice(&lib_off.to_le_bytes());
+        tgt.push(12);
+        tgt.push(fix);
+        tgt.extend_from_slice(&0u16.to_le_bytes());
+        tgt.extend_from_slice(&layout.hook_orig_bytes);
+        tgt.extend_from_slice(&[0u8; 4]);
+        tgt.extend_from_slice(&tmpl);
+        // SmodTargetWord (32 B): patch live_resume_event_push
+        tgt.extend_from_slice(&(layout.resume_event_push_offset as u32).to_le_bytes());
+        tgt.extend_from_slice(&lib_name);
+        tgt.extend_from_slice(&resume_off.to_le_bytes());
+    }
+    tgt.extend_from_slice(&fnv1a_32(&tgt).to_le_bytes());
+    out.extend_from_slice(&tgt);
     Ok(out)
 }
 
@@ -602,6 +1149,7 @@ pub fn mod_filename(name: &str) -> String {
     if out.is_empty() {
         out.push_str("CustomSim");
     }
+    out.truncate(43);
     format!("{out}.mod")
 }
 
@@ -647,7 +1195,7 @@ mod tests {
         assert_eq!(layout.code_len, template_code().len());
         assert_eq!(fnv1a_32(template_code()), layout.code_fnv1a_32);
         assert_eq!(layout.on_off & 1, 1, "sim_life must be a Thumb entry");
-        assert_eq!(layout.payload_size, 2604, "payload is the documented SimPayload");
+        assert_eq!(layout.payload_size, 2612, "payload is the documented SimPayload");
         let magic = &template_code()[layout.payload_offset..layout.payload_offset + 4];
         assert_eq!(magic, &0x4B4C_5A42u32.to_le_bytes());
     }
@@ -760,7 +1308,7 @@ mod tests {
                 count += 1;
             }
         }
-        assert_eq!(count, 24, "12 presets x 2 bodies");
+        assert_eq!(count, 26, "13 presets x 2 bodies");
     }
 
     #[test]
@@ -818,7 +1366,7 @@ mod tests {
         let blob = live_template_mod();
         assert_eq!(layout.mod_bytes, blob.len());
         assert_eq!(layout.hook_count, 1);
-        assert_eq!(layout.bss_size, 48);
+        assert_eq!(layout.bss_size, 56);
         assert_eq!(layout.smod_flags, FLAG_ACTION | FLAG_RELOC);
         assert_eq!(layout.off_off, 0, "the picker only runs on ON");
         assert_eq!(layout.on_off & 1, 1);
@@ -839,7 +1387,7 @@ mod tests {
     fn live_picker_mod_carries_every_look_for_both_bodies() {
         for target in ["a6400", "a6100"] {
             let looks = shipped_looks(target);
-            assert_eq!(looks.len(), 12);
+            assert_eq!(looks.len(), 13);
             let blob = emit_live_smod_v2(target, &looks).unwrap();
             let layout = live_template_layout().unwrap();
             let (magic, version, flags, name, code_len, checksum, bss, on_off, off_off, hooks) = header(&blob);
@@ -847,7 +1395,7 @@ mod tests {
             assert_eq!(flags, FLAG_ACTION | FLAG_RELOC);
             assert_eq!(&name[..16], b"Film Simulations");
             assert_eq!(code_len as usize, layout.code_len);
-            assert_eq!(bss, 48);
+            assert_eq!(bss, 56);
             assert_eq!(hooks, 1);
             assert_eq!((on_off, off_off), (layout.on_off, 0));
             assert_eq!(blob.len(), layout.mod_bytes);
@@ -861,17 +1409,17 @@ mod tests {
             assert_eq!(live_u32(&blob, "color_b2_pa"), profile.color_b2_pa);
             assert_eq!(live_u32(&blob, "cc_tuning_pa"), profile.cc_tuning_pa);
             assert_eq!(live_u32(&blob, "refadr0_pa"), profile.refadr0_pa);
-            assert_eq!(live_u32(&blob, "n_presets"), 13);
-            assert_eq!(live_u32(&blob, "n_looks"), 12);
+            assert_eq!(live_u32(&blob, "n_presets"), 14);
+            assert_eq!(live_u32(&blob, "n_looks"), 13);
 
-            let names = live_bytes(&blob, "names", 16 * 16);
+            let names = live_bytes(&blob, "names", 16 * (LIVE_MAX_LOOKS + 1));
             assert_eq!(&names[..16], b"Stock (Off)\0\0\0\0\0");
             for (index, (look, _)) in looks.iter().enumerate() {
                 let slot = &names[(index + 1) * 16..(index + 2) * 16];
                 let text = std::str::from_utf8(&slot[..15]).unwrap().trim_end_matches('\0');
                 assert_eq!(text, &look.chars().take(15).collect::<String>()[..], "slot {} name", index + 1);
             }
-            let lut = live_bytes(&blob, "lut_idx", 16);
+            let lut = live_bytes(&blob, "lut_idx", LIVE_MAX_LOOKS + 1);
             assert_eq!(lut[0], 0xFF, "Stock has no RefAdr");
             for index in 1..=12usize {
                 assert_eq!(lut[index], (index - 1) as u8);
@@ -898,8 +1446,9 @@ mod tests {
     fn live_picker_refuses_what_it_cannot_carry() {
         let looks = shipped_looks("a6400");
         assert!(emit_live_smod_v2("a6400", &[]).unwrap_err().to_string().contains("at least one look"));
-        let too_many: Vec<(String, CompiledTables)> = (0..16).map(|i| (format!("Look {i}"), looks[0].1.clone())).collect();
-        assert!(emit_live_smod_v2("a6400", &too_many).unwrap_err().to_string().contains("at most 15"));
+        let too_many: Vec<(String, CompiledTables)> =
+            (0..LIVE_MAX_LOOKS + 1).map(|i| (format!("Look {i}"), looks[0].1.clone())).collect();
+        assert!(emit_live_smod_v2("a6400", &too_many).unwrap_err().to_string().contains("at most 20"));
         assert!(emit_live_smod_v2("a7s", &looks).is_err());
 
         let mut synthetic = looks.clone();
@@ -915,10 +1464,239 @@ mod tests {
         mixed[1].1.stock_a0 = vec![1; 9];
         assert!(emit_live_smod_v2("a6400", &mixed).unwrap_err().to_string().contains("stock tables differ"));
 
-        // Fifteen looks are accepted (the payload has exactly fifteen slots).
-        let fifteen: Vec<(String, CompiledTables)> = (0..15).map(|i| (format!("Look {i}"), looks[0].1.clone())).collect();
-        let blob = emit_live_smod_v2("a6400", &fifteen).unwrap();
-        assert_eq!(live_u32(&blob, "n_presets"), 16);
-        assert_eq!(live_u32(&blob, "n_looks"), 15);
+        // Twenty looks are accepted: the payload has exactly twenty look slots plus Stock.
+        let twenty: Vec<(String, CompiledTables)> =
+            (0..LIVE_MAX_LOOKS).map(|i| (format!("Look {i}"), looks[0].1.clone())).collect();
+        let blob = emit_live_smod_v2("a6400", &twenty).unwrap();
+        assert_eq!(live_u32(&blob, "n_presets"), LIVE_MAX_LOOKS as u32 + 1);
+        assert_eq!(live_u32(&blob, "n_looks"), LIVE_MAX_LOOKS as u32);
+        assert_eq!(blob.len(), live_template_layout().unwrap().mod_bytes);
+        // Every look slot is written: the last one's EC table is in the payload, not past its end.
+        let ec_at = live_template_layout().unwrap().code_field("ec").unwrap();
+        let last = ec_at + (LIVE_MAX_LOOKS - 1) * 96 * 4;
+        assert_eq!(&blob[last..last + 384], pack_u32_bytes(&looks[0].1.ec).as_slice());
+    }
+
+    #[test]
+    fn live_hook_and_resume_come_from_the_target_profile() {
+        let layout = live_template_layout().unwrap();
+        assert_eq!(layout.hook_target_va, 0x0655_A528, "the committed skeleton carries the 8.2.6.0 hook");
+        assert_eq!(
+            layout.hook_orig_bytes,
+            [0x2d, 0xe9, 0xf0, 0x41, 0x84, 0xb0, 0x04, 0x46, 0x02, 0xaf, 0x08, 0x46]
+        );
+        assert_eq!(layout.reloc_words.len(), 1, "one relocated word: the trampoline resume address");
+        let stock_resume = layout.code_offset + layout.reloc_words[0] as usize;
+        assert_eq!(
+            u32::from_le_bytes(live_template_mod()[stock_resume..stock_resume + 4].try_into().unwrap()),
+            0x0655_A535,
+            "the committed skeleton resumes the 8.2.6.0 EventManager::push"
+        );
+
+        // A profile that records the same prologue at another VA moves the hook and its resume word.
+        let mut moved = known_target("a6400").unwrap();
+        moved.key = "moved";
+        moved.event_push_va = 0x0655_A59A;
+        moved.event_push_resume_va = 0x0655_A5A7;
+        let mut out = live_template_mod().to_vec();
+        apply_target_hook(&mut out, layout, &moved).unwrap();
+        assert_eq!(u32::from_le_bytes(out[HEADER_LEN..HEADER_LEN + 4].try_into().unwrap()), 0x0655_A59A);
+        assert_eq!(out[HEADER_LEN + 5], 6, "2-mod-4 target VA must use fix=6 (nop; ldr.w pc)");
+        assert_eq!(&out[HEADER_LEN + 24..HEADER_LEN + 30], &[0x00, 0xbf, 0xdf, 0xf8, 0x00, 0xf0]);
+        let resume = layout.code_offset + (layout.reloc_words[0] & 0x00FF_FFFF) as usize;
+        assert_eq!(u32::from_le_bytes(out[resume..resume + 4].try_into().unwrap()), 0x0655_A5A7);
+
+        // No captured prologue, then a prologue that does not match the skeleton: both refused.
+        let mut unknown = known_target("a6400").unwrap();
+        unknown.key = "unknown";
+        unknown.event_push_va = 0x0655_A598;
+        unknown.event_push_orig_bytes = "";
+        let message = apply_target_hook(&mut out, layout, &unknown).unwrap_err().to_string();
+        assert!(message.contains("no 12-byte EventManager::push prologue"), "{message}");
+        unknown.event_push_orig_bytes = "ffffffffffffffffffffffff";
+        let message = apply_target_hook(&mut out, layout, &unknown).unwrap_err().to_string();
+        assert!(message.contains("differs from the committed skeleton"), "{message}");
+
+        // The packaged 8.2.5.7 body carries the same 12 prologue bytes at its own VA, read from the
+        // extracted 8.2.5.7 libObj.so: the hook and the resume word move.
+        let eight257 = known_target("a6400_8257").unwrap();
+        let mut out = live_template_mod().to_vec();
+        apply_target_hook(&mut out, layout, &eight257).unwrap();
+        assert_eq!(u32::from_le_bytes(out[HEADER_LEN..HEADER_LEN + 4].try_into().unwrap()), 0x0655_A598);
+        assert_eq!(u32::from_le_bytes(out[resume..resume + 4].try_into().unwrap()), 0x0655_A5A5);
+    }
+
+    #[test]
+    fn a6400_8257_packs_with_its_own_addresses_and_hook() {
+        let profile = known_target("a6400_8257").unwrap();
+        assert!(profile.addresses_known);
+        assert_eq!(profile.ec_gamma_pa, 0x03E3_E6CC);
+        assert_eq!(profile.fc_gamma_pa, 0x03E7_84F0);
+        assert_eq!(profile.color_a0_pa, 0x0442_D968);
+        assert_eq!(profile.color_a1_pa, 0x0442_D97A);
+        assert_eq!(profile.color_b2_pa, 0x0442_E88C);
+        assert_eq!(profile.refadr0_pa, 0x0449_0025);
+        assert_eq!(profile.cc_tuning_pa, 0x0442_D8C2);
+        assert_eq!(profile.oril_b8, 0x644D_3380);
+        assert_eq!(profile.oril_bc, 0x000C_EE64);
+        assert_eq!(profile.event_push_orig_bytes, "2de9f04184b0044602af0846");
+        assert_eq!(profile.event_push_resume_va, 0x0655_A5A5);
+        assert_eq!(profile.avcam_sha256_bytes().unwrap()[..4], [0x90, 0xd5, 0x15, 0xcf]);
+
+        let looks = shipped_looks("a6400");
+        let blob = emit_live_smod_v2("a6400_8257", &looks).unwrap();
+        assert_eq!(live_u32(&blob, "ec_gamma_pa"), 0x03E3_E6CC);
+        assert_eq!(live_u32(&blob, "color_a0_pa"), 0x0442_D968);
+        assert_eq!(live_u32(&blob, "color_a1_pa"), 0x0442_D97A);
+        assert_eq!(live_u32(&blob, "color_b2_pa"), 0x0442_E88C);
+        assert_eq!(live_u32(&blob, "cc_tuning_pa"), 0x0442_D8C2);
+        assert_eq!(live_u32(&blob, "refadr0_pa"), 0x0449_0025);
+        assert_eq!(live_u32(&blob, "oril_b8"), 0x644D_3380);
+        assert_eq!(live_u32(&blob, "oril_bc"), 0x000C_EE64);
+        assert_eq!(u32::from_le_bytes(blob[HEADER_LEN..HEADER_LEN + 4].try_into().unwrap()), 0x0655_A598);
+        let layout = live_template_layout().unwrap();
+        let resume = layout.code_offset + layout.reloc_words[0] as usize;
+        assert_eq!(u32::from_le_bytes(blob[resume..resume + 4].try_into().unwrap()), 0x0655_A5A5);
+        assert_eq!(live_u32(&blob, "n_presets"), looks.len() as u32 + 1);
+        assert_eq!(fnv1a_32(&blob[layout.code_offset..layout.code_offset + layout.code_len]),
+                   u32::from_le_bytes(blob[48..52].try_into().unwrap()));
+        // The matrix emitter now carries the same tables.
+        let data = crate::emit_film_sim_data("Look", "a6400_8257", &table_of("classic-chrome", "a6400")).unwrap();
+        assert!(data.contains("COLOR_A0_PA 0x0442d968u"), "{data}");
+        assert!(data.contains("COLOR_B2_PA 0x0442e88cu"), "{data}");
+    }
+
+    #[test]
+    fn an_unverified_address_still_refuses_the_pack() {
+        let mut profile = known_target("a6400_8257").unwrap();
+        profile.color_a1_pa = 0;
+        let message = profile.require_known().unwrap_err().to_string();
+        assert!(message.contains("no verified color_a1_pa"), "{message}");
+        // The stock A0/A1/B2/B8 values the emitter writes are the live-verified E0505 set.
+        assert_eq!(crate::stock_a6400_8257::STOCK_A0[..3], [1241, -205, -12]);
+        assert_eq!(crate::stock_a6400_8257::STOCK_A1_PA, 0x0442_D97A);
+        assert_eq!(crate::stock_a6400_8257::STOCK_B8[..3], [1181, -188, 31]);
+        assert_eq!(crate::stock_a6400_8257::STOCK_B8_PA, 0x0442_E8F8);
+    }
+
+    #[test]
+    fn universal_live_mod_packs_shared_and_multi_sensor_banks() {
+        let looks = shipped_looks("a6400");
+        let u = [
+            UniversalTargetLooks { target: "a6400", looks: looks.clone() },
+            UniversalTargetLooks { target: "a6400_8257", looks: looks.clone() },
+        ];
+        let blob = emit_universal_live_smod_v2(&u).unwrap();
+        let (magic, ver, flags, _, code_size, checksum, bss_size, _, _, hook_count) = header(&blob);
+        assert_eq!(magic, SMOD_MAGIC);
+        assert_eq!(ver, SMOD_VERSION);
+        assert_eq!(flags, FLAG_ACTION | FLAG_TARGETS);
+        assert_eq!(bss_size, 56);
+        assert_eq!(hook_count, 0);
+
+        let layout = live_template_layout().unwrap();
+        assert_eq!(code_size as usize, layout.code_len);
+        let code = &blob[HEADER_LEN..HEADER_LEN + code_size as usize];
+        assert_eq!(fnv1a_32(code), checksum);
+
+        let payload_start = HEADER_LEN + layout.payload_offset;
+        let read_u32 = |off: usize| u32::from_le_bytes(blob[off..off + 4].try_into().unwrap());
+        let field = |name: &str| layout.code_field(name).unwrap() - layout.code_offset + HEADER_LEN;
+        assert_eq!(read_u32(field("tgt_magic")), LVT1_MAGIC);
+        assert_eq!(read_u32(field("n_targets")), 2);
+        assert_eq!(read_u32(field("n_banks")), 1);
+        assert_eq!(read_u32(field("bss_rel_off")), code_size - layout.payload_offset as u32);
+        let targets_base = field("targets");
+        // Target 0 = a6400 (0x644F1000, ec_gamma_pa 0x03E55330, bank 0)
+        assert_eq!(read_u32(targets_base), 0x644F_1000);
+        assert_eq!(read_u32(targets_base + 8), 0x03E5_5330);
+        assert_eq!(read_u32(targets_base + 44), 0);
+        // Target 1 = a6400_8257 (0x644D3380, ec_gamma_pa 0x03E3E6CC, bank 0)
+        assert_eq!(read_u32(targets_base + 48), 0x644D_3380);
+        assert_eq!(read_u32(targets_base + 48 + 8), 0x03E3_E6CC);
+        assert_eq!(read_u32(targets_base + 48 + 44), 0);
+
+        // TGT1 trailer verification
+        let tgt = &blob[HEADER_LEN + code_size as usize..];
+        assert_eq!(u32::from_le_bytes(tgt[0..4].try_into().unwrap()), TARGET_MAGIC);
+        assert_eq!(u16::from_le_bytes(tgt[4..6].try_into().unwrap()), 2);
+        assert_eq!(u32::from_le_bytes(tgt[8..12].try_into().unwrap()), 48);
+        let tgt_fnv = u32::from_le_bytes(tgt[tgt.len() - 4..].try_into().unwrap());
+        assert_eq!(fnv1a_32(&tgt[..tgt.len() - 4]), tgt_fnv);
+
+        // Multi-sensor bank test: differing stock matrix creates bank 1 of 37,532 B
+        let mut alt_looks = looks.clone();
+        for (_, t) in &mut alt_looks {
+            t.stock_a0[0] += 1;
+        }
+        let u2 = [
+            UniversalTargetLooks { target: "a6400", looks },
+            UniversalTargetLooks { target: "a6400_8257", looks: alt_looks },
+        ];
+        let blob2 = emit_universal_live_smod_v2(&u2).unwrap();
+        let (_, _, _, _, code_size2, _, _, _, _, _) = header(&blob2);
+        assert_eq!((code_size2 - code_size) as usize, 37_532);
+        assert_eq!(
+            u32::from_le_bytes(blob2[field("n_banks")..field("n_banks") + 4].try_into().unwrap()),
+            2
+        );
+        assert_eq!(
+            u32::from_le_bytes(blob2[field("bss_rel_off")..field("bss_rel_off") + 4].try_into().unwrap()),
+            code_size2 - layout.payload_offset as u32
+        );
+        let bank1_off = u32::from_le_bytes(blob2[field("bank_off") + 4..field("bank_off") + 8].try_into().unwrap()) as usize;
+        assert_ne!(bank1_off, 0);
+        assert_eq!(
+            u32::from_le_bytes(blob2[payload_start + targets_base - HEADER_LEN - layout.payload_offset + 48 + 44..payload_start + targets_base - HEADER_LEN - layout.payload_offset + 48 + 48].try_into().unwrap()),
+            1
+        );
+
+        // Refuses target without ORIL signature
+        let bad = [UniversalTargetLooks { target: "a6100", looks: shipped_looks("a6400") }];
+        assert!(emit_universal_live_smod_v2(&bad).is_err());
+
+        // Refuses duplicate ORIL target
+        let dup = [
+            UniversalTargetLooks { target: "a6400", looks: shipped_looks("a6400") },
+            UniversalTargetLooks { target: "a6400", looks: shipped_looks("a6400") },
+        ];
+        assert!(emit_universal_live_smod_v2(&dup).unwrap_err().to_string().contains("duplicates ORIL"));
+    }
+
+    #[test]
+    fn mod_filename_enforces_47_char_limit() {
+        let long_name = "Very Long Film Simulation Name That Exceeds Forty Seven Characters Easily";
+        let filename = mod_filename(long_name);
+        assert!(filename.ends_with(".mod"));
+        assert!(filename.len() <= 47, "len was {}: {filename}", filename.len());
+    }
+
+    #[test]
+    fn film_post_cfg_for_recipe_defaults_and_parses_section() {
+        assert_eq!(film_post_cfg_for_recipe("name = \"Classic Chrome\"\n"), [4, 0, 0, 0]);
+        let custom = "[film_post]\nhalation = 2\nhalation_mix = 1\ngrain = 3\nquality = 1\n";
+        assert_eq!(film_post_cfg_for_recipe(custom), [2, 1, 3, 1]);
+        let out_of_range = "[film_post]\nhalation = 99\ngrain = 5\n";
+        assert_eq!(film_post_cfg_for_recipe(out_of_range), [4, 0, 0, 0]);
+
+        let layout = live_template_layout().unwrap();
+        let looks = shipped_looks("a6400");
+        let mut cfgs = vec![[4, 0, 0, 0]; looks.len()];
+        cfgs[0] = [4, 0, 1, 0];
+        let single = emit_live_smod_v2_with_cfgs("a6400", &looks, Some(&cfgs)).unwrap();
+        let cfg_off = layout.code_field("film_post_cfg").unwrap();
+        assert_eq!(&single[cfg_off..cfg_off + 4], &[4, 0, 0, 0]);
+        assert_eq!(&single[cfg_off + 4..cfg_off + 8], &[4, 0, 1, 0]);
+
+        let univ = emit_universal_live_smod_v2_with_cfgs(
+            &[
+                UniversalTargetLooks { target: "a6400", looks: looks.clone() },
+                UniversalTargetLooks { target: "a6400_8257", looks },
+            ],
+            Some(&cfgs),
+        ).unwrap();
+        let univ_cfg_off = HEADER_LEN + (cfg_off - layout.code_offset);
+        assert_eq!(&univ[univ_cfg_off..univ_cfg_off + 4], &[4, 0, 0, 0]);
+        assert_eq!(&univ[univ_cfg_off + 4..univ_cfg_off + 8], &[4, 0, 1, 0]);
     }
 }

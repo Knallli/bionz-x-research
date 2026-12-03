@@ -20,6 +20,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from tools import wifisync_hook_profile as hp
@@ -31,6 +32,10 @@ PROFILES = ROOT / "mods/wifisync/camera_profiles"
 PROFILE_8257 = PROFILES / "ilce6400-fw200-8257.json"
 PROFILE_8260 = PROFILES / "ilce6400-fw200-8260.json"
 PROFILE_6400A = PROFILES / "ilce6400a-fw101-8276.json"
+PROFILE_7M3 = PROFILES / "ilce7m3-fw404-8276.json"
+# Fsys family B bodies: offline proof only (docs/WIFISYNC_PORTING.md, "Fsys family B").
+PROFILE_7C = PROFILES / "ilce7c-fw200-8260.json"
+PROFILE_ZVE10 = PROFILES / "zve10-fw202-8276.json"
 
 
 def _firmware_dirs() -> list[Path]:
@@ -52,6 +57,9 @@ def firmware_of(profile: Path) -> dict | None:
 FW_8257 = firmware_of(PROFILE_8257)
 FW_8260 = firmware_of(PROFILE_8260)
 FW_6400A = firmware_of(PROFILE_6400A)
+FW_7M3 = firmware_of(PROFILE_7M3)
+FW_7C = firmware_of(PROFILE_7C)
+FW_ZVE10 = firmware_of(PROFILE_ZVE10)
 PUBLIC_IM_ELF = FW_8257["im.elf"] if FW_8257 else LEGACY_USR / "bin/im.elf"
 
 UPM = 0x0092014F
@@ -593,6 +601,25 @@ class TestCommittedProfiles(unittest.TestCase):
         self.assertEqual(p["camera_id"], "0xa67af9ef")
         self.assertEqual(p["radio"], {"nvram": "high/bcm4339_H_14.txt"})
 
+    def test_the_7m3_values_of_the_404_updater(self):
+        # Sony's ILCE-7M3 4.04 updater: the ILCE-6400A's libInfraFsys.so offsets and im.elf (same
+        # SHA-256, so the same suspend-hook section and log id), its own libmpr.so.
+        p = json.loads(PROFILE_7M3.read_text(encoding="utf-8"))
+        a = json.loads(PROFILE_6400A.read_text(encoding="utf-8"))
+        lm, lf = p["files"]["libmpr.so"], p["files"]["libInfraFsys.so"]
+        self.assertEqual((lm["size"], lm["fnv1a32_first_4096"]), (12516292, "0x2e3cc03a"))
+        self.assertEqual((lf["size"], lf["fnv1a32_first_4096"]), (411536, "0x86badf8e"))
+        cap = p["sites"][hp.CON_PUT_SITE]
+        self.assertEqual((cap["value"], cap["literal_word"]), ("0x00857074", "0x00afa590"))
+        self.assertEqual({k: p["sites"][site] for k, site in hp.FSYS_SITES.items()},
+                         {k: a["sites"][site] for k, site in hp.FSYS_SITES.items()})
+        self.assertEqual(p["suspend_hook"], a["suspend_hook"])
+        self.assertEqual(p["identity"], {"body": "ILCE-7M3", "firmware": "4.04", "build": "8.2.7.6",
+                                         "target": "ilce_7m3", "system_version": "37114_13.2026020901"})
+        self.assertEqual(p["camera_id"], hp.hx(hp.camera_id_of(0x86BADF8E, 37114)))
+        self.assertEqual(p["camera_id"], "0xa6e50571")
+        self.assertEqual(p["radio"], {"nvram": "high/bcm4339_H_14.txt"})
+
     def test_camera_id_tells_bodies_apart(self):
         # The ILCE-6400 values stay those of the single-build packages; bodies that share its
         # libInfraFsys.so (the ILCE-6100 and ILCE-7RM3A have the 8.2.6.0 one) get their own.
@@ -633,7 +660,139 @@ class TestCommittedProfiles(unittest.TestCase):
                     self.assertIsInstance(site["found_by"], list)
 
 
-@unittest.skipUnless(FW_8257 or FW_8260 or FW_6400A,
+class TestFsysFamilyBProfiles(unittest.TestCase):
+    """The ILCE-7C and ZV-E10 profiles: Fsys family B, offline proof only. Their Fsys_Open,
+    Fsys_Close and Fsys_FindNext start with other bytes than family A's; the contract check
+    that accepts them is mods/wifisync/test_fsys_family_unicorn.py."""
+
+    B = {"open": (6, "0xff2623dd"), "read": (6, "0x99be8b36"), "close": (8, "0xa0fd0e8c"),
+         "stat": (6, "0x536e3b2c"), "find_first": (6, "0xebef8ecc"), "find_next": (6, "0x44f97f31")}
+
+    def _load(self, path: Path) -> dict:
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def test_identity_and_body_codes(self):
+        for path, ident in ((PROFILE_7C, {"body": "ILCE-7C", "firmware": "2.00", "build": "8.2.6.0",
+                                          "target": "ilce_7c", "system_version": "39119_05.2021111501"}),
+                            (PROFILE_ZVE10, {"body": "ZV-E10", "firmware": "2.02", "build": "8.2.7.6",
+                                             "target": "zv_e10", "system_version": "30110_05.2025031501"})):
+            with self.subTest(profile=path.name):
+                self.assertEqual(self._load(path)["identity"], ident)
+
+    def test_both_bodies_have_the_family_b_entry_identities(self):
+        for path in (PROFILE_7C, PROFILE_ZVE10):
+            p = self._load(path)
+            with self.subTest(profile=path.name):
+                got = {k: (p["sites"][site]["identity"]["len"], p["sites"][site]["identity"]["fnv1a32"])
+                       for k, site in hp.FSYS_SITES.items()}
+                self.assertEqual(got, self.B)
+                self.assertTrue(all(p["sites"][site]["found_by"] == ["name"] for site in hp.FSYS_SITES.values()))
+
+    def test_which_entries_start_like_family_a(self):
+        a = {k: (len(b), hp.hx(hp.fnv1a32(b))) for k, b in hp.FSYS_IDENTITY.items()}
+        same = {k for k in a if a[k] == self.B[k]}
+        self.assertEqual(same, {"read", "stat", "find_first"})
+
+    def test_no_family_a_library_is_taken_for_family_b(self):
+        b_libs = {(self._load(p)["files"]["libInfraFsys.so"]["size"],
+                   self._load(p)["files"]["libInfraFsys.so"]["fnv1a32_first_4096"]) for p in (PROFILE_7C, PROFILE_ZVE10)}
+        for f in sorted(PROFILES.glob("*.json")):
+            if f in (PROFILE_7C, PROFILE_ZVE10):
+                continue
+            lf = self._load(f)["files"]["libInfraFsys.so"]
+            with self.subTest(profile=f.name):
+                self.assertNotIn((lf["size"], lf["fnv1a32_first_4096"]), b_libs)
+
+    def test_marked_offline_proof_only(self):
+        for path in (PROFILE_7C, PROFILE_ZVE10):
+            with self.subTest(profile=path.name):
+                notes = self._load(path)["notes"]
+                self.assertTrue(notes[0].startswith("OFFLINE PROOF ONLY"), notes[0])
+                self.assertTrue(any("Not ready for a camera" in n for n in notes))
+
+    def test_radio_file_is_the_per_band_high_one(self):
+        # No high/ folder on these bodies: their 2.4+5 GHz high-power file at the ILCE-6400's index.
+        for path in sorted(PROFILES.glob("*.json")):
+            radio = self._load(path).get("radio", {"nvram": hh.DEFAULT_NVRAM})["nvram"]
+            with self.subTest(profile=path.name):
+                self.assertEqual(radio, "2_4GHz_high_5GHz_high/bcm4339_H_H_14.txt"
+                                 if path in (PROFILE_7C, PROFILE_ZVE10) else hh.DEFAULT_NVRAM)
+
+
+class TestRadioFileOnItsBody(unittest.TestCase):
+    """Each profile's radio file is in its body's /usr/share/network/nvram, when the firmware
+    folder holds that whole tree (a flat folder or a folder of chosen files is skipped)."""
+
+    def test_radio_file_present(self):
+        seen = 0
+        for path in sorted(PROFILES.glob("*.json")):
+            fw = firmware_of(path)
+            if fw is None:
+                continue
+            nv = fw["libmpr.so"].parent.parent / "share/network/nvram"
+            if len(list(nv.rglob("*.txt"))) < 2:
+                continue
+            radio = json.loads(path.read_text(encoding="utf-8")).get("radio", {"nvram": hh.DEFAULT_NVRAM})["nvram"]
+            with self.subTest(profile=path.name):
+                self.assertTrue((nv / radio).is_file(), nv / radio)
+                if radio != hh.DEFAULT_NVRAM:
+                    self.assertFalse((nv / hh.DEFAULT_NVRAM).exists())
+            seen += 1
+        if not seen:
+            self.skipTest("no firmware folder with a whole /usr/share/network/nvram tree")
+
+
+@unittest.skipUnless(FW_7C or FW_ZVE10, "no ILCE-7C or ZV-E10 firmware folder (WIFISYNC_FIRMWARE_DIRS)")
+class TestFsysFamilyBFromFirmware(unittest.TestCase):
+    """analyze reproduces the family B profiles from their files; its only REVIEW lines are the
+    three Fsys entries whose first bytes differ from family A's; verify passes."""
+
+    def test_analyze_reproduces_and_verify_passes(self):
+        expected_review = {f"REVIEW: libInfraFsys.so {n}: exported, but its first bytes differ from the ones the mod "
+                           "checks: read its code and set the new identity by hand"
+                           for n in ("Fsys_Open", "Fsys_Close", "Fsys_FindNext")}
+        for fw, path in ((FW_7C, PROFILE_7C), (FW_ZVE10, PROFILE_ZVE10)):
+            if fw is None:
+                continue
+            committed = json.loads(path.read_text(encoding="utf-8"))
+            with self.subTest(profile=path.name):
+                ident = committed["identity"]
+                given = {k: ident[k] for k in ("target", "body", "firmware", "build")}
+                given["system_version"] = None if fw.get("version.txt") else ident["system_version"]
+                given["nvram"] = committed["radio"]["nvram"]
+                given["wl_reg_on"] = committed["wl_reg_on"]
+                res = hp.analyze_camera(fw, committed["id"], committed["label"], given)
+                made = json.loads(json.dumps(res.profile))
+                self.assertEqual({k: v for k, v in made.items() if k != "notes"},
+                                 {k: v for k, v in committed.items() if k != "notes"})
+                self.assertEqual({r for r in res.report if r.startswith("REVIEW")}, expected_review)
+                checks = [c for c in hp.verify_camera(committed, fw)
+                          if fw.get("version.txt") or c[0] != "version.txt_present"]
+                self.assertTrue(all(ok for _, ok, _ in checks), [c for c in checks if not c[1]])
+
+    def test_the_documented_command_makes_the_profile(self):
+        # The porting guide's analyze line for each body, --nvram and --wl-reg-on included.
+        for fw, path, pin in ((FW_7C, PROFILE_7C, "7,5"), (FW_ZVE10, PROFILE_ZVE10, "unknown")):
+            if fw is None:
+                continue
+            committed = json.loads(path.read_text(encoding="utf-8"))
+            ident = committed["identity"]
+            with self.subTest(profile=path.name), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / path.name
+                argv = ["analyze", "--firmware-dir", str(fw["dir"]), "--id", committed["id"],
+                        "--label", committed["label"], "--body", ident["body"], "--firmware", ident["firmware"],
+                        "--build", ident["build"], "--target", ident["target"],
+                        "--nvram", committed["radio"]["nvram"], "--wl-reg-on", pin, "--out", str(out)]
+                if not fw.get("version.txt"):
+                    argv += ["--system-version", ident["system_version"]]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    hp.main(argv)
+                made = json.loads(out.read_text(encoding="utf-8"))
+                self.assertEqual({k: v for k, v in made.items() if k != "notes"},
+                                 {k: v for k, v in committed.items() if k != "notes"})
+
+
+@unittest.skipUnless(FW_8257 or FW_8260 or FW_6400A or FW_7M3,
                      "no firmware folder of a committed profile (WIFISYNC_FIRMWARE_DIRS)")
 class TestCameraProfilesFromFirmware(unittest.TestCase):
     """analyze reproduces each committed profile from its firmware files; verify passes."""
@@ -645,6 +804,8 @@ class TestCameraProfilesFromFirmware(unittest.TestCase):
                                  "build": "8.2.6.0"}),
         (FW_6400A, PROFILE_6400A, {"target": "ilce_6400a", "body": "ILCE-6400A", "firmware": "1.01",
                                    "build": "8.2.7.6"}),
+        (FW_7M3, PROFILE_7M3, {"target": "ilce_7m3", "body": "ILCE-7M3", "firmware": "4.04",
+                               "build": "8.2.7.6"}),
     )
 
     def test_analyze_reproduces_and_verify_passes(self):
@@ -656,7 +817,13 @@ class TestCameraProfilesFromFirmware(unittest.TestCase):
                 # A folder without the root file system's version.txt gives it as the option.
                 given = dict(status, system_version=None if fw.get("version.txt") else
                              committed["identity"]["system_version"])
+                # The pin is not in these files: without it analyze writes null and says so.
                 res = hp.analyze_camera(fw, committed["id"], committed["label"], given)
+                self.assertIsNone(res.profile["wl_reg_on"])
+                self.assertEqual([r for r in res.report if r.startswith("REVIEW")],
+                                 [f"REVIEW: {hp.WL_REG_ON_REVIEW}"])
+                res = hp.analyze_camera(fw, committed["id"], committed["label"],
+                                        dict(given, wl_reg_on=committed["wl_reg_on"]))
                 made = json.loads(json.dumps(res.profile))
                 self.assertEqual({k: v for k, v in made.items() if k != "notes"},
                                  {k: v for k, v in committed.items() if k != "notes"})
@@ -902,6 +1069,87 @@ class TestHeaderGenerator(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / f"{q['id']}.json").write_text(json.dumps(q))
             self.assertEqual(hh.load_profiles(Path(tmp))[0]["nvram"], "high/bcm4339_H_14.txt")
+
+    def test_wl_reg_on_checked(self):
+        # Required: no body's pin is assumed for another. null: not known (0xFF, the mod refuses
+        # ON); else in range.
+        self.assertIn("wl_reg_on is required", self._bad(lambda p: p.pop("wl_reg_on")))
+        for bad in ({"group": 255, "bit": 18}, {"group": 9, "bit": 32}, {"group": -1, "bit": 5},
+                    {"group": "9", "bit": 18}, {"group": True, "bit": 5}, {"group": 9}, {"group": 9, "bit": 18, "x": 1},
+                    [9, 18]):
+            with self.subTest(wl_reg_on=bad):
+                self.assertIn("wl_reg_on", self._bad(lambda p, bad=bad: p.update(wl_reg_on=bad)))
+        q = json.loads(PROFILE_8257.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / f"{q['id']}.json"
+            for value, want in (({"group": 9, "bit": 18}, (9, 18)), (None, (0xFF, 0xFF)),
+                                ({"group": 7, "bit": 5}, (7, 5))):
+                path.write_text(json.dumps(dict(q, wl_reg_on=value)))
+                with self.subTest(wl_reg_on=value):
+                    v = hh.load_profiles(Path(tmp))[0]
+                    self.assertEqual(v["wl_reg"], want)
+                    self.assertIn(f"38111u, {want[0]}u, {want[1]}u,", hh.render([v]))
+
+    def test_committed_wl_reg_on(self):
+        # Every profile states its pin. The ILCE-7C's from its updater's factory presets; the
+        # ZV-E10's not known; the seven others 9 and 18, read on each of those bodies (settings
+        # or updater presets).
+        got = {v["id"]: v["wl_reg"] for v in hh.load_profiles()}
+        self.assertEqual(got.pop("ilce7c-fw200-8260"), (7, 5))
+        self.assertEqual(got.pop("zve10-fw202-8276"), (0xFF, 0xFF))
+        self.assertEqual(len(got), 7)
+        self.assertEqual(set(got.values()), {(9, 18)})
+        for f in sorted(PROFILES.glob("*.json")):
+            if f not in (PROFILE_7C, PROFILE_ZVE10):
+                self.assertEqual(json.loads(f.read_text(encoding="utf-8"))["wl_reg_on"], {"group": 9, "bit": 18},
+                                 f.name)
+
+    def test_parse_wl_reg_on(self):
+        self.assertEqual(hp.parse_wl_reg_on("7,5"), {"group": 7, "bit": 5})
+        self.assertIsNone(hp.parse_wl_reg_on("unknown"))
+        for bad in ("7", "7,", "7/5", "255,5", "7,32", "-1,5", "a,b", " 7,5", "7,5\n"):
+            with self.subTest(text=bad), self.assertRaises(hp.AnalysisError):
+                hp.parse_wl_reg_on(bad)
+
+    def test_analyze_without_wl_reg_on_writes_null_and_a_review_line(self):
+        # The libraries' analysis is replaced by the committed values (no firmware needed here):
+        # what is checked is the pin. Not given: null (ON refused) and one REVIEW line naming
+        # --wl-reg-on; given (a pin or unknown): that value and no such line. Never 9 and 18 by
+        # default.
+        committed = json.loads(PROFILE_8257.read_text(encoding="utf-8"))
+        capture = committed["sites"][hp.CON_PUT_SITE]
+        fsys = {k: v for k, v in committed["sites"].items() if k != hp.CON_PUT_SITE}
+        given = {"target": "ilce_6400_8257", "body": "ILCE-6400", "firmware": "2.00", "build": "8.2.5.7",
+                 "system_version": committed["identity"]["system_version"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {"im.elf": None, "version.txt": None}
+            for lib in ("libmpr.so", "libInfraFsys.so"):
+                files[lib] = Path(tmp) / lib
+                files[lib].write_bytes(lib.encode() * 1024)
+            with unittest.mock.patch.object(hp, "capture_hook_of", side_effect=lambda _: (capture, [])), \
+                    unittest.mock.patch.object(hp, "fsys_of", side_effect=lambda _: (fsys, [])):
+                for extra, want, review in (({}, None, True), ({"wl_reg_on": None}, None, False),
+                                            ({"wl_reg_on": {"group": 7, "bit": 5}}, {"group": 7, "bit": 5}, False)):
+                    with self.subTest(given=extra):
+                        res = hp.analyze_camera(files, committed["id"], committed["label"], {**given, **extra})
+                        self.assertIn("wl_reg_on", res.profile)
+                        self.assertEqual(res.profile["wl_reg_on"], want)
+                        lines = [r for r in res.report if r.startswith("REVIEW")]
+                        self.assertEqual(lines, [f"REVIEW: {hp.WL_REG_ON_REVIEW}"] if review else [])
+                        # The generator takes it (the stand-in libraries' sizes aside).
+                        made = dict(res.profile, files=committed["files"])
+                        self.assertEqual(hh.validate(made, f"{committed['id']}.json")["wl_reg"],
+                                         (want["group"], want["bit"]) if want else (0xFF, 0xFF))
+                # The command line: without --wl-reg-on, the same null and REVIEW line.
+                argv = ["analyze", "--firmware-dir", tmp, "--id", committed["id"], "--label", committed["label"],
+                        "--body", "ILCE-6400", "--firmware", "2.00", "--build", "8.2.5.7", "--target",
+                        "ilce_6400_8257", "--system-version", committed["identity"]["system_version"],
+                        "--out", str(Path(tmp) / "out.json")]
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(hp.main(argv), 0)
+                self.assertIn(f"REVIEW: {hp.WL_REG_ON_REVIEW}", out.getvalue())
+                self.assertIsNone(json.loads((Path(tmp) / "out.json").read_text(encoding="utf-8"))["wl_reg_on"])
 
     def test_system_version_is_required_and_parsed(self):
         self.assertIn("system_version", self._bad(lambda p: p["identity"].pop("system_version")))

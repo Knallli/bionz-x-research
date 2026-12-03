@@ -281,11 +281,17 @@ def run_setup(
             f"[RESULT] {spec.model_name} does not use the Senser FileControl installer. "
             "No Senser session was started and no camera file was written."
         )
-        print(
-            "The ILCE-6400A path is tools/research/a6400a_jiritsu_bootstrap.py. "
-            "audit-wbi is local. check, start-ram-debugger and jiritsu-dump stay closed "
-            "until the A6400A adjust-command IDs are verified."
-        )
+        if spec.bootstrap_mode == 'jiritsu_ram_only':
+            print(
+                "The ILCE-6400A path is tools/research/a6400a_jiritsu_bootstrap.py. "
+                "audit-wbi is local. check, start-ram-debugger and jiritsu-dump stay closed "
+                "until the A6400A adjust-command IDs are verified."
+            )
+        else:
+            print(
+                f"{spec.model_name} uses {spec.bootstrap_mode}; deploy Mod Loader v2 via SD-boot "
+                "(MLV2_TARGET=a6100) or an active native debugger session."
+            )
         return 2
     if spec is not None and not check_only:
         print('[2/4] Ensuring prebuilt debugger binaries...')

@@ -28,14 +28,25 @@ selector does not identify the file.
 QEMU, stock (traces t1/t3/t5, RAM dumps t6/t7 at live view, after ON, after a recording, after OFF):
 path `dcv_psf_table_movie.bin` for both pipelines in every call; only mode 23 maps to class 1; flag
 byte `0xBEC` = 0; load flag 0; `dcv_psf_desc` (`0x6435DD44`) and buffer pointers (`0x6435DDE0`) zero
-throughout. **The emulator never reads a `dcv_psf` table**, so it cannot show which table a real body
-loads.
+throughout. **In these sampled stock runs (live view, a 15 s HD recording, ON/OFF) the emulator never
+read a `dcv_psf` table**, so it cannot show which table a real body loads, or when. Other modes
+(4K, high frame rate, S&Q) were not sampled. The Bayer table needs class 2, flag bit `0x04` **and**
+`ctx+0xC4 == 0`.
 
 ## 2. `DcvSoft.mod` ("DCV Soft 50%")
 
-`mods/dcv_soft/`, package `mods/ilce_6400_8257/DcvSoft.mod` (1,968 B, SHA-256
-`ac736c0454ed57fd0ea1c41a5d8176d2efdf0620ad43bd77cf163ea0cc9ed50f`). Corrected layout per E0678;
+`mods/dcv_soft/`, package `mods/ilce_6400_8257/DcvSoft.mod` (2,344 B, SHA-256
+`481713ef0cf26278024125bd6a6a093a398564972813caed7a6595a55dca49c0`). Corrected layout per E0678;
 generator `tools/research/dcv_psf_table.py`.
+
+**Package history.** The QEMU runs t6, t7 and t8 below ran the earlier package (1,968 B,
+`ac736c0454ed57fd0ea1c41a5d8176d2efdf0620ad43bd77cf163ea0cc9ed50f`). The current package adds, after review:
+OFF detaches a `/usr/sabin` path only when the mod's own staging file is mounted there (same
+`st_dev`/`st_ino` through `stat64`), so another actor's bind with the same half-strength bytes is
+left alone (`f`); every detach is checked (`e` OFF detach error, `k` ON rollback detach failed, `v`
+rollback completed); the staging directory must be a real directory (`d` otherwise) and a staging
+file is opened with `O_NOFOLLOW` after an `lstat` type check (`w` for a link). The table bytes and
+their FNV-1a are unchanged. The current package is checked in Unicorn only; QEMU was not re-run.
 
 | Table | Stock FNV-1a 32 | Half-strength FNV-1a 32 |
 | --- | --- | --- |
@@ -43,15 +54,16 @@ generator `tools/research/dcv_psf_table.py`.
 | `dcv_psf_table_movie_4k.bin` (10,728 B) | `f7a5de6e` | `3c2f6e07` |
 | `dcv_psf_table_movie_bayer.bin` (18,288 B) | `3075f916` | `4ed6a75f` |
 
-- Unicorn: `tests/test_dcv_soft_mod.py`, 11 tests OK (generator byte equality, ON/OFF, idempotence,
-  lost state, foreign or missing tables, writes only under `/tmp_bt/mods/`, 3/5-gain mutant mounts
-  nothing).
-- QEMU run t6 (Mod Loader v2, real Mods menu, ON at boot + 2 min, then a 15 s HD recording and a
+- Unicorn (current package): `tests/test_dcv_soft_mod.py`, 21 tests OK (generator byte equality,
+  ON/OFF, idempotence, lost state, foreign or missing tables, writes only under `/tmp_bt/mods/`,
+  3/5-gain mutant mounts nothing; a foreign bind with identical bytes survives ON and OFF; failed
+  detaches reported; stale staging links refused; generator input validation).
+- QEMU run t6 (earlier package; Mod Loader v2, real Mods menu, ON at boot + 2 min, then a 15 s HD recording and a
   power-off with the mod ON): log `DCV_ON  g=1/2 mov=m 4k=m bay=m`; `/proc/mounts` lists the three
   `tmpfs` binds over `/usr/sabin`; `mlv2_guard fnv` of the visible files = `6d9baa01`, `3c2f6e07`,
   `4ed6a75f`; the guest kernel has no mount namespaces (`/proc/1/ns` absent), so every process sees
   the binds. Clip `C0001.MP4` 4,197,977 B, valid; 0 kernel BUG.
-- QEMU run t8: ON then OFF from the Mods menu before a recording: log `DCV_OFF g=1/2 mov=u 4k=u bay=u`
+- QEMU run t8 (earlier package): ON then OFF from the Mods menu before a recording: log `DCV_OFF g=1/2 mov=u 4k=u bay=u`
   (each `u` = the stock FNV-1a is visible again), no `/usr/sabin` entry left in `/proc/mounts`; clip valid.
 
 ## 3. Persistence (t6 = mod ON through power-off, t7 = 3/5-gain control build, same keys)

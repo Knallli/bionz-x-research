@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:bionz_look_lab/l10n/l10n.dart';
 import 'package:bionz_look_lab/models/sync_models.dart';
 import 'package:bionz_look_lab/ui/camera_status.dart';
+import 'package:bionz_look_lab/ui/mods_labels.dart' show vowelOf;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -145,6 +146,30 @@ void main() {
       expect(await loadSavedLanguage(_BrokenStore()), isNull);
     },
   );
+
+  test('the Home hint names the chosen camera, with French elision', () {
+    String enHint(String camera) => en.emptyHintHome(camera, vowelOf(camera));
+    String frHint(String camera) => fr.emptyHintHome(camera, vowelOf(camera));
+    // The ILCE-6400's words, as before.
+    expect(
+      enHint('a6400'),
+      'Tap the camera card above to connect to the a6400 5 GHz hotspot.',
+    );
+    expect(
+      frHint('a6400'),
+      "Touchez la carte de l'appareil pour vous connecter au Wi-Fi 5 GHz "
+      "de l'a6400.",
+    );
+    expect(
+      enHint('a6400A'),
+      'Tap the camera card above to connect to the a6400A 5 GHz hotspot.',
+    );
+    expect(
+      frHint('ZV-E10'),
+      "Touchez la carte de l'appareil pour vous connecter au Wi-Fi 5 GHz "
+      'du ZV-E10.',
+    );
+  });
 
   test('the language is saved through the app channel', () async {
     TestWidgetsFlutterBinding.ensureInitialized();

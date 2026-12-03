@@ -149,6 +149,65 @@ jobs:
       - name: Run Flutter tests (pixel goldens run on macOS only and are skipped here)
         run: flutter test
 
+      # Flutter's included :gradle build defaults to gradlePluginPortal(), which
+      # redirects Kotlin Maven artifacts to repo.maven.apache.org (often blocked
+      # or rate-limited on GitHub-hosted runners). Prepend Google's Maven Central
+      # mirror for pluginManagement, dependencyResolutionManagement, buildscript,
+      # and project repositories (when FAIL_ON_PROJECT_REPOS is not set).
+      - name: Configure Gradle Maven Central mirror
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/maven-central-mirror.init.gradle.kts" <<'EOF'
+          val mirrorUrl = java.net.URI("https://maven-central.storage.googleapis.com/maven2/")
+
+          gradle.beforeSettings {
+              pluginManagement {
+                  repositories {
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url = mirrorUrl
+                      }
+                      google()
+                      mavenCentral()
+                      gradlePluginPortal()
+                  }
+              }
+              dependencyResolutionManagement {
+                  repositories {
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url = mirrorUrl
+                      }
+                  }
+              }
+          }
+
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url = mirrorUrl
+                      }
+                  }
+              }
+          }
+
+          gradle.settingsEvaluated {
+              val mode = dependencyResolutionManagement.repositoriesMode.get()
+              if (mode != org.gradle.api.initialization.resolve.RepositoriesMode.FAIL_ON_PROJECT_REPOS) {
+                  gradle.allprojects {
+                      repositories {
+                          maven {
+                              name = "GoogleMavenCentralMirror"
+                              url = mirrorUrl
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
       - name: Build release APK (debug-signed)
         run: flutter build apk --release
 

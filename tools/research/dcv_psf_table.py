@@ -16,7 +16,8 @@ zone sum equals round(NUM/DEN * stock_sum). Header and zero pads are unchanged. 
 (mods/dcv_soft/dcv_soft.c) implements the same integer arithmetic; both are checked with FNV-1a 32.
 
 usage: python3 -m tools.research.dcv_psf_table check FILE
-       python3 dcv_table.py scale SRC NUM DEN OUT
+       python3 -m tools.research.dcv_psf_table scale SRC NUM DEN OUT   (0 <= NUM <= DEN, DEN > 0)
+Invalid input (short, unknown or inconsistent file, bad gain) exits with status 2 and an "input error" line.
 """
 import hashlib
 import struct
@@ -31,6 +32,8 @@ SIZE_BAYER = DATA + 3 * NZ * 48 * 2    # 18,288
 
 def layout(blob):
     """-> list of (byte offset, n taps, centre index) for every zone record."""
+    if len(blob) < DATA:
+        raise ValueError(f'file too short ({len(blob)} B) for a dcv_psf table')
     if struct.unpack_from('<H', blob, 0x30)[0] != len(blob):
         raise ValueError('size field mismatch')
     if struct.unpack_from('<2H', blob, 0x40) != (COLS, ROWS):
@@ -63,8 +66,8 @@ def scale_record(rec, centre, num, den):
 
 
 def build(blob, num, den):
-    if not (0 <= num <= den):
-        raise ValueError('gain must be in [0, 1]')
+    if not (isinstance(num, int) and isinstance(den, int) and den > 0 and 0 <= num <= den):
+        raise ValueError(f'gain {num}/{den} must be integers with DEN > 0 and 0 <= NUM <= DEN')
     out = bytearray(blob)
     for (off, n, c), rec in zip(layout(blob), records(blob)):
         s = scale_record(rec, c, num, den)
@@ -102,13 +105,29 @@ def health(blob):
     return rep
 
 
-if __name__ == '__main__':
-    if sys.argv[1] == 'check':
-        print(health(open(sys.argv[2], 'rb').read()))
-    elif sys.argv[1] == 'scale':
-        src = open(sys.argv[2], 'rb').read()
-        out = build(src, int(sys.argv[3]), int(sys.argv[4]))
-        open(sys.argv[5], 'wb').write(out)
-        print(health(out))
+def main(argv):
+    if len(argv) == 2 and argv[0] == 'check':
+        cmd, src_path = argv
+    elif len(argv) == 5 and argv[0] == 'scale':
+        cmd, src_path = argv[0], argv[1]
     else:
-        raise SystemExit(__doc__)
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        with open(src_path, 'rb') as f:
+            src = f.read()
+        if cmd == 'check':
+            print(health(src))
+            return 0
+        out = build(src, int(argv[2]), int(argv[3]))
+    except (OSError, ValueError) as e:
+        print(f'input error: {e}', file=sys.stderr)
+        return 2
+    with open(argv[4], 'wb') as f:
+        f.write(out)
+    print(health(out))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv[1:]))

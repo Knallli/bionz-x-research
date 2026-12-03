@@ -4,7 +4,7 @@
 
 - **Scope:** Thirteen official updaters, nine kernels, command tables, IPC and call graphs, update-chain integrity, firmware signatures, additional bodies (ILCE-7RM4A, ILCE-7M3, ILCE-7RM3A QEMU profile) and the project checkpoint inventory.
 - **Evidence span:** see record index; last reviewed 2026-12-01.
-- **Deep review:** 0 of 28 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 0 of 33 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -23,6 +23,7 @@ The evidence records are authoritative; follow the links before acting on a clai
 | --- | --- | --- | --- | --- |
 | <a id="h01"></a>H01 | macOS automounts a camera's SD LUNs read-write | On connection in Mass Storage or Auto, macOS mounted both ILCE-7M3 exFAT SD LUNs read-write before any command ran; only the read-only PMBP LUN was mounted read-only. | For host-side read-only sessions remove the SD cards before connecting, or unmount their partitions first, and check partitions (diskN s1), not only whole disks. | [E0809](../evidence/0809-ilce-7m3-usb-connection-auto-enumerates-as-0c01.md) |
 | <a id="h02"></a>H02 | The USB-debugger preload route does not apply to the ILCE-7M3 | tools/setup_usb_debugger.py --check-only entered Senser on an ILCE-7M3 4.04, then readFile('/etc/ld.so.preload') failed with Senser file-control error 128; the camera answered the debugger's vendor SCSI command with sense 0x5/0x20/0x00 (no native debugger), and the body is not a qualified debugger target. | Do not install a preload or debugger module on the ILCE-7M3; for in-camera reads use the Jiritsu SET_FILE2 RAM route of E0811 with per-command owner approval. | [E0811](../evidence/0811-ilce-7m3-jiritsu-ram-route-and-read-only-partition-capture-on-the-camera.md) |
+| <a id="h03"></a>H03 | PrFILE2 drive-letter reversal (ZV-E10 B: SD vs ILCE-6400 B: internal flash) | ZVE10-Plugin targets B: as the physical SD card, whereas on ILCE-6400 (E0222) A:/dev/mmca is SD and B:/dev/nflasha23 is excluded internal flash; its camtool/Jiritsu staging, dmode=3p/preload, warm.mode=0, zvc_fl4.ko, /dev/mem writes, and LIRO code injection also violate local camera safety boundaries. | Never transfer ZV-E10 B: drive paths or ZVE10-Plugin write-path/preload/LIRO-injection procedures to ILCE-6400. | [E0812](../evidence/0812-zve10-plugin-cxd90045-cross-body-contract-verification.md), [E0222](../evidence/0222-physical-sd-volume-device-association.md) |
 
 ## Entities
 
@@ -94,6 +95,9 @@ Aliases: `054C:0D9D`
 Current knowledge:
 
 - **C12** `PHYSICAL` The ILCE-7RM4A GetModelInfo extcmd chain is byte-identical to the a6400A; physically, firmware 1.13 enumerates as Mass Storage 054C:0D9D and answers native GetModelInfo. ([E0645](../evidence/0645-ilce-7rm4a-getmodelinfo-extcmd-chain-identical.md), [E0646](../evidence/0646-ilce-7rm4a-physical-usb-identity-and-getmodelinfo.md))
+- **C815** `OFFLINE` The ILCE-7RM4A 1.13 packaged firmware boots in QEMU sony-a7rm4a past DMP_2D_Initialize (3/3) with four opt-in models whose register contracts were each read from this body's own kernel and av-cam, and with its own sub-micro frames draws its first stock OSD screen; no address was taken from another body. ([E0812](../evidence/0812-ilce-7rm4a-qemu-first-boot-dmp-and-submicro-ui.md))
+- **C819** `OFFLINE` ILCE-7RM4A 1.13 mmc_drv maps its two PCI-bus SD slots to 1217:8750 and 1217:8751 on PCIe channel 1, not the 1217:8520 endpoint modelled for the ILCE-7C and a7 III; in QEMU the stock UI reaches the shooting screen from the rear keys and admits a hot-inserted card as SLOT 1. ([E0813](../evidence/0813-ilce-7rm4a-rear-keys-menu-and-two-function-pcie-card-reader.md))
+- **C823** `OFFLINE` ILCE-7RM4A 1.13 ships its own sabin/idt_cam.bin (45ffdff1, 176,528 B), not the ILCE-6400 / ILCE-7M3 file (d21e2c0b); in QEMU, with it and two front-end models, the stock firmware writes its folder tree to cards in both PCIe SD slots. ([E0816](../evidence/0816-ilce-7rm4a-sd-slot-1-and-2-admitted-with-live-view-prerequisites.md))
 
 ### <a id="platform-ilce7m3"></a>ILCE-7M3 (a7 III) reference body
 
@@ -123,7 +127,19 @@ Current knowledge:
 
 - **C17** `OFFLINE` The ILCE-7RM3A 2021 firmware capture boots on the related sony-a7c QEMU machine through Linux root mount, eMMC partition enumeration, raw filesystem fallbacks and AV-CAM startup; CRC-valid power-micro frames extracted from nflasha5.bin pass the liro-kliro_66 fault and the guest logs AIF-LV live-view DMA, while full camera UI behavior remains unverified. ([ilce-7rm3a-qemu](../evidence/notes/ilce-7rm3a-qemu.md))
 
-## Record index (39 files)
+### <a id="platform-zve10-plugin-matrix"></a>ZVE10-Plugin CXD90045 cross-body parity matrix
+
+`platform.zve10-plugin-matrix` | source
+
+Offline cross-body verification of nolan2628/ZVE10-Plugin (44d74f5b) contracts across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01.
+
+Aliases: `ZVE10-Plugin`, `CXD90045 cross-body parity`
+
+Current knowledge:
+
+- **C21** `OFFLINE` Offline verification of ZVE10-Plugin (44d74f5b, GPL-3.0) across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01 confirms shared CXD90045 VPH 0xF3445300/0xF3445400 register counts (54 and 3), shared libObj.so GEN_CacheInsImg/sys_getInternalObject/onAnimate encodings, 32-byte avsystemsound .bin alignment, and EABI5 soft-float im.elf ABI, while proving body-specific VMAs, single-library viewUnified2.so menu layout on ILCE-6400/ILCE-6400A, and absence of isValidWifi5GHz on ILCE-6400/ILCE-6400A. ([E0812](../evidence/0812-zve10-plugin-cxd90045-cross-body-contract-verification.md))
+
+## Record index (49 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -152,6 +168,10 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E0789](../evidence/0789-ilce-7m3-host-usb-identity-and-pmbp-lun.md) | 2026-11-28 | ILCE-7M3 4.04: macOS package qualification, host USB identity and the 2 MiB PMBP LUN |  | decoded, which corrects E0482's recorded build date: the banner reads **2026-02-09**, not 2026-05-02. / 2.3 Correction to E0482: build date |
 | [E0809](../evidence/0809-ilce-7m3-usb-connection-auto-enumerates-as-0c01.md) | 2026-11-30 | ILCE-7M3 4.04: USB Connection "Auto" enumerates as `054C:0C01`, "Mass Storage" as `054C:0C02` |  | menu and corrected it to Mass Storage; it is a repeat of run B and is kept as such. Run D is the |
 | [E0811](../evidence/0811-ilce-7m3-jiritsu-ram-route-and-read-only-partition-capture-on-the-camera.md) | 2026-12-01 | ILCE-7M3 4.04 on the camera: a Jiritsu `SET_FILE2` libJit.so constructor runs a RAM-only worker, the four updater partitions are byte-identical, and the Mod Loader v2 reference layout holds |  |  |
+| [E0812](../evidence/0812-ilce-7rm4a-qemu-first-boot-dmp-and-submicro-ui.md) | 2026-12-01 | ILCE-7RM4A 1.13 in QEMU `sony-a7rm4a`: first boot, four per-body poll contracts, `DMP_2D_Initialize`, and the body's own sub-micro frames |  |  |
+| [E0812](../evidence/0812-zve10-plugin-cxd90045-cross-body-contract-verification.md) | 2026-12-01 | `nolan2628/ZVE10-Plugin` (`44d74f5b`): offline cross-body verification across `ILCE-ZV-E10` 2.03, `ILCE-6400` 2.00, and `ILCE-6400A` 1.01 |  |  |
+| [E0813](../evidence/0813-ilce-7rm4a-rear-keys-menu-and-two-function-pcie-card-reader.md) | 2026-12-01 | ILCE-7RM4A 1.13 in QEMU `sony-a7rm4a`: the rear keys reach the shooting screen and drive the stock menu; this body's PCIe card reader is one two-function O2 Micro device, and a hot-inserted card is admitted as SLOT 1 |  |  |
+| [E0816](../evidence/0816-ilce-7rm4a-sd-slot-1-and-2-admitted-with-live-view-prerequisites.md) | 2026-12-01 | ILCE-7RM4A 1.13 in QEMU `sony-a7rm4a`: both PCIe SD slots work — the card stall was the capture pipeline, and slot 2's sub-micro presence bit is byte 2 bit 6 |  |  |
 | [aes-key-blocks.tsv](../evidence/cross_model/aes-key-blocks.tsv) |  | attachment |  |  |
 | [command-delta.tsv](../evidence/cross_model/command-delta.tsv) |  | attachment |  |  |
 | [ipc-callgraph-bodies-e0663.tsv](../evidence/cross_model/ipc-callgraph-bodies-e0663.tsv) |  | attachment |  |  |
@@ -164,8 +184,14 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [uvc-modules.tsv](../evidence/cross_model/uvc-modules.tsv) |  | attachment |  |  |
 | [README.md](../evidence/external-ilce7c-usb-ids/README.md) | 2026-11-21 | External ILCE-7C USB identity receipt (Issue #60) |  |  |
 | [0110-local-evidence-inventory.json](../evidence/manifests/0110-local-evidence-inventory.json) |  | attachment |  |  |
+| [8129-dfeout-driver-sequences.csv](../evidence/manifests/8129-dfeout-driver-sequences.csv) |  | attachment |  |  |
+| [8135-dfeout-sensor-wire.csv](../evidence/manifests/8135-dfeout-sensor-wire.csv) |  | attachment |  |  |
+| [8155-dfeout-60p-writers.csv](../evidence/manifests/8155-dfeout-60p-writers.csv) |  | attachment |  |  |
+| [8155-dfeout-additional-mode-writers.csv](../evidence/manifests/8155-dfeout-additional-mode-writers.csv) |  | attachment |  |  |
+| [8155-dfeout-boot-writers.csv](../evidence/manifests/8155-dfeout-boot-writers.csv) |  | attachment |  |  |
 | [README.md](../evidence/notes/README.md) | 2026-11-06 | Unnumbered notes |  | that area's record index. A numbered record supersedes a note on the same subject. |
 | [a6100-picture-profiles.md](../evidence/notes/a6100-picture-profiles.md) |  | a6100 Picture Profiles — status |  |  |
+| [bm74-playback-capture-receipts.md](../evidence/notes/bm74-playback-capture-receipts.md) |  | BM-7.4 playback capture receipts (E9276/E9245) |  |  |
 | [ilce-7rm3a-qemu.md](../evidence/notes/ilce-7rm3a-qemu.md) | 2026-11-30 | ILCE-7RM3A QEMU boot profile |  |  |
 | [ilce6400-fw200-8257-macos-patch-notes.md](../evidence/notes/ilce6400-fw200-8257-macos-patch-notes.md) | 2026-11-19 | Sony ILCE-6400 FW 2.00 (`8.2.5.7`) on macOS — Setup Post-Mortem & Patch Notes |  |  |
 

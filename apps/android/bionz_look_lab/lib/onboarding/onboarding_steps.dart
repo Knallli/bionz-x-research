@@ -41,6 +41,17 @@ String phoneLanguageName() {
   return lookupAppLocalizations(match).languageName;
 }
 
+/// What WiFiSync is built for on [camera], for its line in the camera
+/// list: "Firmware 2.00, both builds (8.2.6.0 and 8.2.5.7). …" or
+/// "Firmware 1.01, build 8.2.7.6."
+String _wifiSyncVersions(AppLocalizations l, CameraModel camera) {
+  final firmware = camera.wifiSyncFirmware ?? '';
+  final builds = camera.wifiSyncBuilds;
+  return builds.length == 2
+      ? l.obCameraFirmware(firmware, builds[0], builds[1])
+      : l.obCameraFirmwareOne(firmware, builds.join(', '));
+}
+
 class WelcomeStep extends StatelessWidget {
   const WelcomeStep({super.key, required this.camera, required this.photos});
 
@@ -133,12 +144,7 @@ class CameraStep extends StatelessWidget {
     final read = detected;
     final readModel = read?.model;
     String? detail(CameraModel m) {
-      if (m.supported) {
-        return l.obCameraFirmware(
-          CameraCatalog.supportedBuilds[0],
-          CameraCatalog.supportedBuilds[1],
-        );
-      }
+      if (m.supported) return _wifiSyncVersions(l, m);
       if (m.hasMods) return l.obCameraModsFirmware(m.modsFirmware!);
       return null;
     }
@@ -157,7 +163,7 @@ class CameraStep extends StatelessWidget {
     return StepLayout(
       eyebrow: eyebrow,
       title: Text(l.obCameraTitle),
-      body: l.obCameraBody,
+      body: l.obCameraBody(supported.length),
       art: _CameraPreview(camera: selected),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,14 +197,20 @@ class CameraStep extends StatelessWidget {
             ),
             child: Text(l.obCameraEarly, style: LabType.caption),
           ),
-          const SizedBox(height: Space.lg),
-          _GroupTitle(l.obGroupModsOnly),
-          RowGroup(children: [for (final m in modsOnly) row(m)]),
-          caption(l.obModsOnlyDetail),
-          const SizedBox(height: Space.lg),
-          _GroupTitle(l.obGroupNotYet),
-          RowGroup(children: [for (final m in notYet) row(m)]),
-          caption(l.obNotYetDetail),
+          // A group shows only when a body is in it: today every body with
+          // mods also has WiFiSync, so "Mods only" stays hidden.
+          if (modsOnly.isNotEmpty) ...[
+            const SizedBox(height: Space.lg),
+            _GroupTitle(l.obGroupModsOnly),
+            RowGroup(children: [for (final m in modsOnly) row(m)]),
+            caption(l.obModsOnlyDetail),
+          ],
+          if (notYet.isNotEmpty) ...[
+            const SizedBox(height: Space.lg),
+            _GroupTitle(l.obGroupNotYet),
+            RowGroup(children: [for (final m in notYet) row(m)]),
+            caption(l.obNotYetDetail),
+          ],
           if (!selected.supported) ...[
             const SizedBox(height: Space.md),
             NoteBox(
@@ -339,18 +351,21 @@ class InstallStep extends StatelessWidget {
   }
 
   /// Which WiFiSync package: the one made for the build the app read, or
-  /// how to tell the two builds of firmware 2.00 apart.
+  /// the builds this body's WiFiSync is made for (the ILCE-6400's two
+  /// builds of 2.00 and how to tell them apart; the ILCE-6400A's one).
   String _packageNote(AppLocalizations l) {
     final read = detected;
     final package = read == null || read.model?.id != camera.id
         ? null
         : CameraIdentities.packageForBuild(read.modelCode, read.build);
-    return package != null
-        ? l.obInstallPackage(package.build, package.target)
-        : l.obInstallPackageAny(
-            CameraCatalog.supportedBuilds[0],
-            CameraCatalog.supportedBuilds[1],
-          );
+    if (package != null) {
+      return l.obInstallPackage(package.build, package.target);
+    }
+    final firmware = camera.wifiSyncFirmware ?? '';
+    final builds = camera.wifiSyncBuilds;
+    return builds.length == 2
+        ? l.obInstallPackageAny(firmware, builds[0], builds[1])
+        : l.obInstallPackageOne(firmware, builds.join(', '));
   }
 }
 
@@ -372,7 +387,12 @@ class CompatibilityStep extends StatelessWidget {
     return StepLayout(
       eyebrow: eyebrow,
       title: Text(l.obCompatTitle(camera.code)),
-      body: l.obCompatBody,
+      body: l.obCompatBody(
+        [
+          for (final m in CameraCatalog.models.where((m) => m.supported))
+            l.obCompatCamera(m.code, m.wifiSyncFirmware!),
+        ].join(', '),
+      ),
       content: RowGroup(
         children: [
           _CompatRow(

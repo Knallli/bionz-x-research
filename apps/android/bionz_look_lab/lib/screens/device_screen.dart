@@ -330,6 +330,14 @@ class _StateLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final phase = snapshot.phase;
+    final String hint;
+    if (snapshot.phoneWifiOff) {
+      hint = l.cameraLinkWifiOff;
+    } else if (snapshot.cameraMayBeAsleep) {
+      hint = l.cameraLinkAsleepHint;
+    } else {
+      hint = l.searchingHint;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -351,12 +359,7 @@ class _StateLine extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  snapshot.cameraMayBeAsleep
-                      ? l.cameraLinkAsleepHint
-                      : l.searchingHint,
-                  style: LabType.caption,
-                ),
+                Text(hint, style: LabType.caption),
                 TextLink(l.wifiSettings, onTap: onWifiSettings),
               ],
             ),

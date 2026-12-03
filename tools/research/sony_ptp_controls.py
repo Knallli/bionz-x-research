@@ -44,6 +44,7 @@ def choices(name, p):
 
 PROPERTIES = {'shutter': 0xD20D, 'aperture': 0x5007,
               'iso': 0xD21E, 'ev': 0x5010}
+SONY_PROP_MOVIE_REC = 0xD2C8
 
 
 class Reader:
@@ -478,3 +479,22 @@ class SonySettings:
             if time.monotonic() >= deadline:
                 raise RuntimeError('Setting deadline reached; read current camera value')
         raise RuntimeError('Camera setting step limit reached')
+
+    def toggle_movie_rec(self, press_hold: float = 0.15) -> None:
+        """Press and release Sony SDIO MovieRec (0xD2C8) via 0x9207.
+
+        Fails closed if 0xD2C8 is not advertised by the camera or if either
+        PTP write returns a non-OK (0x2001) response code.
+        """
+        self.refresh()
+        prop = self.properties.get(SONY_PROP_MOVIE_REC)
+        if not prop or prop.get('enabled') != 1:
+            raise RuntimeError('MovieRec (0xD2C8) is not advertised/enabled in current camera mode')
+        rc = self.driver.sendWriteCommand(0x9207, [SONY_PROP_MOVIE_REC], struct.pack('<H', 2))
+        if rc != 0x2001:
+            raise RuntimeError(f'Camera rejected MovieRec press (0xD2C8): 0x{rc:04x}')
+        if press_hold > 0:
+            self._wait(press_hold)
+        rc = self.driver.sendWriteCommand(0x9207, [SONY_PROP_MOVIE_REC], struct.pack('<H', 1))
+        if rc != 0x2001:
+            raise RuntimeError(f'Camera rejected MovieRec release (0xD2C8): 0x{rc:04x}')

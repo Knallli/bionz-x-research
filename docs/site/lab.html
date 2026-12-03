@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Research Lab — bionz-x-research</title>
+  <meta name="description" content="Engineering dashboard for the Sony BIONZ X / XR emulation project: open frontiers, binary decompilation maps, system architecture, knowledge map, and safety hazards." />
+  <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)" />
+  <link rel="canonical" href="{{BASE_URL}}lab.html" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%23c2410c' stroke-width='2'/%3E%3Ccircle cx='12' cy='12' r='4' fill='%23c2410c'/%3E%3C/svg%3E" />
+  <script>try{var t=localStorage.getItem("bx-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="page-lab">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <div class="topbar-left">
+        <a class="brand" href="./index.html" aria-label="bionz-x-research home">
+          <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 2 L15.5 9 M22 12 L15 15.5 M12 22 L8.5 15 M2 12 L9 8.5" />
+            <circle cx="12" cy="12" r="3.2" />
+          </svg>
+          <span class="brand-text">
+            <strong>bionz-x-research</strong>
+            <span>Lab</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-actions">
+        <a class="status-line" href="{{REPO_URL}}/blob/main/{{LATEST_EVIDENCE_PATH}}" target="_blank" rel="noopener" title="Latest evidence: {{LATEST_EVIDENCE_TITLE}}">
+          <span class="mono">{{LATEST_EVIDENCE_ID}}</span>
+          <span class="sep">/</span>
+          <span>{{TEST_COUNT}} tests</span>
+          <span class="sep">/</span>
+          <span class="mono">{{GIT_SHA}}</span>
+        </a>
+        <button type="button" class="search-trigger" id="open-search-btn" aria-label="Search knowledge map, addresses, and evidence">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5" /><path d="M11 11 L14.5 14.5" /></svg>
+          <span class="search-label">Search map, E-ID, 0x&hellip;</span>
+          <kbd data-kbd>Ctrl K</kbd>
+        </button>
+        <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Toggle color theme">
+          <svg class="icon-moon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z" /></svg>
+          <svg class="icon-sun" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3" /><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1" /></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="lab-header">
+      <div class="container">
+        <div class="lab-header-top">
+          <div>
+            <span class="eyebrow">Seeking Contributors, Not End-User Testers Yet</span>
+            <h1>Research Lab</h1>
+            <p>Open work, binary maps, the emulation stack, and the searchable knowledge base. Most of it runs offline on a PC.</p>
+          </div>
+          <div class="lab-mini-stats">
+            <div><strong>{{OPEN_FRONTIERS}}</strong><span>open frontiers</span></div>
+            <div><strong>{{EVIDENCE_TOTAL}}</strong><span>evidence records</span></div>
+            <div><strong>{{HAZARDS_TOTAL}}</strong><span>safety hazards</span></div>
+          </div>
+        </div>
+
+        <details class="latest-details" id="latest-milestone-box">
+          <summary>
+            <span class="badge badge-accent">Latest</span>
+            <span id="latest-title">{{LATEST_EVIDENCE_ID}}: {{LATEST_EVIDENCE_TITLE}}</span>
+          </summary>
+          <div class="latest-details-body">
+            <p class="mono muted small" id="latest-tier"></p>
+            <div class="latest-cols">
+              <div>
+                <h4>Demonstrated</h4>
+                <p id="latest-demonstrated">Loading&hellip;</p>
+              </div>
+              <div>
+                <h4>Remaining boundary</h4>
+                <p id="latest-boundary">Loading&hellip;</p>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <nav class="lab-tabs" id="lab-tabs" role="tablist" aria-label="Lab sections">
+          <button type="button" class="lab-tab active" data-lab-tab="tasks" role="tab" aria-selected="true">Tasks</button>
+          <button type="button" class="lab-tab" data-lab-tab="shards" role="tab" aria-selected="false">Binary maps</button>
+          <button type="button" class="lab-tab" data-lab-tab="architecture" role="tab" aria-selected="false">Architecture</button>
+          <button type="button" class="lab-tab" data-lab-tab="knowledge" role="tab" aria-selected="false">Knowledge &amp; safety</button>
+          <button type="button" class="lab-tab" data-lab-tab="platforms" role="tab" aria-selected="false">Cameras &amp; growth</button>
+          <button type="button" class="lab-tab" data-lab-tab="setup" role="tab" aria-selected="false">Setup</button>
+        </nav>
+      </div>
+    </section>
+
+    <div class="container lab-panels">
+      <section class="tab-panel" data-tab="tasks" id="tasks">
+        <div class="section-head">
+          <div>
+            <h2>Tasks &amp; open frontiers</h2>
+            <p class="section-desc">Curated starter tracks, or every open frontier from the knowledge map.</p>
+          </div>
+          <div class="mode-switch" role="tablist" aria-label="Task view mode">
+            <button type="button" class="tab-btn active" data-task-mode="tracks" role="tab" aria-selected="true">Curated tracks</button>
+            <button type="button" class="tab-btn" data-task-mode="frontiers" role="tab" aria-selected="false">Frontiers (<span id="frontiers-count-badge">{{FRONTIERS_TOTAL}}</span>)</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="task-filters">
+          <div class="filter-group" id="skill-pills" role="group" aria-label="Filter by engineering skill">
+            <button type="button" class="pill-btn active" data-skill="ALL">All skills</button>
+            <button type="button" class="pill-btn" data-skill="C / QEMU MMIO">C / QEMU MMIO</button>
+            <button type="button" class="pill-btn" data-skill="Python / Unicorn">Python / Unicorn</button>
+            <button type="button" class="pill-btn" data-skill="ARM/Ghidra RE">ARM/Ghidra RE</button>
+            <button type="button" class="pill-btn" data-skill="USB / UVC / PTP">USB / UVC / PTP</button>
+            <button type="button" class="pill-btn" data-skill="ISP &amp; Imaging">ISP &amp; Imaging</button>
+            <button type="button" class="pill-btn" data-skill="Evidence Curation">Evidence Curation</button>
+          </div>
+
+          <div class="filter-controls">
+            <label class="toggle-label" id="offline-toggle-wrap">
+              <input type="checkbox" id="offline-only-toggle" checked />
+              <span>Offline only (no camera)</span>
+            </label>
+
+            <select id="frontier-state-filter" class="select-input hidden" aria-label="Filter frontier state">
+              <option value="ACTIVE">Open and active</option>
+              <option value="ALL">All states</option>
+              <option value="open">open</option>
+              <option value="not-started">not-started</option>
+              <option value="in-progress">in-progress</option>
+              <option value="blocked-on-user-go">blocked-on-user-go</option>
+              <option value="done">done</option>
+            </select>
+
+            <select id="frontier-area-filter" class="select-input hidden" aria-label="Filter frontier area">
+              <option value="ALL">All {{AREAS_TOTAL}} areas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="cards-grid" id="tasks-container">
+          <p class="muted">Loading tasks&hellip;</p>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" data-tab="shards" id="shards">
+        <div class="section-head">
+          <div>
+            <h2>Binary maps</h2>
+            <p class="section-desc">Reverse-engineering maturity for five camera binaries across {{SHARD_DOMAINS_TOTAL}} domain shards, tracked separately.</p>
+          </div>
+          <div class="integrity-note">
+            <strong>Metric rule.</strong> Shard maturity measures reverse-engineering coverage of a specific binary, never "overall emulator compatibility %".
+          </div>
+        </div>
+
+        <div class="shard-tabs" id="shard-tabs" role="tablist" aria-label="Binary shard targets">
+          <button type="button" class="shard-tab active" data-shard="viewunified2">viewUnified2.so <span class="mono">{{PCT_VIEWUNIFIED2}}</span></button>
+          <button type="button" class="shard-tab" data-shard="dfeout">DFE Output Path <span class="mono">{{PCT_DFEOUT}}</span></button>
+          <button type="button" class="shard-tab" data-shard="libmpr">libmpr.so <span class="mono">{{PCT_LIBMPR}}</span></button>
+          <button type="button" class="shard-tab" data-shard="libobj">libObj.so <span class="mono">{{PCT_LIBOBJ}}</span></button>
+          <button type="button" class="shard-tab" data-shard="avcam">av-cam.bin <span class="mono">{{PCT_AVCAM}}</span></button>
+        </div>
+
+        <div class="legend" aria-label="Bar legend">
+          <span><i class="bar-spec"></i>Spec ready / verified</span>
+          <span><i class="bar-dec"></i>Decompiled / decoded</span>
+          <span><i class="bar-loc"></i>Located / boundary</span>
+        </div>
+
+        <noscript>
+          <div class="noscript-box">
+            <h3>Tracked binary shard totals</h3>
+            {{NOSCRIPT_SHARDS}}
+          </div>
+        </noscript>
+
+        <div class="shard-workspace" id="shard-workspace">
+          <div class="shard-overview" id="shard-overview"></div>
+          <div class="shard-grid-wrap">
+            <div class="shard-domains" id="shard-domains"></div>
+            <aside class="shard-inspector" id="shard-inspector" aria-live="polite"></aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" data-tab="architecture" id="architecture">
+        <div class="section-head">
+          <div>
+            <h2>System architecture</h2>
+            <p class="section-desc">Select a layer to compare QEMU and Unicorn status and find the source.</p>
+          </div>
+        </div>
+
+        <div class="arch-layout">
+          <div class="arch-diagram-card">
+            <svg id="arch-svg" viewBox="0 0 640 460" class="arch-svg" role="img" aria-label="Interactive Sony BIONZ X and BIONZ XR emulation stack">
+              <text x="20" y="26" class="arch-hint">SELECT A LAYER TO INSPECT CONTRACTS AND CODE PATHS</text>
+
+              <g class="arch-node active" data-layer="smod-v2" tabindex="0" role="button">
+                <rect x="20" y="42" width="400" height="54" rx="6" class="arch-box" />
+                <text x="36" y="65" class="arch-title">Mod Loader v2 (RAM-only SMOD v2)</text>
+                <text x="36" y="84" class="arch-sub">mods/ &middot; MenuTouchFull, PhotonBin 6MP, Open Gate, WiFiSync</text>
+              </g>
+
+              <g class="arch-node" data-layer="userspace-im" tabindex="0" role="button">
+                <rect x="20" y="108" width="400" height="62" rx="6" class="arch-box" />
+                <text x="36" y="132" class="arch-title">User space: im.elf &amp; shared libraries</text>
+                <text x="36" y="151" class="arch-sub">libObj.so ({{PCT_LIBOBJ}}) &middot; libmpr.so ({{PCT_LIBMPR}}) &middot; viewUnified2.so ({{PCT_VIEWUNIFIED2}})</text>
+              </g>
+
+              <g class="arch-node" data-layer="avcam-oril" tabindex="0" role="button">
+                <rect x="20" y="182" width="400" height="58" rx="6" class="arch-box" />
+                <text x="36" y="206" class="arch-title">av-cam.bin (ORIL RTOS imaging core)</text>
+                <text x="36" y="225" class="arch-sub">58,144 functions &middot; 285 commands &middot; {{PCT_AVCAM}} mapped</text>
+              </g>
+
+              <g class="arch-node" data-layer="linux-kernel" tabindex="0" role="button">
+                <rect x="20" y="252" width="400" height="58" rx="6" class="arch-box" />
+                <text x="36" y="276" class="arch-title">Linux kernel 3.0.27 &amp; 40 .ko modules</text>
+                <text x="36" y="295" class="arch-sub">SMP ARMv7 &middot; devno &middot; usbg_video &middot; UIPC &middot; L2 Unicorn boot</text>
+              </g>
+
+              <g class="arch-node" data-layer="soc-mmio" tabindex="0" role="button">
+                <rect x="20" y="322" width="400" height="58" rx="6" class="arch-box" />
+                <text x="36" y="346" class="arch-title">CXD90045 SoC MMIO &amp; peripherals</text>
+                <text x="36" y="365" class="arch-sub">SYSV/VPH &middot; Sugilite GPU &middot; DWC3 USB &middot; DFE/RdcW0 ({{PCT_DFEOUT}})</text>
+              </g>
+
+              <g class="arch-node" data-layer="boot-emmc" tabindex="0" role="button">
+                <rect x="20" y="392" width="400" height="52" rx="6" class="arch-box" />
+                <text x="36" y="415" class="arch-title">Boot, eMMC partitions &amp; BK4 backup</text>
+                <text x="36" y="433" class="arch-sub">nflasha1 / nflasha3 &middot; SD exFAT &middot; fail-closed handover_guard</text>
+              </g>
+
+              <g class="arch-node" data-layer="a6700-cosim" tabindex="0" role="button">
+                <rect x="438" y="42" width="182" height="402" rx="6" class="arch-box arch-box-xr" />
+                <text x="454" y="72" class="arch-link">BIONZ XR</text>
+                <text x="454" y="92" class="arch-title">ILCE-6700</text>
+                <text x="454" y="114" class="arch-sub">CXD90057 dual SoC</text>
+                <line x1="454" y1="130" x2="604" y2="130" class="arch-rule" />
+                <text x="454" y="156" class="arch-strong">AP (AArch64)</text>
+                <text x="454" y="174" class="arch-sub">Kernel + GPE draw</text>
+                <text x="454" y="210" class="arch-link">&uarr; typed PCIe link &darr;</text>
+                <text x="454" y="246" class="arch-strong">CP (EL3 &rarr; AArch32)</text>
+                <text x="454" y="264" class="arch-sub">loader_spi + cpapp</text>
+                <text x="454" y="282" class="arch-sub">IDT TOP gate open</text>
+                <text x="454" y="318" class="arch-note">Co-sim harness:</text>
+                <text x="454" y="335" class="arch-sub">CP endpoint open</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside class="arch-inspector" id="arch-inspector" aria-live="polite"></aside>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" data-tab="knowledge" id="knowledge">
+        <div class="section-head">
+          <div>
+            <h2>Knowledge map &amp; safety hazards</h2>
+            <p class="section-desc">Search {{EVIDENCE_TOTAL}} evidence records, {{ENTITIES_TOTAL}} entities, and {{HAZARDS_TOTAL}} safety rules before touching code or hardware.</p>
+          </div>
+          <div class="mode-switch" role="tablist" aria-label="Knowledge browser tabs">
+            <button type="button" class="tab-btn active" data-km-tab="areas">Areas ({{AREAS_TOTAL}})</button>
+            <button type="button" class="tab-btn" data-km-tab="hazards">Hazards ({{HAZARDS_TOTAL}})</button>
+            <button type="button" class="tab-btn" data-km-tab="search">Search</button>
+            <button type="button" class="tab-btn" data-km-tab="retracted">Retracted</button>
+          </div>
+        </div>
+
+        <div id="km-panel-areas" class="km-panel"></div>
+        <div id="km-panel-hazards" class="km-panel hidden"></div>
+        <div id="km-panel-search" class="km-panel hidden">
+          <div class="inline-search-bar">
+            <input type="search" id="km-inline-input" class="text-input" placeholder="Address (0x602b253c), symbol, E-ID (E9315), or entity" />
+          </div>
+          <div id="km-inline-results" class="search-results-list"></div>
+        </div>
+        <div id="km-panel-retracted" class="km-panel hidden"></div>
+      </section>
+
+      <section class="tab-panel hidden" data-tab="platforms" id="platforms">
+        <div class="section-head">
+          <div>
+            <h2>Mapped cameras &amp; test growth</h2>
+            <p class="section-desc">Per-body profiles live in <code>src/a6400/targets/</code>; partial evidence-backed profiles are welcome.</p>
+          </div>
+          <div class="filter-group" id="soc-filters" role="group" aria-label="Filter by SoC">
+            <button type="button" class="pill-btn active" data-soc="ALL">All ({{CAMERAS_TOTAL}})</button>
+            <button type="button" class="pill-btn" data-soc="CXD90045">CXD90045</button>
+            <button type="button" class="pill-btn" data-soc="CXD90057">CXD90057</button>
+            <button type="button" class="pill-btn" data-soc="CXD90014">CXD90014</button>
+          </div>
+        </div>
+
+        <div class="targets-grid" id="targets-grid"></div>
+
+        <div class="telemetry-split">
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3>Offline test suite</h3>
+              <span class="mono muted">{{TEST_COUNT}} tests ({{TEST_DATE}})</span>
+            </div>
+            <div id="test-chart-wrap" class="chart-wrap"></div>
+            <div id="test-chart-tooltip" class="chart-tooltip">Hover or tap a point to see the milestone.</div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-card-head">
+              <h3>Map inventory coverage</h3>
+              <span class="mono muted">docs/map/inventories.toml</span>
+            </div>
+            <div id="inventory-bars" class="inventory-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" data-tab="setup" id="setup">
+        <div class="section-head">
+          <div>
+            <h2>Offline setup</h2>
+            <p class="section-desc">Run the offline suite, query the knowledge map, and verify binary shards locally.</p>
+          </div>
+          <div class="mode-switch" role="tablist" aria-label="Operating system shell">
+            <button type="button" class="tab-btn active" data-os="powershell">PowerShell</button>
+            <button type="button" class="tab-btn" data-os="bash">bash (Linux, macOS, WSL)</button>
+          </div>
+        </div>
+
+        <div class="recipes-grid" id="recipes-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Independent clean-room research; not affiliated with Sony.</span>
+      <div class="footer-links">
+        <a href="./index.html">Home</a>
+        <a href="{{REPO_URL}}/blob/main/CONTRIBUTING.MD" target="_blank" rel="noopener">Contributing</a>
+        <a href="{{REPO_URL}}/blob/main/AGENTS.md" target="_blank" rel="noopener">Safety rules</a>
+        <a href="{{REPO_URL}}/blob/main/docs/DEVELOPERS.md" target="_blank" rel="noopener">Developer guide</a>
+        <a href="{{REPO_URL}}/issues" target="_blank" rel="noopener">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop hidden" id="search-modal" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="search-modal-title" class="sr-only">Knowledge map search</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5" /><path d="M11 11 L14.5 14.5" /></svg>
+        <input type="search" id="modal-search-input" class="modal-search-input" placeholder="Search entities, 0x addresses, E-IDs, frontiers, hazards" autocomplete="off" />
+        <button type="button" class="btn btn-ghost btn-sm" id="close-search-btn" aria-label="Close search">Esc</button>
+      </div>
+      <div class="modal-meta">
+        <span>{{ENTITIES_TOTAL}} entities &middot; {{FRONTIERS_TOTAL}} frontiers &middot; {{HAZARDS_TOTAL}} hazards &middot; {{EVIDENCE_TOTAL}} records</span>
+        <span class="mono">&uarr;&darr; navigate &middot; Enter open</span>
+      </div>
+      <div class="modal-results" id="modal-search-results"></div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

@@ -14,8 +14,9 @@ import org.robolectric.shadows.ShadowNetwork
 
 /**
  * The camera Wi-Fi link's state machine, with fakes for Android's request,
- * the clock, the approvals and the scan: first join, refusal, camera not
- * there, camera lost and back, quick refusals, timeouts, stop.
+ * the clock, the approvals, the scan and the phone's Wi-Fi switch: first
+ * join, refusal, camera not there, camera lost and back, quick refusals,
+ * timeouts, stop, and the phone's Wi-Fi off then back.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -88,6 +89,7 @@ class CameraLinkTest {
     private val clock = FakeClock()
     private val approvals = FakeApprovals()
     private var scan: Map<String, Set<String>>? = null
+    private var wifi = true
     private val logs = mutableListOf<String>()
     private val statuses = mutableListOf<LinkStatus>()
     private var bound: Network? = null
@@ -97,6 +99,7 @@ class CameraLinkTest {
         clock = clock,
         approvals = approvals,
         visibleAccessPoints = { scan },
+        wifiOn = { wifi },
         sdkInt = sdk,
         log = { logs += it },
         listener = object : LinkListener {
@@ -368,6 +371,204 @@ class CameraLinkTest {
         assertEquals(LinkStatus.LOST, link.status)
         clock.advance(10 * 60_000)
         assertEquals(1, requester.requests.size)
+    }
+
+    // The phone's Wi-Fi off (seen on a Samsung phone): Android answered
+    // every request at once with onUnavailable ("Request with wifi network
+    // specifier when wifi is off. Rejecting"), and the app said the window
+    // was closed or the password was wrong.
+
+    @Test
+    fun withThePhonesWifiOffATapAsksAndroidNothingAndSaysSo() {
+        val link = link()
+        wifi = false
+        repeat(10) { link.start(ssid, psk, userAsked = true, autoReconnect = true) }
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertTrue("no request while Wi-Fi is off", requester.requests.isEmpty())
+        assertEquals("no retry planned while Wi-Fi is off", 0, clock.pending)
+        clock.advance(10 * 60_000)
+        assertTrue(requester.requests.isEmpty())
+        assertTrue(logs.any { it.startsWith("Phone Wi-Fi is off") })
+    }
+
+    @Test
+    fun wifiBackAsksAgainByItselfTheWayTheUserAsked() {
+        val link = link()
+        wifi = false
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+
+        wifi = true
+        link.onWifiChanged(true)
+        link.onWifiChanged(true) // the sticky broadcast, then the real one
+        clock.advance(CameraLink.WIFI_BACK_DELAY_MS - 1)
+        assertTrue(requester.requests.isEmpty())
+        clock.advance(1)
+        assertEquals("one request, not one per broadcast", 1, requester.requests.size)
+        assertEquals("a tap: Android may show its window", LinkStatus.JOINING, link.status)
+
+        requester.callback!!.onAvailable(net(11))
+        assertEquals(LinkStatus.CONNECTED, link.status)
+    }
+
+    @Test
+    fun androidTurningDownRequestsWhileWifiIsOffIsNotARefusal() {
+        // The log's case: approved before, and every request turned down at
+        // once. Before the fix, two of them meant REFUSED and the approval
+        // was forgotten.
+        val link = link()
+        approvals.markApproved(ssid, bssid)
+        link.start(ssid, psk, userAsked = false, autoReconnect = true)
+        assertEquals(1, requester.requests.size)
+        wifi = false // switched off as the request went out
+        requester.callback!!.onUnavailable()
+
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertTrue("the approval stays", approvals.isApproved(ssid))
+        clock.advance(10 * 60_000)
+        assertEquals("no retry while Wi-Fi is off", 1, requester.requests.size)
+        assertFalse(statuses.contains(LinkStatus.REFUSED))
+        assertFalse(statuses.contains(LinkStatus.NOT_JOINED))
+    }
+
+    @Test
+    fun wifiSwitchedOffWhileConnectedWaitsThenRejoinsWithoutAWindow() {
+        val link = link()
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        val held = requester.callback!!
+        held.onAvailable(net(12))
+
+        wifi = false
+        link.onWifiChanged(false)
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertNull(bound)
+        assertTrue("the request is let go", requester.released.contains(held))
+        clock.advance(10 * 60_000)
+        assertEquals(1, requester.requests.size)
+
+        wifi = true
+        link.onWifiChanged(true)
+        clock.advance(CameraLink.WIFI_BACK_DELAY_MS)
+        assertEquals(2, requester.requests.size)
+        assertEquals("silent, like after any loss", LinkStatus.SEARCHING, link.status)
+    }
+
+    @Test
+    fun wifiOffWhileSearchingCancelsThePlannedRetry() {
+        val link = link()
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        val n = net(13)
+        requester.callback!!.onAvailable(n)
+        requester.callback!!.onLost(n)
+        assertEquals(LinkStatus.SEARCHING, link.status)
+        assertEquals(1, clock.pending)
+
+        wifi = false
+        link.onWifiChanged(false)
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertEquals(0, clock.pending)
+        clock.advance(10 * 60_000)
+        assertEquals(1, requester.requests.size)
+    }
+
+    @Test
+    fun aLossWithWifiAlreadyOffGoesStraightToWaiting() {
+        val link = link()
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        val n = net(14)
+        requester.callback!!.onAvailable(n)
+        wifi = false
+        requester.callback!!.onLost(n)
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertEquals(0, clock.pending)
+        assertFalse(statuses.contains(LinkStatus.SEARCHING))
+    }
+
+    @Test
+    fun android11LeavesTheRequestUnansweredWhileWifiIsOffNotATimeout() {
+        // Android 10 and 11 park a request while Wi-Fi is off: no answer,
+        // so the app's own timeout fires.
+        val link = link(sdk = 30)
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        wifi = false
+        clock.advance(CameraLink.ATTEMPT_TIMEOUT_MS)
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+        assertFalse(statuses.contains(LinkStatus.TIMEOUT))
+    }
+
+    @Test
+    fun wifiBackWithoutAnApprovalAndNoTapWaitsForTheUser() {
+        // Android 12: connected, then Wi-Fi off; without a known access point
+        // a silent request could bring Android's window up with nobody there.
+        val link = link(sdk = 31)
+        scan = null
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        requester.callback!!.onAvailable(net(15))
+        wifi = false
+        link.onWifiChanged(false)
+        wifi = true
+        link.onWifiChanged(true)
+        clock.advance(CameraLink.WIFI_BACK_DELAY_MS)
+        assertEquals(LinkStatus.LOST, link.status)
+        assertEquals(1, requester.requests.size)
+    }
+
+    @Test
+    fun wifiOffAgainBeforeTheRetryCancelsIt() {
+        val link = link()
+        wifi = false
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        wifi = true
+        link.onWifiChanged(true)
+        wifi = false
+        link.onWifiChanged(false)
+        clock.advance(10 * 60_000)
+        assertTrue(requester.requests.isEmpty())
+        assertEquals(LinkStatus.WIFI_OFF, link.status)
+    }
+
+    @Test
+    fun afterWifiIsBackFailuresUseTheNormalBackoff() {
+        val link = link()
+        approvals.markApproved(ssid, null)
+        wifi = false
+        link.start(ssid, psk, userAsked = false, autoReconnect = true)
+        wifi = true
+        link.onWifiChanged(true)
+        clock.advance(CameraLink.WIFI_BACK_DELAY_MS)
+        assertEquals(1, requester.requests.size)
+
+        // The camera is not there: Android's three scans, then no.
+        clock.advance(30_000)
+        requester.callback!!.onUnavailable()
+        clock.advance(CameraLink.FIRST_BACKOFF_MS - 1)
+        assertEquals("not before the first pause", 1, requester.requests.size)
+        clock.advance(1)
+        assertEquals(2, requester.requests.size)
+        clock.advance(30_000)
+        requester.callback!!.onUnavailable()
+        clock.advance(2 * CameraLink.FIRST_BACKOFF_MS - 1)
+        assertEquals("the pause doubles", 2, requester.requests.size)
+        clock.advance(1)
+        assertEquals(3, requester.requests.size)
+    }
+
+    @Test
+    fun wifiChangesWithoutALinkDoNothing() {
+        val link = link()
+        link.onWifiChanged(false)
+        link.onWifiChanged(true)
+        clock.advance(10 * 60_000)
+        assertEquals(LinkStatus.IDLE, link.status)
+        assertTrue(requester.requests.isEmpty())
+
+        // Stopped while waiting for Wi-Fi: nothing comes back.
+        wifi = false
+        link.start(ssid, psk, userAsked = true, autoReconnect = true)
+        link.stop()
+        wifi = true
+        link.onWifiChanged(true)
+        clock.advance(10 * 60_000)
+        assertTrue(requester.requests.isEmpty())
     }
 
     @Test

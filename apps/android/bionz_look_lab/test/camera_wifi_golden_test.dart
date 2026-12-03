@@ -1,7 +1,7 @@
 // Golden screenshots of Settings > Camera connection with "Connect to the
 // camera's Wi-Fi", in the states a camera owner meets most: before the
-// first tap, connected, looking for the camera, and not joined. Phone size,
-// bundled fonts, macOS only like the other goldens.
+// first tap, connected, looking for the camera, the phone's Wi-Fi off, and
+// not joined. Phone size, bundled fonts, macOS only like the other goldens.
 //
 // Regenerate:  flutter test --update-goldens test/camera_wifi_golden_test.dart
 @Tags(['golden'])
@@ -42,11 +42,14 @@ void main() {
     'idle': CameraLinkState.idle,
     'connected': CameraLinkState.connected,
     'searching': CameraLinkState.searching,
+    'wifi_off': CameraLinkState.wifiOff,
     'not_joined': CameraLinkState.notJoined,
   };
+  // French for the states whose words carry the advice.
+  const french = {CameraLinkState.notJoined, CameraLinkState.wifiOff};
   for (final language in const ['en', 'fr']) {
     for (final MapEntry(key: name, value: state) in scenes.entries) {
-      if (language == 'fr' && state != CameraLinkState.notJoined) continue;
+      if (language == 'fr' && !french.contains(state)) continue;
       final file = language == 'en'
           ? 'camera_wifi_$name'
           : 'fr_camera_wifi_$name';

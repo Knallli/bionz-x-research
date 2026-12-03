@@ -454,6 +454,9 @@ class _SampleBridge
   @override
   Future<void> joinCameraWifi() async {}
 
+  @override
+  Future<void> openWifiPanel() async {}
+
   /// What "Test connection" answers.
   ConnectionTestResult testAnswer = const ConnectionTestResult.success(
     cameraId: 'a6c5b626',

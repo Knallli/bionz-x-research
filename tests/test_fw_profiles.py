@@ -311,6 +311,17 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual({s.group for s in cat.sites if s.study39}, {"MTF", "MLV2", "MTL", "WiFiSync"})
         self.assertEqual(sorted(s.id for s in cat.sites if s.caveat), ["MTF.NODE_IDX_CHILD", "MTF.WGT_INH_MODE"])
 
+    def test_zve10_target_against_its_committed_profile(self):
+        # E2770: the port resolved by hand the two sites the tool leaves to a person; every other value
+        # of the port is the tool's own. The committed profile is enough: no firmware file needed.
+        prof = json.loads((ROOT / "tools/fw_profiles/profiles/zve10-fw202-8276.json").read_text(encoding="utf-8"))
+        checks = {c["target"]: c for c in catmod.check_repo_targets(catmod.load(), [prof])}
+        verdicts = {r["site"]: r["verdict"] for r in checks["MLV2_TARGET_ZVE10"]["rows"]}
+        flagged = {"MLV2.HOOK_REFRESH", "MLV2.RECT_TBL2_SLOT6"}
+        self.assertEqual({s: v for s, v in verdicts.items() if s in flagged}, dict.fromkeys(flagged, "not found"))
+        self.assertTrue(all(v == "same" for s, v in verdicts.items() if s not in flagged), verdicts)
+        self.assertEqual(len(verdicts), 13)
+
     def test_catalog_holds_no_firmware_bytes(self):
         text = catmod.CATALOG.read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"[0-9a-f]{12,}", text.replace("0x", "")))

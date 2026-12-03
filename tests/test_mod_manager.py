@@ -1926,6 +1926,533 @@ class TestPerPropertyPmcaTweaks(unittest.TestCase):
             self.assertEqual(ready_transport.applied_tweaks, {"language": True})
             self.assertIn("/tmp_bt/mods/MenuTouchFull.mod", dbg_ready.files)
             self.assertTrue(any(e["step"] == "mlv2_sync" and e["status"] == "waiting_power_cycle" for e in events))
+def _create_fake_mlv2_a6100_dir(path: Path, *, legacy_build_json: bool = False) -> dict[str, object]:
+    path.mkdir(parents=True, exist_ok=True)
+    core = b"MLCR/tmp_bt/mlv2/reload\x00A6100"
+    entries = (0x05662B15, 0x05662B65, 0x05662B75)
+    req = struct.pack("<4I3I2I", 0x5132484D, 2, 0x05662800, 1008, *entries, 0x6100ABCD, 1)
+    req += struct.pack("<3I", 0, 0, 0)
+    (path / "core.bin").write_bytes(core)
+    (path / "mlv2.req").write_bytes(req)
+    (path / "mlv2_guard_arm").write_bytes(b"GUARDARM_A6100")
+    core_sha = hashlib.sha256(core).hexdigest()
+    req_sha = hashlib.sha256(req).hexdigest()
+    build_json: dict[str, object] = {
+        "core": {"sha256": core_sha},
+        "request": {"sha256": req_sha, "v1_builds": ["none"]},
+    }
+    if not legacy_build_json:
+        build_json["target"] = "ilce_6100"
+    (path / "build.json").write_text(json.dumps(build_json), encoding="utf-8")
+    return {"entries": entries, "core_sha": core_sha, "req_sha": req_sha}
+
+
+class TestIlce6100Support(unittest.TestCase):
+    def test_parses_ilce_6100_shipped_mods_and_catalog(self):
+        a6100_dir = PROJECT_ROOT / "mods" / "ilce_6100"
+        mod_files = sorted(a6100_dir.glob("*.mod"), key=lambda p: p.name)
+        self.assertEqual([p.name for p in mod_files], ["PhotonBin6MP.mod"])
+        info = parse_smod(mod_files[0].read_bytes(), filename=mod_files[0].name)
+        self.assertEqual(info.version, 2)
+        self.assertGreater(info.code_size, 0)
+        self.assertEqual(info.hook_count, 1)
+        self.assertTrue(info.flags & 0x20)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cat = build_catalog(root=PROJECT_ROOT, data_dir=Path(tmp) / "data", target_id="ilce_6100")
+            self.assertEqual(cat["target_id"], "ilce_6100")
+            self.assertEqual(cat["target_model"], "ILCE-6100")
+            self.assertEqual(cat["firmware_version"], "1.00")
+            mods_by_id = {m["id"]: m for m in cat["runtime_mods"]}
+            self.assertTrue(mods_by_id["photon_bin_6mp"]["available"])
+            self.assertTrue(mods_by_id["photon_bin_6mp"]["default_enabled"])
+            self.assertTrue(str(mods_by_id["photon_bin_6mp"]["path"]).endswith("PhotonBin6MP.mod"))
+            for pending_id in ("menu_touch_full", "arrivederci"):
+                self.assertFalse(mods_by_id[pending_id]["available"])
+                self.assertIn("not ported", str(mods_by_id[pending_id]["unavailable_reason"]))
+
+    def test_mlv2_target_isolation_for_ilce_6100(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            dir_6400 = tmp_path / "artifacts" / "tests" / "mlv2-6400"
+            dir_6400a = tmp_path / "artifacts" / "tests" / "mlv2-6400a"
+            dir_6100 = tmp_path / "artifacts" / "tests" / "mlv2-a6100-build"
+            _create_fake_mlv2_dir(dir_6400)
+            req_6400 = struct.pack(
+                "<4I3I2I", 0x5132484D, 2, 0x05662800, 1028, 0x05662B15, 0x05662B65, 0x05662B75, 0x12345678, 0
+            )
+            (dir_6400 / "mlv2.req").write_bytes(req_6400)
+            bj = json.loads((dir_6400 / "build.json").read_text(encoding="utf-8"))
+            bj["request"]["sha256"] = hashlib.sha256(req_6400).hexdigest()
+            (dir_6400 / "build.json").write_text(json.dumps(bj), encoding="utf-8")
+
+            _create_fake_mlv2_a6400a_dir(dir_6400a)
+            _create_fake_mlv2_a6100_dir(dir_6100, legacy_build_json=True)
+
+            res_6400 = resolve_mlv2_build(root=tmp_path, data_dir=tmp_path / "data", target_id="ilce_6400")
+            self.assertTrue(res_6400["available"])
+            self.assertEqual(res_6400["target_id"], "ilce_6400")
+
+            res_6100 = resolve_mlv2_build(root=tmp_path, data_dir=tmp_path / "data", target_id="ilce_6100")
+            self.assertTrue(res_6100["available"])
+            self.assertEqual(res_6100["target_id"], "ilce_6100")
+            self.assertEqual(res_6100["shim_addr"], 0x05662800)
+
+            res_6400a = resolve_mlv2_build(root=tmp_path, data_dir=tmp_path / "data", target_id="ilce_6400a")
+            self.assertTrue(res_6400a["available"])
+            self.assertEqual(res_6400a["target_id"], "ilce_6400a")
+
+    def test_ilce_6100_msc_blocked_debugger_install_and_api_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            dir_6400 = tmp_path / "mlv2_6400"
+            dir_6100 = tmp_path / "mlv2_6100"
+            _create_fake_mlv2_dir(dir_6400)
+            meta_6100 = _create_fake_mlv2_a6100_dir(dir_6100)
+            mlv2_6400 = validate_mlv2_build(dir_6400)
+            mlv2_6100 = validate_mlv2_build(dir_6100)
+            self.assertEqual(mlv2_6100["target_id"], "ilce_6100")
+
+            cat_6100 = build_catalog(root=PROJECT_ROOT, data_dir=tmp_path / "data", target_id="ilce_6100")
+
+            # In MSC mode without active debugger, Senser bootstrap is blocked fail-closed.
+            svc_msc = CameraService(
+                root=PROJECT_ROOT,
+                data_dir=tmp_path / "data",
+                transport=_FakeTransport(
+                    debugger=None,
+                    msc_identity={"model_name": "ILCE-6100", "model_code": "4", "firmware_version": "1.00"},
+                ),
+            )
+            cam_msc = svc_msc.detect_camera(mlv2_status=mlv2_6100)
+            self.assertEqual(cam_msc["state"], "msc_sd_boot")
+            self.assertEqual(cam_msc["bootstrap_mode"], "sd_boot_only")
+            # Without SD card / companion binaries, SD-boot plan blocks fail-closed.
+            with mock.patch("src.a6400.mod_manager.sd_sync.list_sd_drives", return_value=[]):
+                msc_plan = svc_msc.plan_install(
+                    {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                    cat_6100,
+                    cam_msc,
+                    mlv2_6100,
+                )
+            self.assertTrue(msc_plan["blocking_errors"])
+            self.assertTrue(msc_plan["needs_sd_boot_install"])
+            self.assertFalse(msc_plan["needs_debugger_bootstrap"])
+
+            # With SD card + companion binaries + Senser, SD-boot install writes MLV2.TAR and /setting/*.
+            comp_dir = dir_6100 / "companion"
+            comp_dir.mkdir(parents=True, exist_ok=True)
+            (comp_dir / "mlv2_sd_boot_hook.so").write_bytes(b"HOOK_ELF")
+            (comp_dir / "mlv2_card_read.elf").write_bytes(b"READ_ELF")
+            sd_root = tmp_path / "sd_card"
+            (sd_root / "DCIM").mkdir(parents=True)
+            class _FakeSdBootCam:
+                def __init__(self) -> None:
+                    self.files: dict[str, bytes] = {"/etc/ld.so.preload": b""}
+
+                def readFile(self, path: str) -> bytes:
+                    return self.files[path]
+
+                def writeFile(self, path: str, data: bytes) -> None:
+                    self.files[path] = data
+
+                def deleteFile(self, path: str) -> None:
+                    del self.files[path]
+
+            class _FakeSdBootCamAbsent(_FakeSdBootCam):
+                def readFile(self, path: str) -> bytes:
+                    if path not in self.files:
+                        raise RuntimeError("Senser file control error 130")
+                    return self.files[path]
+
+            fake_cam = _FakeSdBootCamAbsent()
+            sd_transport = _FakeTransport(
+                debugger=None,
+                msc_identity={"model_name": "ILCE-6100", "model_code": "4", "firmware_version": "1.00"},
+            )
+            sd_transport.run_senser = lambda cb: cb(fake_cam)  # type: ignore[method-assign]
+            svc_sd = CameraService(
+                root=PROJECT_ROOT,
+                data_dir=tmp_path / "data",
+                transport=sd_transport,
+            )
+            with mock.patch(
+                "src.a6400.mod_manager.sd_sync.list_sd_drives",
+                return_value=[{"root": str(sd_root), "looks_like_sony_sd": True}],
+            ):
+                sd_plan = svc_sd.plan_install(
+                    {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                    cat_6100,
+                    cam_msc,
+                    mlv2_6100,
+                )
+            self.assertFalse(sd_plan["blocking_errors"])
+            self.assertTrue(sd_plan["needs_sd_boot_install"])
+            sd_res = svc_sd.execute_install(sd_plan, cat_6100, mlv2_6100, confirmed_permanent=True)
+            self.assertEqual(sd_res["status"], "success")
+            self.assertTrue((sd_root / "MLV2.TAR").is_file())
+            self.assertIn(b"/setting/mlv2_sd_boot_hook.so", fake_cam.files["/etc/ld.so.preload"])
+            self.assertIn("/setting/mlv2_sd_boot.sh", fake_cam.files)
+
+            # All mods OFF deletes the card package.
+            with mock.patch(
+                "src.a6400.mod_manager.sd_sync.list_sd_drives",
+                return_value=[{"root": str(sd_root), "looks_like_sony_sd": True, "has_mlv2_tar": True}],
+            ):
+                off_plan = svc_sd.plan_install(
+                    {"runtime_mods": {"photon_bin_6mp": False}, "pmca_tweaks": {}},
+                    cat_6100,
+                    cam_msc,
+                    mlv2_6100,
+                )
+            self.assertTrue(off_plan["has_changes"])
+            svc_sd.execute_install(off_plan, cat_6100, mlv2_6100, confirmed_permanent=True)
+            self.assertFalse((sd_root / "MLV2.TAR").exists())
+
+            # A lone removable drive without Sony folders is never written.
+            with mock.patch(
+                "src.a6400.mod_manager.sd_sync.list_sd_drives",
+                return_value=[{"root": str(sd_root), "looks_like_sony_sd": False}],
+            ):
+                other_plan = svc_sd.plan_install(
+                    {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                    cat_6100,
+                    cam_msc,
+                    mlv2_6100,
+                )
+            self.assertTrue(other_plan["blocking_errors"])
+
+            # Restore removes the hook line and every SD-Boot file.
+            restored = svc_sd.restore_stock()
+            self.assertEqual(restored["status"], "restored")
+            self.assertNotIn(b"mlv2_sd_boot_hook", fake_cam.files.get("/etc/ld.so.preload", b""))
+            self.assertFalse([f for f in fake_cam.files if f.startswith("/setting/")])
+
+            # When a native debugger session is active (e.g. SD-boot / QEMU), install succeeds.
+            dbg_6100 = _FakeDebugger(
+                hook_state="stock",
+                im_pid=144,
+                view_base=0x136A2000,
+                testcmd_base=0x04CE0000,
+                target_id="ilce_6100",
+                mlv2_entries=meta_6100["entries"],
+            )
+            svc_dbg = CameraService(
+                root=PROJECT_ROOT,
+                data_dir=tmp_path / "data",
+                transport=_FakeTransport(
+                    debugger=dbg_6100,
+                    msc_identity={"model_name": "ILCE-6100", "model_code": "4", "firmware_version": "1.00"},
+                ),
+            )
+            cam_dbg = svc_dbg.detect_camera(mlv2_status=mlv2_6100)
+            self.assertEqual(cam_dbg["state"], "debugger_ready")
+            self.assertEqual(cam_dbg["model_name"], "ILCE-6100")
+
+            bad_plan = svc_dbg.plan_install(
+                {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                cat_6100,
+                cam_dbg,
+                mlv2_6400,
+            )
+            self.assertTrue(any("does not match catalog target" in e for e in bad_plan["blocking_errors"]))
+
+            good_plan = svc_dbg.plan_install(
+                {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                cat_6100,
+                cam_dbg,
+                mlv2_6100,
+            )
+            self.assertFalse(good_plan["blocking_errors"])
+            receipt = svc_dbg.execute_install(good_plan, cat_6100, mlv2_6100, confirmed_permanent=True)
+            self.assertEqual(receipt["status"], "success")
+            self.assertEqual(receipt["mlv2_sync"]["target_id"], "ilce_6100")
+            self.assertTrue(receipt["mlv2_sync"]["hooks_point_to_v2"])
+            self.assertIn("/tmp_bt/mods/PhotonBin6MP.mod", dbg_6100.files)
+
+            cam_after = svc_dbg.detect_camera(mlv2_status=mlv2_6100)
+            self.assertEqual(cam_after["mlv2_hook_state"], "v2")
+
+            # Red-team: ILCE-6100 reporting FW 1.01 (e.g. ILCE-6100A) must be rejected fail-closed.
+            svc_wrong_fw = CameraService(
+                root=PROJECT_ROOT,
+                data_dir=tmp_path / "data",
+                transport=_FakeTransport(
+                    debugger=dbg_6100,
+                    msc_identity={"model_name": "ILCE-6100", "model_code": "4", "firmware_version": "1.01"},
+                ),
+            )
+            cam_wrong_fw = svc_wrong_fw.detect_camera(mlv2_status=mlv2_6100)
+            wrong_fw_plan = svc_wrong_fw.plan_install(
+                {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                cat_6100,
+                cam_wrong_fw,
+                mlv2_6100,
+            )
+            self.assertTrue(any("not in qualified firmware list" in e for e in wrong_fw_plan["blocking_errors"]))
+
+            api = ModManagerApi(
+                root=PROJECT_ROOT,
+                data_dir=tmp_path / "data",
+                service=svc_dbg,
+                drive_provider=lambda: [],
+            )
+            switched = api.set_target_profile("ilce_6100")
+            self.assertEqual(switched["target_id"], "ilce_6100")
+            self.assertEqual(switched["catalog"]["target_model"], "ILCE-6100")
+            folder_res = api.set_mlv2_folder(str(dir_6100))
+            self.assertEqual(folder_res["toolchain"]["mlv2"]["target_id"], "ilce_6100")
+
+            # Red-team: set_mlv2_folder rejects a wrong-target MLv2 folder while ilce_6100 is active.
+            with self.assertRaises(ValueError):
+                api.set_mlv2_folder(str(dir_6400))
+
+            # Red-team: Senser-only methods must refuse sd_boot_only on ILCE-6100.
+            with self.assertRaises(RuntimeError):
+                svc_msc.read_live_tweaks()
+            compat_res = svc_msc.check_debugger_compatibility()
+            self.assertFalse(compat_res["compatible"])
+            self.assertIn("sd_boot_only", str(compat_res["reason"]))
+            with self.assertRaises(RuntimeError):
+                svc_msc.collect_onboarding_bundle()
+
+            # Red-team: ILCE-6100 in debugger_ready mode while UI profile is ilce_6400 must fail closed.
+            cat_6400 = build_catalog(root=PROJECT_ROOT, data_dir=tmp_path / "data", target_id="ilce_6400")
+            cam_6100_under_6400 = svc_dbg.detect_camera(mlv2_status=mlv2_6400)
+            self.assertEqual(cam_6100_under_6400["mlv2_hook_state"], "v2_core_staged")
+            cross_profile_plan = svc_dbg.plan_install(
+                {"runtime_mods": {"menu_touch_full": True}, "pmca_tweaks": {}},
+                cat_6400,
+                cam_6100_under_6400,
+                mlv2_6400,
+            )
+            self.assertTrue(any("Switch target profile first" in e for e in cross_profile_plan["blocking_errors"]))
+
+            # Red-team: build.json with target="a6100" normalizes to "ilce_6100".
+            dir_a6100_alias = tmp_path / "mlv2_a6100_alias"
+            _create_fake_mlv2_a6100_dir(dir_a6100_alias)
+            bj_alias = json.loads((dir_a6100_alias / "build.json").read_text(encoding="utf-8"))
+            bj_alias["target"] = "a6100"
+            (dir_a6100_alias / "build.json").write_text(json.dumps(bj_alias), encoding="utf-8")
+            self.assertEqual(validate_mlv2_build(dir_a6100_alias)["target_id"], "ilce_6100")
+
+    def test_ilce_6100_sd_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sd_root = tmp_path / "sd"
+            (sd_root / "DCIM").mkdir(parents=True)
+            cat_6100 = build_catalog(root=PROJECT_ROOT, data_dir=tmp_path / "data", target_id="ilce_6100")
+            photon = next(m for m in cat_6100["runtime_mods"] if m["id"] == "photon_bin_6mp")
+            managed = {str(m["filename"]) for m in cat_6100["runtime_mods"]}
+            plan = plan_sd_sync(sd_root, [photon], managed)
+            result = execute_sd_sync(sd_root, plan, data_dir=tmp_path / "data")
+            self.assertEqual(len(result["copied"]), 1)
+            self.assertTrue((sd_root / "mods" / "PhotonBin6MP.mod").is_file())
+            self.assertTrue((sd_root / "mods" / "SHA256SUMS.txt").is_file())
+
+    def test_linux_and_macos_removable_drive_detection(self):
+        from src.a6400.mod_manager.sd_sync import (
+            _detect_linux_removable_drives,
+            _detect_macos_removable_drives,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            # Linux: /proc/mounts + /sys/block fixture
+            sd_mnt = tmp_path / "media" / "user" / "SONY_SD"
+            fixed_mnt = tmp_path / "mnt" / "fixed"
+            sd_mnt.mkdir(parents=True)
+            fixed_mnt.mkdir(parents=True)
+
+            sys_block = tmp_path / "sys_block"
+            (sys_block / "sdb").mkdir(parents=True)
+            (sys_block / "sdb" / "removable").write_text("1\n", encoding="ascii")
+            (sys_block / "nvme0n1").mkdir(parents=True)
+            (sys_block / "nvme0n1" / "removable").write_text("0\n", encoding="ascii")
+
+            mounts = tmp_path / "proc_mounts"
+            mounts.write_text(
+                f"/dev/nvme0n1p1 / ext4 rw 0 0\n"
+                f"/dev/nvme0n1p2 {fixed_mnt} ext4 rw 0 0\n"
+                f"/dev/loop0 /snap/core squashfs ro 0 0\n"
+                f"/dev/sdb1 {sd_mnt} vfat rw 0 0\n",
+                encoding="utf-8",
+            )
+            linux_drives = _detect_linux_removable_drives(mounts_path=mounts, sys_block_root=sys_block)
+            self.assertEqual(len(linux_drives), 1)
+            self.assertEqual(linux_drives[0]["root"], str(sd_mnt))
+            self.assertEqual(linux_drives[0]["fs_type"], "vfat")
+
+            # Linux: internal mmcblk0p1 SD card reader (removable=0, device/type=SD) included,
+            # while soldered eMMC (type=MMC) and external USB ext4 backup disk are excluded!
+            mmc_sd_mnt = tmp_path / "media" / "user" / "INTERNAL_SD"
+            emmc_mnt = tmp_path / "media" / "user" / "EMMC_BOOT"
+            usb_ext4_mnt = tmp_path / "mnt" / "usb_backup"
+            mmc_sd_mnt.mkdir(parents=True)
+            emmc_mnt.mkdir(parents=True)
+            usb_ext4_mnt.mkdir(parents=True)
+
+            (sys_block / "mmcblk0" / "device").mkdir(parents=True)
+            (sys_block / "mmcblk0" / "removable").write_text("0\n", encoding="ascii")
+            (sys_block / "mmcblk0" / "device" / "type").write_text("SD\n", encoding="ascii")
+
+            (sys_block / "mmcblk1" / "device").mkdir(parents=True)
+            (sys_block / "mmcblk1" / "removable").write_text("0\n", encoding="ascii")
+            (sys_block / "mmcblk1" / "device" / "type").write_text("MMC\n", encoding="ascii")
+
+            (sys_block / "sdc").mkdir(parents=True)
+            (sys_block / "sdc" / "removable").write_text("1\n", encoding="ascii")
+
+            mounts.write_text(
+                f"/dev/nvme0n1p1 / ext4 rw 0 0\n"
+                f"/dev/nvme0n1p2 {fixed_mnt} ext4 rw 0 0\n"
+                f"/dev/sdc1 {usb_ext4_mnt} ext4 rw 0 0\n"
+                f"/dev/mmcblk1p1 {emmc_mnt} vfat rw 0 0\n"
+                f"/dev/mmcblk0p1 {mmc_sd_mnt} exfat rw 0 0\n"
+                f"/dev/sdb1 {sd_mnt} vfat rw 0 0\n",
+                encoding="utf-8",
+            )
+            linux_drives2 = _detect_linux_removable_drives(mounts_path=mounts, sys_block_root=sys_block)
+            self.assertEqual([d["root"] for d in linux_drives2], [str(mmc_sd_mnt), str(sd_mnt)])
+
+            # macOS: /Volumes + diskutil info fixture (exclude APFS Time Machine SSD and Disk Image .dmg)
+            volumes = tmp_path / "Volumes"
+            mac_hd = volumes / "Macintosh HD"
+            sony_vol = volumes / "ILCE6100_SD"
+            tm_ssd = volumes / "TimeMachine_4TB"
+            dmg_vol = volumes / "Installer_DMG"
+            for v in (mac_hd, sony_vol, tm_ssd, dmg_vol):
+                v.mkdir(parents=True)
+
+            def fake_diskutil(vol: Path) -> dict[str, object]:
+                if vol.name == "Macintosh HD":
+                    return {"Internal": True, "RemovableMedia": False, "Ejectable": False, "VolumeName": "Macintosh HD", "FilesystemType": "apfs"}
+                if vol.name == "TimeMachine_4TB":
+                    return {"Internal": False, "BusProtocol": "USB", "VolumeName": "TimeMachine", "FilesystemType": "apfs", "FilesystemName": "APFS"}
+                if vol.name == "Installer_DMG":
+                    return {"Internal": False, "Ejectable": True, "BusProtocol": "Disk Image", "VolumeName": "Installer", "FilesystemType": "msdos", "FilesystemName": "MS-DOS FAT32"}
+                return {"Internal": False, "RemovableMedia": True, "Ejectable": True, "BusProtocol": "Secure Digital", "VolumeName": "SONY_SD", "FilesystemType": "exfat", "FilesystemName": "ExFAT"}
+
+            mac_drives = _detect_macos_removable_drives(
+                volumes_root=volumes,
+                diskutil_info_fn=fake_diskutil,
+                check_root_dev=False,
+            )
+            self.assertEqual(len(mac_drives), 1)
+            self.assertEqual(mac_drives[0]["root"], str(sony_vol))
+            self.assertEqual(mac_drives[0]["label"], "SONY_SD")
+            self.assertEqual(mac_drives[0]["fs_type"], "ExFAT")
+
+    def test_red_team_deep_guards_and_sd_boot_tar_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            data_dir = tmp_path / "data"
+            dir_6100 = tmp_path / "mlv2_6100"
+            meta_6100 = _create_fake_mlv2_a6100_dir(dir_6100)
+            mlv2_6100 = validate_mlv2_build(dir_6100)
+
+            # 1. Craft MLv2 build with invalid shim_addr 0xDEADBEEF -> rejected by validate_mlv2_build
+            bad_mlv2 = tmp_path / "mlv2_bad_shim"
+            _create_fake_mlv2_a6100_dir(bad_mlv2)
+            bad_req = struct.pack(
+                "<4I3I2I", 0x5132484D, 2, 0xDEADBEEF, 1008, 0xDEADBF01, 0xDEADBF11, 0xDEADBF21, 0x1111, 0
+            )
+            (bad_mlv2 / "mlv2.req").write_bytes(bad_req)
+            bj = json.loads((bad_mlv2 / "build.json").read_text(encoding="utf-8"))
+            bj["request"]["sha256"] = hashlib.sha256(bad_req).hexdigest()
+            (bad_mlv2 / "build.json").write_text(json.dumps(bj), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                validate_mlv2_build(bad_mlv2)
+
+            # 2. Target-scoped custom mods & ClassicChrome.mod allowed on ilce_6400 and as unbuilt builtin on ilce_6100
+            cc_bytes = _make_smod_v2("Classic Chrome")
+            added_6400 = import_custom_mod_bytes("ClassicChrome.mod", cc_bytes, data_dir, target_id="ilce_6400", root=tmp_path)
+            self.assertEqual(added_6400["id"], "custom:ClassicChrome.mod")
+            cat_6100_before = build_catalog(root=PROJECT_ROOT, data_dir=data_dir, target_id="ilce_6100")
+            self.assertFalse(any(m["id"] == "custom:ClassicChrome.mod" for m in cat_6100_before["runtime_mods"]))
+
+            added_6100_builtin = import_custom_mod_bytes("ClassicChrome.mod", cc_bytes, data_dir, target_id="ilce_6100", root=tmp_path)
+            self.assertEqual(added_6100_builtin["id"], "classic_chrome")
+            cat_6100 = build_catalog(root=PROJECT_ROOT, data_dir=data_dir, target_id="ilce_6100")
+            cc_mod = next(m for m in cat_6100["runtime_mods"] if m["id"] == "classic_chrome")
+            self.assertTrue(cc_mod["available"])
+
+            # 3. PMCA Senser flash tweaks blocked on debugger_ready ILCE-6100 + CautionConfig MD5 check
+            dbg_6100 = _FakeDebugger(
+                hook_state="v2",
+                im_pid=144,
+                view_base=0x136A2000,
+                testcmd_base=0x04CE0000,
+                target_id="ilce_6100",
+                mlv2_entries=meta_6100["entries"],
+            )
+            dbg_6100.files["/tmp_bt/mlv2/core.bin"] = (dir_6100 / "core.bin").read_bytes()
+            dbg_6100.files["/tmp_bt/mods/ClassicChrome.mod"] = b"OLD_VERSION"
+            svc = CameraService(
+                root=PROJECT_ROOT,
+                data_dir=data_dir,
+                transport=_FakeTransport(
+                    debugger=dbg_6100,
+                    msc_identity={"model_name": "ILCE-6100", "model_code": "4", "firmware_version": ""},
+                ),
+            )
+            cam_dbg = svc.detect_camera(mlv2_status=mlv2_6100)
+            tweak_plan = svc.plan_install(
+                {"runtime_mods": {}, "pmca_tweaks": {"language": True}},
+                cat_6100,
+                cam_dbg,
+                mlv2_6100,
+            )
+            self.assertTrue(any("PMCA Senser flash tweaks are blocked" in e for e in tweak_plan["blocking_errors"]))
+
+            cam_bad_md5 = {**cam_dbg, "caution_md5": "00000000000000000000000000000000"}
+            bad_md5_plan = svc.plan_install(
+                {"runtime_mods": {"photon_bin_6mp": True}, "pmca_tweaks": {}},
+                cat_6100,
+                cam_bad_md5,
+                mlv2_6100,
+            )
+            self.assertTrue(any("CautionConfig.so MD5" in e for e in bad_md5_plan["blocking_errors"]))
+
+            # 4. Hot-reload handles reload_scan cleanly when updated SMOD v2 mod is currently OFF
+            orig_run = dbg_6100._run_cmd
+
+            def _scan_run(cmd: str) -> str:
+                out = orig_run(cmd)
+                if cmd.startswith("mv -f ") and "/tmp_bt/mlv2/reload" in cmd:
+                    dbg_6100.files["/tmp_bt/mlv2/reload.result"] = b"reload_scan 00000001\n"
+                return out
+
+            dbg_6100._run_cmd = _scan_run  # type: ignore[method-assign]
+            upd_plan = svc.plan_install(
+                {"runtime_mods": {"classic_chrome": True}, "pmca_tweaks": {}},
+                cat_6100,
+                cam_dbg,
+                mlv2_6100,
+            )
+            self.assertFalse(upd_plan["blocking_errors"])
+            upd_receipt = svc.execute_install(upd_plan, cat_6100, mlv2_6100, confirmed_permanent=True)
+            self.assertEqual(upd_receipt["mlv2_sync"]["mods_reloaded"][0]["base"], "staged_off")
+
+            # 5. Export SD-Boot MLV2.TAR + mlv2_sd_boot.sh via ModManagerApi
+            sd_root = tmp_path / "sd_card"
+            (sd_root / "DCIM").mkdir(parents=True)
+            api = ModManagerApi(
+                root=PROJECT_ROOT,
+                data_dir=data_dir,
+                service=svc,
+                drive_provider=lambda: [
+                    {"root": str(sd_root), "letter": "SD", "label": "SONY", "fs_type": "exfat", "total_mb": 64000, "free_mb": 60000}
+                ],
+            )
+            api.set_target_profile("ilce_6100")
+            api.set_mlv2_folder(str(dir_6100))
+            tar_res = api.export_sd_boot_tar(str(sd_root), {"photon_bin_6mp": True, "classic_chrome": True})
+            self.assertTrue((sd_root / "MLV2.TAR").is_file())
+            self.assertIn("PhotonBin6MP.mod", tar_res["receipt"]["members"])
+            self.assertIn("ClassicChrome.mod", tar_res["receipt"]["members"])
+            sh_text = Path(tar_res["receipt"]["script_path"]).read_text(encoding="ascii")
+            self.assertIn(f"set -- {tar_res['receipt']['tar_sha256']}", sh_text)
 
 
 if __name__ == "__main__":

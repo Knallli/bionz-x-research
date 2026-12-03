@@ -37,8 +37,9 @@ adds those sites with two separate origins:
 
 Evidence: E4003 (classes, constructors, vtables), E4004 (header scripts of
 ``Ifmt_LnkSgc`` / ``Img_imgSgc``), E8100 (Mwrap/OutSgc contract and scripts),
-E8101 (header lookup, slot players), E8102 (TrsSgc bias, helpers and method contract). Nothing here claims a register is written at
-runtime in a given mode.
+E8101 (header lookup, slot players), E8102 (TrsSgc bias, helpers and method contract),
+E8108 (the slot [3] player of every header slot). Nothing here claims a register is
+written at runtime in a given mode.
 """
 from __future__ import annotations
 
@@ -149,15 +150,30 @@ class HeaderSlot:
     evidence: tuple[str, ...]
 
 
-# Slots whose player was replayed against all lookup headers (E8101; Mwrap in E8100).
+# Slots whose player was replayed against all lookup headers (E8101, E8108; Mwrap in
+# E8100). Every player is vtable slot [3] of its DFECore class (E8108 §3). Slots that
+# are 0 in all 13 headers are listed too, so every slot a player reads is declared.
 HEADER_SLOTS: tuple[HeaderSlot, ...] = (
+    HeaderSlot(0x00, 0x63CD90CE, "Ifmt_RcvSgc[3] unit 0", ("E8108",)),
+    HeaderSlot(0x04, 0x63CD90CE, "Ifmt_RcvSgc[3] unit 1", ("E8108",)),
     HeaderSlot(0x08, 0x63783CA4, "Ifmt_LnkSgc[3] unit 0", ("E4004", "E8101")),
     HeaderSlot(0x0C, 0x63783CA4, "Ifmt_LnkSgc[3] unit 1", ("E4004", "E8101")),
+    HeaderSlot(0x10, 0x63CD8886, "Ifmt_LnkSgcSub[3] unit 0", ("E8108",)),
+    HeaderSlot(0x14, 0x63CD8886, "Ifmt_LnkSgcSub[3] unit 1", ("E8108",)),
     HeaderSlot(0x18, 0x63784C9C, "Img_imgSgc[3] unit 0", ("E4004", "E8101")),
     HeaderSlot(0x1C, 0x63784C9C, "Img_imgSgc[3] unit 1", ("E4004", "E8101")),
+    HeaderSlot(0x20, 0x63CD95B6, "Nr_nrSgc[3] unit 0", ("E8108",)),
+    HeaderSlot(0x24, 0x63CD9AE2, "Ofmt_OfSgc[3] id 0", ("E8108",)),
+    HeaderSlot(0x28, 0x63CD9AE2, "Ofmt_OfSgc[3] id 1", ("E8108",)),
+    HeaderSlot(0x2C, 0x63CD9AE2, "Ofmt_OfSgc[3] id 2", ("E8108",)),
+    HeaderSlot(0x30, 0x63CD7926, "Ofmt_OutSgc[3] id 0", ("E8108",)),
+    HeaderSlot(0x34, 0x63CD7926, "Ofmt_OutSgc[3] id 1", ("E8108",)),
     HeaderSlot(0x38, 0x63CD9906, "Ofmt_Mwrap[3] id 0 sub 0", ("E8100", "E8101")),
     HeaderSlot(0x3C, 0x63CD9906, "Ofmt_Mwrap[3] id 0 sub 1", ("E8100", "E8101")),
     HeaderSlot(0x44, 0x63CD9906, "Ofmt_Mwrap[3] id 1", ("E8100", "E8101")),
+    HeaderSlot(0x48, 0x63CDA8FE, "TrsSgc[3] id 0", ("E8102", "E8108")),
+    HeaderSlot(0x4C, 0x63CDA8FE, "TrsSgc[3] id 1", ("E8102", "E8108")),
+    HeaderSlot(0x54, 0x63CD7C56, "ZpdPre_PreSgc[3]", ("E8108",)),
 )
 
 

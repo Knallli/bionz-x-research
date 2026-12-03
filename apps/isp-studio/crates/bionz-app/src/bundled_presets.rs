@@ -1,7 +1,7 @@
 //! Presets compiled into the executable.
 //!
 //! `bionz-look-lab.exe` is meant to be portable: double-clicked from any folder, on a machine with no
-//! Python, GCC or WSL. These are the twelve shipped `.bzlook` containers, byte-for-byte the files in
+//! Python, GCC or WSL. These are the thirteen shipped `.bzlook` containers, byte-for-byte the files in
 //! `mods/film_sims/presets/`, each carrying verified `av-cam.bin` stock tables for `a6400` and
 //! `a6100` plus a Movie variant. Disk presets (`BIONZ_PRESETS`, `presets/`) still win by name, so a
 //! user's own or updated presets are not shadowed.
@@ -15,6 +15,7 @@ pub const BUNDLED: &[(&str, &[u8])] = &[
     ("eterna.bzlook", include_bytes!("../../../../../mods/film_sims/presets/eterna.bzlook")),
     ("eterna-bleach-bypass.bzlook", include_bytes!("../../../../../mods/film_sims/presets/eterna-bleach-bypass.bzlook")),
     ("gold-200.bzlook", include_bytes!("../../../../../mods/film_sims/presets/gold-200.bzlook")),
+    ("nostalgic-neg.bzlook", include_bytes!("../../../../../mods/film_sims/presets/nostalgic-neg.bzlook")),
     ("portra-400.bzlook", include_bytes!("../../../../../mods/film_sims/presets/portra-400.bzlook")),
     ("pro-negative.bzlook", include_bytes!("../../../../../mods/film_sims/presets/pro-negative.bzlook")),
     ("reala-ace.bzlook", include_bytes!("../../../../../mods/film_sims/presets/reala-ace.bzlook")),

@@ -12,6 +12,7 @@ reviewed = "2026-12-01"
 records = [
   "notes/README.md",
   "notes/a6100-picture-profiles.md",
+  "notes/bm74-playback-capture-receipts.md",
   "notes/ilce6400-fw200-8257-macos-patch-notes.md",
   "notes/ilce-7rm3a-qemu.md",
   "E0110",
@@ -23,6 +24,10 @@ records = [
   "0789-ilce-7m3-host-usb-identity-and-pmbp-lun.md",
   "E0809",
   "E0811",
+  "E0812:zve10",
+  "E0812:ilce-7rm4a",
+  "E0813:ilce-7rm4a",
+  "E0816",
   "E0663",
   "E0666",
   "cross_model/aes-key-blocks.tsv",
@@ -261,3 +266,44 @@ doc = "docs/PLATFORM_MODEL.md"
 section = "4. The update chain: what is checked, and what is not"
 observed = "Says whether a modified image is accepted is unknown and that none of the updater tree's files verifies a signature."
 current = "E0666 (physical) finds the camera-side sauu RSA-2048/SHA-256 FDAT signature check and a verified bypass procedure; section 4 should cite it."
+
+[[entity]]
+id = "platform.zve10-plugin-matrix"
+kind = "source"
+name = "ZVE10-Plugin CXD90045 cross-body parity matrix"
+aliases = ["ZVE10-Plugin", "CXD90045 cross-body parity"]
+summary = "Offline cross-body verification of nolan2628/ZVE10-Plugin (44d74f5b) contracts across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01."
+
+[[claim]]
+id = "C21"
+entities = ["platform.zve10-plugin-matrix"]
+status = "verified-offline"
+text = "Offline verification of ZVE10-Plugin (44d74f5b, GPL-3.0) across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01 confirms shared CXD90045 VPH 0xF3445300/0xF3445400 register counts (54 and 3), shared libObj.so GEN_CacheInsImg/sys_getInternalObject/onAnimate encodings, 32-byte avsystemsound .bin alignment, and EABI5 soft-float im.elf ABI, while proving body-specific VMAs, single-library viewUnified2.so menu layout on ILCE-6400/ILCE-6400A, and absence of isValidWifi5GHz on ILCE-6400/ILCE-6400A."
+evidence = ["E0812:zve10"]
+
+[[hazard]]
+id = "H03"
+title = "PrFILE2 drive-letter reversal (ZV-E10 B: SD vs ILCE-6400 B: internal flash)"
+effect = "ZVE10-Plugin targets B: as the physical SD card, whereas on ILCE-6400 (E0222) A:/dev/mmca is SD and B:/dev/nflasha23 is excluded internal flash; its camtool/Jiritsu staging, dmode=3p/preload, warm.mode=0, zvc_fl4.ko, /dev/mem writes, and LIRO code injection also violate local camera safety boundaries."
+rule = "Never transfer ZV-E10 B: drive paths or ZVE10-Plugin write-path/preload/LIRO-injection procedures to ILCE-6400."
+evidence = ["E0812:zve10", "E0222"]
+[[claim]]
+id = "C815"
+entities = ["platform.ilce7rm4a"]
+status = "verified-offline"
+text = "The ILCE-7RM4A 1.13 packaged firmware boots in QEMU sony-a7rm4a past DMP_2D_Initialize (3/3) with four opt-in models whose register contracts were each read from this body's own kernel and av-cam, and with its own sub-micro frames draws its first stock OSD screen; no address was taken from another body."
+evidence = ["E0812:ilce-7rm4a"]
+
+[[claim]]
+id = "C819"
+entities = ["platform.ilce7rm4a"]
+status = "verified-offline"
+text = "ILCE-7RM4A 1.13 mmc_drv maps its two PCI-bus SD slots to 1217:8750 and 1217:8751 on PCIe channel 1, not the 1217:8520 endpoint modelled for the ILCE-7C and a7 III; in QEMU the stock UI reaches the shooting screen from the rear keys and admits a hot-inserted card as SLOT 1."
+evidence = ["E0813:ilce-7rm4a"]
+
+[[claim]]
+id = "C823"
+entities = ["platform.ilce7rm4a"]
+status = "verified-offline"
+text = "ILCE-7RM4A 1.13 ships its own sabin/idt_cam.bin (45ffdff1, 176,528 B), not the ILCE-6400 / ILCE-7M3 file (d21e2c0b); in QEMU, with it and two front-end models, the stock firmware writes its folder tree to cards in both PCIe SD slots."
+evidence = ["E0816"]

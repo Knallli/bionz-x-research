@@ -197,9 +197,14 @@ class LiveMachine:
             if path == "/dev/mem":
                 ret = 3
             elif path == "/proc/self/maps":
+                self.maps_read = 0
                 ret = 5
             elif path == "/tmp_bt/mods/film_sim_live.log":
                 ret = 4
+            elif path.startswith("/tmp_bt/mods/fuji_recipe_state.bin"):
+                # M4 IPC: this fixture has no guest file system, so publication fails closed and
+                # FilmPost keeps its manual configuration. No write/rename follows a -1 open.
+                ret = -1
             else:
                 raise AssertionError(f"unexpected open({path!r})")
         elif nr == 3:  # read
@@ -212,7 +217,7 @@ class LiveMachine:
             else:
                 ret = 0
         elif nr == 192:  # mmap2
-            if a[0] != 0 or a[1] != PAGE or a[2] != 3 or a[3] != 1 or a[4] != 3:
+            if a[0] != 0 or a[1] != PAGE or a[2] not in (1, 3) or a[3] != 1 or a[4] != 3:
                 raise AssertionError(f"unexpected mmap2 args {a}")
             ret = self.page(a[5])
         elif nr == 4:  # write
@@ -220,6 +225,8 @@ class LiveMachine:
             if a[0] == 4:
                 self.log.append(data.decode())
             ret = len(data)
+        elif nr in (20, 224):  # getpid, gettid
+            ret = 143
         elif nr in (6, 91):  # close, munmap
             ret = 0
         else:
@@ -285,7 +292,7 @@ class ExportFixture:
             raise AssertionError(f"bionz-cli live-mod {target} failed: {done.stderr.strip()}")
         info = json.loads(done.stdout)
         assert info["kind"] == "live" and info["bytes"] == out.stat().st_size, info
-        assert len(info["looks"]) == 12 and not info["skipped"], info
+        assert len(info["looks"]) == 13 and not info["skipped"], info
         self.cache[target] = out.read_bytes()
         return self.cache[target]
 
@@ -312,6 +319,12 @@ def seeded(machine: LiveMachine, stock: dict) -> None:
     machine.poke(addrs["color_b2_pa"], pack_i16(stock["stock_b2"]))
     machine.poke(addrs["cc_tuning_pa"], b"\xff\xff")
     machine.poke(addrs["refadr0_pa"], b"\x00" * 1215)
+    pbase = machine.code_off + LIVE_RECORD["payload"]["offset"]
+    oril_b8 = struct.unpack_from("<I", machine.mod, pbase + LIVE_RECORD["payload"]["fields"]["oril_b8"])[0]
+    oril_bc = struct.unpack_from("<I", machine.mod, pbase + LIVE_RECORD["payload"]["fields"]["oril_bc"])[0]
+    if oril_b8 or oril_bc:
+        machine.poke(0x035C6000, b"ORIL")
+        machine.poke(0x035C6000 + 0xB8, struct.pack("<II", oril_b8, oril_bc))
 
 
 def expected_look(addrs: dict, table: dict, on: bool):
@@ -342,7 +355,7 @@ class TestLookLabLiveSmodV2(unittest.TestCase):
             self.assertTrue(info.lifecycle)
             self.assertFalse(info.auto_on)
             self.assertEqual(info.hook_count, 1)
-            self.assertEqual(info.bss_size, 48)
+            self.assertEqual(info.bss_size, 56)
             self.assertEqual(info.code_size + 68 + 40 + 48, len(blob), "header + hook + code + RLC1 table")
             self.assertEqual(len(blob) % 4, 0)
 
@@ -367,7 +380,7 @@ class TestLookLabLiveSmodV2Unicorn(unittest.TestCase):
         addrs = KNOWN_TARGETS[target]
         machine = self.machine(target)
         looks = slot_tables(machine.mod, target)
-        self.assertEqual(len(looks), 12)
+        self.assertEqual(len(looks), 13)
 
         # ON: the picker arms in Live View and applies slot 1 = the first look.
         self.assertEqual(machine.live_life(), 0)

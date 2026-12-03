@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import java.net.ConnectException
 import java.net.Inet4Address
 import java.net.NoRouteToHostException
@@ -31,6 +32,9 @@ object ConnectionCheck {
 
     enum class Reason(val wire: String) {
         NOT_ON_CAMERA_WIFI("notOnCameraWifi"),
+
+        /** The phone's own Wi-Fi is off: nothing about the camera or its password. */
+        PHONE_WIFI_OFF("phoneWifiOff"),
         PASSWORD_INVALID("passwordInvalid"),
         NO_ANSWER("noAnswer"),
 
@@ -59,11 +63,8 @@ object ConnectionCheck {
             // be reached through any Wi-Fi; the camera's own address never.
             ?: if (host != SyncConfig.DEFAULT_HOST) cm?.let { findWifi(it, null) } else null
         if (network == null) {
-            val cfg = SyncConfig.load(context)
-            return failure(
-                if (!passwordUsable(cfg.psk)) Reason.PASSWORD_INVALID else Reason.NOT_ON_CAMERA_WIFI,
-                onCameraWifi
-            )
+            val wifiOn = context.getSystemService(WifiManager::class.java)?.isWifiEnabled ?: true
+            return failure(noNetworkReason(SyncConfig.load(context).psk, wifiOn), onCameraWifi)
         }
         var client: CameraHttpClient? = null
         return try {
@@ -88,6 +89,13 @@ object ConnectionCheck {
                 onCameraWifi
             )
         }
+    }
+
+    /** Why no network leads to the camera: Wi-Fi off first, then the password. */
+    fun noNetworkReason(psk: String, wifiOn: Boolean): Reason = when {
+        !wifiOn -> Reason.PHONE_WIFI_OFF
+        !passwordUsable(psk) -> Reason.PASSWORD_INVALID
+        else -> Reason.NOT_ON_CAMERA_WIFI
     }
 
     fun failure(reason: Reason, onCameraWifi: Boolean = false): Map<String, Any> =

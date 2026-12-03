@@ -47,6 +47,8 @@ records = [
   "E0619",
   "E0654",
   "E0655",
+  "E0818",
+  "E0820:qemu-pc-remote",
 ]
 
 [[entity]]
@@ -212,5 +214,5 @@ id = "F01"
 title = "Stock USB startup inside the emulators"
 state = "open"
 entities = ["proc.usb-key-inhibit", "proc.usbcontrol"]
-evidence = ["E0613", "E0619", "E0654", "E0655"]
-next = "Reach authentic still-recording initialization/release so the original clear helper lifts the reason-0x11 inhibit; qualify native OTG/class/gadgetcore startup, then original event production, SETCONFIG and teardown. No injected USB event or ready flag."
+evidence = ["E0613", "E0619", "E0654", "E0655", "E0818"]
+next = "E0818: on the packaged inputs with IDT_CAM and PC Remote chosen in the stock menu, the original gadget starts and a full Sony PTP session runs (C940 in qemu-a6400). Observe the reason-0x11 inhibit release itself (libObj base under ASLR, setPhysicalKeyInh), then MSC/MTP modes, SETCONFIG teardown and the captured profile. No injected USB event or ready flag."

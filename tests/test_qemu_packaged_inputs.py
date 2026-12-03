@@ -129,6 +129,16 @@ class BodyAddressTests(unittest.TestCase):
         for low, high in SUBMICRO_RX_BY_BODY.values():
             self.assertEqual(high - low, 384)
 
+    def test_the_a7rm4a_block_is_its_own_entry(self) -> None:
+        # E0812: the ILCE-7RM4A 1.13 scan found the block at the a6400 address.
+        self.assertEqual(SUBMICRO_RX_BY_BODY["ilce_7rm4a"], (0x034433A4, 0x03443524))
+        memory = _warm_boot_memory(SUBMICRO_RX_BY_BODY["ilce_7rm4a"][0])
+        parse, decode = _with_section(memory)
+        with parse, decode:
+            packaged, powered = submicro_frames_from_wbi(b"", "ilce_7rm4a")
+        self.assertEqual(packaged, _frames(TLV03_HIBERNATE))
+        self.assertEqual(powered, power_slot_b(packaged))
+
     def test_the_selected_body_reads_its_own_address(self) -> None:
         memory = _warm_boot_memory(SUBMICRO_RX_BY_BODY["ilce_7m3"][0])
         parse, decode = _with_section(memory)

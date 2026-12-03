@@ -2,6 +2,7 @@
 
 About 90 % of development runs offline, in Python and C, on two complementary emulators.
 Camera dumps and private artifacts stay local and are excluded from Git.
+Browse open engineering tasks, binary shard progress, and the searchable knowledge map in the **[Interactive Contributor Portal](https://ivica00.github.io/bionz-x-research/)** ([source](site/README.md)).
 
 ## Quick start
 

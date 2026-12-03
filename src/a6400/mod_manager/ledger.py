@@ -6,7 +6,7 @@ Layout: ``<data_dir>/cameras/<model-slug>/ledger.json``::
       "camera": {"model_name": ..., "model_code": ..., "firmware_version": ...},
       "snapshot": {"taken": ..., "tweaks": {...} | null, "preload_b64": ..., "preload_existed": bool} | null,
       "entries": [
-        {"id": 1, "group": "<install timestamp>", "kind": "pmca_tweak" | "debugger_install",
+        {"id": 1, "group": "<install timestamp>", "kind": "pmca_tweak" | "debugger_install" | "sd_boot_install",
          "before": ..., "after": ..., "reverted": null | {"at": ..., "receipt": ...}}
       ]
     }
@@ -26,7 +26,8 @@ from typing import Any
 
 KIND_TWEAK = "pmca_tweak"
 KIND_DEBUGGER = "debugger_install"
-KINDS = (KIND_TWEAK, KIND_DEBUGGER)
+KIND_SD_BOOT = "sd_boot_install"
+KINDS = (KIND_TWEAK, KIND_DEBUGGER, KIND_SD_BOOT)
 
 
 def _slug(text: str) -> str:
@@ -142,4 +143,6 @@ def describe(entry: dict[str, Any]) -> str:
         return f"Firmware tweak {entry.get('tweak_id')}: {entry['before']} -> {entry['after']}"
     if entry["kind"] == KIND_DEBUGGER:
         return "Native USB debugger installed to /setting (+ /etc/ld.so.preload)"
+    if entry["kind"] == KIND_SD_BOOT:
+        return "SD-Boot installed to /setting (+ /etc/ld.so.preload)"
     return entry["kind"]

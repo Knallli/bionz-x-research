@@ -32,7 +32,7 @@ from project_paths import PROJECT_ROOT
 from src.a6400.mod_manager.smod import parse_smod
 
 MOD_PATH = PROJECT_ROOT / "mods/ilce_6400_8257/SLog3Ext.mod"
-MOD_SHA = "dcb3656d7b3ad3774c94ccdc357ceb10a8ccce050765cf47f0844c775f9d2900"
+MOD_SHA = "d7df39d4d9482d9d091527b3ccb6a1d788e08903222f4bf4ee0d70b073ba1f8b"
 BUILD_SCRIPT = PROJECT_ROOT / "mods/slog3_ext/build_wsl.sh"
 AVCAM_PATH = (
     PROJECT_ROOT
@@ -103,7 +103,32 @@ class Machine:
         self.next_fd = 3
         self.opened: list[tuple[str, int]] = []
         self.mapped: list[tuple[int, int]] = []
+        self.deny: set[str] = set()
+        self.stuck: dict[int, int] = {}  # address -> value the word keeps whatever is written
+        self.freeze_after_first_write: set[int] = set()
+        self._frozen: dict[int, int] = {}
+        self._pending: list[tuple[int, int]] = []
         mu.hook_add(uc.UC_HOOK_INTR, self._svc)
+
+    def inject_write_faults(self) -> None:
+        """Model words of record 31 that ignore writes (stuck) or accept only their first write."""
+        lo, hi = REC31 + 88 * 4, REC31 + 96 * 4 - 1
+        self.mu.hook_add(uc.UC_HOOK_MEM_WRITE, self._on_write, begin=lo, end=hi)
+        self.mu.hook_add(uc.UC_HOOK_CODE, self._revert)
+
+    def _on_write(self, _mu, _access, address, _size, value, _ud) -> None:
+        if address in self.stuck:
+            self._pending.append((address, self.stuck[address]))
+        elif address in self.freeze_after_first_write:
+            if address in self._frozen:
+                self._pending.append((address, self._frozen[address]))
+            else:
+                self._frozen[address] = value & 0xFFFFFFFF
+
+    def _revert(self, mu, _address, _size, _ud) -> None:
+        while self._pending:
+            addr, val = self._pending.pop()
+            mu.mem_write(addr, struct.pack("<I", val))
 
     def _svc(self, mu, _intno, _ud):
         nr = mu.reg_read(A.UC_ARM_REG_R7)
@@ -113,7 +138,9 @@ class Machine:
         if nr == 5:
             path = bytes(mu.mem_read(a[0], 64)).split(b"\0")[0].decode()
             self.opened.append((path, a[1]))
-            if path in ("/dev/mem", "/tmp_bt/mods/slog3_ext.log"):
+            if path in self.deny:
+                ret = -13
+            elif path in ("/dev/mem", "/tmp_bt/mods/slog3_ext.log"):
                 ret = self.next_fd
                 self.fds[ret] = path
                 self.next_fd += 1
@@ -196,6 +223,17 @@ class TestSLog3ExtPackaging(unittest.TestCase):
         self.assertTrue(on_off & 1 and off_off & 1)
 
 
+class TestSLog3ExtNoImage(unittest.TestCase):
+    def test_dev_mem_open_failure_logs_err_open_and_maps_nothing(self) -> None:
+        m = Machine(MOD_PATH.read_bytes(), bytes(0x1000))
+        m.deny.add("/dev/mem")
+        log = m.on()
+        self.assertIn(" err=open", log, log)
+        self.assertNotIn("oril", log)
+        self.assertEqual(m.mapped, [])
+        self.assertEqual(struct.unpack("<I", m.mu.mem_read(MOD_BASE + len(m.code) + 12, 4))[0], 1)
+
+
 class TestSLog3ExtRetail(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -238,6 +276,39 @@ class TestSLog3ExtRetail(unittest.TestCase):
                 self.assertEqual(m.image(), bytes(img))
                 self.assertIn(f"err={err}", m.off())
                 self.assertEqual(m.image(), bytes(img))
+
+    def test_failed_write_with_verified_rollback(self) -> None:
+        """Word 92 keeps the stock value: ON fails, the rollback is read back and reported as done."""
+        m = Machine(self.blob, self.img)
+        m.inject_write_faults()
+        m.stuck[REC31 + 92 * 4] = 803 << 6
+        log = m.on()
+        self.assertIn(" st=write_err rb=stock ", log, log)
+        self.assertEqual(m.image(), self.img)
+        self.assertIn(" st=ok w=00000000 ", m.off())  # nothing of ours left to undo
+
+    def test_failed_rollback_is_reported_distinctly(self) -> None:
+        """Word 92 refuses ON, word 93 accepts only its first write: the rollback cannot restore 93."""
+        m = Machine(self.blob, self.img)
+        m.inject_write_faults()
+        m.stuck[REC31 + 92 * 4] = 803 << 6
+        m.freeze_after_first_write.add(REC31 + 93 * 4)
+        log = m.on()
+        self.assertNotIn("rb=stock", log, log)
+        self.assertIn(" st=write_err rb=fail ", log, log)
+        self.assertEqual(m.record()[93] >> 6, EXT_CODES_88_95[5])  # 867 stuck
+        self.assertEqual(struct.unpack("<I", m.mu.mem_read(MOD_BASE + len(m.code) + 12, 4))[0], 8)
+
+    def test_off_restores_a_known_partial_application(self) -> None:
+        """Top words each either stock or ours (a partial ON): OFF restores stock, ON still refuses."""
+        img = bytearray(self.img)
+        for i in range(88, 92):
+            struct.pack_into("<I", img, REC31 - B + i * 4, EXT_CODES_88_95[i - 88] << 6)
+        m = Machine(self.blob, bytes(img))
+        self.assertIn("err=top_moved", m.on())
+        self.assertEqual(m.image(), bytes(img))
+        self.assertIn(" st=ok w=00000008 ", m.off())
+        self.assertEqual(m.image(), self.img)
 
     def test_off_leaves_a_record_someone_else_changed(self) -> None:
         m = Machine(self.blob, self.img)

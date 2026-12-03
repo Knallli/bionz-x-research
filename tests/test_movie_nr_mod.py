@@ -14,7 +14,8 @@ Covers:
 4. Mutation: a package rebuilt with a wrong GOT slot address must fail closed (skipped unless
    ``arm-linux-gnueabi-gcc`` is available).
 6. Second NR block (image-quality-2, 2026-11-30): with "2nd NR block" = Off, Sony's CAMNRSTL on/off
-   (0x63975820, ApiIdx 1/2) returns all twelve outputs 0 for every bank 0..7 and query, and Sony's
+   (0x63975820, ApiIdx 1/2) returns all twelve outputs 0 for every bank 0..7 and query up to
+   65,534 (0xFFFF still passes the four q >= t gates: test_query_65535_boundary), and Sony's
    SetNrOnOff (0x63975A4C) publishes 00 00 00 00 01 00 (the state of Sony's own CamNrOnOff == 1 path);
    OFF and option changes restore the unit's words; a CamShadow save while ON keeps Backup stock.
 5. Persistence (nr-persist, 2026-11-30): while ON, CamShadow's pointer to the working copy
@@ -39,7 +40,7 @@ from project_paths import PROJECT_ROOT
 from src.a6400.mod_manager.smod import parse_smod
 
 MOD_PATH = PROJECT_ROOT / "mods/ilce_6400_8257/MovieNR.mod"
-MOD_SHA = "c559e9be40163bab5789b786ecd1af6c0dbf3dcb377f8630bb92a6aa1909c433"
+MOD_SHA = "bbb0f391a3e147fd64d645087e163b4c317429cab3f8c5ee4524d465c0936f92"
 BUILD_SCRIPT = PROJECT_ROOT / "mods/movie_nr/build_wsl.sh"
 AVCAM_PATH = (
     PROJECT_ROOT
@@ -168,6 +169,7 @@ class Machine:
         self.fds: dict[int, str] = {}
         self.next_fd = 3
         self.mapped_pas: list[int] = []
+        self.fail_write_pages: set[int] = set()  # PAs whose writable mmap2 fails (transient write error)
         mu.hook_add(uc.UC_HOOK_INTR, self._svc)
 
     def _svc(self, mu, _intno, _ud):
@@ -194,7 +196,9 @@ class Machine:
                 raise AssertionError("mmap2 on something other than /dev/mem")
             self.mapped_pas.append(a[5] << 12)
             va = (a[5] << 12) + VA2PA
-            if BK_VA <= va < BK_VA + self.bk_size:
+            if (a[2] & 2) and (a[5] << 12) in self.fail_write_pages:
+                ret = -12  # ENOMEM: the write cannot be made
+            elif BK_VA <= va < BK_VA + self.bk_size:
                 self.backup_prots.append(a[2])
                 if a[2] != 1:
                     raise AssertionError(f"Backup RAM page {va:#x} mapped with prot {a[2]}")
@@ -566,6 +570,139 @@ class TestMovieNrSecondBlockSynthetic(unittest.TestCase):
         self.assertEqual(m.image(), img)
 
 
+WORK_PAGE = (WORK - VA2PA) & ~0xFFF  # page of the block-1 switches
+CS_PAGE = (CS_PTR - VA2PA) & ~0xFFF  # page of CamShadow's pointer slot
+LIVE_VA0 = BK_VA + LIVE[0]
+FOREIGN = 0x64400000
+
+
+class TestMovieNrCamShadowOwnership(unittest.TestCase):
+    """PR #863 review (2026-11-30): the CamShadow redirect is re-read on every ON and option change,
+    a restore that fails is kept pending and retried, and an OFF that could not restore says so.
+    Invariant checked throughout: the switches are cleared only while CamShadow points at Backup."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.blob = MOD_PATH.read_bytes()
+
+    def _protected(self, m: Machine) -> None:
+        if m.work8()[:6] != STOCK8[:6] or m.s2() != S2_STOCK:
+            self.assertEqual(m.cs_slot(), LIVE_VA0, "NR state changed while CamShadow points at the working copy")
+
+    def test_on_after_off_found_the_slot_moved_back(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        self.assertIn(" st=ok ", m.on())
+        m.mu.mem_write(CS_PTR, struct.pack("<I", WORK))  # e.g. a CamShadow re-init while ON
+        self.assertIn(" st=ok ", m.off())
+        self.assertEqual(m.image(), img)
+        log = m.on()
+        self.assertIn(" st=ok ", log, log)
+        self.assertEqual(m.work8(), bytes(6) + STOCK8[6:])
+        self._protected(m)
+        self.assertIn(f" cs={LIVE_VA0:08x}", log)  # the slot value read, not a remembered one
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+
+    def test_option_change_after_the_slot_moved_back_reprotects(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.on()  # defaults: block 1 off
+        m.mu.mem_write(CS_PTR, struct.pack("<I", WORK))
+        m.set_opts(0, 1)
+        log = m.cfg()
+        self.assertIn("cs_lost", log, log)
+        self.assertIn(" st=ok ", log, log)
+        self._protected(m)
+        self.assertEqual(m.cs_slot(), LIVE_VA0)
+        self.assertEqual(m.work8()[:6], bytes(6))
+        self.assertEqual(m.s2()[0x1B20], b"\xff" * 16)
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+
+    def test_option_change_with_a_foreign_slot_restores_and_stops(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.on()
+        m.mu.mem_write(CS_PTR, struct.pack("<I", FOREIGN))
+        m.set_opts(0, 1)
+        log = m.cfg()
+        self.assertIn("cs_lost", log, log)
+        self.assertIn("err=cs_tab", log, log)
+        want = bytearray(img)
+        struct.pack_into("<I", want, CS_PTR - B, FOREIGN)
+        self.assertEqual(m.image(), bytes(want))  # switches back to stock, the foreign slot left alone
+        self.assertEqual(m.bss_state()["active"], 0)
+        self.assertIn("not active", m.off())
+
+    def test_failed_slot_restore_is_reported_and_retried(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.on()
+        m.fail_write_pages.add(CS_PAGE)
+        log = m.off()
+        self.assertNotIn(" st=ok", log, log)
+        self.assertIn(" st=fail", log, log)
+        self.assertEqual(m.work8(), STOCK8)
+        self.assertEqual(m.cs_slot(), LIVE_VA0)  # still redirected: harmless, and retried
+        log2 = m.off()  # a second OFF must not claim success without restoring
+        self.assertNotIn(" st=ok", log2, log2)
+        self.assertNotIn("not active", log2, log2)
+        m.fail_write_pages.clear()
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+        self.assertIn("not active", m.off())
+
+    def test_on_after_a_failed_slot_restore_keeps_the_redirect(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.on()
+        m.fail_write_pages.add(CS_PAGE)
+        m.off()
+        m.fail_write_pages.clear()
+        log = m.on()
+        self.assertIn(" st=ok ", log, log)
+        self.assertEqual(m.work8(), bytes(6) + STOCK8[6:])
+        self._protected(m)
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+
+    def test_failed_word_restore_keeps_the_redirect_and_is_retried(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.set_opts(0, 1)
+        m.on()
+        m.fail_write_pages.add(WORK_PAGE)
+        log = m.off()
+        self.assertIn(" st=fail", log, log)
+        self.assertNotIn(" st=ok", log, log)
+        self._protected(m)
+        self.assertEqual(m.cs_slot(), LIVE_VA0)  # switches not back yet: the redirect stays
+        log2 = m.off()
+        self.assertIn(" st=fail", log2, log2)
+        self.assertNotIn("not active", log2, log2)
+        log3 = m.on()  # an ON in between must not take the cleared words for the unit's stock
+        self.assertNotIn(" st=ok", log3, log3)
+        self._protected(m)
+        m.fail_write_pages.clear()
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+
+    def test_on_after_a_failed_word_restore_saves_the_stock_words(self) -> None:
+        img = _synthetic_image()
+        m = Machine(self.blob, img)
+        m.on()
+        m.fail_write_pages.add(WORK_PAGE)
+        m.off()
+        m.fail_write_pages.clear()
+        log = m.on()
+        self.assertIn(" st=ok ", log, log)
+        self.assertEqual(m.bss_state()["saved0"], struct.unpack("<I", STOCK8[:4])[0])
+        self._protected(m)
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), img)
+
+
 class TestMovieNrRealFirmwareUnicorn(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -645,6 +782,33 @@ class TestMovieNrRealFirmwareUnicorn(unittest.TestCase):
         self.assertEqual(m.backup()[LIVE[0] : LIVE[0] + 8], STOCK8)
         self.assertIn(" st=ok", m.off())
         self.assertEqual(m.cs_slot(), WORK)
+        self.assertEqual(m.image(), self.img)
+
+    def test_sony_camshadow_save_after_slot_reset_and_option_change(self) -> None:
+        """PR #863 review: CamShadow's slot is put back on the working copy while ON, then an option
+        changes. Sony's save must still find Backup's own copy, never the modified working copy."""
+        m = Machine(self.blob, self.img)
+        bk = m.backup()
+        self.assertIn(" st=ok ", m.on())
+        m.mu.mem_write(CS_PTR, struct.pack("<I", WORK))
+        m.set_opts(0, 1)
+        self.assertIn(" st=ok ", m.cfg())
+        self.assertEqual(m.sony_cs_write(0x0003002E), [(0x0003002E, BK_VA + LIVE[0])])
+        self.assertEqual(m.backup(), bk)
+        self.assertIn(" st=ok", m.off())
+        self.assertEqual(m.image(), self.img)
+
+    def test_query_65535_boundary(self) -> None:
+        """A 16-bit query of 0xFFFF still passes the four "q >= t" gates (t = 0xFFFF is the largest
+        table value): block 2 is all-off for queries 0..65,534 only. Documents the limit."""
+        m = Machine(self.blob, self.img)
+        m.set_opts(1, 1)
+        self.assertIn(" stl=o st=ok ", m.on())
+        for bank in range(8):
+            self.assertEqual(m.sony_stl(bank, 0xFFFE), (bytes(12), bytes.fromhex("000000000100")), bank)
+            sw, _hw = m.sony_stl(bank, 0xFFFF)
+            self.assertNotEqual(sw, bytes(12), bank)
+        m.off()
         self.assertEqual(m.image(), self.img)
 
     def test_hazard_is_detected_without_the_redirect(self) -> None:

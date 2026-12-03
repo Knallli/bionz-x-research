@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, app-experimental]
   pull_request:
-    branches: [main]
+    branches: [main, app-experimental]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -142,7 +142,7 @@ jobs:
 
       - name: Run doc/status verification (docs-only PR)
         if: needs.changes.outputs.docs_only == 'true'
-        run: python -m unittest tests.test_knowledge_map tests.test_research_status_sync tests.test_research_status_dashboard tests.test_avcam_status_svg -q
+        run: python -m unittest tests.test_knowledge_map tests.test_research_status_sync tests.test_research_status_dashboard tests.test_avcam_status_svg tests.test_pages_site -q
 
       - name: Run full offline test suite
         if: needs.changes.outputs.docs_only != 'true'
@@ -197,10 +197,17 @@ jobs:
           T="$RUNNER_TEMP"
           CI_SKIP_SYSROOT=1 bash tools/native_camera/mlv2/build_wsl.sh $T/ci-mlv2
           python tools/native_camera/mlv2/test_mlv2_unicorn.py $T/ci-mlv2
+          python tools/native_camera/mlv2/test_mlv2_guard_host.py $T/ci-mlv2 $T/ci-mlv2-guard
           CI_SKIP_SYSROOT=1 MLV2_TARGET=a6100 bash tools/native_camera/mlv2/build_wsl.sh $T/ci-mlv2-a6100
           # ILCE-7M3 4.04 (E0807): gcc build, cave/core size checks in package.py, NEON check in build_wsl.sh
           CI_SKIP_SYSROOT=1 MLV2_TARGET=ilce_7m3 bash tools/native_camera/mlv2/build_wsl.sh $T/ci-mlv2-a7m3
           python -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['shim']['bytes'] <= 2048 and b['core']['bytes'] <= 65536, b; print('ilce_7m3 shim', b['shim']['bytes'], 'core', b['core']['bytes'])" $T/ci-mlv2-a7m3/build.json
+          # ILCE-7RM3A 8.2.6.0 (E2768): the 4.04 menu code at its own offsets; same checks
+          CI_SKIP_SYSROOT=1 MLV2_TARGET=ilce_7rm3a bash tools/native_camera/mlv2/build_wsl.sh $T/ci-mlv2-a7rm3a
+          python -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['shim']['bytes'] <= 2048 and b['core']['bytes'] <= 65536, b; print('ilce_7rm3a shim', b['shim']['bytes'], 'core', b['core']['bytes'])" $T/ci-mlv2-a7rm3a/build.json
+          # ZV-E10 2.02 (E2770): gcc build; the Unicorn harnesses need the firmware files and run offline
+          CI_SKIP_SYSROOT=1 MLV2_TARGET=zv_e10 bash tools/native_camera/mlv2/build_wsl.sh $T/ci-mlv2-zve10
+          python -c "import json,sys; b=json.load(open(sys.argv[1])); assert b['shim']['bytes'] <= 2048 and b['core']['bytes'] <= 65536, b; print('zv_e10 shim', b['shim']['bytes'], 'core', b['core']['bytes'])" $T/ci-mlv2-zve10/build.json
           bash mods/menu_touch_full/build_mtf_v2_wsl.sh $T/ci-mtf
           python mods/menu_touch_full/test_mtf_v2_unicorn.py $T/ci-mtf
 

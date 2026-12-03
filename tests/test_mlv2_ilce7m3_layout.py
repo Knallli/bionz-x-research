@@ -88,7 +88,7 @@ class TestIlce7m3Wiring(unittest.TestCase):
                              ('RECT_TBL1_SLOT6', layout.RECT_TABLES['rect_tbl1_slot6']['a7m3']),
                              ('RECT_TBL2_SLOT6', layout.RECT_TABLES['rect_tbl2_slot6']['a7m3'])):
             self.assertIn(f'#define {macro:<21} (REF_VIEW_BASE + 0x{value:x}u)', block)
-        orig = text[text.index('#ifdef MLV2_TARGET_ILCE7M3\n/* 4.04: root'):]
+        orig = text[text.index('defined(MLV2_TARGET_ILCE7M3) || defined(MLV2_TARGET_ILCE7RM3A)\n/* 4.04: root'):]
         orig = orig[:orig.index('#else')]
         arrays = re.findall(r'orig_(set_root|refresh|open_item)\[\d+\] = \{(.*?)\};', orig, re.S)
         self.assertEqual(len(arrays), 3)

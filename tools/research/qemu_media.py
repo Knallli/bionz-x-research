@@ -21,12 +21,33 @@ SD_DRIVE = 'a6400-sd'
 SD_NODE = 'a6400-sd-image'
 
 
+def sd_image_file(image: Path) -> Path:
+    """Resolve an SD-image path and refuse anything that is not a plain file.
+
+    This runs before any digest/open: a symlink is resolved first and the
+    resulting inode must be a regular file, so ``/dev/...`` block devices,
+    directories and FIFOs are refused without ever being read.
+    """
+    probe = Path(image).expanduser()
+    if not probe.exists():
+        raise ValueError(f'SD image does not exist: {probe}')
+    resolved = probe.resolve()
+    info = resolved.stat()
+    if stat.S_ISDIR(info.st_mode):
+        raise ValueError(f'SD image path is a directory: {resolved}')
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(
+            'The SD medium must be a regular file, not a block/character device or FIFO: '
+            f'{resolved}')
+    return resolved
+
+
 def sd_blockdev(image: Path, sha256: str, inputs: Path, run_dir: Path) -> dict:
     if not re.fullmatch(r'[0-9a-f]{64}', sha256):
         raise ValueError('SD_SHA256 must identify the raw card contents (64 lowercase hex digits)')
-    image = image.resolve(strict=True)
+    image = sd_image_file(image)
     info = image.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+    if info.st_nlink != 1:
         raise ValueError('The SD medium must be a regular, non-hardlinked image file')
     if image.is_relative_to(inputs.resolve()) or image.is_relative_to(run_dir.resolve()):
         raise ValueError('The SD medium must be outside firmware inputs and the disposable run directory')

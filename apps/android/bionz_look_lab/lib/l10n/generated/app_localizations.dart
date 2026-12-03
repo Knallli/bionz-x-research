@@ -263,8 +263,8 @@ abstract class AppLocalizations {
   /// No description provided for @emptyHintHome.
   ///
   /// In en, this message translates to:
-  /// **'Tap the camera card above to connect to the a6400 5 GHz hotspot.'**
-  String get emptyHintHome;
+  /// **'Tap the camera card above to connect to the {camera} 5 GHz hotspot.{vowel, select, other{}}'**
+  String emptyHintHome(String camera, String vowel);
 
   /// No description provided for @emptyHintGallery.
   ///
@@ -295,6 +295,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Background sync is off.'**
   String get syncOff;
+
+  /// Android's daily limit for the sync service (6 hours in 24 in the background) stopped the sync; with the app open, it may run again.
+  ///
+  /// In en, this message translates to:
+  /// **'Android paused the sync for today: it had run in the background for too long. Tap Start to run it again.'**
+  String get syncPausedAndroidLimit;
+
+  /// No description provided for @syncPausedAndroidRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Android did not let the sync run in the background. Tap Start to run it again.'**
+  String get syncPausedAndroidRefused;
+
+  /// No description provided for @syncPausedNoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera for 10 minutes, so the sync stopped to save battery. Tap Start when the camera is on.'**
+  String get syncPausedNoCamera;
 
   /// No description provided for @syncFilesWaiting.
   ///
@@ -973,6 +991,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your phone is not on the camera\'s Wi-Fi yet. Check the network name and password, then connect from here.'**
   String get testNotOnCameraWifiJoin;
+
+  /// No description provided for @testPhoneWifiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s Wi-Fi is off, so it cannot reach the camera. Turn it on, then test again.'**
+  String get testPhoneWifiOff;
 
   /// No description provided for @addressCustomNotice.
   ///
@@ -1772,6 +1796,18 @@ abstract class AppLocalizations {
   /// **'Looking for your camera… The phone rejoins {ssid} by itself when the camera is back.'**
   String cameraLinkSearching(String ssid);
 
+  /// No description provided for @cameraLinkWifiOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s Wi-Fi is off. Turn it on to join the camera: the app connects by itself as soon as Wi-Fi is back.'**
+  String get cameraLinkWifiOff;
+
+  /// No description provided for @cameraLinkTurnOnWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Wi-Fi'**
+  String get cameraLinkTurnOnWifi;
+
   /// No description provided for @cameraLinkNotFound.
   ///
   /// In en, this message translates to:
@@ -1781,13 +1817,13 @@ abstract class AppLocalizations {
   /// No description provided for @cameraLinkNotJoined.
   ///
   /// In en, this message translates to:
-  /// **'The phone did not join {ssid}: Android\'s window was closed, or the password does not match wifisync.cfg. Check the password, then tap Connect again.'**
+  /// **'The phone did not join {ssid}. Android does not say why. Most often, Android\'s window was closed, the password is not the one in wifisync.cfg, or the camera went to sleep or out of reach. Tap Connect to try again.'**
   String cameraLinkNotJoined(String ssid);
 
   /// No description provided for @cameraLinkRefused.
   ///
   /// In en, this message translates to:
-  /// **'Android asked again and the request was refused, or the password is wrong. Tap Connect, then choose {ssid} in Android\'s window.'**
+  /// **'Android said no to {ssid} twice in a row, within seconds. Most often, its window came back and was closed. Tap Connect, then choose {ssid} in Android\'s window. If it happens again, check the password in wifisync.cfg.'**
   String cameraLinkRefused(String ssid);
 
   /// No description provided for @cameraLinkTimeout.
@@ -1937,8 +1973,8 @@ abstract class AppLocalizations {
   /// No description provided for @obCameraBody.
   ///
   /// In en, this message translates to:
-  /// **'Photos come from WiFiSync, a mod that runs on the camera. So far it is built for one camera.'**
-  String get obCameraBody;
+  /// **'Photos come from WiFiSync, a mod that runs on the camera. So far it is built for {count, plural, =1{one camera} =2{two cameras} other{{count} cameras}}.'**
+  String obCameraBody(int count);
 
   /// No description provided for @obGroupSupported.
   ///
@@ -1955,13 +1991,19 @@ abstract class AppLocalizations {
   /// No description provided for @obCameraFirmware.
   ///
   /// In en, this message translates to:
-  /// **'Firmware 2.00, both builds ({first} and {second}). Each build has its own WiFiSync package.'**
-  String obCameraFirmware(String first, String second);
+  /// **'Firmware {firmware}, both builds ({first} and {second}). Each build has its own WiFiSync package.'**
+  String obCameraFirmware(String firmware, String first, String second);
+
+  /// No description provided for @obCameraFirmwareOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Firmware {firmware}, build {build}.'**
+  String obCameraFirmwareOne(String firmware, String build);
 
   /// No description provided for @obCameraEarly.
   ///
   /// In en, this message translates to:
-  /// **'WiFiSync has run on an ILCE-6400 at firmware 2.00, build 8.2.5.7, including a sync that resumed after the camera\'s power-save sleep. Build 8.2.6.0 is checked offline only so far.'**
+  /// **'WiFiSync has run on an ILCE-6400 at firmware 2.00, build 8.2.5.7, including a sync that resumed after the camera\'s power-save sleep. Build 8.2.6.0 is checked offline only so far. For the ILCE-6400A (firmware 1.01, build 8.2.7.6), WiFiSync is tested in an emulator only so far.'**
   String get obCameraEarly;
 
   /// No description provided for @obNotYetDetail.
@@ -2385,8 +2427,14 @@ abstract class AppLocalizations {
   /// No description provided for @obInstallPackageAny.
   ///
   /// In en, this message translates to:
-  /// **'Firmware 2.00 comes in two builds: {first}, and {second}, the one Sony\'s public updater installs. Each has its own WiFiSync package: take the one for your camera\'s build.'**
-  String obInstallPackageAny(String first, String second);
+  /// **'Firmware {firmware} comes in two builds: {first}, and {second}, the one Sony\'s public updater installs. Each has its own WiFiSync package: take the one for your camera\'s build.'**
+  String obInstallPackageAny(String firmware, String first, String second);
+
+  /// No description provided for @obInstallPackageOne.
+  ///
+  /// In en, this message translates to:
+  /// **'On this camera, WiFiSync is made for firmware {firmware} (build {build}). Check the firmware version in the camera\'s menu.'**
+  String obInstallPackageOne(String firmware, String build);
 
   /// No description provided for @obCompatTitle.
   ///
@@ -2397,8 +2445,14 @@ abstract class AppLocalizations {
   /// No description provided for @obCompatBody.
   ///
   /// In en, this message translates to:
-  /// **'WiFiSync, the mod that sends photos to the app, is built for the ILCE-6400 (firmware 2.00) only so far.'**
-  String get obCompatBody;
+  /// **'WiFiSync, the mod that sends photos to the app, is built only for these cameras so far: {cameras}.'**
+  String obCompatBody(String cameras);
+
+  /// No description provided for @obCompatCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} (firmware {firmware})'**
+  String obCompatCamera(String model, String firmware);
 
   /// No description provided for @obCompatPhotosTitle.
   ///

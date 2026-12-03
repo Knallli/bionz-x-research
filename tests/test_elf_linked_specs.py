@@ -294,18 +294,25 @@ class TrackedLedgers(unittest.TestCase):
                 records = specs.read_ledger(path)
                 linked.check_ledger(records)
                 graded = {}
+                superseded = {}
                 for shard_path in sorted((map_dir / "shards").glob("*.json")):
                     shard = json.loads(shard_path.read_text(encoding="utf-8"))
                     for item in shard["exports"]:
                         if item["evidence"] == [linked.EVIDENCE]:
                             graded[item["symbol"]] = (shard["domain"], item["state"])
+                        elif linked.EVIDENCE in item["evidence"]:
+                            superseded[item["symbol"]] = (shard["domain"], item["state"])
                     block = shard["functions"]
                     self.assertEqual(block["total"], block["unmapped"] + block["located"]
                                      + block["decompiled"] + block["spec_ready"])
                 expected = {name: (record["shard"], record["state"]) for record in records
                             if record["state"] != linked.STATE_KEPT
                             for name in record["symbols"]}
-                self.assertEqual(graded, expected)
+                for name, (domain, state) in superseded.items():
+                    self.assertIn(name, expected)
+                    self.assertEqual(domain, expected[name][0])
+                    self.assertIn(state, ("DECOMPILED", "SPEC_READY"))
+                self.assertEqual(graded, {k: v for k, v in expected.items() if k not in superseded})
 
 
 if __name__ == "__main__":

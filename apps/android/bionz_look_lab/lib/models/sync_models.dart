@@ -179,6 +179,7 @@ class SyncSnapshot {
     this.syncNowAsked = 0,
     this.syncNowAnswered = 0,
     this.syncNowComing = 0,
+    this.syncPaused = '',
     this.recentFiles = const [],
     this.cameraQueue = const [],
     this.live = const LiveSession(),
@@ -241,6 +242,12 @@ class SyncSnapshot {
   final int syncNowAsked;
   final int syncNowAnswered;
   final int syncNowComing;
+
+  /// Why the sync stopped by itself (SyncPause.kt): "androidLimit"
+  /// (Android's daily time for background sync is used up),
+  /// "androidRefused", "noCamera" (none for 10 minutes); "" otherwise.
+  /// Kept until the next start.
+  final String syncPaused;
   final List<SyncedFile> recentFiles;
 
   /// Files still on the camera, newest first (live gallery).
@@ -300,6 +307,7 @@ class SyncSnapshot {
       syncNowAsked: (map['syncNowAsked'] as num?)?.toInt() ?? 0,
       syncNowAnswered: (map['syncNowAnswered'] as num?)?.toInt() ?? 0,
       syncNowComing: (map['syncNowComing'] as num?)?.toInt() ?? 0,
+      syncPaused: (map['syncPaused'] as String?) ?? '',
       recentFiles: rawFiles
           .whereType<Map<dynamic, dynamic>>()
           .map(SyncedFile.fromMap)

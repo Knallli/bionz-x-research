@@ -1,6 +1,6 @@
-# Sony BIONZ X Mod Manager (Windows GUI)
+# Sony BIONZ X Mod Manager (Windows, macOS & Linux)
 
-The **BIONZ X Mod Manager** provides a modern Windows desktop interface (WebView2 / Microsoft Edge, both part of Windows) for toggling camera mods **ON / OFF** and installing them in one click.
+The **BIONZ X Mod Manager** provides a desktop interface (Edge WebView2 on Windows, native WebKit/Qt on macOS/Linux, plus a `127.0.0.1` `--web` browser fallback) for toggling camera mods **ON / OFF**, staging SD-boot archives, and installing runtime mods. ILCE-6400/6400A are the established targets; **ILCE-6100 (FW 1.00)** is offline/fixture-verified only and has not been tested on a physical camera.
 
 ## Install (Windows, offline, nothing else to install)
 
@@ -70,53 +70,53 @@ PMCA's Senser path (`senserShellCommand(driverName="libusb")`) needs WinUSB (or 
 | `error: The key material this operation needs is not set up.` | That message comes from the Rust `pmca-console serviceshell`, which ships without Senser keys. Use the Mod Manager (Python Sony-PMCA-RE Senser path) instead. |
 | Service mode times out or "Camera USB driver required" | Open **Camera USB Driver...**, install WinUSB for the listed device(s), then retry. |
 | Camera refuses to switch to service mode | Set `USB Connection` to **Auto** (not permanent Mass Storage), reconnect, and retry. |
-| Unsupported body (e.g. `ILCE-6100`, which has no Sony firmware updater to dump) | **Scan Camera**, then **Export Onboarding Bundle (.zip)**. It is read-only and writes nothing to the camera; send the zip to the developers. |
+| Unsupported body (e.g. `ILCE-6100A`, FW 1.01, or any model not listed above) | **Scan Camera**, then **Export Onboarding Bundle (.zip)**. It is read-only and writes nothing to the camera; send the zip to the developers. |
 
 ## Run from a Checkout (developers, macOS, Linux)
 
-Double-click [`scripts/launch_mod_manager.bat`](../scripts/launch_mod_manager.bat), or run directly from the repository root:
+Double-click [`scripts/launch_mod_manager.bat`](../scripts/launch_mod_manager.bat) on Windows, or run from the repository root:
 
 ```powershell
-# Desktop mode (WebView2; falls back to an Edge app window, then the default browser)
+# Desktop mode (WebView2 on Windows, WebKit/Qt on macOS/Linux; falls back to an app window, then the default browser, and --web when no display is available)
 .\.venv-gui\Scripts\python.exe -m tools.mod_manager_gui
 
 # Browser fallback mode (bound strictly to 127.0.0.1)
 .\.venv\Scripts\python.exe -m tools.mod_manager_gui --web
 ```
 
-On macOS or Linux run `scripts/launch_mod_manager.sh` (same `.venv-gui/` provisioning, without `pywin32`/`comtypes`; on Linux it adds `pywebview[qt]` because an isolated venv cannot see the system GTK bindings). `scripts/build_mod_manager_exe.sh` is the matching PyInstaller packager.
+On macOS or Linux run `scripts/launch_mod_manager.sh` (provisions `.venv-gui/`, adding `pywebview[qt]` on Linux). `scripts/build_mod_manager_exe.sh` is the matching PyInstaller packager.
 
-`launch_mod_manager.bat` isolates optional GUI/USB packages (`requirements-gui.txt`) in `.venv-gui/` so the preserved offline test `.venv/` stays untouched.
+- **Linux USB permissions (`udev`):** To probe or talk to Sony cameras over `libusb` without root, add `/etc/udev/rules.d/99-sony-camera.rules`:
+  `SUBSYSTEM=="usb", ATTR{idVendor}=="054c", MODE="0660", TAG+="uaccess"` and run `sudo udevadm control --reload-rules && sudo udevadm trigger`.
+- **macOS USB Mass Storage:** Unmount the camera SD volume in Finder / Disk Utility before starting Senser operations so `IOUSBMassStorageDriver` releases exclusive access.
 
 ## What You Can Toggle
 
 1. **Runtime Camera Mods (`RAM-Only · Mod Loader v2`):**
-   - **Menu Touch Full (`MTF2`)** — verified full touch navigation in Sony's menu.
-   - **Arrivederci v5** — camera-verified (`mlv2-layout-build-4`, SMOD v2) ARRI Classic look for S-Log3 / S-Gamut3.Cine (`Movie`), automatically fetched and SHA-256 verified by **Download / Prepare Tools** and the standalone packager. Always toggle **OFF** in camera `MENU -> Mods` before powering off so Sony's backup does not keep the matrix.
-   - **Mods Tab Icon (`ModsTabLook`)** — custom `MODS` tab icon (requires built `.mod` output).
-   - **Open Gate 3:2 (`Sensor Stage` / `Full 3240x2160 Canvas`)** — mutually exclusive, experimental offline-verified builds.
-   - **Custom `.mod` binaries** — drag and drop onto the window or click **+ Add Custom .mod**; validated against the SMOD v1/v2 header and FNV-1a checksum before staging.
-2. **Permanent Firmware Tweaks (`PMCA Flash`):**
-   - **Unlimited Video Recording** (`recLimit`)
-   - **Unlimited 4K Recording** (`recLimit4k`)
-   - **Unlock All 35 Languages** (`language`)
-   - **PAL / NTSC Selector** (`palNtscSelector`)
-   - Click **Read Current from Camera** to read live states via PMCA Senser before making changes. Only changed tweaks are written, and every permanent write requires explicit confirmation.
+   - **ILCE-6400 (`FW 2.00`):** Menu Touch Full (`MTF2`), Arrivederci v5, Mods Tab Icon (`ModsTabLook`), Open Gate 3:2 (`Sensor Stage` / `Full 3240x2160 Canvas`).
+   - **ILCE-6400A (`FW 1.01`):** Menu Touch Full, Arrivederci v5, Mods Tab Icon, Open Gate stages, PhotonBin 6MP, RCRAW diagnostics.
+   - **ILCE-6100 (`FW 1.00`):** PhotonBin 6MP (`PhotonBin6MP.mod`, hardware-verified per E9104), plus optional locally built `ClassicChrome.mod` / `FilmTexture.mod`.
+   - **Custom `.mod` binaries** — drag and drop onto the window or click **+ Add Custom .mod**; validated against the SMOD v1/v2 header and FNV-1a checksum and isolated per target profile.
+2. **Permanent Firmware Tweaks (`PMCA Flash`, `ILCE-6400` / Senser-capable bodies only):**
+   - **Unlimited Video Recording** (`recLimit`), **Unlimited 4K Recording** (`recLimit4k`), **Unlock All 35 Languages** (`language`), **PAL / NTSC Selector** (`palNtscSelector`).
+   - Blocked fail-closed on `ILCE-6100` (`sd_boot_only`) and `ILCE-6400A` (`jiritsu_ram_only`).
 
 ## 1-Click Install Flow
 
-1. Choose your **Target** profile in the top bar (`ILCE-6400 (FW 2.00)` by default, or `ILCE-6400A (FW 1.01)`), connect your Sony camera via USB in **Mass Storage** mode, and click **Scan Camera**.
+1. Choose your **Target** profile in the top bar (`ILCE-6400 (FW 2.00)`, `ILCE-6400A (FW 1.01)`, or `ILCE-6100 (FW 1.00)`), connect your Sony camera via USB in **Mass Storage** mode, and click **Scan Camera**.
 2. Toggle desired runtime mods and/or PMCA tweaks **ON** or **OFF**.
 3. Click **1-Click Install to Camera**:
-   - **First-time camera setup:** verifies `usb_extcmd.ko` and `libusbcmd.so` via Senser (`ILCE-6400` / `ILCE-7C`), installs the pinned native USB debugger to `/setting` with read-back verification, and guides you through a single camera power-cycle.
-   - **Unsupported or blocked bodies:** `ILCE-6400A` is blocked from Senser FileControl unless a native debugger session is already active; `ZV-E10` and `ILCE-7C` allow PMCA flash tweaks via Senser while blocking cross-target Mod Loader v2 builds; unrecognized models are routed to a read-only onboarding `.zip` without writing to the camera.
-   - **Mod Loader v2 & runtime sync:** runs `mlv2_guard_arm check`, atomically pushes `core.bin` and toggled-ON `.mod` files to `/tmp_bt/mods/` with read-back verification, removes toggled-OFF managed `.mod` files, applies hooks (or hot-reloads), verifies branch targets, and saves a timestamped JSON receipt.
+   - **First-time camera setup (`ILCE-6400` / `ILCE-7C`):** verifies `usb_extcmd.ko` and `libusbcmd.so` via Senser, installs the pinned native USB debugger to `/setting` with read-back verification, and guides you through a single camera power-cycle.
+   - **Blocked / SD-boot bodies (`ILCE-6100`, `ILCE-6400A`):** blocked fail-closed from Senser FileControl and PMCA flash tweaks unless an active native debugger session is already running; on `ILCE-6100` active debugger sessions also verify `/usr/lib/CautionConfig.so` MD5 (`a19110bd...`) to reject `ILCE-6100A` (`1.01`) mismatches.
+   - **Mod Loader v2 & runtime sync:** runs `mlv2_guard_arm check`, atomically pushes `core.bin` and toggled-ON `.mod` files to `/tmp_bt/mods/` with read-back verification, removes toggled-OFF managed `.mod` files, applies hooks (or hot-reloads SMOD v2 modules), verifies branch targets, and saves a timestamped JSON receipt.
 
-## SD Card Sync
+## SD Card Sync & SD-Boot (`MLV2.TAR`)
 
-Switch to the **SD Card Sync** tab to stage toggled-ON `.mod` files directly onto a removable FAT32/exFAT SD card (`<Drive>:\mods\`) with SHA-256 read-back verification and `SHA256SUMS.txt` output. Fixed system drives are never listed.
+Switch to the **SD Card Sync** tab to detect removable FAT32/exFAT SD cards across Windows, macOS (`/Volumes` via `diskutil`), and Linux (`/proc/mounts` + `/sys/block`, including internal `mmcblk` SD card readers; fixed/non-FAT disks and disk images are excluded):
+- **Export SD-Boot `MLV2.TAR`:** packages your active target's Mod Loader v2 build and toggled-ON `.mod` files into `<SD>/MLV2.TAR` with SHA-256 read-back verification and writes the matching `mlv2_sd_boot.sh` (`set -- <sha256>`). Note: physical cameras read `MLV2.TAR` at boot and require `/setting/mlv2_sd_boot.sh` on the camera to contain the matching archive SHA-256.
+- **Sync `mods/` Folder Only:** stages `.mod` files and `SHA256SUMS.txt` into `<SD>/mods/` (used only when `/mnt/mmca1` is manually mounted or under QEMU).
 
-## Standalone Windows Package (.exe)
+## Standalone Package (Windows .exe / macOS / Linux)
 
 Build a self-contained, offline Windows bundle:
 
@@ -126,6 +126,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_mod_manager_exe.ps1 -Wd
 powershell -ExecutionPolicy Bypass -File .\installer\audit_dependencies.ps1 -Path dist\BionzX-Mod-Manager -NoVcRuntime wdi-simple.exe
 iscc /DAppVersion=1.0.0 installer\BionzX-Mod-Manager.iss
 ```
+
+On macOS/Linux, build with `bash ./scripts/build_mod_manager_exe.sh` (switches: `--mlv2-dir <path>`, `--skip-release-download`, `--include-debugger-binaries`, `--onefile`). `--mlv2-dir` is routed to the matching target's `bundled_tools/` slot (verified through `build.json["target"]`). macOS/Linux builds are untested on real hardware here.
 
 - `build_wdi_simple.ps1` needs Visual Studio 2022 (C++), git, curl and 7-Zip. It forces the static CRT and audits the result.
 - The packager fails rather than shipping a build that needs a download. That covers PMCA, Mod Loader v2, Arrivederci, the USB debugger payloads and `wdi-simple.exe`.

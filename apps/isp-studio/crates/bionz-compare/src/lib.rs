@@ -31,9 +31,13 @@ pub struct InputId {
     pub sha256: String,
 }
 
+pub fn bytes_sha256(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
 pub fn file_sha256(path: &Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
-    Some(hex(&Sha256::digest(bytes)))
+    Some(bytes_sha256(&bytes))
 }
 
 pub fn delta_e2000(lab1: [f64; 3], lab2: [f64; 3]) -> f64 {

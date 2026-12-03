@@ -6,9 +6,10 @@ use std::path::{Path, PathBuf};
 use bionz_core::{IntegerParams, OraclePreset, Profile};
 use bionz_fit::{decompose, recipe_cube, Recipe};
 use bionz_preset::{
-    apply_fitted_gamma, apply_movie_gamma, compose_stock_matrix, emit_film_sim_data, emit_live_header, emit_live_smod_v2,
-    emit_smod_v2, integer_params_from_compiled, load_bzlook, load_bzlook_bytes, pack_refadr, parse_cube,
-    stock_params_from_compiled, store_bzlook, unpack_a6lt, Bzlook, CompiledTables, LookMeta,
+    apply_fitted_gamma, apply_movie_gamma, compose_stock_matrix, emit_film_sim_data, emit_live_header,
+    emit_live_smod_v2_with_cfgs, emit_smod_v2, film_post_cfg_for_recipe, integer_params_from_compiled, load_bzlook,
+    load_bzlook_bytes, pack_refadr, parse_cube, stock_params_from_compiled, store_bzlook, unpack_a6lt, Bzlook,
+    CompiledTables, LookMeta,
 };
 
 use crate::bundled_presets;
@@ -134,8 +135,8 @@ pub fn load_bundled_library() -> (Vec<Entry>, Vec<String>) {
 }
 
 /// Disk presets first, then every bundled preset whose name is not already in the library. The
-/// portable executable therefore starts with all twelve looks when nothing is on disk beside it, and
-/// a user's updated copy of a preset still wins.
+/// portable executable therefore starts with all thirteen looks when nothing is on disk beside it,
+/// and a user's updated copy of a preset still wins.
 pub fn load_library_with_bundled(dir: Option<&Path>) -> (Vec<Entry>, Vec<String>) {
     let (mut entries, mut errors) = dir.map(load_library).unwrap_or_default();
     let (bundled, bundled_errors) = load_bundled_library();
@@ -252,7 +253,7 @@ pub fn live_candidates<'a>(all: &'a [Entry], target: &str) -> (Vec<(&'a str, &'a
     (looks, skipped)
 }
 
-/// Write the Live Picker `FilmSimulations.mod` (up to 15 looks, switched live in Live View) for the
+/// Write the Live Picker `FilmSimulations.mod` (up to 20 looks, switched live in Live View) for the
 /// selected bodies. Same destination rules as [`export_mods`].
 pub fn export_live_mods(dir: &Path, all: &[Entry], targets: ModTargetSelection) -> Result<Vec<PathBuf>, String> {
     let both = targets == ModTargetSelection::Both;
@@ -266,7 +267,16 @@ pub fn export_live_mods(dir: &Path, all: &[Entry], targets: ModTargetSelection) 
             ));
         }
         let owned: Vec<(String, CompiledTables)> = looks.iter().map(|(name, table)| ((*name).to_string(), (*table).clone())).collect();
-        let blob = emit_live_smod_v2(target, &owned).map_err(|e| format!("{target}: {e}"))?;
+        let cfgs: Vec<[u8; 4]> = looks
+            .iter()
+            .map(|(name, _)| {
+                all.iter()
+                    .find(|e| e.name == *name)
+                    .map(|e| film_post_cfg_for_recipe(&e.look.recipe_toml))
+                    .unwrap_or(bionz_preset::smod_v2::DEFAULT_FILM_POST_CFG)
+            })
+            .collect();
+        let blob = emit_live_smod_v2_with_cfgs(target, &owned, Some(&cfgs)).map_err(|e| format!("{target}: {e}"))?;
         let folder = mod_folder(dir, target, both);
         std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let path = folder.join(bionz_preset::smod_v2::LIVE_MOD_FILENAME);
@@ -329,7 +339,12 @@ pub fn compile_recipe(recipe: &Recipe, base: &Bzlook) -> Result<(Bzlook, String)
     let cube = recipe_cube(recipe, RECIPE_CUBE_SIZE);
     let (preset, report) = decompose(&cube, &Profile::a6400());
     let mut look = compose_look(&recipe.name, &preset, base, "recipe")?;
-    look.meta = LookMeta { intent_kind: "recipe".into(), ..base.meta.clone() };
+    let lint_waivers = if recipe.monochrome || recipe.sepia {
+        vec!["neutral-axis".into(), "skin-hue".into()]
+    } else {
+        Vec::new()
+    };
+    look.meta = LookMeta { intent_kind: "recipe".into(), lint_waivers, ..base.meta.clone() };
     look.meta.name = recipe.name.clone();
     look.recipe_toml = toml::to_string(recipe).map_err(|e| e.to_string())?;
     let summary = format!(
@@ -362,6 +377,7 @@ fn compose_look(name: &str, preset: &OraclePreset, base: &Bzlook, kind: &str) ->
     let compose_photo = |stock: &CompiledTables| {
         let (ec, fc) = apply_fitted_gamma(&stock.stock_ec, &stock.stock_fc, &preset.gamma, 4095);
         CompiledTables {
+            lut_level: 8,
             ec,
             fc,
             a0: compose_stock_matrix(&stock.stock_a0, &preset.matrix, 1024).to_vec(),
@@ -374,16 +390,19 @@ fn compose_look(name: &str, preset: &OraclePreset, base: &Bzlook, kind: &str) ->
     let compiled: Vec<(String, CompiledTables)> =
         base.compiled.iter().map(|(key, stock)| (key.clone(), compose_photo(stock))).collect();
     // Movie variant: evaluate the fitted sRGB tone directly at linear_to_srgb(knot / 8191)
-    // so highlights above stock_ec's 803 plateau keep smooth gradation.
+    // so highlights above stock_ec's 803 plateau keep smooth gradation, and store fitted FC
+    // matching Python `lut_bridge.py` for `eval_movie_slog3_ceiling`.
     let compiled_movie: Vec<(String, CompiledTables)> = base
         .compiled_movie
         .iter()
         .map(|(key, stock)| {
             let exps = stock.ec_exponents.unwrap_or(bionz_core::EC_RECORD31_EXPONENTS);
             let ec = apply_movie_gamma(&preset.gamma, 4095, &exps);
+            let (_, fc) = apply_fitted_gamma(&stock.stock_ec, &stock.stock_fc, &preset.gamma, 4095);
             let table = CompiledTables {
+                lut_level: 8,
                 ec,
-                fc: stock.stock_fc.clone(),
+                fc,
                 a0: compose_stock_matrix(&stock.stock_a0, &preset.matrix, 1024).to_vec(),
                 a1: compose_stock_matrix(&stock.stock_a1, &preset.matrix, 1024).to_vec(),
                 b2: compose_stock_matrix(&stock.stock_b2, &preset.matrix, 1024).to_vec(),
@@ -405,13 +424,14 @@ fn compose_look(name: &str, preset: &OraclePreset, base: &Bzlook, kind: &str) ->
             notes: String::new(),
             created_with: "BIONZ Look Lab".into(),
             cube_sha256: String::new(),
+            lint_waivers: Vec::new(),
         },
         recipe_toml: String::new(),
         compiled,
         compiled_movie,
         report_json: Vec::new(),
         thumb_png: Vec::new(),
-        spatial: base.spatial.clone(),
+        spatial: Vec::new(),
     })
 }
 
@@ -512,19 +532,28 @@ mod tests {
         assert_eq!(movie_new.stock_fc, movie_old.stock_fc);
         assert_ne!(movie_new.refadr, movie_old.refadr);
         assert_ne!(movie_new.ec, new.ec, "Movie EC is fitted in the record-31 domain, not the Photo EC");
-        assert_ne!(movie_new.fc, new.fc, "Movie FC keeps stock_fc rather than the Photo FC curve");
+        assert_ne!(movie_new.fc, movie_new.stock_fc, "Movie FC carries the fitted display tone curve");
+        assert_eq!(movie_new.lut_level, 8);
         assert_eq!(movie_new.ec_exponents, Some(bionz_core::EC_RECORD31_EXPONENTS));
         let reread = Entry::from_look(look, None);
         assert!((reread.recipe.unwrap().saturation - 0.2).abs() < 1e-9);
     }
 
     #[test]
-    fn a6lt_import_composes_onto_stock() {
+    fn a6lt_import_composes_onto_stock_without_leaking_spatial_or_waivers() {
         let (entries, _) = load_library(&presets());
+        let mut base = entries[0].look.clone();
+        base.spatial.push(("dcv_psf_table_movie_bayer.bin".into(), vec![0u8; 16]));
+        base.meta.lint_waivers = vec!["neutral-axis".into(), "skin-hue".into()];
         let a6lt = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../apps/lut-converter/exported/arri-logc3-awg3.a6lt");
-        let entry = import_file(&a6lt, Some(&entries[0].look)).unwrap();
+        let entry = import_file(&a6lt, Some(&base)).unwrap();
         assert_eq!(entry.name, "arri-logc3-awg3");
         assert!(entry.table("a6400").is_some());
+        assert!(entry.look.spatial.is_empty());
+        assert!(entry.look.meta.lint_waivers.is_empty());
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/look-lab-a6lt-export");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(export_mods(&dir, &entry, ModTargetSelection::A6400).is_ok());
         assert!(import_file(&a6lt, None).is_err());
     }
 
@@ -545,7 +574,7 @@ mod tests {
     #[test]
     fn every_shipped_preset_packs_with_real_stock() {
         let (entries, _) = load_library(&presets());
-        assert_eq!(entries.len(), 12);
+        assert_eq!(entries.len(), 13);
         for entry in &entries {
             let table = entry.table("a6400").expect("a6400 table");
             assert!(!table.has_synthetic_stock(), "{} still has synthetic stock", entry.name);
@@ -588,7 +617,7 @@ mod tests {
     fn bundled_presets_load_with_no_files_on_disk() {
         let (entries, errors) = load_bundled_library();
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(entries.len(), 12);
+        assert_eq!(entries.len(), 13);
         assert_eq!(entries.len(), bundled_presets::COUNT);
         assert!(entries.iter().all(|e| e.path.is_none() && e.recipe.is_some()));
         for entry in &entries {
@@ -598,10 +627,10 @@ mod tests {
                 assert!(entry.has_movie_table(target), "{} has no {target} Movie variant", entry.name);
             }
         }
-        // A missing folder is not an error: the portable executable still gets all twelve looks.
+        // A missing folder is not an error: the portable executable still gets all thirteen looks.
         let (merged, errors) = load_library_with_bundled(Some(Path::new("no-such-preset-folder")));
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(merged.len(), 12);
+        assert_eq!(merged.len(), 13);
     }
 
     #[test]
@@ -617,7 +646,7 @@ mod tests {
         }
         let (merged, errors) = load_library_with_bundled(Some(&dir));
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(merged.len(), 12, "three disk presets plus the nine other bundled ones");
+        assert_eq!(merged.len(), 13, "three disk presets plus the ten other bundled ones");
         assert_eq!(merged.iter().filter(|e| e.name == "Classic Chrome").count(), 1);
         assert!(merged.iter().filter(|e| e.name == "Classic Chrome").all(|e| e.path.is_some()), "the disk copy wins");
     }
@@ -690,7 +719,7 @@ mod tests {
             let flags = u32::from_le_bytes(blob[8..12].try_into().unwrap());
             assert_eq!(flags, 20, "FLAG_ACTION | FLAG_RELOC");
             assert_eq!(&blob[12..28], b"Film Simulations");
-            assert_eq!(u32::from_le_bytes(blob[52..56].try_into().unwrap()), 48, "bss");
+            assert_eq!(u32::from_le_bytes(blob[52..56].try_into().unwrap()), 56, "bss");
             assert_eq!(u32::from_le_bytes(blob[64..68].try_into().unwrap()), 1, "one hook");
         }
         assert_ne!(std::fs::read(&a6400).unwrap(), std::fs::read(&a6100).unwrap(), "each body has its own addresses");
@@ -706,13 +735,13 @@ mod tests {
         let (mut entries, _) = load_library(&presets());
         entries[0].look.spatial.push(("dcv_psf_table_movie_bayer.bin".into(), vec![0u8; 16]));
         let (looks, skipped) = live_candidates(&entries, "a6400");
-        assert_eq!(looks.len(), 11);
+        assert_eq!(looks.len(), 12);
         assert_eq!(looks[0].0, entries[1].name);
         assert!(skipped.iter().any(|s| s.contains(&entries[0].name) && s.contains("spatial")), "{skipped:?}");
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/look-lab-live-skip");
         let _ = std::fs::remove_dir_all(&dir);
         let (summary, detail) = export_live_mods_report(&dir, &entries, ModTargetSelection::A6100).unwrap();
-        assert!(summary.contains("11 look(s)"), "{summary}");
+        assert!(summary.contains("12 look(s)"), "{summary}");
         assert!(summary.contains("Skipped:"), "{summary}");
         assert!(detail.ends_with("FilmSimulations.mod"), "{detail}");
         // No look at all for a body that is not in the library is an error, not an empty mod.

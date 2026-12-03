@@ -8,7 +8,7 @@ title = "Menu model and touch UI"
 scope = """
 Camera menu tree, WidgetSystem, original selection/activation, resource and sprite captures, menu .uxc containers and the touch prototypes up to the live MTF2 touch mod."""
 evidence_span = "see record index"
-reviewed = "2026-11-22"
+reviewed = "2026-12-01"
 records = [
   "notes/a6400-menu-inventory.md",
   "E0085-E0089",
@@ -23,6 +23,7 @@ records = [
   "E0522:mods",
   "E0523",
   "E2764",
+  "E0812:zve10",
 ]
 
 [[entity]]
@@ -164,3 +165,17 @@ state = "open"
 entities = ["mod.mtf2-touch"]
 evidence = ["E2764", "E0099"]
 next = "MT_NODE_IDX_CHILD is CautionConfig.so +0x7C6BA7 (getSubItemByIndex -> vtable +0x34 getIdByIndex) for TARGET_ILCE6400A and +0x7C6BC7 (getSubItemBySRNum -> vtable +0x38 getIdBySRNum) for both ILCE-6400 targets; the ILCE-6400 choice ran live (C08). Decide which the mod needs on each body, or show that SR number equals position for every node the mod walks (tab, page, rows)."
+
+[[entity]]
+id = "ui.libobj-osd-overlay"
+kind = "function"
+name = "libObj.so GEN_CacheInsImg / GraphicsImage / WidgetBase OSD contract"
+aliases = ["GEN_CacheInsImg", "GraphicsImage::sys_getInternalObject", "WidgetBase::onAnimate", "PAS_MenuListTab", "PAS_MenuListPopup", "viewUnified2.so"]
+summary = "Cross-body libObj.so RGBA4444 sprite/image struct offsets and viewUnified*.so menu-list libraries."
+
+[[claim]]
+id = "C16"
+entities = ["ui.libobj-osd-overlay"]
+status = "verified-offline"
+text = "Across ZV-E10 2.03, ILCE-6400 2.00, and ILCE-6400A 1.01, libObj.so exports GEN_CacheInsImg::GEN_CacheInsImg() (144 B, contains 04f5ae76 = add.w r6, r4, #0x15c), ux::core::GraphicsImage::sys_getInternalObject(void*) (52 B, contains a069 = ldr r0, [r4, #0x18]), and ux::wgtsys::WidgetBase::onAnimate() (6 B, 80b500af80bd) with identical sizes and struct-offset encodings at body-specific VMAs (0x001527DD / 0x00403BB5 / 0x001435FD, 0x0064114D / 0x006422E1 / 0x00602291, 0x0062C8AB / 0x0060666B / 0x005ED743). PAS_MenuListTab and PAS_MenuListPopup reside only in viewUnified2.so on ILCE-6400 2.00 and ILCE-6400A 1.01, whereas ZV-E10 2.03 spans viewUnified2.so, viewUnified3.so, and viewUnified4.so."
+evidence = ["E0812:zve10"]

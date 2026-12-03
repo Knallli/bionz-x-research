@@ -200,7 +200,7 @@ pub fn import_arrivederci(path: &Path) -> Result<Entry, String> {
         target: "a6400".into(),
         avcam_sha256: avcam,
         flags: 0,
-        lut_level: 4,
+        lut_level: 8,
         ec,
         fc: ramp.clone(),
         // In Movie S-Log3 the CC matrix stage holds a Q10 identity (catalog row 17).
@@ -238,6 +238,7 @@ pub fn import_arrivederci(path: &Path) -> Result<Entry, String> {
             ),
             created_with: "BIONZ Look Lab".into(),
             cube_sha256: String::new(),
+            lint_waivers: Vec::new(),
         },
         recipe_toml: String::new(),
         compiled: vec![("a6400".into(), table)],

@@ -597,4 +597,29 @@ mod tests {
         assert_eq!(taps, integer_pipeline(&pixels, 2, &params));
         assert!(times.develop_ms.is_finite() && times.finish_ms.is_finite());
     }
+
+    #[test]
+    fn cpu_and_gpu_match_on_level_8_and_negative_chroma() {
+        let mut params = IntegerParams::default();
+        params.lut_level = 8;
+        for node in 0..405 {
+            params.delta[node * 3] = -1;
+            params.delta[node * 3 + 1] = -15;
+            params.delta[node * 3 + 2] = 9;
+        }
+        let pixels = [
+            RgbI { r: 2048, g: 2048, b: 2048 },
+            RgbI { r: 3000, g: 2500, b: 500 },
+            RgbI { r: 500, g: 2500, b: 3000 },
+            RgbI { r: 100, g: 4000, b: 100 },
+        ];
+        for legal in [false, true] {
+            params.legal_range = legal;
+            let cpu = integer_pipeline(&pixels, 2, &params);
+            let gpu = run_gpu(&pixels, 2, &params).expect("gpu");
+            assert_eq!(cpu, gpu, "run_gpu legal={legal}");
+            let (gpu_cached, _) = run_gpu_parts(&pixels, 2, &params).expect("gpu parts");
+            assert_eq!(cpu, gpu_cached, "run_gpu_parts legal={legal}");
+        }
+    }
 }

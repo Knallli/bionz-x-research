@@ -195,7 +195,7 @@ impl Default for IntegerParams {
         Self {
             gamma_max: 4095,
             matrix_q: 1024,
-            lut_level: 4,
+            lut_level: 8,
             gain_level: 0,
             gain_enable: false,
             bypass: [false; 16],
@@ -349,8 +349,12 @@ pub fn matrix_gain(coef: &[i32; 9], level: i32, enable: bool) -> [i32; 18] {
 fn rgb_to_ycc(rgb: RgbI, max: i32) -> YccI {
     let yn = (2126 * rgb.r + 7152 * rgb.g + 722 * rgb.b + 5000) / 10000;
     let y = (yn * 256 + max / 2) / max.max(1);
-    let cb = ((rgb.b - yn) * 13796) / (max * 100).max(1);
-    let cr = ((rgb.r - yn) * 16256) / (max * 100).max(1);
+    let den = (max * 100).max(1);
+    let half = den / 2;
+    let cb_num = (rgb.b - yn) * 13796;
+    let cr_num = (rgb.r - yn) * 16256;
+    let cb = (cb_num + if cb_num >= 0 { half } else { -half }) / den;
+    let cr = (cr_num + if cr_num >= 0 { half } else { -half }) / den;
     YccI {
         y: y.clamp(0, 256),
         cb: cb.clamp(-128, 128),
@@ -395,16 +399,16 @@ fn sample_lut(delta: &[i8], ycc: YccI, level: i32) -> [i32; 3] {
                 let idx = (((iy + dx) * 9 + (icb + dy)) * 9 + (icr + dz)) as usize;
                 for c in 0..3 {
                     let node = delta[idx * 3 + c] as i32;
-                    let scaled = (level * node) >> 3;
+                    let scaled = if level >= 8 { node } else { (level * node) >> 3 };
                     acc[c] += w as i64 * scaled as i64;
                 }
             }
         }
     }
     [
-        ((acc[0] + 2048) / 4096) as i32,
-        ((acc[1] + 2048) / 4096) as i32,
-        ((acc[2] + 2048) / 4096) as i32,
+        ((acc[0] + 2048) >> 12) as i32,
+        ((acc[1] + 2048) >> 12) as i32,
+        ((acc[2] + 2048) >> 12) as i32,
     ]
 }
 
@@ -434,9 +438,9 @@ pub fn encode_integer(ycc: YccI, legal: bool) -> (u8, u8, u8) {
     } else {
         (255, 255, 0, 0, 255, 0, 255)
     };
-    let y = ((ycc.y * yg + 128) / 256 + off).clamp(y_lo, y_hi) as u8;
-    let cb = ((ycc.cb * cg + 128) / 256 + 128).clamp(c_lo, c_hi) as u8;
-    let cr = ((ycc.cr * cg + 128) / 256 + 128).clamp(c_lo, c_hi) as u8;
+    let y = (((ycc.y * yg + 128) >> 8) + off).clamp(y_lo, y_hi) as u8;
+    let cb = (((ycc.cb * cg + 128) >> 8) + 128).clamp(c_lo, c_hi) as u8;
+    let cr = (((ycc.cr * cg + 128) >> 8) + 128).clamp(c_lo, c_hi) as u8;
     (y, cb, cr)
 }
 
@@ -535,7 +539,7 @@ fn develop_chain(input: &[RgbI], width: i32, params: &IntegerParams) -> Chain {
         ycc.push(plain);
         let mut graded = plain;
         if !params.bypass[11] {
-            let d = sample_lut(&params.delta, plain, params.lut_level.clamp(0, 7));
+            let d = sample_lut(&params.delta, plain, params.lut_level.clamp(0, 8));
             graded.y = (plain.y + d[0]).clamp(0, 256);
             graded.cb = (plain.cb + d[1]).clamp(-128, 128);
             graded.cr = (plain.cr + d[2]).clamp(-128, 128);
@@ -701,5 +705,35 @@ mod tests {
         let taps = integer_pipeline(&pixels, 1, &params);
         assert_eq!(shown[0], taps[0].rgb);
         assert_eq!(stage_display(&pixels, 1, &params, 4), pixels);
+    }
+
+    #[test]
+    fn sample_lut_supports_unscaled_level_8_and_signed_negative_rounding() {
+        let mut delta = vec![0i8; 5 * 9 * 9 * 3];
+        // Grid node (y=128 -> iy=2, cb=0 -> icb=4, cr=0 -> icr=4)
+        let node = ((2 * 9 + 4) * 9 + 4) * 3;
+        delta[node] = -1;
+        delta[node + 1] = -10;
+        delta[node + 2] = 10;
+        let neutral = YccI { y: 128, cb: 0, cr: 0 };
+        assert_eq!(sample_lut(&delta, neutral, 8), [-1, -10, 10]);
+        assert_eq!(sample_lut(&delta, neutral, 4), [-1, -5, 5]);
+    }
+
+    #[test]
+    fn encode_integer_matches_floor_half_up_across_all_signed_chroma() {
+        for legal in [false, true] {
+            let cg = if legal { 224.0 } else { 255.0 };
+            let (c_lo, c_hi) = if legal { (16.0, 240.0) } else { (0.0, 255.0) };
+            for c in -128..=128 {
+                let (_, cb, cr) = encode_integer(YccI { y: 128, cb: c, cr: -c }, legal);
+                let want_cb = ((c as f64 * cg / 256.0 + 128.0) + 0.5).floor().clamp(c_lo, c_hi) as u8;
+                let want_cr = ((-c as f64 * cg / 256.0 + 128.0) + 0.5).floor().clamp(c_lo, c_hi) as u8;
+                assert_eq!(cb, want_cb, "legal={legal} cb={c}");
+                assert_eq!(cr, want_cr, "legal={legal} cr={}", -c);
+            }
+        }
+        assert_eq!(encode_integer(YccI { y: 128, cb: -64, cr: -64 }, true).1, 72);
+        assert_eq!(encode_integer(YccI { y: 128, cb: -1, cr: -1 }, false).1, 127);
     }
 }

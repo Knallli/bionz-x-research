@@ -206,6 +206,31 @@ def main():
                         check('logical Bulk IN 9 TRB1 XferComplete LST event',read(0x10010)==0x804e)
                         ack_events()
                         host.sendall(b'DISC\n')
+                        # ILCE-6400 2.00 PC Remote layout: bulk OUT 0x02 (USB index 4) served by
+                        # odd physical resource 3; DALEPENA indexed by USB endpoint (0x13 here).
+                        write(0xf020c704,0x40000000)
+                        write(0xf020c400,0x10000);write(0xf020c408,4096)
+                        reg=0xf020c800+3*16
+                        write(reg+4,(4<<25)|0x500);write(reg+8,(512<<3)|(2<<1));write(reg+12,0x401)
+                        write(0xf020c720,0x03);write(0xf020c704,0x80000000)
+                        host.sendall(b'CONN\n');ack_events()
+                        token(command_out,'NAK 4')
+                        check('odd resource is not served while USB EP 4 is disabled',read(0xf020c40c)==0)
+                        write(0xf020c720,0x13)
+                        token(command_out,'NAK 4')
+                        check('bulk NRDY is routed to odd physical resource 3',read(0x10000)==0xc6)
+                        ack_events()
+                        data=arm(3,1,512)
+                        write(0x13000,0xaaaaaaaa)
+                        token(command_out,'ACK 4 12')
+                        check('odd-resource bulk OUT writes the command bytes',
+                              (read(0x13000),read(0x13004),read(0x13008))==(12,0x10010001,0))
+                        check('odd-resource short OUT keeps residual and releases HWO',
+                              read(data+8)==500 and read(data+12)&1==0)
+                        check('odd-resource complete event names physical 3 with LST and short',
+                              read(0x10004)==0xa046)
+                        ack_events()
+                        host.sendall(b'DISC\n')
                     stream.close()
             finally:
                 proc.terminate();proc.wait(10)

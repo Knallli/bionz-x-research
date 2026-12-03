@@ -66,7 +66,14 @@ STRINGS = (("id", 24), ("target", 16), ("build", 8), ("model", 12), ("firmware",
 # names one; the ILCE-6400's when a profile does not say.
 DEFAULT_NVRAM = "high/bcm4339_H_14.txt"
 NVRAM_RE = re.compile(r"^(?!/)(?!.*\.\.)[A-Za-z0-9._/-]{1,47}$")
-PROFILE_BYTES = sum(n for _, n in STRINGS) + 4 * (2 + 1 + 3 + 3 + 4 + 4 * len(FSYS_KEYS) + 1 + 20)
+# WL_REG_ON, the Wi-Fi chip's power pin: its /dev/gpio port group and bit, which Sony's
+# initializePort_bcm4339 reads from Backup 0x00F905ED and 0x00F905EE. Every profile states it:
+# no body's pin is assumed for another (the ILCE-7C's is not the ILCE-6400's). null when the
+# body's values are not known, and the mod then refuses ON on that body.
+WL_REG_GROUP_MAX = 254
+WL_REG_BIT_MAX = 31
+WL_REG_UNKNOWN = 0xFF
+PROFILE_BYTES = sum(n for _, n in STRINGS) + 4 * (2 + 1 + 2 + 3 + 3 + 4 + 4 * len(FSYS_KEYS) + 1 + 20)
 # The root file system's /version.txt, e.g. "38111_03.2019052701": the digits before "_" name
 # the body (38111 ILCE-6400, 38115 ILCE-6100, 38117 ILCE-6400A), the rest the build. The mod
 # reads it at ON and uses a profile only on its own body.
@@ -77,8 +84,9 @@ TARGET_RE = re.compile(r"^[a-z0-9_]{1,15}$")
 HEX32_RE = re.compile(r"^0x[0-9a-f]{8}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 LONG_HEX_RE = re.compile(r"[0-9a-fA-F]{24,}")
-TOP_KEYS = {"schema", "id", "label", "identity", "camera_id", "radio", "files", "sites",
+TOP_KEYS = {"schema", "id", "label", "identity", "camera_id", "radio", "wl_reg_on", "files", "sites",
             "suspend_hook", "notes", "also_seen_on", "tool", "method"}
+OPTIONAL_KEYS = {"notes", "also_seen_on", "radio"}
 SUSPEND_KEYS = {"im_elf", "log_id", "ranges", "got", "evidence"}
 
 
@@ -186,7 +194,11 @@ def validate_suspend(s, name: str) -> dict:
 
 def validate(p: dict, name: str) -> dict:
     """Check one camera profile; return the values the header needs."""
-    p = _dict(p, name, TOP_KEYS - {"notes", "also_seen_on", "radio"}, {"notes", "also_seen_on", "radio"})
+    if isinstance(p, dict) and "wl_reg_on" not in p:
+        raise ProfileError(f"{name}: wl_reg_on is required: {{\"group\": G, \"bit\": B}}, the body's Backup "
+                           "0x00F905ED and 0x00F905EE (its settings or its updater's factory presets), "
+                           "or null when they are not known (the mod then refuses ON on that body)")
+    p = _dict(p, name, TOP_KEYS - OPTIONAL_KEYS, OPTIONAL_KEYS)
     if p["schema"] != SCHEMA:
         raise ProfileError(f"{name}: schema must be {SCHEMA!r}")
     if not isinstance(p["id"], str) or not ID_RE.match(p["id"]):
@@ -217,6 +229,17 @@ def validate(p: dict, name: str) -> dict:
     if not isinstance(radio["nvram"], str) or not NVRAM_RE.match(radio["nvram"]):
         raise ProfileError(f"{name} radio.nvram: a relative path under /usr/share/network/nvram, letters, digits, "
                            "'.', '_', '-', '/', 47 at most, no '..'")
+    wl = p["wl_reg_on"]
+    if wl is None:
+        wl_reg = (WL_REG_UNKNOWN, WL_REG_UNKNOWN)
+    else:
+        wl = _dict(wl, f"{name} wl_reg_on", {"group", "bit"})
+        for key, top in (("group", WL_REG_GROUP_MAX), ("bit", WL_REG_BIT_MAX)):
+            v = wl[key]
+            if not isinstance(v, int) or isinstance(v, bool) or not 0 <= v <= top:
+                raise ProfileError(f"{name} wl_reg_on.{key}: an integer from 0 to {top} "
+                                   "(wl_reg_on null: the body's pin is not known, ON is refused)")
+        wl_reg = (wl["group"], wl["bit"])
     files = p["files"]
     if not isinstance(files, dict) or not {"libmpr.so", "libInfraFsys.so"} <= set(files):
         raise ProfileError(f"{name} files: needs libmpr.so and libInfraFsys.so")
@@ -247,7 +270,7 @@ def validate(p: dict, name: str) -> dict:
            for site, sym in zip(FSYS_SITES, FSYS_SYMBOLS)]
     suspend = None if p["suspend_hook"] is None else validate_suspend(p["suspend_hook"], name)
     return {"id": p["id"], "label": p["label"], **status, "nvram": radio["nvram"],
-            "camera_id": camera_id, "body_code": body_code,
+            "camera_id": camera_id, "body_code": body_code, "wl_reg": wl_reg,
             "mpr": prints["libmpr.so"], "fsys_print": prints["libInfraFsys.so"],
             "capture": capture, "literal": literal, "fsys": fns, "suspend": suspend}
 
@@ -281,7 +304,7 @@ def _halves(x: int) -> list[int]:
 def table_words(v: dict) -> tuple[bytes, list[int]]:
     """One ws_camera_profile as the C compiler lays it out: the string bytes, then the words."""
     raw = b"".join(v[k].encode().ljust(n, b"\0") for k, n in STRINGS)
-    words = _halves(v["camera_id"]) + [v["body_code"]]
+    words = _halves(v["camera_id"]) + [v["body_code"], *v["wl_reg"]]
     for size, fnv in (v["mpr"], v["fsys_print"]):
         words += [size, *_halves(fnv)]
     for off, n, h in [v["capture"], *v["fsys"]]:
@@ -423,6 +446,12 @@ def render(profiles: list[dict], layout: Path = LAYOUT) -> str:
         "#define WS_FSYS_FINDNEXT   5u",
         "#define WS_FSYS_FNS        6u",
         "",
+        "/* WL_REG_ON: a profile's group and bit are within these, or the pin is not known",
+        " * (0xFF, wl_reg_on null in its JSON) and the mod refuses ON on that body. */",
+        f"#define WS_WL_REG_GROUP_MAX {WL_REG_GROUP_MAX}u",
+        f"#define WS_WL_REG_BIT_MAX   {WL_REG_BIT_MAX}u",
+        f"#define WS_WL_REG_UNKNOWN   0x{WL_REG_UNKNOWN:02X}u",
+        "",
         "typedef struct {",
         "    uint32_t addr, len;         /* im.elf virtual address and length */",
         "    uint32_t fnv_lo, fnv_hi;    /* FNV-1a 32 of those bytes, low and high 16 bits */",
@@ -453,6 +482,7 @@ def render(profiles: list[dict], layout: Path = LAYOUT) -> str:
         "    char     nvram[48];         /* the body's radio file for ap.sh, unless wifisync.cfg names one */",
         "    uint32_t camera_id_lo, camera_id_hi;   /* /status camera_id */",
         "    uint32_t body_code;         /* /version.txt up to its \"_\" (38111 ILCE-6400, 38117 ILCE-6400A) */",
+        "    uint32_t wl_reg_group, wl_reg_bit;   /* WL_REG_ON: /dev/gpio port group and bit (Backup 0x00F905ED/EE) */",
         "    ws_lib_print mpr;           /* /usr/lib/libmpr.so */",
         "    ws_lib_print fsys;          /* /usr/lib/libInfraFsys.so */",
         "    ws_lib_code capture;        /* MprMonCtrl::ConPutWriteStill: the 12 bytes the capture hook replaces */",
@@ -475,7 +505,9 @@ def render(profiles: list[dict], layout: Path = LAYOUT) -> str:
         lines.append(f"    {{ {_c_str(v['id'])}, {_c_str(v['target'])}, {_c_str(v['build'])}, "
                      f"{_c_str(v['model'])}, {_c_str(v['firmware'])},")
         lines.append(f"      {_c_str(v['nvram'])},")
-        lines.append(f"      {h(v['camera_id'])}, {v['body_code']}u,")
+        g, b = v["wl_reg"]
+        pin = ("WL_REG_ON not known: ON refused" if g == WL_REG_UNKNOWN else f"WL_REG_ON group {g}, bit {b}")
+        lines.append(f"      {h(v['camera_id'])}, {v['body_code']}u, {g}u, {b}u,   /* {pin} */")
         lines.append(f"      {{ {v['mpr'][0]}u, {h(v['mpr'][1])} }},   /* libmpr.so */")
         lines.append(f"      {{ {v['fsys_print'][0]}u, {h(v['fsys_print'][1])} }},   /* libInfraFsys.so */")
         off, n_, hh = v["capture"]

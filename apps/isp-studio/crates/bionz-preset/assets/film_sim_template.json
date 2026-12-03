@@ -1,18 +1,18 @@
 {
   "schema": "bionz-film-sim-template/1",
   "source": "mods/film_sims/template/film_sim_template.c",
-  "source_sha256": "394bade23f2fef190fb38aa40cd33db97e3deb9606d16a226ab19753f1731231",
-  "compiler": "arm-linux-gnueabi-gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
-  "flags": "-mthumb -mcpu=cortex-a5 -mfloat-abi=softfp -Os -ffreestanding -fno-builtin -nostdlib -nostartfiles -fno-stack-protector -fomit-frame-pointer -Wall -Wextra -Werror -fpie -fvisibility=hidden -Imods/film_sims/template",
-  "code_len": 3756,
-  "code_fnv1a_32": "0x79c5eb0d",
-  "code_sha256": "c86b26b1981b9929ed5846ca87d54e7e73d1be8604eb06e50646b4ed377d00d5",
+  "source_sha256": "9f7daa49953d467ac00f858255610567c96cf109bcfecb6dcf385bee4d540eb2",
+  "compiler": "Homebrew clang version 22.1.8",
+  "flags": "--target=thumbv7-linux-gnueabi -mthumb -mcpu=cortex-a5 -mfloat-abi=softfp -mfpu=vfpv4-d16 -mno-movt -Os -ffreestanding -fno-builtin -nostdlib -fno-stack-protector -fomit-frame-pointer -Wall -Wextra -Werror -fpie -fvisibility=hidden -Imods/film_sims/template",
+  "code_len": 4556,
+  "code_fnv1a_32": "0xefd61bcc",
+  "code_sha256": "59cb76f5c6a5fe0c589d452230138ee261d1a71d25f92db68fc2c38549a08bba",
   "on_off": "0x1",
   "off_off": "0x1",
   "payload": {
     "magic": "0x4b4c5a42",
-    "offset": 1152,
-    "size": 2604,
+    "offset": 1876,
+    "size": 2612,
     "fields": {
       "magic": 0,
       "ec_gamma_pa": 4,
@@ -35,7 +35,9 @@
       "b2_stock": 1352,
       "b2_sim": 1370,
       "refadr_sim": 1388,
-      "pad": 2603
+      "pad": 2603,
+      "oril_b8": 2604,
+      "oril_bc": 2608
     }
   }
 }

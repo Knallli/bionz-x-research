@@ -68,9 +68,10 @@ void main() {
       CameraLinkState.joining: 'Android asks you to confirm',
       CameraLinkState.connected: 'The internet stays on mobile data',
       CameraLinkState.searching: 'Looking for your camera',
+      CameraLinkState.wifiOff: "The phone's Wi-Fi is off",
       CameraLinkState.notFound: 'with WiFiSync switched on',
-      CameraLinkState.notJoined: 'does not match wifisync.cfg',
-      CameraLinkState.refused: 'the request was refused',
+      CameraLinkState.notJoined: 'Android does not say why',
+      CameraLinkState.refused: 'twice in a row',
       CameraLinkState.timeout: 'Move closer to the camera',
       CameraLinkState.badPassword: '8 to 63 characters',
       CameraLinkState.needsPermission: 'Nearby Wi-Fi devices',
@@ -107,6 +108,74 @@ void main() {
     expect(find.text(_action), findsNothing);
   });
 
+  testWidgets("with the phone's Wi-Fi off, the button turns it on instead of "
+      'asking Android', (tester) async {
+    final bridge = JoinBridge();
+    await _openSettings(tester, bridge);
+    bridge.link(CameraLinkState.wifiOff);
+    await tester.pumpAndSettle();
+
+    expect(
+      _inPanel(
+        find.text(
+          "The phone's Wi-Fi is off. Turn it on to join the camera: the app "
+          'connects by itself as soon as Wi-Fi is back.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(_inPanel(find.text(_action)), findsNothing);
+    // Neither the password nor a saved network is blamed.
+    expect(_inPanel(find.textContaining('password')), findsNothing);
+    expect(_inPanel(find.textContaining('Forget it in Android')), findsNothing);
+
+    await tester.ensureVisible(_inPanel(find.text('Turn on Wi-Fi')));
+    await tester.tap(_inPanel(find.text('Turn on Wi-Fi')));
+    await tester.pumpAndSettle();
+    expect(bridge.wifiPanels, 1);
+    expect(bridge.joins, 0, reason: 'no request while Wi-Fi is off');
+
+    // Wi-Fi back: the app asks by itself, then the usual button returns.
+    bridge.link(CameraLinkState.searching);
+    await tester.pumpAndSettle();
+    expect(_inPanel(find.text(_action)), findsOneWidget);
+    expect(_inPanel(find.text('Turn on Wi-Fi')), findsNothing);
+  });
+
+  testWidgets('not joined and refused name the real causes, in French too', (
+    tester,
+  ) async {
+    Future<void> pump(CameraLinkState state, String language) =>
+        tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: CameraWifiJoinPanel(
+                state: state,
+                ssid: 'A6400-5G-SYNC',
+                onJoin: () {},
+                onTurnOnWifi: () {},
+              ),
+            ),
+          ),
+        );
+
+    await pump(CameraLinkState.notJoined, 'en');
+    for (final cause in [
+      "Android's window was closed",
+      'the password is not the one in wifisync.cfg',
+      'the camera went to sleep or out of reach',
+    ]) {
+      expect(find.textContaining(cause), findsOneWidget, reason: cause);
+    }
+    await pump(CameraLinkState.refused, 'en');
+    expect(find.textContaining('its window came back'), findsOneWidget);
+    await pump(CameraLinkState.notJoined, 'fr');
+    expect(find.textContaining('Android ne dit pas pourquoi'), findsOneWidget);
+  });
+
   testWidgets('a bridge without the call shows no button', (tester) async {
     await _openSettings(tester, PlainBridge());
     expect(find.text(_action), findsNothing);
@@ -136,6 +205,7 @@ void main() {
               state: state,
               ssid: 'A6400-5G-SYNC',
               onJoin: () {},
+              onTurnOnWifi: () {},
               pendingFiles: pending,
             ),
           ),

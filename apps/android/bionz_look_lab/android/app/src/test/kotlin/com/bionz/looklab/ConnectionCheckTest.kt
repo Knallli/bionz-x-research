@@ -106,6 +106,28 @@ class ConnectionCheckTest {
     }
 
     @Test
+    fun withThePhonesWifiOffNeitherTheNameNorThePasswordIsBlamed() {
+        assertEquals(
+            ConnectionCheck.Reason.PHONE_WIFI_OFF,
+            ConnectionCheck.noNetworkReason("a6400-wifisync", wifiOn = false)
+        )
+        assertEquals(
+            "even an unusable password waits for Wi-Fi first",
+            ConnectionCheck.Reason.PHONE_WIFI_OFF,
+            ConnectionCheck.noNetworkReason("short", wifiOn = false)
+        )
+        assertEquals(
+            ConnectionCheck.Reason.PASSWORD_INVALID,
+            ConnectionCheck.noNetworkReason("short", wifiOn = true)
+        )
+        assertEquals(
+            ConnectionCheck.Reason.NOT_ON_CAMERA_WIFI,
+            ConnectionCheck.noNetworkReason("a6400-wifisync", wifiOn = true)
+        )
+        assertEquals("phoneWifiOff", ConnectionCheck.Reason.PHONE_WIFI_OFF.wire)
+    }
+
+    @Test
     fun addressesAreKeptAsIpOrResolvedOnTheCameraNetwork() {
         assertEquals("192.168.122.", ConnectionCheck.subnetPrefix("192.168.122.1"))
         assertTrue(ConnectionCheck.isIpv4Literal("192.168.122.1"))

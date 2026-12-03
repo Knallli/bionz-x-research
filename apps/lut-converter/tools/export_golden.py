@@ -42,6 +42,7 @@ from mods.film_sims.film_recipes_3d import (  # noqa: E402
     evaluate_recipe_3d,
 )
 from mods.film_sims.lut_bridge import fit_cube_to_isp, movie_domain_cube  # noqa: E402
+from mods.film_sims import look_lint  # noqa: E402
 from mods.film_sims.studio_core import (  # noqa: E402
     STOCK_A0,
     STOCK_A1,
@@ -325,6 +326,10 @@ def _write_bzlook(
     slug = name.lower().replace("&", "and").replace(" ", "-")
     targets = ",".join(sorted(fitted_by_target))
     origins = "; ".join(f"{t}: {stocks[t]['origin']}" for t in sorted(fitted_by_target))
+    # A B&W or Sepia recipe legitimately leaves the neutral axis (greys carry the toning) and may
+    # move skin hue by design, so those two gates are waived in the container. Every colour look
+    # keeps every gate enforced (default deny). Same policy as `look_lint.waivers_for_recipe`.
+    waivers = list(look_lint.waivers_for_recipe(recipe))
     look = {
         "name": name,
         "author": "bionz-look-lab",
@@ -338,6 +343,7 @@ def _write_bzlook(
         ),
         "created_with": "export_golden.py",
         "cube_sha256": "",
+        "lint_waivers": waivers,
     }
     fields = {k: getattr(recipe, k) for k in recipe.__dataclass_fields__}
     if isinstance(fields["bw_weights"], tuple):
@@ -426,7 +432,7 @@ def _compiled_bin(
         key,
         sha,
         struct.pack("<I", flags),
-        struct.pack("<H", 4),  # lut level
+        struct.pack("<H", 8),  # lut level: 8 = unscaled 1.0x per E0505/E9287
         struct.pack("<96I", *(ec if ec is not None else fitted.ec_sim)),
         struct.pack("<96H", *(fc if fc is not None else fitted.fc_sim)),
         struct.pack("<9h", *(a0 if a0 is not None else fitted.a0_sim)),
@@ -448,12 +454,55 @@ def _compiled_bin(
     return bytes(payload) + struct.pack("<I", crc)
 
 
+def lint_shipped_look(name: str, domain: str) -> dict:
+    """Gate one shipped look through the M2 five-gate lint and return its report.
+
+    The gate runs on the recipe rebuilt at 65^3 (``look_lint.LINT_SIZE``), the M2 plan's
+    intermediate, because a 33^3 lattice reports banding the shipped table does not have. An
+    unwaived ``fail`` raises ``look_lint.LookLintError`` from ``check_look`` before any preset is
+    written (fail closed); B&W/Sepia recipes carry their container waivers.
+    """
+    recipe = RECIPES_3D[name]
+    report = look_lint.lint_recipe(recipe, waivers=look_lint.waivers_for_recipe(recipe), domain=domain)
+    return report.as_dict()
+
+
+def lint_all_looks() -> list[tuple[str, str, dict]]:
+    """Every shipped Photo and Movie look, gated before the fit loop writes anything."""
+    return [
+        (name, domain, lint_shipped_look(name, domain))
+        for name in LIVE_PICKER_ORDER
+        for domain in ("photo", "movie")
+    ]
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--golden-only", action="store_true", help="regenerate the golden fixtures without re-fitting presets")
     args = parser.parse_args()
+    # Gate every shipped look before a single golden file or preset is rewritten, in both the
+    # default and the ``--golden-only`` modes: an unwaived gate failure raises from
+    # look_lint.check_look (fail closed) before ``OUT.mkdir``, so a refusal cannot leave
+    # half-written outputs behind.
+    lint_rows = lint_all_looks()
+    for name, domain, report in lint_rows:
+        if report["verdict"] == look_lint.PASS:
+            continue
+        disclosed = ", ".join(
+            f"{row['gate']}={row['value']:.4g}({row['status']})"
+            for row in report["results"]
+            if row["status"] in (look_lint.WARN, look_lint.FAIL)
+        )
+        print(f"lint {name} {domain}: {report['verdict']} [{disclosed}]", flush=True)
+    verdicts = [report["verdict"] for _, _, report in lint_rows]
+    print(
+        f"look lint: {len(lint_rows)} look/domain reports over {len(LIVE_PICKER_ORDER)} looks, "
+        f"{verdicts.count(look_lint.PASS)} pass, {verdicts.count(look_lint.WARN)} warn, "
+        f"{verdicts.count(look_lint.FAIL)} fail",
+        flush=True,
+    )
     OUT.mkdir(parents=True, exist_ok=True)
     stock = synthetic_stock()
     (OUT / "profile.json").write_text(json.dumps(_profile_json(), indent=2), encoding="utf-8")

@@ -239,7 +239,7 @@ STATUS_SNAPSHOT = StatusSnapshot(
             "refusal is a side effect (E9552). No playback decode runs on the CP JPEG model (built, not run by firmware), no VPH/VFXMIX model "
             "exists, and AP-only runs use stand-in CP replies. No camera, USB, SD or /dev/mem access."
         ),
-        tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
+        tier="PACKAGED QEMU (TECHNICAL CONTRACT)",
     ),
     headline="ILCE-6700 kernel boot & partitions | ILCE-6400A SD boot & 10 mods | ILCE-6100 MLCR & Film Sims",
     cards=(

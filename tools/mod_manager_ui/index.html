@@ -31,6 +31,7 @@
           <select id="target-profile-select" aria-label="Target camera profile">
             <option value="ilce_6400">ILCE-6400 (FW 2.00)</option>
             <option value="ilce_6400a">ILCE-6400A (FW 1.01)</option>
+            <option value="ilce_6100">ILCE-6100 (FW 1.00)</option>
           </select>
         </label>
         <div id="camera-pill" class="camera-pill state-offline" title="Camera connection status">
@@ -171,11 +172,12 @@
           </div>
 
           <div id="runtime-mods-list" class="card-grid"></div>
+          <input id="custom-mod-file-input" type="file" accept=".mod" style="display:none">
 
           <div class="section-header section-header-spaced">
             <div>
               <h2>Permanent Firmware Tweaks <span class="pill pill-flash">PMCA Flash</span></h2>
-              <p class="section-desc">Writes Sony backup settings via PMCA Senser. Only toggled changes are written after confirmation.</p>
+              <p id="pmca-section-desc" class="section-desc">Writes Sony backup settings via PMCA Senser. Only toggled changes are written after confirmation.</p>
             </div>
             <div class="section-actions">
               <button id="btn-read-tweaks" class="btn btn-secondary" type="button">Read Current from Camera</button>
@@ -189,8 +191,8 @@
         <section id="tab-sd" class="tab-panel">
           <div class="section-header">
             <div>
-              <h2>SD Card Sync <span class="pill pill-ram">E:\mods\</span></h2>
-              <p class="section-desc">Stage your toggled-ON runtime <code>.mod</code> files onto a removable SD card with SHA-256 read-back verification.</p>
+              <h2>SD Card Sync <span class="pill pill-ram">MLV2.TAR &amp; mods/</span></h2>
+              <p class="section-desc">Export a camera-side SD-boot archive (<code>MLV2.TAR</code> + <code>mlv2_sd_boot.sh</code> SHA-256) or stage <code>mods/*.mod</code> onto a removable FAT32/exFAT SD card.</p>
             </div>
             <div class="section-actions">
               <button id="btn-refresh-sd" class="btn btn-secondary" type="button">Refresh Drives</button>
@@ -206,10 +208,15 @@
               </div>
             </div>
 
+            <div id="sd-boot-note" class="muted-meta" style="margin-bottom:12px">
+              <strong>SD-Boot note:</strong> Physical Sony cameras (including <code>ILCE-6100</code> and <code>ILCE-6400A</code>) do not auto-mount <code>mods/</code> at boot — the camera SD-boot worker reads <code>MLV2.TAR</code> from the card root and verifies its SHA-256 against <code>/setting/mlv2_sd_boot.sh</code>. Use <strong>Export SD-Boot MLV2.TAR</strong> when updating SD-boot cards.
+            </div>
+
             <div id="sd-diff-box" class="diff-box"></div>
 
-            <div class="panel-actions">
-              <button id="btn-sd-sync" class="btn btn-primary" type="button" disabled>Sync Toggled Mods to SD Card</button>
+            <div class="panel-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="btn-sd-export-tar" class="btn btn-primary" type="button" disabled>Export SD-Boot MLV2.TAR</button>
+              <button id="btn-sd-sync" class="btn btn-secondary" type="button" disabled>Sync mods/ Folder Only</button>
             </div>
           </div>
         </section>

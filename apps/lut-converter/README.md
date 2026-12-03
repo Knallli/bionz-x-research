@@ -15,8 +15,39 @@ From this directory with NumPy installed. Pillow is required for the GUI and PNG
 python -m lut_gui
 python -m lut_cli look.cube -s "S-Log3 / S-Gamut3.Cine" -o out --raw
 python -m lut_cli --arri both --raw --charts -o out
+python -m lut_cli --fuji-bridge both --fuji-ev both -o out fuji-look.cube
 python -m pytest tests
 ```
+
+## Fujifilm F-Log bridge
+
+`--fuji-bridge` re-bases a Fujifilm-published `.cube` (input = F-Log, F-Log2 or
+F-Log2 C code) onto a Sony S-Log3 input domain. Detection reads the header
+Fujifilm writes (`#FUJIFILM`, `#Gamma:`, `#Gamut:`) and refuses ambiguous or
+contradictory files; a file without that evidence needs `--fuji-space`. The
+bridge is scene-referred and has no `cam_to_srgb` stage (E0682).
+
+```powershell
+python -m lut_cli --fuji-bridge both --fuji-ev both -o out fuji.cube
+python -m lut_cli --fuji-bridge cine --fuji-space flog2c-fgamutc --fuji-ev -1 -o out fuji.cube
+```
+
+Each output is named `<stem>-slog3-<gamut>-ev<0|-1>.cube` (S-Gamut3.Cine is
+PP8, S-Gamut3 is PP9) with a `.report.json` recording the detected space, the
+stage matrices and their evidence. `-1 EV` is a 0.5 scene-exposure factor.
+`--fuji-kelvin-map <body>` is opt-in and off by default (D2); only `x-e5` is
+evidenced in this repository. The matrices come from
+`artifacts/analysis/fuji-color-pipeline/dossiers/02_aces_vlog_slog3_translation.md`
+and the Apache-2.0 `V-Log-Alchemy` DCTL; a matrix the repository does not
+evidence (AP0 <-> Rec.2020) raises instead of being invented.
+
+The S-Gamut3.Cine <-> F-Gamut C pair uses the dossier-02 AP0 composition in the
+documented S-Gamut3.Cine -> F-Gamut C direction and its inverse for F-Gamut C ->
+S-Gamut3.Cine (PP8); PP9 = S-Gamut3 applies the same inverse after the
+S-Gamut3.Cine -> S-Gamut3 primaries. This AP0 composition is authoritative: the
+competing direct D65 primary route differs by up to 0.2176, so the two are not
+cross-validating. Rec.2020 sources use the SMPTE RP 177 primary route exactly
+where dossier 02 calls for it.
 
 The GUI buttons **ARRI Wide Gamut** and **ARRI Rec.709** use the built-in models. No external LUT
 is required. `--classic-cube` still accepts the official 33-point Classic file when you want that

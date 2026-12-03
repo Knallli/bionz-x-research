@@ -27,7 +27,8 @@ not change the a6400 status snapshot or its test count.
 | `Update_ILCE6400V200.exe` (Sony public updater) | `314,230,712` | `ea460cbec5f8b62119630f0a653eeca4f4ffad887670e60c0fd9c0345e6b30a6` |
 | `nflasha3_unpacked/av-cam.bin` | `16,674,456` | `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` |
 | `mods/ilce_6400_8257/BitrateBoost.mod` (this receipt) | `3,612` | `3db8e829b4a4741fa26af786dfbb6868f6d234cd969452f4a14e8f1b3f73cb62` |
-| `mods/ilce_6400_8257/BitrateBoost.mod` (current, adds the GOP item) | `4,288` | `e3fdd25087dfe734d834f74a1eac3443b495bab680095be942208912dc4fda32` |
+| `mods/ilce_6400_8257/BitrateBoost.mod` (GOP item; used by the 2026-11-30 QEMU runs) | `4,288` | `e3fdd25087dfe734d834f74a1eac3443b495bab680095be942208912dc4fda32` |
+| `mods/ilce_6400_8257/BitrateBoost.mod` (current: GOP item + restore fix) | `4,488` | `04813cd26ed7a47d0accc7cf33eebdc0f3aa94f84514aa7982723cbacb5573a8` |
 
 No firmware is included in this change.
 
@@ -67,7 +68,10 @@ Every tier stays inside the H.264 High@L5.1 VCL limits (MaxBR 300 Mbit/s, CPB 30
 - Read-only preflight of 93 words before any write: row identity (stream type, size, frame-rate
   enum, quality enum, scale words) of all 8 rows, and every target word must be stock or a known
   patched value; otherwise `err=preflight idx=..` and nothing is written.
-- Each write is read back; on a write error every word is rolled back to stock.
+- Each write is read back; on a write error every word is restored to stock independently (a failed
+  restore write does not stop the others), then all 55 words are read back. The log reports the
+  failed apply write (`at=`), failed restore writes (`rbf=`, first at `rbat=`) and words not stock
+  after the read-back (`bad=`); `rb=fail` if any. Restore fix added after review; see below.
 - OFF writes all 44 words back to stock. A power cycle reloads `av-cam.bin` from flash.
 - One log line per ON/OFF/option change in `/tmp_bt/mods/bitrate_boost.log`.
 
@@ -90,7 +94,8 @@ routine (`0x63AB8098`, replaced by a host `memcpy`) are stubbed.
 | `TestBitrateBoostMutation` | `arm-linux-gnueabi-gcc` | packages rebuilt with the table at +4 bytes and at +1 row: `err=preflight`, nothing written, value checks fail |
 
 Local result (Ubuntu VM, `~/venv` Python, unicorn 2.1.4, retail image staged): `Ran 14 tests, OK`
-(3,612 B package); with the GOP item: `Ran 15 tests, OK`, 48 combinations.
+(3,612 B package); with the GOP item: `Ran 15 tests, OK`, 48 combinations; with the restore fix
+(`04813cd2…`): `Ran 16 tests, OK`.
 Without the retail image: 6 tests, 1 skipped (the real-firmware class).
 
 Mutation checks on the test itself (run with `PYTHONDONTWRITEBYTECODE=1`, each reverted): a 4K 200
@@ -160,6 +165,16 @@ before the Mods menu was usable; the same BUG is recorded in the
 24–30p: 6/12; HD 50p: 12/24; HD 59.94p: 15/30). Short no-B: same with M = 1. N = 1 is not offered.
 
 Package with the GOP item: 4,288 B (`e3fdd250…`); preflight 104 words, OFF restores 55.
+
+Restore fix (after review): 4,488 B (`04813cd2…`), rebuilt twice byte for byte. Before, the
+rollback after a failed write reused the apply loop, so one failed restore write skipped every
+later restore. Now each word is restored independently and all 55 are read back.
+`test_rollback_continues_past_a_failed_restore_write` makes one word refuse writes (row 10 M/N):
+the apply fails there, its restore fails, every other word is back to stock and the log says
+`rb=fail at=08 rbf=1 rbat=08 bad=1`; the test fails on `e3fdd250…`. **The QEMU runs in this
+section used `e3fdd250…` and were not repeated with `04813cd2…`.** The fix changes only the
+write-error path, which those runs never reached (every logged apply was `st=ok`); the Unicorn
+suite runs the current package.
 `tests/test_bitrate_boost_mod.py` (15 tests) runs Sony's lookup, marshaller and open-complete
 code on the retail image for all 48 option combinations (HD × 4K tier × slices × GOP), reads
 M/N/Nd from Sony's start message, and checks the GOP words in the preflight (a foreign word at
@@ -232,8 +247,9 @@ measurement.
   the encoder, the GOP the encoder firmware really runs (including `M = 1`), encoder
   behaviour above 100 Mbit/s (HD 100 with 4 slices doubles the per-slice rate of Sony's HD 50M
   rows), stream-buffer headroom, card throughput.
-- Card need for video alone: HD 100 ≈ 12.1 MB/s; 4K 150 = 18.75, 200 = 25.0, 240 = 30.0 MB/s. Sony
-  admits cards by the menu quality, so use U3/V30 cards; a V30 card has no margin at 240. Test 150
-  before 200 or 240.
+- Card need at the peak rate plus LPCM audio (0.192 MB/s), before file-system overhead: HD 100
+  ≈ 12.7 MB/s; 4K 150 ≈ 18.9, 200 ≈ 25.2, 240 ≈ 30.2 MB/s. 240 exceeds the V30 minimum of 30 MB/s
+  (SD Video Speed Class, class B context, not a limit): use V60/V90 cards for 200 and 240. Sony
+  admits cards by the menu quality. Test 150 before 200 or 240.
 - File metadata keeps Sony's names (`AVC_1920_1080_HP@L42`, quality enum), and the remaining-time
   estimate still assumes the stock bitrate.

@@ -31,9 +31,11 @@ class SyncActivity extends StatelessWidget {
     final live = s.serviceRunning && s.live.active;
     final Widget body;
     if (!s.serviceRunning) {
+      // Stopped by itself (Android's limit, no camera): says why.
+      final paused = l.syncPausedText(s);
       body = _Line(
-        dot: LabColors.tick,
-        text: l.syncOff,
+        dot: paused == null ? LabColors.tick : LabColors.warning,
+        text: paused ?? l.syncOff,
         trailing: TextLink(l.start, onTap: onStartService),
       );
     } else if (live) {
@@ -101,7 +103,10 @@ class SyncActivity extends StatelessWidget {
                 style: LabType.caption.copyWith(color: LabColors.warning),
               ),
             ],
-            if (s.cameraMayBeAsleep) ...[
+            if (s.phoneWifiOff) ...[
+              const SizedBox(height: Space.xs),
+              Text(l.cameraLinkWifiOff, style: LabType.caption),
+            ] else if (s.cameraMayBeAsleep) ...[
               const SizedBox(height: Space.xs),
               Text(l.cameraLinkAsleepHint, style: LabType.caption),
             ] else if (s.serviceRunning && s.queueLen > 0 && !live) ...[

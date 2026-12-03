@@ -7,8 +7,8 @@ publish.workspace = true
 description = "Alignment, Delta E, and comparison receipts"
 
 [dependencies]
-image.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 sha2 = "0.10"
-thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

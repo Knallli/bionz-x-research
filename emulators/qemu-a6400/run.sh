@@ -56,6 +56,12 @@
 # empty config window at 0xBFE00000; no endpoint; qemu-a7c contract).
 # PCIE_CARD_READER=1 (with PCIE_ROOTPORT=1: O2 Micro 1217:8520 SDHCI card reader behind RC1 on
 # GIC 240, empty slot; qemu-a7c contract).
+# PCIE_CARD_READER_DEVICE=0x8750|0x8751|0x8750+0x8751 (with PCIE_CARD_READER=1: the reader's PCI device id;
+# ILCE-7RM4A mmc_drv maps only 1217:8750 / 8751 to its PCI-bus slots, E0813; default 0x8520).
+# CAIF_CAPTURE_SYNC=1 (opt-in, ILCE-7RM4A still capture, E0820: recovers lost sub-micro CAIF capture frames --
+#   body re-strobe every 1 ms, SM_REQ re-edge while a header waits, (3,12) EBC 500 us after CAP_DATA, and no
+#   50 ms heartbeat edge while CAIF is busy; (3,0) and (3,12) sent as 24 B, since 20 B / 14 B overrun av-cam's
+#   osal_uipc receive message and corrupt the pool).
 # FE_DMAC_POLL=1 (opt-in polled Front-End DMAC at 0xFC01D000, channels 0..5: FE-local copies
 # without IRQ mode complete at once with +0x14 status 5; ILCE-7M3 av-cam 0x637AB50C contract;
 # with STILL_CAPTURE / MOVIE_CODEC_HLE it covers channel 5 only, above the Front-End DMAC model).
@@ -98,6 +104,8 @@
 # units follow the requested bit rate, SPS follows the start message, report-only headroom vs
 # class B/C references). CODEC_REPORT=PATH appends its JSON report; CODEC_REF_CARD_BPS and
 # CODEC_REF_ENCODER_MBPS override the report-only references (B/s, macroblocks/s).
+# GOP_FIDELITY=1 (with CODEC_LIMITS=1: opt-in stream structure from the start message: I/P/B
+# GOP from M/N/Nd, IDR every Nd, SliceNum slices, flat-12 scaling lists, deblocking and VUI).
 # SNAPSHOT_OVERLAY (opt-in qcow2 with saved VM state) and LOADVM (opt-in snapshot tag
 # passed to QEMU -loadvm): resume an already-booted machine in < 1 s.
 # KERNEL and INITRD (Custom OS tests only): boot this kernel/initrd pair instead of the captured
@@ -232,6 +240,8 @@ if [ -n "$DTB_OVERRIDE" ] && [ "${LINUX_BOOT:-0}" != 1 ]; then
     exit 1
 fi
 IDT_BOOT=()
+# The pinned sabin/idt_cam.bin of the admitted pair (ILCE-6400 / 6400A / 7M3 share one file).
+IDT_SHA=d21e2c0b6b87f49f70ccf451781093037db8093b5a378587ec0029a16dcaef92
 if [ -n "${IDT_CAM:-}" ]; then
     AVCAM_OK=0
     if [ "$PREPARED" = 1 ] || [ "$PACKAGED" = 1 ]; then
@@ -257,17 +267,26 @@ if [ -n "${IDT_CAM:-}" ]; then
             # ILCE-7M3 4.04 packaged av-cam + kernel; its sabin/idt_cam.bin is
             # byte-identical to the ILCE-6400 one (same SHA-256 below).
             AVCAM_OK=1
+        elif printf '%s  %s\n' \
+            44e0c17bde9477fca8e2b3b6c2b0c93f309491a78134a4ec230dceeecb9c49fa "$AVCAM" \
+            8d02896458cd8927d3122d72548852d274c21962f5130faba71361ad10f44905 "$D/nflasha3-Image" \
+            | sha256_check; then
+            # ILCE-7RM4A 1.13 packaged av-cam + kernel (E0816): its own
+            # sabin/idt_cam.bin differs from the ILCE-6400 one; its av-cam logs
+            # "IDT : Init NG : address = 20152000" without it.
+            AVCAM_OK=1
+            IDT_SHA=45ffdff1354dd236111572df69b63e902c3d4603e0a04016706de6b163794778
         fi
     fi
     if [ "$AVCAM_OK" != 1 ]; then
-        echo 'IDT_CAM requires the verified captured or packaged ILCE-6400 / ILCE-6400A / ILCE-7M3 kernel and av-cam.' >&2
+        echo 'IDT_CAM requires the verified captured or packaged ILCE-6400 / ILCE-6400A / ILCE-7M3 / ILCE-7RM4A kernel and av-cam.' >&2
         exit 1
     fi
     if [ ! -f "$IDT_CAM" ] || [ "$(file_size "$IDT_CAM")" != 176528 ] ||
         ! printf '%s  %s\n' \
-        d21e2c0b6b87f49f70ccf451781093037db8093b5a378587ec0029a16dcaef92 "$IDT_CAM" \
+        "$IDT_SHA" "$IDT_CAM" \
         | sha256_check; then
-        echo 'IDT_CAM is not the original 176528-byte sabin/idt_cam.bin.' >&2
+        echo 'IDT_CAM is not the original 176528-byte sabin/idt_cam.bin of this body.' >&2
         exit 1
     fi
 fi
@@ -314,7 +333,7 @@ BACKUP_PA=$(printf '0x%08X' "$(od -An -tu4 -N4 "$R/Backup.bin" | tr -d ' ')")
 if [ -n "${IDT_CAM:-}" ]; then
     cp -- "$IDT_CAM" "$R/idt_cam.bin"
     if ! printf '%s  %s\n' \
-        d21e2c0b6b87f49f70ccf451781093037db8093b5a378587ec0029a16dcaef92 "$R/idt_cam.bin" \
+        "$IDT_SHA" "$R/idt_cam.bin" \
         | sha256_check; then
         echo 'IDT_CAM changed during staging.' >&2
         exit 1
@@ -538,6 +557,9 @@ fi
 if [ "${PCIE_CARD_READER:-0}" = 1 ]; then
     MACHINE="$MACHINE,pcie-card-reader=on"
 fi
+if [ -n "${PCIE_CARD_READER_DEVICE:-}" ]; then
+    MACHINE="$MACHINE,pcie-card-reader-device=$PCIE_CARD_READER_DEVICE"
+fi
 if [ "${FE_DMAC_POLL:-0}" = 1 ]; then
     MACHINE="$MACHINE,fe-dmac-poll=on"
 fi
@@ -573,6 +595,9 @@ if [ "${F30A_FILL:-0}" = 1 ]; then
 fi
 if [ "${CLKRST_MODEL:-0}" = 1 ]; then
     MACHINE="$MACHINE,clkrst-model=on"
+fi
+if [ "${CAIF_CAPTURE_SYNC:-0}" = 1 ]; then
+    MACHINE="$MACHINE,caif-capture-sync=on"
 fi
 if [ "${PMIC_RESET:-0}" = 1 ]; then
     MACHINE="$MACHINE,pmic-reset=on"
@@ -641,6 +666,12 @@ if [ "${CODEC_LIMITS:-0}" = 1 ]; then
     if [ -n "${CODEC_REF_ENCODER_MBPS:-}" ]; then
         SA+=(-global "cxd90045-imola.ref-encoder-mbps=$CODEC_REF_ENCODER_MBPS")
     fi
+    if [ "${GOP_FIDELITY:-0}" = 1 ]; then
+        SA+=(-global cxd90045-imola.gop-fidelity=on)
+    fi
+elif [ "${GOP_FIDELITY:-0}" = 1 ]; then
+    echo "GOP_FIDELITY=1 needs CODEC_LIMITS=1" >&2
+    exit 2
 elif [ -n "${CODEC_REPORT:-}" ]; then
     echo "CODEC_REPORT needs CODEC_LIMITS=1" >&2
     exit 2

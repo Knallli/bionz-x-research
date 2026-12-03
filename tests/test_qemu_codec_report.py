@@ -41,6 +41,11 @@ class DecodeStart(unittest.TestCase):
         with self.assertRaises(ValueError):
             ccr.decode_start_block(STOCK_W2[:0x30])
 
+    def test_rate_boundary_vectors(self):
+        # Same vectors as the QEMU qtest: scale > 15 is invalid (0), results saturate at 2**32 - 1.
+        for word, base, want in ccr.RATE_BOUNDARY_VECTORS:
+            self.assertEqual(ccr.decode_rate(word, base), want, hex(word))
+
 
 class Levels(unittest.TestCase):
     def test_stock_hd60_inside_42(self):
@@ -98,6 +103,39 @@ class ReportAndClip(unittest.TestCase):
         rec = ccr.recordings(self.events())[0]
         res = ccr.check_clip(rec, mp4([8168] + [11] * 89, [4] * 100))
         self.assertFalse(res['size_follows_bitrate'])
+
+    def test_check_is_labelled_as_sample_size_table(self):
+        rec = ccr.recordings(self.events())[0]
+        res = ccr.check_clip(rec, mp4([104265] * 90, [4] * 100))
+        self.assertEqual(res['check'], 'stsz_sample_sizes')
+
+    def test_each_clip_is_paired_with_its_own_recording(self):
+        ev = self.events() + [dict(self.events()[1], target_bps=100_000_000),
+                              dict(self.events()[2], es_bytes=90 * 208542)]
+        recs = ccr.recordings(ev)
+        self.assertEqual(len(recs), 2)
+        res = ccr.check_clips(recs, [('C0001.MP4', mp4([104265] * 90, [4])),
+                                     ('C0002.MP4', mp4([208530] * 90, [4]))])
+        self.assertEqual([r['path'] for r in res], ['C0001.MP4', 'C0002.MP4'])
+        self.assertEqual([r['recording'] for r in res], [0, 1])
+        self.assertTrue(all(r['size_follows_bitrate'] for r in res))
+        res = ccr.check_clips(recs, [('C0001.MP4', mp4([104265] * 90, [4]))])
+        self.assertFalse(res[0]['size_follows_bitrate'])
+        self.assertIn('not paired', res[0]['reason'])
+
+    def test_truncated_boxes_do_not_raise(self):
+        good = mp4([10] * 3, [4])
+        # stsz claims 1000 entries but carries 3
+        bad = good.replace(struct.pack('>II', 0, 3), struct.pack('>II', 0, 1000), 1)
+        tracks = ccr.mp4_track_sample_bytes(bad)
+        self.assertEqual(tracks[0]['samples'], 0)
+        self.assertIn('error', tracks[0])
+        # 64-bit size header cut off at the end of the file
+        self.assertEqual(ccr.mp4_track_sample_bytes(good + struct.pack('>I4s', 1, b'free')),
+                         ccr.mp4_track_sample_bytes(good))
+        # hdlr box too short for its handler type
+        short_hdlr = box(b'moov', box(b'trak', box(b'mdia', box(b'hdlr', b'\0' * 4))))
+        self.assertEqual(ccr.mp4_track_sample_bytes(short_hdlr)[0]['handler'], None)
 
     def test_format_text(self):
         txt = ccr.format_text(ccr.summarize(self.events()))

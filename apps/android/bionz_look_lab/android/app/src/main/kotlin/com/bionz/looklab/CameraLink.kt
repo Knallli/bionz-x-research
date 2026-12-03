@@ -32,12 +32,19 @@ import android.os.SystemClock
  * - An approved request that finds nothing gives up after three scans,
  *   10 s apart; [ConnectivityManager.NetworkCallback.onUnavailable] then
  *   comes without any window.
+ * - While the phone's Wi-Fi is off, Android turns every request down:
+ *   Android 12 and later at once ("Request with wifi network specifier
+ *   when wifi is off. Rejecting", then onUnavailable), Android 10 and 11
+ *   by leaving it unanswered until Wi-Fi is back. Neither is the user's
+ *   "no", and neither says anything about the camera or its password.
  *
  * So: after a first success, losing the camera (asleep, WiFiSync OFF, out
  * of range) means "searching": the link asks again with a short growing pause (capped at 15 s),
  * silently, and binds the network again when it comes back. Two quick
  * refusals in a row mean Android showed its window again and the user said
- * no: the link stops instead of asking again and again.
+ * no: the link stops instead of asking again and again. With the phone's
+ * Wi-Fi off, the link asks nothing and says so ([LinkStatus.WIFI_OFF]);
+ * [onWifiChanged] asks again once Wi-Fi is back.
  *
  * Not thread-safe: every call and callback runs on the [clock]'s thread
  * (the main thread in the service).
@@ -48,6 +55,8 @@ class CameraLink(
     private val approvals: LinkApprovals,
     /** Access points seen in the last scan, by name; null when unreadable. */
     private val visibleAccessPoints: () -> Map<String, Set<String>>?,
+    /** Whether the phone's Wi-Fi is on (WifiManager.isWifiEnabled). */
+    private val wifiOn: () -> Boolean,
     private val sdkInt: Int,
     private val log: (String) -> Unit,
     private val listener: LinkListener
@@ -60,6 +69,10 @@ class CameraLink(
     private var requestedAt = 0L
     private var backoffMs = FIRST_BACKOFF_MS
     private var quickFails = 0
+
+    // The last ask was a tap (Android may show its window); asked the same
+    // way again when Wi-Fi comes back.
+    private var interactiveAsk = false
 
     var network: Network? = null
         private set
@@ -107,13 +120,52 @@ class CameraLink(
         setStatus(LinkStatus.IDLE)
     }
 
+    /**
+     * The phone's Wi-Fi was switched on or off (WIFI_STATE_CHANGED_ACTION).
+     * Off: a link at work stops asking and waits. On: a waiting link asks
+     * again, after a short pause, the way it last asked.
+     */
+    fun onWifiChanged(on: Boolean) {
+        val name = ssid ?: return
+        if (!on) {
+            if (status in AT_WORK) waitForWifi()
+            return
+        }
+        // Several "on" broadcasts (the sticky one, then the real one): one retry.
+        if (status != LinkStatus.WIFI_OFF || cancelTimer != null) return
+        backoffMs = FIRST_BACKOFF_MS
+        quickFails = 0
+        cancelTimer = clock.schedule(WIFI_BACK_DELAY_MS) {
+            cancelTimer = null
+            when {
+                interactiveAsk -> attempt(interactive = true)
+                autoReconnect && canAskSilently(name) -> attempt(interactive = false)
+                else -> setStatus(LinkStatus.LOST)
+            }
+        }
+    }
+
     private fun canAskSilently(ssid: String): Boolean =
         approvals.isApproved(ssid) && (sdkInt >= ANDROID_13 || approvals.approvedBssid(ssid) != null)
+
+    /** Asks nothing while the phone's Wi-Fi is off; [onWifiChanged] picks up. */
+    private fun waitForWifi() {
+        cancelTimer?.invoke()
+        cancelTimer = null
+        releaseRequest()
+        dropNetwork()
+        setStatus(LinkStatus.WIFI_OFF)
+    }
 
     private fun attempt(interactive: Boolean) {
         val name = ssid ?: return
         cancelTimer?.invoke()
         cancelTimer = null
+        interactiveAsk = interactive
+        if (!wifiOn()) {
+            waitForWifi()
+            return
+        }
         // Android 10 to 12: a silent request must name the approved access
         // point, and is only worth making when that access point is in view
         // (otherwise Android may show its window).
@@ -169,6 +221,8 @@ class CameraLink(
         network = net
         backoffMs = FIRST_BACKOFF_MS
         quickFails = 0
+        // Joined: a later loss asks again like any loss, without a window.
+        interactiveAsk = false
         approvals.markApproved(name, visibleAccessPoints()?.get(name)?.singleOrNull())
         listener.onNetwork(net)
         setStatus(LinkStatus.CONNECTED)
@@ -177,6 +231,10 @@ class CameraLink(
     private fun onLostNetwork() {
         releaseRequest()
         dropNetwork()
+        if (!wifiOn()) {
+            waitForWifi()
+            return
+        }
         retryLater()
     }
 
@@ -185,6 +243,12 @@ class CameraLink(
         cancelTimer?.invoke()
         cancelTimer = null
         releaseRequest()
+        // Turned down because the phone's Wi-Fi went off: not the user's
+        // "no" (the approval is kept), nothing about the camera.
+        if (!wifiOn()) {
+            waitForWifi()
+            return
+        }
         val quick = !timedOut && clock.now() - requestedAt < QUICK_FAIL_MS
         if (autoReconnect && canAskSilently(name)) {
             // Approved before: the camera is just not around. A quick "no"
@@ -249,6 +313,7 @@ class CameraLink(
                 LinkStatus.JOINING -> "Asking Android for camera Wi-Fi $name"
                 LinkStatus.CONNECTED -> "Camera Wi-Fi $name connected (photos only)"
                 LinkStatus.SEARCHING -> "Looking for camera Wi-Fi $name"
+                LinkStatus.WIFI_OFF -> "Phone Wi-Fi is off: camera Wi-Fi $name waits for it"
                 else -> "Camera Wi-Fi $name: ${next.wire}" + if (nextDetail.isEmpty()) "" else " ($nextDetail)"
             }
         )
@@ -262,6 +327,18 @@ class CameraLink(
         const val MAX_BACKOFF_MS = 15_000L
         const val QUICK_FAIL_MS = 5_000L
         const val MAX_QUICK_FAILS = 2
+
+        /**
+         * Pause between "Wi-Fi on" and the next ask. AOSP sets Wi-Fi's
+         * primary role before it says "on", so Android should accept at
+         * once; the pause is a margin for phone makers' own builds.
+         */
+        const val WIFI_BACK_DELAY_MS = 1_000L
+
+        /** States with a request out, a retry planned or a network held. */
+        private val AT_WORK = setOf(
+            LinkStatus.JOINING, LinkStatus.SEARCHING, LinkStatus.CONNECTED, LinkStatus.WIFI_OFF
+        )
 
         /** WPA2 passphrase: 8 to 63 printable ASCII characters. */
         fun isUsablePassphrase(passphrase: String): Boolean =
@@ -288,6 +365,9 @@ enum class LinkStatus(val wire: String) {
     JOINING("joining"),
     CONNECTED("connected"),
     SEARCHING("searching"),
+
+    /** The phone's Wi-Fi is off: nothing is asked until it is back. */
+    WIFI_OFF("wifiOff"),
     NOT_FOUND("notFound"),
     NOT_JOINED("notJoined"),
     REFUSED("refused"),

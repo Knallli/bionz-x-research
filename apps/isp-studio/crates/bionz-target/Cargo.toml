@@ -7,9 +7,11 @@ publish.workspace = true
 description = "Target profiles with public addresses and hash checks"
 
 [dependencies]
-bionz-preset = { path = "../bionz-preset" }
 serde.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+bionz-preset = { path = "../bionz-preset" }
 
 [[bin]]
 name = "bionz-target"

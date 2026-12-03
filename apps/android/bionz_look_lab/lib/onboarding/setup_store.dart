@@ -186,7 +186,7 @@ class SetupController extends ChangeNotifier {
   /// The camera Wi-Fi was left for later and has not connected since.
   bool get wifiPending => _wifiPending;
 
-  /// The chosen camera, or the one WiFiSync supports when none was chosen.
+  /// The chosen camera, or the ILCE-6400 when none was chosen.
   CameraModel get camera =>
       CameraCatalog.byId(_cameraId) ?? CameraCatalog.defaultModel;
 

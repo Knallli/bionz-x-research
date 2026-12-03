@@ -95,6 +95,8 @@ class CxdPeripheralsTests(unittest.TestCase):
             return bytes(ram[addr:addr + n])
 
         def mem_write(addr, data):
+            if addr + len(data) > len(ram):  # like Unicorn's UcError on unmapped memory
+                raise MemoryError(f"write past RAM at {addr:#x}")
             ram[addr:addr + len(data)] = data
 
         bus = CxdPeripheralBus(
@@ -139,8 +141,36 @@ class CxdPeripheralsTests(unittest.TestCase):
         struct.pack_into("<8I", ram, 0x800, 0x10 - 1, 0x1000, 0x9000, 0, 0, 0x800 | 1, 0, 0)
         self._xdmac_kick(bus, 1, 0x10 - 1, 0x1000, 0x8000, 0x800 | 1)
         self.assertEqual(bytes(ram[0x9000:0x9010]), b"\x55" * 0x10)
-        self.assertEqual(bus.read(XDMAC0_BASE + 0x10 + 0x30 + 0x20), 0x8)
+        # Cut at the bound: the model's error end (0x1), not the normal end 0x8.
+        self.assertEqual(bus.read(XDMAC0_BASE + 0x10 + 0x30 + 0x20), 0x1)
         self.assertTrue(irqs.get(XDMAC0_IRQ_BASE + 1))
+
+    def test_xdmac_failed_payload_read_reports_error(self):
+        # Source runs past the end of RAM: short read -> error end, destination untouched.
+        ram, irqs, bus = self._xdmac_ram_bus()
+        ram[0x8000:0x8200] = b"\xEE" * 0x200
+        ram[0x1000:0x1100] = b"\x55" * 0x100
+        struct.pack_into("<8I", ram, 0x800, 0x100 - 1, 0x1000, 0x8100, 0, 0, 0, 0, 0)
+        self._xdmac_kick(bus, 1, 0x100 - 1, 0x1FFF0, 0x8000, 0x800 | 1)
+        self.assertEqual(bus.read(XDMAC0_BASE + 0x10 + 0x30 + 0x20), 0x1)
+        self.assertTrue(irqs.get(XDMAC0_IRQ_BASE + 1))
+        self.assertEqual(bytes(ram[0x8000:0x8200]), b"\xEE" * 0x200)
+
+    def test_xdmac_failed_payload_write_reports_error(self):
+        ram, irqs, bus = self._xdmac_ram_bus()
+        ram[0x1000:0x1200] = b"\x55" * 0x200
+        ram[0x8000:0x8100] = b"\xEE" * 0x100
+        struct.pack_into("<8I", ram, 0x800, 0x100 - 1, 0x1100, 0x8000, 0, 0, 0, 0, 0)
+        self._xdmac_kick(bus, 1, 0x100 - 1, 0x1000, 0x1FFF0, 0x800 | 1)
+        self.assertEqual(bus.read(XDMAC0_BASE + 0x10 + 0x30 + 0x20), 0x1)
+        self.assertEqual(bytes(ram[0x8000:0x8100]), b"\xEE" * 0x100)
+
+    def test_xdmac_unreadable_descriptor_reports_error(self):
+        ram, irqs, bus = self._xdmac_ram_bus()
+        ram[0x1000:0x1100] = b"\x55" * 0x100
+        self._xdmac_kick(bus, 1, 0x100 - 1, 0x1000, 0x8000, 0x20000 | 1)
+        self.assertEqual(bytes(ram[0x8000:0x8100]), b"\x55" * 0x100)
+        self.assertEqual(bus.read(XDMAC0_BASE + 0x10 + 0x30 + 0x20), 0x1)
 
     def _bus(self, ram=None):
         store = ram if ram is not None else bytearray()

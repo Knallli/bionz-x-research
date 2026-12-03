@@ -475,6 +475,8 @@ class CxdLdec:
 
 XDMAC_CHAIN_MAX = 4096
 XDMAC_SEG_MAX = 16 * 1024 * 1024
+XDMAC_DSD_NORMAL = 0x8
+XDMAC_DSD_ERROR = 0x1  # model-defined, same value as the QEMU model
 
 
 class CxdXdmac:
@@ -484,8 +486,11 @@ class CxdXdmac:
     E0804): the channel registers hold the first segment (+0x00 TBC = count - 1,
     +0x04 SSA, +0x08 DSA); +0x14 links a 32-byte descriptor (address | 1) that
     repeats TBC, SSA, DSA, SAC, DAC and the next link, link 0 ending the chain.
-    A short or unreadable descriptor, or more than ``XDMAC_CHAIN_MAX``
-    descriptors, stops the job there.
+    A short or failed source read, a failed destination write, a segment over
+    ``XDMAC_SEG_MAX``, a short or unreadable descriptor, or more than
+    ``XDMAC_CHAIN_MAX`` descriptors stops the job there and ends it with DSD =
+    ``XDMAC_DSD_ERROR`` (the model's own value; the camera's error codes are not
+    known) instead of the normal end 0x8.  The IRQ is raised either way.
     """
 
     def __init__(
@@ -510,25 +515,49 @@ class CxdXdmac:
         idx = offset >> 2
         return self.regs[idx] if 0 <= idx < len(self.regs) else 0
 
-    def _segment(self, ssa: int, dsa: int, count: int) -> None:
+    def _read(self, addr: int, n: int) -> bytes | None:
+        """``n`` bytes, or None when the bus read fails or comes back short."""
+        try:
+            data = self.mem_read(addr, n)
+        except Exception:  # bus boundary: Unicorn raises UcError on unmapped memory
+            return None
+        return data if len(data) == n else None
+
+    def _segment(self, ssa: int, dsa: int, count: int) -> bool:
+        """Copy one segment; False when it could not be copied completely."""
         if self.ldec is not None and LDEC_IN_BASE <= dsa < LDEC_IN_BASE + LDEC_IN_SIZE:
             self.ldec.feed(dsa - LDEC_IN_BASE, ssa, count, self.mem_read, self.mem_write)
-        elif 0 < count <= XDMAC_SEG_MAX:
-            self.mem_write(dsa, self.mem_read(ssa, count))
+            return True
+        if not 0 < count <= XDMAC_SEG_MAX:
+            return False
+        data = self._read(ssa, count)
+        if data is None:
+            return False
+        try:
+            self.mem_write(dsa, data)
+        except Exception:  # bus boundary, as in _read
+            return False
+        return True
 
-    def _run(self, ch_base: int) -> None:
-        """The register segment, then every descriptor linked from +0x14."""
+    def _run(self, ch_base: int) -> bool:
+        """The register segment, then every descriptor linked from +0x14.
+
+        True only when every segment of the chain was copied.
+        """
         r = lambda off: self.regs[(ch_base + off) >> 2]  # noqa: E731
-        self._segment(r(0x04), r(0x08), (r(0x00) + 1) & 0xFFFFFFFF)
+        if not self._segment(r(0x04), r(0x08), (r(0x00) + 1) & 0xFFFFFFFF):
+            return False
         link = r(0x14)
         for _ in range(XDMAC_CHAIN_MAX):
             if not link & 1:
-                return
-            d = self.mem_read(link & ~0x1F, 32)
-            if len(d) < 32:
-                return
+                return True
+            d = self._read(link & ~0x1F, 32)
+            if d is None:
+                return False
             tbc, ssa, dsa, _sac, _dac, link = struct.unpack_from("<6I", d)
-            self._segment(ssa, dsa, (tbc + 1) & 0xFFFFFFFF)
+            if not self._segment(ssa, dsa, (tbc + 1) & 0xFFFFFFFF):
+                return False
+        return not link & 1
 
     def write(self, offset: int, value: int) -> None:
         val32 = value & 0xFFFFFFFF
@@ -540,8 +569,9 @@ class CxdXdmac:
             ch_off = (offset - 0x10) % 0x30
             ch_base = 0x10 + ch * 0x30
             if ch_off == 0x18 and val32 != 0:
-                self._run(ch_base)
-                self.regs[(ch_base + 0x20) >> 2] = 0x8
+                self.regs[(ch_base + 0x20) >> 2] = (
+                    XDMAC_DSD_NORMAL if self._run(ch_base) else XDMAC_DSD_ERROR
+                )
                 self.set_irq(self.irq_base + ch, True)
             elif ch_off == 0x20 and val32 == 0:
                 self.regs[(ch_base + 0x20) >> 2] = 0

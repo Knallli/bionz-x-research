@@ -1,5 +1,7 @@
 # E0757 - OpenGateA1 hooks retargeted to the captured `libmpr.so`; diagnostic kit for a fast send/test/fix loop; `tcp_debugd` OP_MEM and a failed in-place swap
 
+> **ID note:** a second, unrelated record also carries the E0757 id. This record is the OpenGateA1 `libmpr` hooks / fast-loop-kit one; the other is the QEMU `dfe-sensor`/`sysv-cold` pipeline record ([0757-qemu-dfe-sgc0-syncseq-slvsec-rdcw0-pipeline.md](0757-qemu-dfe-sgc0-syncseq-slvsec-rdcw0-pipeline.md)).
+
 - **Date:** 2026-11-28
 - **Scope:** Offline mod rebuild, Unicorn test and kit tests, plus a live `ILCE-6400` session limited to
   RAM-only Wi-Fi bring-up, `tcp_debugd` staging under `/tmp_bt`, and read-only reads. **The open-gate

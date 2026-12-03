@@ -135,3 +135,12 @@ default when that word is 0.
 - Whether the `0xFC0A1000` registers belong to DrvSGC (the page's dfeout label) or to
   the link/image formatter blocks that write them. They are counted by page, as
   `dfeout_domains` defines.
+
+## Addendum (E8108)
+
+[E8108](8108-dfeout-header-slot-players.md) resolves the `+0x00` and `+0x54` players.
+`+0x00`/`+0x04` are played by `Ifmt_RcvSgc` slot [3]. The method starts at
+`0x63cd90ce`, not `0x63cd90d0`. It selects the slot by the instance byte `this+8`;
+`this+0xc` (named in §4) is its state word. `+0x54` is played by `ZpdPre_PreSgc`
+slot [3] `0x63cd7c56`. E8108 also covers the `+0x24` `Ofmt_OfSgc` script, which this
+record's slot table missed, and the slots that are 0 in every header.

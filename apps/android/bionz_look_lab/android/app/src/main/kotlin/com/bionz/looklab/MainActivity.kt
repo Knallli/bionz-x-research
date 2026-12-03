@@ -1,6 +1,7 @@
 package com.bionz.looklab
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -211,6 +212,17 @@ class MainActivity : FlutterActivity() {
             }
             "openWifiSettings" -> {
                 startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                result.success(true)
+            }
+            "openWifiPanel" -> {
+                // "Turn on Wi-Fi": apps cannot switch it on themselves since
+                // Android 10, so the Wi-Fi panel opens over the app (minSdk
+                // is 29). A build without the panel gets the Wi-Fi settings.
+                try {
+                    startActivity(Intent(Settings.Panel.ACTION_WIFI))
+                } catch (_: ActivityNotFoundException) {
+                    startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                }
                 result.success(true)
             }
             "clearLogs" -> {
@@ -473,7 +485,8 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.bionz.looklab/sync"
         private const val EVENT_CHANNEL = "com.bionz.looklab/events"
-        private const val UI_PREFS_NAME = "bionz_looklab_ui"
-        private const val KEY_APP_LANGUAGE = "appLanguage"
+        // Also read by the sync service, for its notification's language.
+        internal const val UI_PREFS_NAME = "bionz_looklab_ui"
+        internal const val KEY_APP_LANGUAGE = "appLanguage"
     }
 }

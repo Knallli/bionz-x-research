@@ -1,0 +1,36 @@
+# E9264 — BM-4.2 loader-arm matrix: the fault class is mod-independent (loader-only 2/3), B/C fault 3/3 consistent with the same class; C's handler never ran, so the enabled hook/pipeline is not implicated by C
+
+- **ID:** E9264
+- **Date:** 2026-11-29
+- **Claim:**
+  1. **The three-arm control matrix.** Nine `2c` captures at `QM4_SETTLE=24` in the E0785 + native `ulogio` + `norandmaps` environment (the E9263 recipe): **A** = MLV2 loader installed, core loaded (`core_load`), **no mod**; **B** = loader + the staged `FilmPost_ilce6400_8257.mod` (flags `0x24`, present but never enabled; the E9258 run-2 configuration); **C** = loader + the auto-on build `FilmPost_ilce6400_8257_auto.mod` (flags `0x2C`, enabled).
+  2. **Arm A faults without any mod.** Two of three loader-only runs hit the guest exception monitor: A1 `UTIMER3` (pid 87) at `19.083823` with the JPEG already written (`819,200 B`, `06bd1b12…`), A2 `nfc_rsrc_event_` (pid 116) with `kernel BUG .../nfc_event.c:319` at `36.450747` and no JPEG; A3 was clean (20 polls, `819,200 B`, `0a39d92c…`). With no mod present the fault class is **mod-independent**; the loader-alone-destabilizes reading is directional only (2/3 vs stock 0/3, Fisher p≈0.4 — not significant alone), pending the guard-only arm.
+  3. **Arms B and C fault in 3/3, consistent with arm A's class.** B1 `nfc_rsrc_event_` `36.384066` (no JPEG); B2 `UTIMER3` `19.748762` (JPEG `771094c6…`); **B3 is not a sustained-capture fault**: the guest faulted during the 24 s settle, before the shutter (`shutter_ts` == fault ts `15.348210`, zero polls, no capture attempted), `liro-kliro_70` (pid 221). C1 `nfc_rsrc_event_` `34.299760` (watchdog + reboot, two banners); C2 `UTIMER2` (pid 86) `23.937767`; C3 `nfc_rsrc_event_` / `nfc_event.c:319` at `34.659048`. None produced a `fp_jpg` or a re-encoded JPEG (C's enabled handler never ran; B's mod was off). C1's stored `film_post.log` holds EMMC-tuning console noise, not mod output (receipt contamination). C therefore cannot bear the pipeline exoneration; E9261/E9262 carry that (pipeline runs 56+ batches, inline build changes nothing).
+  4. **Interpretation.** Arms B and C (3/3) are consistent with arm A's mod-independent class; there is no basis to compare rates (2/3 vs 3/3 is meaningless at n=3). The stock control (E9263, no loader) was clean in 3/3 at the same settle, which is the contrast that matters. **Unexamined confounders:** the loader arms mount at guest ts 7.5-7.9 vs stock 3.4-3.5 (about twice the pre-capture guest uptime, plus the menu-open/scan/install history); `core_view_bias` differs per run (A1 `fc2c5000`, C1 `fc332000`); B/C add a staged file on the SD (an observable cluster/slot difference). These are not controlled in this matrix.
+  5. **Mechanism: a hypothesis, not a fact.** `core_before_set_root` (actual span `core.c:724-772`) fires only when the menu root is set, and the driver pressed MENU and closed it **before** `insert_sd`; no menu press occurs during the capture. The guard's `ptrace` is a one-shot attach/patch/detach at install (`mlv2_guard.c:145-190`), not concurrent with the capture. The plausible capture-time loader hook is `core_after_refresh` → `process_reload` (`core.c:900-918`), which runs on UI refreshes during the capture; that is the suspect to test going forward. The residency language above is therefore a hypothesis, not evidenced by these receipts; the guard/shim versus core are not separated (no guard-only arm).
+- **Status:** **BM-4.2 remains open.** The matrix shows a mod-independent fault class (loader-only 2/3, including one pre-shutter settle fault; B/C 3/3 consistent with it) against stock 0/3. The enabled mod's hook/pipeline/worker pool are not implicated by C (its handler never ran); E9261/E9262 are the pipeline/pool evidence. No modified JPEG, `fp_jpg` or reopen exists.
+- **Firmware hash / configuration:**
+  - `emulators/qemu-a6400/data/av-cam.bin`, `16,674,456 B`, SHA-256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`.
+  - E0785 capture env + `ULOGIO=artifacts/tests/ulogio-a6400-wbi.bin` + `EXTRA=norandmaps`; settle 24 s; loader `artifacts/tests/mlv2-fw200-build-1/` (core FNV `0x7f740492`); driver `artifacts/tests/qemu-cp22/filmpost_arm_2c.py`.
+  - Mods: B `artifacts/tests/qemu-cp12/filmpost-macos/FilmPost_ilce6400_8257.mod` (flags `0x24`, `cca86ce5…4483`); C `artifacts/tests/qemu-cp16/FilmPost_ilce6400_8257_auto.mod` (flags `0x2C`, `e0b8d481…8c25`).
+- **Source / receipts (git-ignored `artifacts/tests/qemu-cp22/`):**
+  - `filmpost_arm_2c.py`, `matrix.py`, `matrix-console.log`; runs `A1-3/`, `B1-3/`, `C1-3/` with `run1/serial.log`, `receipt.json`, `mod_loader_*.log`, `film_post_poll_*.log`, `task_*.stat`, `export_after/`.
+- **Method:**
+  1. Per arm: install the guard + core (and the arm's mod where applicable), open the MENU once so the shim loads the core (`core_load` confirmed in every run), then close it; for C retry the menu up to three times until `auto_on`/`mod_on` (confirmed in all three).
+  2. Run the E9263 capture recipe (insert, 24 s, two-stage shutter, 20×2 s polls, eject, export, `verify_photo`); record the serial, loader/film logs, JPEG hashes and fault program/ts.
+- **Observation:**
+  - Every run logged `core_load`; C additionally `auto_on`/`mod_on`/`fp_on`.
+  - Faults: `UTIMER2` (23.94), `UTIMER3` (19.08/19.75), `nfc_rsrc_event_` (34.30/34.66/36.38/36.45), `liro-kliro_70` (15.35, during the settle, pre-shutter); one watchdog/reboot (C1).
+  - JPEGs only where the fault came late or not at all: A1, A3, B2 (all `819,200 B` stock; B's mod was off).
+  - Env check: A1 and C1 map libmpr at `0x06D00000` (the `norandmaps` layout) and the serials carry `[ulogio]` lines; `EXTRA`/`ULOGIO` are not echoed into `driver.log`, so the base and the log lines are the confirmation (limitation recorded).
+- **Conclusion and its limits:**
+  - Arm A carries the mod-independence claim (2/3 with no mod); B/C (3/3) are consistent with that class. The stock control is 0/3. The enabled hook/pipeline is not implicated by C (handler never ran); E9261/E9262 carry the pipeline/pool exoneration.
+  - The sample is small (3 per arm); A's one clean run shows intermittency. The guard/shim and the core's residency are not separated yet.
+  - The capture-time suspect is `core_after_refresh` → `process_reload` (`core.c:900-918`), not the set_root residency (no menu press during capture) or the guard's one-shot ptrace; it remains a hypothesis. The exposures above (mount uptime, view_bias, staged file) are unexamined confounders.
+  - No modified JPEG, `fp_jpg`, `mmap` record or reopen.
+- **Next experiment:**
+  1. Guard-only arm (install the shim/guard, do **not** open the menu so the core never loads) ×3: if clean, the core residency is the trigger; if it faults, the shim/guard install is.
+  2. If the core is the trigger, minimize its menu work during capture (skip the rescan/tree/Mods-tab rebuild at set_root, or park the core across the shutter) and retest arm C.
+  3. In the QEMU overlay, inspect the timer/IPC thread faults (`UTIMER2/3`, `liro`, `nfc`) under the loader's user-space activity; the fault program/ts table above is the reproduction set.
+
+provenance: agent=implementer model=opencode-go/deepseek-v4.1-flash#default

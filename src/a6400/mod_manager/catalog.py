@@ -195,7 +195,7 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
     ),
 )
 
-SUPPORTED_CATALOG_TARGETS: tuple[str, ...] = ("ilce_6400", "ilce_6400a")
+SUPPORTED_CATALOG_TARGETS: tuple[str, ...] = ("ilce_6400", "ilce_6400a", "ilce_6100")
 
 BUILTIN_RUNTIME_MODS_ILCE6400A: tuple[BuiltinModSpec, ...] = (
     BuiltinModSpec(
@@ -423,8 +423,120 @@ BUILTIN_RUNTIME_MODS_ILCE6400A: tuple[BuiltinModSpec, ...] = (
     ),
 )
 
+BUILTIN_RUNTIME_MODS_ILCE6100: tuple[BuiltinModSpec, ...] = (
+    BuiltinModSpec(
+        id="photon_bin_6mp",
+        title="PhotonBin 6MP (Low-Light RAW Convergence)",
+        filename="PhotonBin6MP.mod",
+        summary=(
+            "Pre-demosaic 4x4->2x2 Bayer / 2x2 Mono RAW photon convergence into 6 MP .ARW "
+            "plus IMX284 Mconv HCG and 14-bit 1H2H analog overrides via nested menu."
+        ),
+        details=(
+            "Hardware-verified port for ILCE-6100 (FW 1.00, E9104): combines IMX284 floating-diffusion "
+            "conversion gain (Force HCG +9.8 dB / Auto / LCG) and Bulb/Silent 14-bit 1H2H readout "
+            "overrides in av-cam.bin with pre-demosaic 4-photosite convergence (3008x2008 / 3000x2000 "
+            "active) into 16-bit Uncompressed, 14-bit Uncompressed, or 14-bit Sony cRAW .ARW files."
+        ),
+        status="verified",
+        target_note="ILCE-6100 (FW 1.00) · Hardware Verified (E9104)",
+        candidate_paths=(
+            "bundled_mods/ilce_6100/PhotonBin6MP.mod",
+            "mods/ilce_6100/PhotonBin6MP.mod",
+        ),
+        artifact_globs=("artifacts/mods/ilce_6100/photon_bin_6mp/PhotonBin6MP.mod",),
+        default_enabled=True,
+    ),
+    BuiltinModSpec(
+        id="classic_chrome",
+        title="Classic Chrome (Film Simulation)",
+        filename="ClassicChrome.mod",
+        summary="Fujifilm Classic Chrome tone curve and color matrix simulation for ILCE-6100.",
+        details=(
+            "SMOD v2 lifecycle mod targeting ILCE-6100 (FW 1.00) av-cam.bin EC/FC gamma and color "
+            "matrix tables (EC=0x03e553b0, FC=0x03e8f1d4, A0=0x0444a254, A1=0x0444a266)."
+        ),
+        status="usable",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=(
+            "bundled_mods/ilce_6100/ClassicChrome.mod",
+            "mods/ilce_6100/ClassicChrome.mod",
+        ),
+        artifact_globs=(
+            "artifacts/a6100-film-sims/*/ClassicChrome.mod",
+            "artifacts/a6100-film-sims/ClassicChrome.mod",
+        ),
+        unavailable_reason=(
+            "ClassicChrome.mod is not built on disk yet (build via WSL: "
+            "mods/film_sims/classic_chrome/build_wsl.sh <out> a6100)."
+        ),
+    ),
+    BuiltinModSpec(
+        id="film_texture",
+        title="Film Micro-Texture (SABIN)",
+        filename="FilmTexture.mod",
+        summary="Custom /usr/sabin/ film micro-texture filter tables for Still + Movie on ILCE-6100.",
+        details=(
+            "SMOD v2 lifecycle mod swapping SABIN spatial texture tables from /tmp_bt/mods/sabin/."
+        ),
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=(
+            "bundled_mods/ilce_6100/FilmTexture.mod",
+            "mods/ilce_6100/FilmTexture.mod",
+        ),
+        artifact_globs=("artifacts/a6100-film-sims/film_texture/FilmTexture.mod",),
+        unavailable_reason=(
+            "FilmTexture.mod is not built on disk yet (build via WSL: "
+            "mods/film_sims/film_texture/build_wsl.sh)."
+        ),
+    ),
+    BuiltinModSpec(
+        id="menu_touch_full",
+        title="Menu Touch Full (MTF2)",
+        filename="MenuTouchFull.mod",
+        summary="Full touch navigation across Sony's menu tabs, page dots, popups, and swipe paging.",
+        details=(
+            "Requires ILCE-6100 (FW 1.00) menu hook offsets before it can be loaded (E9103)."
+        ),
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00) · Port Pending",
+        candidate_paths=(
+            "bundled_mods/ilce_6100/MenuTouchFull.mod",
+            "mods/ilce_6100/MenuTouchFull.mod",
+        ),
+        unavailable_reason=(
+            "MenuTouchFull.mod for ILCE-6100 (FW 1.00) is not ported/built yet (see E9103)."
+        ),
+    ),
+    BuiltinModSpec(
+        id="arrivederci",
+        title="Arrivederci (ARRI Classic Look)",
+        filename="Arrivederci.mod",
+        summary="ARRI LogC3 Classic tone curve and fitted Q10 color matrix for S-Log3 / S-Gamut3.Cine.",
+        details=(
+            "Requires ILCE-6100 (FW 1.00) runtime matrix lookup before it can be loaded (E9103)."
+        ),
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00) · Port Pending",
+        candidate_paths=(
+            "bundled_mods/ilce_6100/Arrivederci.mod",
+            "mods/ilce_6100/Arrivederci.mod",
+        ),
+        requires_ack=True,
+        warning=(
+            "Turn Arrivederci OFF in camera MENU -> Mods before power-off "
+            "(color matrix persists in Backup.bin)."
+        ),
+        unavailable_reason=(
+            "Arrivederci.mod for ILCE-6100 (FW 1.00) is not ported/built yet (see E9103)."
+        ),
+    ),
+)
+
 BUILTIN_MOD_FILENAMES: frozenset[str] = frozenset(
-    spec.filename.lower() for spec in (*BUILTIN_RUNTIME_MODS, *BUILTIN_RUNTIME_MODS_ILCE6400A)
+    spec.filename.lower()
+    for spec in (*BUILTIN_RUNTIME_MODS, *BUILTIN_RUNTIME_MODS_ILCE6400A, *BUILTIN_RUNTIME_MODS_ILCE6100)
 )
 
 
@@ -465,9 +577,22 @@ BUILTIN_PMCA_TWEAKS: tuple[TweakSpec, ...] = (
 )
 
 
-def custom_mods_dir(data_dir: Path) -> Path:
-    """Return the writable directory storing user-imported `.mod` files."""
-    path = Path(data_dir) / "custom_mods"
+def _specs_for_target(target_id: str) -> tuple[BuiltinModSpec, ...]:
+    if target_id == "ilce_6400a":
+        return BUILTIN_RUNTIME_MODS_ILCE6400A
+    if target_id == "ilce_6100":
+        return BUILTIN_RUNTIME_MODS_ILCE6100
+    return BUILTIN_RUNTIME_MODS
+
+
+def _reserved_filenames_for_target(target_id: str) -> frozenset[str]:
+    return frozenset(spec.filename.lower() for spec in _specs_for_target(target_id))
+
+
+def custom_mods_dir(data_dir: Path, *, target_id: str = "ilce_6400") -> Path:
+    """Return the writable directory storing user-imported `.mod` files for ``target_id``."""
+    base = Path(data_dir) / "custom_mods"
+    path = base if target_id == "ilce_6400" else (base / target_id)
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -476,8 +601,12 @@ def _resolve_mod_candidate(
     spec: BuiltinModSpec,
     base_root: Path,
     b_root: Path,
+    d_dir: Path | None = None,
+    target_id: str = "ilce_6400",
 ) -> Path | None:
     candidates: list[Path] = []
+    if d_dir is not None:
+        candidates.append(Path(d_dir) / "builtin_mods" / target_id / spec.filename)
     for pattern in spec.artifact_globs:
         matches = sorted(base_root.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
         candidates.extend(matches)
@@ -498,14 +627,47 @@ def _resolve_mod_candidate(
     return None
 
 
-def import_custom_mod_bytes(filename: str, data: bytes, data_dir: Path) -> dict[str, object]:
-    """Validate and save a custom `.mod` binary into ``custom_mods/``."""
+def import_custom_mod_bytes(
+    filename: str,
+    data: bytes,
+    data_dir: Path,
+    *,
+    target_id: str = "ilce_6400",
+    root: Path | None = None,
+    bundle_dir: Path | None = None,
+) -> dict[str, object]:
+    """Validate and save a custom `.mod` binary into the target-scoped ``custom_mods/``."""
+    if target_id not in SUPPORTED_CATALOG_TARGETS:
+        raise ValueError(f"Unsupported catalog target_id: {target_id!r}")
     safe_name = validate_mod_filename(filename)
-    if safe_name.lower() in BUILTIN_MOD_FILENAMES:
-        raise SmodError(f"Filename {safe_name!r} is reserved by a built-in mod")
     info = parse_smod(data, filename=safe_name)
 
-    dest_dir = custom_mods_dir(data_dir)
+    if safe_name.lower() in _reserved_filenames_for_target(target_id):
+        matching_spec = next(
+            (s for s in _specs_for_target(target_id) if s.filename.lower() == safe_name.lower()),
+            None,
+        )
+        base_root = repo_root(root)
+        b_root = Path(bundle_dir).resolve() if bundle_dir is not None else bundle_root()
+        existing = (
+            _resolve_mod_candidate(matching_spec, base_root, b_root, d_dir=None, target_id=target_id)
+            if matching_spec is not None
+            else None
+        )
+        if matching_spec is None or existing is not None:
+            raise SmodError(f"Filename {safe_name!r} is reserved by a built-in mod for {target_id}")
+        builtin_dest_dir = Path(data_dir) / "builtin_mods" / target_id
+        builtin_dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = builtin_dest_dir / matching_spec.filename
+        tmp = builtin_dest_dir / f".{matching_spec.filename}.tmp"
+        tmp.write_bytes(data)
+        os.replace(tmp, dest)
+        entry = _custom_entry(dest, info)
+        entry["id"] = matching_spec.id
+        entry["builtin"] = True
+        return entry
+
+    dest_dir = custom_mods_dir(data_dir, target_id=target_id)
     dest = dest_dir / safe_name
     tmp = dest_dir / f".{safe_name}.tmp"
     tmp.write_bytes(data)
@@ -513,21 +675,26 @@ def import_custom_mod_bytes(filename: str, data: bytes, data_dir: Path) -> dict[
     return _custom_entry(dest, info)
 
 
-def import_custom_mod(source_path: Path, data_dir: Path) -> dict[str, object]:
+def import_custom_mod(
+    source_path: Path,
+    data_dir: Path,
+    *,
+    target_id: str = "ilce_6400",
+) -> dict[str, object]:
     """Import a `.mod` file from disk into ``custom_mods/`` after full validation."""
     source = Path(source_path)
     if not source.is_file():
         raise FileNotFoundError(f"Mod file not found: {source}")
     data = source.read_bytes()
-    return import_custom_mod_bytes(source.name, data, data_dir)
+    return import_custom_mod_bytes(source.name, data, data_dir, target_id=target_id)
 
 
-def remove_custom_mod(mod_id: str, data_dir: Path) -> bool:
+def remove_custom_mod(mod_id: str, data_dir: Path, *, target_id: str = "ilce_6400") -> bool:
     """Delete a user-imported custom `.mod` file by its catalog ID."""
     if not mod_id.startswith("custom:"):
         raise ValueError("Only custom mods can be removed")
     filename = validate_mod_filename(mod_id.split(":", 1)[1])
-    target = custom_mods_dir(data_dir) / filename
+    target = custom_mods_dir(data_dir, target_id=target_id) / filename
     if not target.is_file():
         return False
     target.unlink()
@@ -571,14 +738,15 @@ def build_catalog(
     b_root = Path(bundle_dir).resolve() if bundle_dir is not None else bundle_root()
     d_dir = user_data_dir(data_dir, root=base_root)
 
-    specs = BUILTIN_RUNTIME_MODS_ILCE6400A if target_id == "ilce_6400a" else BUILTIN_RUNTIME_MODS
+    specs = _specs_for_target(target_id)
+    reserved_lower = _reserved_filenames_for_target(target_id)
     runtime_mods: list[dict[str, object]] = []
     for spec in specs:
         resolved = None
         if spec.id == "arrivederci" and target_id == "ilce_6400":
             resolved = find_arrivederci_v5(root=base_root, data_dir=d_dir, bundle_dir=b_root)
         if resolved is None:
-            resolved = _resolve_mod_candidate(spec, base_root, b_root)
+            resolved = _resolve_mod_candidate(spec, base_root, b_root, d_dir=d_dir, target_id=target_id)
         smod_dict = None
         available = resolved is not None
         unavailable_reason = None if available else (
@@ -638,9 +806,9 @@ def build_catalog(
             }
         )
 
-    c_dir = custom_mods_dir(d_dir)
+    c_dir = custom_mods_dir(d_dir, target_id=target_id)
     for mod_path in sorted(c_dir.glob("*.mod"), key=lambda p: p.name.lower()):
-        if mod_path.name.lower() in BUILTIN_MOD_FILENAMES:
+        if mod_path.name.lower() in reserved_lower:
             continue
         try:
             validate_mod_filename(mod_path.name)
@@ -649,6 +817,7 @@ def build_catalog(
             continue
         runtime_mods.append(_custom_entry(mod_path, info))
 
+    pmca_supported = target_id == "ilce_6400"
     pmca_tweaks = [
         {
             "id": spec.id,
@@ -658,14 +827,24 @@ def build_catalog(
             "summary": spec.summary,
             "details": spec.details,
             "requires_ack": True,
+            "supported": pmca_supported,
         }
         for spec in BUILTIN_PMCA_TWEAKS
     ]
 
+    target_model = {
+        "ilce_6400a": "ILCE-6400A",
+        "ilce_6100": "ILCE-6100",
+    }.get(target_id, "ILCE-6400")
+    firmware_version = {
+        "ilce_6400a": "1.01",
+        "ilce_6100": "1.00",
+    }.get(target_id, "2.00")
     return {
         "target_id": target_id,
-        "target_model": "ILCE-6400A" if target_id == "ilce_6400a" else "ILCE-6400",
-        "firmware_version": "1.01" if target_id == "ilce_6400a" else "2.00",
+        "target_model": target_model,
+        "firmware_version": firmware_version,
+        "pmca_supported": pmca_supported,
         "supported_targets": list(SUPPORTED_CATALOG_TARGETS),
         "max_active_runtime_mods": MAX_ACTIVE_RUNTIME_MODS,
         "runtime_mods": runtime_mods,

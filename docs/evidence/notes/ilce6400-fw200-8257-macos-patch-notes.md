@@ -64,7 +64,8 @@ Installed via Homebrew (`brew install zig`, which also provides `llvm@22` and `l
     - `-mfpu=vfpv4-d16`: prevents NEON code generation (the CXD90045 Cortex-A5 has VFPv4-D16 without NEON).
     - `-mno-movt`: keeps 32-bit firmware addresses in aligned literal pools instead of `movw`/`movt` pairs so [package.py](../../../tools/native_camera/mlv2/package.py) and [pack_mod_v2.py](../../../tools/research/pack_mod_v2.py) can relocate every 32-bit word cleanly.
     - Linking `.o` files directly via `ld.lld -T <script>` avoids Clang's default `-pie` flag on non-PIC `shim.elf`.
-- **Static camera guard (`mlv2_guard_arm`):** compiled with `zig cc -target arm-linux-musleabi -mcpu=cortex_a5 -mfloat-abi=softfp -static -O2 -Wall -Wextra -Werror` and stripped with `llvm-strip -s` down to **65 KiB** (well within the camera's 4 MiB `/tmp_bt` tmpfs, with zero glibc minimum-kernel checks).
+- **Static camera guard (`mlv2_guard_arm`):** compiled with `zig cc -target arm-linux-musleabi -mcpu=cortex_a5 -mfloat-abi=softfp -static -O2 -Wall -Wextra -Werror` and stripped with `llvm-strip -s` down to **65 KiB**
+  - Artifact-level confirmation that this is the musl build and not the `arm-linux-gnueabi-gcc -static` line in [build_wsl.sh:105](../../../tools/native_camera/mlv2/build_wsl.sh) (which describes the WSL path and does not produce this binary): `_start` at `0x21894` wraps a trampoline at `0x218b8` that calls `0x237f4` with six arguments, i.e. musl's `__libc_start_main(main, argc, argv, init, fini, ldso)`; glibc's takes seven. The 66,336 B size is also an order of magnitude below any static-glibc build of the same program. (well within the camera's 4 MiB `/tmp_bt` tmpfs, with zero glibc minimum-kernel checks).
 
 ### 3.2 Mod Loader v2 (`0x05662800` + Dual `ModsTabLook` Detection)
 

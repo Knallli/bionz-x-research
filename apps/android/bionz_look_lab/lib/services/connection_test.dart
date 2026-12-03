@@ -9,6 +9,10 @@ enum ConnectionProblem {
   /// The phone is not on the camera's Wi-Fi (not joined, or wrong password).
   notOnCameraWifi,
 
+  /// The phone's own Wi-Fi is off: the camera and its password are not
+  /// the reason.
+  phoneWifiOff,
+
   /// The saved password cannot be a Wi-Fi password (not 8 to 63 characters).
   passwordInvalid,
 

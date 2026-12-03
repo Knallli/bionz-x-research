@@ -284,13 +284,17 @@
     },
     {
       "symbol": "_ZN5MprIf12AudioDecOpenEPNS_17AudioDecOpenParamE",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8566"
+      ]
     },
     {
       "symbol": "_ZN5MprIf12AudioDecStopEPNS_17AudioDecStopParamE",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8566"
+      ]
     },
     {
       "symbol": "_ZN5MprIf12CancelDeleteEv",
@@ -369,13 +373,17 @@
     },
     {
       "symbol": "_ZN5MprIf13AudioDecCloseEPNS_18AudioDecCloseParamE",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8566"
+      ]
     },
     {
       "symbol": "_ZN5MprIf13AudioDecStartEPNS_18AudioDecStartParamE",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8566"
+      ]
     },
     {
       "symbol": "_ZN5MprIf13CancelProtectEv",
@@ -1119,8 +1127,10 @@
     },
     {
       "symbol": "_ZN5MprIf19AudioDecChangeSpeedEPNS_24AudioDecChangeSpeedParamE",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8566"
+      ]
     },
     {
       "symbol": "_ZN5MprIf19CancelGetRepairInfoEm",
@@ -2529,9 +2539,10 @@
       "tag": "CallbackPointForMprAcsr",
       "occurrences": 1,
       "sample_vaddr": "0x0104d094",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8568"
       ]
     },
     {
@@ -2545,18 +2556,20 @@
       "tag": "MP4",
       "occurrences": 9,
       "sample_vaddr": "0x01004e7e",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8568"
       ]
     },
     {
       "tag": "MP4AVC",
       "occurrences": 1,
       "sample_vaddr": "0x01054328",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8568"
       ]
     },
     {
@@ -2570,36 +2583,40 @@
       "tag": "PARAMID_HAS_XAVC_ERROR",
       "occurrences": 1,
       "sample_vaddr": "0x00fa14d1",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8568"
       ]
     },
     {
       "tag": "PARAMID_XAVC_REPAIR",
       "occurrences": 3,
       "sample_vaddr": "0x00f9e56f",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8546"
       ]
     },
     {
       "tag": "SetMp4CompositeConfig",
       "occurrences": 1,
       "sample_vaddr": "0x01042af1",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8568"
       ]
     },
     {
       "tag": "XAVC",
       "occurrences": 2,
       "sample_vaddr": "0x01004b45",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E8546"
       ]
     }
   ],

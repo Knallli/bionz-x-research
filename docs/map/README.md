@@ -19,6 +19,7 @@ unassigned file. Each page ends with a record index extracted from the files the
 | L2 full-system kernel boot (UnicornMachine) | [l2-kernel-boot.md](l2-kernel-boot.md) |
 | QEMU sony-a6400 machine | [qemu-a6400.md](qemu-a6400.md) |
 | QEMU sony-a6700 machine (CXD90057) | [qemu-a6700.md](qemu-a6700.md) |
+| QEMU sony-a7c machine (ILCE-7C) | [qemu-a7c.md](qemu-a7c.md) |
 | ILCE-6000 (CXD90014) sony-a6000 emulator | [a6000-emulator.md](a6000-emulator.md) |
 | USB composite UVC/PTP on the physical camera (before EP0 runs) | [usb-composite.md](usb-composite.md) |
 | USB / DWC3 EP0 control path (Track B UVC/PTP) | [usb-ep0.md](usb-ep0.md) |

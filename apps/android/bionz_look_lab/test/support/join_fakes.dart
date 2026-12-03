@@ -120,11 +120,18 @@ class PlainBridge implements SyncBridge {
 
 class JoinBridge extends PlainBridge implements CameraWifiJoining {
   int joins = 0;
+  int wifiPanels = 0;
 
   @override
   Future<void> joinCameraWifi() async {
     joins++;
     calls.add('join');
+  }
+
+  @override
+  Future<void> openWifiPanel() async {
+    wifiPanels++;
+    calls.add('wifiPanel');
   }
 
   /// The link's state as the native side reports it.

@@ -202,8 +202,8 @@ void main() {
       await _expect(w, '03_camera_not_supported');
     });
 
-    // No WiFiSync for it: what works with it, in place of the install.
-    testWidgets('${w.name} compat_mods_only', skip: _skip, (tester) async {
+    // The other WiFiSync body: the install names its one firmware build.
+    testWidgets('${w.name} install_6400a', skip: _skip, (tester) async {
       await _pumpSetup(tester, w);
       await _advance(tester, 2);
       await tester.ensureVisible(find.text('ILCE-6400A'));
@@ -211,7 +211,19 @@ void main() {
       await tester.tap(find.text('ILCE-6400A'));
       await tester.pumpAndSettle();
       await _advance(tester, 1);
-      await _expect(w, '04_compat_mods_only');
+      await _expect(w, '04_install_6400a');
+    });
+
+    // No WiFiSync for it: what works with it, in place of the install.
+    testWidgets('${w.name} compat_not_yet', skip: _skip, (tester) async {
+      await _pumpSetup(tester, w);
+      await _advance(tester, 2);
+      await tester.ensureVisible(find.text('ILCE-6100'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ILCE-6100'));
+      await tester.pumpAndSettle();
+      await _advance(tester, 1);
+      await _expect(w, '04_compat_not_yet');
     });
   }
 

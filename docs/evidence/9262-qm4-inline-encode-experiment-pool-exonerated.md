@@ -1,0 +1,36 @@
+# E9262 — QM-4 decisive experiment: forcing inline (no worker pool) still faults in the encode loop; the pool is exonerated and the fault follows loader (+mod) presence under capture (E9263/E9264)
+
+- **ID:** E9262
+- **Date:** 2026-11-29
+- **Claim:**
+  1. **The worker-pool code and the inline switch.** `film_post_mod.c` spawns up to `FP_WORKERS_MAX` (3) threads at `:1280-1297` via `fp_spawn_thread(stk_top, fp_worker_main, &wargs[w], &pool->ctid[w])` (`clone` flags `0x00210F00`, per-worker stacks, `pool->ctid[w]`), then each batch either wakes the pool and waits on `pool->workers_done` (`:1329`) or calls `fp_process_batch_slice(pool, 0, 1)` inline; the join waits on each `ctid` (`:1365`). A compile-time guard `FP_FORCE_INLINE` (added only to a diagnostic source) skips the spawn loop and sets `pool->n_workers = 0`, so the existing inline branch does every batch on the main thread; the production source is unchanged.
+  2. **Builds.** `FilmPost_ilce6400_8257_inline.mod` (`38,356 B`, SHA-256 `0ffecd6a49bfb6f281a111465aafa79b80b98dce7350a4bfb8fd598795c0a7fd`) and `FilmPost_ilce6400_8257_inline2.mod` (`38,476 B`, SHA-256 `2a07369866551e672daba1dd3368650d0ae005f72eebbbb1de15c845c0cccd05`) add the per-iteration logs (`fp_try`, `fp_my0`, `fp_cnt`, `fp_proc_in/out`, `fp_enc_in/out`). Both keep the WriteStill-only hook `0x079DFE9A`, auto-on flags `0x2C`, and the RLC1 words `0x079DFE29`/`0x079DFEA7`.
+  3. **Inline does not fix the fault.** Three settle-24 captures with the inline build all logged stages `01-10` and `fp_spawn=0` (no workers started), then stopped before `fp_stage=11`: faults `UTIMER0` (`19.251462`, two banners), `nfc_rsrc_event_`+`__bug` (`34.419795`, two banners), `UTIMER2` (`18.798147`, one banner). No `fp_jpg`, no JPEG. The worker-thread path is therefore **not** the cause.
+  4. **Per-iteration rerun names the iteration.** With `inline2`, the loop ran `fp_try=0` and batches `my0 = 0,8,16,…,72` through `fp_proc_out` (ten complete batches of 8 MCU rows each), then logged `fp_proc_in=80` and no `fp_proc_out=80`; the guest faulted (`UTIMER3`, last oops `18.896582`, mount `7.626735`, one banner). The main thread had not logged completion of the `my0=80` slice when the guest faulted; the oops is in the UTIMER thread and the main thread's PC at fault time was not captured, so the slice's internal state is not asserted.
+  5. **Interpretation.** With the pool removed, the pipeline still runs for ten batches and faults in the same inline work the workers would do, while the guest reports a fault in its **timer thread** (`UTIMER0`/`UTIMER2`/`UTIMER3` in these runs, vector `0x0`) or the `nfc_rsrc_event_` `__bug` after a longer interval. The batch index is a timing marker, not a proven deterministic buffer defect: `my0=80` is not a geometry boundary (MCU rows 80-87; the corresponding pixel rows 1280-1407 of 4000 are derived from the camera geometry, not receipted — `jdec->mcus_y` was not captured), and the batch buffers are sized by `FP_BATCH_MCUS=8`/`pw`. The last oops line is at guest ts 18.90 against a mount at 7.63; guest time is not wall time (E9260/E9263), so this is not compared with the 24 s wall settle. **The causal framing is bounded by E9263/E9264:** the three-arm contrast (stock no-loader 0/3; loader-only 2/3 with no mod and no encode loop; loader+mod 3/3) places the fault with **loader (+mod) presence under capture**, not with the loop's processing; the loop merely reaches the residual condition faster.
+- **Status:** QM-4/BM-4.2 remain open. The worker pool is exonerated; the encode loop is reached and runs, but the guest faults in unrelated kernel threads while it runs. No modified JPEG, `fp_jpg` or reopen exists.
+- **Firmware hash / configuration:**
+  - `emulators/qemu-a6400/data/av-cam.bin`, `16,674,456 B`, SHA-256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`.
+  - E0785 capture env + `ULOGIO=artifacts/tests/ulogio-a6400-wbi.bin` + `EXTRA=norandmaps`; loader `artifacts/tests/mlv2-fw200-build-1/` (core FNV `0x7f740492`); settle 24 s; driver `artifacts/tests/qemu-cp20/filmpost_inline_2c.py`.
+  - Builds: `artifacts/tests/qemu-cp20/build_inline.sh` / `build_inline2.sh` (macOS clang@22/lld@22, `-DFP_FORCE_INLINE`), sources `src/film_post_mod_inline{,2}.c`.
+- **Source / receipts (git-ignored `artifacts/tests/qemu-cp20/`):**
+  - `FilmPost_ilce6400_8257_inline.mod`, `FilmPost_ilce6400_8257_inline2.mod`, `build/`, `build2/`, `filmpost_inline_2c.py`, `matrix.py`.
+  - Inline matrix: `run1/`, `run2/`, `run3/`; per-iteration run: `inline2/` (`film_post_poll_*.log` with the batch lines, `task_*.stat`, `run1/serial.log`), plus `*-console.log`.
+- **Method:**
+  1. Added the `FP_FORCE_INLINE` guard (diagnostic source only) so the existing inline branch runs every batch; built with the WriteStill-only hook and auto-on.
+  2. Ran three captures with the inline build, then one with the per-iteration inline2 build; each polled `film_post.log` every 2 s and `cat /proc/143/task/*/stat` every other poll.
+- **Observation:**
+  - Inline matrix: stage 10 + `fp_spawn=0` in all three, no stage 11; faults UTIMER0 (19.25), UTIMER2 (18.80) and nfc `__bug` (34.42).
+  - Inline2: `fp_stage=01..10`, `fp_try=0`, `fp_my0=0..80`, ten `fp_proc_out` (0..72), `fp_proc_in=80` without its out; `UTIMER3` fault at 18.90, mount at 7.63.
+- **Conclusion and its limits:**
+  - The worker pool is exonerated: removing `clone`/futex does not change the failure.
+  - The loop itself runs for ten batches and the main thread had not logged completion of the 11th slice when the guest faulted; the fault's kernel-thread signatures (UTIMER/nfc) do not place it in the mod's thread. E9263/E9264 bound the cause to loader (+mod) presence under capture (stock 0/3; loader-only 2/3 with no mod/loop; loader+mod 3/3), not the loop's processing; a deterministic buffer bug at `my0=80` is not supported.
+  - One per-iteration run is not enough to prove determinism of the batch index; a repeat is needed to distinguish time-correlated from batch-correlated.
+  - No small validated fix exists yet (the inline define is a diagnostic, not a production change); no QM-4 receipt.
+  - Receipt limitations: the inline-matrix runs have no `receipt.json` — run 1 ends in `TypeError: Object of type bytes is not JSON serializable`, run 2 in `RuntimeError: guest shell did not answer: cat /tmp_bt/mods/film_post.log`, and run 3's console stops at the maps output with no exit line recorded; run 1's saved `film_post.log` is a single empty byte; `driver.log` does not echo `QM4_SETTLE`, so the 24 s settle comes from `matrix.py`.
+- **Next experiment:**
+  1. Repeat the inline2 run once (same build/settle) and compare the last batch: identical `my0`/time ⇒ batch-correlated; different `my0` with the same elapsed time ⇒ time/load-correlated.
+  2. Vary **loader presence** (stock / loader-only / loader+mod) rather than loop load, and root-cause the guest timer fault (`UTIMER0/2/3`, `nfc_rsrc_event_`) under the loader's presence in the QEMU overlay.
+  3. If batch-correlated, inspect the `my0=80` slice (row/plane bounds, `pw`-stride) and the `fp_process_batch_slice` indexing.
+
+provenance: agent=implementer model=opencode-go/deepseek-v4.1-flash#default

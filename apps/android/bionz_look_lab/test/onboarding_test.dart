@@ -108,7 +108,7 @@ void main() {
     final bridge = SetupSyncBridge();
     await _pump(tester, store: store, bridge: bridge);
     await _next(tester, 2);
-    // ILCE-6400 is preselected: the only body WiFiSync supports.
+    // ILCE-6400 is preselected (the default body).
     expect(find.text('Works with WiFiSync'), findsWidgets);
     expect(find.textContaining('8.2.6.0 and 8.2.5.7'), findsOneWidget);
     expect(
@@ -217,14 +217,129 @@ void main() {
     }
   });
 
-  testWidgets('the ILCE-6400A is listed with its mods, not with nothing', (
+  testWidgets('the camera list names each WiFiSync body with its own '
+      'firmware and builds', (tester) async {
+    await _pump(tester);
+    await _next(tester, 2);
+    expect(
+      find.text(
+        'Photos come from WiFiSync, a mod that runs on the camera. So far '
+        'it is built for two cameras.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Firmware 2.00, both builds (8.2.6.0 and 8.2.5.7). Each build has '
+        'its own WiFiSync package.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Firmware 1.01, build 8.2.7.6.'), findsOneWidget);
+    expect(
+      find.textContaining('For the ILCE-6400A (firmware 1.01, build 8.2.7.6)'),
+      findsOneWidget,
+    );
+    // Every body with mods has WiFiSync now: no "Mods only" group.
+    expect(find.text('Mods only, from a computer'), findsNothing);
+    expect(find.text('Not supported yet'), findsOneWidget);
+    await _tapText(tester, 'ILCE-6400A');
+    expect(find.textContaining("can't send photos to the app"), findsNothing);
+  });
+
+  test('the camera Wi-Fi and permissions steps follow WiFiSync support', () {
+    for (final id in ['ilce_6400', 'ilce_6400a']) {
+      expect(
+        SetupStep.stepsFor(CameraCatalog.byId(id)!),
+        SetupStep.values,
+        reason: id,
+      );
+    }
+    for (final id in ['ilce_6100', 'zv_e10']) {
+      expect(SetupStep.stepsFor(CameraCatalog.byId(id)!), [
+        SetupStep.welcome,
+        SetupStep.language,
+        SetupStep.camera,
+        SetupStep.install,
+        SetupStep.look,
+        SetupStep.done,
+      ], reason: id);
+    }
+  });
+
+  testWidgets('the ILCE-6400A setup asks for the camera Wi-Fi and permissions '
+      'and names firmware 1.01, build 8.2.7.6', (tester) async {
+    final store = MemorySetupStore(
+      const SetupState(completed: false, cameraModel: 'ilce_6400a'),
+    );
+    final bridge = SetupSyncBridge();
+    await _pump(tester, store: store, bridge: bridge);
+    await _next(tester, 3);
+    expect(find.text('Put WiFiSync on the camera'), findsOneWidget);
+    expect(find.text('Step 4 of 8'), findsOneWidget);
+    expect(
+      find.text(
+        'On this camera, WiFiSync is made for firmware 1.01 (build 8.2.7.6). '
+        "Check the firmware version in the camera's menu.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('2.00'), findsNothing);
+    expect(find.textContaining('8.2.5.7'), findsNothing);
+    await _next(tester);
+    expect(find.text('Camera Wi-Fi'), findsWidgets);
+    expect(find.text('Step 5 of 8'), findsOneWidget);
+    await _next(tester);
+    expect(find.text('Permissions'), findsWidgets);
+    expect(find.text('Step 6 of 8'), findsOneWidget);
+    await _next(tester, 2);
+    expect(find.text('Step 8 of 8'), findsOneWidget);
+    expect(
+      find.text(
+        'Switch WiFiSync on in the camera, then start syncing. New shots '
+        'appear on Home within seconds.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining("doesn't run on the"), findsNothing);
+    await tester.tap(find.text('Start syncing'));
+    await tester.pumpAndSettle();
+    expect(store.completed, isTrue);
+    expect(bridge.started, isTrue);
+    expect(find.text('No WiFiSync for this camera yet'), findsNothing);
+  });
+
+  testWidgets('the ILCE-6400 install step still names both builds of 2.00', (
     tester,
   ) async {
     await _pump(tester);
-    await _next(tester, 2);
-    expect(find.text('Mods only, from a computer'), findsOneWidget);
+    await _next(tester, 3);
     expect(
-      find.text('Mods for firmware 1.01, from a computer'),
+      find.text(
+        'Firmware 2.00 comes in two builds: 8.2.6.0, and 8.2.5.7, the one '
+        "Sony's public updater installs. Each has its own WiFiSync package: "
+        "take the one for your camera's build.",
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a body WiFiSync is not built for lists the ones it is', (
+    tester,
+  ) async {
+    final store = MemorySetupStore(
+      const SetupState(completed: false, cameraModel: 'ilce_6100'),
+    );
+    await _pump(tester, store: store);
+    await _next(tester, 3);
+    expect(find.text('What works with the ILCE-6100'), findsOneWidget);
+    expect(find.text('Step 4 of 6'), findsOneWidget);
+    expect(
+      find.text(
+        'WiFiSync, the mod that sends photos to the app, is built only for '
+        'these cameras so far: ILCE-6400 (firmware 2.00), ILCE-6400A '
+        '(firmware 1.01).',
+      ),
       findsOneWidget,
     );
   });
@@ -661,8 +776,30 @@ void main() {
 
   test('the compatibility list follows the repository', () {
     final supported = CameraCatalog.models.where((m) => m.supported).toList();
-    expect(supported.map((m) => m.code), ['ILCE-6400']);
-    expect(CameraCatalog.supportedBuilds, ['8.2.6.0', '8.2.5.7']);
+    // WiFiSync has a camera profile for them and the Mod Manager loads mods
+    // on them (SUPPORTED_CATALOG_TARGETS).
+    expect(supported.map((m) => m.code), ['ILCE-6400', 'ILCE-6400A']);
+    expect(CameraCatalog.defaultModel.wifiSyncFirmware, '2.00');
+    expect(CameraCatalog.defaultModel.wifiSyncBuilds, ['8.2.6.0', '8.2.5.7']);
+    final a = CameraCatalog.byId('ilce_6400a')!;
+    expect(a.wifiSyncFirmware, '1.01');
+    expect(a.wifiSyncBuilds, ['8.2.7.6']);
+    // Each build of a supported body has a WiFiSync package of that body
+    // and firmware; the setup names one build or two.
+    for (final m in supported) {
+      expect(m.wifiSyncBuilds.length, inInclusiveRange(1, 2), reason: m.code);
+      for (final build in m.wifiSyncBuilds) {
+        final p = CameraIdentities.packageForBuild(m.code, build);
+        expect(p, isNotNull, reason: '${m.code} $build');
+        expect(p!.firmware, m.wifiSyncFirmware, reason: '${m.code} $build');
+      }
+    }
+    // A profile alone is not enough: no Mod Manager catalog, unknown menu
+    // firmware.
+    expect(CameraCatalog.byId('ilce_6100')!.supported, isFalse);
+    for (final m in CameraCatalog.models.where((m) => !m.supported)) {
+      expect(m.wifiSyncBuilds, isEmpty, reason: m.code);
+    }
     // Every body of src/a6400/targets/catalog.py, once.
     expect(CameraCatalog.models.map((m) => m.code).toSet(), {
       'ILCE-6400',

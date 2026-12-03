@@ -535,6 +535,7 @@ class _OnboardingFlowState extends State<OnboardingFlow>
               detail: _linkDetail,
               ssid: _config.ssid,
               onJoin: () => _joinCameraWifi(joiner),
+              onTurnOnWifi: joiner.openWifiPanel,
             ),
             _ => null,
           },

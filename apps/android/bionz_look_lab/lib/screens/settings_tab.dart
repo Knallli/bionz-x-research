@@ -593,6 +593,7 @@ class _SettingsTabState extends State<SettingsTab> {
               pendingFiles: widget.snapshot.queueLen,
               ssid: _cfg.ssid,
               onJoin: () => _joinCameraWifi(joiner),
+              onTurnOnWifi: joiner.openWifiPanel,
             ),
             const SizedBox(height: Space.xs),
           ],
@@ -695,6 +696,9 @@ class _SettingsTabState extends State<SettingsTab> {
                       result: _testResult,
                       syncOff: !widget.snapshot.serviceRunning,
                       onWifiSettings: widget.bridge.openWifiSettings,
+                      onTurnOnWifi:
+                          _joiner?.openWifiPanel ??
+                          widget.bridge.openWifiSettings,
                       onJoinCameraWifi: switch (_joiner) {
                         final joiner? => () => _joinCameraWifi(joiner),
                         null => null,
@@ -720,6 +724,7 @@ class _ConnectionTestLine extends StatelessWidget {
     required this.result,
     required this.syncOff,
     required this.onWifiSettings,
+    required this.onTurnOnWifi,
     required this.onStartSync,
     this.onJoinCameraWifi,
     this.onUseDefaultAddress,
@@ -729,6 +734,10 @@ class _ConnectionTestLine extends StatelessWidget {
   final ConnectionTestResult? result;
   final bool syncOff;
   final VoidCallback onWifiSettings;
+
+  /// The phone's Wi-Fi is off: Android's Wi-Fi panel where the app has
+  /// it, else the Wi-Fi settings.
+  final VoidCallback onTurnOnWifi;
   final VoidCallback onStartSync;
 
   /// Set when the app can join the camera Wi-Fi itself: offered instead of
@@ -759,6 +768,7 @@ class _ConnectionTestLine extends StatelessWidget {
     }
     final ok = r?.ok ?? false;
     final notOnWifi = r?.problem == ConnectionProblem.notOnCameraWifi;
+    final phoneWifiOff = r?.problem == ConnectionProblem.phoneWifiOff;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -793,6 +803,8 @@ class _ConnectionTestLine extends StatelessWidget {
                   TextLink(l.cameraLinkAction, onTap: join)
                 else
                   TextLink(l.wifiSettings, onTap: onWifiSettings),
+              if (!testing && phoneWifiOff)
+                TextLink(l.cameraLinkTurnOnWifi, onTap: onTurnOnWifi),
               if (onUseDefaultAddress case final useDefault?) ...[
                 const SizedBox(height: Space.xxs),
                 Text(l.testWrongAddressHint, style: LabType.caption),
@@ -812,6 +824,7 @@ class _ConnectionTestLine extends StatelessWidget {
   }) => switch (p) {
     ConnectionProblem.notOnCameraWifi =>
       canJoin ? l.testNotOnCameraWifiJoin : l.testNotOnCameraWifi,
+    ConnectionProblem.phoneWifiOff => l.testPhoneWifiOff,
     ConnectionProblem.passwordInvalid => l.testPasswordInvalid,
     ConnectionProblem.noAnswer => l.testNoAnswer,
     ConnectionProblem.busy => l.testBusy,

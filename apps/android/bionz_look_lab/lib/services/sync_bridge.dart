@@ -160,6 +160,9 @@ class PlatformSyncBridge
   Future<void> joinCameraWifi() => _invokeVoid('joinCameraWifi');
 
   @override
+  Future<void> openWifiPanel() => _invokeVoid('openWifiPanel');
+
+  @override
   Future<void> clearLogs() => _invokeVoid('clearLogs');
 
   @override

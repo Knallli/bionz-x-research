@@ -41,6 +41,11 @@ a6400a_mods_dir = ROOT / "mods" / "ilce_6400a"
 if a6400a_mods_dir.is_dir():
     for mod_file in sorted(a6400a_mods_dir.glob("*.mod")):
         datas.append((str(mod_file), "bundled_mods/ilce_6400a"))
+
+a6100_mods_dir = ROOT / "mods" / "ilce_6100"
+if a6100_mods_dir.is_dir():
+    for mod_file in sorted(a6100_mods_dir.glob("*.mod")):
+        datas.append((str(mod_file), "bundled_mods/ilce_6100"))
 binaries = []
 hiddenimports = [
     "src.a6400.mod_manager",
@@ -57,20 +62,24 @@ hiddenimports = [
     "src.a6400.mod_manager.webview_runtime",
     "multiprocessing.connection",
     "tools.research.reload_mod",
+    "tools.research.package_mlv2_sd",
     "tools.research.elf_metadata_identity",
 ]
 if sys.platform == "win32":
     # Browser-hosted UI uses comdlg32/shell32 pickers; Tcl/Tk (~9 MB) is not shipped.
     hiddenimports.append("src.a6400.mod_manager.native_dialogs")
 else:
-    hiddenimports += ["tkinter", "tkinter.filedialog"]
+    import importlib.util as _ilus
+
+    hiddenimports.append("src.a6400.mod_manager.native_dialogs")
+    if _ilus.find_spec("tkinter") is not None:
+        hiddenimports += ["tkinter", "tkinter.filedialog"]
 
 
 def _not_test_or_gui(name: str) -> bool:
     """Drop self-test suites and unused GUIs that collect_submodules would pull in."""
     parts = name.split(".")
     return not any(p in {"SelfTest", "test", "tests", "ui"} for p in parts[1:])
-
 
 for pkg in ("webview", "libusb_package", "certifi"):
     d, b, h = collect_all(pkg)
@@ -95,11 +104,31 @@ if PMCA_DIR and (PMCA_DIR / "pmca").is_dir() and (PMCA_DIR / "config.py").is_fil
         datas.append((str(PMCA_DIR / "certs"), "certs"))
     hiddenimports += collect_submodules("pmca", filter=_not_test_or_gui)  # pmca.ui is PMCA's own Tk GUI
 
-if MLV2_DIR and MLV2_DIR.is_dir():
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.a6400.mod_manager.tools_bundle import validate_mlv2_build as _validate_mlv2_build
+
+for _env_key in ("BIONZX_MLV2_DIR", "BIONZX_MLV2_DIR_A6400A", "BIONZX_MLV2_DIR_A6100"):
+    _raw_mlv2 = os.environ.get(_env_key)
+    if not _raw_mlv2:
+        continue
+    _mlv2_dir = Path(_raw_mlv2).resolve()
+    if not _mlv2_dir.is_dir():
+        continue
+    _tid = _validate_mlv2_build(_mlv2_dir).get("target_id")
+    _dest_sub = (
+        "bundled_tools/mlv2_ilce_6400a"
+        if _tid == "ilce_6400a"
+        else ("bundled_tools/mlv2_ilce_6100" if _tid == "ilce_6100" else "bundled_tools/mlv2")
+    )
     for fname in ("core.bin", "mlv2.req", "mlv2_guard_arm", "build.json", "shim.bin"):
-        candidate = MLV2_DIR / fname
+        candidate = _mlv2_dir / fname
         if candidate.is_file():
-            datas.append((str(candidate), "bundled_tools/mlv2"))
+            datas.append((str(candidate), _dest_sub))
+    for _sh in ("sd_boot.sh", "sd_boot_ilce6400a.sh"):
+        _sh_path = ROOT / "tools" / "native_camera" / "mlv2" / _sh
+        if _sh_path.is_file():
+            datas.append((str(_sh_path), "tools/native_camera/mlv2"))
 
 if WDI_DIR and (WDI_DIR / "wdi-simple.exe").is_file():
     # libwdi WinUSB helper; the app verifies wdi-simple.exe against manifest.json before use.

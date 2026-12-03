@@ -52,6 +52,20 @@ def _jpeg_markers(data: bytes) -> list[tuple[int, bytes]]:
 
 
 class QemuWbiMediaFlowUnitTests(unittest.TestCase):
+    def test_extra_env_cannot_reopen_force_probes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            env = build_wbi_env(
+                run_dir=root / 'run', sd_image=root / 'sd.img', sd_sha256='0' * 64,
+                qmp_sock=root / 'qmp.sock', ser_sock=root / 'ser.sock', data_dir=root,
+                extra_env={'GATE_FORCE_PROBE': '1', 'ENTRY_FORCE_PROBE': '1',
+                           'CODEC_LIMITS': '1', 'CODEC_REPORT': str(root / 'r.jsonl')},
+            )
+        self.assertNotIn('GATE_FORCE_PROBE', env)
+        self.assertNotIn('ENTRY_FORCE_PROBE', env)
+        self.assertEqual(env['CODEC_LIMITS'], '1')
+        self.assertEqual(env['MOVIE_CODEC_HLE'], '1')
+
     def test_build_wbi_env_sets_f01_contracts_without_force_probes(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

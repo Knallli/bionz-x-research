@@ -1,0 +1,423 @@
+{
+  "schema_version": 1,
+  "tracks": [
+    {
+      "id": "viewunified2-re",
+      "title": "Greenfield RE: viewUnified2.so UI & View Core",
+      "summary": "Map and decompile Sony's unified view/OSD shared library from 0.00% across 10 domain shards using Ghidra and ELF symbol exports.",
+      "skills": [
+        "ARM/Ghidra RE",
+        "C++"
+      ],
+      "difficulty": "starter",
+      "offline_capable": true,
+      "linked_shard_target": "viewunified2",
+      "linked_area": "menu-touch-ui",
+      "boundary": "All 10 domain shards are currently at 0.00% maturity (UNMAPPED); ideal clean-slate entry point for reverse engineers.",
+      "files": [
+        "docs/VIEWUNIFIED2_RESEARCH_MAP.md",
+        "tools/research/viewunified2_dashboard.py"
+      ],
+      "command": "python -m tools.research.render_viewunified2_status --check"
+    },
+    {
+      "id": "dfeout-isp-mmio",
+      "title": "DFE Output Path: Formatter, Mwrap & RdcW0",
+      "summary": "Decode the CXD90045 DFE Bayer capture/output registers and couple RdcW0 DRAM frames into live CamCore/IDT_CAM ISP runs.",
+      "skills": [
+        "C / QEMU MMIO",
+        "ISP & Imaging",
+        "ARM/Ghidra RE"
+      ],
+      "difficulty": "intermediate",
+      "offline_capable": true,
+      "linked_shard_target": "dfeout",
+      "linked_area": "imaging-pipeline",
+      "boundary": "Currently at 5.79% maturity across 9 shards; RdcW0 Bayer frame coupling and remaining formatter registers remain open.",
+      "files": [
+        "docs/DFEOUT_RESEARCH_MAP.md",
+        "tools/research/dfeout_dashboard.py",
+        "emulators/qemu-a6400/STATUS.md"
+      ],
+      "command": "python -m tools.research.render_dfeout_status --check"
+    },
+    {
+      "id": "libmpr-recording",
+      "title": "libmpr.so Media & Open Gate Recording Pipeline",
+      "summary": "Analyze Sony's media/recording library to understand recorder admission, XAVC S/AVCHD paths, and 3:2 Open Gate sensor geometry.",
+      "skills": [
+        "ARM/Ghidra RE",
+        "ISP & Imaging"
+      ],
+      "difficulty": "intermediate",
+      "offline_capable": true,
+      "linked_shard_target": "libmpr",
+      "linked_area": "imaging-pipeline",
+      "boundary": "30.03% mapped across 10 shards; live 3:2 movie recording path and libmpr MP4/recorder hooks still need decompilation.",
+      "files": [
+        "docs/LIBMPR_RESEARCH_MAP.md",
+        "tools/research/libmpr_dashboard.py"
+      ],
+      "command": "python -m tools.research.render_libmpr_status --check"
+    },
+    {
+      "id": "libobj-statemachine",
+      "title": "libObj.so Camera State Machine & Object Model",
+      "summary": "Document ObjPower, ModelCamera, and DefRootView object transitions that gate userspace boot and USB readiness.",
+      "skills": [
+        "ARM/Ghidra RE",
+        "Python / Unicorn"
+      ],
+      "difficulty": "intermediate",
+      "offline_capable": true,
+      "linked_shard_target": "libobj",
+      "linked_area": "l3-userspace",
+      "boundary": "33.73% mapped across 10 shards; ObjPower/UPM producers gating transparent DefRootView in Unicorn L3 are open.",
+      "files": [
+        "docs/LIBOBJ_RESEARCH_MAP.md",
+        "tools/research/libobj_dashboard.py"
+      ],
+      "command": "python -m tools.research.render_libobj_status --check"
+    },
+    {
+      "id": "qemu-a6400-peripherals",
+      "title": "QEMU sony-a6400 Peripherals & Capture Determinism",
+      "summary": "Implement authentic CXD90045 MMIO device models in C, tighten pre-CamPig1 still-capture timing, and extend WBI media flows (AVCHD).",
+      "skills": [
+        "C / QEMU MMIO",
+        "Kernel & Drivers"
+      ],
+      "difficulty": "advanced",
+      "offline_capable": true,
+      "linked_area": "qemu-a6400",
+      "boundary": "Residual 1/6 pre-CamPig1 still-capture timing edge and AVCHD WBI flows remain open in sony-a6400.",
+      "files": [
+        "emulators/qemu-a6400/README.md",
+        "emulators/qemu-a6400/STATUS.md",
+        "docs/TCG_TRACE_WORKFLOW.md"
+      ],
+      "command": "python -m unittest discover -s tests -q"
+    },
+    {
+      "id": "qemu-a6700-cosim",
+      "title": "ILCE-6700 (BIONZ XR) AP+CP Co-Simulation",
+      "summary": "Advance the dual-SoC CXD90057 emulation: bridge CP-side typed link endpoints, model CAMTDL/CamCore blocks, and unblock display frames.",
+      "skills": [
+        "C / QEMU MMIO",
+        "ARM/Ghidra RE",
+        "Python / Unicorn"
+      ],
+      "difficulty": "advanced",
+      "offline_capable": true,
+      "linked_area": "qemu-a6700",
+      "boundary": "AP-CP co-simulation link relay and CP-side endpoint for visible UI frames remain open.",
+      "files": [
+        "docs/a6700-cp/README.md",
+        "docs/A6700_ADDRESS_MAP.md",
+        "tools/research/a6700_link_harness.py"
+      ],
+      "command": "python -m tools.research.knowledge_map query qemu-a6700"
+    },
+    {
+      "id": "uvc-ptp-contracts",
+      "title": "USB / DWC3 / usbg_video Decoders & ZV-E10 Overlay",
+      "summary": "Build fail-closed Python decoders for usbg_video IOCTL/DMA structures, DWC3 SET_CONFIG flows, and hash-pinned ZV-E10 overlay manifests.",
+      "skills": [
+        "USB / UVC / PTP",
+        "Python / Unicorn"
+      ],
+      "difficulty": "starter",
+      "offline_capable": true,
+      "linked_area": "usb-emulated",
+      "boundary": "Host UVC enumeration to state-valid gadget producer and usbg_video 0xD0/0x24 DMA-info structs are open offline.",
+      "files": [
+        "docs/CONTRIBUTING_UVC_PTP.md",
+        "src/a6400/execution/usb_video_contract.py",
+        "src/a6400/execution/usb_host_enum.py"
+      ],
+      "command": "python -m unittest tests.test_usb_local_setconfig -v"
+    },
+    {
+      "id": "knowledge-map-curation",
+      "title": "Deep Evidence Curation & Multi-Device TargetProfiles",
+      "summary": "Verify E-ID evidence records claim-by-claim in docs/map/sources/ and onboard additional CXD90045 bodies via offline firmware unpacking.",
+      "skills": [
+        "Evidence Curation",
+        "Python / Unicorn"
+      ],
+      "difficulty": "starter",
+      "offline_capable": true,
+      "linked_area": "platform-multidevice",
+      "boundary": "Over 1,400 evidence records await deep claim-by-claim review; several CXD90045 TargetProfiles remain reference-only.",
+      "files": [
+        "docs/map/CURATION_PLAN.md",
+        "docs/ADDING_A_BIONZX_CAMERA.md",
+        "src/a6400/targets/__init__.py"
+      ],
+      "command": "python -m tools.research.knowledge_map todo"
+    }
+  ],
+  "architecture_layers": [
+    {
+      "id": "boot-emmc",
+      "title": "Boot, eMMC & BK4 Backup",
+      "subtitle": "nflasha1/nflasha3, BK4 partitions & volume manifests",
+      "qemu_status": "Verified full 4-core eMMC boot on ILCE-6400/6400A; ILCE-6700 EL3 loader + BK4 volume parser active.",
+      "unicorn_status": "nflasha1 updater & nflasha3 main firmware boot through stock /sbin/init and 9 mounts.",
+      "paths": [
+        "emulators/qemu-a6400/README.md",
+        "tools/research/cp_volume.py",
+        "docs/map/storage-sd-backup.md"
+      ],
+      "linked_areas": [
+        "storage-sd-backup",
+        "firmware-dumps"
+      ]
+    },
+    {
+      "id": "linux-kernel",
+      "title": "ARMv7 / AArch64 Kernel & Drivers",
+      "subtitle": "3.0.27_nl-rt106+ SMP, 39-40 .ko modules, devno",
+      "qemu_status": "Boots all 4 CPU cores, 40 Linux kernel modules, DWC3 gadget, watchdog, and clkrst-model.",
+      "unicorn_status": "L2 boots stock /sbin/init, 39 .ko modules, DMP_2D_Initialize : 0, and /bin/ash.",
+      "paths": [
+        "src/a6400/",
+        "docs/map/l2-kernel-boot.md",
+        "docs/REA_WORKFLOW.md"
+      ],
+      "linked_areas": [
+        "l2-kernel-boot",
+        "platform-multidevice"
+      ]
+    },
+    {
+      "id": "soc-mmio",
+      "title": "CXD90045 / CXD90057 SoC MMIO",
+      "subtitle": "SYSV/VPH, Sugilite GPU, DWC3 USB, DFE/CamCore, PCIe",
+      "qemu_status": "Stateful clkrst/pmic-reset, DFE Bayer pipeline (dfe-sensor=on), rear panel, touchscreen, and BCM4339.",
+      "unicorn_status": "SYSV/VPH frame clock, evsel ext-vd, SIO/GPIO/ADC oracle, and Sugilite GPU IRQ 76 completions.",
+      "paths": [
+        "emulators/qemu-a6400/STATUS.md",
+        "docs/DFEOUT_RESEARCH_MAP.md",
+        "docs/TCG_TRACE_WORKFLOW.md"
+      ],
+      "linked_areas": [
+        "qemu-a6400",
+        "hardware-live",
+        "usb-emulated"
+      ]
+    },
+    {
+      "id": "avcam-oril",
+      "title": "av-cam.bin (ORIL RTOS)",
+      "subtitle": "58,144 functions, 1,220 MMIO pages, 285 commands",
+      "qemu_status": "Runs inside full-system boot; drives WBI media flows (still, RAW+JPEG, XAVC S, playback).",
+      "unicorn_status": "95.81% mapped in avcam-map shards; ObjMic & UPM/ObjPower synchronization boundaries under study.",
+      "paths": [
+        "docs/AVCAM_RESEARCH_MAP.md",
+        "tools/research/avcam_dashboard.py"
+      ],
+      "linked_areas": [
+        "imaging-pipeline",
+        "l2-kernel-boot"
+      ]
+    },
+    {
+      "id": "userspace-im",
+      "title": "User-Space: im.elf & Shared Libraries",
+      "subtitle": "libObj.so, libmpr.so, viewUnified2.so, Sugilite GLES",
+      "qemu_status": "Renders real Sony menu to browser rear_panel.py with clickable touchscreen and hot-reload.",
+      "unicorn_status": "L3 runs 1.50B instructions, 120 threads, 62 /dev/ldec atlases, 640x480 RGBA4444 OSD A/B.",
+      "paths": [
+        "docs/LIBOBJ_RESEARCH_MAP.md",
+        "docs/LIBMPR_RESEARCH_MAP.md",
+        "docs/VIEWUNIFIED2_RESEARCH_MAP.md"
+      ],
+      "linked_areas": [
+        "l3-userspace",
+        "menu-touch-ui"
+      ]
+    },
+    {
+      "id": "smod-v2",
+      "title": "Mod Loader v2 (RAM-Only SMOD v2)",
+      "subtitle": "Reversible in-memory hooks, MenuTouchFull, Open Gate",
+      "qemu_status": "MLV2 + 10-mod SMOD v2 suite verified offline in QEMU on ILCE-6400 and ILCE-6400A.",
+      "unicorn_status": "CI builds ARMv7 MLV2 & MenuTouchFull and runs test_mlv2_unicorn.py on every PR.",
+      "paths": [
+        "mods/README.md",
+        "emulators/qemu-a6400/MOD_DEVELOPMENT.md"
+      ],
+      "linked_areas": [
+        "mods",
+        "wifi-and-remote"
+      ]
+    },
+    {
+      "id": "a6700-cosim",
+      "title": "ILCE-6700 AP + CP Co-Simulation",
+      "subtitle": "CXD90057 AArch64 EL3 + AArch32 CP + typed PCIe link",
+      "qemu_status": "AP boots to GPE draw; CP reaches tsk_init & IDT TOP gate; co-sim harness validates bank-A/B frames.",
+      "unicorn_status": "Offline analysis & CP volume parser (tools/research/cp_volume.py) tested in stdlib suite.",
+      "paths": [
+        "docs/a6700-cp/README.md",
+        "docs/A6700_ADDRESS_MAP.md",
+        "tools/research/a6700_link_harness.py"
+      ],
+      "linked_areas": [
+        "qemu-a6700",
+        "bionz-xr"
+      ]
+    }
+  ],
+  "onboarding_recipes": [
+    {
+      "id": "offline-suite",
+      "title": "Run Offline Test Suite & Guardrails",
+      "description": "No camera or firmware dump needed. Verifies Unicorn contracts, target profiles, and status sync.",
+      "powershell": ".\\venv\\Scripts\\python.exe -m pip install -r requirements.txt\n.\\venv\\Scripts\\python.exe -m unittest discover -s tests -q\n.\\venv\\Scripts\\python.exe -m tools.research.ci_check --summary",
+      "bash": "python3 -m pip install -r requirements.txt\npython3 -m unittest discover -s tests -q\npython3 -m tools.research.ci_check --summary"
+    },
+    {
+      "id": "knowledge-map",
+      "title": "Query Knowledge Map Before Editing",
+      "description": "Check existing claims, retracted conclusions, open frontiers, and safety hazards for any address or E-ID.",
+      "powershell": ".\\venv\\Scripts\\python.exe -m tools.research.knowledge_map query 0xF3411008\n.\\venv\\Scripts\\python.exe -m tools.research.knowledge_map todo\n.\\venv\\Scripts\\python.exe -m tools.research.knowledge_map check",
+      "bash": "python3 -m tools.research.knowledge_map query 0xF3411008\npython3 -m tools.research.knowledge_map todo\npython3 -m tools.research.knowledge_map check"
+    },
+    {
+      "id": "shard-check",
+      "title": "Check Deep-Analysis Binary Shards",
+      "description": "Validate all five reverse-engineering shard maps (av-cam, dfeout, libmpr, libObj, viewUnified2).",
+      "powershell": ".\\venv\\Scripts\\python.exe -m tools.research.avcam_dashboard --check --out docs/avcam-map\n.\\venv\\Scripts\\python.exe -m tools.research.render_viewunified2_status --check\n.\\venv\\Scripts\\python.exe -m tools.research.render_dfeout_status --check",
+      "bash": "python3 -m tools.research.avcam_dashboard --check --out docs/avcam-map\npython3 -m tools.research.render_viewunified2_status --check\npython3 -m tools.research.render_dfeout_status --check"
+    },
+    {
+      "id": "add-camera",
+      "title": "Inspect Firmware Offline for a New Body",
+      "description": "Extract a Sony updater payload as data (never execute it) and decode kernel kallsyms.",
+      "powershell": ".\\venv\\Scripts\\python.exe -m tools.research.sony_updater_payload firmware\\Update.exe artifacts\\analysis\\NEW-BODY\\payload\n.\\venv\\Scripts\\python.exe -m tools.research.decode_kernel_kallsyms --help",
+      "bash": "python3 -m tools.research.sony_updater_payload firmware/Update.exe artifacts/analysis/NEW-BODY/payload\npython3 -m tools.research.decode_kernel_kallsyms --help"
+    }
+  ],
+  "home_milestones": [
+    {
+      "id": "ft-touch-menu",
+      "label": "Touch the whole menu",
+      "summary": "Tap and swipe through every menu page.",
+      "bodies": "a6400 \u00b7 ZV-E10",
+      "state": "camera",
+      "proof": "mods/menu_touch_full/README.md"
+    },
+    {
+      "id": "ft-silent-shutter",
+      "label": "Silent shooting without lockouts",
+      "summary": "Picture Profiles, effects and DRO stay usable when shooting silently.",
+      "bodies": "a6400",
+      "state": "camera",
+      "proof": "mods/silent_shutter_unlock/README.md"
+    },
+    {
+      "id": "ft-arri-color",
+      "label": "ARRI-style color",
+      "summary": "An ARRI LogC3 look, applied in-camera over S-Log3.",
+      "bodies": "a6400",
+      "state": "camera",
+      "proof": "mods/arri_isp/arrivederci/README.md"
+    },
+    {
+      "id": "ft-lowlight-raw",
+      "label": "Cleaner low-light RAW",
+      "summary": "6 MP binned RAW files with less noise.",
+      "bodies": "a6100",
+      "state": "camera",
+      "proof": "mods/photon_bin_6mp/README.md"
+    },
+    {
+      "id": "ft-wifisync",
+      "label": "Photos to your phone, automatically",
+      "summary": "New shots move to your phone over the camera's Wi-Fi.",
+      "bodies": "a6400",
+      "state": "testing",
+      "proof": "mods/wifisync/README.md"
+    },
+    {
+      "id": "ft-open-gate",
+      "label": "Open-gate 3:2 video",
+      "summary": "Taller video from more of the sensor, for reframing.",
+      "bodies": "a6400",
+      "state": "emulator",
+      "proof": "mods/open_gate/README.md"
+    },
+    {
+      "id": "ft-bitrate",
+      "label": "Double the video bitrate",
+      "summary": "1080p at 100 Mbps instead of 50; 4K up to 240.",
+      "bodies": "a6400",
+      "state": "emulator",
+      "proof": "mods/bitrate_boost/README.md"
+    },
+    {
+      "id": "ft-lcd-60",
+      "label": "Smoother rear screen",
+      "summary": "60 fps live view on the rear screen.",
+      "bodies": "a6400",
+      "state": "emulator",
+      "proof": "mods/rear_lcd_60fps/README.md"
+    }
+  ],
+  "paths": [
+    {
+      "id": "c",
+      "icon": "\u2699\ufe0f",
+      "title": "I write C",
+      "tagline": "Build virtual camera hardware",
+      "what": "Model camera chips, timers, and memory-mapped peripherals in QEMU so real firmware boots cleanly.",
+      "command": "python -m unittest discover -s tests -q",
+      "start_doc": "emulators/qemu-a6400/README.md",
+      "track_ids": [
+        "qemu-a6400-peripherals",
+        "qemu-a6700-cosim",
+        "dfeout-isp-mmio"
+      ]
+    },
+    {
+      "id": "python",
+      "icon": "\ud83d\udc0d",
+      "title": "I know Python",
+      "tagline": "Teach the emulator new tricks",
+      "what": "Write offline decoders, USB protocol contracts, and Unicorn tests without needing a camera.",
+      "command": "python -m unittest discover -s tests -q",
+      "start_doc": "docs/CONTRIBUTING_UVC_PTP.md",
+      "track_ids": [
+        "uvc-ptp-contracts",
+        "libobj-statemachine"
+      ]
+    },
+    {
+      "id": "re",
+      "icon": "\ud83d\udd0d",
+      "title": "I reverse-engineer",
+      "tagline": "Decode real camera code",
+      "what": "Open camera binaries in Ghidra, name functions, and turn unknown code into clear specs.",
+      "command": "python -m tools.research.render_viewunified2_status --check",
+      "start_doc": "docs/VIEWUNIFIED2_RESEARCH_MAP.md",
+      "track_ids": [
+        "viewunified2-re",
+        "libmpr-recording"
+      ]
+    },
+    {
+      "id": "docs",
+      "icon": "\ud83d\udcdd",
+      "title": "I like docs and facts",
+      "tagline": "Check claims, write guides",
+      "what": "Review research notes, verify evidence links, and keep our knowledge map honest and clear.",
+      "command": "python -m tools.research.knowledge_map todo",
+      "start_doc": "docs/map/CURATION_PLAN.md",
+      "track_ids": [
+        "knowledge-map-curation"
+      ]
+    }
+  ]
+}
