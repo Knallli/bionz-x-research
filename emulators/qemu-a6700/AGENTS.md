@@ -55,6 +55,7 @@ Labels in every claim: **[O]** observed, **[I]** inference, **[A]** assumption, 
   `det-b69f3fc7`) give identical cold and loaded runs, so a mismatch is a finding. Runners pin
   `-rtc base=2026-01-01T00:00:00,clock=vm`; the RTC base is part of every snapshot and pair identity.
 - A ladder build can be non-canonical (E9431): after each build check `boot-uart` icount 145,058,138.
+- Rolling rungs: `--pair-save-every` (E9517); rebuilt binary: `A6700_REBIND_QEMU`/`_CP_ARGS` (E9551).
 - Minimum runs: one run per question, no routine repeats or controls. Start runs detached with
   `--max-wall S`, stop with SIGTERM, verify with `ps`.
 - One QEMU-owning agent per run directory and per gdb port. Free ports come from

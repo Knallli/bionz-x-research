@@ -4310,7 +4310,7 @@ evidence = ["E9551", "E9516", "E9518"]
 id = "C8851"
 entities = ["qemu.a6700-cp-machine"]
 status = "open"
-text = "E9551 [O + I, next boundary]: after the pass the only explicit refusal is the AP pciedma link refusing bank A q=5 cmd=0x300 (q != 0: not pcie-if (A5/B3), refused #3..#7, sony-a6700.c why strings) with [Icdt](946)pcidma_transfer_async_cb err(-1) on the AP UART (29.62 s and 35.12..35.22 s); the AP frame loop gates stop after plugin icount 569.2M (D1_process_event 0x26D1584 last hit) while SW_entry continues; whether the loop waits for the Icdt transfer is [U], the AP call PC and arguments are [U]. Also pcie_set_link current=1/target=3 (4 errors; pcie-link-gen3 is not in the co-sim option set) and AP-side 'a6700-cp: unmodelled request' dst=0x8285074f len=24 and dst=0x81cf61cf len=56 ([U])."
+text = "E9551 [O + I, next boundary]: after the pass the only explicit refusal is the AP pciedma link refusing bank A q=5 cmd=0x300 (q != 0: not pcie-if (A5/B3), refused #3..#7, sony-a6700.c why strings) with Icdt line 946 (pcidma_transfer_async_cb) err(-1) on the AP UART (29.62 s and 35.12..35.22 s); the AP frame loop gates stop after plugin icount 569.2M (D1_process_event 0x26D1584 last hit) while SW_entry continues; whether the loop waits for the Icdt transfer is [U], the AP call PC and arguments are [U]. Also pcie_set_link current=1/target=3 (4 errors; pcie-link-gen3 is not in the co-sim option set) and AP-side 'a6700-cp: unmodelled request' dst=0x8285074f len=24 and dst=0x81cf61cf len=56 ([U])."
 evidence = ["E9551"]
 
 [[claim]]

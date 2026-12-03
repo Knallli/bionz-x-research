@@ -219,23 +219,25 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-02",
+    as_of="2026-12-03",
     latest=EvidenceRef(
-        evidence_id="E9513",
-        path="docs/evidence/9513-a6700-backup-item-0xfa006c-is-the-cp-capidtbl-base-map-b-0x8-09000000-passes-capsrv-and-mpr-init.md",
-        date="2026-12-02",
-        title="ILCE-6700 Backup item 0x00FA006C is the CP physical base of the capture-ID table; the camera's own map-B value 0x8_09000000 passes capsrv and mpr::Init, but G2 is not reached",
+        evidence_id="E9553",
+        path="docs/evidence/9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md",
+        date="2026-12-03",
+        title="ILCE-6700 co-sim: the AP UI main thread stalls in scr0039_boot_controller::process_power_on for type-3 event 0x01000081; the last blocking primitive is not yet gated",
         demonstrated=(
-            "In AP+CP co-sim with an assumed map-A overlay (the camera's own map-B value for Backup item 0x00FA006C), the real CP capidtbl server "
-            "task passes, the 4 KiB op-1 reply reaches the AP and mpr::Init completes its capidtbl, memory and debug steps (E9513, E9465, E9507). "
-            "Also recorded: the firmware-rendered OSD, hardware-key input and MENU navigation in AP-only probes (E9452, stand-in CP replies), the "
-            "CP hardware JPEG codec and display (VPH/VFXMIX) register contracts (E9470, E9480, E9481), the cold-boot determinism fix (E9498) and "
-            "the Windows/WSL host with exact loop fast-forward tooling (E9478, E9490-E9505)."
+            "In AP+CP co-sim with an assumed map-A overlay (the camera's own map-B value for Backup item 0x00FA006C) the real CP capsrv and "
+            "mpr::Init pass (E9513). The AP blocked in init_hdmi because the CP ADF readiness callbacks need a SYS_EVENT class-5 tick (E9516-E9519); "
+            "CP INTID 0xFB is the MTG RECV sync tick (E9550), and the opt-in cp-mtg-recv-tick model, derived from the guest-written period register, "
+            "lets the CP reply so that the AP leaves init_hdmi, reaches the first screen request, the boot presenter, the redraw and the OSD present "
+            "(E9551). Also recorded: AP-only firmware-rendered OSD, hardware-key input and MENU navigation with stand-in CP replies (E9452), the "
+            "cold-boot determinism fix (E9498) and the Windows/WSL host (E9478, E9490-E9505); the CP static census reached 40.90 % (E9520-E9526)."
         ),
         boundary=(
-            "Offline QEMU contract with opt-in models and an assumed (not retail) Backup value, not firmware compatibility. The AP does not reach "
-            "G2: it stays in cold-boot step 0x323A450 (E9516 open). No playback decode runs on the CP JPEG model (built, not run by firmware), no "
-            "VPH/VFXMIX model exists, and AP-only runs use stand-in CP replies. No camera, USB, SD or /dev/mem access."
+            "Offline QEMU contract with opt-in models and an assumed (not retail) Backup value, not firmware compatibility. The AP UI thread then "
+            "stalls inside process_power_on for event 0x01000081 on a blocking primitive that is not yet gated (E9553 open); the AP Icdt PCIe DMA "
+            "refusal is a side effect (E9552). No playback decode runs on the CP JPEG model (built, not run by firmware), no VPH/VFXMIX model "
+            "exists, and AP-only runs use stand-in CP replies. No camera, USB, SD or /dev/mem access."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
