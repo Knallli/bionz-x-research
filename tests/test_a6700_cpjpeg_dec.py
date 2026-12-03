@@ -17,6 +17,7 @@ import io
 import random
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -87,8 +88,8 @@ class CpJpegDecoderTest(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         tdir = Path(cls.tmp.name)
         (tdir / "h.c").write_text(HARNESS)
-        cls.exe = tdir / "h"
-        subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-I", str(HEADER_DIR),
+        cls.exe = tdir / ("h.exe" if sys.platform == "win32" else "h")
+        subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-D__USE_MINGW_ANSI_STDIO=1", "-I", str(HEADER_DIR),
                         str(tdir / "h.c"), "-o", str(cls.exe)], check=True)
 
     @classmethod
