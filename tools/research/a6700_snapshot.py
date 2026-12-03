@@ -23,6 +23,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -154,6 +155,30 @@ def _entry_diff(label: str, rec: dict | None, cur: dict | None, out: list[str]) 
                    f"({cur.get('path')})")
 
 
+#: E9551 explicit, recorded rebind of a rung to a rebuilt QEMU binary.  ``A6700_REBIND_QEMU=<sha256>``
+#: names the exact binary a rung was saved with; only a rung recorded with that hash is accepted by a
+#: different binary, and only the binary entry (and the pair layer's digests that contain it) is waived.
+#: Every other identity key (machine, options, inputs, backing image, RTC, plugin build) stays strict.
+#: It is for a rebuilt binary whose only change is a default-off opt-in the loaded run adds (QEMU
+#: vmstate and the a6700 snapshot blobs still check the saved device state), never a silent refresh:
+#: the run record names the old and the new hash.  Unset (default) = no waiver.
+REBIND_ENV = "A6700_REBIND_QEMU"
+#: Companion for the pair layer: space-separated runner tokens that the loading run adds to the CP
+#: runner arguments (a contiguous run of tokens, for example ``--qemu-arg=-machine --qemu-arg=cp-x=on``).
+REBIND_CP_ARGS_ENV = "A6700_REBIND_CP_ARGS"
+
+
+def rebind_qemu_sha() -> str | None:
+    """The recorded binary hash the environment allows to be replaced, or None (default)."""
+    import os
+    value = (os.environ.get(REBIND_ENV) or "").strip().lower()
+    if not value:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise SnapshotError(f"{REBIND_ENV} must be a full SHA-256 (64 hex digits), got {value!r}")
+    return value
+
+
 def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = True) -> list[str]:
     """List of human-readable differences (empty = the snapshot matches the current run).
 
@@ -171,7 +196,13 @@ def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = Tru
         gone = [t for t in rt if t not in ct]
         new = [t for t in ct if t not in rt]
         out.append(f"machine_opts: recorded-only {gone}, current-only {new}")
-    _entry_diff("qemu binary", recorded.get("qemu"), current.get("qemu"), out)
+    waive = rebind_qemu_sha()
+    if waive and (recorded.get("qemu") or {}).get("sha256") == waive:
+        print(f"a6700-snapshot: NOTICE: {REBIND_ENV}: qemu binary {waive[:16]}.. -> "
+              f"{(current.get('qemu') or {}).get('sha256', '?')[:16]}.. accepted for this load "
+              "(recorded rebind; all other identity keys stay strict)", file=sys.stderr)
+    else:
+        _entry_diff("qemu binary", recorded.get("qemu"), current.get("qemu"), out)
     if plugin_strict and recorded.get("plugin") and current.get("plugin"):
         _entry_diff("plugin", recorded["plugin"], current["plugin"], out)
     _entry_diff("backing image", recorded.get("backing"), current.get("backing"), out)

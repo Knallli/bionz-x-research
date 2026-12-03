@@ -242,6 +242,8 @@ records = [
   "E9519",
   # E9550 (static): INTID 0xFB is the MTG RECV sync channel (name array is INTID-indexed, not INT_NO_ZPD_GENERAL); the ISR reads MTG state; period is the guest-programmed RECV register 0xF5410A30; contract proposal (claims C8837-C8845)
   "E9550",
+  # E9551 (co-sim): opt-in cp-mtg-recv-tick (MTG RECV tick on INTID 0xFB, derived from 0xF5410A30); rung e9518-e28500 already holds the enable; both ADF callbacks fire, ADF mode 2, parked HDMI frame drained, AP leaves init_hdmi; next boundary AP Icdt pcidma q=5 refused (claims C8846-C8852).
+  "E9551",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4260,3 +4262,52 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9523 [O, verifier PASS]: 0xF35A0000 (PRC0 control): the stop loop 0x00799F12 spins forever unless +0x110 bit 0 clears after +0x100 is written 0, INTID 0x75 status is +0x004; 0xF35A1000: the +0x284 wait runs only if bit 31 is set on entry and nothing in the CP sets it; 0xF3590000: seven identical read-and-write-back IDT SA stubs for INTIDs 0x6C..0x72 jump through RAM slots 0x0170B2CC..E4 installed by 0x008552E8; 0xF3490000 is the CetusSlvsec SLVS-EC link/M-PHY block (identified from the image strings) with a bounded poll (<= 201 reads) at 0x0038E208."
 evidence = ["E9523", "E9228"]
+
+[[claim]]
+id = "C8846"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [implementation]: opt-in machine property cp-mtg-recv-tick (default off) on sony-a6700-cp: while bit 31 of the guest-written 0xF5410A30 is set, one edge pulse on CP INTID 251 (GIC input line 219) per ((reg & 0x3FFFFF) + 1) clocks of 27 MHz [A], frame counter 0xF54115BC[23:0] += 1 per tick, no other register or reply. Hook in cp_regs_write (one NULL test when off), run-state handler re-derives the timer from the register at run start (rungs saved without the model), snapshot blob cp-mtg-recv exists only with the option on, GIC input set to edge in the GIC state [A]. cp-mtg-recv-period-ns (default 0) is a PROBE fixed period [A], not a device model, not used in E9551. Binary bins/mtg-e9551-1853a081 (sha256 1853a081512f19ba...)."
+evidence = ["E9551", "E9550"]
+
+[[claim]]
+id = "C8847"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [O, rung read with the guest paused]: rung e9518-e28500 holds 0xF5410A30 = 0x800DBF23 (enable bit 31 set, period word row 0 = 900,900 clocks = 33.367 ms at 27 MHz), 0xF5410A34 = 2, 0xF5410210 = 1, counter 0xF54115BC = 0, 0xF5410800/0xF541080C/0xF5410214/0xF5410024 = 0. The video-timing manager therefore ran its RECV programming (0xB7B8FE(0) -> 0xB828B6, 0xB82856(1)) before epoch 28500; this answers the E9550 [U] about 0xF5410A30 being written and the boot mode row (row 0, 29.97 Hz). No PROBE period was needed."
+evidence = ["E9551", "E9550"]
+
+[[claim]]
+id = "C8848"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [O, one run from rung e9518-e28500, 8.5 s guest]: with cp-mtg-recv-tick=on (derived mode) the GIC state of INTID 251 is enabled 0xff, target 0x2, priority 0; 254 ticks at 33.37 ms gave exactly 254 hits of 0x1E3494, 0x1E396C, 0x1E3D7E, 0x669D1A, 0x666990, 0xB5106A, 0x21463C and 0x216848 (no doubled ISR with the edge flag). AUDIOIP callback 0xB52DCA after 10 ticks (0xB52DAE 10 hits, 0x512F18/1C 10 hits), AVIO callback after 13 step records (0x2170B4 and 0x2169DC 13 hits, 0x66694C 1 hit at 7,667,032)."
+evidence = ["E9551", "E9550", "E9519"]
+
+[[claim]]
+id = "C8849"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [O, pass criterion of E9550 met]: ADF mode becomes 2: 0x193AA4 2 hits, 0x193AC4 r5 = 2 (two parked frames), drain 0x193B94 1 hit and 0x194674 2 hits, 0x666E40 r0 = 0 on the first (HDMI frame, parked again at 0x19457C) and 2 on hits 2..45, 0x666EA8 44 hits; mode 2 is reached through the drain path (0x193B08 0 hits). The CP then calls 0x174A42 (r1 = 3) and sends one reply at 0x174A94 (r1 = 0x928407B9, the request source word); its content (0x032F) is [I]."
+evidence = ["E9551", "E9518", "E9519"]
+
+[[claim]]
+id = "C8850"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [O, AP gates of E9516]: the AP leaves init_hdmi: HF_r_sendwait 0x35B3044 and W26_r_hdmifmt 0x3594530 return, IH_r_3494504 and IH_r_3495ac4 hit, IH_fatal_after_usleep 0, W7d_entry 2, ADF7d_entry 1; the AP then reaches first_screen_req, boot presenter, redraw and drawFramebuffer (1 hit each) and its UART continues beyond request #63 (1224 bytes, last line guest 35.215 s)."
+evidence = ["E9551", "E9516", "E9518"]
+
+[[claim]]
+id = "C8851"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9551 [O + I, next boundary]: after the pass the only explicit refusal is the AP pciedma link refusing bank A q=5 cmd=0x300 (q != 0: not pcie-if (A5/B3), refused #3..#7, sony-a6700.c why strings) with [Icdt](946)pcidma_transfer_async_cb err(-1) on the AP UART (29.62 s and 35.12..35.22 s); the AP frame loop gates stop after plugin icount 569.2M (D1_process_event 0x26D1584 last hit) while SW_entry continues; whether the loop waits for the Icdt transfer is [U], the AP call PC and arguments are [U]. Also pcie_set_link current=1/target=3 (4 errors; pcie-link-gen3 is not in the co-sim option set) and AP-side 'a6700-cp: unmodelled request' dst=0x8285074f len=24 and dst=0x81cf61cf len=56 ([U])."
+evidence = ["E9551"]
+
+[[claim]]
+id = "C8852"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9551 [O, failure receipt + tooling]: first attempt (bins/mtg-e9551-d0c5c720) crashed with SIGSEGV on cont because the run-state handler read the GIC distributor MMIO from the main loop (current_cpu NULL); not a guest result. Loading an older rung with a rebuilt binary needs the recorded identity rebind (env A6700_REBIND_QEMU = the rung's binary sha256, optional A6700_REBIND_CP_ARGS = the added CP tokens): only the qemu binary hash and the added tokens are waived, every other identity key stays strict; tests in tests/test_a6700_cosim_snapshot.py (RebindTests). Rungs e9551-e37000 (frontier) and e9551-e36500 are written by the new binary and carry its identity."
+evidence = ["E9551"]

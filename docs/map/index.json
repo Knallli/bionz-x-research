@@ -4036,7 +4036,14 @@
         "C8845",
         "C8717",
         "C8718",
-        "C8719"
+        "C8719",
+        "C8846",
+        "C8847",
+        "C8848",
+        "C8849",
+        "C8850",
+        "C8851",
+        "C8852"
       ],
       "inactive_claims": [
         "C49",
@@ -37112,6 +37119,13 @@
         "id": "C8814",
         "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8850",
+        "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
+        "status": "verified-offline"
       }
     ],
     "E9517": [
@@ -37235,6 +37249,20 @@
         "id": "C8845",
         "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8849",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8850",
+        "file": "9518-a6700-cosim-hdmi-adf-request-framed-kind-1-queued-by-adf-not-ready-mode-0-no-source-router-drop-readiness-callbacks-never-fire.md",
+        "status": "verified-offline"
       }
     ],
     "E9519": [
@@ -37328,6 +37356,20 @@
         "id": "C8843",
         "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8848",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8849",
+        "file": "9519-a6700-cosim-adf-readiness-callbacks-wait-for-sys-event-class-5-tick-from-unmodelled-intid-0xfb-audioip-and-avio-chains-decoded.md",
+        "status": "verified-offline"
       }
     ],
     "E9520": [
@@ -37485,6 +37527,78 @@
         "id": "C8845",
         "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8846",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8847",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8848",
+        "file": "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9551": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8846",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8847",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8848",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8849",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8850",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8851",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8852",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -44044,6 +44158,9 @@
       "qemu-a6700"
     ],
     "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md": [
+      "qemu-a6700"
+    ],
+    "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

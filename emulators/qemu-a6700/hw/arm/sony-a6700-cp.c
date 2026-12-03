@@ -40,6 +40,8 @@
 #include "system/reset.h"
 #include "hw/qdev-properties.h"
 #include "system/system.h"
+#include "system/runstate.h"
+#include "qemu/host-utils.h"
 #include "migration/blocker.h"
 #include "exec/address-spaces.h"
 #include "hw/char/pl011.h"
@@ -628,6 +630,8 @@ typedef struct SonyA6700CpState {
     char *adam_stub_status;  /* E9428: declared [A] status script */
     uint32_t adam_stub_rdy_ns;
     uint32_t rr_slice_ns;    /* E9432: icount round-robin slice grid, 0 = off */
+    bool mtg_recv_tick;      /* E9551: MTG RECV tick -> INTID 0xFB (derived from 0xF5410A30) */
+    uint32_t mtg_recv_period_ns; /* E9551 PROBE [A]: fixed tick period, 0 = off */
     uint32_t cp_cores;
     A6700Timebase tb;        /* M1 lockstep time base, off by default */
     A6700Runctl rc;          /* run controller (plan P1), off by default */
@@ -1824,6 +1828,213 @@ typedef struct CpRegs {
 } CpRegs;
 
 /*
+ * E9551 cp-mtg-recv-tick=on (opt-in, default off): the MTG "RECV" sync tick, CP INTID 0xFB
+ * (251 = GIC input line 219), the source of the SYS_EVENT class-5 tick that both ADF
+ * readiness callbacks wait for (E9519, E9550).  Contract derived in E9550 section 6:
+ *   [I] source enable = bit 31 of 0xF5410A30 (MTG_REG_SYN_RECV_PERIOD, written by 0xB82856(1)),
+ *   [I] period = ((reg & 0x3FFFFF) + 1) clocks, re-read at every tick,
+ *   [A] clock = 27 MHz (exact match of the 10-row period table to 29.97 .. 11.988 Hz),
+ *   [I] frame counter 0xF54115BC[23:0] += 1 per tick (read back by the ISR 0x1E396C),
+ *   [I] one-shot pulse, no acknowledge register (the ISR writes none),
+ *   [A] edge trigger: the firmware never programs ICFGR for INTID 251 (E9550 2.3), the INTNO
+ *       table word 6 = 2 reads as "edge", so the model sets the GIC input to edge at run start;
+ *       the QEMU GIC default for SPIs is level, where a 1 ms pulse would be taken twice.
+ * The 0xF5410000/0xF5411000 pages stay plain storage (cp-pipe); only the 0xF5410A30 write is
+ * observed (a hook in cp_regs_write) and the counter word is incremented.  No other register,
+ * status bit or reply is created.  With the option off nothing here exists: the model pointer is
+ * NULL, the write hook is one pointer test, no timer, no vmstate section.
+ * Start rules: a guest write with bit 31 set starts the tick (first tick one period later);
+ * clearing bit 31 stops it.  When the VM starts running with bit 31 already set (a pair rung
+ * that was saved without this model, such as e9518-e28500) or with no pending tick timer, the
+ * timer is re-derived from the register: first tick one period after the resume instant.  The
+ * timer state is a snapshot blob ("cp-mtg-recv") that exists only with the option on, so
+ * every rung saved without it still loads, and a rung saved with it keeps the phase.
+ * cp-mtg-recv-period-ns (default 0 = off) is a PROBE stand-in [A]: a fixed period used from the
+ * first run instant even when the guest never writes the enable; it is a labelled assumption,
+ * not a device model, and any result obtained with it must be reported as such.
+ */
+#define CP_MTG_PIPE_BASE        0xF5410000ULL
+#define CP_MTG_PERIOD_OFF       0xA30       /* MTG_REG_SYN_RECV_PERIOD [I] */
+#define CP_MTG_COUNT_OFF        0x15BC      /* channel-7 frame counter [I] */
+#define CP_MTG_INTID            251
+#define CP_MTG_SPI              (CP_MTG_INTID - 32)
+#define CP_MTG_CLK_HZ           27000000ULL /* [A] */
+#define CP_MTG_HOLD_NS          1000000LL   /* [A] pulse width, bell precedent */
+
+typedef struct CpMtgRecv {
+    uint32_t *pipe_r;           /* cp-pipe storage words (keep) */
+    qemu_irq irq;               /* GIC input line 219 (keep) */
+    GICState *gic;              /* the CP GIC, for the edge flag of INTID 251 (keep) */
+    QEMUTimer *tick_timer;      /* (keep) */
+    QEMUTimer *lower_timer;     /* (keep) */
+    uint32_t probe_period_ns;   /* PROBE [A], 0 = derive from the register */
+    uint32_t ticks;
+    uint32_t last_period_ns;
+    int64_t next_ns;            /* absolute deadline of the armed tick */
+} CpMtgRecv;
+
+static CpMtgRecv *cp_mtg;
+
+static uint32_t cp_mtg_period_ns(const CpMtgRecv *m)
+{
+    uint32_t reg;
+    uint64_t clocks;
+
+    if (m->probe_period_ns) {
+        return m->probe_period_ns;
+    }
+    reg = m->pipe_r[CP_MTG_PERIOD_OFF >> 2];
+    clocks = (uint64_t)(reg & 0x3FFFFF) + 1;
+    return muldiv64(clocks, NANOSECONDS_PER_SECOND, CP_MTG_CLK_HZ);
+}
+
+static bool cp_mtg_enabled(const CpMtgRecv *m)
+{
+    return m->probe_period_ns || (m->pipe_r[CP_MTG_PERIOD_OFF >> 2] & BIT(31));
+}
+
+/* Read-only view of the GIC state of INTID 251 (log only). */
+static void cp_mtg_gic_view(const CpMtgRecv *m, char *buf, size_t n)
+{
+    const GICState *g = m->gic;
+    const gic_irq_state *st = &g->irq_state[CP_MTG_INTID];
+
+    snprintf(buf, n, "gic enabled=0x%x target=0x%x prio=0x%x pending=0x%x active=0x%x "
+             "level=0x%x edge=%d distctl=0x%x", st->enabled, g->irq_target[CP_MTG_INTID],
+             g->priority2[CP_MTG_INTID - 32], st->pending, st->active, st->level,
+             st->edge_trigger, g->ctlr);
+}
+
+static void cp_mtg_lower(void *opaque)
+{
+    CpMtgRecv *m = opaque;
+
+    qemu_set_irq(m->irq, 0);
+}
+
+static void cp_mtg_arm(CpMtgRecv *m, int64_t now)
+{
+    m->last_period_ns = cp_mtg_period_ns(m);
+    m->next_ns = now + m->last_period_ns;
+    timer_mod(m->tick_timer, m->next_ns);
+}
+
+static void cp_mtg_tick(void *opaque)
+{
+    CpMtgRecv *m = opaque;
+    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
+    uint32_t *cnt = &m->pipe_r[CP_MTG_COUNT_OFF >> 2];
+    int64_t hold = MIN(CP_MTG_HOLD_NS, (int64_t)cp_mtg_period_ns(m) / 2);
+
+    if (!cp_mtg_enabled(m)) {
+        return;                 /* disabled between arm and expiry: no tick, no re-arm */
+    }
+    *cnt = (*cnt & 0xFF000000u) | ((*cnt + 1) & 0x00FFFFFFu);
+    m->ticks++;
+    qemu_set_irq(m->irq, 1);
+    timer_mod(m->lower_timer, now + hold);
+    if (m->ticks <= 8 || m->ticks % 100 == 0) {
+        char gv[160];
+
+        cp_mtg_gic_view(m, gv, sizeof(gv));
+        error_printf("a6700-cp-mtg-recv: tick %u at %" PRId64 " ns, period %u ns "
+                     "(reg 0x%08x%s), counter 0x%06x -> INTID %d (GIC input line %d); %s\n",
+                     m->ticks, now, m->last_period_ns,
+                     m->pipe_r[CP_MTG_PERIOD_OFF >> 2],
+                     m->probe_period_ns ? ", PROBE period [A]" : "",
+                     *cnt & 0xFFFFFFu, CP_MTG_INTID, CP_MTG_SPI, gv);
+    }
+    m->last_period_ns = cp_mtg_period_ns(m);   /* re-read at every tick */
+    m->next_ns += m->last_period_ns;
+    if (m->next_ns <= now) {
+        m->next_ns = now + m->last_period_ns;
+    }
+    timer_mod(m->tick_timer, m->next_ns);
+}
+
+/* Called from cp_regs_write after the store; only the cp-pipe period word matters. */
+static void cp_mtg_written(const CpRegs *r, hwaddr word)
+{
+    CpMtgRecv *m = cp_mtg;
+
+    if (!m || r->base != CP_MTG_PIPE_BASE || word != CP_MTG_PERIOD_OFF || m->probe_period_ns) {
+        return;
+    }
+    if (cp_mtg_enabled(m)) {
+        if (!timer_pending(m->tick_timer)) {
+            cp_mtg_arm(m, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL));
+            error_printf("a6700-cp-mtg-recv: guest set bit 31 of 0xF5410A30 (reg 0x%08x): "
+                         "tick every %u ns from %" PRId64 " ns\n",
+                         m->pipe_r[CP_MTG_PERIOD_OFF >> 2], m->last_period_ns, m->next_ns);
+        }
+    } else if (timer_pending(m->tick_timer)) {
+        timer_del(m->tick_timer);
+        timer_del(m->lower_timer);
+        qemu_set_irq(m->irq, 0);
+        error_printf("a6700-cp-mtg-recv: guest cleared bit 31 of 0xF5410A30: tick stopped\n");
+    }
+}
+
+/*
+ * Run start (cold, rung load or resume): GIC input to edge, timer re-derived when not pending.
+ * The edge flag is set in the GIC state (the distributor MMIO needs current_cpu, which is NULL in
+ * this main-loop handler: the first attempt of E9551 crashed there); the GIC vmstate carries it.
+ */
+static void cp_mtg_vm_state(void *opaque, bool running, RunState state)
+{
+    CpMtgRecv *m = opaque;
+    char gv[160];
+
+    if (!running) {
+        return;
+    }
+    if (!m->gic->irq_state[CP_MTG_INTID].edge_trigger) {
+        m->gic->irq_state[CP_MTG_INTID].edge_trigger = true;
+        error_printf("a6700-cp-mtg-recv: [A] GIC INTID %d set to edge trigger (the firmware "
+                     "never programs ICFGR for it; QEMU default is level): %s\n", CP_MTG_INTID,
+                     m->gic->irq_state[CP_MTG_INTID].edge_trigger ? "edge" : "NOT SET");
+    }
+    if (!timer_pending(m->tick_timer) && cp_mtg_enabled(m)) {
+        cp_mtg_arm(m, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL));
+        cp_mtg_gic_view(m, gv, sizeof(gv));
+        error_printf("a6700-cp-mtg-recv: run start, %s: tick every %u ns from %" PRId64
+                     " ns (reg 0x%08x); %s\n",
+                     m->probe_period_ns ? "PROBE period [A], enable not required"
+                                        : "enable (bit 31) found set, period from the register",
+                     m->last_period_ns, m->next_ns, m->pipe_r[CP_MTG_PERIOD_OFF >> 2], gv);
+    }
+}
+
+static void cp_mtg_recv_create(CpRegs *pipe, DeviceState *gic, uint32_t probe_period_ns)
+{
+    CpMtgRecv *m = g_new0(CpMtgRecv, 1);
+    A6700SnapBlob *b;
+
+    m->pipe_r = pipe->r;
+    m->irq = qdev_get_gpio_in(gic, CP_MTG_SPI);
+    m->gic = ARM_GIC_COMMON(gic);
+    m->probe_period_ns = probe_period_ns;
+    m->tick_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_mtg_tick, m);
+    m->lower_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_mtg_lower, m);
+    b = a6700_snap_register("cp-mtg-recv", 0, m, sizeof(*m));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, pipe_r));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, irq));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, gic));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, tick_timer));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, lower_timer));
+    a6700_snap_keep(b, A6700_SNAP_FIELD(CpMtgRecv, probe_period_ns));
+    a6700_snap_timer(b, m->tick_timer);
+    a6700_snap_timer(b, m->lower_timer);
+    cp_mtg = m;
+    qemu_add_vm_change_state_handler(cp_mtg_vm_state, m);
+    error_printf("sony-a6700-cp: cp-mtg-recv-tick=on (E9551): MTG RECV tick -> INTID %d (GIC "
+                 "input line %d), period from 0xF5410A30 (27 MHz [A]), counter 0xF54115BC%s\n",
+                 CP_MTG_INTID, CP_MTG_SPI,
+                 probe_period_ns ? "; PROBE fixed period (assumption [A], not a device model)"
+                                 : "");
+}
+
+/*
  * [O] SCU PLL0..PLL7 range. The CP code (0xb589b2..0xb58a9c) reads a word here,
  * ORs bit 27 and writes it back, then polls bit 24; the main machine's av-cam
  * 0x12a2330 does the same at +0x0. Because the guest read-modify-writes these
@@ -1861,6 +2072,7 @@ static void cp_regs_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
     }
     if (!s->setclr || cp_is_scu_pll(s->base + word)) {
         s->r[word >> 2] = v;
+        cp_mtg_written(s, word);    /* E9551: no-op unless cp-mtg-recv-tick=on */
         return;
     }
     switch (word & 0xC) {
@@ -4310,7 +4522,17 @@ static void sony_a6700_cp_init(MachineState *machine)
      * selector at +0x1000 is written with 2/3 by 0xb7f32a). Plain storage is [A]:
      * no pipeline runs and no status bit is produced here.
      */
-    cp_create_regs(sysmem, "cp-pipe", 0xF5410000, 0x2000, false);
+    {
+        MemoryRegion *pipe_mr = cp_create_regs(sysmem, "cp-pipe", CP_MTG_PIPE_BASE, 0x2000, false);
+
+        if (s->mtg_recv_period_ns && !s->mtg_recv_tick) {
+            error_report("sony-a6700-cp: cp-mtg-recv-period-ns needs cp-mtg-recv-tick=on");
+            exit(1);
+        }
+        if (s->mtg_recv_tick) {
+            cp_mtg_recv_create(container_of(pipe_mr, CpRegs, mr), gic, s->mtg_recv_period_ns);
+        }
+    }
     /*
      * [A] Watchdog at 0xF1052000 (ctrl +0x0, timeout +0x4, counter +0x8, key +0xC,
      * status +0x10; decoded from 0x626EE0..0x626FE8): plain stored values, size
@@ -5404,6 +5626,38 @@ static void cp_set_adam_rdy_ns(Object *obj, Visitor *v, const char *name, void *
     SONY_A6700_CP_MACHINE(obj)->adam_stub_rdy_ns = n;
 }
 
+/* E9551 cp-mtg-recv-tick / cp-mtg-recv-period-ns */
+static bool cp_get_mtg_recv_tick(Object *obj, Error **errp)
+{
+    return SONY_A6700_CP_MACHINE(obj)->mtg_recv_tick;
+}
+
+static void cp_set_mtg_recv_tick(Object *obj, bool value, Error **errp)
+{
+    SONY_A6700_CP_MACHINE(obj)->mtg_recv_tick = value;
+}
+
+static void cp_get_mtg_recv_period_ns(Object *obj, Visitor *v, const char *name,
+                                      void *opaque, Error **errp)
+{
+    visit_type_uint32(v, name, &SONY_A6700_CP_MACHINE(obj)->mtg_recv_period_ns, errp);
+}
+
+static void cp_set_mtg_recv_period_ns(Object *obj, Visitor *v, const char *name,
+                                      void *opaque, Error **errp)
+{
+    uint32_t n;
+
+    if (!visit_type_uint32(v, name, &n, errp)) {
+        return;
+    }
+    if (n != 0 && n < 100000) {
+        error_setg(errp, "cp-mtg-recv-period-ns must be 0 (off) or >= 100000");
+        return;
+    }
+    SONY_A6700_CP_MACHINE(obj)->mtg_recv_period_ns = n;
+}
+
 /* E9432 cp-rr-slice-ns */
 static void cp_get_rr_slice_ns(Object *obj, Visitor *v, const char *name, void *opaque,
                                Error **errp)
@@ -5700,6 +5954,23 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
     object_class_property_set_description(oc, "adam-stub-rdy-ns",
                                           "E9428 [A]: virtual ns from P8.4 rise to P9.7 "
                                           "(default 1000000)");
+    object_class_property_add_bool(oc, "cp-mtg-recv-tick", cp_get_mtg_recv_tick,
+                                   cp_set_mtg_recv_tick);
+    object_class_property_set_description(oc, "cp-mtg-recv-tick",
+                                          "E9551: MTG RECV sync tick on CP INTID 0xFB (GIC "
+                                          "input line 219): while bit 31 of 0xF5410A30 is set, "
+                                          "one edge pulse per ((reg & 0x3FFFFF) + 1) clocks of "
+                                          "27 MHz [A] and 0xF54115BC[23:0] += 1 per tick; the "
+                                          "GIC input is set to edge [A]; no other register or "
+                                          "reply (default: off)");
+    object_class_property_add(oc, "cp-mtg-recv-period-ns", "uint32", cp_get_mtg_recv_period_ns,
+                              cp_set_mtg_recv_period_ns, NULL, NULL);
+    object_class_property_set_description(oc, "cp-mtg-recv-period-ns",
+                                          "E9551 PROBE stand-in [A], not a device model: fixed "
+                                          "tick period in ns from the first run instant even if "
+                                          "the guest never sets bit 31 of 0xF5410A30; needs "
+                                          "cp-mtg-recv-tick=on (0 = derive from the register, "
+                                          "default)");
     object_class_property_add(oc, "cp-rr-slice-ns", "uint32", cp_get_rr_slice_ns,
                               cp_set_rr_slice_ns, NULL, NULL);
     object_class_property_set_description(oc, "cp-rr-slice-ns",

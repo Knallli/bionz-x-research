@@ -148,9 +148,37 @@ def identity_digest(identity: dict) -> str:
     return snapshots.sha256_text(json.dumps(identity, sort_keys=True))
 
 
+def _without_run(tokens: list, run: list) -> list:
+    """``tokens`` with the first contiguous occurrence of ``run`` removed (unchanged if absent)."""
+    n = len(run)
+    for i in range(len(tokens) - n + 1):
+        if n and tokens[i:i + n] == run:
+            return tokens[:i] + tokens[i + n:]
+    return list(tokens)
+
+
 def identity_diff(recorded: dict, current: dict) -> list:
+    """Differences between a rung identity and the current run.  With the E9551 recorded rebind
+    (``A6700_REBIND_QEMU`` = the rung's binary hash) the binary hash, the AP identity digest that
+    contains it and the declared added CP runner tokens (``A6700_REBIND_CP_ARGS``) are waived;
+    every other key stays strict."""
+    import os
+    import shlex
+    ignore: set = set()
+    cur = dict(current)
+    waive = snapshots.rebind_qemu_sha()
+    if waive and recorded.get("qemu_sha256") == waive:
+        ignore |= {"qemu_sha256", "ap_identity_sha256"}
+        added = shlex.split(os.environ.get(snapshots.REBIND_CP_ARGS_ENV, ""))
+        if added:
+            cur["cp_args"] = _without_run(list(current.get("cp_args") or []), added)
+        print(f"a6700-cosim-snapshot: NOTICE: {snapshots.REBIND_ENV}: qemu {waive[:16]}.. -> "
+              f"{str(current.get('qemu_sha256'))[:16]}.. and CP runner tokens {added} accepted for "
+              "this load (recorded rebind; all other pair identity keys stay strict)",
+              file=sys.stderr)
     return [f"{k}: {recorded.get(k)!r} -> {current.get(k)!r}"
-            for k in sorted(set(recorded) | set(current)) if recorded.get(k) != current.get(k)]
+            for k in sorted(set(recorded) | set(current))
+            if k not in ignore and recorded.get(k) != cur.get(k)]
 
 
 # --- quiescence ------------------------------------------------------------------------------

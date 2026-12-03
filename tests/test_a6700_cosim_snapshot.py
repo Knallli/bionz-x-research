@@ -68,6 +68,42 @@ class IdentityTests(unittest.TestCase):
         self.assertNotEqual(ps.identity_digest(a), ps.identity_digest(c))
 
 
+class RebindTests(unittest.TestCase):
+    """E9551: a recorded rebind waives only the binary hash and the declared added CP tokens."""
+    OLD = "a" * 64
+    NEW = "b" * 64
+    ADD = ["--qemu-arg=-machine", "--qemu-arg=cp-x=on"]
+
+    def _ids(self, **kw):
+        rec = ps.pair_identity(qemu_sha256=self.OLD, quantum_ns=Q, ap_runner=["--x"],
+                               cp_runner=["--y"], ap_identity={"q": self.OLD})
+        cur = ps.pair_identity(qemu_sha256=self.NEW, quantum_ns=Q, ap_runner=["--x"],
+                               cp_runner=["--y"] + kw.get("added", []), ap_identity={"q": self.NEW})
+        return rec, cur
+
+    def _diff(self, env, rec, cur):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, env, clear=False):
+            return ps.identity_diff(rec, cur)
+
+    def test_default_refuses_a_new_binary(self):
+        rec, cur = self._ids(added=self.ADD)
+        env = {"A6700_REBIND_QEMU": "", "A6700_REBIND_CP_ARGS": ""}
+        self.assertTrue(any(d.startswith("qemu_sha256") for d in self._diff(env, rec, cur)))
+
+    def test_rebind_waives_only_the_named_binary_and_added_tokens(self):
+        rec, cur = self._ids(added=self.ADD)
+        env = {"A6700_REBIND_QEMU": self.OLD, "A6700_REBIND_CP_ARGS": " ".join(self.ADD)}
+        self.assertEqual(self._diff(env, rec, cur), [])
+        # a different recorded binary, an undeclared extra token or a changed quantum still refuse
+        other = dict(rec, qemu_sha256="c" * 64)
+        self.assertTrue(self._diff(env, other, cur))
+        self.assertTrue(self._diff({"A6700_REBIND_QEMU": self.OLD, "A6700_REBIND_CP_ARGS": ""},
+                                   rec, cur))
+        self.assertTrue(self._diff(env, rec, dict(cur, quantum_ns=2 * Q)))
+
+
 class QuiescenceTests(unittest.TestCase):
     def proof(self, **kw):
         status = kw.pop("status", {"ap": _status(tx=5, rx=7), "cp": _status(tx=4, rx=3)})
