@@ -22,7 +22,7 @@ Every step carries one status tag:
 - [ ] Set up the Python environment (section 3, step 1) and install `libusb-package`.
 - [ ] Check out Sony-PMCA-RE at commit `a82f5baaa8e9c3d9f28f94699e860fb2e48cc8e0` (step 2).
 - [ ] Build the small AArch64 loader `libJit.so` (step 3).
-- [ ] Set the camera's USB connection mode: the second entry from the top, owner-reported as Mass Storage, not verified (step 4). Check that your host shows `054C:0E76`.
+- [ ] Set the camera's USB connection mode so that your host shows `054C:0E76` (step 4); select the mode by that USB ID, not by its menu name.
 - [ ] Run the tool's `--help` and read its refusal message. This needs no camera (step 6).
 - [ ] Run the full capture once, into a new empty folder (step 8).
 - [ ] Check that the completeness file says `"complete": true` and that cleanup reports no error (step 9).
@@ -206,13 +206,17 @@ header, is AArch64 (machine type 0xB7), and is at most 16,000 bytes. Record your
 
 **If not:** Confirm the compiler is an AArch64 cross compiler. Build again from the tracked source.
 
-### Step 4. Set the camera's USB connection mode (owner-reported)
+### Step 4. Set the camera's USB connection mode
 
-**What you do (owner-reported, not verified):** On the camera, open the USB connection setting
-and pick the **second entry from the top**. The owner believes this entry is Mass Storage. The
-menu wording and position are **not verified** from any tracked source, and they can differ by
-firmware version and menu language. Do not pick another entry because the wording looks
-different. Check the USB identity your host reports instead (see the check below).
+**What you do:** On the camera, open the USB connection setting and select the connection mode
+that makes your host show the device `054C:0E76`. Identify the mode by that USB ID, not by its
+menu name or position: the wording differs by firmware version and menu language, and the first
+ID you see after plugging in is not necessarily the right one. If the host shows a different ID,
+choose another connection mode and check again until `054C:0E76` appears. This step only changes
+the connection mode; it does not put the camera into service mode (the tool does that in step 8).
+
+This is how the capture behind E9201 was done on Windows. Which menu entry it is on a given
+firmware is not recorded in a tracked source, which is why the check is the USB ID.
 
 **What the tracked sources establish about the host side:**
 
@@ -231,31 +235,38 @@ different. Check the USB identity your host reports instead (see the check below
 - The tools do not expect MTP, PTP, updater mode or any "PC Remote" entry for this route. No
   tracked source names a PC Remote mode for the ILCE-6700.
 
-**Discrepancies (reported, not resolved here):**
-
-- Identity: none found. The tool's entry ID (`0E76`), the Mass Storage identity in E9200, and the
-  owner's believed menu entry agree. The menu entry itself is still unverified.
-- Windows driver: E9201 bound WinUSB to `0E76` and `0336`. Upstream README says to use
-  libusb-win32 through Zadig for the same two steps (`README.md`, Windows Drivers). The tracked
-  records do not reconcile the two. This is an owner decision (section 5, open point 10).
+**Difference from the upstream instructions:** the upstream Sony-PMCA-RE README says to install
+libusb-win32 through Zadig for these two steps (`README.md`, Windows Drivers). The capture for
+this repository used WinUSB through Zadig instead (step 5, E9201). Only the WinUSB route has been
+exercised on the ILCE-6700 here.
 
 **Check it worked (before you go on):** Your host lists a device `054C:0E76`. Use your OS's USB
 tool (for example Device Manager on Windows, `lsusb` on Linux, System Information on macOS).
 These are generic host tools, not from tracked sources. Nothing else has changed on the camera.
 
 **Status:** The `0E76` identity: VERIFIED as the ILCE-6700 Mass Storage ID (E9200, E9201). The
-camera menu entry that produces it: **NOT VERIFIED** (owner-reported). The tool's use of `0E76`:
+name and position of the menu entry: not recorded, so select by USB ID. The tool's use of `0E76`:
 SOURCE ONLY (`a6700_jiritsu_dump.py`).
 
-**If not:** Stop. Do not continue to step 8. Do not try other menu entries to force a different
-identity. Record which entry you chose and what the host showed, then ask the repository owner.
+**If not:** Stop. Do not continue to step 8 while the host shows any ID other than `054C:0E76`.
+Record which connection mode you chose and what the host showed.
 
 ### Step 5. Give your host USB access
 
-**What you do:** On Windows, bind WinUSB to both identities, `054C:0E76` and `054C:0336`. E9201
-records that the owner staged the service driver `ILCE-6700_Senser` before entry. The tool
-does not install drivers. Binding WinUSB stops the OS from seeing the camera as a drive while
-it is bound. Unbind it afterwards using the same tool you used to bind it.
+**What you do (Windows, the only route used so far):** replace the driver with WinUSB using
+[Zadig](https://zadig.akeo.ie/), for both USB identities the tool uses:
+
+1. With the camera connected in the mode from step 4, select the `054C:0E76` device in Zadig and
+   install **WinUSB** for it.
+2. The service-mode identity `054C:0336` does not exist yet at this point: it only appears after
+   the tool has switched the camera into service mode. Create it in Zadig beforehand with
+   *Device > Create New Device*, enter USB ID `054C` / `0336`, and install **WinUSB** for it, so
+   the driver is already bound when the device appears.
+
+The tool does not install drivers. While WinUSB is bound, Windows no longer shows the camera as a
+drive. Afterwards, remove the two WinUSB bindings again (Device Manager, uninstall the device and
+its driver) to get the normal behaviour back. E9201 also records that the service driver
+`ILCE-6700_Senser` was staged before entry.
 
 On Linux and macOS, USB access for libusb is **NOT DOCUMENTED** in this repository. Do not guess
 permissions or kernel settings. Look them up for your own OS. Upstream notes exist but are not
@@ -369,7 +380,7 @@ folder (section 4.1 describes them).
   records `run_sh_absent`, `loader_absent` and `ram_dir_absent` as `true`.
 
 **Status:** The cleanup check was VERIFIED once in E9201 (a separate session found the helper
-files gone). **NO RECORD** for the run that was done on the owner's machine: its cleanup entry
+files gone). **NO RECORD** for the run that was done for this repository: its cleanup entry
 shows an error and no absence checks. Treat cleanup as **unverified** until you see the fields.
 
 **If not:** Read section 5 for "cleanup error". Do not assume the helper files are gone.
@@ -383,7 +394,7 @@ the camera boots normally and that it shows its normal USB identity.
 **Status:** VERIFIED for E9201. Whether files left on `nflasha6` are gone after a failed cleanup is
 **NOT DOCUMENTED**.
 
-**If not:** Stop. Ask the repository owner before any further camera access to check leftover
+**If not:** Stop. Open an issue in the repository before any further camera access to check leftover
 helper files. Do not run the capture again on the same camera until that question is answered.
 
 ---
@@ -567,7 +578,7 @@ For the full set, yes. The update alone is not enough for a boot that needs the 
 `kemco.txt` and the camera-only partitions (section 2).
 
 **Is `nflasha23` in the dump?**
-No. The repository excludes it (AGENTS.md section 2, E0222). The owner has an open decision on it.
+No. The repository excludes it (AGENTS.md section 2, E0222). Whether to ever read it is an open decision.
 
 **Will the tool flash or format my camera?**
 No. The tool sends no raw write, format, firmware or factory command (E9201). It does write two
@@ -585,7 +596,7 @@ minutes. A full run is longer. Plan a long session.
 Not verified. The repository records one approved run (E9201). The warning in section 1 applies.
 
 **The camera rebooted during the run. What now?**
-Stop. Power the camera off properly and back on. Do not run again at once. Ask the repository owner
+Stop. Power the camera off properly and back on. Do not run again at once. Open an issue in the repository
 before any further camera access. Tracked records describe a camera reboot during bulk memory reads
 (AGENTS.md section 2, E0314). The capture tool has no recorded reboot case.
 
@@ -612,7 +623,7 @@ Do not publish it. Share hashes, sizes and your observations (section 4.8).
 
 **Does the repository have a record of a full dump?**
 A full run exists, but it has **no evidence record yet**. Its procedure is reconstructed from the
-tool source. Do not cite it as evidence. A record will be added by the repository owner.
+tool source. Do not cite it as evidence. A record will be added later.
 
 **The camera shows no USB menu. What now?**
 Not documented. No tracked source records where the USB connection setting is on the ILCE-6700 or
@@ -629,8 +640,7 @@ Do not run step 8 until `054C:0E76` shows.
 **Which mode name is it in my language?**
 Not documented. The repository is English-only, so no non-English menu wording is recorded. Match
 the entry by the host's identity, not by its name: the Mass Storage identity is `054C:0E76` (E9200,
-section 5). The owner believes the second entry from the top is Mass Storage (step 4). That belief
-is not verified.
+section 5). Switch connection modes until the host shows that ID (step 4).
 
 **How do I leave the mode? Can I just remove the cable?**
 Tracked sources: the tool sends a stop, the worker removes its helper files, and the camera returns
@@ -641,7 +651,7 @@ ILCE-6700 procedure in tracked sources. Never pull the cable while the tool runs
 Windows, remove the WinUSB bindings with the same tool you used to bind them (step 5). The upstream
 README says to uninstall the libusb drivers in Device Manager (`README.md`, Windows Drivers).
 If the camera does not come back normally, power it off properly and follow step 10.
-Do not run the capture again until the owner has answered.
+Do not run the capture again until that is resolved.
 
 ### 5.2 Troubleshooting
 
@@ -650,14 +660,14 @@ Do not run the capture again until the owner has answered.
 | `ModuleNotFoundError: libusb_package` | Bootstrap does not install it (step 1) | `./venv/bin/python -m pip install "libusb-package>=1.0.26"` |
 | `Refusing to contact the camera without --confirm-helper-upload` | You left the flag out | Add `--confirm-helper-upload`, but only after step 8's checks |
 | `--output-dir` error or "already exists" | The folder exists | Use a new folder name |
-| `Pre-existing /tmp/jiritsu/run.sh; refusing to overwrite` | A helper file is on the camera from an earlier run | Stop. Ask the owner before touching the camera |
+| `Pre-existing /tmp/jiritsu/run.sh; refusing to overwrite` | A helper file is on the camera from an earlier run | Stop. Open an issue before touching the camera |
 | `054C:0E76 did not appear` or no device | USB connection mode not set as step 4 describes, or USB access missing (step 5) | Check the USB identity and the cable. Do not try other menu entries to force an identity (see FAQ 5.1) |
 | `054C:0336 did not appear` | Service identity did not come up in time | Power-cycle the camera, then check step 4 |
 | `MemFree below guard` | Camera memory is under 8 MiB | Stop. Do not retry at once. Power-cycle and check again |
 | `loader must be a small AArch64 ELF` | Wrong loader file | Rebuild `libJit.so` (step 3) |
 | `job failed` or `transferred chunk differs from camera SHA-1` | Transfer error | Stop. Do not patch the output. Report the error |
 | `captured N/16` with `complete: false` | A partition missing or failed | Read `missing` in `coverage.json` |
-| Cleanup shows an `error` field | The stop command failed | Do not assume helper files are gone. Ask the owner (step 10) |
+| Cleanup shows an `error` field | The stop command failed | Do not assume helper files are gone. Open an issue (step 10) |
 | Preflight shows FAIL for an input | File missing at its path | Place it (section 4.4) |
 | First boot: FAT mount `EINVAL` | Image built without `nflasha3`/`nflasha8` (E9209) | Rebuild the image with all images present |
 
@@ -677,11 +687,11 @@ The records below are tracked. Open them to check each claim.
 | Ghidra import | [E9318](evidence/9318-ghidra-headless-import-and-language.md) | Headless import of copies. |
 | Safety rules | [AGENTS.md](../AGENTS.MD), section 2 | Read-only camera work, bulk `/dev/mem` exclusion (E0314), `nflasha23` exclusion (E0222), no service-mode backup in ordinary tests. |
 
-**Open points (for the repository owner, not resolved here):**
+**Open points (not resolved here):**
 
 1. **Write route versus repository rule.** AGENTS.md says authorized diagnostic camera writes stay
    under `/tmp_bt`. The recorded capture route writes its helper files to `/tmp/jiritsu` on
-   `nflasha6` (E9201). This guide describes that route as a write. The owner decides.
+   `nflasha6` (E9201). This guide describes that route as a write. Decision open.
 2. **Partition count.** E9201 counts 16 non-zero partitions. A copy of the update's table lists 17,
    including `nflasha30`.
 3. **Second pass.** Two-pass agreement is open (F02).
@@ -691,7 +701,8 @@ The records below are tracked. Open them to check each claim.
 7. **Backup.bin origin** and **kemco.txt hash** are not recorded.
 8. **libusb-package.** Not in `requirements-tools.txt`, which the bootstrap installs.
 9. **The full run** exists, but has no evidence record yet. It will be documented in an evidence
-   record, which another agent will add.
-10. **Step 4 menu entry.** The owner's report (second entry from the top, believed Mass Storage) is
-   not verified. The Windows driver route differs between E9201 (WinUSB) and the upstream README
-   (libusb-win32 through Zadig).
+   record, which will be added later.
+10. **Step 4 menu entry.** The name and position of the connection mode that yields `054C:0E76` are
+   not recorded; the guide selects it by USB ID. The Windows driver route used here (WinUSB through
+   Zadig, with the service-mode device `054C:0336` created in Zadig beforehand) differs from the
+   upstream README (libusb-win32 through Zadig).
