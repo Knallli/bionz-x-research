@@ -52,7 +52,7 @@ and you accept the risks below.
 > - Keep the camera on a stable power supply. Do not disconnect USB during a run.
 > - If the camera misbehaves, stop, power it off properly, and do not retry at once (section 5).
 > - Repository rule for its own authors: any camera action in this repository needs the repository
->   owner's per-action go-ahead ([AGENTS.md](../AGENTS.md), section 2). External users decide for
+>   owner's per-action go-ahead ([AGENTS.md](../AGENTS.MD), section 2). External users decide for
 >   themselves, at their own risk.
 
 ### 1.2 What you get
@@ -87,7 +87,7 @@ No single source gives the emulator everything. The repository's records say so.
 | Official 2.00 update, decrypted offline | `nflasha3`, `5`, `7`, `8`, `15` (5 partitions) | [E9200](evidence/9200-a6700-bionz-xr-offline-firmware-decrypt.md) |
 | Camera read, one pass, service mode | `nflasha1`, `2`, `4`, `6`, `10`, `11`, `12`, `13`, `18`, `22` (10 partitions, 547,291,136 bytes) | [E9201](evidence/9201-a6700-camera-partition-capture-via-jiritsu.md) |
 | Full tool run, all readable partitions | Adds `nflasha30` (optional). The tool re-reads all 16 | NO RECORD (section 3, step 8) |
-| Excluded | `nflasha23` (PMBP, 64 MiB). Never read | [AGENTS.md](../AGENTS.md) section 2 (E0222); open owner decision F02 in the [firmware-dumps map](map/firmware-dumps.md) |
+| Excluded | `nflasha23` (PMBP, 64 MiB). Never read | [AGENTS.md](../AGENTS.MD) section 2 (E0222); open owner decision F02 in the [firmware-dumps map](map/firmware-dumps.md) |
 
 Why the update alone is not enough:
 
@@ -328,7 +328,7 @@ What the tool does (from its docstring and source):
 4. Keeps a guard: it refuses to run if the camera reports less than 8 MiB of free memory.
 5. Sends a stop command, and the worker removes its files.
 
-Repository safety limits that gate this step (from [AGENTS.md](../AGENTS.md), section 2):
+Repository safety limits that gate this step (from [AGENTS.md](../AGENTS.MD), section 2):
 
 - "`B:/dev/nflasha23` is internal flash and **excluded**." The tool never reads `nflasha23`.
 - "Ordinary tests must never access USB, invoke service-mode backup, install firmware, replace
@@ -675,7 +675,7 @@ The records below are tracked. Open them to check each claim.
 | eMMC build defect | [E9209](evidence/9209-a6700-emmc-partitions-and-gpe-service-boundary.md) | Missing FAT images give `EINVAL`. The guest writes boot sectors, so use overlays. |
 | CP firmware identity | [E9230](evidence/9230-a6700-cp-loader-stage.md) | `cpapp-b.bin` identity from the update's `nflasha8`. |
 | Ghidra import | [E9318](evidence/9318-ghidra-headless-import-and-language.md) | Headless import of copies. |
-| Safety rules | [AGENTS.md](../AGENTS.md), section 2 | Read-only camera work, bulk `/dev/mem` exclusion (E0314), `nflasha23` exclusion (E0222), no service-mode backup in ordinary tests. |
+| Safety rules | [AGENTS.md](../AGENTS.MD), section 2 | Read-only camera work, bulk `/dev/mem` exclusion (E0314), `nflasha23` exclusion (E0222), no service-mode backup in ordinary tests. |
 
 **Open points (for the repository owner, not resolved here):**
 
