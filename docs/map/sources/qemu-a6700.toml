@@ -246,6 +246,8 @@ records = [
   "E9551",
   # E9552 (co-sim): refused Icdt q=5 list is one kind-9 len 0x140000 entry; refusal is a side effect; AP UI main thread stalls in presenter process_event on type-3 event 0x01000081 (claims C8853-C8857).
   "E9552",
+  # E9553 (co-sim): the AP UI-thread stall of E9552 is the std::function handler scr0039_boot_controller::process_power_on for type-3 event 0x01000081 (same invoker as E9415); model_future::wait not entered; last ungated wait open; pre-stall rung e9553-e29500
+  "E9553",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4352,6 +4354,34 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9552 [A/U, no contract implemented]: writing the OSD data into the real CP needs a CP-DRAM write path that the typed link does not have (spaces CP_RING and CP_POOL only, payload at most 0x1000, 0x140000 bytes = 320 frames), the AP-to-CP address translation for dst 0x83a793000, and the CP-side consumer/completion contract (done bit 5, INTID 198). Open questions: translation, whether the CP osdTrans 0x2002 handler or VPH/VFXMIX reads the extent and waits for an AP DMA-done, and whether its replies depend on it. The cp-dmatx shadow of E9256 is stub-peer only. Rungs: e9551-e37000 and e9518-e28500 kept. Tooling: e9551 rungs load with A6700_REBIND_QEMU only (first load check passed)."
 evidence = ["E9552", "E9256"]
+
+[[claim]]
+id = "C8858"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9553 [O, one co-sim run from e9518-e28500 with plugin gates]: the third presenter_controller_manager::process_event (D1, ELF 0x26d1584, icount 569,238,642, type-3 event 0x01000081, posted by the frame loop itself via send_event_to_main, R_fl_send1000081 at 395,271,715) calls vtable slot +0x88 of the scr0039_boot_controller (ELF 0x28d613c = mov w0,#1; ret), then FUN_027cde28 (event group 0x100023d, index 0x75 from the tables at ELF 0x36f7590/0x36f8588), FUN_0371a9d4 (profile START) and the std::function trampoline br at ELF 0x26cde24 (icount 569,328,080) with the E9415 invoker (ELF 0x1bdf64c) and target ELF 0x28d79cc = scr0039_boot_controller::process_power_on bound to the same object; the profile END FUN_0371abd4 is not hit for this event. Event 0x010000d7 (hit 1) goes through the same chain and completes in about 4 K instructions. Reproduced to the instruction against E9552 r2."
+evidence = ["E9553", "E9552", "E9415"]
+
+[[claim]]
+id = "C8859"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9553 [O-neg, I]: in that run model::model_future::wait (ELF 0x3137d14) has 0 hits, the boot_start_seq promise is set once at icount 238,445,206 (long before the stall), the appFw condition_variable wait thunk (ELF 0x176b450), osal_wai_sem_tmo, usleep and pthread_cond_timedwait have no hit by the handler's thread after the handler entry. This supersedes the E9420/E9415 attribution (model_future::wait on the sequence_boot promise, model lock) for the current stop [I]. After TRAMP the UI vCPU shows only model_lock ctor/dtor and pthread_mutex_lock traffic on the model mutex plus one osal_snd_sync_direct(0x910042) clock read (last hit icount 599,408,636, x30 ELF 0x3614b80), then no gate hit to the end of the run (total 1.0037 G)."
+evidence = ["E9553", "E9420", "E9415"]
+
+[[claim]]
+id = "C8860"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9553 [U]: the blocking primitive and wait object of process_power_on in the stalled handler are not identified: it is an ungated primitive (libc/libstdc++ internal futex wait or a spin) under process_power_on (FUN_029d6aa8) or its model_api callees (FUN_02f3a648, FUN_02f3b3d8, FUN_02f3d9e8, FUN_02f3dcb0, FUN_02ec9378, FUN_01ace098); the PPO branch taken is not logged. No CP reply is shown to be missing (AP requests continue and are answered; no CP handler entry for this stop) and no existing opt-in (E9480/E9481 VPH/VFXMIX, cp-jpeg) is on the observed path. Next: gate the PPO entry and callees plus the libc wait entries from rung e9553-e29500. Thread attribution caveat: a second process maps appFw at the same base with overlapping stack addresses, so sp ranges do not separate threads."
+evidence = ["E9553"]
+
+[[claim]]
+id = "C8861"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9553 [O tooling, A rung placement]: pc_gate_trace accepts at most 8 tokens per gate line (name, rel, va, sig plus four suffixes); r1 failed before any guest instruction for that reason (preserved). Rolling pair rungs e9553-e29000..30500 (every 250 epochs, about 8.4 GB each, saved with bins/mtg-e9552-25e5b486) were written; e9553-e29500 is about 70M plugin instructions before the third process_event entry by icount arithmetic [A, 0.5 G per guest second], to be confirmed by the loading run; kept: e9553-e29500, e9553-e29250, e9518-e28500; e9551-e37000 deleted."
+evidence = ["E9553", "E9552"]
 
 [[claim]]
 id = "C8720"

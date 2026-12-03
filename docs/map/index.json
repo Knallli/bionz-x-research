@@ -4049,6 +4049,10 @@
         "C8855",
         "C8856",
         "C8857",
+        "C8858",
+        "C8859",
+        "C8860",
+        "C8861",
         "C8720",
         "C8721",
         "C8722",
@@ -34504,6 +34508,20 @@
         "id": "C1141",
         "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8858",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8859",
+        "file": "9415-a6700-m0-frame-loop-handler-is-scr0039-boot-process-power-on-blocked-on-model-lock-condvar-wait-inferred.md",
+        "status": "open"
       }
     ],
     "E9416": [
@@ -34801,6 +34819,13 @@
         "id": "C8545",
         "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8859",
+        "file": "9420-a6700-m0-process-power-on-condvar-predicate-and-notifier.md",
+        "status": "open"
       }
     ],
     "E9421": [
@@ -37749,6 +37774,50 @@
         "kind": "claim",
         "id": "C8857",
         "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8858",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8861",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "open"
+      }
+    ],
+    "E9553": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8858",
+        "file": "9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8859",
+        "file": "9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8860",
+        "file": "9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8861",
+        "file": "9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md",
         "status": "open"
       }
     ],
@@ -44321,6 +44390,9 @@
       "qemu-a6700"
     ],
     "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md": [
+      "qemu-a6700"
+    ],
+    "9553-a6700-cosim-ap-ui-thread-stall-is-the-process-event-std-function-handler-scr0039-boot-controller-process-power-on-for-type-3-event-0x01000081-not-model-future-wait-last-ungated-wait-open.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
