@@ -807,6 +807,24 @@ def _indirect_counts(indirect) -> dict:
 SIM_NAME = "sim-priority.json"
 
 
+OVERRIDES_NAME = "p0-overrides.json"
+
+
+def load_p0_overrides(map_dir: Path) -> dict:
+    """Declared P0 items (INTIDs/tasks/functions) with reason and evidence, from p0-overrides.json."""
+    path = map_dir / OVERRIDES_NAME
+    if not path.exists():
+        return {}
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    out = {}
+    for it in doc.get("items", []):
+        if not (it.get("key") and it.get("reason") and it.get("evidence")):
+            raise ValueError(f"p0 override needs key, reason and evidence: {it}")
+        out[it["key"]] = {"sim_priority": "P0", "kind": it.get("kind", ""), "reason": it["reason"],
+                          "evidence": list(it["evidence"])}
+    return out
+
+
 def sim_priority(out_dir: Path, map_dir: Path) -> dict:
     """Class P0..P3 for every census page (owner rule of 2026-12-02; IDs and addresses only).
 
@@ -865,9 +883,10 @@ def sim_priority(out_dir: Path, map_dir: Path) -> dict:
         pages[_hx(page)] = {"sim_priority": cls, "domain": domain, "model": model, "reasons": reasons,
                             "early_boot": sm.get("early_boot", "unknown"), "min_depth": sm.get("min_depth"),
                             "isr_roots": len(isrs)}
+    items = load_p0_overrides(map_dir)
     out = {"meta": {"schema": "cpmap-sim-priority-v1", "image_sha256": scan.IMAGE_SHA256,
                     "label": "[I] static reachability; classes per the owner rule of 2026-12-02", "counts": counts,
-                    "pages": len(pages)}, "pages": pages}
+                    "pages": len(pages), "p0_items": len(items)}, "pages": pages, "items": items}
     tmp = map_dir / (SIM_NAME + ".tmp")
     tmp.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     os.replace(tmp, map_dir / SIM_NAME)

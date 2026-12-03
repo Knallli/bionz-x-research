@@ -170,3 +170,16 @@ class ReachTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class P0OverrideTests(unittest.TestCase):
+    def test_overrides_need_evidence(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        d = Path(tempfile.mkdtemp(dir="artifacts"))
+        (d / reach.OVERRIDES_NAME).write_text(json.dumps({"items": [{"key": "intid:0x0fb", "reason": "x"}]}))
+        with self.assertRaises(ValueError):
+            reach.load_p0_overrides(d)
+        (d / reach.OVERRIDES_NAME).write_text(json.dumps({"items": [{"key": "intid:0x0fb", "reason": "x", "evidence": ["E9550"]}]}))
+        self.assertEqual(reach.load_p0_overrides(d)["intid:0x0fb"]["sim_priority"], "P0")

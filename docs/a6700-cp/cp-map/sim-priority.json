@@ -1,14 +1,128 @@
 {
+ "items": {
+  "fn:0x00193a18": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "AUDIOIP readiness callback (completion thunk 0x6669C8 path)",
+   "sim_priority": "P0"
+  },
+  "fn:0x00193aa4": {
+   "evidence": [
+    "E9519",
+    "contracts/adf-readiness-chain.md"
+   ],
+   "kind": "function",
+   "reason": "ADF mode word 0x10B05E8 := 2 only after both completion flags 0x10B05EC/0x10B05F0 are set",
+   "sim_priority": "P0"
+  },
+  "fn:0x00193b30": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "AVIO readiness callback (completion thunk 0x66694C path)",
+   "sim_priority": "P0"
+  },
+  "fn:0x001943f0": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "kind-2 router; case source 0x928C0786 starts the ADF cycle",
+   "sim_priority": "P0"
+  },
+  "fn:0x001e3494": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "SYS_EVENT dispatcher; broadcasts class 5 to the subscriber queue",
+   "sim_priority": "P0"
+  },
+  "fn:0x001e396c": {
+   "evidence": [
+    "E9550"
+   ],
+   "kind": "function",
+   "reason": "notify routine and ISR body of INTID 0xFB (class-5 send; reads MTG counter 0xF54115BC and 0xF5410800 bit 28)",
+   "sim_priority": "P0"
+  },
+  "fn:0x00513468": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "AUDIOIP 0x19C0A64 init on the ADF readiness path",
+   "sim_priority": "P0"
+  },
+  "fn:0x00666990": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "ADF tick handler (kind-4 entry of table 0x10B1470); advances AVIO and AUDIOIP readiness callbacks",
+   "sim_priority": "P0"
+  },
+  "fn:0x00669d1a": {
+   "evidence": [
+    "E9519"
+   ],
+   "kind": "function",
+   "reason": "ADF cycle over table 0x10B1470, called from router 0x1943F0 case 0x928C0786",
+   "sim_priority": "P0"
+  },
+  "fn:0x006a7a42": {
+   "evidence": [
+    "E9519",
+    "E9550"
+   ],
+   "kind": "function",
+   "reason": "INTNO slot 7 stub of INTID 0xFB: movs r0,#5; b.w 0x1E396C",
+   "sim_priority": "P0"
+  },
+  "fn:0x006f739c": {
+   "evidence": [
+    "E9519",
+    "contracts/adf-readiness-chain.md"
+   ],
+   "kind": "function",
+   "reason": "Glee boot init reading Backup items 0x5E016A.. and 0xF900D2/0xF90486/0xF90487; Backup item 0x5E028A blocks AVIO/AUDIOIP when unmapped",
+   "sim_priority": "P0"
+  },
+  "intid:0x0fb": {
+   "evidence": [
+    "E9519",
+    "E9550",
+    "contracts/adf-readiness-chain.md"
+   ],
+   "kind": "intid",
+   "reason": "ADF readiness: SYS_EVENT class-5 tick source (MTG RECV sync channel, period register 0xF5410A30 bit 31 enable, counter 0xF54115BC); nothing in the sim raises it",
+   "sim_priority": "P0"
+  },
+  "task:0x33": {
+   "evidence": [
+    "E9519",
+    "E9550",
+    "contracts/adf-readiness-chain.md"
+   ],
+   "kind": "task",
+   "reason": "SYS_EVENT service task (entry 0x1E3258, mailbox 0x928C0786, dispatcher 0x1E3494) turns the INTID 0xFB tick into the class-5 broadcast",
+   "sim_priority": "P0"
+  }
+ },
  "meta": {
   "counts": {
-   "P0": 10,
-   "P1": 98,
-   "P2": 3,
-   "P3": 52
+   "P0": 15,
+   "P1": 103,
+   "P2": 4,
+   "P3": 53
   },
   "image_sha256": "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559",
   "label": "[I] static reachability; classes per the owner rule of 2026-12-02",
-  "pages": 163,
+  "p0_items": 13,
+  "pages": 175,
   "schema": "cpmap-sim-priority-v1"
  },
  "pages": {
@@ -20,6 +134,17 @@
    "model": "opt-in",
    "reasons": [],
    "sim_priority": "P3"
+  },
+  "0xf0000000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
   },
   "0xf1000000": {
    "domain": "PERI",
@@ -101,6 +226,15 @@
    "reasons": [],
    "sim_priority": "P3"
   },
+  "0xf1056000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "opt-in",
+   "reasons": [],
+   "sim_priority": "P3"
+  },
   "0xf1058000": {
    "domain": "AIF",
    "early_boot": "unknown",
@@ -109,6 +243,28 @@
    "model": "opt-in",
    "reasons": [],
    "sim_priority": "P3"
+  },
+  "0xf105c000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf105d000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
   },
   "0xf11e0000": {
    "domain": "LINK",
@@ -148,9 +304,9 @@
    "min_depth": null,
    "model": "unmapped",
    "reasons": [
-    "not-reached-statically"
+    "poll-candidates:67"
    ],
-   "sim_priority": "P1"
+   "sim_priority": "P0"
   },
   "0xf1250000": {
    "domain": "RES",
@@ -239,11 +395,22 @@
    "min_depth": null,
    "model": "unmapped",
    "reasons": [
-    "poll-candidates:4"
+    "poll-candidates:7"
    ],
    "sim_priority": "P0"
   },
   "0xf13b1000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf13b2000": {
    "domain": "RES",
    "early_boot": "unknown",
    "isr_roots": 0,
@@ -261,9 +428,9 @@
    "min_depth": 3,
    "model": "unmapped",
    "reasons": [
-    "reached-only-via-tasks-or-isrs"
+    "poll-candidates:7"
    ],
-   "sim_priority": "P1"
+   "sim_priority": "P0"
   },
   "0xf300b000": {
    "domain": "JPG",
@@ -405,7 +572,7 @@
    "min_depth": null,
    "model": "unmapped",
    "reasons": [
-    "poll-candidates:1"
+    "poll-candidates:2"
    ],
    "sim_priority": "P0"
   },
@@ -615,6 +782,17 @@
    "reasons": [],
    "sim_priority": "P3"
   },
+  "0xf3950000": {
+   "domain": "AIF",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
   "0xf3a20000": {
    "domain": "AIF",
    "early_boot": "unknown",
@@ -756,6 +934,17 @@
    "model": "opt-in",
    "reasons": [],
    "sim_priority": "P3"
+  },
+  "0xf4001000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P0"
   },
   "0xf4009000": {
    "domain": "ISP",
@@ -1041,6 +1230,28 @@
    ],
    "sim_priority": "P1"
   },
+  "0xf4330000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
+  "0xf4331000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
   "0xf435c000": {
    "domain": "ISP",
    "early_boot": "unknown",
@@ -1096,6 +1307,17 @@
    ],
    "sim_priority": "P1"
   },
+  "0xf4442000": {
+   "domain": "ISP",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "not-reached-statically"
+   ],
+   "sim_priority": "P1"
+  },
   "0xf4509000": {
    "domain": "ISP",
    "early_boot": "unknown",
@@ -1124,8 +1346,10 @@
    "isr_roots": 0,
    "min_depth": null,
    "model": "mapped",
-   "reasons": [],
-   "sim_priority": "P3"
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P2"
   },
   "0xf4804000": {
    "domain": "STOR",
@@ -1185,9 +1409,9 @@
    "min_depth": null,
    "model": "unmapped",
    "reasons": [
-    "not-reached-statically"
+    "poll-candidates:2"
    ],
-   "sim_priority": "P1"
+   "sim_priority": "P0"
   },
   "0xf48a3000": {
    "domain": "STOR",
@@ -1243,6 +1467,15 @@
     "not-reached-statically"
    ],
    "sim_priority": "P1"
+  },
+  "0xf4930000": {
+   "domain": "STOR",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "mapped",
+   "reasons": [],
+   "sim_priority": "P3"
   },
   "0xf4c06000": {
    "domain": "VPH",
@@ -1332,6 +1565,17 @@
    ],
    "sim_priority": "P1"
   },
+  "0xf4de9000": {
+   "domain": "RES",
+   "early_boot": "unknown",
+   "isr_roots": 0,
+   "min_depth": null,
+   "model": "unmapped",
+   "reasons": [
+    "poll-candidates:1"
+   ],
+   "sim_priority": "P0"
+  },
   "0xf500e000": {
    "domain": "RES",
    "early_boot": "unknown",
@@ -1371,7 +1615,7 @@
    "model": "mapped",
    "reasons": [
     "early-boot-reach:boot1@3,phase@4",
-    "poll-candidates:6",
+    "poll-candidates:8",
     "isr-without-modelled-source:0xc5,0xc6,0xca,0xcd"
    ],
    "sim_priority": "P2"

@@ -5,27 +5,27 @@
 | # | page | class | depth | phase depth | domain | model | page state | first accessor | poll candidate | unresolved in boot closure |
 | ---: | --- | --- | ---: | ---: | --- | --- | --- | --- | --- | ---: |
 | 1 | `0xf5400000` | boot1 | 1 | 2 | SCU | mapped | DECODED | `0x00bd74fa` | - | 109 |
-| 2 | `0xf1250000` | boot1 | 2 | 3 | RES | unmapped | LOCATED | `0x007247e6` | `0xf12500b0` fn `0x007248ea` @`0x00724914` | 109 |
+| 2 | `0xf1250000` | boot1 | 2 | 3 | RES | unmapped | CONTRACT | `0x007247e6` | `0xf12500b0` fn `0x007248ea` @`0x00724914` | 109 |
 | 3 | `0xf5500000` | boot1 | 2 | 3 | GPE | opt-in | CONTRACT | `0x00bd7182` | - | 109 |
 | 4 | `0xf5510000` | boot1 | 2 | 3 | GPE | opt-in | CONTRACT | `0x00bd7182` | - | 109 |
 | 5 | `0xf5410000` | boot1 | 3 | 4 | PIPE | mapped | DECODED | `0x0052b86c` | `0xf5410000` fn `0x00b6e8ce` @`0x00b6e900` | 109 |
 | 6 | `0xf5411000` | boot1 | 3 | 4 | PIPE | mapped | DECODED | `0x0052cfb4` | `0xf5411400` fn `0x00b7aec4` @`0x00b7aef0` | 109 |
 | 7 | `0xf101d000` | task-from-boot2 | 3 | - | PERI | partial | DECODED | `0x00c037e2` | - | 109 |
-| 8 | `0xf3000000` | task-from-boot2 | 3 | - | AIF | unmapped | LOCATED | `0x00ba9332` | - | 109 |
-| 9 | `0xf3010000` | task-from-boot2 | 3 | - | AIF | unmapped | LOCATED | `0x00ba9332` | - | 109 |
-| 10 | `0xf3015000` | task-from-boot2 | 3 | - | AIF | unmapped | LOCATED | `0x00ba9332` | - | 109 |
-| 11 | `0xf42a0000` | task-from-boot2 | 3 | - | VPH | unmapped | DECODED | `0x00ba3f9e` | - | 109 |
-| 12 | `0xf500e000` | task-from-boot2 | 3 | - | RES | unmapped | LOCATED | `0x00ba9332` | - | 109 |
+| 8 | `0xf3000000` | task-from-boot2 | 3 | - | AIF | unmapped | DECODED | `0x00ba9332` | `0xf3000180` fn `0x0050c940` @`0x0050ca3c` | 109 |
+| 9 | `0xf3010000` | task-from-boot2 | 3 | - | AIF | unmapped | DECODED | `0x00ba9332` | - | 109 |
+| 10 | `0xf3015000` | task-from-boot2 | 3 | - | AIF | unmapped | DECODED | `0x00ba9332` | - | 109 |
+| 11 | `0xf42a0000` | task-from-boot2 | 3 | - | VPH | unmapped | CONTRACT | `0x00ba3f9e` | - | 109 |
+| 12 | `0xf500e000` | task-from-boot2 | 3 | - | RES | unmapped | DECODED | `0x00ba9332` | - | 109 |
 | 13 | `0xf540b000` | task-from-boot2 | 3 | - | SCU | mapped | LOCATED | `0x00c037e2` | - | 109 |
-| 14 | `0xf1388000` | task-from-boot2 | 4 | - | SCU | partial | DECODED | `0x00581200` | `0xf1388100` fn `0x00b588c0` @`0x00b58944` | 109 |
+| 14 | `0xf1388000` | task-from-boot2 | 4 | - | SCU | partial | CONTRACT | `0x00581200` | `0xf1388100` fn `0x00b588c0` @`0x00b58944` | 109 |
 | 15 | `0xf42a1000` | task-from-boot2 | 4 | - | VPH | unmapped | DECODED | `0x00ba7a42` | - | 109 |
 | 16 | `0xf42a2000` | task-from-boot2 | 4 | - | VPH | unmapped | DECODED | `0x00ba7a42` | - | 109 |
 | 17 | `0xf42a3000` | task-from-boot2 | 4 | - | VPH | unmapped | DECODED | `0x00ba7a42` | - | 109 |
 | 18 | `0xf42a6000` | task-from-boot2 | 4 | - | VPH | unmapped | DECODED | `0x00b9d4d2` | - | 109 |
 | 19 | `0xf42ae000` | task-from-boot2 | 4 | - | VPH | unmapped | DECODED | `0x00ba3cc6` | - | 109 |
 | 20 | `0xf1246000` | task-from-boot2 | 13 | - | RES | unmapped | LOCATED | `0x00231368` | - | 109 |
-| 21 | `0xf1247000` | task-from-boot2 | 13 | - | RES | unmapped | LOCATED | `0x00231368` | `0xf1247004` fn `0x00723d28` @`0x00723e14` | 109 |
+| 21 | `0xf1247000` | task-from-boot2 | 13 | - | RES | unmapped | DECODED | `0x00231368` | `0xf1247004` fn `0x00723d28` @`0x00723e14` | 109 |
 | 22 | `0xf3480000` | other-task-isr | 0 | - | ISP | opt-in | LOCATED | `0x007726a4` | - | 109 |
 | 23 | `0xf3580000` | other-task-isr | 0 | - | AIF | opt-in | LOCATED | `0x0077271c` | - | 109 |
-| 24 | `0xf3590000` | other-task-isr | 0 | - | AIF | unmapped | DECODED | `0x0079895c` | - | 109 |
+| 24 | `0xf3590000` | other-task-isr | 0 | - | AIF | unmapped | CONTRACT | `0x0079895c` | - | 109 |
 | 25 | `0xf5800000` | other-task-isr | 0 | - | ISP | opt-in | LOCATED | `0x00772690` | - | 109 |

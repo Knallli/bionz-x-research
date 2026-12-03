@@ -35,14 +35,33 @@ The unit has a control bank at `+0x000..+0x16C` and **seven interrupt banks** wi
 | `+0x008` | W | `0x80000000` | constant written by init | `0x00277964` | [O] value, [U] meaning |
 | `+0x030` | W | low word of translated address (table `0xCD07E0`, E9308 3.2) | SA address register | `0x00277964` | [O] |
 | `+0x060` | RMW | bits 1:0 := high word bits 1:0 | address bits 33:32 | `0x00277964` | [O] |
-| `+0x00C` | W | `1` (`0x007984B4`), `0x10000` (`0x007984C4`), `2` (`0x00798B08`), `4` (`0x00798B14`) | **command register**: bit 0 = start job A, bit 16 = start job B, bit 1 / bit 2 = other commands ([U] meaning); each start first stores a job address in `+0x110` (A, from `0x007984B4`) or `+0x150` (B, from `0x007984C4`) | `0x007984B4` (callers `0x00272B7E`, `0x00272CBE`, `0x00272DA0`, `0x00273AC0`, `0x002746E2`, `0x00274A74`, `0x00274D16`, `0x00275048`, `0x002752DE`), `0x007984C4` (caller `0x002742FE`), `0x00798B08` (`0x00797ACE`), `0x00798B14` (`0x00797AD2`) | [O] values, [I] meaning |
+| `+0x00C` | W | `1` (`0x007984B4`), `0x10000` (`0x007984C4`), `2` (`0x00798B08`), `4` (`0x00798B14` and `0x00798C12`), `8` (`0x00798C2A`), `0x10` (`0x00798C42`); stores at `0x007984C0`, `0x007984D2`, `0x00798B10`, `0x00798B1C`, `0x00798C1A`, `0x00798C32`, `0x00798C4A` | **command register**: bit 0 = start job A, bit 16 = start job B, bits 1, 2, 3, 4 = other commands ([U] meaning); each start first stores a job address in `+0x110` (A, from `0x007984B4`) or `+0x150` (B, from `0x007984C4`) | `0x007984B4` (callers `0x00272B7E`, `0x00272CBE`, `0x00272DA0`, `0x00273AC0`, `0x002746E2`, `0x00274A74`, `0x00274D16`, `0x00275048`, `0x002752DE`), `0x007984C4` (caller `0x002742FE`), `0x00798B08` (`0x00797ACE`), `0x00798B14` (`0x00797AD2`); callers of `0x00798C12/2A/42` not traced here [U] | [O] values, [I] meaning |
 | `+0x110` | W | job A argument; cleared to 0 by `0x00798498` | job A address word | `0x007984B4`, `0x00798498` | [O] |
 | `+0x150` | W | job B argument; cleared to 0 by `0x007984A6` | job B address word | `0x007984C4`, `0x007984A6` | [O] |
 | `+0x080` | R | bit 2 tested (`0x00798BFA`, caller `0x00797AEE`) and whole word (`0x00798C08`) | status word [U] | getters | [O] access, [U] meaning |
 | `+0x084` | R | whole word (`0x00798BE4`, caller `0x00271D50`) | status word [U] | getter | [O] |
-| `+0x120`, `+0x124`, `+0x128`, `+0x12C` | R | whole words | job A result / status words [I] | getters `0x007984D6`, `0x00798B60`, `0x007984E2`, `0x00798B6C`, `0x00798B78` | [O] reads, [U] meaning |
-| `+0x160`, `+0x164`, `+0x168`, `+0x16C` | R | whole words | job B result / status words [I] | getters `0x00798B84`, `0x007984EE`, `0x00798B9C`, `0x00798BA8` | [O], [U] |
-| `+0x220`, `+0x224`, `+0x320`, `+0x324` | R | whole words | per-bank counters or results [U] | getters `0x00798BB4`, `0x00798BC0`, `0x00798BCC`, `0x00798BD8` | [O] reads |
+
+Every getter below is a 4-instruction leaf (`movw`/`movs`, `movt #0xF359`, `ldr r0,[r0]`, `bx lr`; `0x00798BFA` adds a `ubfx`). Each register has its **own** load site; the sites of one offset are not valid for another offset.
+
+| Offset | Getter function (load site) | Label |
+| --- | --- | --- |
+| `+0x120` | `0x007984D6` (`0x007984DE`), `0x00798B54` (`0x00798B5C`) | [O] |
+| `+0x124` | `0x00798B60` (`0x00798B68`) | [O] |
+| `+0x128` | `0x007984E2` (`0x007984EA`), `0x00798B6C` (`0x00798B74`) | [O] |
+| `+0x12C` | `0x00798B78` (`0x00798B80`) | [O] |
+| `+0x160` | `0x00798B84` (`0x00798B8C`) | [O] |
+| `+0x164` | `0x007984EE` (`0x007984F6`), `0x00798B90` (`0x00798B98`) | [O] |
+| `+0x168` | `0x00798B9C` (`0x00798BA4`) | [O] |
+| `+0x16C` | `0x00798BA8` (`0x00798BB0`) | [O] |
+| `+0x220` | `0x00798AF0` (`0x00798AF8`), `0x00798BB4` (`0x00798BBC`) | [O] |
+| `+0x224` | `0x00798BC0` (`0x00798BC8`) | [O] |
+| `+0x320` | `0x00798BCC` (`0x00798BD4`) | [O] |
+| `+0x324` | `0x00798AFC` (`0x00798B04`), `0x00798BD8` (`0x00798BE0`) | [O] |
+| `+0x380` | `0x00798BEE` (`0x00798BF6`) | [O] |
+| `+0x510` | `0x00798C5A` (`0x00798C62`) read; `0x00798C4E` (`0x00798C56`) writes it | [O] |
+| `+0x520` | `0x00798C66` (`0x00798C6E`) | [O] (r4: getter `movw #0x520` + `ldr r0,[r0]`; not listed before) |
+
+The `+0x120..+0x12C` words are [I] job A results and `+0x160..+0x16C` job B results (by the `+0x110`/`+0x150` pairing); `+0x220`, `+0x224`, `+0x320`, `+0x324`, `+0x380` are [U] per-bank words. No getter result is tested by a poll. Additional write-only registers seen in the same getter/setter block: `+0x310` (`0x00798C1E`, store at `0x00798C26`), `+0x410` (`0x00798C36`, `0x00798C3E`), `+0x510` (`0x00798C4E`, `0x00798C56`), all storing the argument (variable) [O]; the page contains further registers that this table does not enumerate (census: 41 registers).
 
 ### Interrupt banks (the seven stubs)
 
@@ -53,7 +72,7 @@ code performs), then control is passed to the handler pointer held in a RAM slot
 | INTID | Stub | Status reg | Mask reg | RAM slot | Setter | Handler installed by `0x008552E8` | Label |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `0x6C` | `0x00798944` | `+0x104` | `+0x108` | `0x0170B2CC` | `0x007989EC` | `0x00855170`: `r1 = r0; r0 = 0x19; b 0x522370` (forwards status to a generic service) | [O] |
-| `0x6D` | `0x0079895C` | `+0x144` | `+0x148` | `0x0170B2D0` | `0x007989F8` | `0x00855178`: calls `0x007976D8` (4-bit completion of the APB slot words `F35914F0..FC`), posts a message to queue object `0x017B1188` via `0x00503F14` when not all slots complete | [O] |
+| `0x6D` | `0x0079895C` | `+0x144` | `+0x148` | `0x0170B2D0` | `0x007989F8` | `0x00855178`: calls `0x007976D8` (4-bit completion of the APB slot words `F35914F0..FC`); when it returns 0 (`cbnz r0` at `0x00855184` skips otherwise) it posts a message to the object `0x017B1188` via `0x00503F14` ([I] the 0 return means not all slots complete) | [O] |
 | `0x6E` | `0x00798974` | `+0x204` | `+0x208` | `0x0170B2D4` | `0x00798A04` | `0x008551B8`: calls the callbacks held at `0x017B11A8`/`+4` (clears them after the call), posts to `0x017B1188` | [O] |
 | `0x6F` | `0x0079898C` | `+0x304` | `+0x308` | `0x0170B2D8` | `0x00798A10` | `0x00855200`: same shape, only when `r0 == 1` (callbacks `0x017B11A8+8/+0xC`) | [O] |
 | `0x70` | `0x007989A4` | `+0x404` | `+0x408` | `0x0170B2DC` | `0x00798A1C` | `0x0085528C`: `0x005DD6B4(0x19, status)` | [O] |
@@ -102,8 +121,10 @@ Proposed opt-in `cp-idt-sa` (4 KiB at `0xF3590000` plus 4 KiB at `0xF3591000`, d
 2. `0xF3590000` page: plain storage for `+0x000..+0x16C` with these rules: status words
    (`+0x104`, `+0x144`, `+0x204`, `+0x304`, `+0x404`, `+0x504`, `+0x604`) are **write-1-to-clear**; reset value 0; mask words
    are storage. IRQ line `n` = `(status & mask) != 0`; default no source raises it.
-3. No engine: `+0x00C` writes only store; results (`+0x120..`) read 0. Never raise INTIDs `0x6C..0x72` by default, because
-   handler `0x00855178` would post to a queue with no consumer.
+3. No engine: `+0x00C` writes only store; results (`+0x120..`) read 0. Never raise INTIDs `0x6C..0x72` by default: the status payload
+   and the APB slot words they act on are not modelled, and handler `0x00855178` posts to the CAM object `0x017B1188` via `0x00503F14`. That
+   object is started by `0x00855164` -> `0x00B27816` (call at `0x002F9484`, E9309 / E9301 11.4), so a consumer exists after that point;
+   whether it is running when a modelled IRQ would fire is [U].
 4. Not modelled: the SA address translation, jobs, result words, the meaning of `+0x080/+0x084`.
 
 ## (h) Open questions and needs-runtime probes

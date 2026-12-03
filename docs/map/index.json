@@ -4043,7 +4043,11 @@
         "C8849",
         "C8850",
         "C8851",
-        "C8852"
+        "C8852",
+        "C8720",
+        "C8721",
+        "C8722",
+        "C8723"
       ],
       "inactive_claims": [
         "C49",
@@ -37409,6 +37413,13 @@
         "id": "C8717",
         "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8720",
+        "file": "9521-a6700-cp-static-census-round-1-scu-bit24-spins-f48081e0-spin-e9239-contradiction-isp-base-table.md",
+        "status": "verified-offline"
       }
     ],
     "E9522": [
@@ -37439,6 +37450,13 @@
         "id": "C8718",
         "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8721",
+        "file": "9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md",
+        "status": "verified-offline"
       }
     ],
     "E9523": [
@@ -37462,6 +37480,36 @@
         "id": "C8719",
         "file": "9523-a6700-cp-static-census-round-3-p0-page-contracts-scu-command-block-hazard-vph-no-model-timer-chain.md",
         "status": "verified-offline"
+      }
+    ],
+    "E9525": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8720",
+        "file": "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8721",
+        "file": "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8722",
+        "file": "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8723",
+        "file": "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md",
+        "status": "open"
       }
     ],
     "E9550": [
@@ -44155,6 +44203,9 @@
       "qemu-a6700"
     ],
     "9524-a6700-cp-static-census-round-3-recall-audit-scanner-sweep-fixes-and-audit-source-items.md": [
+      "qemu-a6700"
+    ],
+    "9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md": [
       "qemu-a6700"
     ],
     "9550-a6700-cp-intid-0xfb-is-mtg-recv-sync-not-zpd-general-class-5-tick-contract-proposal.md": [

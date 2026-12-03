@@ -254,6 +254,8 @@ records = [
   # E9523/E9524 (static, CP census round 3): P0 page contracts; recall audit and audit-source items (claims C8717-C8719).
   "E9523",
   "E9524",
+  # E9525 (static, CP census round 4): Haiku page families, ADF P0 overrides, failure patterns (claims C8720-C8723).
+  "E9525",
   # E9498 (tooling): cold-boot bimodality root cause: the call_rcu thread's force-quiescent kick cuts the first rr slice at a host-timed instruction count; patch_rr_rcu_det.py (default on) removes it (claims C8635-C8637).
   "E9498",
   # E9461-E9462 (M0 memory card, LOOKAHEAD): SD slot decode and opt-in model, front-media and udate clock stand-ins, SDHCI v4; card mounted, database recreated, 85 shots; playback indexes 2 images then blank (claims C1998-C2002).
@@ -4311,3 +4313,31 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9551 [O, failure receipt + tooling]: first attempt (bins/mtg-e9551-d0c5c720) crashed with SIGSEGV on cont because the run-state handler read the GIC distributor MMIO from the main loop (current_cpu NULL); not a guest result. Loading an older rung with a rebuilt binary needs the recorded identity rebind (env A6700_REBIND_QEMU = the rung's binary sha256, optional A6700_REBIND_CP_ARGS = the added CP tokens): only the qemu binary hash and the added tokens are waived, every other identity key stays strict; tests in tests/test_a6700_cosim_snapshot.py (RebindTests). Rungs e9551-e37000 (frontier) and e9551-e36500 are written by the new binary and carry its identity."
 evidence = ["E9551"]
+
+[[claim]]
+id = "C8720"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9525 [O, verifier PASS]: 0x0038E6CE polls bit 25 of +0x008 of the F1248000 channel blocks at most 0x2711 times and continues on timeout, so a plain-storage model cannot hang the CP there; F1280420 is a byte (expects 2, writes 3); F138A000 has 27 movw/movt base sites in about 26 accessor entries."
+evidence = ["E9525", "E9521"]
+
+[[claim]]
+id = "C8721"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9525 [O, worker disassembly, not verifier-checked]: 84 tasks (41 LOCATED task:0x4b..0x73, 43 DECODED 0x7d..0xaa) share the trampoline 0xB277DC; the 41 register through wrappers 0xB27816/0xBFE4C2 with RAM structs outside the image (needs-runtime: dump the struct at 0x016EF8A4); task:0xb9/0xba register code address 0x008F013A."
+evidence = ["E9525", "E9522"]
+
+[[claim]]
+id = "C8722"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9525 [O, verifier PASS]: AIF pages F3015000, F3115000, F3415000, F3515000 and F3C15000 have no polls or IRQs in the code read; F300C000/F300D000, F3610000, F3820000, F3410000, F3510000 are straight-line accessors with read-then-immediate-store (not RMW); F4808000 +0x1E0 (0xA46F66..6A) is the one unbounded poll of the VPH/P2 pages."
+evidence = ["E9525"]
+
+[[claim]]
+id = "C8723"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9525 [U, escalation list]: AIF dumper pages F3822000/F3832000/F3922000/F3932000, F3830000, F3850000 and register F3411304 failed verification twice (per-block gates F3822204, F3832204, F3922204, F3932204; accessor 0x7948C8 reads F3850700); census denominator misses 31 registers (list workers/r4/retry-aif-gaps.txt)."
+evidence = ["E9525"]

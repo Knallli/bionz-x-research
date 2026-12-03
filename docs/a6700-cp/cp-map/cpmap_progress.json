@@ -5,15 +5,15 @@
       "functions": 2310,
       "id": "VPH",
       "intids": 14,
-      "maturity_pct": 57.21948970181072,
+      "maturity_pct": 57.262526898244786,
       "milestone": "P1",
       "pages": 31,
       "phase": 1,
       "registers": 897,
       "states": {
         "CONTRACT (needs-runtime)": 1,
-        "DECODED": 2993,
-        "LOCATED": 259
+        "DECODED": 2997,
+        "LOCATED": 255
       },
       "tasks": 0,
       "title": "VPH / VFXMIX / DPL display"
@@ -59,15 +59,15 @@
       "functions": 1122,
       "id": "PIPE",
       "intids": 1,
-      "maturity_pct": 31.804091754494884,
+      "maturity_pct": 32.12957222566662,
       "milestone": "P1",
       "pages": 3,
       "phase": 1,
       "registers": 485,
       "states": {
         "CONTRACT (needs-runtime)": 1,
-        "DECODED": 312,
-        "LOCATED": 1300
+        "DECODED": 327,
+        "LOCATED": 1285
       },
       "tasks": 1,
       "title": "cp-pipe pipeline block"
@@ -77,14 +77,14 @@
       "functions": 55,
       "id": "ISP",
       "intids": 30,
-      "maturity_pct": 31.684587813620038,
+      "maturity_pct": 31.93548387096771,
       "milestone": "P2",
       "pages": 24,
       "phase": 2,
       "registers": 168,
       "states": {
-        "DECODED": 54,
-        "LOCATED": 224,
+        "DECODED": 56,
+        "LOCATED": 222,
         "UNMAPPED": 1
       },
       "tasks": 0,
@@ -95,15 +95,15 @@
       "functions": 52,
       "id": "SCU",
       "intids": 0,
-      "maturity_pct": 49.43089430894316,
+      "maturity_pct": 51.422764227642354,
       "milestone": "P1",
       "pages": 6,
       "phase": 1,
       "registers": 59,
       "states": {
         "CONTRACT (needs-runtime)": 1,
-        "DECODED": 85,
-        "LOCATED": 36,
+        "DECODED": 92,
+        "LOCATED": 29,
         "UNMAPPED": 1
       },
       "tasks": 0,
@@ -131,14 +131,14 @@
       "functions": 3,
       "id": "LINK",
       "intids": 18,
-      "maturity_pct": 44.249999999999986,
+      "maturity_pct": 45.99999999999999,
       "milestone": "P2",
       "pages": 4,
       "phase": 2,
       "registers": 14,
       "states": {
-        "DECODED": 22,
-        "LOCATED": 18
+        "DECODED": 24,
+        "LOCATED": 16
       },
       "tasks": 0,
       "title": "Link, PCIe & DMAC"
@@ -148,15 +148,16 @@
       "functions": 153,
       "id": "AIF",
       "intids": 29,
-      "maturity_pct": 33.64545454545471,
+      "maturity_pct": 43.640909090909474,
       "milestone": "P1",
       "pages": 52,
       "phase": 1,
       "registers": 864,
       "states": {
+        "CONTRACT": 1,
         "CONTRACT (needs-runtime)": 3,
-        "DECODED": 267,
-        "LOCATED": 830
+        "DECODED": 579,
+        "LOCATED": 517
       },
       "tasks": 0,
       "title": "AIF/AIC, TDL & DMA"
@@ -166,14 +167,14 @@
       "functions": 245,
       "id": "STOR",
       "intids": 0,
-      "maturity_pct": 42.26666666666644,
+      "maturity_pct": 46.233333333333206,
       "milestone": "P1",
       "pages": 15,
       "phase": 1,
       "registers": 339,
       "states": {
-        "DECODED": 296,
-        "LOCATED": 304
+        "DECODED": 364,
+        "LOCATED": 236
       },
       "tasks": 0,
       "title": "Storage: HS block, OSPI & Adam"
@@ -183,14 +184,14 @@
       "functions": 75,
       "id": "PERI",
       "intids": 23,
-      "maturity_pct": 52.17105263157895,
+      "maturity_pct": 52.86184210526315,
       "milestone": "P2",
       "pages": 5,
       "phase": 2,
       "registers": 48,
       "states": {
-        "DECODED": 118,
-        "LOCATED": 34
+        "DECODED": 121,
+        "LOCATED": 31
       },
       "tasks": 0,
       "title": "ADC, GPIO, SIO, UART, I2C, SSI"
@@ -218,15 +219,15 @@
       "functions": 49,
       "id": "RES",
       "intids": 59,
-      "maturity_pct": 35.31249999999991,
+      "maturity_pct": 37.56628787878778,
       "milestone": "none",
       "pages": 14,
       "phase": 2,
       "registers": 125,
       "states": {
         "CONTRACT (needs-runtime)": 1,
-        "DECODED": 154,
-        "LOCATED": 373
+        "DECODED": 188,
+        "LOCATED": 339
       },
       "tasks": 279,
       "title": "Residue: unattributed device pages"
@@ -257,45 +258,45 @@
     },
     "functions": {
       "denominator": 4093,
-      "maturity_pct": 48.795504519910175,
+      "maturity_pct": 49.428292206203686,
       "sources": {
         "audit": {
           "count": 347,
-          "maturity_pct": 25.0
+          "maturity_pct": 26.81556195965417
         },
         "ghidra": {
           "count": 1864,
-          "maturity_pct": 51.70064377682516
+          "maturity_pct": 52.48927038626727
         },
         "sweep": {
           "count": 1882,
-          "maturity_pct": 50.3055260361328
+          "maturity_pct": 50.56588735387989
         }
       },
       "states": {
-        "DECODED": 2772,
-        "LOCATED": 1316,
+        "DECODED": 2846,
+        "LOCATED": 1242,
         "RESIDUE": 5
       },
       "verifier": {
-        "FAIL": 4,
-        "PASS": 165,
-        "unverified": 3924
+        "FAIL": 3,
+        "PASS": 210,
+        "unverified": 3880
       },
       "weight": 0.15
     },
     "intids": {
       "denominator": 194,
-      "maturity_pct": 42.49999999999999,
+      "maturity_pct": 42.68041237113401,
       "sources": {
         "table": {
           "count": 194,
-          "maturity_pct": 42.49999999999999
+          "maturity_pct": 42.68041237113401
         }
       },
       "states": {
-        "DECODED": 97,
-        "LOCATED": 97
+        "DECODED": 98,
+        "LOCATED": 96
       },
       "verifier": {
         "FAIL": 2,
@@ -306,7 +307,7 @@
     },
     "pages": {
       "denominator": 175,
-      "maturity_pct": 36.45714285714287,
+      "maturity_pct": 43.285714285714256,
       "sources": {
         "audit": {
           "count": 12,
@@ -314,11 +315,11 @@
         },
         "ghidra": {
           "count": 94,
-          "maturity_pct": 37.287234042553195
+          "maturity_pct": 49.255319148936216
         },
         "sweep": {
           "count": 26,
-          "maturity_pct": 37.49999999999999
+          "maturity_pct": 40.192307692307686
         },
         "table-indirect": {
           "count": 43,
@@ -326,59 +327,59 @@
         }
       },
       "states": {
-        "CONTRACT": 2,
+        "CONTRACT": 3,
         "CONTRACT (needs-runtime)": 7,
-        "DECODED": 42,
-        "LOCATED": 124
+        "DECODED": 74,
+        "LOCATED": 91
       },
       "verifier": {
-        "FAIL": 2,
-        "PASS": 22,
-        "unverified": 151
+        "FAIL": 8,
+        "PASS": 55,
+        "unverified": 112
       },
       "weight": 0.15
     },
     "registers": {
       "denominator": 3071,
-      "maturity_pct": 41.58254640182327,
+      "maturity_pct": 45.44610875936122,
       "sources": {
         "audit": {
           "count": 306,
-          "maturity_pct": 25.0
+          "maturity_pct": 27.745098039215662
         },
         "ghidra": {
           "count": 1663,
-          "maturity_pct": 43.89957907396332
+          "maturity_pct": 48.15093205051199
         },
         "sweep": {
           "count": 1102,
-          "maturity_pct": 42.69056261343018
+          "maturity_pct": 46.27949183303114
         }
       },
       "states": {
-        "DECODED": 1425,
-        "LOCATED": 1632,
+        "DECODED": 1764,
+        "LOCATED": 1293,
         "RESIDUE": 14
       },
       "verifier": {
-        "FAIL": 10,
-        "PASS": 353,
-        "unverified": 2708
+        "FAIL": 7,
+        "PASS": 486,
+        "unverified": 2578
       },
       "weight": 0.3
     },
     "tasks": {
       "denominator": 280,
-      "maturity_pct": 32.74999999999999,
+      "maturity_pct": 32.874999999999986,
       "sources": {
         "table": {
           "count": 280,
-          "maturity_pct": 32.74999999999999
+          "maturity_pct": 32.874999999999986
         }
       },
       "states": {
-        "DECODED": 62,
-        "LOCATED": 218
+        "DECODED": 63,
+        "LOCATED": 217
       },
       "verifier": {
         "PASS": 243,
@@ -387,5 +388,5 @@
       "weight": 0.1
     }
   },
-  "overall_pct": 38.56038829983221
+  "overall_pct": 40.869202111436735
 }
