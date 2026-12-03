@@ -89,7 +89,10 @@ class CpJpegDecoderTest(unittest.TestCase):
         tdir = Path(cls.tmp.name)
         (tdir / "h.c").write_text(HARNESS)
         cls.exe = tdir / ("h.exe" if sys.platform == "win32" else "h")
-        subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-D__USE_MINGW_ANSI_STDIO=1", "-I", str(HEADER_DIR),
+        # MinGW checks printf-style attributes against the MSVC runtime, which has no %zu;
+        # the header is built by QEMU with a C99 runtime, so only the format check is relaxed there.
+        mingw = ["-D__USE_MINGW_ANSI_STDIO=1", "-Wno-format"] if sys.platform == "win32" else []
+        subprocess.run(["cc", "-O2", "-Wall", "-Werror", *mingw, "-I", str(HEADER_DIR),
                         str(tdir / "h.c"), "-o", str(cls.exe)], check=True)
 
     @classmethod
