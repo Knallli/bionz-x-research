@@ -4044,6 +4044,11 @@
         "C8850",
         "C8851",
         "C8852",
+        "C8853",
+        "C8854",
+        "C8855",
+        "C8856",
+        "C8857",
         "C8720",
         "C8721",
         "C8722",
@@ -30545,6 +30550,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8854",
+        "file": "9249-a6700-pciedma-cp-transfer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F12",
         "file": "9249-a6700-pciedma-cp-transfer.md"
@@ -30685,6 +30697,13 @@
         "id": "C75",
         "file": "9256-a6700-dmatx-queue5.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8857",
+        "file": "9256-a6700-dmatx-queue5.md",
+        "status": "open"
       },
       {
         "area": "qemu-a6700",
@@ -37647,6 +37666,57 @@
         "id": "C8852",
         "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8855",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8856",
+        "file": "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9552": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8853",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8854",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8855",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8856",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C8857",
+        "file": "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md",
+        "status": "open"
       }
     ],
     "README": [
@@ -44212,6 +44282,9 @@
       "qemu-a6700"
     ],
     "9551-a6700-cosim-mtg-recv-tick-model-unblocks-adf-mode-2-hdmi-parked-frame-drains-and-ap-leaves-init-hdmi-next-boundary-icdt-pcidma-q5-refused.md": [
+      "qemu-a6700"
+    ],
+    "9552-a6700-cosim-icdt-q5-refusal-is-a-side-effect-ap-ui-main-thread-stalls-inside-presenter-process-event-on-type-3-event-0x01000081-not-on-the-present-semaphore.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

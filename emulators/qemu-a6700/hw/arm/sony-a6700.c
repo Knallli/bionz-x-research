@@ -14764,6 +14764,15 @@ static bool a6700_pciedma_link_issue(A6700Pciedma *s, unsigned bank,
     }
     if (q != 0) {
         why = "q != 0: not pcie-if (A5/B3)";
+        /*
+         * E9552 diagnostic, log only: the refused list is parsed so the
+         * refusal line shows its entries (kind, len, src, dst).  Nothing is
+         * written, queued, acknowledged or completed, and the verdict, the
+         * error bit and the refusal count are unchanged.
+         */
+        if (cmd == A6700_PCIEDMA_CMD_LIST) {
+            (void)a6700_pciedma_parse_list(s, base, e, &n);
+        }
     } else if (cmd != A6700_PCIEDMA_CMD_LIST) {
         why = "plain copy or unknown command (A4/B2)";
     } else if (!a6700_pciedma_parse_list(s, base, e, &n)) {

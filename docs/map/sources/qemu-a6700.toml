@@ -244,6 +244,8 @@ records = [
   "E9550",
   # E9551 (co-sim): opt-in cp-mtg-recv-tick (MTG RECV tick on INTID 0xFB, derived from 0xF5410A30); rung e9518-e28500 already holds the enable; both ADF callbacks fire, ADF mode 2, parked HDMI frame drained, AP leaves init_hdmi; next boundary AP Icdt pcidma q=5 refused (claims C8846-C8852).
   "E9551",
+  # E9552 (co-sim): refused Icdt q=5 list is one kind-9 len 0x140000 entry; refusal is a side effect; AP UI main thread stalls in presenter process_event on type-3 event 0x01000081 (claims C8853-C8857).
+  "E9552",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4313,6 +4315,41 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9551 [O, failure receipt + tooling]: first attempt (bins/mtg-e9551-d0c5c720) crashed with SIGSEGV on cont because the run-state handler read the GIC distributor MMIO from the main loop (current_cpu NULL); not a guest result. Loading an older rung with a rebuilt binary needs the recorded identity rebind (env A6700_REBIND_QEMU = the rung's binary sha256, optional A6700_REBIND_CP_ARGS = the added CP tokens): only the qemu binary hash and the added tokens are waived, every other identity key stays strict; tests in tests/test_a6700_cosim_snapshot.py (RebindTests). Rungs e9551-e37000 (frontier) and e9551-e36500 are written by the new binary and carry its identity."
 evidence = ["E9551"]
+
+[[claim]]
+id = "C8853"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9552 [O, run r2 from e9518-e28500, log-only pciedma diagnostic]: the refused Icdt transfer is one list entry kind 9, len 0x140000, src 0x438fb4000 (AP DRAM, the OSD AP DMM extent of E9249), dst 0x83a793000, bank A q=5 cmd 0x300, first refusal at AP guest 29.62 s. The low 32 bits of dst (0x3A793000) lie in the CP memcfg2 range; that dst is the PCIe outbound address 0x8_0000_0000 plus the CP physical address is [I], the window offset is [U]."
+evidence = ["E9552"]
+
+[[claim]]
+id = "C8854"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9552 [O + I]: the Icdt refusal is not what the AP waits on. After the OSD present (OSD_PRESENT hit at plugin icount 559.56M, swap 1, 640x480) grm::Semaphore lock 5 hits / unlock 5 hits are balanced, the last unlock at 563.83M; av-cam ignores the transfer status (E9249 section 2.7). The refusal only loses the OSD data for the CP."
+evidence = ["E9552", "E9249"]
+
+[[claim]]
+id = "C8855"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9552 [O, U for the callee]: the AP UI main thread enters presenter_controller_manager::process_event (D1, ELF 0x26d1584) a third time at plugin icount 569,238,642 with a type-3 event id 0x01000081 (vtable slot +0x88 branch) and never reaches L6_tail 0x3617858 or L1_loop_top again; the first two D1 events (type 3 id 0x010000d7, type 2 count 5) returned. Reproduced to the instruction by r2 (same icounts as E9551). Run r1 from e9551-e37000 to epoch 41000: 0 hits on every appFw loop/UI gate, 0 AP UART bytes, no new refusal, so the AP is quiescent after 37 s. Which callee under +0x88 waits, and on what, is [U]; next step: gate the controller vtable +0x88 chain from e9518-e28500 with a stack-range thread key."
+evidence = ["E9552", "E9551"]
+
+[[claim]]
+id = "C8856"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9552 [I, static + gate log]: the two AP-side 'a6700-cp: unmodelled request' lines (dst 0x8285074f len 24 src 0x92850750; dst 0x81cf61cf len 56 src 0x90590818) are CP-originated messages (the CP reply to AP request #60, and a CP service 0x9059xxxx message) printed by the AP stub's ring scanner; no model reply is needed. pcie_set_link current=1/target=3 is noise per E9349 (C983) and cannot be enabled on the e9551 rungs because the AP machine options are part of the rung identity."
+evidence = ["E9552", "E9551"]
+
+[[claim]]
+id = "C8857"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9552 [A/U, no contract implemented]: writing the OSD data into the real CP needs a CP-DRAM write path that the typed link does not have (spaces CP_RING and CP_POOL only, payload at most 0x1000, 0x140000 bytes = 320 frames), the AP-to-CP address translation for dst 0x83a793000, and the CP-side consumer/completion contract (done bit 5, INTID 198). Open questions: translation, whether the CP osdTrans 0x2002 handler or VPH/VFXMIX reads the extent and waits for an AP DMA-done, and whether its replies depend on it. The cp-dmatx shadow of E9256 is stub-peer only. Rungs: e9551-e37000 and e9518-e28500 kept. Tooling: e9551 rungs load with A6700_REBIND_QEMU only (first load check passed)."
+evidence = ["E9552", "E9256"]
 
 [[claim]]
 id = "C8720"
