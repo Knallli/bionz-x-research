@@ -15,7 +15,7 @@ never promoted. Only `B` and `C` (verified 19/19 and 25/25) seed the new INTID a
 | --- | --- |
 | Input (pinned, fail-closed) | `artifacts/a6700-boot/cp-fw/cpapp-b.bin`, 17,892,024 B, SHA-256 `61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559` |
 | Address | CP runtime VA = file offset + `0x108000` (= Ghidra address), mixed AArch32 ARM / Thumb-2 |
-| Tools | `tools/research/cpmap_{ghidra,scan,sweep,domains,shards,indexer,dashboard,query,audit,fieldscan,reach}.py`, `render_cpmap_status.py` |
+| Tools | `tools/research/cpmap_{ghidra,scan,sweep,domains,shards,indexer,dashboard,query,audit,fieldscan,fieldscan_verify,reach}.py`, `render_cpmap_status.py` |
 | Tracked output | `shards/<DOMAIN>.json` (13 domains), `denominators.json`, `cpmap_progress.{json,md}`, `docs/images/cpmap-status.svg` |
 | Generated (ignored) | `artifacts/analysis/cpmap/{ghidra_functions.jsonl,cpmap.sqlite,access-sites.jsonl,cpmap_index_report.json}` |
 
@@ -163,8 +163,9 @@ status, malformed evidence, invalid verifier mark, changed weights, other image 
 # 2. build index + shards (minutes; merges by key, keeps states/evidence; stops if researched items would vanish)
 .\venv\Scripts\python.exe -m tools.research.cpmap_indexer build artifacts\a6700-boot\cp-fw\cpapp-b.bin --out artifacts\analysis\cpmap --map-out docs\a6700-cp\cp-map
 
-# 3. check / summary / SVG
+# 3. check / summary / SVG (`--out docs/a6700-cp/cp-map` is accepted as in the other maps' dashboards; it is the default)
 .\venv\Scripts\python.exe -m tools.research.cpmap_dashboard --check
+.\venv\Scripts\python.exe -m tools.research.render_cpmap_status --check
 .\venv\Scripts\python.exe -m tools.research.cpmap_dashboard --markdown
 .\venv\Scripts\python.exe -m tools.research.render_cpmap_status --write
 
@@ -179,7 +180,7 @@ status, malformed evidence, invalid verifier mark, changed weights, other image 
 .\venv\Scripts\python.exe -m tools.research.cpmap_indexer compare-legacy
 ```
 
-Tests: `.\venv\Scripts\python.exe -m unittest tests.test_cpmap_scan tests.test_cpmap_sweep tests.test_cpmap_domains tests.test_cpmap_indexer`.
+Tests: `.\venv\Scripts\python.exe -m unittest tests.test_cpmap_scan tests.test_cpmap_sweep tests.test_cpmap_domains tests.test_cpmap_indexer tests.test_cpmap_status_svg` (`test_cpmap_status_svg` validates the tracked shards and the committed SVG and needs no image or database).
 The build takes about 5 minutes (the sweep dominates); `compare-legacy` prints the legacy recall with a reason per missing page.
 All writers (build, merge, promote, dashboard output) write a temporary file in the target directory
 and `os.replace` it, so a shard is never left half-written; a merge with any invalid update writes nothing.
@@ -208,6 +209,25 @@ tool-found lead, not a runtime observation. Without the generated database it st
 Allowed update fields: `metric`, `key`, `state`, `evidence` (appended), `note`, `reason`, `runtime`,
 `probe`, `model_contract`. A demotion needs `--allow-demote`. Verifier files carry only `metric`, `key`,
 `verifier`, `verifier_note` and are merged with `--verifier`.
+
+## Promoting an item, retraction, status image
+
+The ladder, weights, who may promote and the retraction rule are in the hub
+([A6700_CP_RESEARCH_MAP.md](../../A6700_CP_RESEARCH_MAP.md), "Maturity ladder, promotion and retraction rules");
+the mapping to the other maps' ladder is `DECODED` = `DECOMPILED`, `CONTRACT` = `SPEC_READY` **without** an
+original-code replay (static contract, label [I]). In short:
+
+- Cite an evidence id (`E####`) or `disasm:0x...` / `ghidra:0x...` for `DECODED`; add `model_contract` for `CONTRACT`.
+  Never promote an item from a QEMU model, a co-sim stop or a gdb-perturbed run alone.
+- A verifier `FAIL` sends the item back to `LOCATED` with a note; demotions need `--allow-demote`. Refuted claims stay in
+  their evidence record, marked superseded.
+- One shard file per worker slice (`slice --domain`); the SQLite map is read-only; `cpmap_dashboard` refuses a shard
+  set that does not cover `denominators.json` exactly; a fresh build is deterministic for the same image hash.
+- **Status image:** `docs/images/cpmap-status.svg` is committed (no `status-assets` workflow exists for this map yet,
+  unlike `.github/workflows/update-*-discord-status.yml` for the other maps). Run `render_cpmap_status --write` in
+  the same change as any shard edit; `--check` and `tests/test_cpmap_status_svg.py` fail when it is stale. If a
+  status-assets workflow is added, stop committing the SVG (the other maps' READMEs say the same).
+- Slice workflow for agents: [`.github/skills/cpmap-slice-run/SKILL.md`](../../../.github/skills/cpmap-slice-run/SKILL.md).
 
 ## Recall audit (round 3, E9524)
 

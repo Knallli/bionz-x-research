@@ -5,6 +5,9 @@ machine and the AP-CP link are numbered evidence records **E9230–E9304** under
 [`../evidence/`](../evidence/); the run receipts are E9218–E9229 and the boot
 lines cited inside E9245–E9297. This page is only the navigation index.
 
+Static census of the CP firmware (`cpapp-b.bin`, 13 domain shards, `cpmap_query`):
+[A6700_CP_RESEARCH_MAP.md](../A6700_CP_RESEARCH_MAP.md) and [cp-map/README.md](cp-map/README.md).
+
 | Report | Subject |
 | --- | --- |
 | [9230-a6700-cp-loader-stage.md](../evidence/9230-a6700-cp-loader-stage.md) | loader containers, bases, boot sequence, MIS/PHY/cpImg |

@@ -1,5 +1,7 @@
 # ILCE-6700 CP static census map (`cpapp-b.bin`)
 
+![ILCE-6700 CP static census progress](images/cpmap-status.svg)
+
 Static mass census of the CP firmware, written to predict where the `sony-a6700-cp` co-sim
 will hit unmodelled hardware next. Pattern of [DFEOUT_RESEARCH_MAP.md](DFEOUT_RESEARCH_MAP.md);
 shards, schema, method and verification: [docs/a6700-cp/cp-map/](a6700-cp/cp-map/README.md);
@@ -41,6 +43,9 @@ History: Phase A 27.02 % -> round 1 29.05 % -> round 2 38.63 % -> round 3 38.56 
 | Input | `artifacts/a6700-boot/cp-fw/cpapp-b.bin`, SHA-256 `61b7fe5c...3559`, CP VA = file offset + `0x108000` |
 | Swarm | 9 Haiku 5.5 workers (7 MMIO range shards, INTNO, tasks), 1 Sonnet 5.5 verifier (seed 5510) |
 | Quality | INTNO and task shards 100 % on the sample; MMIO shards 0-88 % (below). Treat the raw MMIO counts as leads |
+| Evidence | [E9510](evidence/9510-a6700-cp-static-mmio-intno-task-census.md) (Phase 0), [E9520](evidence/9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md) (tooling), E9521-E9526 (rounds 1-5) |
+| Generated data | `artifacts/analysis/cpmap/` (`cpmap.sqlite`, `ghidra_functions.jsonl`, `access-sites.jsonl`, `cpmap_index_report.json`; git-ignored, regenerated) |
+| Tracked shards | [`docs/a6700-cp/cp-map/`](a6700-cp/cp-map/README.md) (13 domain shards, `denominators.json`, `cpmap_progress.{json,md}`) |
 
 
 ### Resume here (round 5 was closed early; state 2026-12-03)
@@ -54,13 +59,67 @@ Denominators 3,151 registers (incl. 80 declared via `declared-items.json`) / 4,0
 5. **Needs-runtime probes:** one bundled, un-run gate list `artifacts/a6700-boot/gates/cpmap_r5_probe_gates.txt` (task struct `0x016EF8A4`/table `0x01A73B20`, ADF chain, `0x38E6CE`, `0x58737E`, `0xBB749E`, `0xA46F64` f4808000 spin, ISP reads, VPH state word, dumper gates, Icdt bells, mailbox tasks); `regs=` placeholders must be refined before the run.
 6. **Later rounds:** the 22 contracts (4 UNMAPPED), RESIDUE decisions (`0xF0000000`, INTID `0x1B2`), computed-base pages (about 33), 258 audit misses, then final report at 100 % or a documented residual.
 
+## Reproduce and check
+
+The same pattern as the other mass-research maps ([AVCAM](AVCAM_RESEARCH_MAP.md), [DFEOUT](DFEOUT_RESEARCH_MAP.md),
+`libmpr`/`libObj`/`viewUnified2`): the tracked shards are the editable truth, the generated database is rebuilt
+from the pinned image, and every check is read-only. Full command list, worker file format and recall audit:
+[cp-map/README.md](a6700-cp/cp-map/README.md).
+
+```powershell
+# rebuild index + shards from the pinned image (about 5 minutes; keeps states, evidence and verifier marks by key)
+.\venv\Scripts\python.exe -m tools.research.cpmap_indexer build artifacts\a6700-boot\cp-fw\cpapp-b.bin `
+    --out artifacts\analysis\cpmap --map-out docs\a6700-cp\cp-map
+
+# read-only shard validation (fails closed on drift) and SVG check
+.\venv\Scripts\python.exe -m tools.research.cpmap_dashboard --check --out docs/a6700-cp/cp-map
+.\venv\Scripts\python.exe -m tools.research.render_cpmap_status --check
+.\venv\Scripts\python.exe -m tools.research.render_cpmap_status --write      # after a shard change
+.\venv\Scripts\python.exe -m unittest tests.test_cpmap_status_svg -q
+```
+
+## Maturity ladder, promotion and retraction rules
+
+Same weighted ladder as the other maps (`UNMAPPED` 0, `LOCATED` 0.25, 0.60, 1.0), with CP-specific names:
+
+| This map | Ladder of the other maps | Difference |
+| --- | --- | --- |
+| `UNMAPPED` | `UNMAPPED` | none |
+| `LOCATED` (tool-found lead) | `LOCATED` | none |
+| `DECODED` (code read, E-id or `disasm:`/`ghidra:` beyond the tool) | `DECOMPILED` | same weight 0.60 |
+| `CONTRACT` (register-level behaviour written; 0.80 with `needs-runtime`) | `SPEC_READY` | **static only**: no original-code replay exists for the CP image, so `CONTRACT` is an inference [I] until a runtime probe or co-sim observation confirms it. It is never labelled `SPEC_READY` or `verified` |
+| `RESIDUE` (not a research target, with reason and evidence) | none (the other maps keep unclassified items in a `9R`/`O9R` residue shard instead) | weight 1.00; needs a valid `reason` (`not-device-access`, `misdecode`, `dead-code`) and evidence |
+
+- **Who may promote:** workers promote through `cpmap_indexer merge` / `promote` only, with evidence; the dashboard
+  fails closed on an item above `UNMAPPED` without evidence, `DECODED`/`CONTRACT` with only `tool:` evidence, count
+  drift against `denominators.json`, duplicate or missing keys, changed weights or another image identity.
+  The verifier mark (`PASS`/`FAIL`/`unverified`) is set only by `merge --verifier` (an independent re-read, sampled);
+  rely on `PASS`, never on `DECODED` + `unverified`.
+- **Never promote** an item from a QEMU model, a co-sim stop or a gdb-perturbed run alone; a claim that execution
+  stops at a point needs one observer-free run (`tools.research.a6700_run`, E9211).
+- **Retraction:** a `FAIL` item returns to `LOCATED` (demotions need `--allow-demote`) and its note says what is wrong;
+  the refuted claim stays in its evidence record, marked superseded by the newer record, and the knowledge map
+  (`docs/map/sources/qemu-a6700.toml`) carries it as refuted or open. Never act on a claim the map marks retracted.
+- **Percentage:** `overall = 0.20 Q + 0.15 PAGE + 0.30 REG + 0.15 FUNC + 0.10 INTID + 0.10 TASK`, each metric the
+  state-weighted share of its fixed denominator (`docs/a6700-cp/cp-map/denominators.json`, version 4). A denominator
+  grows only through a recorded audit round (`audit.rounds[]`), never silently.
+- **No proprietary data:** shards hold addresses, counts, states, evidence ids and short keywords only; no firmware
+  bytes, no string text and no disassembly listings. English only.
+
+## Status image
+
+`docs/images/cpmap-status.svg` is rendered by `render_cpmap_status` from the shards and checked with `--check`
+(`tests/test_cpmap_status_svg.py` fails when it is stale). The other maps publish theirs through
+`.github/workflows/update-*-discord-status.yml` to the `status-assets` branch; this map has no such workflow
+yet, so the SVG is committed here. Regenerate it with `--write` in the same change as any shard edit.
+
 ## 1. Denominators
 
 | Area | Leads | Worker-confirmed | Movw/movt-supported, not failed | Model (confirmed pages) |
 | --- | ---: | ---: | ---: | --- |
 | MMIO pages `0xF0000000..0xFFFFFFFF` | 3,270 | 921 | **128** | unmapped 863, opt-in 37, mapped 21 (of the 128: unmapped 88, opt-in 25, mapped 15) |
-| INTIDs | 10 % | 194 | 42.7 % | DECODED 98, LOCATED 96 |
-| RTOS tasks | 10 % | 280 | 32.9 % | DECODED 63, LOCATED 217 |
+| INTIDs (table `0x00E8B658`, 195 slots, stride `0x1C`) | 195 | 194 (193 with handler) | verified 19/19 sample | raised by an opt-in model: 34; none: 160 |
+| RTOS tasks (table `0x00E9049C`, stride `0x28`; superseded: the record base is `0x00E8E0D4`, see E9520) | 280 | 280 | verified 25/25 sample | boot list 1: 7, boot list 2: 71, none: 53, unknown: 149 |
 
 The raw MMIO lead scan decodes data and misaligned code as Thumb, so 78 pages are failed by
 the verifier or its flags and most single-reference pages are noise (M6 `F6..F8` 0 of 25
@@ -121,3 +180,14 @@ PCIe DMAC (opt-in), AIF/TDL port pages (opt-in).
 
 - One contiguous INTNO table at `0x00E8B658` (195 slots, stride `0x1C`, names at `0x00E8CB98[intid]`); the bases cited in E9224/E9227/E9236 (`0x00E8C1F0`), JPEG (`0x00E8BD04`) and GPE (`0x00E8C298`) are slots inside it. Only 34 INTIDs have a modelled source and all are opt-in: GPE `0x7B..0x7E`, JPEG `0x8E..0x92`, DMA330 18, DMAC 403, link 289/290, timers 413..416. Unmodelled include VPH, VFXMIX `0x76..0x78/0xEF..0xF1`, ADC 452/453, SIO, UART, I2C, TIMER9..15.
 - Task table ids 1..280 (id 0 null). `tsk_final` `0x0015373C` is not in it; task `0xE5` (entry `0x005814F4`, prio 155) is activated at `0x0066E384` in boot list 2; VPH task `0xB1` (entry `0x0054F828`, prio 12) waits flag `0x48`; GPE candidates `0xD1`/`0xD2`.
+
+## What this map does not claim
+
+- Nothing here was run: no QEMU, no camera, no USB. Every site, page and register is a **static candidate** [I];
+  it proves the code can access the address, not that it does, in what order or with which value.
+- `DECODED` is a reading of code, not a verified model; `CONTRACT` is a written register-level contract that no
+  original-code replay has confirmed. Only `PASS` verifier marks and later runtime or co-sim evidence upgrade a claim.
+- Reach and the simulator priority classes are weak priors: 99 % of indirect calls (C++ virtual calls) are
+  unresolved, so "not reached statically" is not "unreachable".
+- Denominators miss computed-base pages (about 33) and code outside Ghidra functions that the sweep and audit have
+  not found; 40.90 % is a coverage figure of the census, not a measure of how much of the CP is understood.

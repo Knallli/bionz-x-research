@@ -169,7 +169,10 @@ def write(map_dir: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Validate and summarize the CP static census shards.")
-    ap.add_argument("--map-dir", default="docs/a6700-cp/cp-map")
+    ap.add_argument(
+        "--map-dir", "--out", dest="map_dir", default="docs/a6700-cp/cp-map",
+        help="tracked map directory (--out is the spelling of the other maps' dashboards)",
+    )
     ap.add_argument("--check", action="store_true", help="validate only; exit nonzero on drift")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--markdown", action="store_true")
