@@ -6,7 +6,7 @@ Date: 2026-12-02. Scope: measurement of the E9401 gate list (static, `/appFw.so`
 
 | Item | Value |
 | --- | --- |
-| QEMU binary | `/Users/simon/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (read-only) |
+| QEMU binary | `~/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (read-only) |
 | Plugin | `artifacts/a6700-boot/plugins/libpc_gate_trace.dylib`, SHA-256 `f79c5aa0f7262d1a48be282ddd134e107db6999fc72c58aa2f458646d07c87bd` (source `emulators/qemu-a6700/tools/pc_gate_trace.c`) |
 | Gate file | `artifacts/a6700-boot/gates/e9401_appfw_gates.txt`, SHA-256 `63261a57d61276cd4777118bcc19845867d6400ae8278142543f02e377bb4687` (appFw.so `e65fd595...0b9ef`) |
 | Machine options | `artifacts/a6700-boot/h28-base-opts.txt` (SHA-256 `43c26a95ee377f02c05fe6e477387e880d54367b440341ae73b0b588e39bc8cd`): the latest full AP opt-in set (`gpe-execute`, `gpe-draw`, ..., `cp-adf-svc0330`, `pcie-link-gen3`, `cp-vdf-timecode`). E9392 gives only `<OPTS>`, so this file is the closest recorded baseline [A] |

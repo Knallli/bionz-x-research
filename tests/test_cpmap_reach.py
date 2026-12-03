@@ -175,9 +175,11 @@ if __name__ == "__main__":
 class P0OverrideTests(unittest.TestCase):
     def test_overrides_need_evidence(self):
         import json
+        import shutil
         import tempfile
         from pathlib import Path
-        d = Path(tempfile.mkdtemp(dir="artifacts"))
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         (d / reach.OVERRIDES_NAME).write_text(json.dumps({"items": [{"key": "intid:0x0fb", "reason": "x"}]}))
         with self.assertRaises(ValueError):
             reach.load_p0_overrides(d)

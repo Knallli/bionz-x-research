@@ -8,7 +8,7 @@ Outcome:
 - Q3: the stop state is identical across the three runs (same word, same neighbouring words, same idle PC, same boot-time log tail); only timing-dependent items differ (section 3.3).
 
 ## 1. Identities [O]
-- QEMU `/Users/simon/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (read-only, not rebuilt; `summary.json` of each run records the prefix `fe509543`).
+- QEMU `~/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (read-only, not rebuilt; `summary.json` of each run records the prefix `fe509543`).
 - CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` `61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559`; backup `analysis/caminit-overlay/Backup-caminit-overlay-6c7b-mapB.bin` `3b6c1c4dcc8ddb91b30df25462bed182bd17bc2eb7bec3aa2cf50944b77d729e`; preload `analysis/idt-cam-preload-9315/idt_cam.bin` (`a418791b...`) at `0x9139000`; NOR image `artifacts/tests/a6700-nor-image/nor_flash.bin` (`8c279736...`) [O, same files as E9397 config E].
 - Run directories (git-ignored): `artifacts/a6700-boot/m4-q1`, `m4-q2`, `m4-q3`, each with `summary.json`, `qemu.log`, `stderr.log` (PC-SAMPLE lines), `g_010BC.bin` / `g_01A12.bin` / `g_02674.bin` (4 KiB memory windows), `boottime.bin`, `klog.bin`.
 - Driver and analysis scripts: `artifacts/a6700-boot/analysis/notes/m4/2026-12-02_run_m4_configE_gate_probe.sh`, `2026-12-02_m4_runs_analyze.py` (git-ignored; shape in section 6).
@@ -72,7 +72,7 @@ None. All three runs completed (runner verdict `exited`, no timeout kill). The s
 ## 6. Commands
 ```text
 # driver (annotated copy in analysis/notes/m4/2026-12-02_run_m4_configE_gate_probe.sh), RD = artifacts/a6700-boot/m4-q1|m4-q2|m4-q3
-QBIN=/Users/simon/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64 \
+QBIN=~/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64 \
 venv/bin/python -m tools.research.a6700_cp_run $RD \
   --backup artifacts/a6700-boot/analysis/caminit-overlay/Backup-caminit-overlay-6c7b-mapB.bin \
   --loader-exec --pcie-ep-respond --cp-timer-irq --cp-dma-window --cp-aif-window --cp-aif-window2 --cp-aif-family 9 \

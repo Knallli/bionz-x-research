@@ -20,6 +20,7 @@ from project_paths import (
     host_state_dir,
     repo_python,
 )
+from tools.research import a6700_run
 from tools.research.a6700_env import build_checks, overall
 from tools.research.ghidra_mcp import build_command, classpath, resolve_project
 from tools.research.host_check import port_is_free, sync_safe, write_config
@@ -177,7 +178,7 @@ class A6700ReadinessTests(unittest.TestCase):
         names = {check["name"] for check in checks}
         self.assertIn("qemu binary (QBIN)", names)
         self.assertIn("ghidra-mcp jar", names)
-        self.assertIn("input emmc-full.img", names)
+        self.assertIn(f"input {a6700_run.EMMC_BASE.name}", names)  # the name follows A6700_EMMC
         self.assertTrue(all(check["status"] in {"PASS", "WARN", "FAIL"} for check in checks))
         self.assertIn(overall(checks), {"PASS", "WARN", "FAIL"})
 

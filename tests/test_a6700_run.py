@@ -66,6 +66,16 @@ class A6700RunTests(unittest.TestCase):
             r.set_rtc_base("2030-05-06")
             cmd = r.build_qemu_cmd(Path("/x"), Path("/x/emmc.qcow2"), "a=on", False, False)
             self.assertEqual(cmd[cmd.index("-rtc") + 1], "base=2030-05-06,clock=vm")
+            # Identity hashes every boot input; stand in constructed files for the proprietary ones.
+            for name in ("KERNEL", "DTB", "INITRD", "BACKUP", "AVCAM", "EMMC_BASE"):
+                fixture = Path(qdir.name) / f"fixture-{name.lower()}"
+                fixture.write_bytes(name.encode())
+                fp = mock.patch.object(r, name, fixture)
+                fp.start()
+                self.addCleanup(fp.stop)
+            sp = mock.patch.object(r, "SD_CARD", None)
+            sp.start()
+            self.addCleanup(sp.stop)
             self.assertEqual(r.ap_snapshot_identity("a=on", kemco_text="k")["rtc"], "base=2030-05-06,clock=vm")
             with self.assertRaises(SystemExit):
                 r.set_rtc_base("utc")

@@ -1,7 +1,7 @@
 # E9327 - static prediction of the AP-to-CP send sequence after the F12 hold: the head-49 0x4084 row is sent by FUN_03548814 (aelock routine), which sends nothing after it; the observed continuation is 4084, 40fb, 4084, 4084
 
 Date: 2026-12-01. Scope: frontier F12, static only. Read-only Ghidra calls on instance `a6700-appfw-full`
-(project `/Users/simon/ghidra-projects/a6700-appfw-full.gpr`, port 8090, program `/appFw.so`, the only
+(project `~/ghidra-projects/a6700-appfw-full.gpr`, port 8090, program `/appFw.so`, the only
 program in that project). No write, save, close, rename or import call. No QEMU run, no camera, USB, SD,
 `/dev/mem`, service mode or firmware write. Byte scans of the on-disk file. Not validated by a run; the
 prediction is checked against the existing `r24-on` log only.

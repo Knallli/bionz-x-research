@@ -16,7 +16,7 @@ awaited device register or an expected next UART line (the F28 rule for a run)?
 | Item | Identity |
 | --- | --- |
 | Module | `artifacts/a6700-boot/analysis/usr_full/kmod/osal_uipc.ko` (E9345 section 2), Ghidra program `/osal_uipc.ko`, AARCH64 `v8A` (variant ambiguous, see limits), image base `0x100000` |
-| Ghidra instance | `a6700-headless` (pid 23209, project `/Users/simon/ghidra-projects/a6700-headless.gpr`), already connected |
+| Ghidra instance | `a6700-headless` (pid 23209, project `~/ghidra-projects/a6700-headless.gpr`), already connected |
 | Queries | `list_strings`, `get_functions` (callers, callees, xrefs, decompiled_code), `read_memory` of the ops table at `0x109810` (96 bytes) |
 
 ## 3. Observations [O]

@@ -8,6 +8,7 @@ import contextlib
 import hashlib
 import io
 import json
+from unittest import mock
 import sqlite3
 import tempfile
 import unittest
@@ -166,6 +167,11 @@ class SearchTests(FixtureCase):
                          ["a6700-cp:/cpapp-b.bin"])
 
     def test_cli_search_output_has_next_step_and_placement(self):
+        # The next step names a local executable when one exists; pin that lookup so the output does
+        # not depend on which firmware images the machine running the test happens to have.
+        patcher = mock.patch.object(sm, "_local_executable", return_value=Path("fixture-cpapp-b.bin"))
+        patcher.start()
+        self.addCleanup(patcher.stop)
         code, out, _ = self.run_cli("search", "dmm_module_GetConfigData", "--program", "a6700-cp:/cpapp-b.bin")
         self.assertEqual(code, 0)
         self.assertIn("[a6700-cp:/cpapp-b.bin] 0x591fc0", out)

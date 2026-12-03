@@ -72,10 +72,11 @@ class ParserTests(unittest.TestCase):
         opts = cmd[cmd.index("-M") + 1]
         self.assertIn(",cp-loader-exec=on,cp-pcie-ep=respond", opts)
 
-    @unittest.skipUnless(cp.DEFAULT_IMAGE.is_file(), "cpapp-b.bin absent")
     def test_pcie_ep_respond_requires_loader_exec(self) -> None:
         with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit) as e:
-            cp.main([str(Path(d) / "run"), "--pcie-ep-respond",
+            image = Path(d) / "constructed-cp.bin"
+            image.write_bytes(bytes(16))
+            cp.main([str(Path(d) / "run"), "--image", str(image), "--pcie-ep-respond",
                      "--tomco", "none", "--backup", "none"])
         self.assertIn("--pcie-ep-respond needs --loader-exec", str(e.exception))
 

@@ -5,7 +5,7 @@ Date: 2026-12-01. Scope: milestone M2 (audit HELLO), following E9372. Labels: **
 Outcome: the abort PC is `0x0044C536` (Thumb `str r1, [r0]` with `r0 = 0`, `r1 = 0x400`), inside `FUN_0044C4D0`. It is not a memcpy and not a table read: it is the firmware's own error idiom after a lookup of a 64-bit address (Backup item `0x00FA006C`) in a four-row window table at `0x00CD0960` finds no row. The missing input is the Backup item 0x6C payload (supplied by the caminit overlay), not the `idt_cam.bin` preload.
 
 ## 1. Identities [O]
-- QEMU `/Users/simon/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (HEAD `834d4ec2` build, used read-only, not rebuilt).
+- QEMU `~/qemu-a6700-build/m1/qemu-10.0.0/build/qemu-system-aarch64`, SHA-256 `fe5095437c411a6c5e2c46ae566b23bf81a19b462aad7527da4f4d1fb25597b4` (HEAD `834d4ec2` build, used read-only, not rebuilt).
 - CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` SHA-256 `61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559`, base `0x108000`.
 - Backups: `analysis/cp-preload-smoke/Backup-mapB.bin` (`dd907143...`, no item 0x6C/0x7B overlay) and `analysis/caminit-overlay/Backup-caminit-overlay-6c7b-mapB.bin` (`3b6c1c4d...`). Preload `analysis/idt-cam-preload-9315/idt_cam.bin` (`a418791b...`) at `0x9139000`. NOR image `artifacts/tests/a6700-nor-image/nor_flash.bin` (`8c279736...`).
 - Run directories (all `artifacts/a6700-boot/m2-*`, git-ignored): `m2-d`, `m2-d2` (failed receipts, see section 5), `m2-d3` (config D + PC sampler), `m2-d4`..`m2-d6` (failed gdb attempts), `m2-d7` (config D + exception-stub register log), `m2-e`, `m2-e2`, `m2-g`, `m2-h` (controls).

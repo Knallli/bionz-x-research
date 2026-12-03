@@ -47,3 +47,5 @@ sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-10.0.0 ~/qemu-a670
 strings ~/qemu-a6700-build/bins/ldec-61e908e6/qemu-system-aarch64 | rg 'Opt-in CXD90057 LDEC'
 venv/bin/python -m unittest tests.test_a6700_ldec_lz77 -v
 ```
+
+> Update (pre-PR review): `tests/test_a6700_ldec_lz77.py` was removed from the tracked tests because it needed an extracted proprietary atlas (git-ignored `artifacts/`); the decoder remains covered by the constructed-fixture tests in `tests/emulator/test_cxd_peripherals.py`.

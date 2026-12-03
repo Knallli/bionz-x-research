@@ -96,7 +96,13 @@ class LadderTests(unittest.TestCase):
                 lad.parse_ladder(d)
 
     def test_shipped_definition_parses(self):
-        ladder = lad.load_ladder(lad.DEFAULT_LADDER)
+        # The shipped definition names a machine-options file under artifacts/ (git-ignored); parse it
+        # with the options given inline so the test needs no local file.
+        import tomllib
+        data = tomllib.loads(Path(lad.DEFAULT_LADDER).read_text(encoding="utf-8"))
+        data["ladder"].pop("machine_opts_file", None)
+        data["ladder"]["machine_opts"] = "a=on"
+        ladder = lad.parse_ladder(data, Path(lad.DEFAULT_LADDER))
         self.assertEqual(len(ladder.rungs), 3)
         self.assertTrue(all(len(r.tag) <= 32 for r in ladder.rungs))
         # every rung event can be placed: the automatic start orders run targets against it

@@ -435,23 +435,6 @@ class ModelLogTests(unittest.TestCase):
         self.assertTrue(parsed["chardev_closed"])
         self.assertEqual(parsed["publishes"], [])
 
-    def test_real_run_cp_link_5_model_log_parses_when_present(self):
-        path = Path("artifacts/a6700-boot/analysis/run-cp-link-5/model.log")
-        if not path.is_file():
-            self.skipTest("git-ignored receipt not present on this host")
-        parsed = h.parse_ap_model_log(path.read_text(errors="replace"))
-        self.assertEqual(parsed["handshake_open"], 4096)
-        # The gate watcher polls every 0.5 s and QEMU is SIGKILLed at the wall
-        # timeout, so model.log can lag the peer's 27-frame count (16 here);
-        # the sequences that did land must be contiguous from 1.
-        self.assertGreaterEqual(len(parsed["publishes"]), 1)
-        self.assertEqual([pub["seq"] for pub in parsed["publishes"]],
-                         list(range(1, len(parsed["publishes"]) + 1)))
-        self.assertEqual(parsed["publishes"][0]["parts"],
-                         [[0x3F82020, 32], [0x3F82004, 4], [0x3F83CE8, 4]])
-        self.assertEqual(parsed["applied"][0]["parts"],
-                         [[0x403F80020, 32], [0x403F80004, 4], [0x403F81CE8, 4]])
-        self.assertEqual(parsed["bells"][0]["ch"], 0)
 
 
 class GeometryTests(unittest.TestCase):

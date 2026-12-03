@@ -32,7 +32,7 @@ analysis state this record relies on.
 
 | Item | Value |
 | --- | --- |
-| Server | 8089, project `a6700-headless`, PID 23209, Ghidra 7.1.0 (MCP bridge), `/Users/simon/ghidra-projects/a6700-headless.gpr` |
+| Server | 8089, project `a6700-headless`, PID 23209, Ghidra 7.1.0 (MCP bridge), `~/ghidra-projects/a6700-headless.gpr` |
 | Analysis flag read | `Program.PROGRAM_INFO` option `Program.ANALYZED_OPTION_NAME` (value `true` on `/r8152.ko`, which the MCP `analysis_status` also reports as analysed) [O] |
 | Strmap builder | `tools/research/a6700_string_index.py`, `TOOL_VERSION = a6700_string_index/1` |
 | Manifest | `tools/research/a6700_ghidra_manifest.py`, `TOOL_VERSION = a6700_ghidra_manifest/1` |

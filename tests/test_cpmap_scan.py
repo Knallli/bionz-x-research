@@ -12,7 +12,6 @@ from tools.research import cpmap_scan as scan
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "artifacts" / "tests" / "cpmap"
 BASE = 0x108000
-REAL_IMAGE = ROOT / "artifacts" / "a6700-boot" / "cp-fw" / "cpapp-b.bin"
 
 
 def t16(*hw: int) -> bytes:
@@ -206,18 +205,6 @@ class Tables(unittest.TestCase):
         self.assertEqual((t.task_id, t.entry, t.mode, t.prio, t.stack_size, t.stack_addr),
                          (0xE5, 0x5814F4, "thumb", 0x9B, 0x2000, 0x2CDF000))
 
-    @unittest.skipUnless(REAL_IMAGE.exists(), "cpapp-b.bin not available")
-    def test_real_image_tables(self):
-        data = REAL_IMAGE.read_bytes()
-        scan.check_identity(data)
-        intids = scan.read_intno_table(data)
-        self.assertEqual(len(intids), 194)
-        by = {i.intid: i for i in intids}
-        self.assertEqual(by[0x8E].handler, 0x00B5B522)
-        self.assertEqual(by[0x7B].handler, 0x00BD725C)
-        tasks = scan.read_task_table(data)
-        self.assertEqual(tasks[0xE5 - 1].entry, 0x005814F4)
-        self.assertEqual(tasks[-1].task_id, 280)
 
 
 class PathJoin(unittest.TestCase):

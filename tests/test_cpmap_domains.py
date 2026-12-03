@@ -80,7 +80,6 @@ class DomainTests(unittest.TestCase):
                 self.assertNotEqual(d.model_of_page(last)[0], "unmapped", f"{name} end {last:#x}")
 
 
-REAL_IMAGE = ROOT / "artifacts" / "a6700-boot" / "cp-fw" / "cpapp-b.bin"
 BASE = 0x108000
 
 
@@ -163,14 +162,6 @@ class TableIndirectTests(unittest.TestCase):
         for p in self.pages(synthetic_image()):
             self.assertNotEqual(d.domain_of_page(p), d.RESIDUE_DOMAIN, hex(p))
 
-    @unittest.skipUnless(REAL_IMAGE.exists(), "cpapp-b.bin not available")
-    def test_real_image_resolves_and_covers_the_legacy_table_pages(self):
-        data = REAL_IMAGE.read_bytes()
-        pages = {p.page: p for p in d.resolve_table_indirect(data, BASE)}
-        for want in (0xF55A0000, 0xF55E1000, 0xF5500000, 0xF5510000, 0xF5540000, 0xF5561000, 0xF4009000, 0xF42A2000,
-                     0xF42A4000, 0xF4C48000):
-            self.assertIn(want, pages, hex(want))
-        self.assertEqual(len(pages), 49)
 
 
 if __name__ == "__main__":

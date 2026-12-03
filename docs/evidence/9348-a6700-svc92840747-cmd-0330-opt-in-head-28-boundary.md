@@ -39,7 +39,7 @@ The key that maps cmd `0x0330` to a descriptor index is not decoded [U]. The lin
 
 Both runs use the E9338 r31 flag set (the head-27 run) with the same base, one binary, and the same stall gate. The only difference is `cp-adf-svc0330`.
 
-Command shape (run from the repository root, both in parallel, `venv/bin/python -m tools.research.a6700_run <rundir> --machine-opts "<set>,cp-adf-svc0330=on|off" --stall-after 60 --max-wall 200 --keep-big-logs`, with `A6700_EMMC=artifacts/a6700-boot/emmc-full-live2.img` and `QBIN` set to the binary above). The script is `/private/tmp/claude-501/-Users-simon-Fastdev-bionz-x-research/178e3312-e93a-44cf-8f61-b30f782f49cf/scratchpad/run_e57.sh`. No `--stop-on-uart` was used: the CP model log, not the UART, carries the head markers, and the UART has no head marker. No gdbstub, no HMP, no `-S`, no single-stepping, no trace.
+Command shape (run from the repository root, both in parallel, `venv/bin/python -m tools.research.a6700_run <rundir> --machine-opts "<set>,cp-adf-svc0330=on|off" --stall-after 60 --max-wall 200 --keep-big-logs`, with `A6700_EMMC=artifacts/a6700-boot/emmc-full-live2.img` and `QBIN` set to the binary above). The script is `<scratch>/run_e57.sh`. No `--stop-on-uart` was used: the CP model log, not the UART, carries the head markers, and the UART has no head marker. No gdbstub, no HMP, no `-S`, no single-stepping, no trace.
 
 | run dir | flag | verdict (summary.json) | last head | 0x0330 result |
 | --- | --- | --- | --- | --- |

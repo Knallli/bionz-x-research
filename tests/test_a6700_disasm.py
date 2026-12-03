@@ -16,7 +16,6 @@ from project_paths import PROJECT_ROOT
 from tools.research import a6700_disasm as d
 
 FIXTURE_DIR = PROJECT_ROOT / "artifacts" / "tests" / "a6700_disasm"
-IM_ELF = PROJECT_ROOT / "artifacts" / "a6700-boot" / "analysis" / "usr_full" / "bin" / "im.elf"
 
 # AArch64 encodings (little-endian), checked against capstone 5 in the venv.
 NOP = bytes.fromhex("1f2003d5")
@@ -498,17 +497,6 @@ class FastEngineTests(unittest.TestCase):
         rc = d.main(["xrefs", str(path), hex(self.BASE), "--base", hex(self.BASE),
                      "--arch", "arm64", "--space", "vaddr", "--engine", "capstone"])
         self.assertEqual(rc, 0)
-
-
-@unittest.skipUnless(IM_ELF.is_file(), "im.elf artifact not present")
-class ImElfCrossCheckTests(unittest.TestCase):
-    def test_vaddr_and_ghidra_agree_on_im_elf(self):
-        by_va = d.disassemble(IM_ELF, 0x402490, count=2)
-        by_ghidra = d.disassemble(IM_ELF, 0x402490, count=2, space="ghidra")
-        self.assertEqual(by_va["instructions"][0]["file_offset"], 0x2490)
-        self.assertEqual(by_ghidra["instructions"][0]["file_offset"], 0x2490)
-        self.assertEqual([r["mnemonic"] for r in by_va["instructions"]],
-                         [r["mnemonic"] for r in by_ghidra["instructions"]])
 
 
 if __name__ == "__main__":
