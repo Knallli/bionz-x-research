@@ -10,8 +10,10 @@ disk fills within days.  This tool applies one fixed rule and never touches anyt
   family (the tag without its ``-e<epoch>`` suffix) and only the newest ``--keep-rungs`` per family
   (by epoch, then mtime) stay, plus every tag listed in ``<root>/PINNED`` (one tag per line, ``#``
   comments allowed) and every ``--pin TAG``;
-* ``--ensure-free GB``: after the rule, fail (exit 3) when the filesystem of each root has less free
-  space than that, so a launcher can refuse to start a run that would fill the disk.
+* ``--ensure-free GB``: after the rule, fail (exit 3) when the filesystem of each root (and of every
+  ``--free-path``) has less free space than that, so a launcher can refuse to start a run that would
+  fill the disk.  A sparse loop image or VM disk reports its virtual size: pass the drive that really
+  holds it with ``--free-path`` (E9585: WSL XFS loop image inside a sparse VHDX on the Windows drive).
 
 Dry run by default; ``--apply`` deletes.  Every decision is printed.  Run it from the repository root:
 ``python -m tools.research.a6700_store_gc --runs ~/a6700-runs --pair-root ~/a6700-store/cosim --apply``.
@@ -81,6 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep-rungs", type=int, default=1, help="newest rungs kept per family")
     ap.add_argument("--pin", action="append", default=[], help="rung tag never deleted")
     ap.add_argument("--ensure-free", type=float, default=None, metavar="GB")
+    ap.add_argument("--free-path", type=Path, action="append", default=[],
+                    help="extra path whose filesystem must also have --ensure-free GB free (e.g. the "
+                         "host drive under a sparse VM disk or loop image, which the roots cannot see)")
     ap.add_argument("--apply", action="store_true", help="delete (default: dry run)")
     args = ap.parse_args(argv)
     if args.keep_run_disks < 1 or args.keep_rungs < 1:
@@ -112,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{'freed' if args.apply else 'would free'} {freed / 1e9:.1f} GB")
     rc = 0
     if args.ensure_free is not None:
-        for r in roots:
+        for r in roots + [f.expanduser() for f in args.free_path]:
             if not r.exists():
                 continue
             free = shutil.disk_usage(r).free / 1e9

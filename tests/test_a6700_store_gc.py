@@ -58,6 +58,10 @@ class StoreGcTests(unittest.TestCase):
                       "--ensure-free", "1e9"])
         self.assertEqual(rc, 3)
         self.assertTrue((r / "ap" / "emmc.qcow2").exists())
+        # an extra --free-path is checked too (the drive under a sparse image)
+        rc = gc.main(["--runs", str(self.d / "runs"), "--keep-run-disks", "5",
+                      "--ensure-free", "0", "--free-path", str(self.d)])
+        self.assertEqual(rc, 0)
 
 
 if __name__ == "__main__":
