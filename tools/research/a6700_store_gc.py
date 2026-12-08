@@ -24,6 +24,7 @@ import argparse
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 RUN_DISK_GLOBS = ("*.qcow2", "ap/*.qcow2", "cp/*.qcow2")
@@ -36,9 +37,29 @@ def _size(p: Path) -> int:
     return sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
 
 
-def run_disk_plan(runs: Path, keep: int) -> list[Path]:
-    """qcow2 files to delete: those of every run directory except the ``keep`` newest."""
+ACTIVE_MINUTES = 30
+
+
+def _newest_mtime(d: Path) -> float:
+    newest = d.stat().st_mtime
+    for f in d.rglob("*"):
+        try:
+            newest = max(newest, f.stat().st_mtime)
+        except OSError:
+            pass
+    return newest
+
+
+def run_disk_plan(runs: Path, keep: int, active_minutes: float = ACTIVE_MINUTES,
+                  now: float | None = None) -> list[Path]:
+    """qcow2 files to delete: those of every run directory except the ``keep`` newest.
+
+    A run directory with any file written in the last ``active_minutes`` is treated as live (a
+    running co-sim writes its logs continuously) and is never touched (E9609: a GC run by one agent
+    deleted the overlays of another agent's live run)."""
+    now = time.time() if now is None else now
     dirs = [d for d in runs.iterdir() if d.is_dir()] if runs.is_dir() else []
+    dirs = [d for d in dirs if now - _newest_mtime(d) > active_minutes * 60]
     with_disks = [d for d in dirs if any(next(d.glob(g), None) is not None for g in RUN_DISK_GLOBS)]
     with_disks.sort(key=lambda d: d.stat().st_mtime, reverse=True)
     out: list[Path] = []

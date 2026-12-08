@@ -25,7 +25,9 @@ class StoreGcTests(unittest.TestCase):
         _touch(r / "ap" / "emmc.qcow2")
         _touch(r / "cp-snap.qcow2")
         _touch(r / "ap" / "model.log", b"log")
-        os.utime(r, (time.time() - age, time.time() - age))
+        stamp = time.time() - 3600 - age  # older than the live-run window
+        for f in [*r.rglob("*"), r]:
+            os.utime(f, (stamp, stamp))
         return r
 
     def _rung(self, tag: str) -> Path:
@@ -49,6 +51,13 @@ class StoreGcTests(unittest.TestCase):
         _touch(logs_only / "harness.log", b"log")
         self.assertEqual(gc.run_disk_plan(self.d / "runs", keep=1), [])
         self.assertTrue((with_disks / "ap" / "emmc.qcow2").exists())
+
+    def test_live_run_dirs_are_never_touched(self):
+        old = self._run("old", 300)
+        live = self._run("live", 400)
+        _touch(live / "ap" / "pc_gates.log", b"still writing")  # fresh write = live run
+        plan = gc.run_disk_plan(self.d / "runs", keep=0)
+        self.assertEqual(sorted(plan), sorted([old / "ap" / "emmc.qcow2", old / "cp-snap.qcow2"]))
 
     def test_rungs_keep_newest_epoch_per_family_and_pins(self):
         for tag in ("e1-e100", "e1-e200", "e1-e300", "e2-e50", "e2-e60"):
