@@ -34,6 +34,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -45,7 +46,11 @@ from tools.research import a6700_snapshot as snapshots
 
 SCHEMA = "a6700-cosim-pair-manifest"
 SCHEMA_VERSION = 1
-PAIR_ROOT = PROJECT_ROOT / "artifacts" / "a6700-boot" / "snapshots" / "cosim"
+#: Pair rung root.  ``A6700_PAIR_ROOT`` moves it off the checkout (E9583: keep the multi-GB rungs on the
+#: runner host's native filesystem, e.g. WSL ext4, instead of a 9P-mounted Windows drive); rung loads
+#: resolve every file from this root, never from the paths recorded in a manifest.
+PAIR_ROOT = Path(os.environ.get("A6700_PAIR_ROOT")
+                 or PROJECT_ROOT / "artifacts" / "a6700-boot" / "snapshots" / "cosim").expanduser()
 PAIR_MANIFEST = "pair.manifest.json"
 CP_DRIVE_NAME = "cp-snap.qcow2"
 #: Boundaries the saver waits for a quiescent link after the requested point before it refuses.
@@ -157,6 +162,25 @@ def _without_run(tokens: list, run: list) -> list:
     return list(tokens)
 
 
+#: E9579 companion of the recorded rebind for the AP side: comma-separated machine options
+#: (``name=value``) that the loading run adds to ``--machine-opts`` (default-off opt-ins only).
+REBIND_AP_OPTS_ENV = snapshots.REBIND_AP_OPTS_ENV
+
+
+def _without_machine_opts(args: list, added: list) -> list:
+    """``args`` with each token of ``added`` removed from the value after ``--machine-opts``.
+    Every added token must be present, otherwise ``args`` is returned unchanged (still a mismatch)."""
+    out = list(args)
+    for i in range(len(out) - 1):
+        if out[i] == "--machine-opts":
+            toks = [t for t in out[i + 1].split(",") if t]
+            if not all(a in toks for a in added):
+                return list(args)
+            out[i + 1] = ",".join(t for t in toks if t not in added)
+            return out
+    return list(args)
+
+
 def identity_diff(recorded: dict, current: dict) -> list:
     """Differences between a rung identity and the current run.  With the E9551 recorded rebind
     (``A6700_REBIND_QEMU`` = the rung's binary hash) the binary hash, the AP identity digest that
@@ -172,10 +196,13 @@ def identity_diff(recorded: dict, current: dict) -> list:
         added = shlex.split(os.environ.get(snapshots.REBIND_CP_ARGS_ENV, ""))
         if added:
             cur["cp_args"] = _without_run(list(current.get("cp_args") or []), added)
+        ap_added = [t for t in os.environ.get(REBIND_AP_OPTS_ENV, "").split(",") if t.strip()]
+        if ap_added:
+            cur["ap_args"] = _without_machine_opts(list(current.get("ap_args") or []), ap_added)
         print(f"a6700-cosim-snapshot: NOTICE: {snapshots.REBIND_ENV}: qemu {waive[:16]}.. -> "
-              f"{str(current.get('qemu_sha256'))[:16]}.. and CP runner tokens {added} accepted for "
-              "this load (recorded rebind; all other pair identity keys stay strict)",
-              file=sys.stderr)
+              f"{str(current.get('qemu_sha256'))[:16]}.. and CP runner tokens {added} and AP "
+              f"machine options {ap_added} accepted for this load (recorded rebind; all other "
+              "pair identity keys stay strict)", file=sys.stderr)
     return [f"{k}: {recorded.get(k)!r} -> {current.get(k)!r}"
             for k in sorted(set(recorded) | set(current))
             if k not in ignore and recorded.get(k) != cur.get(k)]

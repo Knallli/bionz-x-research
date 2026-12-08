@@ -706,12 +706,23 @@ def prepare_socket_path(path) -> Path:
     return path
 
 
-def connect_bounded(path, deadline: float, poll_s: float = 0.1) -> socket.socket:
+def _log_tail(path, lines: int = 6) -> str:
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "(no runner log)"
+    return " | ".join(text.strip().splitlines()[-lines:]) or "(empty runner log)"
+
+
+def connect_bounded(path, deadline: float, poll_s: float = 0.1, owner=None) -> socket.socket:
     """Connect a client UNIX socket to the QEMU server before ``deadline``.
 
     The server appears seconds after the runner starts; a missing path or a
     not-yet-listening path is retried inside the deadline (a bounded wait),
-    and a deadline miss is a :class:`HarnessError`.
+    and a deadline miss is a :class:`HarnessError`.  ``owner`` is an optional
+    ``(name, Popen, log_path)`` of the runner that starts that QEMU: if it exits
+    before the socket accepts, the wait ends at once with a :class:`HarnessError`
+    (E9579: a refused rung load left the harness waiting out the 940 s window).
     """
     path = Path(path)
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -720,6 +731,10 @@ def connect_bounded(path, deadline: float, poll_s: float = 0.1) -> socket.socket
         if remaining <= 0:
             sock.close()
             raise HarnessError(f"cannot connect to {path} before the deadline")
+        if owner is not None and owner[1].poll() is not None:
+            sock.close()
+            raise HarnessError(f"{owner[0]} exited (rc {owner[1].returncode}) before {path} "
+                               f"accepted a connection: {_log_tail(owner[2])}")
         try:
             sock.connect(str(path))
             return sock
@@ -2529,7 +2544,8 @@ def run_harness(plan: HarnessPlan) -> dict:
                                       plan.harness_dir / "runner.out")
             log("runner spawned; QEMU owns the listening socket and its own group")
             if plan.effective_peer == "protocol":
-                sock = connect_bounded(plan.socket_path, connect_deadline)
+                sock = connect_bounded(plan.socket_path, connect_deadline, owner=(
+                    "AP runner", runner_proc, plan.harness_dir / "runner.out"))
                 session = ProtocolPeerSession(sock, end_deadline, log)
                 log("connected; driving the in-process protocol peer")
                 try:
@@ -2555,7 +2571,8 @@ def run_harness(plan: HarnessPlan) -> dict:
             cp_proc = procs.spawn("cp-runner", plan.cp.runner_command,
                                   plan.harness_dir / "cp-runner.out")
             log("CP runner spawned; QEMU owns the listening socket and its own group")
-            sock = connect_bounded(plan.socket_path, connect_deadline)
+            sock = connect_bounded(plan.socket_path, connect_deadline, owner=(
+                "CP runner", cp_proc, plan.harness_dir / "cp-runner.out"))
             session = ProtocolAPSession(sock, end_deadline, log)
             log("connected to the CP machine; driving the AP-role reference peer")
             try:
@@ -2592,8 +2609,10 @@ def run_harness(plan: HarnessPlan) -> dict:
             receipt["timebase"] = {"mode": plan.timebase,
                                    "determinism": tbase.describe_mode(plan.timebase)}
             try:
-                ap_sock = connect_bounded(plan.ap.socket_path, connect_deadline)
-                cp_sock = connect_bounded(plan.cp.socket_path, connect_deadline)
+                ap_sock = connect_bounded(plan.ap.socket_path, connect_deadline, owner=(
+                    "AP runner", ap_proc, plan.harness_dir / "runner.out"))
+                cp_sock = connect_bounded(plan.cp.socket_path, connect_deadline, owner=(
+                    "CP runner", cp_proc, plan.harness_dir / "cp-runner.out"))
                 if plan.timebase != "host":
                     clock = tbase.LockstepClock(
                         tbase.QmpClient(plan.ap.qmp_path, "ap-qmp"),
@@ -2680,7 +2699,9 @@ def run_harness(plan: HarnessPlan) -> dict:
     except HarnessError as exc:
         receipt["failures"].append(f"harness refusal: {exc}")
         receipt["verdict"] = "fail"
-        if plan.runctl is not None and "before the deadline" in str(exc):
+        if plan.runctl is not None and "accepted a connection" in str(exc):
+            receipt["guard"] = f"runner exited before its QEMU listened (not a guest result): {exc}"
+        elif plan.runctl is not None and "before the deadline" in str(exc):
             receipt["guard"] = f"connect deadline (host wall time, not a guest result): {exc}"
     except Exception:
         receipt["failures"].append(

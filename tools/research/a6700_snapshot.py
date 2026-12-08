@@ -168,6 +168,17 @@ REBIND_ENV = "A6700_REBIND_QEMU"
 REBIND_CP_ARGS_ENV = "A6700_REBIND_CP_ARGS"
 
 
+#: E9579 companion for added default-off AP machine options (comma-separated ``name=value``); only
+#: honoured together with a matching ``A6700_REBIND_QEMU``.
+REBIND_AP_OPTS_ENV = "A6700_REBIND_AP_OPTS"
+
+
+def rebind_ap_opts() -> list[str]:
+    """The declared added AP machine option tokens (empty by default)."""
+    import os
+    return [t.strip() for t in (os.environ.get(REBIND_AP_OPTS_ENV) or "").split(",") if t.strip()]
+
+
 def rebind_qemu_sha() -> str | None:
     """The recorded binary hash the environment allows to be replaced, or None (default)."""
     import os
@@ -192,6 +203,12 @@ def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = Tru
         if recorded.get(key) != current.get(key):
             out.append(f"{key}: {recorded.get(key)!r} -> {current.get(key)!r}")
     rt, ct = recorded.get("machine_opts", []), current.get("machine_opts", [])
+    waive_opts = rebind_ap_opts() if rebind_qemu_sha() and \
+        (recorded.get("qemu") or {}).get("sha256") == rebind_qemu_sha() else []
+    if waive_opts and all(t in ct for t in waive_opts):
+        ct = [t for t in ct if t not in waive_opts]
+        print(f"a6700-snapshot: NOTICE: {REBIND_AP_OPTS_ENV}: added machine options {waive_opts} "
+              "accepted for this load (recorded rebind)", file=sys.stderr)
     if rt != ct:
         gone = [t for t in rt if t not in ct]
         new = [t for t in ct if t not in rt]
