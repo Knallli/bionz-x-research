@@ -148,3 +148,25 @@ UVC work) or are generic. Check each module's docstring before use for `sony-a67
 | qemu_uvc_smoke | `venv/bin/python -m tools.research.qemu_uvc_smoke` | Offline QEMU UVC smoke test using captured firmware and the standalone UVC module. |
 | qemu_wbi_media_flows | `venv/bin/python -m tools.research.qemu_wbi_media_flows` | Headless QEMU WBI playback, format, still-capture and movie-recording runner. |
 | qemu_zve10_menu | `venv/bin/python -m tools.research.qemu_zve10_menu` | Adapted ZV-E10 menu experiment on the upstream sony-a6400 board. |
+
+## Interactive panel (E9608, not evidence)
+
+| Tool | Invocation | Purpose |
+| --- | --- | --- |
+| a6700_panel | `python3 emulators/qemu-a6700/tools/a6700_panel.py [--port 8643] [--runs DIR] [--pair-root DIR] [--qbin PATH] [--py PATH]` | Interactive. Browser panel (WSL, 127.0.0.1 only; open `http://localhost:8643` from Windows): the screen from the display-scanout tap files, co-sim start/stop/attach from the pair rungs or cold, and harness and UART log tails. |
+
+- **Interactive only.** Its runs are ordinary `a6700_cosim.sh` co-sims; the screen is a read-only view of the tap
+  files. No stop claim, rung or record comes from the panel. Observer-free evidence runs stay with `a6700_run` and
+  `a6700_cosim.sh` (E9211).
+- **Screen.** The tap (`display-scanout=on,scanout-dir=...`, E9271) updates per guest GPE draw, not per displayed frame.
+  The view stops at `scanout-max-frames`. The panel reads the newest complete `surf*-c*-draw*.raw/.json` pair. It never
+  opens QMP: QEMU serves one QMP client, and the harness owns the AP socket for its lockstep clock (E9608 test). So
+  `screendump` is not used here.
+- **Keys.** None live. The ILCE-6700 has no QMP key device. Hardware keys are the `ap-keys=<file>` schedule (E9448),
+  read once at machine init. The panel's key buttons are disabled; a run can take an `ap_keys` file under the
+  repository keys folder or the run root.
+- **Starts.** A rung and the tap cannot be combined: the tap adds options that change the rung identity, so the harness
+  refuses the rung (E9608). Use a cold start with the tap, or untick it for a rung.
+- **Stops.** Stop sends SIGTERM to the harness runner whose argv names the run directory; the runner stops its QEMU.
+  QEMU is never killed by name.
+- Hermetic tests: `venv/bin/python -m unittest tests.test_a6700_panel -q`.
