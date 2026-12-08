@@ -181,6 +181,17 @@ def _without_machine_opts(args: list, added: list) -> list:
     return list(args)
 
 
+def _without_tokens(tokens: list, dropped: list) -> list:
+    """``tokens`` with the first occurrence of each ``dropped`` token removed.  Every dropped
+    token must be present, otherwise ``tokens`` is returned unchanged (still a mismatch)."""
+    out = list(tokens)
+    for tok in dropped:
+        if tok not in out:
+            return list(tokens)
+        out.remove(tok)
+    return out
+
+
 def identity_diff(recorded: dict, current: dict) -> list:
     """Differences between a rung identity and the current run.  With the E9551 recorded rebind
     (``A6700_REBIND_QEMU`` = the rung's binary hash) the binary hash, the AP identity digest that
@@ -199,6 +210,19 @@ def identity_diff(recorded: dict, current: dict) -> list:
         ap_added = [t for t in os.environ.get(REBIND_AP_OPTS_ENV, "").split(",") if t.strip()]
         if ap_added:
             cur["ap_args"] = _without_machine_opts(list(current.get("ap_args") or []), ap_added)
+        # E9605: tokens the rung recorded explicitly that the rebuilt binary now defaults on
+        rec = dict(recorded)
+        drop_ap = snapshots.rebind_dropped_opts()
+        if drop_ap:
+            rec["ap_args"] = _without_machine_opts(list(recorded.get("ap_args") or []), drop_ap)
+        drop_cp = shlex.split(os.environ.get(snapshots.REBIND_DROPPED_CP_ARGS_ENV, ""))
+        if drop_cp:
+            rec["cp_args"] = _without_tokens(list(recorded.get("cp_args") or []), drop_cp)
+        if drop_ap or drop_cp:
+            print(f"a6700-cosim-snapshot: NOTICE: recorded AP machine options {drop_ap} and CP "
+                  f"runner tokens {drop_cp} are defaults of the rebuilt binary (recorded rebind)",
+                  file=sys.stderr)
+        recorded = rec
         print(f"a6700-cosim-snapshot: NOTICE: {snapshots.REBIND_ENV}: qemu {waive[:16]}.. -> "
               f"{str(current.get('qemu_sha256'))[:16]}.. and CP runner tokens {added} and AP "
               f"machine options {ap_added} accepted for this load (recorded rebind; all other "

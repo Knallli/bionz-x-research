@@ -20,11 +20,13 @@ def _body(signature: str) -> str:
 
 
 class VphSyncTests(unittest.TestCase):
-    def test_default_off_and_needs_the_vph_window(self):
+    def test_default_on_and_needs_the_vph_window(self):
         self.assertIn("bool vph_sync;", CP)
         self.assertIn('"cp-vph-sync", cp_get_vph_sync, cp_set_vph_sync', CP)
         flat = re.sub(r'"\s+"', "", CP)
-        self.assertIn("(default: off)", flat[flat.index("unit-2 one-shot timers (INTID 0x2A)"):])
+        # E9605: hardware model, default on; an explicit =on without the window still refuses
+        self.assertIn("(default: on (E9605), =off for a control)",
+                      flat[flat.index("unit-2 one-shot timers (INTID 0x2A)"):])
         self.assertIn("cp-vph-sync needs cp-vph-window=on", flat)
 
     def test_only_the_option_creates_state(self):

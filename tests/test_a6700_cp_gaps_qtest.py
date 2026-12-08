@@ -2,7 +2,7 @@
 
 cp-hs-latch (0xF48081E0 strobe self-clears), cp-prc-ports (0xF35A1000 mapped, busy bit 31 cleared by the
 stop bit 30), cp-scu-cmd (SCU command block +0xF48 W1C status completed by the go write) and cp-adc-irq
-(ADC start -> status -> level IRQ INTID 452/453 -> clear). Each property is default off: with it off the
+(ADC start -> status -> level IRQ INTID 452/453 -> clear). Each property is default on since E9605: with =off (the flag-off control) the
 old behaviour is checked (spin value kept, page unmapped, F48 mis-aliased, no status).
 
 Run deliberately: A6700_QEMU_TESTS=1, QBIN pointing at the E9599 binary.
@@ -38,7 +38,7 @@ class CpGapsQtest(unittest.TestCase):
 
     def test_hs_latch(self):
         for on in (False, True):
-            q = self.q(",cp-hs-latch=on" if on else "")
+            q = self.q(",cp-hs-latch=on" if on else ",cp-hs-latch=off")
             try:
                 q.w32(0xF48081E0, 1)
                 self.assertEqual(q.r32(0xF48081E0), 0 if on else 1)
@@ -62,7 +62,7 @@ class CpGapsQtest(unittest.TestCase):
             q.close()
 
     def test_prc_ports_off_is_unmapped(self):
-        q = self.q("")
+        q = self.q(",cp-prc-ports=off")
         try:
             try:
                 q.cmd("readl 0xF35A1284")
@@ -74,7 +74,7 @@ class CpGapsQtest(unittest.TestCase):
 
     def test_scu_cmd(self):
         for on in (False, True):
-            q = self.q(",cp-scu-cmd=on" if on else "")
+            q = self.q(",cp-scu-cmd=on" if on else ",cp-scu-cmd=off")
             try:
                 base = 0xF1388000
                 q.w32(base + 0xF48, 0x101)                       # fn 0xBEF642 arm
@@ -116,7 +116,7 @@ class CpGapsQtest(unittest.TestCase):
                 q.close()
 
     def test_adc_off(self):
-        q = self.q("")
+        q = self.q(",cp-adc-irq=off")
         try:
             self.w16(q, 0xF1040000 + 0x04, 1)
             self.assertEqual(self.r16(q, 0xF1040000 + 0x0C) & 1, 0)

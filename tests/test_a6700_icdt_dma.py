@@ -24,7 +24,9 @@ class ApIcdtDmaTests(unittest.TestCase):
     def test_default_off_and_prerequisites(self):
         self.assertIn("static bool a6700_icdt_dma_on;", AP)
         self.assertIn('error_report("cp-link-icdt-dma requires cp-link and pciedma=on");', AP)
-        self.assertIn('"(default off)"', AP.split('"cp-link-icdt-dma"')[2])
+        # E9605: a hardware model, default on; =off is the flag-off control
+        self.assertIn("a6700_defon_resolve", AP)
+        self.assertIn("s->cp_link_icdt_dma = true;", AP)
 
     def test_only_bank_a_q5_list_is_routed_everything_else_keeps_the_refusal(self):
         body = _body(AP, "static bool a6700_pciedma_link_issue(")
@@ -61,7 +63,7 @@ class ApIcdtDmaTests(unittest.TestCase):
 
 
 class CpDramWriteTests(unittest.TestCase):
-    def test_default_off_and_fail_closed(self):
+    def test_default_on_since_e9605_and_fail_closed(self):
         self.assertIn("} cp_link_dram;", CP)
         self.assertIn('"WRITE space CP_DRAM while cp-link-dram-write is off"', CP)
         self.assertIn("cp-link-dram-write=on needs cp-link", CP)
