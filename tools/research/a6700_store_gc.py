@@ -39,7 +39,7 @@ def _size(p: Path) -> int:
 def run_disk_plan(runs: Path, keep: int) -> list[Path]:
     """qcow2 files to delete: those of every run directory except the ``keep`` newest."""
     dirs = [d for d in runs.iterdir() if d.is_dir()] if runs.is_dir() else []
-    with_disks = [d for d in dirs if any(d.glob(g) for g in RUN_DISK_GLOBS)]
+    with_disks = [d for d in dirs if any(next(d.glob(g), None) is not None for g in RUN_DISK_GLOBS)]
     with_disks.sort(key=lambda d: d.stat().st_mtime, reverse=True)
     out: list[Path] = []
     for d in with_disks[keep:]:

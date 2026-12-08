@@ -43,6 +43,13 @@ class StoreGcTests(unittest.TestCase):
         self.assertTrue((old / "ap" / "model.log").exists())
         self.assertTrue((mid / "cp-snap.qcow2").exists() and (new / "cp-snap.qcow2").exists())
 
+    def test_newer_run_dirs_without_disks_do_not_take_keep_slots(self):
+        with_disks = self._run("old", 300)
+        logs_only = self.d / "runs" / "newer-failed"
+        _touch(logs_only / "harness.log", b"log")
+        self.assertEqual(gc.run_disk_plan(self.d / "runs", keep=1), [])
+        self.assertTrue((with_disks / "ap" / "emmc.qcow2").exists())
+
     def test_rungs_keep_newest_epoch_per_family_and_pins(self):
         for tag in ("e1-e100", "e1-e200", "e1-e300", "e2-e50", "e2-e60"):
             self._rung(tag)
