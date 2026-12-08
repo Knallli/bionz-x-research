@@ -752,6 +752,11 @@ These rules apply exactly as written; the AGENTS file keeps a one-line pointer t
   matching pair rung (auto). Save one pair rung per QEMU build with `--pair-save TAG --snapshot-on link-first-ap-publish`,
   end runs with `--stop-at-epoch X`, and check identity with
   `python -m tools.research.a6700_cosim_snapshot compare COLD LOADED`.
+  **Resume exactness (E9613):** a rung saved by a binary with `patch_rr_cursor.py` carries the round-robin cursor and the
+  vCPU exit flags; with `patch_plugin_vcpu_index.py` the plugin `vcpu=` label is the executing vCPU. Only such rungs resume
+  to the uninterrupted run's gate stream (name, pc, vcpu, icount); older rungs and older logs with `vcpu=` are not comparable.
+  The binary's TB stream was compared with the plugin label fixed, the round-robin schedule traced, the cursor restored: evidence
+  in the E9613 notes (git-ignored artifacts).
 - **Frontier rungs (E9517, opt-in):** a co-sim that stalls at an unknown point leaves its last pre-stall state as a rung if it saves
   rolling pair rungs: `--pair-save TAG --snapshot-at-epoch N --pair-save-every E --pair-keep K` saves `TAG-e<epoch>` every `E` epochs
   and writes rungs for the newest `K` (default 2); with `--load-pair` the first save must be after the loaded epoch. The newest rung
