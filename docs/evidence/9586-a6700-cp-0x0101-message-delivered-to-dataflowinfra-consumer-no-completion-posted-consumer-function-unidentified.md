@@ -20,7 +20,7 @@
 | Consumer of `0x9059000E` | A CP task (OSAL receive observed on the CP; no AP consumer). Its receive function is not identified. | [O] CP; [U] function |
 | Hardware named? | No. Nothing decoded names a register, status bit or IRQ for this path. No hardware model is proposed and no reply is written. | [U] |
 
-Summary [O]: the 0x0101 message is built, sent, received; the completion that would lead to the AP reply is never posted in E9585. The AP's own class-0x2001 request #168 (cmd `0x0205`) had a reply in E9581 and has none in E9585 (section 3.5).
+Summary [O]: the 0x0101 message is built, sent, received; the completion that would lead to the AP reply is never posted in E9585. The AP's own class-0x2001 request #168 (cmd `0x0205`) had a reply in E9581 and has none in E9585 (section 3.5). **Correction (2026-12-08, superseded by E9593):** E9585 does have the reply (`WRITE #267`, `cp/stderr.log` lines 1123 and 1157); the "no reply" reading came from a grep on text rather than on the little-endian bytes of the source.
 
 ## 2. The send (decode of E9584 gates)
 
@@ -96,6 +96,8 @@ Conclusion [O/I]: the queue is a CP-internal DataflowInfra queue (descriptor tab
 
 AP request #168 (dst `0x9059000e`, src `0x81cf61cf`, cmd `0x0205`, published at `ap/model.log` line 329) and #174 (line 439). The E9585 logs contain no CP write with source `0x9059000e` (zero matches in `cp/stderr.log` besides the two request lines). In E9581 the same path produced a 36-byte reply (`WRITE #267`) for #168 (E9584 section 3.4). So the class-0x2001 path produced a reply in E9581 and produced none in E9585. This is a run difference [O]. It is not explained here [U]. E9585 added the `cp-link-bell-pulse` and `cp-link-bell-ch1-pin` options (E9585 `harness.json`); that is a candidate cause [U].
 
+> **Correction, 2026-12-08 (this section is superseded by E9593).** The statement above that E9585 has no reply to #168 is wrong. E9585 has `WRITE #267` from `0x9059000e` to `0x81cf61cf` at `cp/stderr.log` lines 1123 and 1157, with the same bytes as in E9581. The grep used for this statement searched for the text `9059000e`; the source is stored as little-endian bytes `0e 00 59 90`, so the grep matched only the two request lines. There is no run difference for #168. The claim is retracted (map claim C9157, superseded by C9170). See E9593 section 1 and section 4.
+
 ## 4. Failures and limits
 
 - No QEMU run. All results come from the E9585 logs and from static decode; the E9585 gate file (E9584) is the one used in that run.
@@ -113,6 +115,8 @@ AP request #168 (dst `0x9059000e`, src `0x81cf61cf`, cmd `0x0205`, published at 
 2. [O] No completion reaches `0x928407B9` afterwards. So `DFCOMP` and the reply to the AP are not reached for this message. The completion path does succeed for cmd 0x0118, 19 k instructions after its send.
 3. [I] The missing step is the consumer's class-0x2001 handler path that posts the completion after it has received the request. It is missing for 0x0101 and for three other class-0x2001 commands in this run, and present once (0x0118). So the handler for this class does not always complete; the decision point is command-dependent or state-dependent.
 4. [U] Why the handler does not post. Candidates: (a) the handler defers the request to a hardware or state event that the model does not produce; (b) the consumer reads a state that the model supplies wrongly and takes a non-replying branch; (c) the run-specific difference between E9581 and E9585 (section 3.5). Nothing decoded gives a register, a status bit or an IRQ. No hardware model is proposed and no reply is written (AGENTS section 4).
+
+> **Correction to item 4(c), 2026-12-08 (superseded by E9593).** Candidate (c), "the run-specific difference between E9581 and E9585 (section 3.5)", is void: no run difference exists for request #168, because the reply `WRITE #267` is present in E9585 (section 3.5 correction above, E9593 section 1 and section 6). Candidates (a) and (b) stand as open questions. E9587 to E9597 supersede the rest of this item: E9588 and E9589 show the forward of the 0x0101 request to `0x90590819`, the parked reply in the pool of `0x1239438`, and the missing second message; the map claim C9158 (the consumer's handler posting the completion) is retracted, superseded by C9163.
 
 ## 6. Next boundary
 

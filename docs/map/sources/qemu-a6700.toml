@@ -268,6 +268,28 @@ records = [
   "E9585",
   # E9586 (CP delivery trace): cmd 0x0101 message enqueued and received on 0x9059000E, no completion posted to 0x928407B9 (claims C9155-C9158).
   "E9586",
+  # E9587 (static CP decode): the consumer of queue 0x9059000E is the VDF loop at 0x1FF234; the loop never sends; the executor reply goes to a pool whose drain is not located (claims C9159-C9160).
+  "E9587",
+  # E9588 (co-sim, E9585 start): the cmd 0x0101 executor forwards the request to queue 0x90590819; no synchronous completion, unlike 0x0118 (claims C9161-C9162).
+  "E9588",
+  # E9589 (CP sink and drain): the forwarded reply is parked in the pool of subsystem 0x1239438 and its drain never runs; the head mismatch is not the blocker (claims C9163-C9164).
+  "E9589",
+  # E9590 (co-sim, flag-on to epoch 40000): pre-request rung e9590 at epoch 32900; the cmd 0x0101 completion never arrives (claim C9165).
+  "E9590",
+  # E9591 (co-sim, flag-off control): without the bell opt-ins the AP does not reach AWAIT<4> or AWAIT<1> to epoch 34500 (gated control; claims C9166-C9167).
+  "E9591",
+  # E9592 (static, AP and CP): panel-reverse mode table corrected; the origin of AP mode 2 is open; no mode changes the CP routing (claims C9168-C9169).
+  "E9592",
+  # E9593 (log analysis): E9581, E9585 and E9588 do not diverge; the E9586 no-reply-to-#168 claim was a grep error (claims C9170-C9171).
+  "E9593",
+  # E9594 (co-sim, opt-ins cp-link-icdt-dma and cp-link-dram-write): the q=5 list bytes reach CP DRAM without refusal; the 0x0101 completion is still absent (claim C9172).
+  "E9594",
+  # E9595 (log and static decode): the four Icdt q=5 refusals precede the 0x0101 send; the Icdt ISR path wakes only 0x008F013A (claims C9173-C9174).
+  "E9595",
+  # E9596 (static, CP): the senders of queue 0x90590819 are the UpdYuv and VfxmixCb callbacks behind VPH sync INTIDs 0xC5 and 0xC6 (claims C9175-C9176).
+  "E9596",
+  # E9597 (co-sim, gated, from rung e9590): no VPH sync ISR or callback runs to epoch 34500; the 0xF02E record is parked (claims C9177-C9178).
+  "E9597",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4718,13 +4740,156 @@ evidence = ["E9586", "E9585"]
 [[claim]]
 id = "C9157"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9170"
 text = "E9586 [O, E9581 and E9585 logs]: AP request #168 (cmd 0x0205, dst 0x9059000e) received a 36-byte reply from 0x9059000e in E9581 (WRITE #267) and none in E9585. The run difference is not explained; the two bell opt-ins added in E9585 are a candidate [U]."
 evidence = ["E9586", "E9581", "E9585"]
 
 [[claim]]
 id = "C9158"
 entities = ["qemu.a6700-cp-machine"]
-status = "inference"
+status = "retracted"
+superseded_by = "C9163"
 text = "E9586 [I]: the missing step for the 0x0101 request is the consumer's class-0x2001 handler path that posts the completion after its receive. The consumer's receive function for 0x9059000E is not identified [U], and no register, status bit or IRQ is named. No hardware model is proposed and no CP reply is written."
 evidence = ["E9586"]
+
+[[claim]]
+id = "C9159"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9587 [O, static decode of cpapp-b.bin]: the consumer of queue 0x9059000E is the VDF subsystem loop at 0x1FF234. Its receive is osal_rcv_msg_tmo with timeout -1 (0x559334), and the loop itself never sends. The executor reply goes to a 48-entry pool (FUN_006D2416); the drain that would send it to 0x928407B9 is not located."
+evidence = ["E9587", "E9586"]
+
+[[claim]]
+id = "C9160"
+entities = ["qemu.a6700-cp-machine"]
+status = "retracted"
+superseded_by = "C9161"
+text = "E9587 [I, retracted]: the 0x0101 record leaves the executor through a silent exit, most likely decided inside the 0xF005 command object, with no hardware wait. E9588 and E9589 show that the executor forwards the request to queue 0x90590819 and that the completion waits in a second subsystem, so the silent-exit verdict is not the end of the path."
+evidence = ["E9587", "E9588"]
+
+[[claim]]
+id = "C9161"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9588 [O, co-sim run from e9575-e32500 to epoch 34500]: the cmd 0x0101 executor of subsystem 0x1201540 forwards the request with OSAL_SND to queue 0x90590819 at icount 23,915,673 and posts no completion to 0x928407B9. A second VDF loop instance (subsystem 0x1239438) receives it at icount 23,919,884 and parks the reply in its pool (sink at 23,920,425). The cmd 0x0118 request completes synchronously at 4,830,718 inside its executor."
+evidence = ["E9588", "E9587"]
+
+[[claim]]
+id = "C9162"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9588 [O, gate count correction]: the 0x0101 run has 4 VDFEXEC_REPLY_ENTRY and 4 VDFSINK_ENTRY hits (HIT lines and GATE summaries). The 9 and 13 of the run note counted REGS and DEREF lines as well."
+evidence = ["E9588", "E9589"]
+
+[[claim]]
+id = "C9163"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9589 [O, run e9589-r1 from rung e9590 and the E9588 log]: the reply to the forwarded 0x0101 request is parked in the pool of subsystem 0x1239438 (sink at icount 1,901,777). The drain sweep of that subsystem (0x6D1504) never runs (0 SWEEP_ENTRY hits for 0x1239438), only one message reaches queue 0x90590819 in the run, and no completion is sent to 0x928407B9."
+evidence = ["E9589", "E9588"]
+
+[[claim]]
+id = "C9164"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9589 [I, static decode and run]: the 8-byte offset of the pool head between the allocator (subsys+0x3EE8) and the sweep and walker (subsys+0x3EE0) is a code fact of the image. It is not the blocker of the 0x0101 completion, because the drain for subsystem 0x1239438 is never called."
+evidence = ["E9589"]
+
+[[claim]]
+id = "C9165"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9590 [O, flag-on co-sim from e9575-e32500 to epoch 40000, rung e9590 saved at epoch 32900]: the cmd 0x0101 completion is absent. E9584_CP_DFCOMP_ENTRY has 41 hits, the last at CP icount 23,216,117, and no completion follows to the stop. The AP stays in AWAIT<1> (entry at 218,605,567, no return). Harness wall 98.4 s, 10 checks passed."
+evidence = ["E9590", "E9585"]
+
+[[claim]]
+id = "C9166"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9591 [O, flag-off control of the E9581 and E9585 window, same gate files, stop 34500]: the AP gates AWAIT<4> entry and return, AWAIT<1> entry and return, the R7, R8 and DMM rows have 0 hits (flag-on: 1 each, except RET_AWAIT1 0). R0_RECV_ASYNC has 4 hits (flag-on 14) and SENDWAIT 21 (flag-on 50). The CP has 20 DFWRAP (flag-on 48), no VDFSEND_BUILD (flag-on 1) and 14 DFCOMP (flag-on 41)."
+evidence = ["E9591", "E9590"]
+
+[[claim]]
+id = "C9167"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9591 [I]: without cp-link-bell-pulse and cp-link-bell-ch1-pin the AP does not reach AWAIT<1> to epoch 34500, so the opt-ins are the difference in AP progress in this window. The control keeps the plugin gates, so it is not the gate-free observer-free control that E9585 section 4 asks for; a stop claim for AWAIT<1> stays open."
+evidence = ["E9591", "E9581", "E9585"]
+
+[[claim]]
+id = "C9168"
+entities = ["qemu.a6700-appfw", "qemu.a6700-adf"]
+status = "verified-offline"
+text = "E9592 [O, static decode of appFw.so and cpapp-b.bin]: the AP mode table of the 0x0119 wrapper maps modes 0 to 5 to body words 0x000000, 0x010100, 0x000101, 0x000100, 0x010001 and 0x010000 (E9582 case 1 corrected). The CP builder writes header 0x01012001 and length 0x14 for every mode, so no AP mode changes the cmd 0x0101 routing key."
+evidence = ["E9592", "E9581"]
+
+[[claim]]
+id = "C9169"
+entities = ["qemu.a6700-appfw"]
+status = "open"
+text = "E9592 [O, open]: the writer of the boot-sequence field this+0x2ec, which the AP child passes as the 0x0119 mode, is not found among the 190 ldr and str sites of appFw.so. run_i reads the field and does not store to it, so the origin of mode 2 in the AP is open."
+evidence = ["E9592", "E9581"]
+
+[[claim]]
+id = "C9170"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9593 [O, E9581, E9585 and E9588 logs]: the claim that E9585 has no reply to AP request #168 is wrong. WRITE #267 from 0x9059000e to 0x81cf61cf (36-byte header, length 0x24) is at the same lines in E9581 and E9585. The grep that missed it searched for text instead of the little-endian source bytes. The reply precedes the 0x0101 build by about 6.7 M CP instructions and is not its completion."
+evidence = ["E9593", "E9586", "E9585"]
+
+[[claim]]
+id = "C9171"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9593 [O, common window]: E9581, E9585 and E9588 are identical in every compared stream over epochs 32501 to 34500 (timebase samples, CP link log, AP model log, UART and the per-hit records of all common gate names). The configuration differences (gate appendices, stop epoch, store path, harness commit) change no observed stream."
+evidence = ["E9593", "E9581", "E9585", "E9588"]
+
+[[claim]]
+id = "C9172"
+entities = ["qemu.a6700-icdt"]
+status = "verified-offline"
+text = "E9594 [O, co-sim with cp-link-icdt-dma and cp-link-dram-write, binary icdt-e9594-f81609a0, rung e9575-e32500 to epoch 36000]: the four AP bank-A q=5 transfers (kind-9 lists of 0xC800 bytes) are handed to the link with no REFUSE and no Icdt err(-1), and 56 DRAM-WRITE frames reach CP DRAM from 0x1B800000 with no ERROR. The 0x0101 completion is still absent: 41 DFCOMP hits, and the last OSAL_SND to 0x928407B9 at 23,194,058."
+evidence = ["E9594", "E9249:pciedma", "E9552"]
+
+[[claim]]
+id = "C9173"
+entities = ["qemu.a6700-icdt"]
+status = "verified-offline"
+text = "E9595 [O, UART stamps and gate icounts of e9588-r1]: the four Icdt q=5 refusals (UART 32.766 to 32.865 s) precede the CP 0x0101 DFWRAP at 32.942 s and the AWAIT<1> entry at 32.937 s. Each refusal follows two DMM type-0x2a resolves to 0x9061003C. The AP caller of the transfers is not decoded."
+evidence = ["E9595", "E9588"]
+
+[[claim]]
+id = "C9174"
+entities = ["qemu.a6700-icdt", "qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9595 [I]: the Icdt ISR path (INTIDs 290 and 289) wakes only OSAL qid 0x008F013A. No decoded instruction in its windows sends to 0x90590819 or 0x928407B9, so the refused transfer is not the direct blocker of the 0x0101 forward. An indirect path through the task on 0x008F013A is open."
+evidence = ["E9595", "E9589"]
+
+[[claim]]
+id = "C9175"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9596 [O, static decode of cpapp-b.bin]: the sends to queue 0x90590819 are the forward of the 0x0101 path and three callbacks with no direct caller: the UpdYuv completion FUN_001F7144 (stored at obj+0x88), the second YUV callback at 0x1F7394 and the VfxmixCb FUN_001FB948 (stored at VFXMIX obj+0x2c). The E9586 label of 0x6B0A96 is corrected: it posts a VDF event index and sends to local queue 0x008F013A."
+evidence = ["E9596", "E9586", "E9589"]
+
+[[claim]]
+id = "C9176"
+entities = ["qemu.a6700-vfx", "qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9596 [I]: the callbacks are reached through the VPH sync interrupts INTID 0xC5 (handler 0xBC7370) and INTID 0xC6 (handler 0xBC72AA). The QEMU model raises neither interrupt, and the VPH block maps only its first page as plain storage (cp-vph-window). This is a hardware-model gap, not a missing CP reply."
+evidence = ["E9596", "E9522"]
+
+[[claim]]
+id = "C9177"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9597 [O, gated run from rung e9590 to epoch 34500 with the E9596 gates]: neither VPH sync ISR, nor the UpdYuv callbacks, the VFXMIX entry or the 0xF02E matcher has a hit. The 0xF02E kind dispatch has one hit (icount 1,901,685). The flag-post 0x6B0A96 has none, while the local-queue send 0x6B0AEE has two hits that do not come through 0x6B0A96."
+evidence = ["E9597", "E9596"]
+
+[[claim]]
+id = "C9178"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-vfx"]
+status = "inference"
+text = "E9597 [I]: the CP's 0xF02E record is parked, waiting for a kind-3 completion from the VPH sync path that the model never produces. The next step is to model the VPH sync interrupts as an opt-in (E9598, in progress); the stop claims stay open until a gate-free run confirms them."
+evidence = ["E9597", "E9596", "E9589"]
