@@ -248,8 +248,20 @@ records = [
   "E9552",
   # E9553 (co-sim): the AP UI-thread stall of E9552 is the std::function handler scr0039_boot_controller::process_power_on for type-3 event 0x01000081 (same invoker as E9415); model_future::wait not entered; last ungated wait open; pre-stall rung e9553-e29500
   "E9553",
-  # E9567 (co-sim, six gated runs): the E9553 stall is sequence_boot queued behind a queue-0 sequence whose worker waits forever for a CP reply (claims C9130-C9131).
+  # E9567 (co-sim, six gated runs): the E9553 stall is sequence_boot queued behind a queue-0 sequence whose worker waits forever for a CP reply (claims C9130-C9131; C9131 corrected by E9572).
   "E9567",
+  # E9572 (co-sim, forward run to epoch 40000): queue-0 worker run #11 returns and sequence_boot::run starts at icount 1,718 M; the E9567 no-reply reading was a window artifact (claims C9139-C9140).
+  "E9572",
+  # E9575 (co-sim): run_i passes R0 to R5 at about 106 M instructions per CP round trip, then blocks in the connect_infra_pin receive; the reply is on channel 1 and is not pulled (claims C9141-C9142).
+  "E9575",
+  # E9579 (failed receipt, no guest ran): rung load refused for AP machine options not covered by the rebind; fixed in commit 7aa93240e (claim C9147).
+  "E9579",
+  # E9580 (emulator build): opt-ins cp-link-bell-pulse (E9577, first build) and cp-link-bell-ch1-pin; commit 86c3b8886 and two frozen binaries (claim C9144).
+  "E9580",
+  # E9581 (co-sim): both opt-ins from e9575-e32500 remove the 200 ms holds, deliver the channel-1 reply, shrink run_i steps to 2-8 M and stop in AWAIT<1> (claims C9145-C9146).
+  "E9581",
+  # E9583 (storage): pair rungs on a WSL root, retention tool, and a defect in its run-disk rule found by dry run (claims C9148-C9149).
+  "E9583",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4566,6 +4578,84 @@ evidence = ["E9567", "E9553", "E9420"]
 [[claim]]
 id = "C9131"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9139"
 text = "E9567 [O + I]: types >= 30 share the serial queue 0 (SeqQueueCommon); its worker thread (TPIDR 0x7f5524d8d0) has 11 run calls and 10 returns, and its last run, started at about icount 979 M, ends in osal_rcv_msg_tmo(0x81cf61cf, -1) from send_and_wait_cmp_i (ELF 0x34AD2B4); the last AP request is #104 to 0x92840747, len 0xa, with no CP reply, so sequence_boot is never dequeued [I]. The sequence that holds queue 0 and the id of request #104 are [U]; the E9426 AP-machine PROBE properties cannot answer in two-process co-sim (the CP machine rejects them). [E9567, E9516, E9426]"
 evidence = ["E9567", "E9516", "E9426"]
+
+[[claim]]
+id = "C9139"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "open"
+text = "E9572 [O]: forward run from e9553-e29500 with the E9560 gates to epoch 40000: queue-0 worker run 11 (TPIDR 0x7f5524d8d0) starts at icount 979,425,568 and returns at 1,079,173,323; sequence_boot::run (Ghidra 0x03330fd8) is hit once at 1,718,493,395 and run_i (Ghidra 0x0332dfa4) once at 1,718,493,411; the promise set (FUN_03237150) has 0 hits; EXIT total 5,282,187,261. Icounts count from the rung load. The queue-0 sequence is not the blocker in this rung."
+evidence = ["E9572", "E9567"]
+
+[[claim]]
+id = "C9140"
+entities = ["qemu.a6700-cp-link"]
+status = "open"
+text = "E9572 [O] with the E9567 logs: the AP pulls a 12-byte CP payload for request 104 (DONE 104, E9572 model log line 1205) after the CP wrote it; E9567 G6 (stop 31500) ended before that pull and E9567 G3 (stop 32500) shows the pull as READ_REQ id 82 at line 451 followed by request 105. The E9567 statement that the CP never answers request 104 is therefore a window artifact."
+evidence = ["E9572", "E9567"]
+
+[[claim]]
+id = "C9141"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-appfw"]
+status = "open"
+text = "E9575 [O]: run_i (Ghidra 0x0332dfa4) completes the sync calls R0 (VDF set_timecode, 89.3 M instructions), R1 (104.0 M), R3 (106.2 M), R4 (106.7 M) and five R5 iterations (three of about 3 M and two of about 106 M); the fifth ReceiveASync gate hit (icount 2,573,733,372) is the connect_infra_pin_i receive for the reply to AP request 202, with no timeout. EXIT total 3,268,240,785 at epoch 36000."
+evidence = ["E9575"]
+
+[[claim]]
+id = "C9142"
+entities = ["qemu.a6700-cp-link"]
+status = "open"
+text = "E9575 [O] with the E9576 log decode: the real CP writes the 0x20-byte reply to AP request 202 into ring channel 1 page 0x403fc0000 (descriptor 122, CP addr 0x1e1e840, length 0x38, announced by BELL ch 1 to P17.4) and the AP never pulls it; channel 1 stays at head 0 tail 1 for the rest of the run."
+evidence = ["E9575"]
+
+[[claim]]
+id = "C9143"
+entities = ["qemu.a6700-cp-link"]
+status = "inference"
+text = "E9575 [I]: the 200 ms hold is an emulator constant (sony-a6700.c line 9959) that keeps P17.4 high while the AP attention flags are set. The guest registers INTID 92 as rising-edge, so a held line hides new BELLs. About half of the CP-to-AP payload pulls wait for one of the 23 holds of the run. This is a model defect, not guest behaviour."
+evidence = ["E9575", "E9411"]
+
+[[claim]]
+id = "C9144"
+entities = ["qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9580 [O, source and build]: commit 86c3b8886 adds the default-off opt-ins cp-link-bell-pulse (E9577) and cp-link-bell-ch1-pin (E9580), with the committed file SHA-256 22cd8f8e. The two frozen binaries (bellp-e9577-f78118a4 and ch1-e9580-3387daa2) also carry uncommitted co-sim hunks (31 and 6 hunks from E9553-E9566), so they are not reproducible from repository HEAD alone."
+evidence = ["E9580"]
+
+[[claim]]
+id = "C9145"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9581 [O]: with both opt-ins on from e9575-e32500 to epoch 38000 there are 0 held-200-ms lines (E9575: 23), 51 P17.4 pulse log lines, 4 BELL ch 1 to P17.3 (INTID 91) lines, and channel 1 ends at flag 0 head 4 tail 4. run_i sync steps take 1.9 to 8.3 M instructions (about 106 M before). AWAIT4 returns at 208,963,352; AWAIT1 is entered at 218,605,567 and not returned before EXIT 2,768,555,547 (icounts from the rung load)."
+evidence = ["E9581", "E9575", "E9580"]
+
+[[claim]]
+id = "C9146"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9581 [O, static and log decode]: the AWAIT1 child calls vdf_set_panel_reverse (command 0x0119, mode value 2) to qid 0x92840747 with scoped reply qid 0x81cf61cf, and waits with no timeout for a 12-byte reply. The real CP pulls and dispatches the request and writes no reply to 0x81cf61cf. No host reply stand-in may be added for this command."
+evidence = ["E9581"]
+
+[[claim]]
+id = "C9147"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9579 [O, failed receipt]: the rung load e9575-e32500 was refused by the inner runner because the AP machine option cp-link-bell-pulse=on was not covered by the rebind (the outer pair-load layer accepted it). No guest ran. The harness waited about nine minutes and recorded an error verdict at 564 s. The fix is the A6700_REBIND_AP_OPTS waiver and connect_bounded with an owner, in commit 7aa93240e."
+evidence = ["E9579"]
+
+[[claim]]
+id = "C9148"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9583 [O, tool and dry run]: tools/research/a6700_store_gc.py selects run disks with any() over generator objects, which are always truthy, so every run directory counts as holding disks. A dry run on 2026-12-08 with the default keep count selects both overlays of e9581-r1 (13.0 GB) for deletion; with a keep count of 1000 it selects nothing. The run-disk rule is defective and --apply must not be used at the defaults."
+evidence = ["E9583"]
+
+[[claim]]
+id = "C9149"
+entities = ["qemu.a6700-board"]
+status = "inference"
+text = "E9583 [I]: pair rungs are caches. Each one can be rebuilt from its recorded binary SHA-256, launcher, options, gate file and parent rung. The rung manifest records an identity block and its hash, but its top-level keys do not include the parent rung or the gate-file hash, so the reproducibility rule depends on the launcher records."
+evidence = ["E9583"]

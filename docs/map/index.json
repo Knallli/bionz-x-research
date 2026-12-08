@@ -7343,7 +7343,9 @@
         "C8814",
         "C8815",
         "C8825",
-        "C8833"
+        "C8833",
+        "C9148",
+        "C9149"
       ],
       "inactive_claims": [
         "C09"
@@ -7576,7 +7578,11 @@
         "C8873",
         "C8874",
         "C9130",
-        "C9131"
+        "C9139",
+        "C9141",
+        "C9145",
+        "C9146",
+        "C9147"
       ],
       "inactive_claims": [
         "C49",
@@ -7588,7 +7594,8 @@
         "C8824",
         "C8830",
         "C8835",
-        "C8836"
+        "C8836",
+        "C9131"
       ]
     },
     "qemu.a6700-gpe": {
@@ -7884,7 +7891,9 @@
         "C8546",
         "C8547",
         "C8610",
-        "C8611"
+        "C8611",
+        "C9139",
+        "C9141"
       ],
       "inactive_claims": [
         "C30",
@@ -7974,7 +7983,12 @@
         "C8614",
         "C8615",
         "C8616",
-        "C8681"
+        "C8681",
+        "C9140",
+        "C9142",
+        "C9143",
+        "C9144",
+        "C9145"
       ],
       "inactive_claims": [
         "C44",
@@ -48465,6 +48479,13 @@
         "id": "C1133",
         "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9143",
+        "file": "9411-a6700-m5d-ap-stall-head-12-ap-kernel-oops-in-pciedma-irq-thread-from-early-done-not-the-p17-4-hold.md",
+        "status": "inference"
       }
     ],
     "E9412": [
@@ -49369,7 +49390,7 @@
         "kind": "claim",
         "id": "C9131",
         "file": "9426-a6700-m0-probe-hdmi-0329-0327-sequence-boot-completion-run-i-passes-hdmi-and-stops-at-0x905a0048.md",
-        "status": "open"
+        "status": "retracted"
       }
     ],
     "E9427": [
@@ -51435,7 +51456,7 @@
         "kind": "claim",
         "id": "C9131",
         "file": "9516-a6700-cosim-init-hdmi-adf-set-hdmi-format-0x032f-reply-never-arrives.md",
-        "status": "open"
+        "status": "retracted"
       }
     ],
     "E9517": [
@@ -52853,6 +52874,20 @@
         "kind": "claim",
         "id": "C9131",
         "file": "9567-a6700-ap-ui-stall-is-a-queue-0-sequence-blocked-in-a-cp-request.md",
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9139",
+        "file": "9567-a6700-ap-ui-stall-is-a-queue-0-sequence-blocked-in-a-cp-request.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9140",
+        "file": "9567-a6700-ap-ui-stall-is-a-queue-0-sequence-blocked-in-a-cp-request.md",
         "status": "open"
       }
     ],
@@ -52946,6 +52981,109 @@
         "kind": "frontier",
         "id": "F01",
         "file": "9571-libmpr-m1c-handle-list-fileif-dispatch.md"
+      }
+    ],
+    "E9572": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9139",
+        "file": "9572-a6700-e9567-stall-correction-queue-0-worker-returns-and-sequence-boot-runs-only-at-icount-1718-m-in-forward-run-to-epoch-40000.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9140",
+        "file": "9572-a6700-e9567-stall-correction-queue-0-worker-returns-and-sequence-boot-runs-only-at-icount-1718-m-in-forward-run-to-epoch-40000.md",
+        "status": "open"
+      }
+    ],
+    "E9575": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9141",
+        "file": "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9142",
+        "file": "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9143",
+        "file": "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9145",
+        "file": "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md",
+        "status": "open"
+      }
+    ],
+    "E9579": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9147",
+        "file": "9579-a6700-failed-receipt-rung-load-refused-for-ap-machine-options-not-covered-by-the-rebind-harness-waited-about-nine-minutes-no-guest-ran.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9580": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9144",
+        "file": "9580-a6700-opt-ins-cp-link-bell-pulse-and-cp-link-bell-ch1-pin-implemented-built-and-frozen-e9577-is-the-first-build.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9145",
+        "file": "9580-a6700-opt-ins-cp-link-bell-pulse-and-cp-link-bell-ch1-pin-implemented-built-and-frozen-e9577-is-the-first-build.md",
+        "status": "open"
+      }
+    ],
+    "E9581": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9145",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9146",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "open"
+      }
+    ],
+    "E9583": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9148",
+        "file": "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9149",
+        "file": "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -61931,6 +62069,24 @@
     ],
     "9571-libmpr-m1c-handle-list-fileif-dispatch.md": [
       "libmpr"
+    ],
+    "9572-a6700-e9567-stall-correction-queue-0-worker-returns-and-sequence-boot-runs-only-at-icount-1718-m-in-forward-run-to-epoch-40000.md": [
+      "qemu-a6700"
+    ],
+    "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md": [
+      "qemu-a6700"
+    ],
+    "9579-a6700-failed-receipt-rung-load-refused-for-ap-machine-options-not-covered-by-the-rebind-harness-waited-about-nine-minutes-no-guest-ran.md": [
+      "qemu-a6700"
+    ],
+    "9580-a6700-opt-ins-cp-link-bell-pulse-and-cp-link-bell-ch1-pin-implemented-built-and-frozen-e9577-is-the-first-build.md": [
+      "qemu-a6700"
+    ],
+    "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md": [
+      "qemu-a6700"
+    ],
+    "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md": [
+      "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
