@@ -192,6 +192,11 @@ CP_CORES = 4
 #: Address ranges of the routing table (inclusive lower, exclusive upper).
 CP_RING_LOW = link.RING_PAGE_BASE[link.Side.CP]              # 0x03F80000
 CP_RING_HIGH = CP_RING_LOW + 4 * link.RING_PAGE_SIZE         # 0x04000000
+#: E9594: the CP physical window an AP icdt (bank A q=5) list may write, one part per
+#: frame (CP memcfg2 start .. 1 GiB, [I] E9249/E9552).  The CP endpoint re-checks it and
+#: refuses the space unless its own opt-in ``cp-link-dram-write`` is on.
+CP_DRAM_LOW = 0x1B800000
+CP_DRAM_HIGH = 0x40000000
 AP_RING_LOW = link.RING_PAGE_BASE[link.Side.AP]              # 0x403F80000
 AP_RING_HIGH = AP_RING_LOW + 4 * link.RING_PAGE_SIZE         # 0x404000000
 
@@ -1285,6 +1290,18 @@ def classify_route(source: str, body, pending_reads=(),
                     "refuse", kind, source, None,
                     "AP WRITE into space AP is the AP peer-shadow side; refusing "
                     "to loop it back into the AP's own DRAM")
+            if body.space is link.Space.CP_DRAM:
+                if len(body.parts) == 1 and _parts_in(body.parts, CP_DRAM_LOW,
+                                                      CP_DRAM_HIGH):
+                    return RouteDecision(
+                        "forward", kind, source, "cp",
+                        "AP icdt q=5 list data -> CP DRAM",
+                        "space CP_DRAM kept; one part, PA 0x1B800000..0x3FFFFFFF")
+                return RouteDecision(
+                    "refuse", kind, source, None,
+                    "AP WRITE space CP_DRAM needs one part inside "
+                    "0x1B800000..0x3FFFFFFF: "
+                    f"{[(hex(p.pa), p.length) for p in body.parts]}")
             return RouteDecision("refuse", kind, source, None,
                                  "AP WRITE into CP_POOL has no decoded route")
         # source == "cp"
@@ -1303,7 +1320,7 @@ def classify_route(source: str, body, pending_reads=(),
                 "refuse", kind, source, None,
                 "CP WRITE into CP_RING would loop back into the CP's own DRAM")
         return RouteDecision("refuse", kind, source, None,
-                             "CP WRITE into CP_POOL has no decoded route")
+                             f"CP WRITE into {body.space.name} has no decoded route")
 
     if isinstance(body, link.ReadReq):
         if source == "cp" and body.space is link.Space.AP_DRAM:
