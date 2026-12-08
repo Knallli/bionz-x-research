@@ -262,6 +262,12 @@ records = [
   "E9581",
   # E9583 (storage): pair rungs on a WSL root, retention tool, and a defect in its run-disk rule found by dry run (claims C9148-C9149).
   "E9583",
+  # E9584 (static CP decode): ADF cmd 0x0119 handler forwards to DataflowInfra 0x9059000E with completion 0x928407B9; no hardware wait (claims C9150-C9151).
+  "E9584",
+  # E9585 (co-sim, storage and timing): XFS reflink store, 59.4 s wall; AWAIT<1> entry reproduced, estimated at about epoch 32937 (claims C9152-C9154).
+  "E9585",
+  # E9586 (CP delivery trace): cmd 0x0101 message enqueued and received on 0x9059000E, no completion posted to 0x928407B9 (claims C9155-C9158).
+  "E9586",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4659,3 +4665,66 @@ entities = ["qemu.a6700-board"]
 status = "inference"
 text = "E9583 [I]: pair rungs are caches. Each one can be rebuilt from its recorded binary SHA-256, launcher, options, gate file and parent rung. The rung manifest records an identity block and its hash, but its top-level keys do not include the parent rung or the gate-file hash, so the reproducibility rule depends on the launcher records."
 evidence = ["E9583"]
+
+[[claim]]
+id = "C9150"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9584 [O, static decode of cpapp-b.bin]: the CP handler for ADF command 0x0119 is function id 0x24 (forwarder 0x1C2204, sequence case 0x1C1112). Builder 0x1C9C48 forms the 20-byte message {0x2001, 0x0101} (length 0x14, flag 1, body word 0x0101) and sends it through 0x69A72E to DataflowInfra queue 0x9059000E with completion qid 0x928407B9. The path from the DISP receive to the send has no hardware access, status poll or IRQ wait; its only blocking primitives are the receives and wai_sem(5)."
+evidence = ["E9584", "E9581"]
+
+[[claim]]
+id = "C9151"
+entities = ["qemu.a6700-cp-machine", "qemu.a6700-cp-link"]
+status = "open"
+text = "E9584 [O, E9581 logs and static decode]: the success path of the 0x0119 handler returns without writing to the AP. The 12-byte reply the AP waits for (command word 0x1119, status at +8, destination 0x81cf61cf) comes only from the completion path (DFCOMP at 0x1C2F94) or the error helper 0x1C4558. Neither appears on the link in E9581. The routing from the completion to the AP source is not decoded."
+evidence = ["E9584", "E9581"]
+
+[[claim]]
+id = "C9152"
+entities = ["qemu.a6700-board"]
+status = "verified-offline"
+text = "E9585 [O, run receipts]: the co-sim from e9575-e32500 to epoch 34500, with the E9580 binary and both AP opt-ins, takes 59.4 s harness wall on the WSL XFS reflink store (rung resume 2.359 s, finalize 0.054 s). The same rung loaded on the Windows-mounted checkout in E9581 took 72.492 s to resume and 241.174 s to finalize. The baseline is not ext4."
+evidence = ["E9585", "E9581", "E9583"]
+
+[[claim]]
+id = "C9153"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9585 [O, plugin gates; not repeated without gates]: AWAIT<1> entry (E9574_AWAIT1_ENTRY) is reached once at plugin icount 218,605,567, the same value as in E9581. The child send-and-wait with length 0x1c (command 0x0119) enters at 213,657,017 and has no return before the stop; 49 of the 50 send-and-wait calls return."
+evidence = ["E9585", "E9581"]
+
+[[claim]]
+id = "C9154"
+entities = ["qemu.a6700-board"]
+status = "inference"
+text = "E9585 [I, rung manifests]: the AP executes 500,000 instructions per epoch between rungs e9575-e32500, e9585-e33600 and e9585-e34400. On that basis AWAIT<1> entry is at about epoch 32,937, so the kept rung e9585-e33600 lies after the stop. The rung before the request, e9585-e32800, was removed by the retention GC (E9583 section 8); the only kept rung before the request is the pinned e9575-e32500."
+evidence = ["E9585", "E9583"]
+
+[[claim]]
+id = "C9155"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9586 [O, E9585 gate log]: the cmd 0x0101 message is enqueued to DataflowInfra queue 0x9059000E at icount 23,909,312 (DFWRAP at 23,908,370) and received by a CP consumer at 23,916,710. No completion is posted to 0x928407B9 afterwards; the last completion send of the run is at 23,208,648."
+evidence = ["E9586", "E9585"]
+
+[[claim]]
+id = "C9156"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9586 [O, gate timing census]: of the five class-0x2001 requests to 0x9059000E with reply 0x928407B9 in E9585 (cmds 0x0118, 0x0312, 0x0104, 0x0306, 0x0101), only 0x0118 has a completion, matched by timing (+19,327 instructions); DFCOMP_CMD2001 is the only class-0x2001 completion in the run. The 40 class-0x2004 requests all complete, matched by timing."
+evidence = ["E9586", "E9585"]
+
+[[claim]]
+id = "C9157"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9586 [O, E9581 and E9585 logs]: AP request #168 (cmd 0x0205, dst 0x9059000e) received a 36-byte reply from 0x9059000e in E9581 (WRITE #267) and none in E9585. The run difference is not explained; the two bell opt-ins added in E9585 are a candidate [U]."
+evidence = ["E9586", "E9581", "E9585"]
+
+[[claim]]
+id = "C9158"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9586 [I]: the missing step for the 0x0101 request is the consumer's class-0x2001 handler path that posts the completion after its receive. The consumer's receive function for 0x9059000E is not identified [U], and no register, status bit or IRQ is named. No hardware model is proposed and no CP reply is written."
+evidence = ["E9586"]

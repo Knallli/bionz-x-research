@@ -7345,7 +7345,9 @@
         "C8825",
         "C8833",
         "C9148",
-        "C9149"
+        "C9149",
+        "C9152",
+        "C9154"
       ],
       "inactive_claims": [
         "C09"
@@ -7582,7 +7584,14 @@
         "C9141",
         "C9145",
         "C9146",
-        "C9147"
+        "C9147",
+        "C9150",
+        "C9151",
+        "C9153",
+        "C9155",
+        "C9156",
+        "C9157",
+        "C9158"
       ],
       "inactive_claims": [
         "C49",
@@ -7988,7 +7997,8 @@
         "C9142",
         "C9143",
         "C9144",
-        "C9145"
+        "C9145",
+        "C9151"
       ],
       "inactive_claims": [
         "C44",
@@ -53068,6 +53078,41 @@
         "id": "C9146",
         "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9150",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9151",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9152",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9153",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9157",
+        "file": "9581-a6700-combined-run-with-bell-pulse-and-ch1-pin-removes-the-200-ms-holds-delivers-the-channel-1-reply-and-run-i-stops-in-await1-whose-child-waits-for-a-cp-reply-that-is-never-written.md",
+        "status": "open"
       }
     ],
     "E9583": [
@@ -53083,6 +53128,110 @@
         "kind": "claim",
         "id": "C9149",
         "file": "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9152",
+        "file": "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9154",
+        "file": "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md",
+        "status": "inference"
+      }
+    ],
+    "E9584": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9150",
+        "file": "9584-a6700-cp-0x0119-handler-decodes-to-dataflowinfra-0x9059000e-send-with-no-hardware-wait.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9151",
+        "file": "9584-a6700-cp-0x0119-handler-decodes-to-dataflowinfra-0x9059000e-send-with-no-hardware-wait.md",
+        "status": "open"
+      }
+    ],
+    "E9585": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9152",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9153",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9154",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9155",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9156",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9157",
+        "file": "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md",
+        "status": "open"
+      }
+    ],
+    "E9586": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9155",
+        "file": "9586-a6700-cp-0x0101-message-delivered-to-dataflowinfra-consumer-no-completion-posted-consumer-function-unidentified.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9156",
+        "file": "9586-a6700-cp-0x0101-message-delivered-to-dataflowinfra-consumer-no-completion-posted-consumer-function-unidentified.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9157",
+        "file": "9586-a6700-cp-0x0101-message-delivered-to-dataflowinfra-consumer-no-completion-posted-consumer-function-unidentified.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9158",
+        "file": "9586-a6700-cp-0x0101-message-delivered-to-dataflowinfra-consumer-no-completion-posted-consumer-function-unidentified.md",
         "status": "inference"
       }
     ],
@@ -62086,6 +62235,15 @@
       "qemu-a6700"
     ],
     "9583-a6700-storage-pair-rungs-on-a-wsl-root-with-retention-tool-the-run-disk-rule-is-defective-a-dry-run-would-delete-the-newest-run-overlays.md": [
+      "qemu-a6700"
+    ],
+    "9584-a6700-cp-0x0119-handler-decodes-to-dataflowinfra-0x9059000e-send-with-no-hardware-wait.md": [
+      "qemu-a6700"
+    ],
+    "9585-a6700-cosim-to-epoch-34500-on-xfs-reflink-store-about-60-s-wall-await1-entered-near-epoch-32937.md": [
+      "qemu-a6700"
+    ],
+    "9586-a6700-cp-0x0101-message-delivered-to-dataflowinfra-consumer-no-completion-posted-consumer-function-unidentified.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
