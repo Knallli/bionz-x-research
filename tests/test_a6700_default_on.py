@@ -39,7 +39,7 @@ CP_HW_ON = {
     "cp-mtg-recv-tick": "mtg_recv_tick", "cp-vph-sync": "vph_sync", "cp-dram-window": "cp_dram_ext",
     "cp-dmac-model": "dmac_model", "cp-link-bell-out": "cp_link_bell_out",
     "cp-link-peer-pull": "cp_link_peer_pull", "cp-link-peer-pull-split": "cp_link_peer_pull_split",
-    "cp-link-dram-write": "cp_link_dram_write",
+    "cp-link-dram-write": "cp_link_dram_write", "cp-mtg-status": "mtg_status",
 }
 # Everything else stays opt-in.  Reason classes: stand-in (host-made reply or input), probe, debug,
 # alternative (mutually exclusive or boot mode), input-bound (needs a host file/drive), harness-managed.
