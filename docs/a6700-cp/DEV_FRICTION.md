@@ -207,7 +207,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-008 Addresses in notes and briefs are not checked against instruction boundaries
 - Type: improvement
 - Category: briefs/handoff
-- Status: open
+- Status: done (d9971842c: a6700_refs check)
 - Occurrences:
   - 2026-12-09 E9630: vtable slots carry the Thumb bit (raw `0x006cef27` is code `0x6CEF26`). A gate or note written from the raw slot value is one byte off. `notes/e9630/scripts/vt_slots.py` strips the bit. No run was lost.
   - 2026-12-09 E9627: the note and brief named the group routine `0x6BB230`, which lies inside the
@@ -299,7 +299,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-014 Unit register map needs a hand-written decoder over the table sites
 - Type: improvement
 - Category: turn-sink
-- Status: open
+- Status: done (d9971842c: a6700_refs mmio)
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): to list every MMIO offset of the unit-2 base I wrote three
     throwaway scripts (find the table load sites, decode the offset of each accessor arm, linear
@@ -354,7 +354,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-018 Owner dump inventory is not self-describing (boot type, user space, windows)
 - Type: improvement
 - Category: turn-sink
-- Status: open
+- Status: done (fc3036eb9: a6700_dump_summary)
 - Occurrences:
   - 2026-12-09 E9629: the brief treated `state-2` and `state-3` as two live user-space captures. `state-2` holds 192 kernel-only process files; `state-3` starts with a WARMBOOT line. Found only by reading `info.txt`, dmesg markers and pid files, about 12 turns.
 - Steps: read the `info.txt` head; grep dmesg for WARMBOOT, UDIF and LIRO counts; count threads per pid file; parse task ticks; diff the two `interrupts_*` snapshots and divide by the uptime window; diff `udm_gpio` RDATA. About 12 turns per dump pair.
@@ -364,7 +364,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-019 Ad-hoc helpers for dump thread ticks and IRQ deltas
 - Type: improvement
 - Category: ad-hoc-tool
-- Status: open
+- Status: done (fc3036eb9: a6700_dump_summary)
 - Occurrences:
   - 2026-12-09 E9629: wrote `notes/e9629/scripts/thr_ticks.py` (task file to thread counts, nonzero-tick threads, named groups) and `irq_delta.py` (two interrupt snapshots to per-IRQ delta and rate). Same job as F-018, so F-018 is the entry to implement.
 - Idea: fold both into the `a6700_dump_summary` tool proposed in F-018.
@@ -458,7 +458,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-030 Overlapping image tools (cp_image_index vs a6700_refs)
 - Type: improvement
 - Category: tooling
-- Status: open
+- Status: done (d9971842c, f564147df: a6700_refs is the front door; cp_image_index raw scanner)
 - Occurrences:
   - 2026-12-09 P-002: `cp_image_index.py` (section 2.7) already does part of a6700_refs; two overlapping entry points.
 - Idea: point section 2.7 at a6700_refs and retire or wrap the overlap.
@@ -474,7 +474,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-032 Reading a range of evidence records overflows the output
 - Type: improvement
 - Category: turn-sink
-- Status: open
+- Status: done (6f883e729: evidence_digest)
 - Occurrences:
   - 2026-12-09 status refresh: bulk-reading E9572-E9625 (about 500 KB) overflowed and had to be re-read section by section; the largest cost of the task.
 - Steps: list records, read each header, corrections, result and next-boundary sections; about 10+ turns.
@@ -510,7 +510,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
 - Type: improvement
 - Category: tooling
-- Status: done (c9953514b: outside-image message points to deref gate)
+- Status: done (2710c8930: a6700_ram offline rung RAM reader)
 - Occurrences:
   - 2026-12-09 E9632: `who 0x1A79BE0` and `who 0x1A79C08` (task wait objects of tasks 0xCE and 0xCF, RAM addresses) returned a false far entry `0x1217F8C +0x861C54` with "no references". The index scans the image only, so RAM references (movw/movt to RAM, object tables) cannot be answered. The wait-object identity (mailbox id, sender) stayed undetermined.
 - Idea: `who` should refuse RAM addresses with an explicit "not in image" message, and a RAM-aware query (for example, the CP mailbox table, or gate deref of the wait object) should be a documented path.
@@ -585,7 +585,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-045 No TBH table resolver; the table base is the TBH instruction plus 4, and the first attempt used the instruction address
 - Type: improvement
 - Category: tooling
-- Status: open (helper written: `notes/e9633/scripts/tbh_lookup.py`)
+- Status: done (d9971842c: a6700_refs switch, TBB/TBH edges in index v3)
 - Occurrences:
   - 2026-12-09 E9636: the note of E9584 gives "tbh at 0x1BC13A" and "tbh at 0x1C22EA". Using the instruction address as the base gave targets off by 0x6E (`0x1BC4D8` instead of `0x1BC46A` for cmd 0x0119). Using base + 4 (`0x1BC13E`, `0x1C22EE`) reproduced the E9584 targets (`0x1BC46A`, `0x1C26AA`). About 4 extra tool calls.
 - Idea: one call `tbh_lookup IMAGE INSTR_ADDR INDEX` that adds the 4-byte offset and checks against a known target, and writes the table base into the cp-map shard.
