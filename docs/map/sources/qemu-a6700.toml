@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9620"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9625"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -292,6 +292,8 @@ records = [
   "E9597",
   # E9598-E9620 (co-sim and static notes, 2026-12-08/09): cp-vph-sync, the CP hardware-gap opt-ins, PCIe speed and ASPM, CP static pages, the MTG status bit, default-on, the VPH registration chain, the VDF queues and callbacks, resume determinism, the ADF 0x0329 and 0x014F senders, the panel-reverse mode, the GPIO key default and the 0x0119 park (claims C9179-C9204).
   "E9598-E9620",
+  # E9621-E9625 (CP side, 2026-12-09): the VfxmixCb and UpdYuv callbacks are stored and not invoked, the K enum byte and AWAIT<1> without timeout, the release walker reached only through a SystemCmdSysv execute, the tick fan-out (row 5), and sys-event 3 (row 3, empty) with sys-event 0 feeding the DevPanel row 0 (claims C9205-C9213).
+  "E9621-E9625",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4894,7 +4896,7 @@ evidence = ["E9597", "E9596"]
 id = "C9178"
 entities = ["qemu.a6700-cp-machine", "qemu.a6700-vfx"]
 status = "retracted"
-superseded_by = "C9202"
+superseded_by = "C9208"
 text = "E9597 [I]: the CP's 0xF02E record is parked, waiting for a kind-3 completion from the VPH sync path that the model never produces. The next step is to model the VPH sync interrupts as an opt-in (E9598, in progress); the stop claims stay open until a gate-free run confirms them."
 evidence = ["E9597", "E9596", "E9589"]
 
@@ -4935,19 +4937,19 @@ summary = "The physical monitor position (hinge or flip) is not identified as an
 
 [[frontier]]
 id = "F29"
-title = "CP DevPanel parks the 0x0119 reply; its release needs a second VDF message on 0x90590819 from the VfxmixCb or UpdYuv callbacks, which never run, while the AP waits in AWAIT<1>"
+title = "CP DevPanel parks the 0x0119 reply in pool entry 0x1239720; its release needs a walker-bearing record on queue 0x90590819, and the sys-event 0 raiser that feeds DevPanel row 0 is not identified, while the AP waits in AWAIT<1>"
 state = "open"
-entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx", "qemu.a6700-adf", "qemu.a6700-cp-machine"]
-evidence = ["E9620", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
-next = "Research in progress as E9621 (not in this change): the invoker of VfxmixCb (VFXMIX object +0x2C) and of the UpdYuv callback (obj+0x88). Then one log-only gate run from rung e9590 with those invokers gated, and an observer-free control before any stop claim (E9211). No host reply may be added for the AWAIT<1> request (AGENTS section 4)."
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx", "qemu.a6700-adf", "qemu.a6700-cp-machine", "qemu.a6700-cp-mtg"]
+evidence = ["E9620", "E9621", "E9622", "E9623", "E9624", "E9625", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
+next = "E9626 (in progress, not in this change): the raiser of sys-event 0 (the stub pointer 0x6A7895 in object 0x16E7074, and the registrations at 0x6A78A6 in table 0x16E6FC4). Then one log-only gate run from rung e9590 on those candidates, and an observer-free control before any stop claim (E9211). No host reply may be added for the AWAIT<1> request (AGENTS section 4)."
 
 [[frontier]]
 id = "F30"
-title = "AP panel-reverse mode 2 origin: this+0x2EC of the sequence_boot object is 2 before rung e9575-e32500, and its writer is not found"
+title = "AP panel-reverse mode 2 origin: this+0x2EC of the sequence_boot object is 2 before rung e9575-e32500 and its writer is not found; not on the hang path (E9622)"
 state = "open"
 entities = ["qemu.a6700-panel", "qemu.a6700-adf"]
-evidence = ["E9618", "E9592", "E9603", "E9617"]
-next = "Bracket the first epoch where this+0x2EC reads 2 with a cold co-sim, rolling rungs and log-only gates on the candidate stores (E9618 section 3), then one data watchpoint from the rung before it. The physical monitor input needs an owner go-ahead per run; the owner report of a closed monitor is an assumption."
+evidence = ["E9618", "E9592", "E9603", "E9617", "E9622"]
+next = "Not on the hang path: E9622 shows the AP writes K = 0 for every panel mode, so the mode cannot change parking. Bracket the first epoch where this+0x2EC reads 2 with a cold co-sim, rolling rungs and log-only gates on the candidate stores (E9618 section 3), then one data watchpoint from the rung before it. The physical monitor input needs an owner go-ahead per run; the owner report of a closed monitor is an assumption."
 
 [[hazard]]
 id = "H28"
@@ -5127,14 +5129,16 @@ evidence = ["E9619", "E9448"]
 [[claim]]
 id = "C9202"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "C9208"
 text = "E9620 [O, gate runs a1 to a4 and observer-free control ctl from rung e9590]: the 0x0119 request is dispatched, forwarded and executed as far as the DevPanel subsystem 0x1239438, whose reply (kind 2, written by the dispatch) parks in pool entry 0x1239720. Release needs the subsystem sweep 0x6D1504 with the walker flag set by walker tag 2, and both run only for a second message on queue 0x90590819. In 103 M instructions only the forward sends to that queue; the control has the same write stream and no reply to the 0x0119 request. Supersedes C9178."
 evidence = ["E9620", "E9616", "E9615"]
 
 [[claim]]
 id = "C9203"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx"]
-status = "inference"
+status = "retracted"
+superseded_by = "C9210"
 text = "E9620 [I]: the missing second message on queue 0x90590819 is the VfxmixCb (VFXMIX object +0x2C) or UpdYuv (obj+0x88) completion; neither runs in any run and the invoker of either is not located. Research on the invoker is in progress as E9621 (not in this record)."
 evidence = ["E9620", "E9612"]
 
@@ -5144,3 +5148,66 @@ entities = ["qemu.a6700-scanout"]
 status = "verified-offline"
 text = "E9608 [O, panel code, one cold co-sim with the display tap, and recorded frames]: the interactive panel shows the display-scanout tap (one window per GPE draw, frozen at scanout-max-frames), not a QMP screendump; the ILCE-6700 model has no QMP-reachable key device, so keys stay disabled. The cold co-sim wrote one all-zero draw in 44 guest seconds; the recorded menu1 frames show the firmware shooting OSD."
 evidence = ["E9608", "E9271:display-scanout"]
+
+[[claim]]
+id = "C9205"
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx", "qemu.a6700-adf"]
+status = "verified-offline"
+text = "E9621 [O, static arming stores; gate runs a1, b2 and sweep sw2 from rungs e9590 and e9594; observer-free control ctl]: the VfxmixCb (0x1FB949 at VFXMIX +0x2C, stored at 0x6C70CA), the UpdYuv callback (0x1F7145 at record +0x88, stored at 0x6BBC3C) and the second family (0x1F7395, stored at 0x1F72F4) are written by their arming code and are invoked in no window. The code that invokes the stored slots is not found. The VPH sync path that runs (ISR 0xBC72AA, local queue 0x6B0AEE) does not reach them."
+evidence = ["E9621", "E9610", "E9611", "E9612"]
+
+[[claim]]
+id = "C9206"
+entities = ["qemu.a6700-panel", "qemu.a6700-adf", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9622 [O, static decode of the AP wrapper, the CP builder 0x1C9C48 and the DevPanel kind dispatch 0x6C7280]: the enum byte msg+0x0C that the CP copies into the DevPanel record (K = rec+0x24) is zeroed by the AP wrapper for all six panel modes, so K = 0 and the DevPanel reply parks in the reply sink for every mode. No K value reaches the DevPanel execute 0x6C746A or the kind-1 sweep."
+evidence = ["E9622", "E9615", "E9620"]
+
+[[claim]]
+id = "C9207"
+entities = ["qemu.a6700-adf"]
+status = "verified-offline"
+text = "E9622 [O, static decode of AWAIT<1> (FUN_0332de04, ELF 0x322de04)]: the wait is a condition-variable loop with no timeout. It returns only on the child's expected slot id or on the value 0x2000, so a parked DevPanel reply holds the AP sequence in AWAIT<1>. The sender of 0x2000 is not identified."
+evidence = ["E9622", "E9617"]
+
+[[claim]]
+id = "C9208"
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-sysv"]
+status = "verified-offline"
+text = "E9623 [O, static decode and gate runs a1 and a2 from rung e9590 to epoch 60000, with control ctl]: the head walker (0x6D138C) and the sweep (0x6D1504) run only from a SystemCmdSysv execute, through the MsgAccessor vt+0x78 (0x6CEF27, a tail call to subsystem vt+0x34), and on the executing subsystem. The DevPanel subsystem 0x1239438 gets no walker or sweep call in 60000 epochs; its only executed record is the 0xF02E forward, which parks as a kind-2 reply. Supersedes C9202: the release needs a walker-bearing record executed on the DevPanel, not any second message on queue 0x90590819. E9622 section 6 (0x6C3862 as a subsystem sweep) is refuted."
+evidence = ["E9623", "E9622", "E9620"]
+
+[[claim]]
+id = "C9209"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9624 [O, gate run g1 and observer-free control ctl from rung e9590 to epoch 60000]: the MTG tick (sys-event 5, INTID 0xFB) fans out only through row 5 of table 0x16E7294 (queues 0x9059000E, 0x90590818, 0x905A0048, 0x91670464, 0x9058003F and 0x9284074C). Queue 0x90590819 is not in row 5. It receives one send in 60000 epochs, the 0xF02E forward, which reaches it through the device-mask router (mask 0x9, ROM 0xD06A78). The boot-time row-0 registration is not observed (the rung-g2 pair check refused)."
+evidence = ["E9624", "E9623", "E9616"]
+
+[[claim]]
+id = "C9210"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9625 [O, ROM table reads and gate runs g1, g3 and ctl from rung e9590]: sys-event 3 maps to row 3 (ROM (3,3)), and row 3 is empty at runtime (813 reads). Row 0 holds the DevPanel key 0x90590819 and 0x9059081A, and its feeder is sys-event 0 (ROM (0,0)), which has no INTID handler. This corrects E9624 (event 3 is not row 0). Supersedes C9203: the missing sender is not shown to be the VfxmixCb or UpdYuv callback (E9621)."
+evidence = ["E9625", "E9624", "E9621"]
+
+[[claim]]
+id = "C9211"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "inference"
+text = "E9625 [I]: the raiser of sys-event 0, which feeds the DevPanel row 0, is the candidate source of the DevPanel fan-out record. Its callers (the stub pointer 0x6A7895 in object 0x16E7074, and the registrations at 0x6A78A6 in table 0x16E6FC4) are not decoded. Whether the record it sends to the DevPanel is walker-bearing (E9623) is not known."
+evidence = ["E9625", "E9623"]
+
+[[claim]]
+id = "C9212"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9625 [O, decode of the DPLMONCD block 0xF54109D0 and gate runs g1, g3 and ctl from rung e9590]: the DPLMONCD generator (period 0xF54109D0, enable bit 31) is not written or read in epochs 32900 to 60000, and INTID 0xF6 is not enabled by the boot enable wrapper 0x6A78F0. The model has no DPLMON pulse source. The pulse design in E9625 section 7 is not implemented."
+evidence = ["E9625", "E9550"]
+
+[[claim]]
+id = "C9213"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9625 [O, INTID-indexed name array 0xE8CB98 read]: the INT_NO_ZPD_* strings belong to INTIDs 5, 6 and 7 (a slot-indexed read). They are not names of INTIDs 0xF5, 0xF6, 0xF7, 0xFB, 0xFD, 0xCA or 0xCD, which are O_V_SCK1_MONAB, O_V_SCK1_MONCD, O_V_SCK1_EXT, RECV, STMV, REF_HD_X2 and REF_24_X2. This confirms the E9550 correction (C8830, C8835) and voids the INT_NO_ZPD_GENERAL name that the E9519 claims give to INTID 0xFB."
+evidence = ["E9625", "E9550", "E9519"]

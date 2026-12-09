@@ -2,6 +2,8 @@
 
 Date: 2026-12-03. Host: Windows PC, QEMU in WSL Debian, run directory `~/a6700-runs/e9519-r1`. Labels: **[O]** observed, **[O-neg]** negative observation, **[I]** inference (static), **[A]** assumption, **[U]** unknown. Follow-up of E9518 section 4. No camera, no USB, no SD. No emulator or runner source change; new files are one gate list, one launcher copy and the notes below.
 
+**Superseded in part by:** E9550 (INTID `0xFB` is the MTG `RECV` channel, not `INT_NO_ZPD_GENERAL`) and E9625 section 0, item 3 (the `INT_NO_ZPD_*` names belong to INTIDs 5, 6 and 7 and do not apply to `0xFB`). The `0xFB` class-5 chain of this record stands; its name does not.
+
 ## 0. Verdict
 
 | Question | Answer |

@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-09, consolidated through E9620)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-09, consolidated through E9625)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -103,13 +103,13 @@ The next emulator run made for any question also types `cat /proc/interrupts /pr
 
 ## Exact next steps (ranked, set 2026-12-03 after E9553)
 
-**Late update 2026-12-09 (E9621-E9626, research notes only; E-records not yet written), read first.** The notes are git-ignored, under `artifacts/a6700-boot/analysis/notes/e9621..e9626/`. The next session should turn them into E-records.
+**Late update 2026-12-09 (E9621-E9625 committed as records; E9626 in progress), read first.** The research notes are git-ignored, under `artifacts/a6700-boot/analysis/notes/e9621..e9626/`. Records: [E9621](../evidence/9621-a6700-vfxmixcb-and-updyuv-callbacks-are-stored-by-arming-code-and-no-executed-site-invokes-them.md), [E9622](../evidence/9622-a6700-k-is-the-ap-enum-byte-msg0c-that-every-mode-zeroes-and-await1-has-no-timeout.md), [E9623](../evidence/9623-a6700-release-walker-runs-only-from-a-sysv-execute-on-the-handle-not-from-the-devpanel-subsystem.md), [E9624](../evidence/9624-a6700-tick-fanout-selects-row-5-and-devpanel-is-reached-by-the-device-mask-router-once.md) and [E9625](../evidence/9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md). Map claims C9205-C9213; frontiers F29 and F30 updated; E9620 carries supersede lines.
 
-- **E9622:** K = rec+0x24 is AP byte msg+0x0C. The AP always writes 0, so every panel mode parks. Panel mode 2 (F30) is therefore irrelevant to the hang. AWAIT<1> has no timeout.
-- **E9623:** the release walker is reached only through a SystemCmdSysv execute that the sys-event fan-out delivers. The E9620 and E9622 walker-site claims are corrected.
-- **E9624:** the fan-out sends to every key in one row of table `0x16E7294`, selected by event id through ROM `0xD02B98`. In the co-sim only event 5 (MTG RECV, INTID `0xFB`) fires, which feeds row 5.
-- **E9625:** event 3 maps to row 3, which is empty. The E9624 claim "event 3 → row 0" is refuted, and the INT_NO_ZPD names of E9519/E9550 are void. DevPanel `0x90590819`/`0x9059081A` sit in **row 0**, fed by **sys-event 0** [O]. A DPLMONCD (INTID `0xF6`) model was designed but is not needed for this path.
-- **Frontier (E9626, in progress, stopped at session end):** what raises sys-event 0.
+- **[E9622](../evidence/9622-a6700-k-is-the-ap-enum-byte-msg0c-that-every-mode-zeroes-and-await1-has-no-timeout.md):** K = rec+0x24 is AP byte msg+0x0C. The AP writes 0 for every mode, so every panel mode parks. Panel mode 2 (F30) is therefore not on the hang path. AWAIT<1> has no timeout.
+- **[E9623](../evidence/9623-a6700-release-walker-runs-only-from-a-sysv-execute-on-the-handle-not-from-the-devpanel-subsystem.md):** the release walker is reached only through a SystemCmdSysv execute on the MsgAccessor handle, which the sys-event fan-out delivers to other subsystems. The DevPanel never gets it. Corrects E9620 sections 2.2, 3.2 and 5, and E9622 section 6 (`0x6C3862` is the MsgAccessor getter, not a sweep).
+- **[E9624](../evidence/9624-a6700-tick-fanout-selects-row-5-and-devpanel-is-reached-by-the-device-mask-router-once.md):** the fan-out sends to every key in one row of table `0x16E7294`, selected by event id through ROM `0xD02B98`. In the co-sim only event 5 (MTG RECV, INTID `0xFB`) fires, which feeds row 5. The DevPanel's one send comes through the device-mask router. Its event-3 row-0 reading is corrected by E9625.
+- **[E9625](../evidence/9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md):** event 3 maps to row 3, which is empty. The E9624 claim "event 3 → row 0" is refuted, and the `INT_NO_ZPD` names of E9519/E9550 do not apply to these INTIDs. DevPanel `0x90590819`/`0x9059081A` sit in **row 0**, fed by **sys-event 0** [O]. The DPLMONCD (INTID `0xF6`) pulse design is in its section 7 and is not implemented.
+- **Frontier (E9626, in progress; not written as a record):** what raises sys-event 0.
   - Event 0 has no INTID handler. Its stub is reached through RAM objects built by `0x6A7FE0` (object `0x16E7074`, table `0x16E6FC4`).
   - Run `e9626-g1` reached epoch 60000. `e9626-g2` was stopped incomplete.
   - Resume from the notes in `notes/e9626/` if present. Otherwise restart the brief: decode `0x6A7FE0`, find the stub's invokers, and gate them from rung `e9590`.

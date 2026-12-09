@@ -2,6 +2,8 @@
 
 Date: 2026-12-03. Static only: no emulator or QEMU run, no camera/USB/SD. Labels: **[O]** observed (bytes, tables, existing run logs), **[I]** inference (static decode), **[A]** assumption, **[U]** unknown, **[O-neg]** negative observation. Follow-up of E9519 section 7 (goal E9550); corrects parts of E9519 (section 1). No emulator, runner, cpmap or `docs/a6700-cp/` change.
 
+**Superseded in part by:** E9625 section 0, item 3. The `INT_NO_ZPD_*` strings that this record refutes for INTID `0xFB` belong to INTIDs 5, 6 and 7 (a slot-indexed read). The INTID-indexed names apply: `0xF5` `O_V_SCK1_MONAB`, `0xF6` `O_V_SCK1_MONCD`, `0xF7` `O_V_SCK1_EXT`, `0xFB` `RECV`. The `RECV` identification and the contract of this record stand.
+
 ## 0. Verdict
 
 | Question | Answer |
