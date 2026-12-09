@@ -424,22 +424,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
 
-### F-114 E9636..E9641 exist only as untracked notes, so the ledger cannot cite a record
-- Type: improvement
-- Category: records
-- Status: open
-- Occurrences:
-  - 2026-12-09 Rec 3 implementer: the frontier facts the ledger seeds from (fb, readiness, owner, P1..P3) are in `notes/e9636..e9641` only; ledger entries cite `note:E####` (warning in `annotations check`) until full records land
-- Idea: write the E9636..E9641 records, then replace `note:` citations (the checker says when a record exists).
-
-### F-115 Research note named the AP send `__osal_snd_sync_msg` at libosal_uipc +0x6458; the dynsym says `osal_snd_sync_msg`
-- Type: bug
-- Category: records
-- Status: open
-- Occurrences:
-  - 2026-12-09 Rec 3 implementer: `.dynsym` of `rootfs15/lib/libosal_uipc.so` gives `osal_snd_sync_msg` = 0x6458 and `__osal_snd_sync_msg` = 0x61E8; E9636 section 0 item 7 and E9639 use the wrong name for the gate `OSAL_SND_SYNC_6458`
-- Idea: correct the name when E9636 is written as a record; an AP ledger (`ap.toml`) entry once the AP side has one.
-
 ### F-117 CP waits: OSAL queue senders have no constant id, and WSL tool runs need the WSL venv
 - Type: improvement
 - Category: tooling

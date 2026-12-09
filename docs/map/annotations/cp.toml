@@ -24,7 +24,7 @@ description = "CP firmware, flat ARM32 image with a Thumb-2 body"
 [[struct]]
 name = "VDF_SubsystemAccessor"
 comment = "fb: the subsystem accessor passed as r2 to DevPanelCmdOutv::execute. Built by 0x1FEA28: [this+4] is selected from [this+0x18], [this+0x1C] or [this+0x20] by a kind index (TBB at 0x1FEA96); [this+8] = this+0x20. Fields +0x10..+0x34 are set by helper calls and not typed here."
-evidence = ["C9237", "note:E9636"]
+evidence = ["C9237", "E9636"]
 [[struct.field]]
 offset = 0x0
 name = "vtbl"
@@ -49,7 +49,7 @@ comment = "W; read by vt+0x790"
 name = "VDF_AccessorSubsys"
 size = 0x5C
 comment = "S = [fb+4]. Owner word, release flag, status. Only the fields below are decoded."
-evidence = ["C9237", "C9242", "note:E9636"]
+evidence = ["C9237", "C9242", "E9636"]
 [[struct.field]]
 offset = 0x4
 name = "owner"
@@ -80,7 +80,7 @@ comment = "vt+0xD4; compared with 1 after the tag-2 walk"
 name = "VDF_AccessorReady"
 size = 0x60
 comment = "Z = [fb+8]. Readiness word at +0x5C: 0 sends execute through the zeroing path once and sets it to 1."
-evidence = ["note:E9636", "note:E9639"]
+evidence = ["E9636", "E9639"]
 [[struct.field]]
 offset = 0x5C
 name = "readiness"
@@ -91,7 +91,7 @@ comment = "vt+0x3E8 get / vt+0x3EC set (only setter call site 0x1F8920). Candida
 name = "VDF_AccessorW"
 size = 0x6F88
 comment = "W = [fb+0xC]; only +0x6F84 is decoded"
-evidence = ["note:E9636"]
+evidence = ["E9636"]
 [[struct.field]]
 offset = 0x6F84
 name = "value6F84"
@@ -102,7 +102,7 @@ comment = "vt+0x790; (value & ~1) == 0x12 selects flag += 2"
 name = "VDF_MsgRecord"
 size = 0xC
 comment = "E = [[msg+4]+0x20], the pooled record behind a MsgAccessor. Words 0..2 were 0, 0x36, 0 in every DevPanel execute of e9636-dp1."
-evidence = ["note:E9636", "note:E9639"]
+evidence = ["E9636", "E9639"]
 [[struct.field]]
 offset = 0x0
 name = "owner"
@@ -121,7 +121,7 @@ type = "u32"
 name = "VDF_MsgInner"
 size = 0x24
 comment = "[msg+4]; holds the record pointer at +0x20 (MsgAccessor vt+8)"
-evidence = ["note:E9636"]
+evidence = ["E9636"]
 [[struct.field]]
 offset = 0x20
 name = "record"
@@ -131,7 +131,7 @@ type = "VDF_MsgRecord *"
 name = "VDF_MsgAccessor"
 size = 0x14
 comment = "Message accessor (vtable 0xD06B34). The vt+0x78 forwarder forwards only when cls != 1 and calls subsystem->vt+0x34 (the walker) with the tag."
-evidence = ["E9635", "note:E9636", "note:E9641"]
+evidence = ["E9635", "E9636", "E9641"]
 [[struct.field]]
 offset = 0x0
 name = "vtbl"
@@ -199,7 +199,7 @@ addr = 0xD06C04
 class = "VDF::SubsystemAccessor"
 slots = 577
 comment = "fb vtable; materialized by the constructor 0x1FEA28 (movw/movt at 0x1FEA32)"
-evidence = ["C9237", "note:E9636", "note:E9639"]
+evidence = ["C9237", "E9636", "E9639"]
 [[vtable.slot]]
 offset = 0xA0
 name = "getOwner"
@@ -259,7 +259,7 @@ comment = "return [[fb+0xC]+0x6F84]"
 addr = 0xD06B34
 class = "VDF::MsgAccessor"
 slots = 37
-evidence = ["E9635", "note:E9636", "note:E9641"]
+evidence = ["E9635", "E9636", "E9641"]
 [[vtable.slot]]
 offset = 0x8
 name = "getRecord"
@@ -298,7 +298,7 @@ prototype = "void execute(void * this, VDF_MsgAccessor * msg, VDF_SubsystemAcces
 addr = 0xD0480C
 class = "VDF::SystemCmdSysv"
 slots = 6
-evidence = ["C9245", "note:E9641"]
+evidence = ["C9245", "E9641"]
 [[vtable.slot]]
 offset = 0x14
 name = "execute"
@@ -309,7 +309,7 @@ comment = "P2: ungated tag-2 walk at 0x1F5980 on the SysV ref's subsystem (VdfDi
 addr = 0xE85B48
 class = "NS_SCALAR_INFRA::SystemCmdPinRequestDisconnect"
 slots = 6
-evidence = ["note:E9641"]
+evidence = ["E9641"]
 [[vtable.slot]]
 offset = 0x14
 name = "execute"
@@ -341,39 +341,39 @@ name = "VDF::DevPanelCmdOutv::execute"
 create = true
 thumb = true
 comment = "Not a function in the shared Ghidra projects (E9636). Walk tag 0x25 unconditional (0x1F8A06); tag-2 release walk (0x1F8A1E) only when fb->getReleaseFlag() == 0 (cbnz 0x1F8A12)."
-evidence = ["C9237", "C9242", "note:E9636"]
+evidence = ["C9237", "C9242", "E9636"]
 
 [[function]]
 addr = 0x1F5910
 name = "VDF::SystemCmdSysv::execute"
 thumb = true
-evidence = ["C9245", "note:E9641"]
+evidence = ["C9245", "E9641"]
 
 [[function]]
 addr = 0x5A542C
 name = "NS_SCALAR_INFRA::SystemCmdPinRequestDisconnect::execute"
 thumb = true
-evidence = ["note:E9641"]
+evidence = ["E9641"]
 
 [[function]]
 addr = 0xC1244E
 name = "NS_SCALAR_INFRA::SystemCmdPinRequestDisconnect::ctor"
 thumb = true
 comment = "constructor; factory slot 0xFD15C4 + 1043*4"
-evidence = ["note:E9641"]
+evidence = ["E9641"]
 
 [[function]]
 addr = 0x1FEA28
 name = "VDF::SubsystemAccessor::ctor"
 thumb = true
-evidence = ["note:E9636", "note:E9639"]
+evidence = ["E9636", "E9639"]
 
 [[function]]
 addr = 0x6C3142
 name = "VDF_isReadinessOne"
 thumb = true
 comment = "return fb->getReadiness() == 1; second caller of vt+0x3E8"
-evidence = ["note:E9636"]
+evidence = ["E9636"]
 
 [[function]]
 addr = 0x6D100C
@@ -395,7 +395,7 @@ evidence = ["C9238"]
 addr = 0x1F8922
 name = "DevPanelCmdOutv_execute_zeroFlag"
 comment = "fb->setReleaseFlag(0); reached from the readiness-zero branch and the owner-mismatch branch"
-evidence = ["note:E9636", "note:E9641"]
+evidence = ["E9636", "E9641"]
 
 [[label]]
 addr = 0x1F8A16
@@ -406,19 +406,19 @@ evidence = ["C9237"]
 addr = 0x1BC13A
 name = "ADF_DISP_dispatch_tbh"
 comment = "DISP TBH (table 0x1BC13E, 116 cases), index = low byte of the command word"
-evidence = ["note:E9639"]
+evidence = ["E9639"]
 
 [[comment]]
 addr = 0x1F88BE
 text = "readiness == 0 -> setReadiness(1) then zero the release flag (route a, E9636)"
 kind = "eol"
-evidence = ["note:E9636"]
+evidence = ["E9636"]
 
 [[comment]]
 addr = 0x1F88E4
 text = "owner mismatch ((getOwner() ^ record->owner) & 0xFFFFFF) -> zero the release flag (route b, E9636)"
 kind = "eol"
-evidence = ["note:E9636"]
+evidence = ["E9636"]
 
 [[comment]]
 addr = 0x1F8A12
@@ -430,4 +430,4 @@ evidence = ["C9237"]
 addr = 0x754E36
 text = "stores 0 to readiness-like +0x5C through [obj+8]; not reached in the co-sim (E9639)"
 kind = "eol"
-evidence = ["note:E9639"]
+evidence = ["E9639"]
