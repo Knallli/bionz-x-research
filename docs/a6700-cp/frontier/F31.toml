@@ -1,4 +1,5 @@
-# Hypothesis table for frontier F30 (format: review recommendation 5; checker:
+# Hypothesis table for frontier F31 (format: review recommendation 5; checker:
+# Renumbered from F30 on 2026-12-09: F30 was already the map frontier for the panel-reverse mode origin (E9618, E9622); ids are never reused. Commits 3b1f4ac5e, f6f7543f4 and 5cc4cc1f1 and note E9646/E9647 call this table F30.
 # python -m tools.research.frontier_check). One row per candidate explanation; a refuted
 # or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
 # note:E1234 = research note whose record is pending.
@@ -8,13 +9,13 @@
 # without a probe (E9644) and the F29 release path runs.
 
 [frontier]
-id = "F30"
+id = "F31"
 statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 runs to epoch 40715 with no firmware wait. At epoch 40706 the AP sends the av-cam osdTrans request 0x2001 (0x9281074E), the real CP answers it, and the AP starts the Icdt q=5 OSD transfer into CP DRAM (PA 0x3A6xxxxx, 3840-byte CP_DRAM WRITE frames from cp-link-icdt-dma). After about 207 frames (about 0.8 MB) in epoch 40715 the AP link socket refuses bytes. 3880 bytes stay in the AP machine's outbound queue at the boundary, and the harness ends the run (timebase delivery check). The stop is deterministic: it happened at the same point in e9646-l1 (no barrier, 40703) and e9646-l2 (machine barrier, 40715). Next blocker: link transport capacity for one large Icdt transfer (emulator and harness), not firmware."
 updated = "2026-12-09"
 facts = ["E9552", "E9594", "E9644", "note:E9646"]
 
 [[hypothesis]]
-id = "F30-H1"
+id = "F31-H1"
 statement = "Transport limit, not firmware: the AP link endpoint queues a frame the socket refused and drains it only from a QEMU_CLOCK_VIRTUAL retry timer (A6700_LINK_TX_RETRY_NS). That clock stops at the boundary pause, so a backlog left at the end of the epoch can never drain. The delivery check in a6700_timebase.delivery_lag correctly fails closed. Any Icdt transfer larger than what the bridge drains within one epoch (about 0.8 MB here) ends the run."
 status = "open"
 evidence_for = ["note:E9646"]
@@ -27,7 +28,7 @@ tool = "code read: emulators hw/arm/sony-a6700.c (a6700_link_send, a6700_link_tx
 text = "Confirm where the drain stops. If the bridge keeps reading during the pause but the machine never retries, a boundary-time flush (a QMP or link-status hook that drains txq while paused) closes it. If the bridge itself does not read during the epoch, the harness loop is the gap. Then one finding run from rung e9590 past 40715 (with saves, so it also leaves the first rung after 40000 on binary e9644-acf6d1a6)."
 
 [[hypothesis]]
-id = "F30-H2"
+id = "F31-H2"
 statement = "Once the transfer is carried, the next stop is on the OSD hand-off path: the CP side of osdTrans (the 0x2002 notify after the q=5 data, and the CP OSD/VFX consumer of the buffer), or the AP wait that follows. This is M9 (first content frame with real CP replies) and the M6 parity line for the osdTrans reply."
 status = "open"
 evidence_for = ["note:E9646"]
@@ -36,16 +37,16 @@ owner_note = "[O] request #573 0x9281074E len 8 (cmd 0x2001, reply-wait per anal
 
 [hypothesis.discriminator]
 kind = "trace-query"
-tool = "gates artifacts/a6700-boot/gates/e9647_cp_gates.txt (E9647_OT_*, E9647_BE_OSD) on the run after the F30-H1 fix; a6700-trace sends/who-wrote; a6700_cp_waits --run"
+tool = "gates artifacts/a6700-boot/gates/e9647_cp_gates.txt (E9647_OT_*, E9647_BE_OSD) on the run after the F31-H1 fix; a6700-trace sends/who-wrote; a6700_cp_waits --run"
 text = "In the first run past 40715: does E9647_OT_PROC see cmd 0x2002, followed by E9647_OT_CPU (r5 != 0), E9647_OT_REL, E9647_OT_CB (r1 = 0x16A2ED), E9647_OT_UPD and E9647_BE_OSD? Two E9647_OT_ACQ hits without E9647_OT_REL between = task 0xD4 blocks on the slot lock; an E9647_OT_DOPROC hit = the 0x7001 address is outside 0xCD0960 and the CP faults at 0x56D904. Who reads the destination (watch cp:<E9647_OT_2001_RPLY +0x10 lo>+<size>:r)? Does the AP UART or frame loop advance?"
 
 [[hypothesis]]
-id = "F30-H3"
-statement = "Unmodelled per-frame MMIO on the CP: the HBRW access pointer 0xF48A1014 (and 0xF48ABE14 on the same path) reads 0 on each VPH_PNL frame (235 reads = 235 frames). Abb_DrvHbrwGetAccessPointerAddress 0x50FD98 then takes its error path and returns 0. This can matter once the OSD/YC buffer path (F30-H2) uses HBRW addresses."
+id = "F31-H3"
+statement = "Unmodelled per-frame MMIO on the CP: the HBRW access pointer 0xF48A1014 (and 0xF48ABE14 on the same path) reads 0 on each VPH_PNL frame (235 reads = 235 frames). Abb_DrvHbrwGetAccessPointerAddress 0x50FD98 then takes its error path and returns 0. This can matter once the OSD/YC buffer path (F31-H2) uses HBRW addresses."
 status = "refuted"
 evidence_for = ["note:E9646"]
 evidence_against = ["note:E9647"]
-owner_note = "[O] mmio --unmodelled on e9646-l2: 0xF48A1014 R235 (pc 0x50FDAC), 0xF48ABE14 R235 (pc 0xB46CB0), 0xF12500C0 R232, 0xF100F014/0xF1010014 R391 each, 0xF4810180 R780/W28. [I] Not a blocker in the window: nothing waits on them and no pending queue is left unsignalled (cp_waits). Classified as a missing hardware model (HBRW unit 0xF48A0000, register +0x14 access pointer) to decode before it blocks. E9647 refutes it as an F30 blocker and corrects the error-path reading: [O] 0xF48A1014 is Abb_DrvHbrwGetAccessPointerAddressNow (firmware name, string 0x50FDFC), channel 0 (HBW0, audio baseband HBRW DMA write master) +0x14 = current DMA access pointer; a read of 0 matches range entry 1 of 0xCD0B60 (identity, bus 0..0x80000000) and returns 0 with no log: the error branch 0x50FDE2 never ran, the match branch 0x50FDF0 ran x235 (e9646-l2). The value goes only to the ABB snapshot 0x19C0058. 0xF48ABE14 is the ABB sync sample position: only a change enters the ABB_WRAP five-sequence check (800 then 801 x4 = 4004 per 5 ticks, 48 kHz at 59.94 Hz [I]); 0x51464C never ran. [I-strong] producer is hardware (audio DMA / sample counter), not the AP, and nothing on the osdTrans path reads either. Model spec cp-abb-hbrw (draft, default-off, not recommended) in the E9647 note. H6 lead [I]: the Abb tick runs at the VPH_PNL rate (queue 0x3F event 4) and the five-sequence implies a 59.94 Hz tick."
+owner_note = "[O] mmio --unmodelled on e9646-l2: 0xF48A1014 R235 (pc 0x50FDAC), 0xF48ABE14 R235 (pc 0xB46CB0), 0xF12500C0 R232, 0xF100F014/0xF1010014 R391 each, 0xF4810180 R780/W28. [I] Not a blocker in the window: nothing waits on them and no pending queue is left unsignalled (cp_waits). Classified as a missing hardware model (HBRW unit 0xF48A0000, register +0x14 access pointer) to decode before it blocks. E9647 refutes it as an F31 blocker and corrects the error-path reading: [O] 0xF48A1014 is Abb_DrvHbrwGetAccessPointerAddressNow (firmware name, string 0x50FDFC), channel 0 (HBW0, audio baseband HBRW DMA write master) +0x14 = current DMA access pointer; a read of 0 matches range entry 1 of 0xCD0B60 (identity, bus 0..0x80000000) and returns 0 with no log: the error branch 0x50FDE2 never ran, the match branch 0x50FDF0 ran x235 (e9646-l2). The value goes only to the ABB snapshot 0x19C0058. 0xF48ABE14 is the ABB sync sample position: only a change enters the ABB_WRAP five-sequence check (800 then 801 x4 = 4004 per 5 ticks, 48 kHz at 59.94 Hz [I]); 0x51464C never ran. [I-strong] producer is hardware (audio DMA / sample counter), not the AP, and nothing on the osdTrans path reads either. Model spec cp-abb-hbrw (draft, default-off, not recommended) in the E9647 note. H6 lead [I]: the Abb tick runs at the VPH_PNL rate (queue 0x3F event 4) and the five-sequence implies a 59.94 Hz tick."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -53,12 +54,12 @@ tool = "typed Ghidra decompile (8093) of 0x50FD98, 0xB4E16C, 0xB52774, 0x51464C 
 text = "Decode who calls Abb_DrvHbrwGetAccessPointerAddress per frame, what the 0 return does (skip, error count, retry), and the register contract (written by DMA as it advances? range table 0xCD0B60). No run."
 
 [[hypothesis]]
-id = "F30-H4"
+id = "F31-H4"
 statement = "The AP still gets doorbell edges from a stand-in in the co-sim: cp-stub=on (group stand-in) holds and re-pulses AP doorbell P17.4 (52 'bell pulse' edges in e9646-l2), while every CP reply payload comes from firmware (334 serve-pull READ_RESP status 0, CP ring WRITEs from the real CP)."
 status = "supported"
 evidence_for = ["note:E9646", "note:E9647"]
 evidence_against = []
-owner_note = "M6 line. [O] In e9646-l2 the AP has no cp-peer, cp-seq-probe or cp-osd-reply option. The only AP option in the stand-in group is cp-stub, logged as 'read-only observer, handshake pulses only'. CP-side [A] inputs remain: the map-A Backup overlays (E9446, E9513) and the idt_cam preload. [I] The P17.4 hold/drop/pulse logic (a6700_cp_peer_bell_raise/_drop, E9576/E9577) stands in for the doorbell line contract of the real link. E9647 (static + log counts on e9646-l2): the stub is an edge regenerator 1:1 with real CP doorbells. [O] CP 0xBD2380 (read-and-invert of P18.3) ran x385 = 385 CP P18.3 changes (alternating) = 385 AP BELL ch 0; 0 latch re-raises, 0 200-ms drops, 0 retry raises. The 52 is the throttled log count (pulse lines n <= 50 or n % 100): true pulses 200..299 plus >= 101 raises = 385 [O/I]. What stays a stand-in is the line contract (hold/drop from AP guest memory; toggle -> rising edge), carried to F30-H7."
+owner_note = "M6 line. [O] In e9646-l2 the AP has no cp-peer, cp-seq-probe or cp-osd-reply option. The only AP option in the stand-in group is cp-stub, logged as 'read-only observer, handshake pulses only'. CP-side [A] inputs remain: the map-A Backup overlays (E9446, E9513) and the idt_cam preload. [I] The P17.4 hold/drop/pulse logic (a6700_cp_peer_bell_raise/_drop, E9576/E9577) stands in for the doorbell line contract of the real link. E9647 (static + log counts on e9646-l2): the stub is an edge regenerator 1:1 with real CP doorbells. [O] CP 0xBD2380 (read-and-invert of P18.3) ran x385 = 385 CP P18.3 changes (alternating) = 385 AP BELL ch 0; 0 latch re-raises, 0 200-ms drops, 0 retry raises. The 52 is the throttled log count (pulse lines n <= 50 or n % 100): true pulses 200..299 plus >= 101 raises = 385 [O/I]. What stays a stand-in is the line contract (hold/drop from AP guest memory; toggle -> rising edge), carried to F31-H7."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -66,7 +67,7 @@ tool = "code read of a6700_cp_peer_bell_raise/_drop against cp-link BELL frames;
 text = "Check whether each stub pulse coincides with a cp-link BELL from the real CP (an edge regenerator of a real event) or adds edges the CP never sent. Only the second case is a fidelity gap that needs a model of the doorbell line."
 
 [[hypothesis]]
-id = "F30-H5"
+id = "F31-H5"
 statement = "The F29 release path now runs with the model: the parked DevPanel entries and the four SINK entries on pool 0x12016E8 (VdfDisplay 0x1201540 + 0x1A8) are all returned to the pool, so F29 is no longer the blockage."
 status = "supported"
 evidence_for = ["E9644", "note:E9646"]
@@ -74,7 +75,7 @@ evidence_against = []
 owner_note = "[O] e9644-m2 and e9646-l2: DISP_DP 3, DPEXEC 3, DP_REPLY 3 (status 0), DP_DEFER 0. SINK 7: 3 on DevPanel pool 0x12395D8, each followed by DPEXEC, and 4 on 0x12016E0 (r14 0x6D10F3 once, 0x6D1149 three times). [O] Pool words of base 0x12016E8: the used-list tail +0x3D40 (0x1205428) was last written by CpMsgPool_Free 0x6D257A at ~35396. The ring index word +0x3D44 (0x120542C) has 8 stores, last by the free (0x6D25BC). [I] 4 allocations + 4 frees: all four released by ~35396. VdfDisplay gets 235 tag-2 walks (SysV, 0x1F5983) in the window."
 
 [[hypothesis]]
-id = "F30-H6"
+id = "F31-H6"
 statement = "Model contract of cp-vph-pnl-frame (needed for default-on): VFC2 (0xF5411484[23:0]) is the VPH_PNL frame counter, +1 per VPH_PNL frame, with a fixed source, and unit-2 router input 15 is the VPH_PNL frame sync."
 status = "open"
 evidence_for = ["E9644", "note:E9646"]
@@ -88,7 +89,7 @@ tool = "tools/camera_debugger.py (owner, read-only)"
 text = "One owner read on an ILCE-6700 in shooting mode: read 0xF5411484 and 0xF54109A0 twice, 1 s apart (CP MMIO, read-only; per-address go-ahead under devmem_policy). About 30 MAIN_L increments per second with VPH_PNL bit 31 set would confirm the pairing and the rate. Without camera access, the remaining [A]/[U] items do not affect any run from the rung, and the coordinator decides the default-on flip."
 
 [[hypothesis]]
-id = "F30-H7"
+id = "F31-H7"
 statement = "The CP-to-AP doorbell is a level toggle (CP P18.3, one change per ring, 0xBD2380) while the AP registers INTID 92 (P17.4) rising-edge: the real path either detects both edges or converts each toggle to a pulse. If so, cp-stub can be replaced by a pure line model (one CP level change = one 0-1-0 edge on P17.4, no hold, no latch, no AP-memory read; the E9580 channel-1 rule) with no change in run behaviour."
 status = "open"
 evidence_for = ["note:E9647"]

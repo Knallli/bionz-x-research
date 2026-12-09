@@ -9,7 +9,7 @@ conflict, the root file wins. Tool rules (repo split, Rust first, reproducible s
 ## The loop
 
 1. **Orient.** Run `python -m tools.research.a6700_preflight`. Open the frontier table in
-   [frontier/](frontier/): the newest `F<n>.toml` whose `status` is not `resolved` (F30 as of
+   [frontier/](frontier/): the newest `F<n>.toml` whose `status` is not `resolved` (F31 as of
    2026-12-09). Look up terms with `knowledge_map query <term> --short` before opening evidence.
 2. **Pick the question.** Choose the open hypothesis with the cheapest discriminator.
 3. **Ask the wide questions first.** Use the table below, starting with static tools and
