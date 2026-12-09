@@ -18,7 +18,8 @@ class GuardPolicyTests(unittest.TestCase):
         allowed = gg.read_only_paths(SCHEMA)
         self.assertEqual(allowed, {"/get_xrefs_to", "/get_field_access_context"})
         for ok in ("/get_xrefs_to?address=0x10", "/get_field_access_context", "/mcp/schema",
-                   "/mcp/instance_info", "/open_program", "/switch_program?name=x"):
+                   "/mcp/instance_info", "/open_program", "/switch_program?name=x",
+                   "/get_function_containing?address=0x10"):
             self.assertIsNone(gg.refusal(ok, allowed), ok)
         for bad in ("/save_program", "/save_all_programs", "/rename_function", "/unclassified",
                     "/exit_ghidra", "/delete_project"):

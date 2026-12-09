@@ -187,7 +187,8 @@ agents are using.
 **Read-only guard (F-118).** The GhidraMCP server opens programs read-write and serves save and edit
 tools, so `ghidra_mcp start` runs each shared port behind `tools/research/ghidra_guard.py`: Java
 listens on `port + 1000` (127.0.0.1) and the guard on the public port forwards only the paths the
-server's `/mcp/schema` marks `read_only`, plus `open_program`, `close_program` and `switch_program`.
+server's `/mcp/schema` marks `read_only`, plus `open_program`, `close_program` and `switch_program`, and the pure lookups `get_function_containing` and
+`get_function_by_address` (F-148: some schemas leave them unmarked).
 `save_program`, `save_all_programs`, every edit tool and `exit_ghidra` return HTTP 403 with a
 message. `open_program` may still report `read_only: false`; nothing can be written through the
 guard. `status --all` prints `guard on` or `guard OFF` per port; a server started before the guard
@@ -1047,6 +1048,10 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   and the literal. `--file X` scans one ELF or raw image (`--base`, `--arch a64|thumb|arm|arm+thumb`);
   `--cp` is `cpapp-b.bin` at `0x108000`, ARM and Thumb. Results list `matches` (all halves) and
   `partial` (one half). Thumb is decoded at every halfword, so confirm a hit with `a6700_disasm`.
+  For Thumb and A32 every partial carries `companion` (the nearest `movt` on the same register in the
+  window) and `implied` (the full constant that pair builds); the text output prints
+  `companion 0x... implies 0x01A61BC0 != queried 0x019C1BC0 (cannot form it)`, or "no MOVT on this
+  register in the window" (F-159). A64 partials have no `implied` key.
   Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
 - Engines: the Rust crate `tools/native/a6700-binsearch` (built on first use; `--engine auto`, the
   default) and the pure-Python reference (`--engine python`), which give the same JSON
@@ -1072,6 +1077,18 @@ callee in the module's own `.text`, and other relocations print as `; R_AARCH64_
 --space ghidra`; `disasm` without `--arch` takes the mode of the 1 KiB block at the address (most of
 the image is Thumb, A32 regions such as `0x5D5C00..0x610800` decode as `arm`; a stderr note names
 the choice), `xrefs` scans Thumb unless `--arch arm`.
+
+**`a6700_disasm` raw-blob addresses, `scan-offset`, `strings-at` (F-156, F-158).** On a raw blob
+`--base` alone leaves the default space `file`, so `--addr` is a file offset. An `--addr` past the end
+of the file is refused before decoding and one at or above `--base` prints a warning with the file
+offset used; both name `--cp` (Ghidra VA) and `--space vaddr` as the fix. `--space` given explicitly
+is trusted. `scan-offset FILE --imm 0x11c [--cp] [--arch ...] [--no-names] [--json]` is a linear sweep
+over the executable ranges listing every load or store whose memory operand has that displacement
+(struct field offset), with `fn 0x... <ledger name>` from the `a6700_refs` index and the annotation
+ledger when known; PC-relative literal loads are skipped and counted; a Thumb/A32 mixed blob is swept
+in one mode (`--arch`). `strings-at FILE ADDR... [--words N] [--max-len N]` prints the NUL-terminated
+string and optional 32-bit words at addresses of the chosen space. They replace the E9650
+`scan_0x11c.py`, `peek_data.py` and `peek_strings.py` scripts.
 
 **Rootfs code index (`a6700_rootfs_index`).** `a6700_trace modules` matched executed AP blocks
 against the whole rootfs, read in full on each build (minutes over `/mnt/c`). The index
@@ -1377,6 +1394,13 @@ Rules from the friction log:
   (`tx_seq`); bytes left in a machine's own outbound queue end the run. The old sync (two `query-status`
   round trips) was not a delivery proof and diverged under parallel load. `harness.json`
   `timebase.barrier_polls` counts boundaries by polls needed.
+- **Doorbell counters (F-149):** an AP machine started with `cp-link` prints one line at exit,
+  `a6700-cp-counters: pulses .. raises .. latched .. reraised .. latch_clear .. bell_in .. bell_out ..
+  bell_out_dropped ..` (log only, emulators commit named F-149). The `bell pulse` and `doorbell P17.4
+  raised` lines in `ap/model.log` are throttled (n <= 50 or <= 32, then every 100th) and are not event
+  counts. `a6700_gate_run --summarize RUN` and the run report print the line as `doorbell counters`
+  (JSON key `doorbell_counters`); `pulses` counts this process only, the others include the restored
+  snapshot. A run killed before a clean exit, or on an older binary, has no line.
 - **Machine barrier (P-003b, opt-in):** `--machine-barrier` (spec key `machine_barrier = true`) lets
   both machines pass boundaries without link frames on their own (emulators `60d1eab`); the harness
   handles only held boundaries (frames, runctl stops, the `--epoch` stop) and merges the skipped rows
@@ -1385,7 +1409,13 @@ Rules from the friction log:
   targets and binaries without the property (F-094: `--dry-run` and the launch scan the chosen binary,
   `--like` ones included, and name the preset binary when that one has it); `--until-hit` stops at the next held boundary. Rung e9590
   to 46000 (`mb-*`): byte-identical gated and ungated, also 4 in parallel; 76.7 s -> 38.6 s ungated,
-  83.2 s -> 43.3 s gated. Not the default yet.
+  83.2 s -> 43.3 s gated. Not the default yet. **Not sample-neutral once link frames flow (F-152):**
+  `e9646-l1` (no barrier) and `e9646-l2` (barrier) from one rung have identical AP and CP samples up
+  to epoch 33300 and identical AP samples throughout, but the CP icount differs from 33301 (69,500 vs
+  86,507 instructions in that epoch), where the first AP<->CP frames cross: the frames are delivered
+  at different boundaries (the harness log shows the first DOORBELL one epoch apart). Samples agree
+  only in a window without link traffic. A/B pairs must use the same mode; `--summarize` and the run
+  report print `timebase mode: machine barrier ON/off`.
 - **Binary and long waits (F-090, F-091):** `--list-presets` and `--dry-run` print the binary path and
   sha256; a `--qbin`/`QBIN` binary that differs from the preset's is a warning; `--like RUN` takes the
   binary, preset and machine options of an earlier run. Start long runs with `--detach`, then

@@ -52,6 +52,8 @@ Usage, from the repository root:
     python -m tools.research.a6700_disasm xrefs <file> 0x402500 --max-bytes 8388608
     python -m tools.research.a6700_disasm disasm backup.ko --addr 0x120 --count 32   # calls by name
     python -m tools.research.a6700_disasm disasm cp --addr 0x19DA1B8 --count 8
+    python -m tools.research.a6700_disasm scan-offset cp --imm 0x11c       # F-158, names when known
+    python -m tools.research.a6700_disasm strings-at cp 0x591F04 --words 2
 """
 from __future__ import annotations
 
@@ -460,10 +462,12 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
     """Disassemble from ``addr``; stops at ``count`` instructions or ``length`` bytes."""
     binary = load_binary(path, base)
     arch = _arch_for(binary, arch)
+    explicit_space = space is not None
     space = space or _default_space(binary)
     step = _CS_MODES[arch][2]
     if addr % step:
         raise _fail(binary, space, addr, f"not aligned to the {step}-byte {arch} instruction size")
+    warnings = _va_as_offset_warnings(binary, space, explicit_space, addr)
     if count is None and length is None:
         count = DEFAULT_COUNT
     if (count is not None and count < 1) or (length is not None and length < 1):
@@ -523,7 +527,28 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
         "file_offset": off,
         "stop": stop,
         "instructions": rows,
+        **({"warnings": warnings} if warnings else {}),
     }
+
+
+def _va_as_offset_warnings(binary: Binary, space: str, explicit_space: bool, addr: int) -> list[str]:
+    """F-156: a raw blob with ``--base`` and no ``--space`` reads ``--addr`` as a file offset.
+
+    An address past the end of the file is refused before anything is decoded. An address at or
+    above ``--base`` is most likely a VA from Ghidra or a note: it still decodes (the file offset
+    reading is valid), but the file offset used and the ``--cp`` / ``--space`` fix are named.
+    """
+    if binary.elf or binary.base is None or space != "file" or explicit_space:
+        return []
+    hint = ("--addr is read as a FILE OFFSET (the default space of a raw blob); for the CP image "
+            "use --cp (Ghidra VA), for another blob --space vaddr (VA = --base + offset)")
+    if addr >= binary.size:
+        raise _refuse(binary, f"--addr 0x{addr:x} is outside the file (size 0x{binary.size:x}); {hint}")
+    if addr >= binary.base:
+        return [f"warning: --addr 0x{addr:x} >= --base 0x{binary.base:x} looks like a VA but is read "
+                f"as file offset 0x{addr:x}; {hint}; as a VA it would be file offset "
+                f"0x{addr - binary.base:x}"]
+    return []
 
 
 # ---- xrefs -----------------------------------------------------------------
@@ -884,6 +909,97 @@ def _scan_block_fast(arch: str, block: bytes, block_addr: int, block_file: int,
     matches.extend(found[address] for address in sorted(found))
 
 
+# ---- scan-offset and strings-at (F-158) ------------------------------------
+
+def scan_offset(path: str | Path, imm: int, *, space: str | None = None, arch: str | None = None,
+                base: int | None = None) -> dict:
+    """Every load or store whose memory operand has displacement ``imm`` (a struct field offset).
+
+    A linear sweep with Capstone detail over the executable ranges (a raw blob: all of it).
+    PC-relative literal loads are not field accesses and are skipped (counted). A raw blob that
+    mixes Thumb and A32 is swept in one mode: pass ``--arch`` for each mode.
+    """
+    binary = load_binary(path, base)
+    arch = _arch_for(binary, arch)
+    space = space or _default_space(binary)
+    step = _CS_MODES[arch][2]
+    md = _capstone(arch)
+    pc_regs = {capstone.arm_const.ARM_REG_PC} if arch != "arm64" else set()
+    hits: list[dict] = []
+    literal = scanned = 0
+    for region in regions(binary, space):
+        for ex_off, ex_size in _scan_ranges(binary):
+            lo = max(region.file_start, ex_off)
+            hi = min(region.file_start + region.size, ex_off + ex_size)
+            if lo >= hi:
+                continue
+            disp = region.start + (lo - region.file_start)
+            pos = lo + (-disp) % step
+            data = _read(binary.path, pos, hi - pos)
+            scanned += len(data)
+            block_addr = region.start + (pos - region.file_start)
+            for addr, insn in _iter_insns(md, data, block_addr, step):
+                if insn is None or not insn.mnemonic.startswith(("ld", "st")):
+                    continue
+                for op in insn.operands:
+                    if op.type == capstone.CS_OP_MEM and op.mem.disp == imm and op.mem.index == 0:
+                        if op.mem.base in pc_regs:
+                            literal += 1
+                            break
+                        hits.append({"address": addr, "file_offset": pos + (addr - block_addr),
+                                     "mnemonic": insn.mnemonic, "op_str": insn.op_str})
+                        break
+    if scanned == 0:
+        raise DisasmError(f"{binary.path}: scan-offset scanned 0 bytes; nothing to scan")
+    return {"file": str(binary.path), "arch": arch, "space": space, "imm": imm,
+            "scanned_bytes": scanned, "pc_relative_skipped": literal, "hits": hits}
+
+
+def _function_namer(path: str | Path, base: int | None):
+    """site -> ``fn 0x... <ledger name>`` through the a6700_refs index and the ledger, or None.
+
+    Needs a table program or ``--base``; any failure to build the index means no names, never
+    a guess. The index is built on first use (``a6700_refs`` documents its cache)."""
+    try:
+        from tools.research import a6700_refs as refs
+        image, ix_base = refs.resolve_image(str(path), base)
+        index_file, _ = refs.ensure_index(image, ix_base)
+        ix = refs.Index.load(index_file, image)
+        ledger = refs.ledger_name_lookup(image)
+    except Exception as exc:  # noqa: BLE001 - names are optional; say why they are absent
+        print(f"note: no function names ({exc})", file=sys.stderr)
+        return None
+
+    def namer(site: int) -> str | None:
+        fn = ix.function_of(site)
+        if fn is None or fn.get("far"):
+            return None
+        entry = fn["entry"]
+        name = ledger(entry) if ledger else None
+        return f"fn 0x{entry:X}" + (f" <{name}>" if name else "")
+    return namer
+
+
+def strings_at(path: str | Path, addrs: Sequence[int], *, space: str | None = None,
+               base: int | None = None, max_len: int = 120, words: int = 0) -> dict:
+    """NUL-terminated string (and optionally ``words`` 32-bit words) at each address."""
+    binary = load_binary(path, base)
+    space = space or _default_space(binary)
+    rows = []
+    for addr in addrs:
+        off, room = locate(binary, space, addr)
+        raw = _read(binary.path, off, min(room, max_len + 1))
+        end = raw.find(b"\0")
+        text = raw[:end] if end >= 0 else raw
+        row = {"address": addr, "file_offset": off, "terminated": end >= 0,
+               "string": text.decode("ascii", "replace").replace("\ufffd", "?")}
+        if words:
+            blob = _read(binary.path, off, min(room, 4 * words))
+            row["words"] = [int.from_bytes(blob[i:i + 4], "little") for i in range(0, len(blob) - 3, 4)]
+        rows.append(row)
+    return {"file": str(binary.path), "space": space, "rows": rows}
+
+
 # ---- output ----------------------------------------------------------------
 
 CALL_MNEMONICS = ("bl", "blx", "blr")
@@ -897,6 +1013,8 @@ def calls_only(result: dict) -> dict:
 
 
 def format_disasm(result: dict) -> str:
+    for warning in result.get("warnings", []):
+        print(warning, file=sys.stderr)
     lines = [f"{result['file']}: arch {result['arch']} space {result['space']} "
              f"start 0x{result['start']:x} (file offset 0x{result['file_offset']:x})"]
     for row in result["instructions"]:
@@ -912,6 +1030,30 @@ def format_disasm(result: dict) -> str:
     if result.get("filter"):
         lines.append(f"filter: {result['filter']}")
     lines.append(f"stop: {result['stop']}")
+    return "\n".join(lines)
+
+
+def format_scan_offset(result: dict) -> str:
+    lines = [f"{result['file']}: loads/stores with immediate 0x{result['imm']:x} "
+             f"(space {result['space']}, arch {result['arch']}); scanned {result['scanned_bytes']} bytes, "
+             f"{len(result['hits'])} hits, {result['pc_relative_skipped']} pc-relative literal loads skipped"]
+    for h in result["hits"]:
+        line = f"0x{h['address']:08X}  {h['mnemonic']} {h['op_str']}"
+        if h.get("function"):
+            line += f"  ; {h['function']}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def format_strings_at(result: dict) -> str:
+    lines = []
+    for r in result["rows"]:
+        line = f"0x{r['address']:08X} (file offset 0x{r['file_offset']:x}): {r['string']!r}"
+        if not r["terminated"]:
+            line += "  [no NUL within the limit]"
+        if "words" in r:
+            line += "  words " + " ".join(f"{w:08X}" for w in r["words"])
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -1040,7 +1182,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                          "0x100000 for appFw.so); default: the search space only")
     _add_common(xr)
 
+    so = sub.add_parser("scan-offset", help="every load/store with a given immediate (struct field "
+                                            "offset), with the function name when known (F-158)")
+    so.add_argument("file")
+    so.add_argument("--imm", required=True, type=_parse_int, help="memory-operand displacement")
+    so.add_argument("--no-names", action="store_true",
+                    help="skip the function-name lookup (a6700_refs index + ledger)")
+    _add_common(so)
+
+    sa = sub.add_parser("strings-at", help="NUL-terminated string (and words) at addresses (F-158)")
+    sa.add_argument("file")
+    sa.add_argument("addrs", nargs="+", type=_parse_int, help="addresses in the chosen space")
+    sa.add_argument("--max-len", type=_parse_int, default=120)
+    sa.add_argument("--words", type=_parse_int, default=0, help="also print N 32-bit words")
+    _add_common(sa)
+
     args = parser.parse_args(argv)
+    if args.command in ("scan-offset", "strings-at"):
+        args.addr = 0
     apply_cp_alias(args)
     if args.vaddr and args.space not in (None, "vaddr"):
         parser.error("--vaddr conflicts with --space " + args.space)
@@ -1053,6 +1212,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.calls:
                 result = calls_only(result)
             text = format_disasm(result)
+        elif args.command == "scan-offset":
+            result = scan_offset(args.file, args.imm, space=space, arch=args.arch, base=args.base)
+            namer = None if args.no_names else _function_namer(args.file, args.base)
+            if namer is not None:
+                for h in result["hits"]:
+                    h["function"] = namer(h["address"])
+            text = format_scan_offset(result)
+        elif args.command == "strings-at":
+            result = strings_at(args.file, args.addrs, space=space, base=args.base,
+                                max_len=args.max_len, words=args.words)
+            text = format_strings_at(result)
         else:
             result = find_xrefs(args.file, args.target, space=space, arch=args.arch,
                                 base=args.base, max_bytes=args.max_bytes,

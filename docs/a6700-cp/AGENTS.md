@@ -92,7 +92,12 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   and vtable slots) or on the derived project 8093, which is seeded with those entries.
 - Research agents do not commit; they write notes under
   `artifacts/a6700-boot/analysis/notes/eNNNN/`. Whoever commits stages only their own hunks,
-  after `git pull --rebase --autostash`.
+  after `git pull --rebase --autostash`. Commit with `git commit -o <your own files> -m ...` (the
+  index is shared: a plain `git add` + `git commit` picks up other agents' staged hunks), and never
+  stage a rename (`git mv`) before the commit that completes it.
+- A ledger comment or note that says a branch is taken ("logs the error and returns 0") cites a
+  `a6700_trace never-ran` or run count for that branch; without one, write it as [I] and say the
+  branch was not checked (F-150).
 - E-ids are allocated centrally (one session per round): `knowledge_map next-ids` prints the next
   number after the highest one used in `docs/evidence`, the gates, the `eNNNN` notes and the runs
   (`A6700_RUNS`, default `~/a6700-runs`; run it in WSL or set it). `knowledge_map find <E-id|run>`
@@ -113,10 +118,17 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   run it as a file. Never `python -` with a heredoc, never a bare `cat > file` (both hang or open
   the REPL on this shell).
 - Use `.\venv\Scripts\python.exe` (Git Bash: `./venv/Scripts/python.exe`); bare `python3` is the
-  Microsoft Store alias (exit 49).
+  Microsoft Store alias (exit 49), so text edits use the Edit tool or the venv Python. Hidden
+  dotfiles (`.stignore`) cannot be opened with `'w'` on Windows (PermissionError): use the Edit tool
+  or `open(..., 'r+')` plus `truncate()` (F-154).
 - WSL: run `wsl.exe bash /mnt/c/.../script.sh` from PowerShell, not `wsl.exe bash -lc "..."`
   (variables come out empty; Git Bash rewrites `/mnt` paths). Pass run directories as absolute
   WSL paths; do not use `$NAME` in scripts (WSL presets it to the host name).
+- From a Git-Bash agent shell (which cannot switch to PowerShell) prefix the call with
+  `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'`, e.g. `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+  wsl.exe bash /mnt/c/.../script.sh`; without it `/mnt/c/...` becomes `C:/Program Files/Git/mnt/...`
+  (F-157). `wsl.exe -e ls ~/a6700-runs` (no shell) prints nothing because `~` is not expanded: use
+  `wsl.exe -e bash -c '...'` or a script (F-153).
 - Background launches: put the launch in a script file, run it with `bash script`, and use
   `run_in_background` for the whole call; never `&` after an `&&` chain, and `chmod +x` on
   `/mnt/c` does not work.

@@ -28,6 +28,8 @@ from urllib.parse import urlsplit
 BACKEND_OFFSET = 1000
 #: Paths that change only the server session, never the project on disk.
 ALLOW_EXTRA = frozenset({"/open_program", "/close_program", "/switch_program"})
+#: Pure address or name lookups that some schemas mark ``read_only`` wrongly or omit (F-148).
+ALLOW_LOOKUPS = frozenset({"/get_function_containing", "/get_function_by_address"})
 #: Meta paths the bridge needs before it knows the schema.
 ALLOW_META_PREFIX = ("/mcp/",)
 ALLOW_META = frozenset({"/check_connection", "/list_projects", "/"})
@@ -46,7 +48,8 @@ def read_only_paths(schema: dict) -> set:
 def refusal(path: str, allowed: Iterable[str]) -> Optional[str]:
     """None when the guard forwards ``path``, else the refusal message."""
     path = urlsplit(path).path or "/"
-    if path in ALLOW_META or path.startswith(ALLOW_META_PREFIX) or path in ALLOW_EXTRA or path in allowed:
+    if path in ALLOW_META or path.startswith(ALLOW_META_PREFIX) or path in ALLOW_EXTRA \
+            or path in ALLOW_LOOKUPS or path in allowed:
         return None
     return (f"refused by the read-only guard (F-118): {path} is not a read-only tool of this shared "
             "Ghidra project; saves and edits are not allowed on the shared ports 8089-8092. Work on a "

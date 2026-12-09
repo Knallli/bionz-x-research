@@ -231,6 +231,16 @@ fn short(va: u64, rd: u32, r: &Range) -> String {
     json::obj(&[("va", json::hex(va)), ("reg", rd.to_string()), ("arch", json::s(r.arch)), ("section", json::s(&r.section))])
 }
 
+/// A partial with the companion half (va, full constant it implies) when one is in the window.
+fn partial_site(va: u64, rd: u32, r: &Range, companion: Option<(u64, u32)>) -> String {
+    let (cva, implied) = match companion {
+        Some((c, v)) => (json::hex(c), json::hex(v as u64)),
+        None => ("null".to_string(), "null".to_string()),
+    };
+    json::obj(&[("va", json::hex(va)), ("reg", rd.to_string()), ("arch", json::s(r.arch)),
+                ("section", json::s(&r.section)), ("companion", cva), ("implied", implied)])
+}
+
 pub fn scan_consts(data: &[u8], value: u64, window: usize, ranges: &[Range], out: &mut ConstHits) {
     for r in ranges {
         let end = r.off.saturating_add(r.size).min(data.len());
@@ -291,7 +301,17 @@ pub fn scan_consts(data: &[u8], value: u64, window: usize, ranges: &[Range], out
                         .find(|&j| j != i && matches!(dec(j), Some((true, im, r2)) if im == hi && r2 == rd));
                     match hit {
                         Some(j) => out.full.push(site(va, &[r.addr + (j * step) as u64], rd, r)),
-                        None => out.partial.push(short(va, rd, r)),
+                        None => {
+                            // F-159: the nearest MOVT on the same register names the address this
+                            // half really builds; absent means no companion in the window.
+                            let other = (i.saturating_sub(span)..(i + span + 1).min(n)).filter(|&j| j != i).find_map(|j| {
+                                match dec(j) { Some((true, im, r2)) if r2 == rd => Some((j, im)), _ => None }
+                            });
+                            out.partial.push(match other {
+                                Some((j, im)) => partial_site(va, rd, r, Some((r.addr + (j * step) as u64, (im << 16) | lo))),
+                                None => partial_site(va, rd, r, None),
+                            });
+                        }
                     }
                 }
             }

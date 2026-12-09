@@ -764,6 +764,38 @@ class EarlyDeathTests(unittest.TestCase):
             self.assertEqual(len(moved), 2)
 
 
+class DoorbellCountersTests(unittest.TestCase):
+    """F-149: exact exit counters are read from the AP model log tail."""
+
+    def test_counters_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "ap").mkdir()
+            (Path(tmp) / "ap" / "model.log").write_text(
+                "noise\na6700-cp: bell pulse P17.4 (n 1)\n"
+                "a6700-cp-counters: pulses 250 raises 130 latched 4 reraised 3 latch_clear 1 "
+                "bell_in 385 bell_out 7 bell_out_dropped 0 (pulses: this process only)\n",
+                encoding="utf-8")
+            got = gr.doorbell_counters(Path(tmp))["doorbell_counters"]
+            self.assertEqual((got["pulses"], got["raises"], got["bell_in"], got["bell_out_dropped"]),
+                             (250, 130, 385, 0))
+            self.assertEqual(gr.doorbell_counters(Path(tmp) / "none"), {})
+
+
+class TimebaseModeReportTests(unittest.TestCase):
+    """F-152: the report names the barrier mode that produced the samples."""
+
+    def _report(self, **extra):
+        out = io.StringIO()
+        gr.print_report({"outcome": "summary", "components": {}, **extra}, out=out)
+        return out.getvalue()
+
+    def test_mode_line(self):
+        self.assertIn("machine barrier ON (holds 3, skipped 9)",
+                      self._report(machine_barrier_stats={"holds": 3, "skipped": 9}))
+        self.assertIn("machine barrier off", self._report(machine_barrier_stats=None))
+        self.assertNotIn("timebase mode", self._report())
+
+
 if __name__ == "__main__":
     unittest.main()
 

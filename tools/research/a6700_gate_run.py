@@ -597,6 +597,29 @@ def harness_verdict_block(run_dir: Path) -> dict:
             "harness_reason": rv.get("reason"), "harness_refusal": refusals}
 
 
+COUNTERS_RE = re.compile(r"a6700-cp-counters: (.*)")
+COUNTERS_TAIL = 1 << 18
+
+
+def doorbell_counters(run_dir: Path) -> dict:
+    """F-149: the exact doorbell counters the AP machine prints once at exit (emulators commit
+    "F-149"), from the tail of ``ap/model.log``; ``{}`` when the run predates the line or was
+    killed before a clean exit. The throttled ``bell pulse`` / ``raised`` log lines are not counts."""
+    path = Path(run_dir) / "ap" / "model.log"
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, 2)
+            handle.seek(max(0, handle.tell() - COUNTERS_TAIL))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except OSError:
+        return {}
+    found = COUNTERS_RE.findall(tail)
+    if not found:
+        return {}
+    pairs = re.findall(r"([a-z_]+) (\d+)", found[-1].split("(")[0])
+    return {"doorbell_counters": {k: int(v) for k, v in pairs}}
+
+
 def harness_extract(run_dir: Path) -> dict:
     """``layout_rebind`` (the rung identity accepted through ``layout-rebind.json``, None = exact
     identity) and the machine-barrier counters from the run's ``harness.json``."""
@@ -2112,6 +2135,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "machine_barrier": "--machine-barrier" in plan.argv,
     })
     summary.update(harness_extract(plan.run_dir))
+    summary.update(doorbell_counters(plan.run_dir))
     from tools.research import a6700_trace   # Rec 1: trace file sizes and hashes
     summary.update(a6700_trace.summary_block(plan.run_dir))
     summary.update(probe_block(plan.run_dir))
@@ -2270,6 +2294,16 @@ def print_report(summary: dict, out=sys.stdout) -> None:
                   file=out)
         else:
             print(f"early stop: not triggered (missing: {early.get('missing') or '-'})", file=out)
+    if "machine_barrier" in summary or "machine_barrier_stats" in summary:
+        # F-152: the barrier mode changes link-frame timing, so say which one produced the samples.
+        stats = summary.get("machine_barrier_stats")
+        on = bool(stats) or bool(summary.get("machine_barrier"))
+        detail = f" (holds {stats.get('holds')}, skipped {stats.get('skipped')})" if stats else ""
+        print(f"timebase mode: machine barrier {'ON' if on else 'off'}{detail}; samples after the first link "
+              "frame differ between the modes", file=out)
+    if summary.get("doorbell_counters"):
+        counters = " ".join(f"{k} {v}" for k, v in summary["doorbell_counters"].items())
+        print(f"doorbell counters (exact, at exit; pulses this process only): {counters}", file=out)
     if "epoch_rate_ms" in summary:
         print(rate_text(summary.get("epoch_rate_ms")), file=out)
     if summary.get("killed_pids"):
@@ -2350,7 +2384,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--machine-barrier", action="store_true",
                     help="P-003b opt-in: boundaries without link frames resume inside the machines (harness "
                          "--machine-barrier; needs a QEMU with timebase-barrier, emulators 60d1eab; refused with "
-                         "--save-tag). Same samples as without it, about 1.7x faster")
+                         "--save-tag). About 1.7x faster. Same samples as without it only while no link frame crosses "
+                         "(rung e9590 to 33100); once frames flow the delivery timing differs and the CP icount "
+                         "samples diverge (F-152: e9646-l1 vs -l2 from epoch 33301), so never A/B across it")
     ap.add_argument("--probe-poke", metavar="FILE",
                     help="Rec 4: fenced what-if fork. Load the probe_poke plugin, which writes guest memory or a "
                          "register once at the Nth hit of a gate (FILE: side= at= hit= mem=|reg=). Needs --name "
@@ -2426,6 +2462,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             summary["reason"] = "read-only summary of an existing run"
             summary["warnings"] = zero_hit_warnings(summary)
             summary.update(probe_block(run_dir))
+            summary.update(doorbell_counters(run_dir))
+            harness = harness_extract(run_dir)
+            if harness:
+                summary["machine_barrier_stats"] = harness.get("machine_barrier_stats")
             print_report(summary)
             return 0
         missing = [flag for flag, value in (("--rung", args.rung), ("--preset", args.preset),

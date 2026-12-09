@@ -143,38 +143,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-004 package B: normal 98.5/71.0/83.9 s vs LTO 62.8/107.7/100.5 s, identical output.
 
-### F-148 The 8093 read-only guard refuses `/get_function_containing`, a pure query
-- Type: bug
-- Category: Ghidra
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9647: `curl :8093/get_function_containing?address=0xB46CB0` returned the F-118 refusal ("not a read-only tool"). Worked around with `force_decompile` on the address, which resolves the containing function. Cost: 1 turn.
-- Idea: add `get_function_containing` (and any other lookup the schema marks non-read-only by mistake) to the guard's allow-list.
-
-### F-149 Emulator doorbell log lines are throttled, so line counts are read as event counts
-- Type: bug
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9647: E9646 reported "52 bell pulse edges" from `grep -c` on model.log. The pulse line prints only for n <= 50 or n % 100 == 0 (counter per process), and `doorbell P17.4 raised` only for bells <= 32 or % 100 (counter in the snapshot). The real window count was 200..299 pulses plus >= 101 raises (385 CP BELLs). Cost: a wrong number in F30-H4 and about 4 turns to reconstruct. Ad-hoc helpers `notes/e9647/scripts/bells2.sh`, `bells3.sh` (doorbell counts on both sides of a run; input: run dir; output: counts and the pulse/raise n values).
-- Idea: print exact stub and link counters (pulses, raises, latched, re-raised, drops, BELL in/out) at the end of each epoch window or at exit into `summary.json`, and let `a6700_trace` or `a6700_gate_run --summarize` show them.
-
-### F-150 Ledger comments state an execution path without a coverage check
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9647: the E9646 ledger comment on 0x50FD98 said a read of 0 "logs the error and returns 0", and F31-H3 (then called F30-H3) was built on it. `a6700_trace never-ran` shows the error branch never ran; 0 matches the identity range. Cost: one wrong hypothesis row, corrected by E9647.
-- Idea: `annotations add --covered-by RUN --branch ADDR` (or a brief rule) so a comment that claims a branch is taken cites a never-ran/ran count.
-
-### F-154 Python cannot open the hidden `.stignore` for writing on Windows
-- Type: bug
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 reproducibility integrator: `open('.stignore','w')` raised PermissionError (the file has the Hidden attribute; Windows refuses `CREATE_ALWAYS` on hidden files); `r+` plus `truncate()` works. Cost: 2 turns.
-- Idea: one line in the host shell rules: edit hidden dotfiles with the Edit tool or `r+`.
-
 ### F-155 `symbol_index` is ARM32-only and defaults to a user-specific WSL path
 - Type: bug
 - Category: tooling
@@ -182,23 +150,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
-
-### F-151 Concurrent agents share one git index; commits pick up other agents' staged hunks
-- Type: improvement
-- Category: process
-- Status: open
-- Occurrences:
-  - 2026-12-09 friction-closure implementer: a commit took another agent's staged rename (derived_inputs.toml -> a6700_inputs.toml) and left main inconsistent until a follow-up commit; another agent's commit took this agent's staged DEV_FRICTION deletions, and the index was reset between `git add` and `git commit` twice. Cost: about 6 turns of repair.
-  - 2026-12-09 reproducibility integrator: the staged `git mv derived_inputs.toml a6700_inputs.toml` was committed by another agent (89d3a308d) before the matching derived_ghidra.py change; a third commit (7e1ea129d) repaired it. Cost: about 2 turns. Staging a rename early is the trigger.
-- Idea: each agent commits from its own worktree (`git worktree add`), or stages with a private index (`GIT_INDEX_FILE=... git add/commit`) built from HEAD plus its own hunks in one command.
-
-### F-152 `--machine-barrier` gives different timebase samples than a run without it
-- Type: bug
-- Category: runs/rungs
-- Status: open
-- Occurrences:
-  - 2026-12-09 F-142 fix: e9646-l1 (no barrier) and e9646-l2 (`--machine-barrier`) from the same rung differ on 7403 epochs from 33301 on; the help text says the barrier does not change samples. `a6700_gate_run` also refuses the barrier together with saves; cost: an A/B that is not an A/B.
-- Idea: make the barrier sample-neutral or correct the help text, and state in the run summary which mode ran.
 
 ## Proposals
 
@@ -223,41 +174,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   machine options into verified models, stand-ins and diagnostics.
 
 
-### F-153 Host shell traps: python3 is absent on this Windows host, and `wsl.exe -e ls ~/...` does not expand the tilde
-- Type: improvement
-- Category: tooling/host
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9646/E9647: a `python3 - <<EOF` text edit printed nothing useful (no python3 on the host), so the edit had to be redone with the Edit tool. `wsl.exe -e ls ~/a6700-runs` (no shell) returned empty output, which looked like no runs existed; `wsl.exe -e bash -c` with the same path worked. Cost: about 2 turns.
-- Idea: document in A6700_SESSION_SETUP that text edits on this host use Edit or the venv Python, and that WSL home paths need `wsl.exe -e bash -c`.
-
-### F-156 `a6700_disasm disasm` on a raw CP blob decodes Ghidra VAs as file offsets unless `--space ghidra`/`--cp` is given
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9650: `a6700_disasm disasm cpapp-b.bin --base 0x108000 --arch thumb --addr 0x16DBBC` treated the VA as a file offset ("file offset 0x16dbbc") and produced a misdecoded tail (implausible `bl #0x68e19a`); the correct call is `--cp` (or `--space ghidra --addr <VA>`). E9649's note documents the `--base` + file-offset convention, which reads as if `--addr` takes the VA. Cost: 1 wasted dump + 1 redo.
-- Idea: when `--base` is given for a raw blob, either reject a `--addr` that maps outside the file under the file-space reading, or print the resolved file offset prominently (it does print it, but only after decoding garbage).
-
-### F-157 `wsl.exe` from a Git-Bash agent shell rewrites `/mnt/c/...` paths
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9650: `wsl.exe bash /mnt/c/.../q_e9650.sh` from the agent bash became `C:/Program Files/Git/mnt/c/...` (MSYS path conversion) and failed; `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe bash /mnt/c/...` worked. The host rule says to run from PowerShell, which an agent shell here cannot always do.
-- Idea: document the `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` prefix as the agent-shell equivalent of the PowerShell rule.
-
-### F-158 ad-hoc CP offset/accessor scanners (E9650)
-- Type: ad-hoc-tool
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9650: `artifacts/a6700-boot/analysis/notes/e9650/scripts/scan_0x11c.py` (linear Thumb sweep of cpapp-b.bin collecting every memory access with a given immediate, e.g. a struct offset — 1497 hits for 0x11c), `peek_data.py` (words at a VA), `peek_strings.py` (NUL-terminated string at a CP VA). Inputs: binary path + offset/VA list; outputs: hit list / decoded words / strings. A shared `a6700_disasm scan-offset --imm 0x11c` or `a6700_refs strings-at` would replace them.
-
-### F-159 `a6700_binsearch consts` partial matches cross different bases (E9651)
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9651: searching the hub address 0x019C1BC0 reported "0 construction sites, 10 partial (one half only)"; disassembling the partials showed they were `movw #0xc1bc` paired with `movt #0x1a6`/`#0x195`, i.e. 0x01A61BC0/0x01951BC0 — different addresses sharing the low half. Chasing them cost 2 disasm detours before the real registration sites (0xBD5CBE..0xBD5CE4) were found by disassembling the caller instead. Cost: ~5 min.
-- Idea: when reporting partials, print the full address the half implies under each plausible companion (e.g. "0xC1BC + movt 0x1a6 -> 0x01A61BC0") or mark partials whose companion would not reproduce the queried constant.

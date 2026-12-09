@@ -32,5 +32,21 @@ class QidTests(unittest.TestCase):
         self.assertIsNone(rx.search(struct.pack("<I", movz(17, 0x014E))))
 
 
+class ConstPartialTests(unittest.TestCase):
+    """F-159: a partial names the address its companion half implies."""
+
+    def test_partial_implies_other_base_or_none(self):
+        # movw r2,#0xC1BC ; movt r2,#0x1A6 (builds 0x01A6C1BC) ; movw r4,#0xC1BC alone
+        words = [0xE30C21BC, 0xE34021A6, 0xE30C41BC] + [0xE1A00000] * 20
+        data = struct.pack(f"<{len(words)}I", *words)
+        res = bs.scan_consts(data, 0x019CC1BC, 4, [(0, len(data), 0x1000, "arm", ".text")])
+        self.assertEqual(res["matches"], [])
+        near, lone = res["partial"]
+        self.assertEqual((near["companion"], near["implied"]), ("0x1004", "0x1A6C1BC"))
+        self.assertIsNone(lone["implied"])
+        self.assertIn("cannot form", bs._partial_note(near, 0x019CC1BC))
+        self.assertIn("no MOVT", bs._partial_note(lone, 0x019CC1BC))
+
+
 if __name__ == "__main__":
     unittest.main()

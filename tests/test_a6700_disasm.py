@@ -598,6 +598,43 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class FieldScanTests(_FixtureCase):
+    """F-156 (VA read as a file offset) and F-158 (scan-offset, strings-at)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # ldr.w r0,[r1,#0x11c]; ldr.w r0,[pc,#0x11c] (literal, skipped); str.w r2,[r3,#0x11c]; nop
+        cls.fields = FIXTURE_DIR / "fixture_fields.bin"
+        cls.fields.write_bytes(bytes.fromhex("d1f81c01") + bytes.fromhex("dff81c01")
+                               + bytes.fromhex("c3f81c21") + bytes.fromhex("00bf") + b"hi\0")
+
+    def test_scan_offset_finds_loads_and_stores_not_literals(self):
+        result = d.scan_offset(self.fields, 0x11C, arch="thumb", base=0x108000, space="vaddr")
+        self.assertEqual([(h["address"], h["mnemonic"]) for h in result["hits"]],
+                         [(0x108000, "ldr.w"), (0x108008, "str.w")])
+        self.assertEqual(result["pc_relative_skipped"], 1)
+
+    def test_strings_at(self):
+        result = d.strings_at(self.fields, [0x108000 + 14], base=0x108000, space="vaddr", words=1)
+        self.assertEqual(result["rows"][0]["string"], "hi")
+        self.assertTrue(result["rows"][0]["terminated"])
+
+    def test_va_outside_raw_file_is_refused_before_decoding(self):
+        with self.assertRaises(d.DisasmError) as ctx:
+            d.disassemble(self.raw, 0x108000, base=0x108000)
+        self.assertIn("outside the file", str(ctx.exception))
+        self.assertIn("--cp", str(ctx.exception))
+
+    def test_va_inside_file_warns_with_file_offset(self):
+        result = d.disassemble(self.raw, 4, base=0, count=1)   # addr >= base: looks like a VA
+        self.assertIn("FILE OFFSET", result["warnings"][0])
+        quiet = d.disassemble(self.raw, 4, base=0x1000, count=1)
+        self.assertNotIn("warnings", quiet)
+        explicit = d.disassemble(self.raw, 4, base=0, space="file", count=1)
+        self.assertNotIn("warnings", explicit)
+
+
 class PltStubTests(unittest.TestCase):
     def test_adrp_ldr_br_stub_maps_to_rela_plt_name(self):
         import struct

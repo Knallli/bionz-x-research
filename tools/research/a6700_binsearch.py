@@ -345,10 +345,27 @@ def scan_consts(data: bytes, value: int, window: int, ranges: Sequence[tuple]) -
                 hit = next((j for j in range(max(0, i - span), min(n, i + span + 1))
                             if j != i and (e := dec(j)) and e[0] and e[1] == hi and e[2] == rd), None)
                 if hit is None:
-                    partial.append(short(va, rd, arch, sec))
+                    # F-159: the nearest MOVT on the same register names the address this half builds.
+                    other = next(((j, e[1]) for j in range(max(0, i - span), min(n, i + span + 1))
+                                  if j != i and (e := dec(j)) and e[0] and e[2] == rd), None)
+                    row = short(va, rd, arch, sec)
+                    row["companion"] = f"0x{addr + other[0] * step:X}" if other else None
+                    row["implied"] = f"0x{(other[1] << 16) | lo:X}" if other else None
+                    partial.append(row)
                 else:
                     full.append(site(va, [addr + hit * step], rd, arch, sec))
     return {"matches": full, "partial": partial}
+
+
+def _partial_note(p: dict, value: int) -> str:
+    """F-159: the full address a partial's companion half implies, and whether it is the query."""
+    if "implied" not in p:
+        return "one half found (companion not decoded for this arch)"
+    if p["implied"] is None:
+        return "no MOVT on this register in the window; half of a different value"
+    same = int(p["implied"], 16) == value
+    return (f"companion {p['companion']} implies {p['implied']}"
+            + ("" if same else f" != queried 0x{value:X} (cannot form it)"))
 
 
 def consts_row(name: str, data: bytes, value: int, window: int, ranges: Sequence[tuple]) -> Optional[dict]:
@@ -440,7 +457,10 @@ def main(argv=None) -> int:
                         print(f"{r['file']}: literal at file offsets {', '.join(r['literal_offsets'][:8])}"
                               + (" ..." if len(r["literal_offsets"]) > 8 else ""))
                     if r["partial"]:
-                        print(f"{r['file']}: {len(r['partial'])} partial (one half only)")
+                        print(f"{r['file']}: {len(r['partial'])} partial (one half only; none builds "
+                              f"0x{args.value:X}):")
+                        for p in r["partial"]:
+                            print(f"  {p['va']} r{p['reg']}: {_partial_note(p, args.value)}")
                 print(f"{len(rows)} file(s), {sum(len(r['matches']) for r in rows)} construction site(s) of "
                       f"0x{args.value:X}. Not searched: adrp/add, literal pools of other widths, arithmetic.")
             return 0
