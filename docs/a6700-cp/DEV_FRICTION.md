@@ -144,7 +144,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-006 Xrefs show "no matches" for table-dispatched and tail-called functions
 - Category: tooling
-- Status: proposed (P-002)
+- Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
   - 2026-12-09 E9630: the walker caller `0x1F5910` and the accessor slot `vt+0x78` have no direct xref (reached through vtable slots); the chain from the constructor to the classifier (validate, accessor `vt+0xC`, accessor `vt+0x90`, a small table) was followed by hand over six `disasm` calls. About 15 min.
   - 2026-12-09 E9627: `a6700_disasm xrefs` reported "no matches" for the MTG group handler 0xB73530
@@ -224,7 +224,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-012 Ghidra cross-check needs five to eight tool turns before the first result
 - Category: turn-sink
-- Status: proposed (P-002)
+- Status: done (c6c5ad30f, a6700_refs); partly: Ghidra start-up and writer/arg-setter search remain
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): `ghidra-cp` tools are deferred. Steps: `list_instances` (empty,
   - 2026-12-09 E9628: `ghidra-cp` tools deferred again; ToolSearch load, `list_open_programs` and `list_class_members` (0 members: no class namespaces in the project) before the first answer; about 3 turns.
@@ -241,7 +241,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-013 Caller chain and entry check need one call per question (offline disassembler)
 - Category: turn-sink
-- Status: proposed (P-002)
+- Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
   - 2026-12-09 E9630: "what is r2 at each call site of the accessor constructor" needed 12 `disasm` windows, one per site. `notes/e9630/scripts/callsite_args.py` prints every site with its setup in one call. Its setter filter is noisy (it also lists `mov r0`) and should keep only the argument registers.
   - 2026-12-09 E9630-g6 (E9627): to check one routine I ran `disasm` at the candidate entry, a
@@ -272,7 +272,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-015 No shared tool finds vtable bases, their RTTI names, or the code that installs a vptr
 - Category: ad-hoc-tool
-- Status: open
+- Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
   - 2026-12-09 E9630: the DevPanel and accessor vtables were read by hand arithmetic (the constructor stores base+8; slots carry the Thumb bit). `notes/e9630/scripts/vt_slots.py` (ad hoc) prints raw and code address per slot. About 8 turns.
   - 2026-12-09 E9628: to locate the vtable runs around three E9627 slots and the code that installs them, I
@@ -294,7 +294,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-016 Ghidra instruction search returns hundreds of stack-slot matches for an offset pattern
 - Category: tooling
-- Status: open
+- Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
   - 2026-12-09 E9628: `search_instructions` with mnemonic `ldr` and operand `#0x64]` over `cpapp-b.bin` returned 300 matches (capped) out of about 831,000 scanned instructions, most of them `ldr r, [sp,#0x64]` stack loads. About 40 KB of output that did not narrow the virtual-call sites. Cost: one large turn; the route was dropped.
 - Steps (turn-sink, same job): find the call sites of vtable slot N by searching `ldr rX,[rY,#N*4]` followed by `blx`, then keep only sites whose base register holds an object of one class. About 3 to 5 turns each time, usually still unnarrowed.
@@ -376,6 +376,27 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: `--summarize --values <label>` printing counts of each register or deref value per gate.
   - 2026-12-09 E9631 e9634-g1: the `last deref` column again showed one value per gate. The distribution of `r0`, `r1`, `r14` and the deref values came from grepping `pc_gates.log` (`REGS name=...`) with `sort | uniq -c`, about 4 turns. The summary needs `--values <label>` (see the proposal under F-026).
 
+### F-029 Vtable constructor search must use the group start (base - 8)
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-002: CP constructors load the vtable group start (base - 8), not the slot-0 address; searches for the vtable address itself report "no constructor" (vt_ctor_scan.py had this blind spot). a6700_refs `vtable` handles it.
+- Idea: one line in docs/A6700_SESSION_SETUP.md 2.11 and in briefs.
+
+### F-030 Overlapping image tools (cp_image_index vs a6700_refs)
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-002: `cp_image_index.py` (section 2.7) already does part of a6700_refs; two overlapping entry points.
+- Idea: point section 2.7 at a6700_refs and retire or wrap the overlap.
+
+### F-031 Full suite red for reasons unrelated to the change under test
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-002: 10 failures in the full suite: stale generated research-status dashboard (test_research_status_*), the F-003 path-length link, and cpmap_domains `cp-prc-ports 0xf35a1000 missing from MODEL_WINDOWS`. Agents cannot tell their own regressions apart.
+- Idea: regenerate the dashboard in the same change that edits the map, and fix the model-window table after the emulators split.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
@@ -397,7 +418,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Expected saving: about 8-12 agent turns per gated run down to 1-2.
 
 ### P-002 One-call static caller/entry query (native index) for CP and appFw (F-006, F-012, F-013; also F-008, F-015, F-016)
-- Status: implementing (owner request 2026-12-09: native rewrite for speed)
+- Status: done (c6c5ad30f, a6700_refs + tools/native/a6700-index); index build 0.12-0.2 s native, queries ~0.13 s incl. interpreter start, vs 0.7-7.5 s per old ad-hoc scan
 - Change: extend `tools.research.a6700_disasm` (or a new `a6700_callers`) with a single
   command that, for an address in cpapp-b.bin or appFw.so:
   1. snaps the address to the containing function entry and warns when it is mid-instruction
@@ -416,7 +437,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-027 No shared tool to find who writes a field, passes an argument, or holds a function pointer
 - Category: ad-hoc-tool
-- Status: open
+- Status: done (c6c5ad30f, a6700_refs); partly: Ghidra start-up and writer/arg-setter search remain
 - Occurrences:
   - 2026-12-09 E9631: to find the origin of the class word at `ref+0xC` I needed four searches that no shared tool does: (a) MOVW/MOVT pairs and literal words for a vtable address (inline constructors), (b) pointer words and ARM BLX sites for a Thumb function, (c) Thumb `ldr.w [rN,#off]` sites followed by `blx` through the same register (virtual calls, with the argument register set before the call), (d) the decoded setter argument. `a6700_disasm xrefs` sees only Thumb BL/B and ADRP+ADD, so the class setter (vtable slot `+0x8C`, called as `vt+0x8C(ref, 3)`) and the promotion were invisible to it. About 12 turns; the class-3 source was found only after the setter route.
   - Helpers written this session (saved under `notes/e9631/scripts/`): `find_imm_pairs.py`, `find_ctor_inline.py`, `find_ptr_and_blx.py`, `find_vslot_loads.py` (superseded by `find_vcall_setter.py`), `find_vcall_setter.py`.
