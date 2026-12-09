@@ -854,6 +854,34 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-003B and P-003 rungs (see F-069).
 
+### F-080 Brief paths for E9634/E9635 notes did not match disk: the E9635 note is at `notes/e9635/` (repository root, untracked), not under `artifacts/a6700-boot/analysis/notes/`
+- Type: misleading doc
+- Category: process
+- Status: open (the brief named the wrong root; a quick `find` over the whole disk then ran into its 120 s timeout)
+- Occurrences:
+  - 2026-12-09 E9634/E9635 documentation brief.
+
+### F-081 Notes folder of E9634 holds E9637-prefixed gate receipts; run names do not match the record number
+- Type: improvement
+- Category: tooling
+- Status: open (the record explains the e9637 prefix; a note-folder index would avoid the lookup)
+- Occurrences:
+  - 2026-12-09 E9634/E9635 documentation brief.
+
+### F-082 `a6700_summaries --write` renders the AGENTS checkpoint by plain template join: a frontier title without a final period runs into the next sentence
+- Type: bug
+- Category: tooling
+- Status: open (fixed in this change by a period on the F29 title; the template should end the title sentence itself or validate the title)
+- Occurrences:
+  - 2026-12-09 E9634/E9635 documentation brief (AGENTS line read "...AWAIT<1> F26 needs go-ahead").
+
+### F-083 Bare `python3` in Git Bash resolves to the Microsoft Store alias on this host; the venv interpreter must be used
+- Type: improvement
+- Category: tooling
+- Status: open (docs say `.\venv\Scripts\python.exe`; a Bash snippet with `python3` fails with exit 49)
+- Occurrences:
+  - 2026-12-09 E9634/E9635 documentation brief.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
