@@ -878,8 +878,8 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   Agents check for an existing shared tool before writing their own helper; any helper
   they still write is saved under `notes/<E-id>/scripts/` and recorded as an `ad-hoc-tool`
   entry, so recurring helpers become shared tools.
-  At 3 occurrences an entry becomes a proposal; at 5 the coordinator sends an implementer
-  that fixes it directly (see the promotion rule in that file).
+  Minimal fixes (doc lines, messages, small flags) are done right away; major changes
+  become a proposal at 3 occurrences and go to an implementer at 5 (see the promotion rule in that file).
 
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
 

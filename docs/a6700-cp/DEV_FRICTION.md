@@ -78,9 +78,14 @@ Entry format:
 
 Count occurrences per entry (a bullet that names several runs or tasks counts each of them).
 
+- **Minimal changes are fixed right away**, at any occurrence count: a doc line, a brief or
+  checklist note, a clearer message, a small flag or option, a test that silences noise. The
+  coordinator does them or sends an implementer without waiting.
+- **Major changes** (a new tool, a redesign, a new native component, anything that changes
+  run, gate or snapshot semantics) follow the counts below.
 - At **3 occurrences** the coordinator writes a proposal under "Proposals" below (the change,
   its scope: research vs. emulators repo, and how to verify it).
-- At **5 occurrences** the coordinator sends an implementer agent right away, without waiting
+- At **5 occurrences** of a major change the coordinator sends an implementer agent right away, without waiting
   for an owner decision. The implementer fixes the behaviour (tool, process or doc change)
   with hermetic tests, commits in the right repository, and the entry is marked
   `done (commit)`. Changes that would weaken a fidelity guard, touch firmware inputs, or need
@@ -539,3 +544,66 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9632: `knowledge_map query 0xE90104`, `0x6C3F56` and `0xBD74E6` returned "No map entry" (the area list only). The same address was in `docs/a6700-cp/cp-map/shards/RES.json` (`task:0xce`, entry `0x00bd74e6`) and in the E9507 task listing. The task table at `0xE90000` was found only through that shard and a `grep` on the listing.
 - Idea: `knowledge_map query` should also search the cp-map shard keys and the entry fields (`entry`, `record`, `stack_addr`) when the term is an address.
+
+### F-044 Ghidra CP has no function at the dispatch and factory addresses that the byte scan finds; the function name came from a string
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `mcp__ghidra-cp__force_decompile` on `0x1CB7AC` (SendVDF_UpdateYuv) and on `0x1C0EF0` / `0x1C1518` (the fid switch) returned "Function not found" (Ghidra function list lacks them). The name `InfraBB::Function::SendVDF_UpdateYuv` was read from the string that the code references with `adr` at `0x1CBA78`, by a byte read of the image (no Ghidra call). The image has 48,721 functions, so the list is incomplete for this region.
+- Idea: `a6700_refs` (or a new read-only tool) lists the strings a function references (`adr`/`ldr pc`), so the name is one call; the Ghidra "not found" error should say that the function is undefined and offer the byte-level listing.
+
+### F-045 No TBH table resolver; the table base is the TBH instruction plus 4, and the first attempt used the instruction address
+- Category: tooling
+- Status: open (helper written: `notes/e9633/scripts/tbh_lookup.py`)
+- Occurrences:
+  - 2026-12-09 E9636: the note of E9584 gives "tbh at 0x1BC13A" and "tbh at 0x1C22EA". Using the instruction address as the base gave targets off by 0x6E (`0x1BC4D8` instead of `0x1BC46A` for cmd 0x0119). Using base + 4 (`0x1BC13E`, `0x1C22EE`) reproduced the E9584 targets (`0x1BC46A`, `0x1C26AA`). About 4 extra tool calls.
+- Idea: one call `tbh_lookup IMAGE INSTR_ADDR INDEX` that adds the 4-byte offset and checks against a known target, and writes the table base into the cp-map shard.
+
+### F-046 `a6700_disasm xrefs --space vaddr` prints ELF addresses for AP while Ghidra and strmap print Ghidra addresses
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `xrefs appFw.so 0x34bca4c --space vaddr` returned `bl` at `0x03493dec` (ELF). The strmap caller graph shows the same site as `0x3593dec` (Ghidra). Each conversion was done by hand (`+/- 0x100000`), and the first attempt used the Ghidra address for `--space vaddr`, which returned nothing.
+- Idea: print both `elf` and `ghidra` columns in `xrefs` for an appFw target; name the space in the output header.
+
+### F-047 `a6700_strmap --program appFw.so` is refused as ambiguous; the full label is needed
+- Category: tooling
+- Status: open (minor)
+- Occurrences:
+  - 2026-12-09 E9636: two strmaps match `appFw.so` (`a6700-appfw-full:/appFw.so` and `legacy:lib/appFw.so`); the first call was refused and repeated with the full label.
+- Idea: prefer the `ghidra`/`a6700-appfw-full` strmap when the bare name matches two, or list the labels in the refusal (the refusal already does) and make the doc example use the full label.
+
+### F-048 `ghidra-appfw` call-graph and xref tools are not loaded by ToolSearch; the query returns only `list_open_programs`
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `ToolSearch select:mcp__ghidra-appfw__get_xrefs_to,mcp__ghidra-appfw__get_function_call_graph,...` returned only `mcp__ghidra-appfw__list_open_programs`. A direct call to `mcp__ghidra-appfw__get_function_call_graph` then failed with "No such tool available". The strmap caller walk (`a6700_strmap callers --depth 3`) gave the same answer, so the Ghidra call was not needed.
+- Idea: the deferred tool list for the appFw server should match the advertised names; until then, use `a6700_strmap callers` and `a6700_disasm xrefs`.
+
+### F-049 Some entry signatures are not unique in appFw.so, so the 16-byte gate format cannot gate them
+- Category: tooling
+- Status: open (helper written: `notes/e9633/scripts/gen_gates.py`, refuses non-unique signatures)
+- Occurrences:
+  - 2026-12-09 E9636: 6 of 16 candidate entries (g1 and g2 specs) gave a 16-byte signature with count 2, 6, 950, 2892 or 7999 (zoom update_yuv, face-memory draw, face review end, auto-review trace entry, auto-review display_yc_proc). Those gates were dropped, and the entries are reached only through their callers.
+- Idea: `gen_gates` picks the signature from the first unique window within the first 64 bytes, or accepts a `call-site` gate (the `bl` into the function) when the entry is not unique.
+
+### F-050 `a6700_refs build` wrote a v2 cache with the old magic; every later query failed with "bad magic"
+- Category: tooling (bug)
+- Status: done for this session (deleted my own cache file and rebuilt with `--engine python`, about 7 s); the bug is open
+- Occurrences:
+  - 2026-12-09 E9636: `a6700_refs build` (default engine on Windows, no native binary) produced `artifacts/.cache/a6700_refs/...-v2.idx` whose header is `A6IDX001`, while the reader expects `A6IDX002`. All queries then failed with "not an a6700 refs index (bad magic)", including `--engine python`. Deleting that one v2 file and running `--engine python build` gave `A6IDX002` and working queries.
+- Idea: the writer must write the reader's magic; the reader should name the file and the expected magic.
+
+### F-051 `a6700_gate_run --dry-run` prints "hung after 300 s without epoch progress" although nothing was launched
+- Category: tooling (output)
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: the dry run printed the gate counts, the command and the environment, then the line "hung after 300 s without epoch progress; wall limit 3600 s". The run was not started. A reader can take that line for a failure.
+- Idea: the dry run should print "dry run: nothing launched" as the last line and omit the hang rule.
+
+### F-052 `a6700_gate_run --prefix P --name N` gives the run directory `P-P-N`
+- Category: doc
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `--prefix e9636 --name e9636-g1` gave the dry-run directory `/home/simon/a6700-runs/e9636-e9636-g1`. The doc example (`--name my-run --prefix e9630` gives `e9630-my-run`) implies the prefix is added once. The launch used `--name g1 --prefix e9636` (directory `e9636-g1`).
+- Idea: state in section 3.2 that the run directory is `<prefix>-<name>`, and that the name should not repeat the prefix.
