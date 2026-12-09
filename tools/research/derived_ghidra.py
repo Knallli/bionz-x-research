@@ -9,7 +9,7 @@ on any host with Ghidra and the firmware inputs, and rebuilds only what is stale
 
 Python orchestration (not a hot path: it launches Ghidra and existing tools). Steps:
 
-1. Inputs: every file in ``tools/research/derived_inputs.toml`` is checked by SHA-256. A
+1. Inputs: every file in ``tools/research/a6700_inputs.toml`` is checked by SHA-256. A
    missing or different input is named with its exact path and where to get it.
 2. Ghidra: ``GHIDRA_HOME`` (or the host config written by ``scripts/bootstrap``) and Java.
 3. Per target a FRESH project under ``artifacts/ghidra-derived/`` (git-ignored), named by a
@@ -44,7 +44,7 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT, host_config
 
-MANIFEST_REL = Path("tools") / "research" / "derived_inputs.toml"
+MANIFEST_REL = Path("tools") / "research" / "a6700_inputs.toml"
 DERIVED_REL = Path("artifacts") / "ghidra-derived"
 STRMAP_REL = DERIVED_REL / "strmap"
 ALL_TARGETS = ("cp", "appfw", "kmods", "kallsyms")
@@ -405,7 +405,7 @@ def ensure_refs_index(root: Path, *, dry_run: bool, log=print) -> None:
 # returns the nearest functions over all added programs. With only ILCE-6700 2.00 present a
 # query finds the function itself (similarity 1.0); it returns cross-binary leads as soon as a
 # sibling image (ILCE-7M4, ILME-FX30, ILCE-7CM2) or a second a6700 firmware version is a
-# target in derived_inputs.toml and added. Matches are leads [I], not contracts.
+# target in a6700_inputs.toml and added. Matches are leads [I], not contracts.
 
 BSIM_REL = DERIVED_REL / "bsim"
 BSIM_DB = "a6700"
