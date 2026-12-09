@@ -397,36 +397,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
-
-### F-095 `writes --base-from` cannot filter by base provenance
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639: `writes --offset 0x5C --base-from` printed 904 sites (about 120 KB); the wanted ones (base loaded from `[rX,#8]`) were found only by grepping the saved output (3 turns). The same for `--offset 0x30` (about 3,100 sites).
-- Idea: `--base-field 8` (base loaded from `[rX,#8]`) and `--summary` (count by function) so one call gives the list.
-
-### F-096 `writes --offset 0 --in FUNC` returns 0 sites with no hint about `[rN]` forms
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639: `writes --offset 0 --in 0x1C9C48` gave "0 site(s)" with the limit line about immediate offsets, so it was unclear whether the builder never stores word 0 or the tool does not index zero-offset `[rN]` stores. Cost about 2 turns and one wrong-looking negative.
-- Idea: print "offset 0 is the `[rN]` form, indexed only as ..." when the offset is 0, or index the zero-offset store forms.
-
-### F-097 Caller chains per address take four calls each (turn sink)
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639: each candidate writer needed `who`, `tree --depth 5`, `check` and `a6700_disasm --count 45`; about 14 candidate addresses, about 40 calls in total.
-- Steps (turn-sink only): `who ADDR`, `tree ADDR --depth 5`, `check ADDR`, `disasm ADDR --count 45`, about 4 turns per address.
-- Tool sketch (turn-sink only): `a6700_refs chain ADDR [ADDR...] --depth 5 [--disasm 20]` -> one block per address: entry or instruction class with its function, the callers up to depth with the vtable slot that names each one, and a check line.
-
-### F-098 `knowledge_map query` prints full entries (about 15 KB per query)
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639: two queries (0x1F8884 and DevPanel) printed about 30 KB of map text, most of it not needed for the question (the State line and the newest C-records were what mattered).
-- Idea: `--limit N` and a `--short` mode that prints the `State` line and the record ids only.

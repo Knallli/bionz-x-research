@@ -114,7 +114,8 @@ Commands below use the macOS/Linux interpreter path `venv/bin/python`. On the Wi
 2. A running QEMU in the table belongs to someone until shown otherwise. Kill a QEMU only
    if your own session started it. If an orphan blocks you, report its pid and run
    directory to the session owner instead.
-3. Read the map first: `venv/bin/python -m tools.research.knowledge_map query <term>` and
+3. Read the map first: `venv/bin/python -m tools.research.knowledge_map query <term>` (`--short`
+   prints only headers, frontier State and record ids; `--limit N` caps the matches) and
    [map/qemu-a6700.md](map/qemu-a6700.md), then the newest handoff and reports (section 4).
 4. Check the Ghidra MCP server state before planning static work:
    `python -m tools.research.ghidra_mcp status --all`, then `start --all` if a server is down
@@ -662,6 +663,8 @@ python -m tools.research.a6700_refs vtable 0xD050AC [--disasm 8]  # slots, entry
 python -m tools.research.a6700_refs writes --offset 0x5C --base-from  # who stores into +0x5C
 python -m tools.research.a6700_refs writes --offset 0x5C --via-slot 0xB0 --value 3  # + setters
 python -m tools.research.a6700_refs reads --offset 0x5C [--in FUNC] [--width 2]
+python -m tools.research.a6700_refs writes --offset 0x5C --base-field 8 [--summary]  # base from [rX,#8]; counts per fn
+python -m tools.research.a6700_refs chain 0x6BB232 0x1C9C48 --depth 5 [--disasm 20]  # check + callers + vtable slots
 python -m tools.research.a6700_refs vcalls --offset 0x64 --class DevCmdSetLineOut [--local]
 python -m tools.research.a6700_refs switch 0x1BC13A [--case 0x19]  # TBB/TBH: base = insn + 4
 python -m tools.research.a6700_refs strings 0x591F04      # strings of a function (LDR, MOVW/MOVT, ADR)
@@ -672,6 +675,9 @@ python -m tools.research.a6700_refs find 'dmm_module'     # strings by regex and
 python -m tools.research.a6700_refs build                 # rebuild and print row counts and timing
 ```
 
+- `writes`/`reads` at offset 0 print which `[rN]` forms are indexed (F-096): immediate forms with
+  offset 0, stm/ldm register 0 and post-indexed `[rN],#imm` (form `post`); register-offset and
+  helper stores (memset, setters) are not, so 0 sites is not a negative.
 - `switch` takes the TBB/TBH address (any other address lists every table of its function);
   the index also records each case target as a `tbb-case`/`tbh-case` reference, so `who` on a
   case target names the table. `check` strips the Thumb bit and is the gate and note check of

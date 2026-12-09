@@ -19,6 +19,8 @@ Usage, from the repository root:
     python -m tools.research.a6700_refs writes --offset 0x5C --base-from [--in FUNC] [--width 4]
     python -m tools.research.a6700_refs writes --offset 0x5C --via-slot 0xB0 --value 3
     python -m tools.research.a6700_refs reads --offset 0x5C --base-from
+    python -m tools.research.a6700_refs writes --offset 0x5C --base-field 8 [--summary]
+    python -m tools.research.a6700_refs chain ADDR [ADDR...] --depth 5 [--disasm 20]
     python -m tools.research.a6700_refs switch 0x1BC13A [--case 0x19]   # TBB/TBH cases
     python -m tools.research.a6700_refs strings 0x591F04  # strings a function references
     python -m tools.research.a6700_refs check 0x6BB230 0x6CEF27         # entry / boundary
@@ -79,8 +81,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CRATE_DIR = REPO_ROOT / "tools" / "native" / "a6700-index"
 CACHE_DIR = REPO_ROOT / "artifacts" / ".cache" / "a6700_refs"   # git-ignored (.cache/)
 DEFAULT_PROGRAM = "cpapp-b.bin"
-FORMAT = "v4"
-MAGIC = b"A6IDX004"
+FORMAT = "v5"
+MAGIC = b"A6IDX005"
 MOVT_WINDOW = 24
 VCALL_WINDOW = 16
 NAME_MAX = 256
@@ -145,7 +147,7 @@ def _read_name(data: bytes, base: int, addr: int) -> bytes | None:
 FAM_NAMES = ("str", "strb", "strh", "ldr", "ldrb", "ldrh", "ldrsb", "ldrsh", "strd", "ldrd",
              "stm", "ldm")
 FAM_STORE = frozenset((0, 1, 2, 8, 10))
-FORM_NAMES = ("imm5", "imm12", "imm8", "dual", "multiple")
+FORM_NAMES = ("imm5", "imm12", "imm8", "dual", "multiple", "post")
 _FAM_WIDTH = (4, 1, 2, 4, 1, 2, 1, 2, 4, 4, 4, 4)
 _T16_MEM = {0x0C: (0, 4), 0x0D: (3, 4), 0x0E: (1, 1), 0x0F: (4, 1), 0x10: (2, 2), 0x11: (5, 2)}
 _T32_IMM12 = {0xF8C0: 0, 0xF880: 1, 0xF8A0: 2, 0xF8D0: 3, 0xF890: 4, 0xF8B0: 5, 0xF990: 6,
@@ -183,7 +185,12 @@ def field_rows(h: int, h2: int, ln: int) -> list[tuple[int, int]]:
     if fam is not None:
         if (h2 & 0x0E00) == 0x0E00:
             return [(h2 & 0xFF, _facc(fam, rn, h2 >> 12, (h2 >> 8) & 1, 2))]
+        if (h2 & 0x0D00) == 0x0900:          # F-096: post-indexed `[rN],#+-imm` accesses offset 0
+            return [(0, _facc(fam, rn, h2 >> 12, 1, 5))]
         return []
+    if (h & 0xFF70) in (0xE860, 0xE870):    # F-096: strd/ldrd post-indexed `[rN],#+-imm`
+        fam = 8 if (h & 0xFF70) == 0xE860 else 9
+        return [(0, _facc(fam, rn, h2 >> 12, 1, 5)), (4, _facc(fam, rn, (h2 >> 8) & 0xF, 1, 5))]
     m = h & 0xFFD0
     if m in (0xE9C0, 0xE9D0):
         fam = 8 if m == 0xE9C0 else 9
@@ -1390,6 +1397,22 @@ def cmd_check(ix: Index, addrs: Sequence[int]) -> dict:
     return {"checks": rows}
 
 
+def cmd_chain(ix: Index, addrs: Sequence[int], depth: int = 5, disasm: int = 0,
+              all_conf: bool = False) -> dict:
+    """F-097: per address the check row, the caller tree (vtable slots included) and optionally
+    the first ``disasm`` instructions from the address."""
+    out = []
+    for a in addrs:
+        block: dict = {"query": a, "check": cmd_check(ix, [a])["checks"][0],
+                       "tree": cmd_tree(ix, a, depth, all_conf=all_conf)}
+        if disasm and ix.in_image(a & ~1):
+            q = a & ~1
+            block["disasm"] = [{"addr": i.address, "text": f"{i.mnemonic} {i.op_str}".strip()}
+                               for _k, i in zip(range(disasm), decode_plain(ix, q, q + 4 * disasm))]
+        out.append(block)
+    return {"chains": out, "depth": depth}
+
+
 def find_tbb(ix: Index, addr: int) -> dict | None:
     """The TBB/TBH [pc, rm] at ``addr``: cases, targets, case count source, default."""
     off = addr - ix.base
@@ -1668,8 +1691,9 @@ MMIO_LIMITS = ("linear decode from each site that materializes the value, within
 FIELD_LIMITS = ("direct accesses with an immediate offset (FACC index rows): 16-bit and .w "
                 "str/ldr (b/h/sb/sh), pre-indexed `[rN,#imm]!`, strd/ldrd (either word), stm/ldm "
                 "ia (register i at 4*i); sp- and pc-based accesses are not indexed. "
-                "Register-offset and post-indexed forms, and a base advanced by add before the "
-                "access, are not matched. Listed sites are decoded by the boundary sweep and "
+                "Post-indexed `[rN],#imm` forms (str/ldr and strd/ldrd) are rows at offset 0 "
+                "(form 'post'); a plain `[rN]` is the immediate form with offset 0. Register-offset "
+                "forms and a base advanced by add before the access are not matched. Listed sites are decoded by the boundary sweep and "
                 "pass a Capstone decode from their function entry. Base provenance looks back "
                 "within the basic block only (direct branch and table targets, branches, calls).")
 
@@ -1811,10 +1835,31 @@ def _table_target(ix: "Index", addr: int) -> bool:
 PROV_WINDOW = 512
 
 
+OFFSET0_NOTE = ("offset 0: a plain `[rN]` access is indexed (16-bit and .w immediate forms with offset 0, "
+                "stm/ldm register 0, post-indexed `[rN],#imm` as form 'post'); register-offset `[rN, rM]`, "
+                "sp-based stores and stores through a helper (memset/memcpy, a setter) are not, so 0 sites "
+                "is no proof that word 0 is never written (F-096)")
+
+_OUTER_DISP = re.compile(r"([+-])0x([0-9A-F]+)\]$")
+
+
+def base_loaded_from(base_src: str | None, field: int) -> bool:
+    """F-095: whether a ``block_reg_source`` text says the base was loaded from ``[rX,#field]``
+    (the outermost load: ``[[arg r0+0x8]+0x4]`` was loaded from +0x4)."""
+    if not base_src or not base_src.startswith("[") or not base_src.endswith("]"):
+        return False
+    m = _OUTER_DISP.search(base_src)
+    if m is None:
+        return field == 0 and base_src.count("+") == 0
+    disp = int(m.group(2), 16) * (-1 if m.group(1) == "-" else 1)
+    return disp == field
+
+
 def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = None,
                in_function: int | None = None, base_from: bool = False,
                value: int | None = None, via_slot: int | None = None,
-               all_conf: bool = False) -> dict:
+               all_conf: bool = False, base_field: int | None = None,
+               summary: bool = False) -> dict:
     """Direct loads or stores at immediate ``offset`` (and, for stores with ``via_slot``,
     virtual setter calls through that vtable slot offset)."""
     cands = field_accesses(ix, offset, store)
@@ -1838,7 +1883,7 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
         if want_fn is not None and f["entry"] != want_fn:
             continue
         by_fn.setdefault(f["entry"], []).append(c)
-    need_ctx = base_from or value is not None
+    need_ctx = base_from or value is not None or base_field is not None
     sites = []
     for entry, cs in sorted(by_fn.items()):
         last = max(c["site"] for c in cs) + 4
@@ -1869,9 +1914,21 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
             sites.append(rec)
     if value is not None:
         sites = [s for s in sites if s.get("value_src") == f"0x{value:X}"]
+    if base_field is not None:
+        sites = [s for s in sites if base_loaded_from(s.get("base_src"), base_field)]
     res: dict = {"offset": offset, "dir": "write" if store else "read", "width": width,
                  "candidates": len(cands), "sites": sites, "hidden": hidden,
                  "limits": FIELD_LIMITS}
+    if base_field is not None:
+        res["base_field"] = base_field
+    if offset == 0:
+        res["note"] = OFFSET0_NOTE
+    if summary:
+        counts: dict = {}
+        for s_ in sites:
+            counts[s_.get("function")] = counts.get(s_.get("function"), 0) + 1
+        res["summary"] = [{"function": f, "sites": n}
+                          for f, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0] or 0))]
     if via_slot is not None and store:
         vs = ix.vcalls(via_slot, all_conf=all_conf)
         if want_fn is not None:
@@ -2023,6 +2080,14 @@ def _fmt_fn(fn: dict) -> str:
 
 def format_result(cmd: str, res: dict) -> str:
     lines: list[str] = []
+    if cmd == "chain":
+        for block in res["chains"]:
+            lines.append(f"=== chain {_h(block['query'])}")
+            lines.append(format_result("check", {"checks": [block["check"]]}))
+            lines.append(format_result("tree", block["tree"]))
+            for d in block.get("disasm", []):
+                lines.append(f"  {_h(d['addr'])}  {d['text']}")
+        return "\n".join(lines)
     if "outside_image" in res:
         o = res["outside_image"]
         return (f"{cmd} {_h(res['query'])}: outside the image ({_h(o['lo'])}..{_h(o['hi'])}), "
@@ -2099,7 +2164,14 @@ def format_result(cmd: str, res: dict) -> str:
                      + (f" width {res['width']}" if res["width"] else "")
                      + f": {len(res['sites'])} site(s) ({res['candidates']} index rows; "
                      f"hidden {', '.join(f'{k} {v}' for k, v in res['hidden'].items() if v) or '-'})")
-        for s in res["sites"]:
+        if "base_field" in res:
+            lines.append(f"  only bases loaded from [rX,#0x{res['base_field']:X}]")
+        if res.get("note"):
+            lines.append("  note: " + res["note"])
+        if "summary" in res:
+            for row in res["summary"]:
+                lines.append(f"  fn {_h(row['function'])}  {row['sites']} site(s)")
+        for s in ([] if "summary" in res else res["sites"]):
             extra = ""
             if "base_src" in s:
                 extra = f"  base r{s['rn']}={s['base_src']}"
@@ -2299,6 +2371,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         p.add_argument("--base-from", action="store_true",
                        help="how the base (and stored value) register was loaded, within the "
                             "basic block: [rX+0xK], constant, arg rN or rN (live in)")
+        p.add_argument("--base-field", type=_int, metavar="N",
+                       help="only sites whose base register was loaded from [rX,#N] (F-095)")
+        p.add_argument("--summary", action="store_true",
+                       help="site counts per function instead of the site list")
         if name == "writes":
             p.add_argument("--value", type=_int,
                            help="only stores (and setter calls) whose value is this constant")
@@ -2325,6 +2401,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = sub.add_parser("strings", parents=[common],
                        help="strings referenced by the function containing ADDR")
     p.add_argument("addr", type=_int)
+    p = sub.add_parser("chain", parents=[common],
+                       help="per address: check line, caller tree with vtable slots, optional disasm (F-097)")
+    p.add_argument("addrs", type=_int, nargs="+")
+    p.add_argument("--depth", type=int, default=5)
+    p.add_argument("--disasm", type=int, default=0, metavar="K",
+                   help="first K instructions from each address")
     p = sub.add_parser("check", parents=[common],
                        help="function entry / instruction start / mid-instruction per address")
     p.add_argument("addrs", type=_int, nargs="+")
@@ -2370,7 +2452,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  in_function=args.in_fn, base_from=args.base_from,
                                  value=getattr(args, "value", None),
                                  via_slot=getattr(args, "via_slot", None),
-                                 all_conf=args.all_conf)
+                                 all_conf=args.all_conf, base_field=args.base_field,
+                                 summary=args.summary)
+            elif args.cmd == "chain":
+                res = cmd_chain(ix, args.addrs, args.depth, args.disasm, all_conf=args.all_conf)
             elif args.cmd == "switch":
                 res = cmd_switch(ix, args.addr, args.count, args.case)
             elif args.cmd == "strings":

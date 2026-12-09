@@ -1055,12 +1055,15 @@ def stale_outputs(root: Path = PROJECT_ROOT) -> list[Path]:
 
 # -------------------------------------------------------------------- query
 
-def query(term: str, root: Path = PROJECT_ROOT) -> str:
-    """Return a plain-text answer for an entity, alias, address, word, or E-ID."""
+def query(term: str, root: Path = PROJECT_ROOT, *, short: bool = False, limit: int | None = None) -> str:
+    """Return a plain-text answer for an entity, alias, address, word, or E-ID.
+
+    ``short`` (F-098) prints per match only its header, the frontier ``State`` and record ids;
+    ``limit`` keeps the first N matches and says how many were left out."""
     catalog = evidence_catalog(root / EVIDENCE_DIR_REL)
     areas = load_areas(root / SOURCES_DIR_REL)
     needle = term.strip().lower()
-    lines: list[str] = []
+    blocks: list[list[str]] = []
     eid_match = re.fullmatch(r"e(\d{4})", needle)
     for area in areas:
         data = area.data
@@ -1071,13 +1074,18 @@ def query(term: str, root: Path = PROJECT_ROOT) -> str:
             haystack += _as_list(entity.get("aliases"))
             if not any(needle in str(h).lower() for h in haystack):
                 continue
-            lines.append(f"[{area.name}] {entity['name']} ({entity['id']}, {entity['kind']}"
-                         + (f", {entity['address']}" if entity.get("address") else "") + ")")
-            lines.append(f"  {_one_line(entity['summary'])}")
-            for claim in claims:
-                if entity["id"] in _as_list(claim.get("entities")):
-                    lines.append(_claim_line(claim, claim_by_id))
-            lines.append("")
+            block = [f"[{area.name}] {entity['name']} ({entity['id']}, {entity['kind']}"
+                     + (f", {entity['address']}" if entity.get("address") else "") + ")"]
+            linked = [c for c in claims if entity["id"] in _as_list(c.get("entities"))]
+            if short:
+                if linked:
+                    block.append("  claims: " + ", ".join(
+                        f"{c['id']} {STATUS_LABEL.get(c.get('status'), '?')}" for c in linked))
+            else:
+                block.append(f"  {_one_line(entity['summary'])}")
+                block += [_claim_line(c, claim_by_id) for c in linked]
+                block.append("")
+            blocks.append(block)
         for table in ("claim", "frontier", "hazard"):
             for item in _as_list(data.get(table)):
                 refs = [evidence_label(r).lower() for r in _as_list(item.get("evidence"))]
@@ -1086,13 +1094,28 @@ def query(term: str, root: Path = PROJECT_ROOT) -> str:
                 hit = (eid_match and needle in refs) or (not eid_match and needle in text_fields.lower())
                 if not hit:
                     continue
-                if table == "claim":
-                    lines.append(f"[{area.name}] " + _claim_line(item, claim_by_id).lstrip())
+                if table == "claim" and short:
+                    block = [f"[{area.name}] {item['id']} {STATUS_LABEL.get(item.get('status'), '?')} "
+                             f"[{', '.join(_as_list(item.get('evidence')))}]"]
+                elif table == "claim":
+                    block = [f"[{area.name}] " + _claim_line(item, claim_by_id).lstrip()]
                 else:
-                    lines.append(f"[{area.name}] {table} {item['id']}: {_one_line(item['title'])}")
-                    detail = item.get("next") or item.get("rule")
-                    if detail:
-                        lines.append(f"  {_one_line(detail)}")
+                    block = [f"[{area.name}] {table} {item['id']}: {_one_line(item['title'])}"]
+                    if short:
+                        if item.get("state"):
+                            block.append(f"  State: {_one_line(str(item['state']))}")
+                    else:
+                        detail = item.get("next") or item.get("rule")
+                        if detail:
+                            block.append(f"  {_one_line(detail)}")
+                blocks.append(block)
+    omitted = 0
+    if limit is not None and len(blocks) > limit:
+        omitted = len(blocks) - limit
+        blocks = blocks[:limit]
+    lines = [line for block in blocks for line in block]
+    if omitted:
+        lines.append(f"... {omitted} more match(es) left out (--limit {limit})")
     if eid_match:
         files = catalog.get(f"E{eid_match.group(1)}", [])
         lines.append("Evidence files: " + (", ".join(files) if files else "none"))
@@ -1498,6 +1521,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check", help="validate sources and fail if outputs are stale")
     q = sub.add_parser("query", help="look up an entity, address, word, or E-ID")
     q.add_argument("term")
+    q.add_argument("--short", action="store_true",
+                   help="per match only the header, frontier State and record ids (F-098)")
+    q.add_argument("--limit", type=int, metavar="N", help="print only the first N matches")
     t = sub.add_parser("todo", help="list records still waiting for a deep review")
     t.add_argument("area", nargs="?", help="limit to one area")
     parser.add_argument("--no-cache", action="store_true",
@@ -1549,7 +1575,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"{len(frozen)} area sets")
             sys.stdout.write(debt_report(areas))
             return 0
-        sys.stdout.write(query(args.term))
+        sys.stdout.write(query(args.term, short=args.short, limit=args.limit))
         return 0
     except MapError as exc:
         for problem in exc.problems:

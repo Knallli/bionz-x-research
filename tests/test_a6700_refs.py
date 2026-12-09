@@ -361,5 +361,26 @@ class FieldAccessTest(unittest.TestCase):
         self.assertEqual([s["site"] - BASE for s in only3], [0x06, 0x14])
 
 
+class FieldFilterTest(unittest.TestCase):
+    def test_base_loaded_from(self):
+        # F-095: the outermost load decides.
+        self.assertTrue(refs.base_loaded_from("[arg r0+0x8]", 8))
+        self.assertTrue(refs.base_loaded_from("[[r4+0x30]+0x8]", 8))
+        self.assertFalse(refs.base_loaded_from("[[r4+0x8]+0x30]", 8))
+        self.assertFalse(refs.base_loaded_from("arg r0", 8))
+        self.assertFalse(refs.base_loaded_from(None, 8))
+        self.assertTrue(refs.base_loaded_from("[r4-0x4]", -4))
+
+    def test_post_indexed_rows_at_offset_0(self):
+        # F-096: str.w r1, [r0], #4 (F840 1B04) and strd r2, r3, [r0], #8 (E8E0 2302).
+        rows = refs.field_rows(0xF840, 0x1B04, 4)
+        self.assertEqual([(o, (i >> 18) & 7, (i >> 16) & 1) for o, i in rows], [(0, 5, 1)])
+        rows = refs.field_rows(0xE8E0, 0x2302, 4)
+        self.assertEqual([o for o, _i in rows], [0, 4])
+        self.assertEqual(refs.FORM_NAMES[5], "post")
+        # pre-indexed with offset stays at its offset: str.w r1, [r0, #4]! (F840 1F04)
+        self.assertEqual(refs.field_rows(0xF840, 0x1F04, 4)[0][0], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

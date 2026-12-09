@@ -17,7 +17,7 @@ use std::fs;
 use std::io::Write;
 use std::process::ExitCode;
 
-const MAGIC: &[u8; 8] = b"A6IDX004";
+const MAGIC: &[u8; 8] = b"A6IDX005";
 const MOVT_WINDOW: usize = 24; // bytes after a MOVW that may hold its MOVT
 const VCALL_WINDOW: usize = 16; // bytes searched backwards for each LDR of a virtual call
 const NAME_MAX: usize = 256;
@@ -141,7 +141,18 @@ fn field_rows(h: u32, h2: u32, ln: usize, out: &mut Vec<(u32, u32)>) {
     if let Some(fam) = imm8_fam(top) {
         if (h2 & 0x0E00) == 0x0E00 {
             out.push((h2 & 0xFF, facc(fam, rn, h2 >> 12, (h2 >> 8) & 1, 2)));
+        } else if (h2 & 0x0D00) == 0x0900 {
+            // F-096: post-indexed `[rN],#+-imm` accesses offset 0 (form 5 "post").
+            out.push((0, facc(fam, rn, h2 >> 12, 1, 5)));
         }
+        return;
+    }
+    let pm = h & 0xFF70;
+    if pm == 0xE860 || pm == 0xE870 {
+        // F-096: strd/ldrd post-indexed.
+        let fam = if pm == 0xE860 { 8 } else { 9 };
+        out.push((0, facc(fam, rn, h2 >> 12, 1, 5)));
+        out.push((4, facc(fam, rn, (h2 >> 8) & 0xF, 1, 5)));
         return;
     }
     let m = h & 0xFFD0;
