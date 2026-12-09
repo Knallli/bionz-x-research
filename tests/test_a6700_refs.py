@@ -1,0 +1,163 @@
+"""Hermetic tests for tools.research.a6700_refs on a constructed Thumb-2 blob.
+
+The native indexer is compared byte-for-byte with the pure-Python builder when it is built
+(``cargo build --release --manifest-path tools/native/a6700-index/Cargo.toml``); otherwise
+that test is skipped and every query test runs on the Python index.
+"""
+from __future__ import annotations
+
+import io
+import json
+import struct
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from tools.research import a6700_refs as refs
+
+BASE = 0x108000
+SIZE = 0x1000
+FN_A, FN_B, FN_C, FN_D = 0x000, 0x040, 0x100, 0x140
+POOL = 0x180
+TINFO, NAME, VTGROUP = 0x400, 0x420, 0x500
+VT = VTGROUP + 8                # address point (first slot)
+
+
+def _bl(src: int, dst: int, link: bool = True) -> bytes:
+    off = dst - (src + 4)
+    s = 1 if off < 0 else 0
+    imm = off & 0x1FFFFFF
+    i1, i2 = (imm >> 23) & 1, (imm >> 22) & 1
+    j1, j2 = (i1 ^ 1) ^ s, (i2 ^ 1) ^ s
+    h1 = 0xF000 | (s << 10) | ((imm >> 12) & 0x3FF)
+    h2 = (0xD000 if link else 0x9000) | (j1 << 13) | (j2 << 11) | ((imm >> 1) & 0x7FF)
+    return struct.pack("<HH", h1, h2)
+
+
+def _mov16(top: bool, rd: int, imm: int) -> bytes:
+    h1 = (0xF2C0 if top else 0xF240) | (((imm >> 11) & 1) << 10) | ((imm >> 12) & 0xF)
+    h2 = (((imm >> 8) & 7) << 12) | (rd << 8) | (imm & 0xFF)
+    return struct.pack("<HH", h1, h2)
+
+
+def make_blob() -> bytes:
+    b = bytearray(SIZE)
+
+    def put(off: int, data: bytes) -> None:
+        b[off:off + len(data)] = data
+
+    hw = lambda *v: struct.pack(f"<{len(v)}H", *v)  # noqa: E731
+    # A: push {r4,lr}; nop; bl C; pop {r4,pc}
+    put(FN_A, hw(0xB510, 0xBF00) + _bl(BASE + FN_A + 4, BASE + FN_C) + hw(0xBD10))
+    # B: push {r7,lr}; b.w C (tail)
+    put(FN_B, hw(0xB580) + _bl(BASE + FN_B + 2, BASE + FN_C, link=False))
+    # C: push {r4,lr}; movw r0,#0x1234 (32-bit, so C+6 is mid-instruction); pop {r4,pc}
+    put(FN_C, hw(0xB510) + _mov16(False, 0, 0x1234) + hw(0xBD10))
+    # D: push {r4,lr}; movw/movt r3 = vtable group; ldr r0,[pc,#lit] (= C|1);
+    #    ldr r1,[r0]; ldr r2,[r1,#8]; blx r2; pop {r4,pc}
+    grp = BASE + VTGROUP
+    code = hw(0xB510) + _mov16(False, 3, grp & 0xFFFF) + _mov16(True, 3, grp >> 16)
+    ldr_at = FN_D + len(code)
+    lit_imm = (POOL - ((ldr_at + 4) & ~3)) // 4
+    code += hw(0x4800 | lit_imm, 0x6801, 0x688A, 0x4790, 0xBD10)
+    put(FN_D, code)
+    put(POOL, struct.pack("<I", BASE + FN_C + 1))
+    # RTTI: typeinfo {vptr, name}; name string; vtable group {offset_to_top, typeinfo, slots}
+    put(TINFO, struct.pack("<II", 0, BASE + NAME))
+    put(NAME, b"N3Foo3BarE\x00")
+    put(VTGROUP, struct.pack("<5I", 0, BASE + TINFO, BASE + FN_A + 1, BASE + FN_C + 1,
+                             BASE + FN_B + 1))
+    return bytes(b)
+
+
+class RefsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.dir = Path(cls.tmp.name)
+        cls.data = make_blob()
+        cls.image = cls.dir / "blob.bin"
+        cls.image.write_bytes(cls.data)
+        cls.blob = refs.build_index_python(cls.data, BASE)
+        cls.ix = refs.Index(cls.blob, cls.data)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.tmp.cleanup()
+
+    def test_native_matches_python(self) -> None:
+        binary = refs.native_binary()
+        if binary is None:
+            self.skipTest("native indexer not built")
+        out = self.dir / "native.idx"
+        refs.build_index_native(self.image, BASE, out, binary)
+        self.assertEqual(out.read_bytes(), self.blob)
+
+    def test_who_lists_every_reference_kind(self) -> None:
+        res = refs.cmd_who(self.ix, BASE + FN_C + 1)
+        self.assertEqual(res["function"]["entry"], BASE + FN_C)
+        r = res["refs"]
+        calls = {(c["kind"], c["function"]) for c in r["calls"]}
+        self.assertEqual(calls, {("bl", BASE + FN_A), ("b.w", BASE + FN_B)})
+        self.assertEqual([(x["function"], x["literal"]) for x in r["ldr_literal"]],
+                         [(BASE + FN_D, BASE + POOL)])
+        slots = [w["vtable"] for w in r["words"] if "vtable" in w]
+        self.assertEqual(len(slots), 1)
+        self.assertEqual((slots[0]["base"], slots[0]["slot"], slots[0]["class"]),
+                         (BASE + VT, 1, "Foo::Bar"))
+        self.assertEqual(len(r["words"]), 2)   # pool word and vtable slot
+
+    def test_mid_instruction_snaps_and_warns(self) -> None:
+        res = refs.cmd_who(self.ix, BASE + FN_C + 4)
+        self.assertEqual(res["function"]["entry"], BASE + FN_C)
+        self.assertEqual(res["boundary"]["status"], "mid-instruction")
+        self.assertEqual(res["boundary"]["insn"], BASE + FN_C + 2)
+        self.assertIn("WARNING", refs.format_result("who", res))
+
+    def test_vtable_and_constructor(self) -> None:
+        res = refs.cmd_vtable(self.ix, BASE + VT + 4)
+        vt = res["vtable"]
+        self.assertEqual((vt["base"], vt["count"], vt["rtti"], vt["class"]),
+                         (BASE + VT, 3, "N3Foo3BarE", "Foo::Bar"))
+        self.assertEqual([s["target"] for s in res["slots"]],
+                         [BASE + FN_A, BASE + FN_C, BASE + FN_B])
+        mv = res["materialized_by"]["movw_movt"]
+        self.assertEqual([(m["value"], m["function"], m["rd"]) for m in mv],
+                         [(BASE + VTGROUP, BASE + FN_D, 3)])
+
+    def test_vcalls_pattern(self) -> None:
+        self.assertEqual(refs.cmd_vcalls(self.ix, 0x4, None, False)["sites"], [])
+        res = refs.cmd_vcalls(self.ix, 0x8, "Bar", True)
+        (site,) = res["sites"]
+        self.assertEqual((site["function"], site["obj_reg"], site["vptr_reg"], site["fn_reg"]),
+                         (BASE + FN_D, 0, 1, 2))
+        self.assertEqual(res["classes"][0]["impl"], BASE + FN_B)
+
+    def test_tree(self) -> None:
+        res = refs.cmd_tree(self.ix, BASE + FN_C, 2)
+        kinds = sorted(c["kind"] for c in res["tree"]["callers"])
+        self.assertEqual(kinds, ["b.w", "bl", "ldr-literal", "vtable", "word"])
+        bl = next(c for c in res["tree"]["callers"] if c["kind"] == "bl")
+        # A is itself only referenced by the vtable slot 0
+        self.assertEqual([c["kind"] for c in bl["node"]["callers"]], ["vtable"])
+
+    def test_demangle(self) -> None:
+        self.assertEqual(refs.demangle("N3VDF25DevCmdSetLineOutSequencerE"),
+                         "VDF::DevCmdSetLineOutSequencer")
+        self.assertEqual(refs.demangle("7Example"), "Example")
+        self.assertEqual(refs.demangle("St9exception"), "St9exception")
+
+    def test_cli_json_with_python_engine(self) -> None:
+        buf = io.StringIO()
+        argv = ["--image", str(self.image), "--base", hex(BASE), "--engine", "python",
+                "--cache-dir", str(self.dir / "cache"), "--json", "who", hex(BASE + FN_C)]
+        with redirect_stdout(buf):
+            self.assertEqual(refs.main(argv), 0)
+        res = json.loads(buf.getvalue())
+        self.assertEqual(res["index_build"]["engine"], "python")
+        self.assertEqual(len(res["refs"]["calls"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

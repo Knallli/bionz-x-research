@@ -1,0 +1,12 @@
+[package]
+name = "a6700-index"
+version = "0.1.0"
+edition = "2021"
+description = "One-pass reference index for the a6700 CP Thumb-2 image (tools.research.a6700_refs)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

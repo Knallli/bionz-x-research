@@ -600,6 +600,37 @@ most of them kernel modules. `--analyze` is for a raw copy this tool opened and 
 program another agent has analysed. The dump index (`a6700_dump_index build`) reads the strmaps, so
 rebuild it after them.
 
+### 2.11 CP reference index (`a6700_refs`, P-002)
+
+"Who calls or references this CP address" is one call, not a scanner per question:
+
+```sh
+cargo build --release --manifest-path tools/native/a6700-index/Cargo.toml   # once per host
+python -m tools.research.a6700_refs who 0x6BB232          # snaps to fn 0x6BB1FC, warns mid-instruction
+python -m tools.research.a6700_refs tree 0xB818B2 --depth 4
+python -m tools.research.a6700_refs vtable 0xD050AC       # slots, RTTI class, constructors
+python -m tools.research.a6700_refs vcalls --offset 0x64 --class DevCmdSetLineOut [--local]
+python -m tools.research.a6700_refs build                 # rebuild and print row counts and timing
+```
+
+- Addresses are Ghidra addresses (file offset + `0x108000`), the `a6700_disasm --space ghidra`
+  convention; the default image is `cpapp-b.bin` from `a6700_address_map`. Other flat images take
+  `--image PATH --base 0x...`. Every command takes `--json`.
+- The first query builds a git-ignored index in `artifacts/.cache/a6700_refs/`, keyed by the image
+  sha256 (native: about 0.2 s; pure-Python fallback when the binary is not built: about 4 s; both
+  write identical bytes). Later queries take about 0.1 s including interpreter start.
+- The binary is per host: Windows builds `target/release/a6700-index.exe`, WSL builds
+  `target/release/a6700-index` in the same crate (or set `A6700_INDEX_BIN`). `--engine python`
+  forces the fallback.
+- Indexed: Thumb-2 BL/BLX/B.W and A32 BL/BLX immediates, MOVW+MOVT pairs (same register, 24 bytes),
+  LDR literals, aligned in-image pointer words, vtable candidates (runs of Thumb code pointers) with
+  Itanium RTTI names, and `ldr rV,[rObj]; ldr rF,[rV,#off]; blx rF` virtual calls. Constructors are
+  found through the group start (`vtable - 8`), which is what the CP constructors load.
+- It is a raw pattern scan: data that decodes as code gives false records, and function entries are
+  candidates (BL targets, vtable slots, prologues). B.W targets are listed as "b.w (tail call or long
+  jump)" and never used to snap a caller. "No references" means no direct, tail, constant or table
+  reference; other register-indirect calls are not indexed. Confirm leads in Ghidra.
+
 ## 3. Probe conventions
 
 ### 3.0 Run controller mode (default; acceptance E9399, snapshots E9396, rules in `docs/a6700-cp/FINDINGS.md` section (e))
