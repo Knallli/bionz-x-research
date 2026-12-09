@@ -398,14 +398,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
 
-### F-094 `--machine-barrier` with `--like` (older binary) passes the dry run and fails at pair resume
-- Type: bug
-- Category: runs/rungs
-- Status: open; the dry run should check the binary before launch (owner: a6700_gate_run)
-- Occurrences:
-  - 2026-12-09 E9639: `--like e9636-dp1 --machine-barrier` dry-run OK; the run stopped at pair resume at epoch 32900 with "QEMU binary has no timebase-barrier properties (predates emulators 60d1eab)", about 1 min lost and one run name burned (receipt kept as e9639-g1).
-- Idea: `--dry-run` (and the launch refusal) should check that the chosen QBIN has the property that `--machine-barrier` needs, and name the binary to use.
-
 ### F-095 `writes --base-from` cannot filter by base provenance
 - Type: improvement
 - Category: tooling
@@ -438,19 +430,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9639: two queries (0x1F8884 and DevPanel) printed about 30 KB of map text, most of it not needed for the question (the State line and the newest C-records were what mattered).
 - Idea: `--limit N` and a `--short` mode that prints the `State` line and the record ids only.
-
-### F-099 `a6700_gate_hits` run from Git Bash with a UNC or `/home` path resolves to a Windows path
-- Type: bug
-- Category: tooling
-- Status: open; doc line in section 3.2 would also help (run gate_hits from WSL with the WSL path)
-- Occurrences:
-  - 2026-12-09 E9639: `//wsl.localhost/Debian/home/simon/a6700-runs/<run>` under Git Bash was rewritten to `C:\Program Files\Git\home\simon\...` and reported "no pc_gates.log"; the same command from WSL with `/home/simon/a6700-runs/<run>` worked (about 2 turns).
-- Idea: accept the `\\wsl.localhost\Debian\...` form, or print the resolved path in the error, or name the WSL-only invocation in the docs.
-
-### F-100 `a6700_gate_run` needs an AP gate file even for a CP-only question
-- Type: improvement
-- Category: runs/rungs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639: the launcher refused a CP-only gate set ("give both --gates-cp and --gates-ap, or neither"), so the run reused the AP gate file of another E-id (`e9636_dp_ap_gates.txt`) to launch. The naming rule (gate files named after the task's own E-id) was broken for that file.
-- Idea: allow `--gates-cp` alone (the AP set empty), or an explicit `--ap-none`.

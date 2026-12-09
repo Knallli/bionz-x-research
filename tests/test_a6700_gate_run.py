@@ -422,11 +422,16 @@ class PlanTests(unittest.TestCase):
             plan = gr.build_plan(self.args, environ=env)
         self.assertTrue(plan.managed["QBIN"].startswith(str(self.base / "qemu")))
 
-    def test_gate_files_must_come_in_pairs_and_exist(self):
-        bad = SimpleNamespace(**dict(vars(self.args), gates_ap=None))
-        with self.assertRaises(gr.GateRunError) as ctx:
-            gr.build_plan(bad, environ=self.env)
-        self.assertIn("both", str(ctx.exception))
+    def test_gate_files_one_side_alone_and_must_exist(self):
+        # F-100: one side alone is allowed; the other side gets no gate file.
+        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_ap=None)), environ=self.env)
+        self.assertEqual(plan.managed["GATES"], "1")
+        self.assertIn("CP_GATES", plan.managed)
+        self.assertNotIn("AP_GATES", plan.managed)
+        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_cp=None, name="t2")),
+                             environ=self.env)
+        self.assertEqual(set(plan.gate_files), {"ap"})
+        self.assertNotIn("CP_GATES", plan.managed)
         missing = SimpleNamespace(**dict(vars(self.args), gates_cp=str(self.base / "nope.txt")))
         with self.assertRaises(gr.GateRunError) as ctx:
             gr.build_plan(missing, environ=self.env)
@@ -770,8 +775,23 @@ class MachineBarrierArgTests(unittest.TestCase):
     setUp = PlanTests.setUp
     tearDown = PlanTests.tearDown
 
+    def test_flag_refused_for_binary_without_barrier(self):
+        # F-094: the binary is checked before launch (dry run included).
+        self.args.machine_barrier = True
+        with self.assertRaises(gr.GateRunError) as ctx:
+            gr.build_plan(self.args, environ=self.env)
+        self.assertIn("timebase-barrier", str(ctx.exception))
+        old = self.base / "old-qemu"
+        old.write_bytes(b"x" * 10)
+        (self.qbin_dir / "qemu-system-aarch64").write_bytes(b"\0" * 5 + gr.BARRIER_MARKER + b"\0")
+        self.args.qbin = str(old)
+        with self.assertRaises(gr.GateRunError) as ctx:
+            gr.build_plan(self.args, environ=self.env)
+        self.assertIn("--qbin " + str(self.qbin_dir / "qemu-system-aarch64"), str(ctx.exception))
+
     def test_flag_passes_through_and_refuses_saves(self):
         self.args.machine_barrier = True
+        (self.qbin_dir / "qemu-system-aarch64").write_bytes(gr.BARRIER_MARKER)
         plan = gr.build_plan(self.args, environ=self.env)
         self.assertEqual(plan.argv[-1], "--machine-barrier")
         self.args.save_tag, self.args.save_from = "p", 40000

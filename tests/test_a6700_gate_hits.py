@@ -63,5 +63,24 @@ class GateHitsTest(unittest.TestCase):
         self.assertEqual(r["mapped"]["0x7f10000020"], "libx.so+0x20")
 
 
+class WslPathTest(unittest.TestCase):
+    def test_unc_forms(self):
+        # F-099
+        for text in ("//wsl.localhost/Debian/home/u/runs/r1", "\\\\wsl.localhost\\Debian\\home\\u\\runs\\r1",
+                     "//wsl$/Debian/home/u/runs/r1"):
+            self.assertEqual(str(gh.normalize_run_path(text, on_windows=False)).replace("\\", "/"),
+                             "/home/u/runs/r1")
+            if gh.os.name == "nt":
+                self.assertEqual(str(gh.normalize_run_path(text, on_windows=True)),
+                                 "\\\\wsl.localhost\\Debian\\home\\u\\runs\\r1")
+        self.assertEqual(gh.normalize_run_path("runs/r1", on_windows=False), Path("runs/r1"))
+
+    def test_missing_log_names_resolved_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(gh.HitsError) as ctx:
+                gh.find_logs(Path(d), None)
+            self.assertIn("resolved path", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

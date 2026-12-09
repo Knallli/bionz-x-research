@@ -838,6 +838,27 @@ def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = No
             "python": Path(repo_python(ROOT, venv=venv))}
 
 
+#: A string only a QEMU built from emulators 60d1eab or later carries (a6700_timebase.BARRIER_PROPS).
+BARRIER_MARKER = b"timebase-barrier-stats"
+
+
+def qbin_has_barrier(path: Path) -> bool:
+    """F-094: whether a QEMU binary carries the timebase-barrier properties ``--machine-barrier`` needs
+    (static scan for the property name; the pair-resume check asks the same over QMP)."""
+    try:
+        with open(path, "rb") as fh:
+            tail = b""
+            while True:
+                chunk = fh.read(1 << 22)
+                if not chunk:
+                    return False
+                if BARRIER_MARKER in tail + chunk:
+                    return True
+                tail = chunk[-len(BARRIER_MARKER):]
+    except OSError:
+        return False
+
+
 def preset_qbin(preset: dict, environ: dict) -> Path:
     """The binary a preset names (below ``A6700_QEMU_BUILD``), whatever ``QBIN``/``--qbin`` say."""
     build = os.path.expanduser(environ.get("A6700_QEMU_BUILD")
@@ -934,10 +955,14 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         raise GateRunError("--prefix: letters, digits and _ . - only")
     if args.epoch <= 0 or args.budget <= 0:
         raise GateRunError("--epoch and --budget must be positive")
-    if bool(args.gates_cp) != bool(args.gates_ap):
-        raise GateRunError("give both --gates-cp and --gates-ap, or neither (the launcher needs both files)")
     paths = resolve_paths(environ, preset, getattr(args, "qbin", None))
     pq = preset_qbin(preset, environ)
+    if getattr(args, "machine_barrier", False) and not qbin_has_barrier(paths["qbin"]):
+        good = [c for c in (pq,) if c.resolve() != paths["qbin"].resolve() and qbin_has_barrier(c)]
+        raise GateRunError(
+            f"--machine-barrier: QEMU binary {paths['qbin']} has no timebase-barrier properties (it predates "
+            "emulators 60d1eab; F-094)" + (f"; use --qbin {good[0]} (the preset {args.preset} binary has them)"
+                                           if good else "; rebuild QEMU from emulators 60d1eab or later"))
     if paths["qbin"].resolve() != pq.resolve():
         qsha, psha = file_sha256(paths["qbin"]), file_sha256(pq)
         if qsha != psha:
@@ -951,9 +976,12 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     if not manifest.is_file():
         raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest} (check A6700_PAIR_ROOT)")
     gate_files: Dict[str, GateFile] = {}
+    # F-100: either side may be given alone; the other side then runs without the gate plugin.
     if args.gates_cp:
         gate_files["cp"] = load_gate_file(Path(args.gates_cp), "CP")
+    if args.gates_ap:
         gate_files["ap"] = load_gate_file(Path(args.gates_ap), "AP")
+    if gate_files:
         if not paths["plugin"].is_file():
             raise GateRunError(f"gate plugin not found: {paths['plugin']} (set A6700_GATE_PLUGIN)")
     name, notes = normalize_name(args.prefix, args.name)
@@ -981,8 +1009,9 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         "GATES": "1" if gate_files else "0",
     }
     if gate_files:
-        managed.update({"A6700_GATE_PLUGIN": str(paths["plugin"]),
-                        "CP_GATES": gate_files["cp"].path, "AP_GATES": gate_files["ap"].path})
+        managed["A6700_GATE_PLUGIN"] = str(paths["plugin"])
+        for comp in gate_files:
+            managed[f"{comp.upper()}_GATES"] = gate_files[comp].path
     cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts)
@@ -1991,7 +2020,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--rung", help="pair rung name under A6700_PAIR_ROOT (for example e9590)")
     ap.add_argument("--preset", help="binary/rebind preset (see --list-presets)")
-    ap.add_argument("--gates-cp", help="CP gate file (both gate files or neither)")
+    ap.add_argument("--gates-cp", help="CP gate file (F-100: either side alone is allowed; the other side then runs without gates)")
     ap.add_argument("--gates-ap", help="AP gate file")
     ap.add_argument("--epoch", type=int, default=60000, help="stop epoch (default 60000)")
     ap.add_argument("--name", help="run name; the run directory is <prefix>-<name>")

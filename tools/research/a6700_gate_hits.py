@@ -167,8 +167,24 @@ def map_addr(maps: list, addr: int) -> str:
 
 # ---- run layout -----------------------------------------------------------------------
 
+_WSL_UNC = re.compile(r"^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]([^\\/]+)(?:[\\/](.*))?$", re.IGNORECASE)
+
+
+def normalize_run_path(text: str, on_windows: bool | None = None) -> Path:
+    """F-099: accept ``\\\\wsl.localhost\\<distro>\\...`` and ``//wsl.localhost/<distro>/...`` (also
+    ``wsl$``). On Windows the UNC form is kept (backslashes); inside WSL/Linux it becomes the POSIX path."""
+    on_windows = (os.name == "nt") if on_windows is None else on_windows
+    m = _WSL_UNC.match(str(text))
+    if not m:
+        return Path(os.path.expanduser(str(text)))
+    distro, rest = m.group(1), (m.group(2) or "").replace("\\", "/").strip("/")
+    if on_windows:
+        return Path("\\\\wsl.localhost\\" + distro + "\\" + rest.replace("/", "\\"))
+    return Path("/" + rest)
+
+
 def find_logs(run: Path, comp: str | None) -> list[tuple[str, Path]]:
-    run = run.expanduser()
+    run = normalize_run_path(str(run))
     direct = log_store.resolve_log(run) if run.name.startswith(GATE_LOG) else None
     if direct is not None:
         return [(run.parent.name, direct)]
@@ -184,7 +200,9 @@ def find_logs(run: Path, comp: str | None) -> list[tuple[str, Path]]:
         if log is not None:
             out.append((run.name, log))
     if not out:
-        raise HitsError(f"{run}: no pc_gates.log[.gz] (looked in ap/, cp/ and the directory)")
+        raise HitsError(f"{run}: no pc_gates.log[.gz] (looked in ap/, cp/ and the directory; resolved path "
+                        f"{run.absolute()}; from Git Bash a /home/... path is rewritten to a Windows path: run "
+                        "from WSL with the WSL path, or pass //wsl.localhost/<distro>/home/...)")
     return out
 
 

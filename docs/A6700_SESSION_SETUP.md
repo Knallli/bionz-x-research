@@ -905,7 +905,8 @@ python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6   # ta
 python -m tools.research.a6700_gate_run --list-presets
 ```
 
-- Both gate files are checked against the `pc_gate_trace` loader rules (8 tokens and 8 `regs=`
+- `--gates-cp` and `--gates-ap` may each be given alone (F-100); the other side then runs without the
+  gate plugin. Gate files are checked against the `pc_gate_trace` loader rules (8 tokens and 8 `regs=`
   per line, `deref=`/`deref2=` syntax and 1..64 byte lengths, `rel` signatures, `after=`
   targets) before anything starts; each problem is printed as `file:line`.
 - `--preset` selects the QEMU binary and the recorded rebind environment (`PRESETS` in the
@@ -940,7 +941,9 @@ python -m tools.research.a6700_gate_run --list-presets
   streamed by the native `tools/native/a6700-gatelog` (build it like the index; about 8x faster
   than the Python fallback on a 26 MB `.gz` CP log). AP `pc` is shown as `base+offset` of the
   gate's module; `x30` is `unmapped` unless a `/proc/<pid>/maps` text is given (`--maps` or
-  `ap/maps.txt`), because the plugin logs only the gate module's base.
+  `ap/maps.txt`), because the plugin logs only the gate module's base. RUN may be
+  `//wsl.localhost/<distro>/home/...` or `\\wsl.localhost\<distro>\...` (F-099); under Git Bash a bare
+  `/home/...` is rewritten to a Windows path, so run it from WSL with the WSL path or use the UNC form.
 - **Positive control (F-041):** every gated run gets the preset's control gate (e9590: CP
   `ctl_cp_sys_ev_notify abs 1e396c`; a CP file that already gates that address keeps its own label),
   written to `<runs>/<prefix>-<name>.cp_gates.txt`; the summary warns when the control has zero hits.
@@ -974,7 +977,8 @@ python -m tools.research.a6700_gate_run --list-presets
   handles only held boundaries (frames, runctl stops, the `--epoch` stop) and merges the skipped rows
   from `barrier-{ap,cp}.log`, so `timebase-samples.jsonl` is the same stream. Receipt: harness.json
   `timebase.machine_barrier`, `.gate.json` `machine_barrier_stats`. Refused with `--save-tag`, link-*
-  targets and binaries without the property; `--until-hit` stops at the next held boundary. Rung e9590
+  targets and binaries without the property (F-094: `--dry-run` and the launch scan the chosen binary,
+  `--like` ones included, and name the preset binary when that one has it); `--until-hit` stops at the next held boundary. Rung e9590
   to 46000 (`mb-*`): byte-identical gated and ungated, also 4 in parallel; 76.7 s -> 38.6 s ungated,
   83.2 s -> 43.3 s gated. Not the default yet.
 - **Binary and long waits (F-090, F-091):** `--list-presets` and `--dry-run` print the binary path and

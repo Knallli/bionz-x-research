@@ -22,7 +22,8 @@
 #                    ("cp-front-key=on") and flag-off controls ("pciedma-strict=off")
 #   CP_MORE, AP_MORE extra CP / AP runner arguments; CP flag-off control:
 #                    CP_MORE="--qemu-arg=-machine --qemu-arg=cp-vph-sync=off"
-#   GATES=1          PC gates: needs A6700_GATE_PLUGIN, CP_GATES and AP_GATES (files)
+#   GATES=1          PC gates: needs A6700_GATE_PLUGIN and CP_GATES and/or AP_GATES (files; F-100:
+#                    a side without a gate file runs without the gate plugin)
 #   LEGACY_RUNG_QEMU  sha256 of the binary a pre-E9605 rung was saved with (for example the e9594 rung:
 #                    f81609a05e3c4c11040ca65a3f0d312a89c9044acc187ddd46f7d501b9a1ad1e): exports the recorded
 #                    rebind (A6700_REBIND_QEMU plus the dropped explicit tokens of the E9465/E9594 option set)
@@ -56,9 +57,10 @@ if [ -n "${LEGACY_RUNG_QEMU:-}" ]; then
 fi
 APG=; CPG=
 if [ "${GATES:-0}" = 1 ]; then
-  : "${A6700_GATE_PLUGIN:?GATES=1 needs A6700_GATE_PLUGIN}" "${CP_GATES:?GATES=1 needs CP_GATES}" "${AP_GATES:?GATES=1 needs AP_GATES}"
-  CPG="--gates $CP_GATES --pc-gate-plugin $A6700_GATE_PLUGIN "
-  APG="--gates $AP_GATES --pc-gate-plugin $A6700_GATE_PLUGIN "
+  : "${A6700_GATE_PLUGIN:?GATES=1 needs A6700_GATE_PLUGIN}"
+  [ -n "${CP_GATES:-}${AP_GATES:-}" ] || { echo "GATES=1 needs CP_GATES and/or AP_GATES" >&2; exit 2; }
+  [ -n "${CP_GATES:-}" ] && CPG="--gates $CP_GATES --pc-gate-plugin $A6700_GATE_PLUGIN "
+  [ -n "${AP_GATES:-}" ] && APG="--gates $AP_GATES --pc-gate-plugin $A6700_GATE_PLUGIN "
 fi
 # The harness base option list (a6700_link_harness.AP_MACHINE_OPTS) carries cp-stub=on; only add stand-ins.
 MO=()
