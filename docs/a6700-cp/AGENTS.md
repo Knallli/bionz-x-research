@@ -62,7 +62,11 @@ Example of the ledger write path (setup section 2.12):
 Other kinds are `label`, `comment`, `slot` and `field`; use `ap:<program>` for the AP ledger. The
 command validates the entry, writes the ledger and applies it live to the derived Ghidra, so the
 next agent sees the name in typed C right away. Port 8093 refuses edits, so `add` is the only
-way in.
+way in. `ap:libosal_uipc` and `ap:osal_uipc` apply headless onto the derived appfw and kmods
+projects. A brief that says "Ghidra read-only" still allows the ledger: use
+`annotations add ... --no-apply` (validates and writes the ledger only); the coordinator runs
+`annotations apply cp` or `apply ap` afterwards. `add` prints the names already at that address
+(other kind, vtable slot impl); C types `uint`, `int`, `undefined4` map to `u32`/`i32`.
 
 ## Hard rules
 

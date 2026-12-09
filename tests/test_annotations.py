@@ -102,6 +102,11 @@ class AnnotationsTest(unittest.TestCase):
         self.assertEqual(out["index_entries"], [0x1300])
         self.assertNotEqual(an.ledger_hash(out, "a"), an.ledger_hash(out, "b"))
 
+    def test_c_type_aliases(self):   # F-138
+        p = an.parse_prototype("uint f(int a, undefined4 * b)")
+        self.assertEqual(p["ret"]["base"], "u32")
+        self.assertEqual([q["type"]["base"] for q in p["params"]], ["i32", "u32"])
+
 
 
 # ---- multi-program ledger, ELF checks, RTTI anchors, add, names (hermetic fixtures)
@@ -249,6 +254,11 @@ class MultiProgramTest(AnnotationsTest):
                      replace=True)
         fns = tomllib.loads(path.read_text(encoding="utf-8"))["program"]["kmod"]["function"]
         self.assertEqual(sorted(f["name"] for f in fns), ["core", "h2"])
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(an.LedgerError):   # F-134
+            an.add_entry(root, "ap:kmod", "label", {"addr": 0x100038, "name": "h3", "evidence": ["E0042"]})
+        self.assertIn("function h2", out.getvalue())
         before = path.read_text(encoding="utf-8")
         with self.assertRaises(an.LedgerError) as cm:  # evidence id without a record: rejected
             an.add_entry(root, "ap:kmod", "label", {"addr": 0x100104, "name": "x", "evidence": ["E0042"]})
@@ -321,3 +331,19 @@ class ProjectLockTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ApDerivedApplyTest(unittest.TestCase):
+    def test_plan_ap_apply_process_or_import(self):
+        rec = {"project_dir": "/d/kmods-1", "project_name": "kmods-1"}
+        data = {"image": "artifacts/x/osal_uipc.ko", "base": 0x100000}
+        cfg = {"ghidra_home": "/g"}
+        from unittest import mock
+        with mock.patch("tools.research.ghidra_mcp.resolve_analyze_headless", return_value="aH"):
+            argv, files = an.plan_ap_apply(Path("/r"), "ap:osal_uipc", rec, data, cfg, imported=True)
+            self.assertEqual(argv[3:6], ["-process", "osal_uipc.ko", "-recursive"])
+            self.assertTrue(files["applied"].endswith("ap-osal_uipc.applied.json"))
+            argv, _ = an.plan_ap_apply(Path("/r"), "ap:osal_uipc", rec, data, cfg, imported=False)
+            self.assertIn("-import", argv)
+            self.assertEqual(argv[argv.index("-loader-imagebase") + 1], "100000")
+        self.assertEqual(set(an.AP_DERIVED.values()), {"appfw", "kmods"})

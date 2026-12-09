@@ -55,6 +55,14 @@ PROTO_RE = re.compile(r"^(?P<ret>[^()]+?)\s*\((?P<args>[^()]*)\)$")
 
 PRIMS = {"void": 0, "u8": 1, "i8": 1, "bool": 1, "char": 1, "u16": 2, "i16": 2,
          "u32": 4, "i32": 4, "u64": 8, "i64": 8}
+# C and Ghidra spellings accepted for the ledger primitives (F-138).
+TYPE_ALIASES = {"uint": "u32", "int": "i32", "unsigned": "u32", "undefined4": "u32",
+                "uint32_t": "u32", "int32_t": "i32", "s32": "i32", "uchar": "u8",
+                "undefined1": "u8", "byte": "u8", "uint8_t": "u8", "int8_t": "i8", "s8": "i8",
+                "ushort": "u16", "short": "i16", "undefined2": "u16", "uint16_t": "u16",
+                "int16_t": "i16", "s16": "i16", "ulonglong": "u64", "longlong": "i64",
+                "undefined8": "u64", "uint64_t": "u64", "int64_t": "i64", "s64": "i64",
+                "undefined": "u8"}
 ARCH_PTR = {"arm32": 4, "aarch64": 8}
 INACTIVE_CLAIMS = ("refuted", "retracted")
 
@@ -158,7 +166,8 @@ def parse_type(text: str) -> dict:
     if not m:
         raise LedgerError(f"bad type {text!r}")
     n = m.group("n")
-    return {"base": m.group("base"), "ptr": len(m.group("ptr")),
+    base = m.group("base")
+    return {"base": TYPE_ALIASES.get(base, base), "ptr": len(m.group("ptr")),
             "count": int(n, 0) if n else 0}
 
 
@@ -316,7 +325,9 @@ def validate(data: dict, cat: Catalog, name: str = "ledger") -> Report:
             rep.errors.append(f"{owner}: {exc}")
             return None
         if t["base"] not in PRIMS and t["base"] not in known:
-            rep.errors.append(f"{owner}: unknown type {t['base']!r}")
+            rep.errors.append(f"{owner}: unknown type {t['base']!r} (primitives: "
+                              f"{', '.join(PRIMS)}; C aliases such as uint/int map to them; "
+                              "or a struct/vtable struct of this program)")
             return None
         if t["base"] == "void" and not t["ptr"]:
             rep.errors.append(f"{owner}: void needs a pointer")
@@ -1156,6 +1167,79 @@ def apply_ledger(root: Path, program: str, config: dict, *, live: bool = True, l
     return {"mode": mode, "seconds": seconds, "receipt": receipt, "record": record}
 
 
+# AP ledger programs and the derived project that holds them (derived_ghidra targets).
+# A program the target build did not import (libosal_uipc.so is not an appfw input) is
+# imported once into that project (ELF loader, same image base) and recorded in its pointer.
+AP_DERIVED = {"libosal_uipc": "appfw", "osal_uipc": "kmods"}
+
+
+def plan_ap_apply(root: Path, target: str, record: dict, data: dict, config: dict,
+                  *, imported: bool) -> tuple[list[str], dict]:
+    """analyzeHeadless argv applying one AP program's ledger onto a derived target project:
+    ``-process`` (recursive) when the program is in the project, else ``-import`` (with
+    analysis, then the apply). Returns (argv, file paths)."""
+    from tools.research import ghidra_mcp
+    key = target.partition(":")[2]
+    project_dir = Path(record["project_dir"])
+    files = {k: str(project_dir / f"ap-{key}.{k}.json") for k in ("ledger", "receipt", "applied")}
+    image = resolve_image_path(root, data)
+    argv = [str(ghidra_mcp.resolve_analyze_headless(config)), str(project_dir), record["project_name"]]
+    if imported:
+        argv += ["-process", image.name, "-recursive", "-noanalysis"]
+    else:
+        argv += ["-import", str(image), "-loader", "ElfLoader",
+                 "-loader-imagebase", f"{data['base']:x}"]
+    argv += ["-scriptPath", str((PROJECT_ROOT / SCRIPT_DIR_REL).resolve()),
+             "-postScript", SCRIPT_NAME, "apply", files["ledger"], files["receipt"], files["applied"]]
+    return argv, files
+
+
+def apply_ap(root: Path, target: str, config: dict, *, log=print) -> dict:
+    """Apply one ``ap:<program>`` ledger program onto its derived target project (headless;
+    the derived server on 8093 serves cp only). Raises LedgerError when the target project
+    is missing or locked."""
+    from tools.research import derived_ghidra, ghidra_mcp
+    key = target.partition(":")[2]
+    if key not in AP_DERIVED:
+        raise LedgerError(f"{target} has no derived project mapping (AP_DERIVED)")
+    data = dict(programs_in(load_ledger(ledger_path(root, "ap")), "ap")).get(target)
+    if data is None:
+        raise LedgerError(f"no program {target}")
+    tname = AP_DERIVED[key]
+    record = derived_ghidra.read_pointer(root, tname)
+    if not record or not Path(record.get("gpr", "")).is_file():
+        raise LedgerError(f"derived {tname} project missing: python -m tools.research.derived_ghidra "
+                          f"ensure --targets {tname}")
+    if project_locked(Path(record["project_dir"])):
+        raise LedgerError(f"{record['project_dir']} is locked by a running Ghidra; stop it and re-run")
+    image = resolve_image_path(root, data)
+    imported = key != "libosal_uipc" or key in record.get("ap_imported", [])
+    argv, files = plan_ap_apply(root, target, record, data, config, imported=imported)
+    exported = export(data)
+    Path(files["ledger"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
+    Path(files["receipt"]).unlink(missing_ok=True)
+    env = dict(os.environ)
+    java = ghidra_mcp.resolve_java(config, "")
+    if java:
+        env["JAVA_HOME"] = str(Path(java).parent.parent)
+    t0 = time.monotonic()
+    code = ghidra_mcp.run_headless(argv, env, echo=False)
+    seconds = round(time.monotonic() - t0, 2)
+    receipt = _receipt(files["receipt"])
+    if not receipt or receipt.get("status") != "ok" or receipt.get("failures"):
+        raise LedgerError(f"{target} apply onto {record['project_name']} failed (exit {code}); "
+                          f"receipt {files['receipt']}")
+    Path(files["applied"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
+    if not imported:
+        record.setdefault("ap_imported", []).append(key)
+    record.setdefault("ap_applied", {})[key] = {
+        "image": image.name, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "seconds": seconds, "functions": len(exported["functions"])}
+    derived_ghidra.pointer(root, tname).write_text(json.dumps(record, indent=1), encoding="utf-8")
+    log(f"{target}: ledger applied headless in {seconds} s onto {record['project_name']}")
+    return {"seconds": seconds, "receipt": receipt, "record": record}
+
+
 def drift(root: Path, program: str, config: dict) -> dict:
     """Ledger entries whose name, struct field, slot, label or comment differs in the latest
     derived project (live through the server, else a read-only headless run)."""
@@ -1252,6 +1336,15 @@ def add_entry(root: Path, target: str, kind: str, fields: dict, *, replace: bool
         if pdata is None:
             raise LedgerError(f"no program {target}")
         clash = [e for e in pdata.get(kind, []) if kind != "comment" and e.get("addr") == fields["addr"]]
+        if kind != "comment" and not clash:
+            # F-134: a name at this address under the other kind or as a vtable slot impl
+            other = [f"{k} {e.get('name')}" for k in ("function", "label") if k != kind
+                     for e in pdata.get(k, []) if e.get("addr") == fields["addr"]]
+            other += [f"slot impl {s.get('name')} (vtable {vt['addr']:#x}+{s['offset']:#x})"
+                      for vt in pdata.get("vtable", []) for s in vt.get("slot", [])
+                      if s.get("impl") == fields["addr"]]
+            if other:
+                print(f"note: {target} already names {fields['addr']:#x}: {'; '.join(other)}")
         if clash and not replace:
             raise LedgerError(f"{target} already has a {kind} at {fields['addr']:#x} "
                               f"({clash[0].get('name')}); pass --replace to rename it")
@@ -1325,9 +1418,14 @@ def loop_command(args) -> int:
             print(f"added {args.kind} to {path.relative_to(PROJECT_ROOT).as_posix()} "
                   f"(validated in {time.monotonic() - t0:.2f} s)")
             ledger = args.target.partition(":")[0]
-            if args.no_apply or is_multi(load_ledger(path)):
-                if not args.no_apply:
-                    print(f"note: {ledger} has no derived project; ledger only")
+            if args.no_apply:
+                return 0
+            if is_multi(load_ledger(path)):
+                if args.target.partition(":")[2] not in AP_DERIVED:
+                    print(f"note: {args.target} has no derived project; ledger only")
+                    return 0
+                apply_ap(PROJECT_ROOT, args.target, host_config())
+                print(f"total {time.monotonic() - t0:.2f} s")
                 return 0
             if read_latest(PROJECT_ROOT, ledger) is None:
                 print("note: no derived project yet; derived_ghidra ensure builds and applies it")
@@ -1335,6 +1433,11 @@ def loop_command(args) -> int:
             res = apply_ledger(PROJECT_ROOT, ledger, host_config())
             print(f"total {time.monotonic() - t0:.2f} s")
             return 0 if res else 1
+        if args.cmd == "apply" and args.program.partition(":")[0] == "ap":
+            targets = [args.program] if ":" in args.program else [f"ap:{k}" for k in AP_DERIVED]
+            for t in targets:
+                apply_ap(PROJECT_ROOT, t, host_config())
+            return 0
         if args.cmd == "apply":
             apply_ledger(PROJECT_ROOT, args.program, host_config(), live=not args.headless)
             return 0
@@ -1450,7 +1553,8 @@ def main(argv=None) -> int:
                    help="skip Ghidra's RecoverClassesFromRTTIScript (run before the ledger)")
     sub.add_parser("status", help="derived projects and whether they match the ledger")
     p = sub.add_parser("apply", help="re-apply the ledger onto the latest derived project "
-                       "(live on the 8093 server, else headless; seconds, no re-analysis)")
+                       "(live on the 8093 server, else headless; seconds, no re-analysis); "
+                       "ap or ap:<program> applies onto the derived appfw/kmods projects")
     p.add_argument("program", nargs="?", default="cp")
     p.add_argument("--headless", action="store_true", help="never use the live server")
     p = sub.add_parser("drift", help="ledger entries that differ in the latest derived project")

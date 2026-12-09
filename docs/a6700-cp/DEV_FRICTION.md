@@ -360,22 +360,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9643 F29 update: H1, H4 and H7 are not reached in any run (zero hits), and H9 is a time-scale refutation marked [I]. STATUSES is open, supported, refuted, superseded, so the not-reached rows stay open and the verdict lives in owner_note.
 - Idea: add a not-reached status that needs a reason and an evidence id, or a separate verdict field the checker reads.
 
-### F-133 annotations add applies live to a Ghidra project, which the brief forbids; the ledger was edited directly
-- Type: improvement
-- Category: Ghidra
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643 ledger: the brief says Ghidra read-only; the a6700-cp AGENTS.md says add is the only way in and applies on port 8093. cp.toml and ap.toml were edited directly and `annotations check` run (0 errors). The derived projects are not updated; a later `annotations apply` by the coordinator is needed.
-- Idea: a ledger-only mode for coordinator edits (add --no-apply documented next to the live path), so a read-only brief does not need a workaround.
-
-### F-134 Ledger name collision by address shows only at check time
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: 0x52CE54 was already a function entry (MTG_VfcGetValue) and a new entry with another name failed `annotations check`. Merged into the existing entry by hand.
-- Idea: before adding a function, print the existing entries at that address (a grep of docs/map/annotations/*.toml for the addr), or make `add` print the current name.
-
 ### F-135 Next-E-id scan missed the e-prefixed note folders; E9644 was already reserved
 - Type: bug
 - Category: docs/map
@@ -402,14 +386,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9644: run e9644-m1 was refused on pair identity (CP args with `cp-vph-pnl-frame=on` are not waived). For e9644-m2 the agent copied `A6700_REBIND_QEMU`, 12 dropped AP options and the dropped CP args from layout-rebind.json into the environment by hand. Cost: 1 refused run and about 4 turns.
 - Idea: `a6700_gate_run --rung X --add-cp-opt NAME=on` checks that the option is inert by default and that struct hashes are unchanged, then writes the rebind environment itself.
-
-### F-138 `annotations add` rejects C prototypes with `uint`/`int`
-- Type: bug
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: two function entries were refused for `uint`/`int` in the prototype and were re-added with `u32`/`s32`. Cost: 2 turns.
-- Idea: map `uint`, `int` and `undefined4` to the ledger types, or name the accepted types in the error.
 
 ### F-139 Git Bash breaks `wsl.exe bash -lc` calls: variables come out empty and /mnt paths are rewritten
 - Type: bug

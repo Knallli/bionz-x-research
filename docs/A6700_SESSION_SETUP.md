@@ -801,7 +801,10 @@ version. A ledger change alone goes through step 3. Measured 2026-12-09 on cp:
 - Ledgers: [cp.toml](map/annotations/cp.toml) (CP image, one program) and
   [ap.toml](map/annotations/ap.toml) (AP side, **multi-program**: one `[program.<name>]` table
   per binary, `libosal_uipc` and `osal_uipc`; names, structs and checks are per program;
-  addressed as `ap:<name>`). Addresses are Ghidra addresses without the Thumb bit; for the AP
+  addressed as `ap:<name>`). `annotations apply ap` (or `apply ap:<name>`, and `add ap:<name>`)
+  applies headless onto the derived project that holds the binary (`annotations.AP_DERIVED`:
+  `osal_uipc.ko` in kmods; `libosal_uipc.so` is imported once into appfw, about 25 s, then
+  10 to 12 s per apply). `add --no-apply` writes and validates the ledger only. Addresses are Ghidra addresses without the Thumb bit; for the AP
   ELF files Ghidra addresses at image base 0x100000 (the header of ap.toml gives the layout).
   Every entry cites `E####`, `C####` (active claim) or `note:E####` (record pending: a warning,
   an error with `--strict`).
