@@ -136,6 +136,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: briefs/handoff
 - Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
+  - 2026-12-09 E9632: `a6700_gate_run` printed `WARN cp: 8 of 8 label(s) never hit` for the first run (g1). Every gate address was checked as an instruction start before the run (BL-target entries and prologues by linear decode, function entries by Ghidra). The zeros were then validated with three positive controls in g2 (hits 1627, 1628, 813), so the warning did not hide a dead gate. Cost: one extra run of about 6 minutes.
   - 2026-12-09 E9628: a gate at the channel loop of the unit-2 dispatch ISR (0x7958EC) recorded
     channels 0 to 2 only, because the loop exits once the status word is clear. Channel 6, the
     point of the question, was never read. Cost: one run (about 6 min) and a second gate set.
@@ -473,3 +474,68 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9631: E9633 section 6 called the VdfDisplay accessor 0x2B73D74 "standing", and E9630 asked for a DevPanel "standing accessor" analogous to it. The gate log shows the accessor address is rebuilt by the executor (`0x6D102C`, LR `0x6D1031`) on each of 814 ticks at the same stack slot, so there is no standing object to find. The label cost one wrong search (the DevPanel analogue) and one static chase of the wrong structure. Fix: E9631 section 5 records the correction; E9630 and E9633 need a pointer to it.
 - Idea: a gate-log rule that a fixed address reused by a constructor counts as a per-call slot, not a standing object (check the constructor's LR against the hit count, one line in the gate summary).
+
+### F-035 a6700_refs reports misaligned BL sites and mis-snapped function entries, which built a false caller chain
+- Category: tooling
+- Status: open (the index is not changed; each lead must be decoded before use)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_refs tree 0x6C3F56 --depth 8` gave a 4-level chain (`0x78F10A <- 0x78F73E <- 0x417C26 <- 0x6C3DE0`) and `0x569DD0 <- 0x6C3FF4`. Linear decode (`a6700_disasm`) and Ghidra refute the links: `bl 0x417CBC` is `ldrb.w` (the real BL is at `0x417CBA`); `bl 0x78F13A` and `bl 0x78F800` are not BLs; the real BL at `0x569EB8` targets `0xBD8170`, not `0x6C3FF4` (interior to Ghidra's FUN_006c3f56). Pointer words that the index calls "vtable-slot" (for `0x78F10A`, 21 words) were Thumb instruction bytes.
+  - Cost: about 10 turns to decode and refute the chain link by link, before the real caller (the `0x6C3D98` method) was found.
+- Idea: a `who`/`tree` mode that only counts BL sites whose halfword pair decodes as a BL on a 2-aligned boundary, marks each caller with its linear-decode verification, and does not snap a `bl-target` into a function body that Ghidra defines.
+
+### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: `who 0x1A79BE0` and `who 0x1A79C08` (task wait objects of tasks 0xCE and 0xCF, RAM addresses) returned a false far entry `0x1217F8C +0x861C54` with "no references". The index scans the image only, so RAM references (movw/movt to RAM, object tables) cannot be answered. The wait-object identity (mailbox id, sender) stayed undetermined.
+- Idea: `who` should refuse RAM addresses with an explicit "not in image" message, and a RAM-aware query (for example, the CP mailbox table, or gate deref of the wait object) should be a documented path.
+
+### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
+- Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
+
+### F-038 Ghidra has no function for a vtable-only method, so "no callers" is misleading
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: Ghidra `get_functions` for `0x6C3D98` returned "Function not found" and `get_xrefs_to 0x6C3D98` returned 0 references, although the vtable word `0xD057F4` points there. Ghidra therefore reported `caller_count 0` for FUN_006c3f56, which is the claim E9631 and the brief relied on. The real caller is a direct `bl` at `0x6C3DE6` inside the undefined method.
+  - The same gap hid `0x1FB2DC` (vt+0x2C handler, Ghidra caller count 0).
+- Idea: before writing "no static callers", check the vtable table of the callee's neighbour (`a6700_refs who` for the containing function) and whether the BL is in an undefined range (`disassemble_function` on the raw address).
+
+### F-039 Ghidra MCP program name must be the file name, and an unlisted name fails only at call time
+- Category: tooling
+- Status: done (use `cpapp-b.bin`)
+- Occurrences:
+  - 2026-12-09 E9632: the first `get_functions` used `program=ghidra-cp` (the MCP server name) and failed with "Program not found: ghidra-cp Available programs: cpapp-b.bin". Costs one turn.
+- Idea: name the program in the setup doc section 2.4 as the file name, not the server name.
+
+### F-040 Gate runs from rung e9590 to epoch 60000 took about 6 minutes of wall time, not about 60 seconds
+- Category: slow tool
+- Status: open (measured)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
+- Idea: state the expected wall time for each window in the setup doc, and show the epoch-progress rate in the run output.
+
+### F-041 Zero-hit CP gate runs need a positive control in the same run
+- Category: process
+- Status: done for this run (controls added in g2; idea: make `a6700_gate_run` add them automatically)
+- Occurrences:
+  - 2026-12-09 E9632: g1 had 8 CP gates and all were zero, and the raw `pc_gates.log` showed `first_vcpu=-1` for every gate. Without a control, a zero could be a dead gate path. g2 added three E9634 control gates (`6d1154`, `6cede8`, `1f5910`), which hit 1627, 1628 and 813 times, so the zeros in g2 are valid. That cost one extra 6-minute run.
+- Idea: `a6700_gate_run` appends a control set (a known-hit address per preset) to every gate file and fails the verdict when the controls stay at zero.
+
+### F-042 `a6700_refs --json` is a global flag; placed after the subcommand it is rejected
+- Category: tooling
+- Status: open (doc fix)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_refs who 0x6C3DE0 --json` failed with "unrecognized arguments: --json". The setup doc writes `who|tree|vtable|vcalls <addr> [--json]`, which suggests the flag follows the address.
+- Idea: write `a6700_refs --json who <addr>` in section 2.11, or accept the flag after the subcommand.
+
+### F-043 knowledge_map query takes terms, not addresses; the address was found only in the cp-map shard and the task listing
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: `knowledge_map query 0xE90104`, `0x6C3F56` and `0xBD74E6` returned "No map entry" (the area list only). The same address was in `docs/a6700-cp/cp-map/shards/RES.json` (`task:0xce`, entry `0x00bd74e6`) and in the E9507 task listing. The task table at `0xE90000` was found only through that shard and a `grep` on the listing.
+- Idea: `knowledge_map query` should also search the cp-map shard keys and the entry fields (`entry`, `record`, `stack_addr`) when the term is an address.
