@@ -36,6 +36,12 @@ root file wins. For the full procedures, read
   commit. The coordinator commits records, map claims and table updates.
 - Confirmed names, structs and vtable slots go into the annotation ledger
   (`docs/map/annotations/`), each with its evidence id. Prose alone is not enough.
+  The loop (setup section 2.12): confirm, then
+  `python -m tools.research.annotations add cp function --addr 0x... --name NS::Cls::m --evidence E####`
+  (also `label`, `comment`, `slot`, `field`; `ap:<program>` for the AP ledger). It validates
+  the entry, writes the ledger and applies it live to the derived Ghidra on port 8093, so the
+  next agent reads the name in typed C at once. Read Ghidra on 8093; it refuses edits, and
+  `add` is the only way in. Agents do not commit; the coordinator commits the ledger.
 - E-ids: the coordinator allocates the next one, as highest + 1 across `docs/evidence`, the
   gates, the notes and `~/a6700-runs`.
 - A full evidence record is written when a hypothesis is decided (confirmed or refuted) or a new

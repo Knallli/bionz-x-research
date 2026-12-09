@@ -68,7 +68,10 @@ KEYS = {
     "slot": {"offset", "name", "impl", "prototype", "comment", "evidence"},
     "label": {"addr", "name", "data", "comment", "evidence"},
     "comment": {"addr", "text", "kind", "evidence"},
+    # multi-program ledger: top level {schema, description, program = {<name> = {...}}}
+    "multi": {"schema", "description", "program"},
 }
+PROGRAM_KEY_RE = re.compile(r"^[a-z0-9_]+$")
 
 
 class LedgerError(ValueError):
@@ -207,6 +210,23 @@ def load_ledger(path: Path) -> dict:
         return tomllib.load(handle)
 
 
+def is_multi(data: dict) -> bool:
+    """A multi-program ledger has ``[program.<name>]`` tables, one per program."""
+    return isinstance(data.get("program"), dict)
+
+
+def programs_in(data: dict, ledger: str) -> list[tuple[str, dict]]:
+    """[(qualified name, single-program dict)]: ``cp`` for a single-program ledger,
+    ``ap:<name>`` for each ``[program.<name>]`` table of a multi-program one."""
+    if not is_multi(data):
+        return [(ledger, data)]
+    out = []
+    for key, table in data["program"].items():
+        if isinstance(table, dict):
+            out.append((f"{ledger}:{key}", dict(table, schema=data.get("schema"), program=key)))
+    return out
+
+
 def _int(owner: str, value, rep: Report) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         rep.errors.append(f"{owner}: expected a non-negative integer, got {value!r}")
@@ -215,7 +235,32 @@ def _int(owner: str, value, rep: Report) -> int | None:
 
 
 def validate(data: dict, cat: Catalog, name: str = "ledger") -> Report:
-    """Schema, references, names and layouts; no image access."""
+    """Schema, references, names and layouts; no image access. A multi-program ledger is
+    validated per program table (names and structs are per program)."""
+    if is_multi(data):
+        rep = Report()
+        for key in sorted(set(data) - KEYS["multi"]):
+            rep.errors.append(f"{name}: unknown top-level key {key!r} (multi-program ledger)")
+        if data.get("schema") != SCHEMA:
+            rep.errors.append(f"{name}: schema must be {SCHEMA}")
+        if not data["program"]:
+            rep.errors.append(f"{name}: no [program.<name>] table")
+        images: dict[str, str] = {}
+        for key, table in data["program"].items():
+            if not PROGRAM_KEY_RE.match(key) or not isinstance(table, dict):
+                rep.errors.append(f"{name}: bad program table {key!r} (lowercase key, a table)")
+                continue
+            if "program" in table or "schema" in table:
+                rep.errors.append(f"{name}:{key}: 'program' and 'schema' belong at the top level")
+                continue
+            if isinstance(table.get("image"), str):
+                if table["image"] in images:
+                    rep.errors.append(f"{name}:{key}: image also used by {images[table['image']]}")
+                images[table["image"]] = key
+            sub = validate(dict(table, schema=data.get("schema"), program=key), cat, f"{name}:{key}")
+            for k in ("errors", "warnings", "notes"):
+                getattr(rep, k).extend(getattr(sub, k))
+        return rep
     rep = Report()
     for key in sorted(set(data) - KEYS["top"]):
         rep.errors.append(f"{name}: unknown top-level key {key!r}")
@@ -431,8 +476,11 @@ def image_checks(data: dict, image: Path, rep: Report, name: str) -> None:
     if data.get("image_sha256") and sha256_file(image) != data["image_sha256"]:
         rep.errors.append(f"{name}: {image.name} sha256 differs from image_sha256")
         return
+    if image.read_bytes()[:4] == b"\x7fELF":
+        elf_checks(data, image.read_bytes(), rep, name)
+        return
     if data.get("arch") != "arm32":
-        rep.notes.append(f"{name}: address checks are implemented for flat arm32 images only")
+        rep.notes.append(f"{name}: address checks are implemented for flat arm32 and ELF images only")
         return
     from tools.research import a6700_refs as refs   # lazy: capstone and the index
     path, _ = refs.ensure_index(image, data["base"])
@@ -471,6 +519,106 @@ def image_checks(data: dict, image: Path, rep: Report, name: str) -> None:
                 rep.errors.append(f"{name} {kind} {ent.get('name', '')} {ent['addr']:#x}: {st}")
 
 
+# ---- ELF images (AArch64 shared objects and kernel modules)
+
+def _elf_sections(blob: bytes) -> tuple[int, list[dict]]:
+    """(e_type, sections) of an ELF64 little-endian file; section dicts carry name, type,
+    flags, addr, offset, size, align, link and the raw index."""
+    import struct
+    if blob[:4] != b"\x7fELF" or blob[4] != 2 or blob[5] != 1:
+        raise LedgerError("only ELF64 little-endian images are supported")
+    e_type = struct.unpack_from("<H", blob, 16)[0]
+    shoff, = struct.unpack_from("<Q", blob, 0x28)
+    shentsize, shnum, shstrndx = struct.unpack_from("<HHH", blob, 0x3A)
+    secs = []
+    for i in range(shnum):
+        nm, typ, flags, addr, off, size, link, _info, align, _es = struct.unpack_from(
+            "<IIQQQQIIQQ", blob, shoff + i * shentsize)
+        secs.append({"index": i, "name_off": nm, "type": typ, "flags": flags, "addr": addr,
+                     "offset": off, "size": size, "link": link, "align": align})
+    strtab = secs[shstrndx]
+    for sec in secs:
+        start = strtab["offset"] + sec["name_off"]
+        sec["name"] = blob[start:blob.index(b"\0", start)].decode("ascii", "replace")
+    return e_type, secs
+
+
+def _elf_symbols(blob: bytes, secs: list[dict]) -> list[tuple[str, int, int, int]]:
+    """(name, value, section index, type) of .symtab, or .dynsym when stripped."""
+    import struct
+    table = next((s for s in secs if s["type"] == 2), None) or next((s for s in secs if s["type"] == 11), None)
+    if table is None:
+        return []
+    names = secs[table["link"]]
+    out = []
+    for k in range(table["size"] // 24):
+        nm, info, _other, shndx, value, _size = struct.unpack_from("<IBBHQQ", blob, table["offset"] + 24 * k)
+        start = names["offset"] + nm
+        out.append((blob[start:blob.index(b"\0", start)].decode("ascii", "replace"), value, shndx, info & 0xF))
+    return out
+
+
+def elf_layout(blob: bytes, base: int) -> tuple[list[tuple[int, int, str, bool]], dict[int, int]]:
+    """Ghidra addresses of the allocated sections: ([(start, end, name, exec)], {index: start}).
+
+    ET_DYN/ET_EXEC: section address + ``base`` (Ghidra's -loader-imagebase rebases a PIC
+    object whose lowest address is 0). ET_REL (kernel module): Ghidra places the SHF_ALLOC
+    sections in index order from ``base``, each aligned to its sh_addralign."""
+    e_type, secs = _elf_sections(blob)
+    spans, starts = [], {}
+    cursor = base
+    for sec in secs:
+        if not sec["flags"] & 0x2 or sec["size"] == 0:          # SHF_ALLOC
+            continue
+        if e_type == 1:
+            align = max(sec["align"], 1)
+            cursor = (cursor + align - 1) // align * align
+            start = cursor
+            cursor += sec["size"]
+        else:
+            start = base + sec["addr"]
+        starts[sec["index"]] = start
+        spans.append((start, start + sec["size"], sec["name"], bool(sec["flags"] & 0x4)))
+    return spans, starts
+
+
+def elf_checks(data: dict, blob: bytes, rep: Report, name: str) -> None:
+    """Every ledger address lies in an allocated section of the ELF (functions in an
+    executable one), and a ledger function whose name is an ELF symbol sits at that
+    symbol's Ghidra address (section layout of ``elf_layout``)."""
+    try:
+        spans, starts = elf_layout(blob, data["base"])
+        e_type, secs = _elf_sections(blob)
+        symbols = _elf_symbols(blob, secs)
+    except (LedgerError, ValueError, IndexError) as exc:
+        rep.errors.append(f"{name}: ELF image not readable: {exc}")
+        return
+    at: dict[str, int] = {}
+    for sname, value, shndx, styp in symbols:
+        if styp == 2 and shndx in starts:                        # STT_FUNC in a placed section
+            at.setdefault(sname, starts[shndx] + value if e_type == 1 else data["base"] + value)
+
+    def section(addr: int):
+        return next((s for s in spans if s[0] <= addr < s[1]), None)
+
+    for fn in data.get("function", []):
+        sec = section(fn["addr"])
+        if sec is None or not sec[3]:
+            rep.errors.append(f"{name} function {fn['name']} {fn['addr']:#x}: "
+                              f"{'not in an executable section' if sec else 'outside every section'}")
+        short = fn["name"].rsplit("::", 1)[-1]
+        if short in at and at[short] != fn["addr"]:
+            rep.errors.append(f"{name} function {fn['name']} {fn['addr']:#x}: the ELF symbol "
+                              f"{short} is at {at[short]:#x}")
+    for kind in ("label", "comment"):
+        for ent in data.get(kind, []):
+            if section(ent["addr"]) is None:
+                rep.errors.append(f"{name} {kind} {ent.get('name', '')} {ent['addr']:#x}: outside every section")
+    for vt in data.get("vtable", []):
+        if section(vt["addr"]) is None:
+            rep.errors.append(f"{name} vtable {vt['class']} {vt['addr']:#x}: outside every section")
+
+
 def check(root: Path, programs: list[str] | None = None, *, require_image: bool = False) -> Report:
     cat = Catalog.load(root)
     total = Report()
@@ -485,13 +633,14 @@ def check(root: Path, programs: list[str] | None = None, *, require_image: bool 
             continue
         rep = validate(data, cat, program)
         if not rep.errors:
-            image = resolve_image_path(root, data)
-            if image.is_file():
-                image_checks(data, image, rep, program)
-            elif require_image:
-                rep.errors.append(f"{program}: image {data['image']} not present")
-            else:
-                rep.notes.append(f"{program}: image not present; address checks skipped")
+            for qname, pdata in programs_in(data, program):
+                image = resolve_image_path(root, pdata)
+                if image.is_file():
+                    image_checks(pdata, image, rep, qname)
+                elif require_image:
+                    rep.errors.append(f"{qname}: image {pdata['image']} not present")
+                else:
+                    rep.notes.append(f"{qname}: image not present; address checks skipped")
         for k in ("errors", "warnings", "notes"):
             getattr(total, k).extend(getattr(rep, k))
     return total
@@ -547,6 +696,77 @@ def export(data: dict, *, index_entries: list[int] | None = None) -> dict:
     return out
 
 
+def export_ledger(data: dict, ledger: str) -> dict:
+    """``export`` for a single-program ledger; for a multi-program ledger
+    {"schema", "ledger", "programs": [export(program) with "name" = "<ledger>:<key>"]}."""
+    if not is_multi(data):
+        return export(data)
+    return {"schema": SCHEMA, "ledger": ledger,
+            "programs": [dict(export(p), name=q) for q, p in programs_in(data, ledger)]}
+
+
+def ledger_names(root: Path = PROJECT_ROOT) -> dict[str, dict[int, str]]:
+    """{qualified program: {addr: ledger name}} over every ledger that validates, from the
+    same export as ``annotations export`` (functions, vtable slot impls, vtables, labels).
+    Programs are ``cp`` or ``ap:<key>``; a ledger with errors is left out."""
+    cat = Catalog.load(root)
+    out: dict[str, dict[int, str]] = {}
+    for ledger in ledger_programs(root):
+        try:
+            data = load_ledger(ledger_path(root, ledger))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        if validate(data, cat, ledger).errors:
+            continue
+        for qname, pdata in programs_in(data, ledger):
+            ex = export(pdata)
+            names = out.setdefault(qname, {})
+            for vt in ex["vtables"]:
+                names.setdefault(vt["addr"], f"{vt['class']}::vtable")
+                for sl in vt["slot"]:
+                    if sl["impl"] is not None:
+                        names.setdefault(sl["impl"], f"{vt['class']}::{sl['name']}")
+            for fn in ex["functions"]:
+                names[fn["addr"]] = fn["name"]
+            for lb in ex["labels"]:
+                names.setdefault(lb["addr"], lb["name"])
+    return out
+
+
+def name_lookup(program: str = "cp", root: Path = PROJECT_ROOT):
+    """A callable addr -> ledger name or None for one program (Thumb bit ignored); cached."""
+    names = _NAME_CACHE.get((root, program))
+    if names is None:
+        names = ledger_names(root).get(program, {})
+        _NAME_CACHE[(root, program)] = names
+    return lambda addr: names.get(addr & ~1) if addr is not None else None
+
+
+_NAME_CACHE: dict = {}
+
+
+def module_name_lookup(root: Path = PROJECT_ROOT):
+    """A callable (module file name, offset) -> ledger name or None, for AP run addresses
+    mapped as ``<module>+0x<off>`` (``a6700_gate_hits``, ``a6700_trace``). The ledger
+    program whose image has that file name supplies the name at ``base + offset`` (shared
+    objects: the offset is the ELF VA)."""
+    by_module: dict[str, tuple[int, dict[int, str]]] = {}
+    names = ledger_names(root)
+    for ledger in ledger_programs(root):
+        try:
+            data = load_ledger(ledger_path(root, ledger))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for qname, pdata in programs_in(data, ledger):
+            if qname in names and isinstance(pdata.get("image"), str):
+                by_module[Path(pdata["image"]).name] = (int(pdata.get("base", 0)), names[qname])
+
+    def lookup(module: str, offset: int) -> str | None:
+        hit = by_module.get(Path(module).name)
+        return hit[1].get((hit[0] + offset) & ~1) if hit else None
+    return lookup
+
+
 def index_entry_points(image: Path, base: int) -> list[int]:
     """Thumb function entries from the a6700_refs index: RTTI vtable slot targets and
     prologue-sweep entries (both are Thumb by construction)."""
@@ -556,6 +776,107 @@ def index_entry_points(image: Path, base: int) -> list[int]:
     t = ix.t["ENTR"]
     keep = refs.F_VSLOT | refs.F_PROLOGUE
     return sorted(int(t.cols[0][i]) for i in range(t.rows) if t.cols[1][i] & keep)
+
+
+SPECIAL_RTTI = {"N10__cxxabiv117__class_type_infoE": "class",
+                "N10__cxxabiv120__si_class_type_infoE": "si",
+                "N10__cxxabiv121__vmi_class_type_infoE": "vmi"}
+
+
+def rtti_anchors(ix, *, max_bases: int = 64, gap: int = 256, code_entries=None) -> dict:
+    """Itanium RTTI anchors for RecoverClassesFromRTTIScript on a raw import.
+
+    ``ix`` is an ``a6700_refs.Index`` (or anything with ``vtables()``, ``word()`` and
+    ``name_at()``). The three ``__cxxabiv1`` special vtables are found by their RTTI names;
+    a class typeinfo is an object whose first word is a special vtable address point. Base
+    typeinfos of ``si``/``vmi`` objects are followed. Returns {"specials": [...],
+    "typeinfos": [{addr, raw, kind, words}], "vtables": [{addr, raw}]}; vtable ``addr`` is the
+    symbol address (offset-to-top word, address point - 8), one per typeinfo (the lowest).
+    The Ghidra side demangles ``_ZTI``/``_ZTV`` + raw (templates included)."""
+    specials, point_kind = [], {}
+    for vt in ix.vtables():
+        kind = SPECIAL_RTTI.get(vt.get("rtti") or "")
+        if kind:
+            specials.append({"kind": kind, "raw": vt["rtti"], "vtable": vt["base"] - 8,
+                             "point": vt["base"], "typeinfo": vt["typeinfo"]})
+            point_kind[vt["base"]] = kind
+    typeinfos: dict[int, dict] = {}
+
+    def add(t: int) -> bool:
+        if t in typeinfos:
+            return True
+        kind = point_kind.get(ix.word(t) or -1)
+        name_ptr = ix.word(t + 4)
+        raw = ix.name_at(name_ptr) if kind and name_ptr is not None else None
+        if raw is None:
+            return False
+        words = 2 if kind == "class" else 3
+        bases: list[int] = []
+        if kind == "si":
+            bases = [ix.word(t + 8) or 0]
+        elif kind == "vmi":
+            n = ix.word(t + 12) or 0
+            if not 0 < n <= max_bases:
+                return False
+            words = 4 + 2 * n
+            bases = [ix.word(t + 16 + 8 * i) or 0 for i in range(n)]
+        typeinfos[t] = {"addr": t, "raw": raw, "kind": kind, "words": words,
+                        "name_addr": name_ptr}
+        for b in bases:
+            add(b)
+        return True
+
+    vtables: dict[int, dict] = {}
+    for vt in ix.vtables():
+        t = vt.get("typeinfo")
+        if not t or vt["base"] in point_kind or not add(t):
+            continue
+        if t not in vtables or vt["base"] - 8 < vtables[t]["addr"]:
+            vtables[t] = {"addr": vt["base"] - 8, "raw": typeinfos[t]["raw"]}
+    for sp in specials:
+        if sp["typeinfo"]:
+            sp["typeinfo_raw"] = ix.name_at(ix.word(sp["typeinfo"] + 4) or 0)
+    # Data ranges for a non-executable split: RecoverClassesFromRTTIScript skips every typeinfo
+    # inside the execute set, and a raw import is one executable block.
+    spans = []
+    for t in typeinfos.values():
+        spans += [(t["addr"], t["addr"] + 4 * t["words"]),
+                  (t["name_addr"], t["name_addr"] + len(t["raw"]) + 1)]
+    for vt in ix.vtables():
+        if vt.get("typeinfo") in typeinfos or vt["base"] in point_kind:
+            spans.append((vt["base"] - 8, vt["base"] + 4 * vt["count"]))
+    for sp in specials:
+        if sp["typeinfo"]:
+            spans.append((sp["typeinfo"], sp["typeinfo"] + 12))
+    code = sorted(code_entries) if code_entries is not None else _entries(ix)
+    return {"specials": specials, "typeinfos": sorted(typeinfos.values(), key=lambda r: r["addr"]),
+            "vtables": sorted(vtables.values(), key=lambda r: r["addr"]),
+            "data_ranges": merge_ranges(spans, code, gap)}
+
+
+def _entries(ix) -> list[int]:
+    t = getattr(ix, "t", {}).get("ENTR") if hasattr(ix, "t") else None
+    return sorted(int(t.cols[0][i]) for i in range(t.rows)) if t is not None else []
+
+
+def merge_ranges(spans, code: list[int], gap: int) -> list[list[int]]:
+    """Merge [lo, hi) spans whose gap is at most ``gap`` bytes and holds no code entry;
+    a span that contains a code entry is dropped (never mark code non-executable)."""
+    import bisect
+    out: list[list[int]] = []
+
+    def has_code(lo: int, hi: int) -> bool:
+        i = bisect.bisect_left(code, lo)
+        return i < len(code) and code[i] < hi
+
+    for lo, hi in sorted(spans):
+        if has_code(lo, hi):
+            continue
+        if out and lo <= out[-1][1] + gap and not has_code(out[-1][1], lo):
+            out[-1][1] = max(out[-1][1], hi)
+        else:
+            out.append([lo, hi])
+    return out
 
 
 def ledger_hash(exported: dict, image_sha: str) -> str:
@@ -586,11 +907,49 @@ def plan_build(root: Path, program: str, config: dict, **kwargs):
     return argv, env, record
 
 
+def _ghidra_version(config: dict) -> str:
+    props = Path(config.get("ghidra_home") or ".") / "Ghidra" / "application.properties"
+    try:
+        for line in props.read_text(encoding="utf-8").splitlines():
+            if line.startswith("application.version="):
+                return line.split("=", 1)[1].strip()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def base_export(exported: dict) -> dict:
+    """The ledger-independent part of an export (index entries, RTTI anchors, program
+    identity): the input of the pre-script. Its hash keys the derived base project, so a
+    ledger edit never forces a re-import or re-analysis."""
+    out = {k: v for k, v in exported.items()
+           if k not in ("functions", "structs", "vtables", "labels", "comments")}
+    out.update(functions=[], structs=[], vtables=[], labels=[], comments=[])
+    return out
+
+
+def base_key(base: dict, image_sha: str, rtti: bool, ghidra: str, root: Path = PROJECT_ROOT) -> str:
+    script = (root / SCRIPT_DIR_REL / SCRIPT_NAME).read_bytes()
+    blob = json.dumps({"base": base, "image": image_sha, "rtti": rtti, "ghidra": ghidra,
+                       "recipe": BASE_RECIPE}, sort_keys=True).encode()
+    return hashlib.sha256(blob + hashlib.sha256(script).digest()).hexdigest()[:12]
+
+
+BASE_RECIPE = 2   # bump when the import/pre/analysis argv of plan_build_any changes
+
+
 def plan_build_any(root: Path, program: str, config: dict, *, index_entries: bool = True,
                    max_cpu: int = 0, rtti: bool = True) -> tuple[list[str], dict, dict]:
-    """analyzeHeadless argv, environment and the build record; writes nothing."""
+    """analyzeHeadless argv (full build), environment and the build record; writes nothing.
+
+    The project is keyed by the base (image, index entries, RTTI anchors, ApplyAnnotations
+    script, Ghidra version); the ledger is applied on top (``post``) and can be re-applied
+    in seconds with ``plan_apply`` when only the ledger changed."""
     from tools.research import ghidra_mcp
     data = load_ledger(ledger_path(root, program))
+    if is_multi(data):
+        raise LedgerError(f"{program} is a multi-program ledger; derived builds apply "
+                          "single-program ledgers (cp) only")
     rep = validate(data, Catalog.load(root), program)
     if rep.errors:
         raise LedgerError("ledger does not validate; run annotations check")
@@ -602,8 +961,14 @@ def plan_build_any(root: Path, program: str, config: dict, *, index_entries: boo
         raise LedgerError("image sha256 differs from the ledger")
     entries = index_entry_points(image, data["base"]) if index_entries and data["arch"] == "arm32" else []
     exported = export(data, index_entries=entries)
+    if rtti and index_entries and data["arch"] == "arm32":
+        from tools.research import a6700_refs as refs
+        ix = refs.Index.load(refs.ensure_index(image, data["base"])[0], image)
+        exported["rtti"] = rtti_anchors(ix)
+    base = base_export(exported)
     digest = ledger_hash(exported, image_sha)
-    name = f"{program}-annot-{digest}"
+    bkey = base_key(base, image_sha, rtti, _ghidra_version(config), root)
+    name = f"{program}-annot-{bkey}"
     project_dir = (root / DERIVED_DIR_REL / name).resolve()
     reason = ghidra_mcp.check_project_dir(root, project_dir)
     if reason:
@@ -612,13 +977,17 @@ def plan_build_any(root: Path, program: str, config: dict, *, index_entries: boo
     java = ghidra_mcp.resolve_java(config, "")
     if not java:
         raise LedgerError("no Java found")
+    base_json = project_dir / "base.json"
     ledger_json = project_dir / "ledger.json"
+    applied_json = project_dir / "applied.json"
     receipt = project_dir / "apply-receipt.json"
-    script_dir = (root / SCRIPT_DIR_REL).resolve()
+    # A snapshot of the script for this build: the pre and post phases compile it separately,
+    # and an edit of the tracked script during a 10-minute build broke the post phase.
+    script_dir = project_dir / "scripts"
     argv = [str(analyze), str(project_dir), name, "-import", str(image),
             "-loader", "BinaryLoader", "-loader-baseAddr", hex(data["base"]),
             "-processor", data["language"], "-scriptPath", str(script_dir),
-            "-preScript", SCRIPT_NAME, "pre", str(ledger_json), str(receipt)]
+            "-preScript", SCRIPT_NAME, "pre", str(base_json), str(receipt)]
     if max_cpu:
         argv += ["-max-cpu", str(max_cpu)]
     if rtti:
@@ -627,12 +996,333 @@ def plan_build_any(root: Path, program: str, config: dict, *, index_entries: boo
     env = dict(os.environ)
     env["JAVA_HOME"] = str(Path(java).parent.parent)
     record = {"program": program, "project_dir": str(project_dir), "project_name": name,
-              "gpr": str(project_dir / f"{name}.gpr"), "ledger_hash": digest,
-              "image": data["image"], "image_sha256": image_sha,
+              "gpr": str(project_dir / f"{name}.gpr"), "ledger_hash": digest, "base_key": bkey,
+              "image": data["image"], "image_sha256": image_sha, "program_name": image.name,
               "functions": len(exported["functions"]), "index_entries": len(entries),
               "structs": len(exported["structs"]), "vtables": len(exported["vtables"]),
-              "rtti_recovery": rtti, "ledger_json": str(ledger_json), "receipt": str(receipt), "_export": exported}
+              "rtti_recovery": rtti, "rtti_anchors": {k: len(v) for k, v in exported.get("rtti", {}).items()},
+              "script_dir": str(script_dir), "base_json": str(base_json), "ledger_json": str(ledger_json),
+              "applied_json": str(applied_json), "receipt": str(receipt),
+              "_export": exported, "_base": base}
     return argv, env, record
+
+
+def plan_apply(record: dict, config: dict) -> list[str]:
+    """analyzeHeadless argv that re-applies ``ledger.json`` onto an existing derived project
+    (no import, no analysis): the ``apply`` phase removes what ``applied.json`` (the ledger
+    applied last) has and the new ledger lacks, then applies the new ledger."""
+    from tools.research import ghidra_mcp
+    analyze = ghidra_mcp.resolve_analyze_headless(config)
+    return [str(analyze), record["project_dir"], record["project_name"],
+            "-process", record["program_name"], "-noanalysis",
+            "-scriptPath", str((PROJECT_ROOT / SCRIPT_DIR_REL).resolve()),
+            "-postScript", SCRIPT_NAME, "apply", record["ledger_json"], record["receipt"],
+            record["applied_json"]]
+
+
+def write_inputs(record: dict, exported: dict, base: dict | None = None) -> None:
+    """ledger.json (and base.json for a full build) of a planned build or apply."""
+    if base is not None:
+        Path(record["base_json"]).write_text(json.dumps(base, indent=1), encoding="utf-8")
+        scripts = Path(record["script_dir"])
+        scripts.mkdir(parents=True, exist_ok=True)
+        (scripts / SCRIPT_NAME).write_bytes((PROJECT_ROOT / SCRIPT_DIR_REL / SCRIPT_NAME).read_bytes())
+    Path(record["ledger_json"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
+
+
+# ------------------------------------------------------------------ the loop: apply, drift, add
+#
+# confirm -> `annotations add` (validated ledger entry) -> applied LIVE on the derived server
+# (port 8093; its 127.0.0.1 backend runs ApplyAnnotations "apply" and saves) or, with no server,
+# by a headless incremental apply -> the next agent reads typed C on 8093. A full rebuild runs
+# only when the base (image, index entries, RTTI anchors, script, Ghidra version) changes.
+
+LIVE_TIMEOUT = 300
+
+
+def _backend() -> str:
+    from tools.research import ghidra_mcp
+    return f"http://127.0.0.1:{ghidra_mcp.guard_backend_port(ghidra_mcp.DERIVED_PORT)}"
+
+
+def served_latest(root: Path, program: str) -> dict | None:
+    """The latest derived record when the derived server serves exactly that project."""
+    from tools.research import ghidra_mcp
+    latest = read_latest(root, program)
+    info = ghidra_mcp.instance_info(ghidra_mcp.DERIVED_PORT)
+    if latest and info and info.get("project") == latest["project_name"]:
+        return latest
+    return None
+
+
+def _http(method: str, path: str, body: dict | None = None, timeout: float = LIVE_TIMEOUT) -> dict:
+    import urllib.request
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(_backend() + path, data=data, method=method,
+                                 headers={"Content-Type": "application/json"} if data else {})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        text = r.read().decode("utf-8", errors="replace")
+    try:
+        return json.loads(text)
+    except ValueError:
+        return {"text": text}
+
+
+def run_live(record: dict, phase: str, args: list[str], save: bool) -> dict:
+    """Run ApplyAnnotations <phase> in the derived server's backend; save when asked."""
+    script = str((PROJECT_ROOT / SCRIPT_DIR_REL / SCRIPT_NAME).resolve())
+    if any(" " in a for a in [script] + args):
+        raise LedgerError("live apply needs paths without spaces (the server splits script args)")
+    res = _http("POST", f"/run_ghidra_script?program={record['program_name']}",
+                {"script_name": script, "args": " ".join([phase] + args),
+                 "timeout_seconds": LIVE_TIMEOUT, "capture_output": True})
+    if save:
+        res["save"] = _http("GET", f"/save_program?program={record['program_name']}")
+    return res
+
+
+def _receipt(path: str) -> dict | None:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def apply_ledger(root: Path, program: str, config: dict, *, live: bool = True, log=print) -> dict:
+    """Re-apply the ledger onto the latest derived project (live when served, else headless).
+
+    Returns {"mode", "seconds", "receipt", "record"}; raises LedgerError when the base is stale
+    (then `derived_ghidra ensure` rebuilds)."""
+    from tools.research import ghidra_mcp
+    latest = read_latest(root, program)
+    _argv, _env, record = plan_build_any(root, program, config,
+                                         rtti=(latest or {}).get("rtti_recovery", True))
+    exported = record.pop("_export")
+    record.pop("_base")
+    if latest is None or latest.get("base_key") != record["base_key"] or not Path(latest["gpr"]).is_file():
+        raise LedgerError(f"derived {program} base is missing or stale: "
+                          "python -m tools.research.derived_ghidra ensure (full build)")
+    record = dict(latest, ledger_hash=record["ledger_hash"], functions=record["functions"],
+                  structs=record["structs"], vtables=record["vtables"])
+    write_inputs(record, exported)
+    t0 = time.monotonic()
+    served = served_latest(root, program) if live else None
+    if served:
+        out = run_live(record, "apply", [record["ledger_json"], record["receipt"], record["applied_json"]], True)
+        mode = "live"
+    else:
+        if any(Path(record["project_dir"]).glob("*.lock")):
+            raise LedgerError(f"{record['project_dir']} is locked by a Ghidra that is not the derived "
+                              f"server on {ghidra_mcp.DERIVED_PORT}; stop it and re-run")
+        env = dict(os.environ)
+        java = ghidra_mcp.resolve_java(config, "")
+        if java:
+            env["JAVA_HOME"] = str(Path(java).parent.parent)
+        code = ghidra_mcp.run_headless(plan_apply(record, config), env, echo=False)
+        out = {"exit": code}
+        mode = "headless"
+    seconds = round(time.monotonic() - t0, 2)
+    receipt = _receipt(record["receipt"])
+    if not receipt or receipt.get("status") != "ok" or receipt.get("failures"):
+        raise LedgerError(f"{mode} apply failed ({out}); receipt {record['receipt']}")
+    Path(record["applied_json"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
+    record.update(applied_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), apply=receipt,
+                  apply_mode=mode, apply_seconds=seconds)
+    latest_pointer(root, program).write_text(json.dumps(record, indent=1), encoding="utf-8")
+    log(f"{program}: ledger applied {mode} in {seconds} s onto {record['project_name']}")
+    return {"mode": mode, "seconds": seconds, "receipt": receipt, "record": record}
+
+
+def drift(root: Path, program: str, config: dict) -> dict:
+    """Ledger entries whose name, struct field, slot, label or comment differs in the latest
+    derived project (live through the server, else a read-only headless run)."""
+    from tools.research import ghidra_mcp
+    latest = read_latest(root, program)
+    if latest is None:
+        raise LedgerError(f"no derived {program} project: derived_ghidra ensure")
+    data = load_ledger(ledger_path(root, program))
+    exported = export(data)
+    project_dir = Path(latest["project_dir"])
+    ledger_json = project_dir / "drift-ledger.json"
+    report = project_dir / "drift-report.json"
+    ledger_json.write_text(json.dumps(exported, indent=1), encoding="utf-8")
+    report.unlink(missing_ok=True)
+    t0 = time.monotonic()
+    if served_latest(root, program):
+        run_live(latest, "drift", [str(ledger_json), str(report)], False)
+        mode = "live"
+    else:
+        analyze = ghidra_mcp.resolve_analyze_headless(config)
+        argv = [str(analyze), latest["project_dir"], latest["project_name"], "-process",
+                latest.get("program_name", Path(latest["image"]).name), "-noanalysis", "-readOnly",
+                "-scriptPath", str((root / SCRIPT_DIR_REL).resolve()),
+                "-postScript", SCRIPT_NAME, "drift", str(ledger_json), str(report)]
+        env = dict(os.environ)
+        java = ghidra_mcp.resolve_java(config, "")
+        if java:
+            env["JAVA_HOME"] = str(Path(java).parent.parent)
+        ghidra_mcp.run_headless(argv, env, echo=False)
+        mode = "headless"
+    rec = _receipt(str(report))
+    if rec is None:
+        raise LedgerError(f"drift produced no report ({report})")
+    return {"mode": mode, "seconds": round(time.monotonic() - t0, 2), "drift": rec.get("drift", []),
+            "project": latest["project_name"]}
+
+
+# ---- `annotations add`: one validated entry into the ledger text
+
+def _toml_value(v) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return f"0x{v:X}" if v >= 10 else str(v)
+    if isinstance(v, list):
+        return "[" + ", ".join(_toml_value(x) for x in v) + "]"
+    return json.dumps(str(v), ensure_ascii=False)
+
+
+def _table_text(header: str, fields: dict) -> str:
+    body = "".join(f"{k} = {_toml_value(v)}\n" for k, v in fields.items() if v not in (None, ""))
+    return f"\n[[{header}]]\n{body}"
+
+
+def _block_end(lines: list[str], header: str, sub: str, key: str, value) -> int:
+    """Line index after the ``[[header]]`` block whose own ``key`` equals ``value`` (its
+    ``[[sub]]`` children included, trailing blank lines excluded), or -1."""
+    for i, ln in enumerate(lines):
+        if ln.strip() != f"[[{header}]]":
+            continue
+        own = next((k for k in range(i + 1, len(lines)) if lines[k].startswith("[")), len(lines))
+        hit = False
+        for ln2 in lines[i + 1:own]:
+            m = re.match(rf"^{key}\s*=\s*([^#]+)", ln2)
+            if m:
+                raw = m.group(1).strip().strip('"')
+                try:
+                    hit = int(raw, 0) == value if isinstance(value, int) else raw == value
+                except ValueError:
+                    hit = False
+        if not hit:
+            continue
+        j = own
+        while j < len(lines) and (not lines[j].startswith("[") or lines[j].strip() == f"[[{sub}]]"):
+            j += 1
+        while j > i + 1 and not lines[j - 1].strip():
+            j -= 1
+        return j
+    return -1
+
+
+def add_entry(root: Path, target: str, kind: str, fields: dict, *, replace: bool = False) -> Path:
+    """Insert one entry (function, label, comment, slot, field) into the ledger text and
+    validate the whole ledger (with image checks when the image is present). On an error
+    the file is restored and LedgerError lists the errors."""
+    ledger, _, key = target.partition(":")
+    path = ledger_path(root, ledger)
+    original = path.read_text(encoding="utf-8")
+    prefix = f"program.{key}." if key else ""
+    lines = original.splitlines()
+    if kind in ("function", "label", "comment"):
+        data = load_ledger(path)
+        pdata = dict(programs_in(data, ledger)).get(target)
+        if pdata is None:
+            raise LedgerError(f"no program {target}")
+        clash = [e for e in pdata.get(kind, []) if kind != "comment" and e.get("addr") == fields["addr"]]
+        if clash and not replace:
+            raise LedgerError(f"{target} already has a {kind} at {fields['addr']:#x} "
+                              f"({clash[0].get('name')}); pass --replace to rename it")
+        if clash:
+            end = _block_end(lines, prefix + kind, "\0", "addr", fields["addr"])
+            start = max(i for i in range(end) if lines[i].strip() == f"[[{prefix + kind}]]")
+            del lines[start:end]
+            while start < len(lines) and start > 0 and not lines[start - 1].strip() and not lines[start].strip():
+                del lines[start]
+        text = "\n".join(lines).rstrip("\n") + "\n" + _table_text(prefix + kind, fields)
+    elif kind == "slot":
+        vt = fields.pop("vtable")
+        end = _block_end(lines, prefix + "vtable", prefix + "vtable.slot", "addr", vt)
+        if end < 0:
+            raise LedgerError(f"no [[vtable]] with addr {vt:#x} in {target}; add the vtable by hand first")
+        lines[end:end] = _table_text(prefix + "vtable.slot", fields).rstrip("\n").split("\n")
+        text = "\n".join(lines) + "\n"
+    elif kind == "field":
+        st = fields.pop("struct")
+        end = _block_end(lines, prefix + "struct", prefix + "struct.field", "name", st)
+        if end < 0:
+            raise LedgerError(f"no [[struct]] named {st} in {target}; add the struct by hand first")
+        lines[end:end] = _table_text(prefix + "struct.field", fields).rstrip("\n").split("\n")
+        text = "\n".join(lines) + "\n"
+    else:
+        raise LedgerError(f"unknown kind {kind}")
+    path.write_text(text, encoding="utf-8", newline="\n")
+    try:
+        rep = check(root, [ledger])
+    except Exception:
+        path.write_text(original, encoding="utf-8", newline="\n")
+        raise
+    if rep.errors:
+        path.write_text(original, encoding="utf-8", newline="\n")
+        raise LedgerError("entry rejected, ledger restored:\n  " + "\n  ".join(rep.errors))
+    return path
+
+
+def add_fields(args) -> dict:
+    ev = [e.strip() for e in args.evidence.split(",") if e.strip()]
+    if args.kind in ("function", "label"):
+        if args.addr is None or not args.name:
+            raise LedgerError(f"{args.kind} needs --addr and --name")
+        f = {"addr": args.addr, "name": args.name}
+        if args.kind == "function" and args.prototype:
+            f["prototype"] = args.prototype
+        if args.kind == "label" and args.data:
+            f["data"] = True
+        return dict(f, comment=args.comment, evidence=ev)
+    if args.kind == "comment":
+        if args.addr is None or not args.comment:
+            raise LedgerError("comment needs --addr and --comment")
+        return {"addr": args.addr, "text": args.comment, "kind": args.comment_kind, "evidence": ev}
+    if args.kind == "slot":
+        if args.vtable is None or args.offset is None or not args.name:
+            raise LedgerError("slot needs --vtable, --offset and --name")
+        return {"vtable": args.vtable, "offset": args.offset, "name": args.name, "impl": args.impl,
+                "prototype": args.prototype, "comment": args.comment, "evidence": ev}
+    if not args.struct or args.offset is None or not args.name or not args.type:
+        raise LedgerError("field needs --struct, --offset, --name and --type")
+    return {"struct": args.struct, "offset": args.offset, "name": args.name, "type": args.type,
+            "comment": args.comment, "evidence": ev}
+
+
+def loop_command(args) -> int:
+    from project_paths import host_config
+    try:
+        if args.cmd == "add":
+            t0 = time.monotonic()
+            path = add_entry(PROJECT_ROOT, args.target, args.kind, add_fields(args), replace=args.replace)
+            print(f"added {args.kind} to {path.relative_to(PROJECT_ROOT).as_posix()} "
+                  f"(validated in {time.monotonic() - t0:.2f} s)")
+            ledger = args.target.partition(":")[0]
+            if args.no_apply or is_multi(load_ledger(path)):
+                if not args.no_apply:
+                    print(f"note: {ledger} has no derived project; ledger only")
+                return 0
+            if read_latest(PROJECT_ROOT, ledger) is None:
+                print("note: no derived project yet; derived_ghidra ensure builds and applies it")
+                return 0
+            res = apply_ledger(PROJECT_ROOT, ledger, host_config())
+            print(f"total {time.monotonic() - t0:.2f} s")
+            return 0 if res else 1
+        if args.cmd == "apply":
+            apply_ledger(PROJECT_ROOT, args.program, host_config(), live=not args.headless)
+            return 0
+        res = drift(PROJECT_ROOT, args.program, host_config())
+        for d in res["drift"]:
+            print(f"drift {d['what']}: {d['detail']}")
+        print(f"{len(res['drift'])} differences ({res['mode']}, {res['seconds']} s, {res['project']})")
+        return 1 if res["drift"] else 0
+    except (LedgerError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 def build(args) -> int:
@@ -647,6 +1337,7 @@ def build(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     exported = record.pop("_export")
+    base = record.pop("_base")
     print(f"derived project {record['project_name']}: {record['functions']} ledger functions, "
           f"{record['index_entries']} index entries, {record['structs']} structs, "
           f"{record['vtables']} vtables")
@@ -656,7 +1347,7 @@ def build(args) -> int:
         return 0
     project_dir = Path(record["project_dir"])
     project_dir.mkdir(parents=True)
-    Path(record["ledger_json"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
+    write_inputs(record, exported, base)
     t0 = time.monotonic()
     code = ghidra_mcp.run_headless(argv, env)
     record["seconds"] = round(time.monotonic() - t0, 1)
@@ -668,6 +1359,7 @@ def build(args) -> int:
         record["apply"] = None
     (project_dir / "build.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
     if code == 0 and record["apply"] and record["apply"].get("status") == "ok":
+        Path(record["applied_json"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
         latest_pointer(root, args.program).write_text(json.dumps(record, indent=1), encoding="utf-8")
         print(f"ok in {record['seconds']} s; pointer {latest_pointer(root, args.program)}")
         return 0
@@ -678,6 +1370,9 @@ def build(args) -> int:
 def status_lines(root: Path) -> list[str]:
     lines = []
     for program in ledger_programs(root):
+        if is_multi(load_ledger(ledger_path(root, program))):
+            lines.append(f"ledger {program}: multi-program (check and export only)")
+            continue
         rec = read_latest(root, program)
         if rec is None:
             lines.append(f"derived {program}: none built (annotations build {program} --run)")
@@ -719,7 +1414,7 @@ def main(argv=None) -> int:
     p.add_argument("programs", nargs="*")
     p.add_argument("--strict", action="store_true", help="warnings (note-only evidence) fail")
     p.add_argument("--require-image", action="store_true", help="fail when an image is absent")
-    p = sub.add_parser("export", help="ledger as JSON")
+    p = sub.add_parser("export", help="ledger as JSON (<ledger> or <ledger>:<program>)")
     p.add_argument("program")
     p.add_argument("--out", type=Path)
     p = sub.add_parser("build", help="fresh derived Ghidra project from image + ledger")
@@ -731,17 +1426,48 @@ def main(argv=None) -> int:
     p.add_argument("--no-rtti", action="store_true",
                    help="skip Ghidra's RecoverClassesFromRTTIScript (run before the ledger)")
     sub.add_parser("status", help="derived projects and whether they match the ledger")
+    p = sub.add_parser("apply", help="re-apply the ledger onto the latest derived project "
+                       "(live on the 8093 server, else headless; seconds, no re-analysis)")
+    p.add_argument("program", nargs="?", default="cp")
+    p.add_argument("--headless", action="store_true", help="never use the live server")
+    p = sub.add_parser("drift", help="ledger entries that differ in the latest derived project")
+    p.add_argument("program", nargs="?", default="cp")
+    p = sub.add_parser("add", help="add one validated entry to a ledger and apply it")
+    p.add_argument("target", help="ledger or ledger:program (cp, ap:osal_uipc)")
+    p.add_argument("kind", choices=("function", "label", "comment", "slot", "field"))
+    p.add_argument("--addr", type=lambda v: int(v, 0), help="function/label/comment address")
+    p.add_argument("--name")
+    p.add_argument("--evidence", required=True, help="comma-separated E####, C#### or note:E####")
+    p.add_argument("--prototype")
+    p.add_argument("--comment", help="entry comment (comment kind: the text)")
+    p.add_argument("--kind", dest="comment_kind", choices=("pre", "eol", "plate", "post"))
+    p.add_argument("--data", action="store_true", help="label: a data label")
+    p.add_argument("--vtable", type=lambda v: int(v, 0), help="slot: the vtable addr")
+    p.add_argument("--impl", type=lambda v: int(v, 0), help="slot: implementation address")
+    p.add_argument("--struct", help="field: the struct name")
+    p.add_argument("--offset", type=lambda v: int(v, 0), help="slot/field offset")
+    p.add_argument("--type", help="field type (u32, Foo *, u8[0x10])")
+    p.add_argument("--replace", action="store_true", help="replace the entry at --addr")
+    p.add_argument("--no-apply", action="store_true", help="only write and validate the ledger")
     args = parser.parse_args(argv)
     t0 = time.perf_counter()
     if args.cmd == "check":
         rep = check(PROJECT_ROOT, args.programs or None, require_image=args.require_image)
         return _print_report(rep, args.strict, time.perf_counter() - t0)
     if args.cmd == "export":
-        data = load_ledger(ledger_path(PROJECT_ROOT, args.program))
-        rep = validate(data, Catalog.load(PROJECT_ROOT), args.program)
+        ledger, _, key = args.program.partition(":")
+        data = load_ledger(ledger_path(PROJECT_ROOT, ledger))
+        rep = validate(data, Catalog.load(PROJECT_ROOT), ledger)
         if rep.errors:
             return _print_report(rep, False, time.perf_counter() - t0)
-        text = json.dumps(export(data), indent=1)
+        if key:
+            match = [p for q, p in programs_in(data, ledger) if q == args.program]
+            if not match:
+                print(f"error: no program {args.program}", file=sys.stderr)
+                return 2
+            text = json.dumps(export(match[0]), indent=1)
+        else:
+            text = json.dumps(export_ledger(data, ledger), indent=1)
         if args.out:
             args.out.write_text(text, encoding="utf-8")
         else:
@@ -749,6 +1475,8 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "build":
         return build(args)
+    if args.cmd in ("apply", "drift", "add"):
+        return loop_command(args)
     for line in status_lines(PROJECT_ROOT):
         print(line)
     return 0

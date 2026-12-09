@@ -82,5 +82,19 @@ class WslPathTest(unittest.TestCase):
             self.assertIn("resolved path", str(ctx.exception))
 
 
+class LedgerNameTest(unittest.TestCase):
+    def test_cp_values_and_mapped_ap_values_get_ledger_names(self):
+        from unittest import mock
+        from tools.research import a6700_gate_hits as gh, annotations
+        res = {"values": {"pc": {"0x1f8884": 3, "0x200000": 1}, "x30": {"0x7f0006458": 2}},
+               "mapped": {"0x7f0006458": "libosal_uipc.so+0x6458"}}
+        cp = {0x1F8884: "VDF::DevPanelCmdOutv::execute"}
+        with mock.patch.object(annotations, "name_lookup", return_value=lambda a: cp.get(a & ~1)), \
+                mock.patch.object(annotations, "module_name_lookup",
+                                  return_value=lambda m, o: "osal_snd_sync_msg" if (m, o) == ("libosal_uipc.so", 0x6458) else None):
+            self.assertEqual(gh.name_values(res, "cp"), {"0x1f8884": "VDF::DevPanelCmdOutv::execute",
+                                                         "0x7f0006458": "osal_snd_sync_msg"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -293,6 +293,10 @@ def server_defaults(args) -> None:
     the historical defaults (a6700-headless, no program, 4g).
     """
     srv = server_for(args.port)
+    if args.port == DERIVED_PORT and not args.project:
+        # Rec 3 loop: the derived port serves the latest derived CP build by default.
+        args.project = "derived:cp"
+        args.program = args.program or "cpapp-b.bin"
     if srv is not None and not args.project:
         args.project = srv.project
         args.program = args.program or srv.program
@@ -348,7 +352,10 @@ def start(args) -> int:
     pid_file, log_file = state_files(args.port)
     command = build_command(config, java=java, jar=jar, project=project,
                             program=args.program, port=java_port, bind=java_bind, heap=args.heap)
-    process = _spawn(command, log_file)
+    # The derived port's backend (127.0.0.1 only) runs scripts for `annotations add/apply/drift`;
+    # agents reach it only through the read-only guard, which refuses script and edit paths.
+    extra_env = {"GHIDRA_MCP_ALLOW_SCRIPTS": "1"} if args.port == DERIVED_PORT else None
+    process = _spawn(command, log_file, extra_env)
     pid_file.write_text(f"{process.pid}\n", encoding="utf-8")
     print(f"started pid {process.pid} on {java_bind}:{java_port}")
     if guarded:
@@ -363,7 +370,9 @@ def start(args) -> int:
 
 #: F-118: the shared registry ports are served through tools.research.ghidra_guard (read-only).
 def is_guarded_port(port: int) -> bool:
-    return server_for(port) is not None
+    """Shared ports (F-118) and the derived port: its only write path is the ledger apply
+    (`annotations add`/`apply`), which talks to the 127.0.0.1 backend, never the guard."""
+    return server_for(port) is not None or port == DERIVED_PORT
 
 
 def guard_backend_port(port: int) -> int:
@@ -383,9 +392,11 @@ def guard_pid_file(port: int) -> Path:
     return host_state_dir(PROJECT_ROOT) / f"ghidra-guard-{port}.pid"
 
 
-def _spawn(command: list[str], log_file: Path) -> subprocess.Popen:
+def _spawn(command: list[str], log_file: Path, extra_env: dict | None = None) -> subprocess.Popen:
     kwargs = {"stdout": log_file.open("a", encoding="utf-8"), "stderr": subprocess.STDOUT,
               "stdin": subprocess.DEVNULL, "cwd": str(PROJECT_ROOT)}
+    if extra_env:
+        kwargs["env"] = dict(os.environ, **extra_env)
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
     else:
@@ -431,6 +442,17 @@ def start_all(args) -> int:
                                    writable=False)
         print(f"{srv.port}: starting {srv.project}")
         worst = max(worst, start(child))
+    # Rec 3 loop: the latest derived CP build (agents read the current ledger knowledge).
+    from tools.research import annotations
+    if annotations.read_latest(PROJECT_ROOT, "cp") is not None:
+        if port_is_free(DERIVED_PORT):
+            print(f"{DERIVED_PORT}: starting derived:cp")
+            child = argparse.Namespace(port=DERIVED_PORT, project="", program="", heap="",
+                                       java=args.java, jar=args.jar, bind=args.bind, all=False,
+                                       writable=False)
+            worst = max(worst, start(child))
+        else:
+            print(f"{DERIVED_PORT}: already listening, left alone")
     return worst
 
 
@@ -484,7 +506,12 @@ def derived_status_lines(info=None) -> list[str]:
     data = (info or instance_info)(DERIVED_PORT)
     served = (data or {}).get("project")
     lines.append(f"{DERIVED_PORT}  {'ok' if served else 'off (on demand)':<16} derived project "
-                 f"{served or '-'} (start --port {DERIVED_PORT} --project derived:cp --program cpapp-b.bin)")
+                 f"{served or '-'} (start: ghidra_mcp start --port {DERIVED_PORT})")
+    latest = annotations.read_latest(PROJECT_ROOT, "cp")
+    if served and latest and served != latest["project_name"]:
+        lines.append(f"{DERIVED_PORT}  STALE: serves {served}, latest is {latest['project_name']}; "
+                     f"refresh: python -m tools.research.ghidra_mcp stop --port {DERIVED_PORT} && "
+                     f"python -m tools.research.ghidra_mcp start --port {DERIVED_PORT}")
     return lines
 
 
@@ -669,15 +696,23 @@ HEADLESS_FAILURE_MARKERS = ("Import failed for file", "Analysis failed for file"
                             "Abort due to error")
 
 
-def run_headless(argv: list[str], env: dict) -> int:
-    """Run analyzeHeadless, echoing its output live; nonzero on a failure marker or exit."""
+def run_headless(argv: list[str], env: dict, echo: bool = True) -> int:
+    """Run analyzeHeadless, echoing its output live (``echo``; error lines always);
+    nonzero on a failure marker or exit."""
     process = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               stdin=subprocess.DEVNULL,   # the .bat launcher pauses on an error
                                text=True, encoding="utf-8", errors="replace")
     failed = False
     try:
         for line in process.stdout or []:
-            sys.stdout.write(line)
-            failed = failed or any(marker in line for marker in HEADLESS_FAILURE_MARKERS)
+            marked = any(marker in line for marker in HEADLESS_FAILURE_MARKERS)
+            failed = failed or marked
+            if not (echo or marked or line.startswith("ERROR")):
+                continue
+            try:
+                sys.stdout.write(line)
+            except UnicodeEncodeError:   # a cp1252 console and a non-ASCII Ghidra log line
+                sys.stdout.write(line.encode("ascii", "replace").decode("ascii"))
         code = process.wait()
     except KeyboardInterrupt:
         process.kill()

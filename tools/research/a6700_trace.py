@@ -1328,6 +1328,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--unmodelled", action="store_true")
     ap.add_argument("--engine", choices=["auto", "native", "python"], default="auto")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--no-ledger-names", action="store_true",
+                    help="do not print annotation-ledger names next to CP code addresses")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "setup":
@@ -1351,6 +1353,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         to_epoch, to_ic = epoch_mapper(run, args.side, meta.get("total_icount"))
         ep = lambda ic: f"~{to_epoch(ic)}" if to_epoch(ic) is not None else f"ic {ic}"
         res = _dispatch(args, d, run, meta, eng, ep, to_ic)
+        if isinstance(res, dict) and getattr(args, "ledger_names", None):
+            res["ledger_names"] = args.ledger_names
         if args.json:
             print(json.dumps(res, indent=1, sort_keys=True))
         return 0
@@ -1358,6 +1362,27 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"a6700_trace: {exc}", file=sys.stderr)
         return 2
 
+
+def code_namer(side: str, off: bool = False):
+    """hx() for code addresses plus the annotation-ledger name (``annotations export cp``):
+    ``0x1f8884 <VDF::DevPanelCmdOutv::execute>``. CP only: AP pcs are virtual addresses of
+    unknown modules here. The names used are collected in ``hc.names`` (JSON output)."""
+    lookup = None
+    if side == "cp" and not off:
+        try:
+            from tools.research import annotations
+            lookup = annotations.name_lookup("cp")
+        except (OSError, ValueError) as exc:
+            say(f"ledger names off ({exc})")
+
+    def hc(v: Optional[int]) -> str:
+        name = lookup(v) if lookup is not None and v is not None else None
+        if name:
+            hc.names[hx(v)] = name
+            return f"{hx(v)} <{name}>"
+        return hx(v)
+    hc.names = {}
+    return hc
 
 
 def _diff(args) -> dict:
@@ -1407,7 +1432,8 @@ def _module_targets(args, d: Path, ranges: List[Tuple[int, int]]) -> List[Tuple[
 
 def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
     out = (lambda *_a, **_k: None) if args.json else print
-    hc = hx
+    hc = code_namer(args.side, getattr(args, "no_ledger_names", False))
+    args.ledger_names = hc.names
     proc = parse_proc(args.proc)
     if args.module and args.side != "ap":
         raise TraceError("--module is for --side ap (CP addresses are physical and unique)")

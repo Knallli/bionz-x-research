@@ -332,5 +332,18 @@ class TraceV2(unittest.TestCase):
             tr.Table(bad, "cov")
 
 
+class LedgerNameTest(unittest.TestCase):
+    def test_code_namer_cp_only(self):
+        from unittest import mock
+        from tools.research import a6700_trace as tr, annotations
+        with mock.patch.object(annotations, "name_lookup", return_value=lambda a: {0x1000: "f"}.get(a)):
+            hc = tr.code_namer("cp")
+            self.assertEqual(hc(0x1000), "0x1000 <f>")
+            self.assertEqual(hc(0x1004), "0x1004")
+            self.assertEqual(hc.names, {"0x1000": "f"})
+            self.assertEqual(tr.code_namer("ap")(0x1000), "0x1000")
+            self.assertEqual(tr.code_namer("cp", off=True)(0x1000), "0x1000")
+
+
 if __name__ == "__main__":
     unittest.main()

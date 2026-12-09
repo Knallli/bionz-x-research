@@ -362,10 +362,34 @@ def check_ghidra(info=None) -> list[Check]:
         else:
             state = f"{served} (pid {data.get('pid', '?')})"
         lines.append(f"{srv.port}  {state}")
+    derived = derived_line(query) if info is None else None   # injected info: registry only
+    if derived:
+        lines.append(derived[0])
+        if derived[1] != "PASS":
+            status = "WARN"
     if status != "PASS":
         lines.append("start: python -m tools.research.ghidra_mcp start --all "
                      "(docs/A6700_SESSION_SETUP.md section 2)")
     return [Check("Ghidra MCP servers", status, "\n".join(lines))]
+
+
+def derived_line(query, root: Path = PROJECT_ROOT) -> tuple[str, str] | None:
+    """The derived CP server (port 8093, section 2.12): serving the latest build or not."""
+    from tools.research import annotations
+    from tools.research.ghidra_mcp import DERIVED_PORT
+    try:
+        latest = annotations.read_latest(root, "cp")
+    except Exception:                                     # noqa: BLE001  (preflight never fails here)
+        return None
+    if latest is None:
+        return (f"{DERIVED_PORT}  derived cp not built (python -m tools.research.derived_ghidra ensure)", "PASS")
+    served = (query(DERIVED_PORT) or {}).get("project")
+    if served == latest["project_name"]:
+        return (f"{DERIVED_PORT}  derived {served} (latest)", "PASS")
+    if served is None:
+        return (f"{DERIVED_PORT}  derived cp off (latest {latest['project_name']})", "WARN")
+    return (f"{DERIVED_PORT}  STALE: serves {served}, latest {latest['project_name']} (ghidra_mcp stop "
+            f"--port {DERIVED_PORT}, then start --port {DERIVED_PORT})", "WARN")
 
 
 def check_resources() -> list[Check]:

@@ -145,5 +145,22 @@ class TableTests(unittest.TestCase):
         self.assertEqual(p.rel("/elsewhere/x", Path("/r")), "/elsewhere/x")
 
 
+class DerivedLineTest(unittest.TestCase):
+    def test_latest_off_and_stale(self):
+        import json, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIn("not built", p.derived_line(lambda port: None, root)[0])
+            (root / "artifacts" / "ghidra-derived").mkdir(parents=True)
+            (root / "artifacts" / "ghidra-derived" / "cp.latest.json").write_text(
+                json.dumps({"project_name": "cp-annot-new"}))
+            self.assertEqual(p.derived_line(lambda port: {"project": "cp-annot-new"}, root)[1], "PASS")
+            self.assertEqual(p.derived_line(lambda port: None, root)[1], "WARN")
+            line, status = p.derived_line(lambda port: {"project": "cp-annot-old"}, root)
+            self.assertEqual(status, "WARN")
+            self.assertIn("STALE", line)
+
+
 if __name__ == "__main__":
     unittest.main()

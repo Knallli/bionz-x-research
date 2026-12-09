@@ -38,5 +38,25 @@ class DerivedInputsTest(unittest.TestCase):
         self.assertIn("GHIDRA_HOME", str(ctx.exception))
 
 
+class LoopAndBsimTest(unittest.TestCase):
+    def test_recipe_key_ignores_unrelated_edits_and_bsim_url(self):
+        from tools.research import derived_ghidra as dg
+        t = dg.TARGETS["appfw"]
+        k1 = dg.recipe_key(t, {"appfw": "a"}, "12.2", False)
+        self.assertEqual(k1, dg.recipe_key(t, {"appfw": "a"}, "12.2", False))
+        self.assertNotEqual(k1, dg.recipe_key(t, {"appfw": "b"}, "12.2", False))
+        self.assertNotEqual(k1, dg.recipe_key(t, {"appfw": "a"}, "12.3", False))
+        url = dg.bsim_url(Path("/x/repo"))
+        self.assertTrue(url.startswith("file:/") and url.endswith("/artifacts/ghidra-derived/bsim/a6700"))
+
+    def test_derived_port_is_guarded_and_defaults_to_latest_cp(self):
+        import argparse
+        from tools.research import ghidra_mcp as gm
+        self.assertTrue(gm.is_guarded_port(gm.DERIVED_PORT))
+        args = argparse.Namespace(port=gm.DERIVED_PORT, project="", program="", heap="")
+        gm.server_defaults(args)
+        self.assertEqual((args.project, args.program), ("derived:cp", "cpapp-b.bin"))
+
+
 if __name__ == "__main__":
     unittest.main()

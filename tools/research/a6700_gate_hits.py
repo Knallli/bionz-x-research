@@ -222,7 +222,7 @@ def epoch_hist(run_dir: Path, comp: str, res: dict) -> dict | None:
 
 
 def run(run_path: Path, label: str, *, comp: str | None = None, engine: str = "auto",
-        maps_path: Path | None = None) -> list[dict]:
+        maps_path: Path | None = None, ledger_names: bool = True) -> list[dict]:
     out = []
     for c, log in find_logs(run_path, comp):
         t0 = time.perf_counter()
@@ -254,7 +254,41 @@ def run(run_path: Path, label: str, *, comp: str | None = None, engine: str = "a
                     else:
                         mapped[v] = "unmapped"
             res["mapped"] = mapped
+        if ledger_names:
+            res["names"] = name_values(res, c)
         out.append(res)
+    return out
+
+
+NAME_KEYS = ("pc", "lr", "r14", "x30")
+
+
+def name_values(res: dict, comp: str) -> dict[str, str]:
+    """{register value: ledger name} for the code-address registers (annotation ledger,
+    ``annotations export``). CP values are Ghidra addresses of cpapp-b.bin; AP values are
+    named through their ``<module>+0x<off>`` mapping."""
+    from tools.research import annotations
+    out: dict[str, str] = {}
+    try:
+        cp = annotations.name_lookup("cp")
+        mod = annotations.module_name_lookup()
+    except (OSError, ValueError) as exc:                  # a broken ledger never stops a tally
+        print(f"a6700_gate_hits: ledger names off ({exc})", file=sys.stderr)
+        return out
+    mapped = res.get("mapped") or {}
+    for key in NAME_KEYS:
+        for v in res["values"].get(key, {}):
+            name = None
+            m = re.match(r"^(.+)\+0x([0-9A-Fa-f]+)$", mapped.get(v, ""))
+            if m and not m.group(1).startswith("base"):
+                name = mod(m.group(1), int(m.group(2), 16))
+            elif comp == "cp":
+                try:
+                    name = cp(int(v, 16))
+                except ValueError:
+                    pass
+            if name:
+                out[v] = name
     return out
 
 
@@ -280,7 +314,9 @@ def format_result(results: list[dict], *, deref: bool, group_by: str | None,
         if ep:
             lines.append("  ~epoch histogram: " + ", ".join(
                 f"{a}{'' if a == b else '-' + str(b)}:{n}" for a, b, n in ep["rows"]))
-        mapped = r.get("mapped", {})
+        mapped = dict(r.get("mapped", {}))
+        for v, name in r.get("names", {}).items():
+            mapped[v] = f"{mapped[v]} <{name}>" if v in mapped else f"<{name}>"
         skip = {"deref", "deref2"} if not deref else set()
         for key, vals in r["values"].items():
             if key in skip:
@@ -314,9 +350,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--top", type=int, default=TOP)
     ap.add_argument("--engine", choices=("auto", "native", "python"), default="auto")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--no-ledger-names", action="store_true",
+                    help="do not name pc/lr/x30 values from the annotation ledger")
     args = ap.parse_args(argv)
     try:
-        res = run(args.run, args.label, comp=args.comp, engine=args.engine, maps_path=args.maps)
+        res = run(args.run, args.label, comp=args.comp, engine=args.engine, maps_path=args.maps,
+                  ledger_names=not args.no_ledger_names)
     except (HitsError, OSError) as exc:
         print(f"a6700_gate_hits: {exc}", file=sys.stderr)
         return 2

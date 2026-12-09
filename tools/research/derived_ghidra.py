@@ -64,13 +64,15 @@ class Target:
     rtti: bool = False
     strmap_programs: tuple[str, ...] = ()
     extra: dict = field(default_factory=dict)
+    maxmem: str = ""   # GHIDRA_HEADLESS_MAXMEM; the 2 GB default runs out on the kernel image
 
 
 TARGETS = {
     "cp": Target("cp", ("cpapp",), strmap_programs=("/cpapp-b.bin",)),
     "appfw": Target("appfw", ("appfw",), elf_base=0x100000, strmap_programs=("/appFw.so",)),
     "kmods": Target("kmods", ("kmods",), elf_base=0x100000, recursive=True),
-    "kallsyms": Target("kallsyms", ("kallsyms",), strmap_programs=("/vmlinux-kallsyms.elf",)),
+    "kallsyms": Target("kallsyms", ("kallsyms",), strmap_programs=("/vmlinux-kallsyms.elf",),
+                       maxmem="8G"),
 }
 
 
@@ -170,11 +172,16 @@ def read_pointer(root: Path, target: str) -> dict | None:
         return None
 
 
+# Bump when the generic import/analysis recipe changes (argv of plan_generic). The key does
+# not hash this whole file, so unrelated edits (BSim, status) do not invalidate a 30 min build.
+GENERIC_RECIPE = 2
+
+
 def recipe_key(target: Target, shas: dict, version: str, rtti: bool) -> str:
-    script = (PROJECT_ROOT / "tools" / "research" / "derived_ghidra.py").read_bytes()
     blob = json.dumps({"t": target.name, "in": shas, "v": version, "rtti": rtti,
-                       "base": target.elf_base, "rec": target.recursive}, sort_keys=True).encode()
-    return hashlib.sha256(blob + hashlib.sha256(script).digest()).hexdigest()[:12]
+                       "base": target.elf_base, "rec": target.recursive,
+                       "recipe": GENERIC_RECIPE}, sort_keys=True).encode()
+    return hashlib.sha256(blob).hexdigest()[:12]
 
 
 def _clear_failed(project_dir: Path) -> None:
@@ -210,6 +217,8 @@ def plan_generic(root: Path, target: Target, config: dict, shas: dict, *, rtti: 
     if rtti:
         argv += ["-postScript", "RecoverClassesFromRTTIScript.java"]
     env = {"JAVA_HOME": str(Path(java).parent.parent)}
+    if target.maxmem:
+        env["GHIDRA_HEADLESS_MAXMEM"] = target.maxmem
     record = {"target": target.name, "key": key, "project_name": name,
               "project_dir": str(project_dir), "gpr": str(project_dir / f"{name}.gpr"),
               "inputs": shas, "rtti_recovery": rtti, "ghidra": ghidra_version(config)}
@@ -261,14 +270,23 @@ def ensure_target(root: Path, name: str, config: dict, shas: dict, *, dry_run: b
 
 
 def ensure_cp(root: Path, config: dict, *, dry_run: bool, log=print) -> dict:
-    """The CP target is the annotation build: tools.research.annotations owns the recipe."""
+    """The CP target is the annotation build: tools.research.annotations owns the recipe.
+
+    Same base (image, index entries, RTTI anchors, script, Ghidra version) and a changed
+    ledger: incremental apply (live on the derived server, else headless; seconds). A changed
+    base: full rebuild."""
     from tools.research import annotations, ghidra_mcp
     check_ghidra(config)
     argv, env, record = annotations.plan_build_any(root, "cp", config)
     current = annotations.read_latest(root, "cp")
-    if current and current.get("ledger_hash") == record["ledger_hash"] and Path(current["gpr"]).is_file():
-        log(f"cp: up to date ({current['project_name']})")
-        return current
+    if current and current.get("base_key") == record["base_key"] and Path(current["gpr"]).is_file():
+        if current.get("ledger_hash") == record["ledger_hash"]:
+            log(f"cp: up to date ({current['project_name']})")
+            return current
+        log(f"cp: ledger changed, incremental apply onto {current['project_name']}")
+        if dry_run:
+            return current
+        return annotations.apply_ledger(root, "cp", config, log=log)["record"]
     log(f"cp: building {record['project_name']} ({record['index_entries']} index entries, "
         f"{record['functions']} ledger functions)")
     log("  " + ghidra_mcp.display_command(argv))
@@ -277,8 +295,13 @@ def ensure_cp(root: Path, config: dict, *, dry_run: bool, log=print) -> dict:
     project_dir = Path(record["project_dir"])
     _clear_failed(project_dir)
     exported = record.pop("_export")
-    run_ghidra(argv, env, project_dir, record,
-               write_first={record["ledger_json"]: json.dumps(exported, indent=1)})
+    base = record.pop("_base")
+    project_dir.mkdir(parents=True)
+    annotations.write_inputs(record, exported, base)
+    t0 = time.monotonic()
+    record["exit"] = ghidra_mcp.run_headless(argv, env)
+    record.update(seconds=round(time.monotonic() - t0, 1),
+                  built_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     try:
         record["apply"] = json.loads(Path(record["receipt"]).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -287,8 +310,12 @@ def ensure_cp(root: Path, config: dict, *, dry_run: bool, log=print) -> dict:
     (project_dir / "build.json").write_text(json.dumps(record, indent=1), encoding="utf-8")
     if not record["ok"]:
         raise SetupError(f"cp: build failed; see {project_dir / 'build.json'}")
+    Path(record["applied_json"]).write_text(json.dumps(exported, indent=1), encoding="utf-8")
     annotations.latest_pointer(root, "cp").write_text(json.dumps(record, indent=1), encoding="utf-8")
     log(f"cp: ok in {record['seconds']} s")
+    for line in ghidra_mcp.derived_status_lines():
+        if "STALE" in line:
+            log(line)
     return record
 
 
@@ -360,6 +387,128 @@ def ensure_refs_index(root: Path, *, dry_run: bool, log=print) -> None:
     log(f"refs index: {'built' if info.get('built') else 'up to date'} ({path.name})")
 
 
+# ------------------------------------------------------------------ BSim (Gap 6)
+#
+# One H2 BSim database built from derived projects only (never the shared ones):
+# `bsim add <target>` adds every program of a derived target, `bsim query <target> FUNC...`
+# returns the nearest functions over all added programs. With only ILCE-6700 2.00 present a
+# query finds the function itself (similarity 1.0); it returns cross-binary leads as soon as a
+# sibling image (ILCE-7M4, ILME-FX30, ILCE-7CM2) or a second a6700 firmware version is a
+# target in derived_inputs.toml and added. Matches are leads [I], not contracts.
+
+BSIM_REL = DERIVED_REL / "bsim"
+BSIM_DB = "a6700"
+BSIM_TEMPLATE = "medium_nosize"   # size-agnostic: ARM32 CP and AArch64 AP in one database
+
+
+def bsim_url(root: Path = PROJECT_ROOT) -> str:
+    return "file:/" + (root / BSIM_REL / BSIM_DB).resolve().as_posix().lstrip("/")
+
+
+def bsim_tool(config: dict) -> Path:
+    import os
+    home = Path(config["ghidra_home"])
+    return home / "support" / ("bsim.bat" if os.name == "nt" else "bsim")
+
+
+def _target_record(root: Path, target: str) -> dict:
+    from tools.research import annotations
+    rec = annotations.read_latest(root, target) if target == "cp" else read_pointer(root, target)
+    if rec is None or not Path(rec["gpr"]).is_file():
+        raise SetupError(f"{target}: no derived project; run derived_ghidra ensure --targets {target}")
+    return rec
+
+
+def _run(argv: list[str], env: dict | None = None) -> tuple[int, str]:
+    import os
+    import subprocess
+    proc = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=dict(os.environ, **(env or {})))
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def bsim_add(target: str, *, root: Path = PROJECT_ROOT, config: dict | None = None, log=print) -> dict:
+    """Create the database on first use and add the target's programs (idempotent per key)."""
+    config = config or host_config()
+    check_ghidra(config)
+    rec = _target_record(root, target)
+    if any(Path(rec["project_dir"]).glob("*.lock")):
+        raise SetupError(f"{rec['project_name']} is open (a server or build holds its lock); stop it "
+                         f"(ghidra_mcp stop --port 8093) and re-run")
+    tool = bsim_tool(config)
+    (root / BSIM_REL).mkdir(parents=True, exist_ok=True)
+    state_path = root / BSIM_REL / "added.json"
+    state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+    key = rec.get("base_key") or rec.get("key")
+    if state.get(target, {}).get("key") == key:
+        log(f"bsim {target}: up to date ({rec['project_name']})")
+        return state[target]
+    t0 = time.monotonic()
+    if not (root / BSIM_REL / f"{BSIM_DB}.mv.db").is_file():
+        code, text = _run([str(tool), "createdatabase", bsim_url(root), BSIM_TEMPLATE,
+                           "--name", "a6700-derived"])
+        if code:
+            raise SetupError(f"bsim createdatabase failed:\n{text[-2000:]}")
+    gurl = "ghidra:/" + Path(rec["project_dir"]).resolve().as_posix().lstrip("/") + "/" + rec["project_name"]
+    code, text = _run([str(tool), "generatesigs", gurl, "--bsim", bsim_url(root)])
+    if code:
+        raise SetupError(f"bsim generatesigs failed for {target}:\n{text[-3000:]}")
+    code, listing = _run([str(tool), "getexecount", bsim_url(root)])
+    import re
+    counts = re.findall(r"(?i)executable count:?\s*(\d+)|^(\d+)$", listing, re.M)
+    entry = {"key": key, "project": rec["project_name"], "seconds": round(time.monotonic() - t0, 1),
+             "added_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+             "executables_in_db": next((int(a or b) for a, b in counts), None)}
+    state[target] = entry
+    state_path.write_text(json.dumps(state, indent=1), encoding="utf-8")
+    log(f"bsim {target}: added {rec['project_name']} in {entry['seconds']} s "
+        f"({entry['executables_in_db']} executables in the database)")
+    return entry
+
+
+def bsim_query(target: str, functions: list[str], *, program: str = "", similarity: float = 0.7,
+               max_hits: int = 10, root: Path = PROJECT_ROOT, config: dict | None = None) -> dict:
+    """Nearest functions in the database for FUNCTIONS (addresses or names) of the target's
+    program; live through the derived server backend when it serves this project, else a
+    read-only headless run."""
+    from tools.research import annotations, ghidra_mcp
+    config = config or host_config()
+    check_ghidra(config)
+    rec = _target_record(root, target)
+    if not (root / BSIM_REL / f"{BSIM_DB}.mv.db").is_file():
+        raise SetupError(f"no BSim database; run derived_ghidra bsim add {target}")
+    program = program or rec.get("program_name") or Path(rec.get("image", "")).name
+    if not program:
+        raise SetupError(f"{target} has several programs; pass --program")
+    out = (root / BSIM_REL / f"query-{target}.json").resolve()
+    out.unlink(missing_ok=True)
+    args = [bsim_url(root), str(out), str(similarity), str(max_hits)] + list(functions)
+    script_dir = (root / "tools" / "research" / "ghidra").resolve()
+    t0 = time.monotonic()
+    served = annotations.served_latest(root, target) if target == "cp" else None
+    if served:
+        res = annotations._http("POST", f"/run_ghidra_script?program={program}",
+                                {"script_name": str(script_dir / "BSimQuery.java"), "args": " ".join(args),
+                                 "timeout_seconds": 600, "capture_output": True})
+        mode = "live"
+    else:
+        analyze, java = check_ghidra(config)
+        folder, _, leaf = program.rpartition("/")       # kmods: kmod/<name>.ko (-recursive import)
+        argv = [str(analyze), rec["project_dir"], rec["project_name"] + ("/" + folder if folder else ""),
+                "-process", leaf,
+                "-noanalysis", "-readOnly", "-scriptPath", str(script_dir),
+                "-postScript", "BSimQuery.java"] + args
+        code = ghidra_mcp.run_headless(argv, {**__import__("os").environ,
+                                              "JAVA_HOME": str(Path(java).parent.parent)}, echo=False)
+        res, mode = {"exit": code}, "headless"
+    try:
+        result = json.loads(out.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise SetupError(f"bsim query produced no result ({res})")
+    result.update(mode=mode, seconds=round(time.monotonic() - t0, 2))
+    return result
+
+
 # ------------------------------------------------------------------ entry point
 
 def ensure_ready(targets=ALL_TARGETS, *, strmaps: bool = True, refs_index: bool = True,
@@ -409,7 +558,38 @@ def main(argv=None) -> int:
     p.add_argument("--appfw-rtti", action="store_true",
                    help="also run RecoverClassesFromRTTIScript on appFw.so (slow)")
     sub.add_parser("status")
+    b = sub.add_parser("bsim", help="cross-binary matching on an H2 BSim database of derived projects")
+    bsub = b.add_subparsers(dest="bsim_cmd", required=True)
+    ba = bsub.add_parser("add", help="add a derived target's programs to the database")
+    ba.add_argument("target", choices=ALL_TARGETS)
+    bq = bsub.add_parser("query", help="nearest functions for FUNC (address or name)")
+    bq.add_argument("target", choices=ALL_TARGETS)
+    bq.add_argument("functions", nargs="+")
+    bq.add_argument("--program", default="", help="program of a multi-program target (kmods: kmod/<name>.ko)")
+    bq.add_argument("--similarity", type=float, default=0.7)
+    bq.add_argument("--max", type=int, default=10)
+    bq.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
+    if args.cmd == "bsim":
+        try:
+            if args.bsim_cmd == "add":
+                bsim_add(args.target)
+                return 0
+            res = bsim_query(args.target, args.functions, program=args.program,
+                             similarity=args.similarity, max_hits=args.max)
+        except SetupError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(res, indent=1))
+            return 0
+        for q in res["queries"]:
+            print(f"{q['query']} {q.get('name', '')}" + (f": {q['error']}" if "error" in q else ""))
+            for h in q.get("matches", []):
+                print(f"  {h['similarity']:.3f} sig {h['significance']:.1f}  {h['executable']} "
+                      f"{h['addr']} {h['function']}")
+        print(f"({res['mode']}, {res['seconds']} s)")
+        return 0
     if args.cmd == "status":
         for line in status_lines():
             print(line)

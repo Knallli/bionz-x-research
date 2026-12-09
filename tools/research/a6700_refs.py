@@ -75,6 +75,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from project_paths import PROJECT_ROOT
 from tools.research import a6700_address_map as amap
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -729,6 +730,11 @@ class Index:
         if off < 0 or off + 4 > self.size:
             return None
         return int.from_bytes(self.data[off:off + 4], "little")
+
+    def name_at(self, addr: int) -> str | None:
+        """The Itanium RTTI name string at ``addr`` (NUL-terminated, printable), or None."""
+        raw = _read_name(self.data, self.base, addr) if addr else None
+        return raw.decode() if raw is not None else None
 
     def entry_flags(self, addr: int) -> int:
         t = self.t["ENTR"]
@@ -2013,6 +2019,32 @@ def _h(v) -> str:
     return "-" if v is None else f"0x{v:X}"
 
 
+# Ledger names (docs/map/annotations, `annotations export cp`) shown next to addresses in
+# who/tree/check/chain. Set by main() when the image is the ledger's image; None = off.
+_LEDGER_NAME = None
+
+
+def _nm(v) -> str:
+    """``_h`` plus the ledger name of the address, ``0x1F8884 <DevPanelCmdOutv::execute>``."""
+    name = _LEDGER_NAME(v) if _LEDGER_NAME is not None and v is not None else None
+    return _h(v) + (f" <{name}>" if name else "")
+
+
+def ledger_name_lookup(image: Path):
+    """addr -> ledger name for the ledger program whose image is ``image``, else None."""
+    from tools.research import annotations
+    try:
+        resolved = Path(image).resolve()
+        for ledger in annotations.ledger_programs(PROJECT_ROOT):
+            data = annotations.load_ledger(annotations.ledger_path(PROJECT_ROOT, ledger))
+            for qname, pdata in annotations.programs_in(data, ledger):
+                if (PROJECT_ROOT / pdata.get("image", "")).resolve() == resolved:
+                    return annotations.name_lookup(qname, PROJECT_ROOT)
+    except (OSError, ValueError):
+        return None
+    return None
+
+
 def _conf(rec: dict) -> str:
     c = rec.get("conf")
     out = "" if c in (None, "decoded") else f" [{c}]"
@@ -2030,24 +2062,24 @@ def _fmt_refs(refs: dict, lines: list[str], indent: str = "  ") -> None:
     tails = [c for c in calls if c["kind"] == "b.w"]
     lines.append(f"{indent}direct calls: {len(direct)}")
     for c in direct:
-        lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_h(c['function'])}{_conf(c)}")
+        lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_nm(c['function'])}{_conf(c)}")
     lines.append(f"{indent}b.w (tail call or long jump): {len(tails)}")
     for c in tails:
-        lines.append(f"{indent}  {_h(c['site'])} b.w      in fn {_h(c['function'])}{_conf(c)}")
+        lines.append(f"{indent}  {_h(c['site'])} b.w      in fn {_nm(c['function'])}{_conf(c)}")
     cases = [c for c in calls if c["kind"] in ("tbb-case", "tbh-case")]
     if cases:
         lines.append(f"{indent}switch cases (TBB/TBH table targets): {len(cases)}")
         for c in cases:
-            lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_h(c['function'])}"
+            lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_nm(c['function'])}"
                          f"{_conf(c)}  (`switch {_h(c['site'])}` for the case numbers)")
     lines.append(f"{indent}movw/movt: {len(refs['movw_movt'])}")
     for m in refs["movw_movt"]:
         lines.append(f"{indent}  {_h(m['site'])} r{m['rd']} = {_h(m['value'])} "
-                     f"in fn {_h(m['function'])}{_conf(m)}")
+                     f"in fn {_nm(m['function'])}{_conf(m)}")
     lines.append(f"{indent}ldr literal: {len(refs['ldr_literal'])}")
     for ld in refs["ldr_literal"]:
         lines.append(f"{indent}  {_h(ld['site'])} r{ld['rt']} <- [{_h(ld['literal'])}] "
-                     f"in fn {_h(ld['function'])}{_conf(ld)}")
+                     f"in fn {_nm(ld['function'])}{_conf(ld)}")
     lines.append(f"{indent}pointer words: {len(refs['words'])}")
     for w in refs["words"]:
         vt = w.get("vtable")
@@ -2069,7 +2101,7 @@ def _fmt_refs(refs: dict, lines: list[str], indent: str = "  ") -> None:
 
 def _fmt_fn(fn: dict) -> str:
     far = " (far: entry may be wrong)" if fn.get("far") else ""
-    s = (f"function entry {_h(fn['entry'])} +0x{fn['distance']:X} "
+    s = (f"function entry {_nm(fn['entry'])} +0x{fn['distance']:X} "
          f"[{', '.join(flag_names(fn['flags']))}]{far}")
     if "after_pool" in fn:
         s += (f"\n  note: a literal pool ends at {_h(fn['after_pool'])} between the entry and the "
@@ -2082,7 +2114,7 @@ def format_result(cmd: str, res: dict) -> str:
     lines: list[str] = []
     if cmd == "chain":
         for block in res["chains"]:
-            lines.append(f"=== chain {_h(block['query'])}")
+            lines.append(f"=== chain {_nm(block['query'])}")
             lines.append(format_result("check", {"checks": [block["check"]]}))
             lines.append(format_result("tree", block["tree"]))
             for d in block.get("disasm", []):
@@ -2090,10 +2122,10 @@ def format_result(cmd: str, res: dict) -> str:
         return "\n".join(lines)
     if "outside_image" in res:
         o = res["outside_image"]
-        return (f"{cmd} {_h(res['query'])}: outside the image ({_h(o['lo'])}..{_h(o['hi'])}), "
+        return (f"{cmd} {_nm(res['query'])}: outside the image ({_h(o['lo'])}..{_h(o['hi'])}), "
                 f"no static answer.\n  {res['hint']}")
     if cmd == "who":
-        lines.append(f"who {_h(res['query'])}")
+        lines.append(f"who {_nm(res['query'])}")
         if res.get("in_data"):
             d = res["in_data"]
             lines.append(f"  WARNING: the address lies in a {d['kind']} "
@@ -2109,14 +2141,14 @@ def format_result(cmd: str, res: dict) -> str:
                 lines.append(f"  note: instruction boundary {b['status']}")
         elif "function" in res:
             lines.append("  no function-entry candidate before the address")
-        lines.append(f"  references to {_h(fn['entry'] if fn else res['query'])}:")
+        lines.append(f"  references to {_nm(fn['entry'] if fn else res['query'])}:")
         _fmt_refs(res["refs"], lines, "    ")
         if "refs_to_query" in res:
             lines.append(f"  references to the interior address {_h(res['query'] & ~1)}:")
             _fmt_refs(res["refs_to_query"], lines, "    ")
     elif cmd == "tree":
         b = res.get("boundary")
-        lines.append(f"tree {_h(res['query'])} -> fn {_h(res['root'])} depth {res['depth']}"
+        lines.append(f"tree {_nm(res['query'])} -> fn {_nm(res['root'])} depth {res['depth']}"
                      + (f" (query is mid-instruction at {_h(b['insn'])})"
                         if b and b["status"] == "mid-instruction" else ""))
 
@@ -2127,15 +2159,15 @@ def format_result(cmd: str, res: dict) -> str:
                                  f"{c['class'] or '(no RTTI)'} [word {_h(c['site'])}]")
                 elif c["kind"] in ("word", "movw/movt", "ldr-literal"):
                     lines.append(f"{ind}<- {c['kind']} {_h(c['site'])}"
-                                 + (f" in fn {_h(c['function'])}" if c.get("function") else ""))
+                                 + (f" in fn {_nm(c['function'])}" if c.get("function") else ""))
                 else:
                     tag = "tail " if c["kind"] == "b.w" else ""
                     seen = " (seen)" if c.get("seen") else ""
-                    lines.append(f"{ind}<- fn {_h(c['function'])} ({tag}{c['kind']} at "
+                    lines.append(f"{ind}<- fn {_nm(c['function'])} ({tag}{c['kind']} at "
                                  f"{_h(c['site'])}){_conf(c)}{seen}")
                     if "node" in c:
                         emit(c["node"], ind + "   ")
-        lines.append(f"fn {_h(res['root'])} [{', '.join(res['tree']['flags'])}]")
+        lines.append(f"fn {_nm(res['root'])} [{', '.join(res['tree']['flags'])}]")
         emit(res["tree"], "  ")
     elif cmd == "vtable":
         vt = res["vtable"]
@@ -2154,9 +2186,9 @@ def format_result(cmd: str, res: dict) -> str:
         lines.append("  materialized by (constructors):")
         for m in mb["movw_movt"]:
             lines.append(f"    movw/movt {_h(m['site'])} r{m['rd']} = {_h(m['value'])} "
-                         f"in fn {_h(m['function'])}")
+                         f"in fn {_nm(m['function'])}")
         for ld in mb["ldr_literal"]:
-            lines.append(f"    ldr literal {_h(ld['site'])} r{ld['rt']} in fn {_h(ld['function'])}")
+            lines.append(f"    ldr literal {_h(ld['site'])} r{ld['rt']} in fn {_nm(ld['function'])}")
         for w in mb["words"]:
             lines.append(f"    word {_h(w['addr'])}")
     elif cmd in ("writes", "reads"):
@@ -2243,25 +2275,25 @@ def format_result(cmd: str, res: dict) -> str:
             lines.append("  no string references (LDR literal, MOVW/MOVT, ADR) in the decoded range")
     elif cmd == "check":
         for r in res["checks"]:
-            q = f"{_h(r['query'])}" + (" (Thumb bit stripped)" if r["thumb_bit"] else "")
+            q = f"{_nm(r['query'])}" + (" (Thumb bit stripped)" if r["thumb_bit"] else "")
             st = r["status"]
             if st == "function-entry":
                 d = f"function entry [{', '.join(r['flags']) or '-'}]" + \
                     (" (weak: no decoded call, prologue or RTTI slot)" if r["weak"] else "")
             elif st == "instruction-start":
                 d = (f"instruction start ({r['boundary']['text']}) in fn "
-                     f"{_h(r['function']['entry'])} +0x{r['function']['distance']:X}")
+                     f"{_nm(r['function']['entry'])} +0x{r['function']['distance']:X}")
             elif st == "mid-instruction":
                 b = r["boundary"]
                 d = (f"MID-INSTRUCTION: inside {_h(b['insn'])} ({b['text']}) in fn "
-                     f"{_h(r['function']['entry'])}")
+                     f"{_nm(r['function']['entry'])}")
             elif st == "in-data":
                 d = (f"in a {r['data']['kind']} {_h(r['data']['start'])}..{_h(r['data']['end'])}, "
                      "not code")
             elif st == "outside-image":
                 d = "outside the image (RAM or MMIO; a6700_ram reads RAM at a rung)"
             else:
-                d = f"{st}" + (f" from fn {_h(r['function']['entry'])}" if r.get("function") else "")
+                d = f"{st}" + (f" from fn {_nm(r['function']['entry'])}" if r.get("function") else "")
             lines.append(f"{q}: {d}")
     elif cmd == "mmio":
         lines.append(f"mmio {_h(res['value'])} ({'table of unit bases' if res['table'] else 'base'}"
@@ -2342,6 +2374,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--engine", choices=("auto", "native", "python"), default="auto")
     ap.add_argument("--cache-dir", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--no-ledger-names", action="store_true",
+                    help="who/tree/check/chain: do not print annotation-ledger names next to addresses")
     ap.add_argument("--all", dest="all_conf", action="store_true",
                     help="also list records whose site is not a decoded instruction boundary")
     # F-042: the same flags are accepted after the subcommand; SUPPRESS keeps a global value.
@@ -2438,6 +2472,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     try:
         image, base = resolve_image(args.image, args.base)
+        global _LEDGER_NAME
+        if not args.no_ledger_names and args.cmd in ("who", "tree", "check", "chain"):
+            _LEDGER_NAME = ledger_name_lookup(image)
         t0 = time.perf_counter()
         path, info = ensure_index(image, base, args.engine, rebuild=args.cmd == "build",
                                   cache_dir=args.cache_dir)
