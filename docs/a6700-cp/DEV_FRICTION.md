@@ -482,7 +482,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-035 a6700_refs reports misaligned BL sites and mis-snapped function entries, which built a false caller chain
 - Category: tooling
-- Status: open (the index is not changed; each lead must be decoded before use)
+- Status: done (c9953514b: instruction-boundary pass, Capstone re-check per caller)
 - Occurrences:
   - 2026-12-09 E9632: `a6700_refs tree 0x6C3F56 --depth 8` gave a 4-level chain (`0x78F10A <- 0x78F73E <- 0x417C26 <- 0x6C3DE0`) and `0x569DD0 <- 0x6C3FF4`. Linear decode (`a6700_disasm`) and Ghidra refute the links: `bl 0x417CBC` is `ldrb.w` (the real BL is at `0x417CBA`); `bl 0x78F13A` and `bl 0x78F800` are not BLs; the real BL at `0x569EB8` targets `0xBD8170`, not `0x6C3FF4` (interior to Ghidra's FUN_006c3f56). Pointer words that the index calls "vtable-slot" (for `0x78F10A`, 21 words) were Thumb instruction bytes.
   - Cost: about 10 turns to decode and refute the chain link by link, before the real caller (the `0x6C3D98` method) was found.
@@ -490,14 +490,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
 - Category: tooling
-- Status: open
+- Status: done (c9953514b: outside-image message points to deref gate)
 - Occurrences:
   - 2026-12-09 E9632: `who 0x1A79BE0` and `who 0x1A79C08` (task wait objects of tasks 0xCE and 0xCF, RAM addresses) returned a false far entry `0x1217F8C +0x861C54` with "no references". The index scans the image only, so RAM references (movw/movt to RAM, object tables) cannot be answered. The wait-object identity (mailbox id, sender) stayed undetermined.
 - Idea: `who` should refuse RAM addresses with an explicit "not in image" message, and a RAM-aware query (for example, the CP mailbox table, or gate deref of the wait object) should be a documented path.
 
 ### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
 - Category: tooling
-- Status: open
+- Status: partly done (c9953514b: grouping, object-source, --in-function/--obj/--narrow; static narrowing limited)
 - Occurrences:
   - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
 - Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
@@ -533,7 +533,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-042 `a6700_refs --json` is a global flag; placed after the subcommand it is rejected
 - Category: tooling
-- Status: open (doc fix)
+- Status: done (c9953514b)
 - Occurrences:
   - 2026-12-09 E9632: `a6700_refs who 0x6C3DE0 --json` failed with "unrecognized arguments: --json". The setup doc writes `who|tree|vtable|vcalls <addr> [--json]`, which suggests the flag follows the address.
 - Idea: write `a6700_refs --json who <addr>` in section 2.11, or accept the flag after the subcommand.
