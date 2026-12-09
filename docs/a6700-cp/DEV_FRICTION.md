@@ -352,14 +352,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9643: `a6700_refs who` found no reference to the singleton 0x19DA1B8 (built with movw/movt); ad-hoc `movwt_scan.py` (Thumb), `a64_const_scan.py` (movz/movk), and for backup.ko / osal_uipc.ko `ko_dis.py` (disassembly with resolved relocations) and `ko_reltable.py` (function-pointer tables from relocations). `a6700_disasm` also needs `--base 0x108000 --arch thumb --space ghidra` for cpapp-b.bin on every call. Cost about 6 turns.
 - Idea: `a6700_refs who` covers movw/movt and movz/movk pairs; `a6700_disasm` takes a `cp` alias and an ELF .ko with relocations.
 
-### F-130 AP model.log lines carry no epoch
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: the AP request stream ("AP request #N published") has no epoch or icount, so comparing two runs' request timing (stand-in vs probe) was by request number only; placing the first new request after the probe needed a join through the CP gate epochs. Cost 2 turns.
-- Idea: prefix model.log lines with the epoch, as the CP gate lines have.
-
 ### F-131 Probe fence is per file: a record that carries the probe stamp blocks every static claim that cites it
 - Type: improvement
 - Category: tooling

@@ -436,15 +436,28 @@ class ModelLogTests(unittest.TestCase):
         self.assertEqual(len(parsed["publishes"]), 2)
         self.assertEqual(parsed["publishes"][0],
                          {"seq": 1, "parts": [[0x3F82020, 32], [0x3F82004, 4],
-                                              [0x3F83CE8, 4]]})
+                                              [0x3F83CE8, 4]], "epoch": None})
         self.assertEqual(parsed["publishes"][1]["parts"][0], [0x3F82040, 32])
         self.assertEqual(parsed["applied"][0]["parts"],
                          [[0x403F80020, 32], [0x403F80004, 4], [0x403F81CE8, 4]])
         self.assertTrue(parsed["applied"][0]["first_bytes"].startswith("c0 f8 1f 08"))
         self.assertEqual(parsed["bells"],
-                         [{"ch": 0, "kind": 1, "level": 1}])
+                         [{"ch": 0, "kind": 1, "level": 1, "epoch": None}])
         self.assertEqual(parsed["errors"], [])
         self.assertFalse(parsed["chardev_closed"])
+
+    def test_epoch_stamped_lines_f130(self):
+        """F-130: a lockstep AP machine appends `` epoch=N``; the parser reads it and keeps the fields."""
+        stamped = "\n".join(f"{ln} epoch={1000 + i}" if ln.startswith("a6700-") else ln
+                             for i, ln in enumerate(MODEL_LOG_TEXT.splitlines()))
+        plain, parsed = h.parse_ap_model_log(MODEL_LOG_TEXT), h.parse_ap_model_log(stamped)
+        self.assertEqual([dict(p, epoch=None) for p in parsed["publishes"]], plain["publishes"])
+        self.assertTrue(all(isinstance(p["epoch"], int) for p in parsed["publishes"]))
+        self.assertEqual(parsed["applied"][0]["first_bytes"], plain["applied"][0]["first_bytes"])
+        self.assertEqual(parsed["applied"][0]["parts"], plain["applied"][0]["parts"])
+        self.assertEqual(h.split_epoch("a6700-cp-link: ERROR: x epoch=7"), ("a6700-cp-link: ERROR: x", 7))
+        bad = h.parse_ap_model_log("a6700-cp-link: ERROR: bad PA epoch=9")
+        self.assertEqual(bad["errors"], ["bad PA"])
 
     def test_parse_the_fail_closed_probe(self):
         parsed = h.parse_ap_model_log(MODEL_LOG_BAD_TEXT)

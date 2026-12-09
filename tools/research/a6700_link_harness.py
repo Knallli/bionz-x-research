@@ -875,6 +875,15 @@ RE_BELL = re.compile(
     r"a6700-cp-link: BELL ch (\d+) kind (\d+) level (\d+)")
 RE_LINK_ERROR = re.compile(r"a6700-cp-link: ERROR: (.*)$")
 RE_CHARDEV_CLOSED = re.compile(r"a6700-cp-link: chardev closed")
+#: F-130 / F-103: the lockstep epoch the AP machine appends to its lines (`` epoch=N``).
+RE_EPOCH_TAIL = re.compile(r" epoch=(\d+)\s*$")
+
+
+def split_epoch(line: str) -> tuple:
+    """(line without a trailing `` epoch=N``, N or None).  Lines of runs without the lockstep time base,
+    and logs from binaries before F-130, carry no stamp."""
+    m = RE_EPOCH_TAIL.search(line)
+    return (line[:m.start()], int(m.group(1))) if m else (line, None)
 
 
 def parse_ap_model_log(text: str) -> dict:
@@ -883,12 +892,14 @@ def parse_ap_model_log(text: str) -> dict:
     The line formats are the recorded [O] formats of E9225 4.1/4.2 and the
     fail-closed probe of E9225 5 (run-cp-link-5 / run-cp-link-bad-3).  The
     ``part`` lines always follow their ``WRITE #N to peer`` line directly;
-    any other line ends that block.
+    any other line ends that block.  Publishes, applied writes, bells and errors carry the line's
+    ``epoch`` (F-130; None when the line has no stamp).
     """
     out = {"hello_sent": None, "handshake_open": None, "publishes": [], "applied": [],
            "bells": [], "errors": [], "chardev_closed": False}
     current_publish = None
-    for line in text.splitlines():
+    for raw in text.splitlines():
+        line, epoch = split_epoch(raw)
         m = RE_HELLO_SENT.search(line)
         if m:
             out["hello_sent"] = int(m.group(1))
@@ -900,7 +911,7 @@ def parse_ap_model_log(text: str) -> dict:
         m = RE_BELL.search(line)
         if m:
             out["bells"].append({"ch": int(m.group(1)), "kind": int(m.group(2)),
-                                 "level": int(m.group(3))})
+                                 "level": int(m.group(3)), "epoch": epoch})
             continue
         m = RE_LINK_ERROR.search(line)
         if m:
@@ -915,11 +926,11 @@ def parse_ap_model_log(text: str) -> dict:
                      for pa, n in RE_APPLIED_PART.findall(m.group(3))]
             first = RE_FIRST_BYTES.search(m.group(3))
             out["applied"].append({"seq": int(m.group(1)), "parts": parts,
-                                   "first_bytes": first.group(1) if first else None})
+                                   "first_bytes": first.group(1) if first else None, "epoch": epoch})
             continue
         m = RE_PUBLISH.search(line)
         if m:
-            current_publish = {"seq": int(m.group(1)), "parts": []}
+            current_publish = {"seq": int(m.group(1)), "parts": [], "epoch": epoch}
             out["publishes"].append(current_publish)
             continue
         m = RE_PART.search(line)
