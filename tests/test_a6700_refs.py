@@ -19,6 +19,7 @@ from tools.research import a6700_refs as refs
 BASE = 0x108000
 SIZE = 0x1000
 FN_A, FN_B, FN_C, FN_D = 0x000, 0x040, 0x100, 0x140
+FN_E, FN_F = 0x200, 0x240      # BL pattern in a literal pool; BL pattern straddling a boundary
 POOL = 0x180
 TINFO, NAME, VTGROUP = 0x400, 0x420, 0x500
 VT = VTGROUP + 8                # address point (first slot)
@@ -68,6 +69,12 @@ def make_blob() -> bytes:
     put(NAME, b"N3Foo3BarE\x00")
     put(VTGROUP, struct.pack("<5I", 0, BASE + TINFO, BASE + FN_A + 1, BASE + FN_C + 1,
                              BASE + FN_B + 1))
+    # E: push {r4,lr}; ldr r0,[pc,#4]; pop {r4,pc}; nop; pool word that is a BL pattern to C
+    put(FN_E, hw(0xB510, 0x4801, 0xBD10, 0xBF00) + _bl(BASE + FN_E + 8, BASE + FN_C))
+    # F: push {r4,lr}; 32-bit `bl` F7FF:p1; p2:nop (32-bit); pop {r4,pc}, where p1:p2 at F+4
+    #    is a BL pattern to C that starts in the middle of the first instruction
+    p1p2 = _bl(BASE + FN_F + 4, BASE + FN_C)
+    put(FN_F, hw(0xB510, 0xF7FF) + p1p2 + hw(0xBF00, 0xBD10))
     return bytes(b)
 
 
@@ -141,6 +148,43 @@ class RefsTest(unittest.TestCase):
         bl = next(c for c in res["tree"]["callers"] if c["kind"] == "bl")
         # A is itself only referenced by the vtable slot 0
         self.assertEqual([c["kind"] for c in bl["node"]["callers"]], ["vtable"])
+
+    def test_misdecoded_bl_patterns_are_not_callers(self) -> None:
+        e = self.ix.t["EDGE"]
+        conf = {src: c for dst, src, _k, c in (e.row(i) for i in range(e.rows))
+                if dst == BASE + FN_C}
+        self.assertEqual(conf[BASE + FN_F + 4], refs.CONF_MID)
+        self.assertEqual(conf[BASE + FN_E + 8], refs.CONF_DATA)
+        self.assertEqual(conf[BASE + FN_A + 4], refs.CONF_DECODED)
+        r = refs.cmd_who(self.ix, BASE + FN_C)["refs"]
+        self.assertEqual({c["site"] for c in r["calls"]}, {BASE + FN_A + 4, BASE + FN_B + 2})
+        self.assertEqual(r["hidden"]["calls"], 2)
+        every = refs.cmd_who(self.ix, BASE + FN_C, all_conf=True)["refs"]["calls"]
+        self.assertEqual(len(every), 4)
+        # a mid-instruction site never creates an entry candidate for snapping
+        self.assertIn((BASE + FN_E + 8, BASE + FN_E + 12, refs.DATA_POOL),
+                      [self.ix.t["DATA"].row(i) for i in range(self.ix.t["DATA"].rows)])
+
+    def test_outside_image(self) -> None:
+        res = refs.cmd_who(self.ix, 0x01A79BE0)
+        self.assertIn("outside_image", res)
+        self.assertIn("deref", refs.format_result("who", res))
+
+    def test_json_after_subcommand(self) -> None:
+        for argv in (["--json", "who", hex(BASE + FN_C)], ["who", hex(BASE + FN_C), "--json"]):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertEqual(refs.main(["--image", str(self.image), "--base", hex(BASE),
+                                            "--engine", "python", "--cache-dir",
+                                            str(self.dir / "cache")] + argv), 0)
+            self.assertEqual(len(json.loads(buf.getvalue())["refs"]["calls"]), 2)
+
+    def test_vcalls_object_source(self) -> None:
+        (site,) = refs.cmd_vcalls(self.ix, 0x8, None, False)["sites"]
+        self.assertEqual(site["obj_source"], f"0x{BASE + FN_C + 1:X}")
+        self.assertEqual(site["obj_kind"], "global")
+        res = refs.cmd_vcalls(self.ix, 0x8, None, False, in_function=BASE + FN_A)
+        self.assertEqual(res["sites"], [])
 
     def test_demangle(self) -> None:
         self.assertEqual(refs.demangle("N3VDF25DevCmdSetLineOutSequencerE"),

@@ -617,7 +617,7 @@ python -m tools.research.a6700_refs build                 # rebuild and print ro
   convention; the default image is `cpapp-b.bin` from `a6700_address_map`. Other flat images take
   `--image PATH --base 0x...`. Every command takes `--json`.
 - The first query builds a git-ignored index in `artifacts/.cache/a6700_refs/`, keyed by the image
-  sha256 (native: about 0.2 s; pure-Python fallback when the binary is not built: about 4 s; both
+  sha256 (native: about 0.2 s; pure-Python fallback when the binary is not built: about 7 s; both
   write identical bytes). Later queries take about 0.1 s including interpreter start.
 - The binary is per host: Windows builds `target/release/a6700-index.exe`, WSL builds
   `target/release/a6700-index` in the same crate (or set `A6700_INDEX_BIN`). `--engine python`
@@ -626,10 +626,25 @@ python -m tools.research.a6700_refs build                 # rebuild and print ro
   LDR literals, aligned in-image pointer words, vtable candidates (runs of Thumb code pointers) with
   Itanium RTTI names, and `ldr rV,[rObj]; ldr rF,[rV,#off]; blx rF` virtual calls. Constructors are
   found through the group start (`vtable - 8`), which is what the CP constructors load.
-- It is a raw pattern scan: data that decodes as code gives false records, and function entries are
-  candidates (BL targets, vtable slots, prologues). B.W targets are listed as "b.w (tail call or long
-  jump)" and never used to snap a caller. "No references" means no direct, tail, constant or table
-  reference; other register-indirect calls are not indexed. Confirm leads in Ghidra.
+- Boundary-aware (F-035): candidates come from a raw pattern scan, then a sweep by Thumb
+  instruction length from `push {..,lr}` anchors (skipping forward LDR-literal pools, inline ADR
+  strings and TBB/TBH tables) gives every call, MOVW/MOVT, LDR-literal and vcall site a `conf`:
+  `decoded`, `mid-instruction` (for example the second halfword of a real BL that also matches
+  the BL pattern), `in-literal-pool/table` or `unanchored`. Only `decoded` calls that also pass a
+  Capstone decode from the snapped entry are listed and walked by `tree`; the others are counted
+  as hidden, and `--all` lists them with their label. Entry candidates come only from decoded
+  records and from RTTI vtable slots, so snapping no longer lands on a misdecoded BL target or
+  on a pointer run without RTTI (often instruction bytes). A literal pool crossed while snapping
+  is reported as a note (the address may belong to a prologue-less function after it).
+- `--json` and `--all` work before or after the subcommand. An address outside the image (CP RAM)
+  is reported as such, with the pointer to a `deref=` gate run (section 3.2).
+- `vcalls` groups sites by function and describes each object pointer (`arg r0`, constant,
+  `[X+0xI]` load, `ret(fn 0x...)`); narrow with `--in-function ADDR`, `--obj KIND|SUBSTRING` and,
+  with `--class`, `--narrow` (object returned by a function that materializes the vtable, or
+  `this` of a method of the class). Objects from arguments, globals or base-class fields cannot
+  be typed statically; the output says so. Gate the method entry instead.
+- "No references" means no direct, tail, constant or table reference; other register-indirect
+  calls are not indexed. Confirm leads in Ghidra.
 
 ## 3. Probe conventions
 

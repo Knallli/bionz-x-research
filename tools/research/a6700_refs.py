@@ -18,8 +18,11 @@ Usage, from the repository root:
     python -m tools.research.a6700_refs build            # (re)build and time the index
     ... --json, --image PATH --base 0x..., --engine auto|native|python
 
-What is indexed (raw pattern scan at every 2-byte position, words at 4-byte positions;
-data that looks like code gives false records, so every record is a lead, not proof):
+What is indexed (raw pattern scan at every 2-byte position, words at 4-byte positions), then a
+boundary sweep by Thumb instruction length from prologue anchors that skips literal pools,
+inline ADR strings and TBB/TBH tables; each code-site record carries its decode confidence
+(``conf``), only ``decoded`` records make entry candidates, and queries list only decoded calls
+that also pass a Capstone decode from their function entry (``--all`` shows the rest):
 
 * EDGE: Thumb-2 BL, BLX (to A32), B.W (T4, tail or long jump) and A32 BL/BLX immediates;
 * MOVW: MOVW+MOVT to the same register within 24 bytes whose value lies in the image;
@@ -28,8 +31,10 @@ data that looks like code gives false records, so every record is a lead, not pr
 * VCAL: ``ldr rV,[rObj,#0]; ldr rF,[rV,#off]; blx rF`` (each LDR within 16 bytes before the next);
 * VTAB: runs of consecutive Thumb code pointers (>= 3, or >= 1 with RTTI); the word before
   the run is checked as an Itanium typeinfo pointer whose name string starts with ``N`` or a digit;
-* PROL/ENTR: function-entry candidates (BL targets, vtable slots, odd MOVW/MOVT values,
-  ``push {..,lr}`` prologues; B.W targets are kept but never used to snap a caller site).
+* PROL/ENTR: function-entry candidates (decoded BL targets, RTTI vtable slots, decoded odd
+  MOVW/MOVT values, ``push {..,lr}`` prologues on a boundary; B.W targets and slots of runs
+  without RTTI are kept but never used to snap a caller site);
+* DATA: literal pool / inline string and branch table ranges found by the sweep.
 
 Not indexed: register-indirect calls other than the VCAL form, ADR, 16-bit B, B.cond, and
 pointers built arithmetically. "No callers" therefore means "no direct or table reference".
@@ -57,22 +62,30 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CRATE_DIR = REPO_ROOT / "tools" / "native" / "a6700-index"
 CACHE_DIR = REPO_ROOT / "artifacts" / ".cache" / "a6700_refs"   # git-ignored (.cache/)
 DEFAULT_PROGRAM = "cpapp-b.bin"
-FORMAT = "v1"
-MAGIC = b"A6IDX001"
+FORMAT = "v2"
+MAGIC = b"A6IDX002"
 MOVT_WINDOW = 24
 VCALL_WINDOW = 16
 NAME_MAX = 256
 FAR_ENTRY = 0x10000          # an entry further back than this is reported as "far"
 ENTRY_SCAN = 4096
+STRING_MAX = 256             # longest inline ADR string marked as data
+TBB_WINDOW = 16              # bytes searched backwards from TBB/TBH for `cmp rM,#imm8`
 BUILD_HINT = ("cargo build --release --manifest-path tools/native/a6700-index/Cargo.toml")
 
 K_BL, K_BLX, K_BW, K_A32_BL, K_A32_BLX = range(5)
 KIND_NAMES = {K_BL: "bl", K_BLX: "blx", K_BW: "b.w", K_A32_BL: "a32-bl", K_A32_BLX: "a32-blx"}
-F_BL, F_BW, F_VSLOT, F_PROLOGUE, F_MOVW, F_A32BLX = 1, 2, 4, 8, 16, 32
+F_BL, F_BW, F_VSLOT, F_PROLOGUE, F_MOVW, F_VSLOT_ANON = 1, 2, 4, 8, 16, 64
 FLAG_NAMES = ((F_BL, "bl-target"), (F_BW, "b.w-target"), (F_VSLOT, "vtable-slot"),
-              (F_PROLOGUE, "prologue"), (F_MOVW, "movw/movt"), (F_A32BLX, "a32-blx-target"))
-STRONG = F_BL | F_VSLOT | F_PROLOGUE | F_MOVW | F_A32BLX
-SECTIONS = ("EDGE", "MOVW", "WORD", "LDRL", "PROL", "VCAL", "VTAB", "ENTR")
+              (F_PROLOGUE, "prologue"), (F_MOVW, "movw/movt"),
+              (F_VSLOT_ANON, "slot-of-run-without-rtti"))
+STRONG = F_BL | F_VSLOT | F_PROLOGUE | F_MOVW
+# Decode confidence of a record's site (column "conf"), from the boundary sweep.
+CONF_MID, CONF_DATA, CONF_UNANCHORED, CONF_DECODED = 0, 1, 2, 3
+CONF_NAMES = {CONF_MID: "mid-instruction", CONF_DATA: "in-literal-pool/table",
+              CONF_UNANCHORED: "unanchored", CONF_DECODED: "decoded"}
+DATA_POOL, DATA_TABLE = 1, 2
+SECTIONS = ("EDGE", "MOVW", "WORD", "LDRL", "PROL", "VCAL", "VTAB", "ENTR", "DATA")
 
 
 class RefsError(ValueError):
@@ -108,6 +121,12 @@ def _read_name(data: bytes, base: int, addr: int) -> bytes | None:
     return None
 
 
+def _thumb_lens(data: bytes) -> bytes:
+    """Instruction length (2 or 4) of the Thumb instruction starting at each halfword."""
+    table = bytes(4 if b >= 0xE8 else 2 for b in range(256))
+    return data[1:len(data) & ~1:2].translate(table)
+
+
 def build_index_python(data: bytes, base: int) -> bytes:
     """Build the index in pure Python; byte-identical to the native builder."""
     n = len(data)
@@ -116,6 +135,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
     hws.frombytes(data[: n & ~1])
     if sys.byteorder != "little":
         hws.byteswap()
+    nh = len(hws)
 
     def hw(off: int) -> int:
         return hws[off >> 1]
@@ -128,32 +148,12 @@ def build_index_python(data: bytes, base: int) -> bytes:
     def in_img(v: int) -> bool:
         return base <= (v & ~1) < hi_end
 
-    def ldr_imm(p: int, limit: int):
-        h = hw(p)
-        if (h & 0xF800) == 0x6800 and p + 2 <= limit:
-            return h & 7, (h >> 3) & 7, ((h >> 6) & 0x1F) * 4
-        if (h & 0xFFF0) == 0xF8D0 and p + 4 <= limit:
-            h2 = hw(p + 2)
-            return h2 >> 12, h & 0xF, h2 & 0xFFF
-        return None
-
-    def back_ldr(end: int, ok):
-        d = 2
-        while d <= VCALL_WINDOW and d <= end:
-            p = end - d
-            r = ldr_imm(p, end)
-            if r is not None and p + 2 <= n and ok(*r):
-                return p, r[2], r[1]
-            d += 2
-        return None
-
-    edges: list[tuple] = []
-    movs: list[tuple] = []
-    ldrs: list[tuple] = []
-    prologues: list[int] = []
-    vcalls: list[tuple] = []
-
-    # Candidate first halfwords by high byte (odd byte index).
+    # ---- pass 1: raw candidates at every halfword
+    raw_edges: list[tuple] = []          # dst, src off, kind
+    raw_movs: list[tuple] = []           # value, movw off, rd, movt off
+    raw_ldrs: list[tuple] = []           # value, off, lit, rt
+    prologues: list[int] = []            # offsets
+    blx_regs: list[int] = []             # offsets of `blx rN`
     cand = re.compile(rb"[\xf0-\xf7\x48-\x4f\xb5\xe9\x47\xf8]", re.DOTALL)
     for m in cand.finditer(data):
         p = m.start()
@@ -182,7 +182,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
             elif op == 0x1000:
                 hit = (pc + imm, K_BW)
             if hit and base <= hit[0] < hi_end:
-                edges.append((hit[0], base + off, hit[1]))
+                raw_edges.append((hit[0], off, hit[1]))
         if four and (h1 & 0xFBF0) == 0xF240 and not h2 & 0x8000:
             rd = (h2 >> 8) & 0xF
             lo = ((h1 & 0xF) << 12) | (((h1 >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF)
@@ -194,7 +194,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
                     hi = ((t1 & 0xF) << 12) | (((t1 >> 10) & 1) << 11) | (((t2 >> 12) & 7) << 8) | (t2 & 0xFF)
                     v = (hi << 16) | lo
                     if in_img(v):
-                        movs.append((v, base + off, rd))
+                        raw_movs.append((v, off, rd, off + k))
                     break
                 k += 2
         lit = None
@@ -207,24 +207,152 @@ def build_index_python(data: bytes, base: int) -> bytes:
         if lit is not None:
             v = word_at(lit[0])
             if v is not None and in_img(v):
-                ldrs.append((v, base + off, lit[0], lit[1]))
+                raw_ldrs.append((v, off, lit[0], lit[1]))
         if top == 0xB5 or (four and h1 == 0xE92D and (h2 & 0xE000) == 0x4000):
-            prologues.append(base + off)
+            prologues.append(off)
         if (h1 & 0xFF87) == 0x4780:
-            rf = (h1 >> 3) & 0xF
-            r1 = back_ldr(off, lambda rt, rn, imm: rt == rf)
-            if r1 is not None:
-                p, voff, rv = r1
-                r2 = back_ldr(p, lambda rt, rn, imm: rt == rv and imm == 0)
-                if r2 is not None:
-                    q, _, robj = r2
-                    vcalls.append((voff, base + off, base + p, base + q, (robj << 8) | (rv << 4) | rf))
+            blx_regs.append(off)
+    prologues.sort()
+
+    # ---- pass 2: boundary sweep (instruction starts, literal pools, branch tables)
+    blt = bytearray(nh)                  # raw BL target halfwords (restart confirmation)
+    for dst, _o, kind in raw_edges:
+        if kind == K_BL:
+            blt[(dst - base) >> 1] = 1
+    lens = _thumb_lens(data)
+    bnd = bytearray(nh)                  # CONF_UNANCHORED / CONF_DECODED at instruction starts
+    dat = bytearray(nh)                  # DATA_POOL / DATA_TABLE
+    pos = 0
+    last_anchor = -FAR_ENTRY - 1
+    ai, na = 0, len(prologues)
+    next_a = prologues[0] if na else n + 1
+    abase = base & 3
+
+    def mark_string(pos: int, a: int) -> None:
+        # ADR to a printable NUL-terminated string ahead: inline data up to the next word
+        if not pos < a < n:
+            return
+        k = 0
+        while k < STRING_MAX and a + k < n:
+            c = data[a + k]
+            if c == 0:
+                break
+            if not (0x20 <= c <= 0x7E or c in (9, 10, 13)):
+                return
+            k += 1
+        if k == 0 or k == STRING_MAX or a + k >= n:
+            return
+        end = min(n & ~1, ((a + k + 1 + abase + 3) & ~3) - abase)
+        t = a & ~1
+        while t < end:
+            dat[t >> 1] = DATA_POOL
+            t += 2
+
+    while pos + 2 <= n:
+        if pos >= next_a:
+            while ai < na and prologues[ai] <= pos:
+                a = prologues[ai]
+                ai += 1
+                if a == pos:
+                    last_anchor = a
+                elif blt[a >> 1]:            # covered by the previous instruction: resync
+                    pos = a
+                    last_anchor = a
+            next_a = prologues[ai] if ai < na else n + 1
+        i = pos >> 1
+        if dat[i]:
+            pos += 2
+            continue
+        bnd[i] = CONF_DECODED if pos - last_anchor <= FAR_ENTRY else CONF_UNANCHORED
+        h = hws[i]
+        ln = lens[i]
+        if ln == 4 and pos + 4 > n:
+            break
+        if (h & 0xF800) == 0x4800:
+            a = ((pos + 4 + abase) & ~3) - abase + (h & 0xFF) * 4
+            if pos < a and a + 4 <= n:
+                dat[a >> 1] = dat[(a >> 1) + 1] = DATA_POOL
+        elif (h & 0xF800) == 0xA000:
+            mark_string(pos, ((pos + 4 + abase) & ~3) - abase + (h & 0xFF) * 4)
+        elif ln == 4 and (h & 0xFBFF) == 0xF20F and not hws[i + 1] & 0x8000:
+            h2 = hws[i + 1]
+            mark_string(pos, ((pos + 4 + abase) & ~3) - abase
+                        + ((((h >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF)))
+        elif ln == 4:
+            h2 = hws[i + 1]
+            if (h & 0xFF7F) == 0xF85F and h & 0x80:
+                a = ((pos + 4 + abase) & ~3) - abase + (h2 & 0xFFF)
+                if pos < a and a + 4 <= n:
+                    dat[a >> 1] = dat[(a >> 1) + 1] = DATA_POOL
+            elif h == 0xE8DF and (h2 & 0xFFE0) == 0xF000:
+                rm = h2 & 0xF
+                count = 0
+                d = 2
+                while d <= TBB_WINDOW and d <= pos:
+                    q = pos - d
+                    if bnd[q >> 1] and (hws[q >> 1] & 0xFF00) == (0x2800 | (rm << 8)):
+                        count = (hws[q >> 1] & 0xFF) + 1
+                        break
+                    d += 2
+                if count:
+                    tlen = count * (2 if h2 & 0x10 else 1)
+                    t = pos + 4
+                    stop = min(n & ~1, t + ((tlen + 1) & ~1))
+                    while t < stop:
+                        dat[t >> 1] = DATA_TABLE
+                        t += 2
+        pos += ln
+
+    def conf(off: int) -> int:
+        i = off >> 1
+        if dat[i]:
+            return CONF_DATA
+        return bnd[i]
+
+    # ---- records with their decode confidence
+    edges = [(dst, base + off, kind, conf(off)) for dst, off, kind in raw_edges]
+    movs = [(v, base + off, rd, min(conf(off), conf(mt))) for v, off, rd, mt in raw_movs]
+    ldrs = [(v, base + off, lit, rt, conf(off)) for v, off, lit, rt in raw_ldrs]
+    prol = [(base + p, conf(p)) for p in prologues]
+
+    def back_ldr(end: int, ok):
+        d = 2
+        while d <= VCALL_WINDOW and d <= end:
+            p = end - d
+            if bnd[p >> 1] and not dat[p >> 1]:
+                h = hws[p >> 1]
+                r = None
+                if (h & 0xF800) == 0x6800:
+                    r = (h & 7, (h >> 3) & 7, ((h >> 6) & 0x1F) * 4)
+                elif (h & 0xFFF0) == 0xF8D0 and p + 4 <= end:
+                    h2 = hws[(p >> 1) + 1]
+                    r = (h2 >> 12, h & 0xF, h2 & 0xFFF)
+                if r is not None and ok(*r):
+                    return p, r[2], r[1]
+            d += 2
+        return None
+
+    vcalls: list[tuple] = []
+    for off in blx_regs:
+        if not bnd[off >> 1] or dat[off >> 1]:
+            continue
+        rf = (hw(off) >> 3) & 0xF
+        r1 = back_ldr(off, lambda rt, rn, imm: rt == rf)
+        if r1 is None:
+            continue
+        p, voff, rv = r1
+        r2 = back_ldr(p, lambda rt, rn, imm: rt == rv and imm == 0)
+        if r2 is None:
+            continue
+        q, _, robj = r2
+        vcalls.append((voff, base + off, base + p, base + q, (robj << 8) | (rv << 4) | rf,
+                       min(bnd[off >> 1], bnd[p >> 1], bnd[q >> 1])))
 
     words_arr = array("I")
     words_arr.frombytes(data[: n & ~3])
     if sys.byteorder != "little":
         words_arr.byteswap()
-    # A32 BL/BLX immediates at word positions.
+    # A32 BL/BLX immediates at word positions (never decoded: the sweep is Thumb only).
     for m in re.finditer(rb"[\xeb\xfa\xfb]", data):
         p = m.start()
         if p & 3 != 3:
@@ -238,7 +366,8 @@ def build_index_python(data: bytes, base: int) -> bytes:
         else:
             dst, kind = apc + imm + (((w >> 24) & 1) << 1), K_A32_BLX
         if base <= dst < hi_end:
-            edges.append((dst, base + off, kind))
+            edges.append((dst, base + off, kind,
+                          CONF_DATA if dat[off >> 1] else CONF_UNANCHORED))
 
     words: list[tuple] = []
     vtables: list[tuple] = []
@@ -281,35 +410,51 @@ def build_index_python(data: bytes, base: int) -> bytes:
                 no, nl = 0, 0
             vtables.append((base + s, count, tinfo, no, nl))
 
+    # Function-entry candidates come only from decoded records (CONF_DECODED edges and
+    # MOVW pairs, prologues on an instruction boundary) and from vtable slots; a slot of a run
+    # without RTTI is a weak flag (such runs are often instruction bytes).
     flags: dict[int, int] = {}
-    for dst, _src, kind in edges:
-        if kind in (K_BLX, K_A32_BL):
+    for dst, _src, kind, c in edges:
+        if c != CONF_DECODED or kind not in (K_BL, K_BW):
             continue
-        f = F_BL if kind == K_BL else F_BW if kind == K_BW else F_A32BLX
-        flags[dst] = flags.get(dst, 0) | f
-    for p in prologues:
-        flags[p] = flags.get(p, 0) | F_PROLOGUE
-    for v, _site, _rd in movs:
-        if v & 1:
+        flags[dst] = flags.get(dst, 0) | (F_BL if kind == K_BL else F_BW)
+    for p, c in prol:
+        if c >= CONF_UNANCHORED:
+            flags[p] = flags.get(p, 0) | F_PROLOGUE
+    for v, _site, _rd, c in movs:
+        if v & 1 and c == CONF_DECODED:
             flags[v & ~1] = flags.get(v & ~1, 0) | F_MOVW
-    for start, count, *_ in vtables:
+    for start, count, _t, _no, nl in vtables:
+        bit = F_VSLOT if nl else F_VSLOT_ANON
         for k in range(count):
             a = word_at(start + 4 * k) & ~1
-            flags[a] = flags.get(a, 0) | F_VSLOT
+            flags[a] = flags.get(a, 0) | bit
     entries = sorted(flags.items())
+
+    ranges: list[tuple] = []
+    i = 0
+    while i < nh:
+        k = dat[i]
+        if not k:
+            i += 1
+            continue
+        j = i
+        while j < nh and dat[j] == k:
+            j += 1
+        ranges.append((base + 2 * i, base + 2 * j, k))
+        i = j
 
     edges.sort()
     movs.sort()
     words.sort()
     ldrs.sort()
     vcalls.sort()
-    prologues.sort()
 
     out = bytearray(MAGIC)
     out += struct.pack("<III", base, n, len(SECTIONS))
-    for tag, ncols, rows in (("EDGE", 3, edges), ("MOVW", 3, movs), ("WORD", 2, words),
-                             ("LDRL", 4, ldrs), ("PROL", 1, [(p,) for p in prologues]),
-                             ("VCAL", 5, vcalls), ("VTAB", 5, vtables), ("ENTR", 2, entries)):
+    for tag, ncols, rows in (("EDGE", 4, edges), ("MOVW", 4, movs), ("WORD", 2, words),
+                             ("LDRL", 5, ldrs), ("PROL", 2, prol), ("VCAL", 6, vcalls),
+                             ("VTAB", 5, vtables), ("ENTR", 2, entries), ("DATA", 3, ranges)):
         out += tag.encode() + struct.pack("<II", ncols, len(rows))
         for c in range(ncols):
             col = array("I", (r[c] for r in rows))
@@ -446,9 +591,22 @@ class Index:
         r = t.range_eq(addr)
         return t.cols[1][r.start] if r else 0
 
+    def in_image(self, addr: int) -> bool:
+        return self.base <= addr < self.base + self.size
+
+    def data_range(self, addr: int) -> tuple | None:
+        """(start, end, kind) of the literal pool or branch table holding ``addr``."""
+        t = self.t["DATA"]
+        i = bisect.bisect_right(t.cols[0], addr) - 1
+        if i >= 0 and addr < t.cols[1][i]:
+            return t.row(i)
+        return None
+
     def function_of(self, addr: int, *, accept_self: bool = False) -> dict | None:
         """Nearest strong entry candidate at or before ``addr`` (``addr`` itself when it is
-        any entry candidate and ``accept_self``)."""
+        any entry candidate and ``accept_self``). Entry candidates come only from decoded
+        records, so the snap never lands on a target of a misdecoded BL or of a code-byte
+        "vtable"; ``after_pool`` names the end of a literal pool crossed on the way back."""
         t = self.t["ENTR"]
         if accept_self:
             f = self.entry_flags(addr)
@@ -456,13 +614,27 @@ class Index:
                 return {"entry": addr, "flags": f, "distance": 0}
         i = bisect.bisect_right(t.cols[0], addr) - 1
         stop = max(-1, i - ENTRY_SCAN)
+        found = None
         while i > stop:
             if t.cols[1][i] & STRONG:
                 e = t.cols[0][i]
-                return {"entry": e, "flags": t.cols[1][i], "distance": addr - e,
-                        "far": addr - e > FAR_ENTRY}
+                found = {"entry": e, "flags": t.cols[1][i], "distance": addr - e,
+                         "far": addr - e > FAR_ENTRY}
+                break
             i -= 1
-        return None
+        if found is None:
+            return None
+        # Literal pools between the entry and addr: the sweep kept its instruction boundaries
+        # across them (they are skipped as data), but a pool usually ends a function, so the
+        # address may belong to a leaf function without prologue that starts after the pool.
+        d = self.t["DATA"]
+        j = bisect.bisect_right(d.cols[1], addr) - 1      # last data range ending <= addr
+        while j >= 0 and d.cols[1][j] > found["entry"]:
+            if d.cols[2][j] == DATA_POOL:
+                found["after_pool"] = d.cols[1][j]
+                break
+            j -= 1
+        return found
 
     def vtable_at(self, addr: int) -> dict | None:
         t = self.t["VTAB"]
@@ -485,20 +657,46 @@ class Index:
             yield self._vt(*t.row(i))
 
     # -- reference queries
-    def refs(self, target: int, *, code: bool = True) -> dict:
+    def refs(self, target: int, *, code: bool = True, all_conf: bool = False) -> dict:
+        """References to ``target``. Code-site records (calls, movw/movt, ldr literal) are
+        kept only when their site is ``decoded`` (an instruction boundary of the sweep from a
+        prologue anchor) unless ``all_conf``; the dropped ones are counted in ``hidden``."""
         values = sorted({target, target | 1}) if code else [target]
-        out: dict[str, list] = {"calls": [], "movw_movt": [], "words": [], "ldr_literal": []}
+        out: dict = {"calls": [], "movw_movt": [], "words": [], "ldr_literal": []}
+        hidden = {"calls": 0, "calls_failed_capstone": 0, "movw_movt": 0, "ldr_literal": 0}
+
+        def keep(key: str, c: int) -> bool:
+            if c == CONF_DECODED or all_conf:
+                return True
+            hidden[key] += 1
+            return False
+
         e = self.t["EDGE"]
         for i in e.range_eq(target):
-            _dst, src, kind = e.row(i)
-            out["calls"].append({"site": src, "kind": KIND_NAMES[kind],
-                                 "function": self._fn(src)})
+            _dst, src, kind, c = e.row(i)
+            if not keep("calls", c):
+                continue
+            fn = self._fn(src)
+            check = "unchecked"
+            if kind in (K_BL, K_BLX, K_BW) and fn is not None:
+                # second, independent check: Capstone decode from the snapped entry
+                b = self.boundary(fn, src)
+                check = b["status"]
+                if check == "boundary" and not b["text"].split()[0].startswith(("bl", "b.w", "b ")):
+                    check = "not-a-branch"
+                if check not in ("boundary", "entry", "unchecked"):
+                    if not all_conf:
+                        hidden["calls_failed_capstone"] += 1
+                        continue
+            out["calls"].append({"site": src, "kind": KIND_NAMES[kind], "conf": CONF_NAMES[c],
+                                 "capstone": check, "function": fn})
         for v in values:
             m = self.t["MOVW"]
             for i in m.range_eq(v):
-                val, site, rd = m.row(i)
-                out["movw_movt"].append({"site": site, "rd": rd, "value": val,
-                                         "function": self._fn(site)})
+                val, site, rd, c = m.row(i)
+                if keep("movw_movt", c):
+                    out["movw_movt"].append({"site": site, "rd": rd, "value": val,
+                                             "conf": CONF_NAMES[c], "function": self._fn(site)})
             w = self.t["WORD"]
             for i in w.range_eq(v):
                 val, addr = w.row(i)
@@ -507,51 +705,167 @@ class Index:
                 if vt and addr >= vt["base"]:
                     rec["vtable"] = dict(vt, slot=(addr - vt["base"]) // 4,
                                          slot_offset=addr - vt["base"])
+                dr = self.data_range(addr)
+                if dr:
+                    rec["in_data"] = "literal pool" if dr[2] == DATA_POOL else "branch table"
                 out["words"].append(rec)
             ld = self.t["LDRL"]
             for i in ld.range_eq(v):
-                val, site, lit, rt = ld.row(i)
-                out["ldr_literal"].append({"site": site, "literal": lit, "rt": rt, "value": val,
-                                           "function": self._fn(site)})
-        for k in out:
+                val, site, lit, rt, c = ld.row(i)
+                if keep("ldr_literal", c):
+                    out["ldr_literal"].append({"site": site, "literal": lit, "rt": rt,
+                                               "value": val, "conf": CONF_NAMES[c],
+                                               "function": self._fn(site)})
+        for k in ("calls", "movw_movt", "words", "ldr_literal"):
             out[k].sort(key=lambda r: r.get("site", r.get("addr")))
+        out["hidden"] = hidden
         return out
 
     def _fn(self, site: int) -> int | None:
         f = self.function_of(site)
         return f["entry"] if f else None
 
-    def vcalls(self, offset: int) -> list[dict]:
+    def vcalls(self, offset: int, *, all_conf: bool = False) -> list[dict]:
         t = self.t["VCAL"]
         out = []
         for i in t.range_eq(offset):
-            off, blx, sl, vl, regs = t.row(i)
+            off, blx, sl, vl, regs, c = t.row(i)
+            if c != CONF_DECODED and not all_conf:
+                continue
             out.append({"blx": blx, "slot_ldr": sl, "vptr_ldr": vl, "offset": off,
                         "obj_reg": regs >> 8, "vptr_reg": (regs >> 4) & 0xF,
-                        "fn_reg": regs & 0xF, "function": self._fn(blx)})
+                        "fn_reg": regs & 0xF, "conf": CONF_NAMES[c], "function": self._fn(blx)})
         return out
 
     # -- instruction boundary (F-008)
     def boundary(self, entry: int, addr: int) -> dict:
+        """Capstone forward decode from ``entry`` to ``addr``, jumping over the literal pools
+        and branch tables of the index: ``boundary``, ``mid-instruction`` (with the covering
+        instruction), ``in-data``, ``undecodable`` (bytes Capstone rejects: usually data) or
+        ``unchecked`` (entry further back than FAR_ENTRY)."""
         if entry == addr:
             return {"status": "entry"}
-        if addr - entry > FAR_ENTRY:
+        if not 0 < addr - entry <= FAR_ENTRY:
             return {"status": "unchecked", "reason": "entry too far back"}
+        dr = self.data_range(addr)
+        if dr:
+            return {"status": "in-data", "start": dr[0], "end": dr[1]}
         import capstone
+        md = getattr(self, "_md", None)
+        if md is None:
+            md = self._md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
+        d = self.t["DATA"]
+        j = bisect.bisect_right(d.cols[1], entry)       # first data range ending after entry
+        pos = entry
+        while True:
+            stop = addr + 4
+            nxt = None
+            if j < d.rows and d.cols[0][j] < addr:
+                nxt = (max(d.cols[0][j], pos), d.cols[1][j])
+                stop = nxt[0]
+            last = pos
+            for ins in md.disasm(self.data[pos - self.base:stop - self.base], pos):
+                if ins.address == addr:
+                    return {"status": "boundary", "text": f"{ins.mnemonic} {ins.op_str}".strip()}
+                if ins.address < addr < ins.address + ins.size:
+                    return {"status": "mid-instruction", "insn": ins.address,
+                            "text": f"{ins.mnemonic} {ins.op_str}".strip()}
+                last = ins.address + ins.size
+            if nxt is None or last < nxt[0]:
+                return {"status": "undecodable", "decoded_to": last}
+            if last > nxt[0]:                           # an instruction ran into the data
+                return {"status": "mid-instruction", "insn": last - 4,
+                        "text": "instruction overlaps a literal pool"}
+            pos = nxt[1]
+            j += 1
+
+    # -- object-pointer source of a virtual call (F-037)
+    def obj_source(self, entry: int | None, upto: int, reg: int) -> str:
+        """Static description of ``r<reg>`` just before ``upto``, from a forward decode of the
+        function from ``entry``: ``arg r0`` (incoming argument; ``this`` of a method), ``0xV``
+        (constant), ``[X+0xI]`` (load from X), ``ret(fn 0xT)`` (result of a call)."""
+        if entry is None or not 0 <= upto - entry <= OBJ_WINDOW:
+            return "unknown (no function entry within 4 KiB)"
+        import capstone
+        from capstone import arm
         md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
-        lo = entry - self.base
-        chunk = self.data[lo:addr - self.base + 4]
-        last = entry
-        for ins in md.disasm(chunk, entry):
-            if ins.address == addr:
-                return {"status": "boundary"}
-            if ins.address < addr < ins.address + ins.size:
-                return {"status": "mid-instruction", "insn": ins.address,
-                        "text": f"{ins.mnemonic} {ins.op_str}".strip()}
-            if ins.address > addr:
-                break
-            last = ins.address + ins.size
-        return {"status": "undecodable", "decoded_to": last}
+        md.detail = True
+        insns = [i for i in md.disasm(self.data[entry - self.base:upto - self.base], entry)
+                 if i.address < upto]
+        if not insns or insns[-1].address + insns[-1].size != upto:
+            return "unknown (decode does not reach the vptr load)"
+        idreg = {getattr(arm, f"ARM_REG_R{k}"): k for k in range(9)}
+        idreg.update({arm.ARM_REG_SB: 9, arm.ARM_REG_SL: 10, arm.ARM_REG_FP: 11,
+                      arm.ARM_REG_IP: 12})
+
+        def writes(ins) -> set[int]:
+            try:
+                _r, w = ins.regs_access()
+            except capstone.CsError:
+                return set()
+            return {idreg[x] for x in w if x in idreg}
+
+        def desc(r: int, j: int, depth: int) -> str:
+            if depth > 4:
+                return "..."
+            while j > 0:
+                j -= 1
+                ins = insns[j]
+                mn = ins.mnemonic.split(".")[0]
+                ops = ins.operands
+                if mn in ("bl", "blx") and r in (0, 1, 2, 3, 12):
+                    if r != 0:
+                        return f"clobbered by call at 0x{ins.address:X}"
+                    if ops and ops[0].type == arm.ARM_OP_IMM:
+                        return f"ret(fn 0x{ops[0].imm & ~1:X})"
+                    return "ret(indirect call)"
+                if r not in writes(ins):
+                    continue
+                if mn == "ldr" and len(ops) == 2 and ops[1].type == arm.ARM_OP_MEM:
+                    mem = ops[1].mem
+                    if mem.base == arm.ARM_REG_PC:
+                        v = self.word(((ins.address + 4) & ~3) + mem.disp)
+                        return "unknown literal" if v is None else f"0x{v:X}"
+                    if mem.index:
+                        return f"[indexed at 0x{ins.address:X}]"
+                    b = idreg.get(mem.base)
+                    inner = desc(b, j, depth + 1) if b is not None else "?"
+                    return f"[{inner}+0x{mem.disp & 0xFFFFFFFF:X}]"
+                if mn == "movt" and len(ops) == 2:
+                    for k in range(j - 1, max(-1, j - 8), -1):
+                        p = insns[k]
+                        if p.mnemonic.split(".")[0] == "movw" and p.operands[0].reg == ops[0].reg:
+                            return f"0x{((ops[1].imm & 0xFFFF) << 16) | (p.operands[1].imm & 0xFFFF):X}"
+                    return f"<movt at 0x{ins.address:X}>"
+                if mn in ("mov", "movs") and len(ops) == 2:
+                    if ops[1].type == arm.ARM_OP_REG and ops[1].reg in idreg:
+                        return desc(idreg[ops[1].reg], j, depth + 1)
+                    if ops[1].type == arm.ARM_OP_IMM:
+                        return f"0x{ops[1].imm & 0xFFFFFFFF:X}"
+                if mn in ("add", "adds") and len(ops) == 3 and ops[2].type == arm.ARM_OP_IMM \
+                        and ops[1].type == arm.ARM_OP_REG and ops[1].reg in idreg:
+                    return f"{desc(idreg[ops[1].reg], j, depth + 1)}+0x{ops[2].imm:X}"
+                return f"<{ins.mnemonic} at 0x{ins.address:X}>"
+            return f"arg r{r}" if r <= 3 else f"r{r} at function entry"
+
+        return desc(reg, len(insns), 0)
+
+
+OBJ_WINDOW = 4096
+
+
+def obj_kind(desc: str) -> str:
+    """Coarse class of an ``obj_source`` description, by its innermost value."""
+    inner = desc.lstrip("[")
+    if inner.startswith("arg r0"):
+        return "this/arg0"
+    if inner.startswith("arg"):
+        return "argument"
+    if inner.startswith("0x"):
+        return "global"
+    if inner.startswith("ret("):
+        return "call-result"
+    return "other"
 
 
 def demangle(raw: str) -> str:
@@ -583,29 +897,47 @@ def flag_names(flags: int) -> list[str]:
 
 # ---- commands ----------------------------------------------------------------
 
-def cmd_who(ix: Index, addr: int, *, data: bool = False) -> dict:
+GATE_HINT = ("the index covers the flat image only; an address outside it (CP RAM such as task "
+             "wait objects or object tables) has no static references here. Read it at run time "
+             "with a deref= gate on the code that uses it (a6700_gate_run, "
+             "docs/A6700_SESSION_SETUP.md section 3.2).")
+
+
+def _outside(ix: Index, addr: int) -> dict:
+    return {"query": addr, "outside_image": {"lo": ix.base, "hi": ix.base + ix.size},
+            "hint": GATE_HINT}
+
+
+def cmd_who(ix: Index, addr: int, *, data: bool = False, all_conf: bool = False) -> dict:
+    if not ix.in_image(addr & ~1):
+        return _outside(ix, addr)
     res: dict = {"query": addr}
     if data:
-        res["refs"] = ix.refs(addr, code=False)
+        res["refs"] = ix.refs(addr, code=False, all_conf=all_conf)
         return res
     q = addr & ~1
+    dr = ix.data_range(q)
+    if dr:
+        res["in_data"] = {"start": dr[0], "end": dr[1],
+                          "kind": "literal pool" if dr[2] == DATA_POOL else "branch table"}
     fn = ix.function_of(q, accept_self=True)
     res["function"] = fn
     if fn:
         res["boundary"] = ix.boundary(fn["entry"], q)
-        res["refs"] = ix.refs(fn["entry"])
+        res["refs"] = ix.refs(fn["entry"], all_conf=all_conf)
         if fn["entry"] != q:
-            res["refs_to_query"] = ix.refs(q)
+            res["refs_to_query"] = ix.refs(q, all_conf=all_conf)
     else:
-        res["refs"] = ix.refs(q)
+        res["refs"] = ix.refs(q, all_conf=all_conf)
     return res
 
 
-def _callers(ix: Index, entry: int) -> list[dict]:
-    refs = ix.refs(entry)
+def _callers(ix: Index, entry: int, all_conf: bool) -> list[dict]:
+    refs = ix.refs(entry, all_conf=all_conf)
     out = []
     for c in refs["calls"]:
-        out.append({"kind": c["kind"], "site": c["site"], "function": c["function"]})
+        out.append({"kind": c["kind"], "site": c["site"], "function": c["function"],
+                    "conf": c["conf"], "capstone": c["capstone"]})
     for w in refs["words"]:
         if "vtable" in w:
             vt = w["vtable"]
@@ -620,7 +952,10 @@ def _callers(ix: Index, entry: int) -> list[dict]:
     return out
 
 
-def cmd_tree(ix: Index, addr: int, depth: int, max_nodes: int = 400) -> dict:
+def cmd_tree(ix: Index, addr: int, depth: int, max_nodes: int = 400,
+             all_conf: bool = False) -> dict:
+    if not ix.in_image(addr & ~1):
+        return _outside(ix, addr)
     q = addr & ~1
     root_fn = ix.function_of(q, accept_self=True)
     root = root_fn["entry"] if root_fn else q
@@ -631,7 +966,7 @@ def cmd_tree(ix: Index, addr: int, depth: int, max_nodes: int = 400) -> dict:
         node = {"function": entry, "flags": flag_names(ix.entry_flags(entry)), "callers": []}
         if d >= depth:
             return node
-        for c in _callers(ix, entry):
+        for c in _callers(ix, entry, all_conf):
             fn = c.get("function")
             if c["kind"] in ("bl", "blx", "b.w", "a32-bl", "a32-blx") and fn is not None:
                 if fn in seen or budget[0] <= 0:
@@ -660,6 +995,8 @@ def materializers(ix: Index, base: int) -> dict:
 
 
 def cmd_vtable(ix: Index, addr: int) -> dict:
+    if not ix.in_image(addr):
+        return _outside(ix, addr)
     vt = ix.vtable_at(addr)
     if vt is None:
         raise RefsError(f"0x{addr:x}: no vtable candidate (run of Thumb code pointers) here")
@@ -672,12 +1009,32 @@ def cmd_vtable(ix: Index, addr: int) -> dict:
             "materialized_by": materializers(ix, vt["base"])}
 
 
-def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool) -> dict:
-    sites = ix.vcalls(offset)
-    res: dict = {"offset": offset, "sites": sites}
+VCALL_LIMITS = ("static narrowing types a site's object only when it is the result of a call "
+                "to a function that materializes the class vtable (constructor or factory) or "
+                "`this` of a method in that vtable. Objects passed as arguments, or loaded from "
+                "globals and fields that hold a base-class pointer, cannot be typed statically: "
+                "gate the method entry in a run instead (a6700_gate_run, section 3.2).")
+
+
+def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool, *,
+               in_function: int | None = None, obj: str | None = None,
+               narrow: bool = False, all_conf: bool = False) -> dict:
+    sites = ix.vcalls(offset, all_conf=all_conf)
+    total = len(sites)
+    if in_function is not None:
+        f = ix.function_of(in_function & ~1, accept_self=True)
+        want = f["entry"] if f else None
+        sites = [s for s in sites if s["function"] == want]
+    for s in sites:
+        s["obj_source"] = ix.obj_source(s["function"], s["vptr_ldr"], s["obj_reg"])
+        s["obj_kind"] = obj_kind(s["obj_source"])
+    if obj:
+        sites = [s for s in sites if obj == s["obj_kind"] or obj in s["obj_source"]]
+    res: dict = {"offset": offset, "total_sites": total, "limits": VCALL_LIMITS}
     if cls:
         classes = []
         local_fns: set[int] = set()
+        method_fns: set[int] = set()
         for vt in ix.vtables():
             label = f"{vt['rtti'] or ''} {vt['class'] or ''}"
             if not vt["rtti"] or cls not in label:
@@ -687,13 +1044,30 @@ def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool) -> dict:
             r = materializers(ix, vt["base"])
             fns = {x["function"] for x in r["movw_movt"] + r["ldr_literal"] if x["function"]}
             local_fns |= fns
+            method_fns |= {ix.word(vt["base"] + 4 * k) & ~1 for k in range(vt["count"])}
             classes.append(dict(vt, impl=(impl & ~1) if impl else None,
                                 materializing_functions=sorted(fns)))
         for s in sites:
             s["materializes_class"] = s["function"] in local_fns
+            m = re.match(r"ret\(fn 0x([0-9A-F]+)\)$", s["obj_source"])
+            s["object_constructed_by_class_fn"] = bool(m and int(m.group(1), 16) in local_fns)
+            s["this_of_class_method"] = (s["obj_source"] == "arg r0"
+                                         and s["function"] in method_fns)
         if local:
-            res["sites"] = [s for s in sites if s["materializes_class"]]
+            sites = [s for s in sites if s["materializes_class"]]
+        if narrow:
+            sites = [s for s in sites if s["object_constructed_by_class_fn"]
+                     or s["this_of_class_method"]]
         res["classes"] = classes
+    groups: dict = {}
+    kinds: dict = {}
+    for s in sites:
+        groups[s["function"]] = groups.get(s["function"], 0) + 1
+        kinds[s["obj_kind"]] = kinds.get(s["obj_kind"], 0) + 1
+    res["by_function"] = sorted(([fn, k] for fn, k in groups.items()),
+                                key=lambda x: (-x[1], x[0] or 0))
+    res["by_obj_kind"] = kinds
+    res["sites"] = sites
     return res
 
 
@@ -703,45 +1077,80 @@ def _h(v) -> str:
     return "-" if v is None else f"0x{v:X}"
 
 
+def _conf(rec: dict) -> str:
+    c = rec.get("conf")
+    out = "" if c in (None, "decoded") else f" [{c}]"
+    k = rec.get("capstone")
+    if k == "unchecked":
+        out += " [capstone: unchecked, entry far]"
+    elif k not in (None, "boundary", "entry"):
+        out += f" [capstone: {k}]"
+    return out
+
+
 def _fmt_refs(refs: dict, lines: list[str], indent: str = "  ") -> None:
     calls = refs["calls"]
     direct = [c for c in calls if c["kind"] in ("bl", "blx", "a32-bl", "a32-blx")]
     tails = [c for c in calls if c["kind"] == "b.w"]
     lines.append(f"{indent}direct calls: {len(direct)}")
     for c in direct:
-        lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_h(c['function'])}")
+        lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_h(c['function'])}{_conf(c)}")
     lines.append(f"{indent}b.w (tail call or long jump): {len(tails)}")
     for c in tails:
-        lines.append(f"{indent}  {_h(c['site'])} b.w      in fn {_h(c['function'])}")
+        lines.append(f"{indent}  {_h(c['site'])} b.w      in fn {_h(c['function'])}{_conf(c)}")
     lines.append(f"{indent}movw/movt: {len(refs['movw_movt'])}")
     for m in refs["movw_movt"]:
-        lines.append(f"{indent}  {_h(m['site'])} r{m['rd']} = {_h(m['value'])} in fn {_h(m['function'])}")
+        lines.append(f"{indent}  {_h(m['site'])} r{m['rd']} = {_h(m['value'])} "
+                     f"in fn {_h(m['function'])}{_conf(m)}")
     lines.append(f"{indent}ldr literal: {len(refs['ldr_literal'])}")
     for ld in refs["ldr_literal"]:
-        lines.append(f"{indent}  {_h(ld['site'])} r{ld['rt']} <- [{_h(ld['literal'])}] in fn {_h(ld['function'])}")
+        lines.append(f"{indent}  {_h(ld['site'])} r{ld['rt']} <- [{_h(ld['literal'])}] "
+                     f"in fn {_h(ld['function'])}{_conf(ld)}")
     lines.append(f"{indent}pointer words: {len(refs['words'])}")
     for w in refs["words"]:
         vt = w.get("vtable")
+        note = f" (in a {w['in_data']})" if w.get("in_data") else ""
         if vt:
-            name = vt["class"] or "(no RTTI)"
+            name = vt["class"] or "(no RTTI: may be instruction bytes)"
             lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}  vtable {_h(vt['base'])} "
-                         f"slot {vt['slot']} (+0x{vt['slot_offset']:X}) {name}")
+                         f"slot {vt['slot']} (+0x{vt['slot_offset']:X}) {name}{note}")
         else:
-            lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}")
-    if not any(refs.values()):
+            lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}{note}")
+    hid = refs.get("hidden", {})
+    if any(hid.values()):
+        lines.append(f"{indent}hidden (not on a decoded instruction boundary, or failed the Capstone check; --all lists "
+                     "them): " + ", ".join(f"{k} {v}" for k, v in hid.items() if v))
+    if not any(refs[k] for k in ("calls", "movw_movt", "words", "ldr_literal")):
         lines.append(f"{indent}no direct, tail, constant or table reference found "
                      "(register-indirect calls other than the vcall form are not indexed)")
 
 
+def _fmt_fn(fn: dict) -> str:
+    far = " (far: entry may be wrong)" if fn.get("far") else ""
+    s = (f"function entry {_h(fn['entry'])} +0x{fn['distance']:X} "
+         f"[{', '.join(flag_names(fn['flags']))}]{far}")
+    if "after_pool" in fn:
+        s += (f"\n  note: a literal pool ends at {_h(fn['after_pool'])} between the entry and the "
+              "address; if that pool ends the function, the address belongs to a function "
+              f"without prologue starting at or after {_h(fn['after_pool'])}")
+    return s
+
+
 def format_result(cmd: str, res: dict) -> str:
     lines: list[str] = []
+    if "outside_image" in res:
+        o = res["outside_image"]
+        return (f"{cmd} {_h(res['query'])}: outside the image ({_h(o['lo'])}..{_h(o['hi'])}), "
+                f"no static answer.\n  {res['hint']}")
     if cmd == "who":
         lines.append(f"who {_h(res['query'])}")
+        if res.get("in_data"):
+            d = res["in_data"]
+            lines.append(f"  WARNING: the address lies in a {d['kind']} "
+                         f"{_h(d['start'])}..{_h(d['end'])}, not in code")
         fn = res.get("function")
         if fn:
-            far = " (far: entry may be wrong)" if fn.get("far") else ""
-            lines.append(f"  function entry {_h(fn['entry'])} +0x{fn['distance']:X} "
-                         f"[{', '.join(flag_names(fn['flags']))}]{far}")
+            lines.append("  " + _fmt_fn(fn))
             b = res["boundary"]
             if b["status"] == "mid-instruction":
                 lines.append(f"  WARNING: {_h(res['query'] & ~1)} is mid-instruction; the "
@@ -773,7 +1182,7 @@ def format_result(cmd: str, res: dict) -> str:
                     tag = "tail " if c["kind"] == "b.w" else ""
                     seen = " (seen)" if c.get("seen") else ""
                     lines.append(f"{ind}<- fn {_h(c['function'])} ({tag}{c['kind']} at "
-                                 f"{_h(c['site'])}){seen}")
+                                 f"{_h(c['site'])}){_conf(c)}{seen}")
                     if "node" in c:
                         emit(c["node"], ind + "   ")
         lines.append(f"fn {_h(res['root'])} [{', '.join(res['tree']['flags'])}]")
@@ -781,27 +1190,44 @@ def format_result(cmd: str, res: dict) -> str:
     elif cmd == "vtable":
         vt = res["vtable"]
         lines.append(f"vtable {_h(vt['base'])} ({vt['count']} slots) class "
-                     f"{vt['class'] or '(no RTTI)'} rtti {vt['rtti'] or '-'} typeinfo {_h(vt['typeinfo'])}")
+                     f"{vt['class'] or '(no RTTI)'} rtti {vt['rtti'] or '-'} "
+                     f"typeinfo {_h(vt['typeinfo'])}")
         for s in res["slots"]:
-            lines.append(f"  [{s['slot']:3}] +0x{s['offset']:03X} {_h(s['addr'])}: {_h(s['raw'])} -> {_h(s['target'])}")
+            lines.append(f"  [{s['slot']:3}] +0x{s['offset']:03X} {_h(s['addr'])}: "
+                         f"{_h(s['raw'])} -> {_h(s['target'])}")
         mb = res["materialized_by"]
         lines.append("  materialized by (constructors):")
         for m in mb["movw_movt"]:
-            lines.append(f"    movw/movt {_h(m['site'])} r{m['rd']} = {_h(m['value'])} in fn {_h(m['function'])}")
+            lines.append(f"    movw/movt {_h(m['site'])} r{m['rd']} = {_h(m['value'])} "
+                         f"in fn {_h(m['function'])}")
         for ld in mb["ldr_literal"]:
             lines.append(f"    ldr literal {_h(ld['site'])} r{ld['rt']} in fn {_h(ld['function'])}")
         for w in mb["words"]:
             lines.append(f"    word {_h(w['addr'])}")
     elif cmd == "vcalls":
-        lines.append(f"vcalls through slot offset 0x{res['offset']:X}: {len(res['sites'])} site(s)")
+        lines.append(f"vcalls through slot offset 0x{res['offset']:X}: {len(res['sites'])} "
+                     f"site(s) shown of {res['total_sites']} decoded")
         for c in res.get("classes", []):
             lines.append(f"  class {c['class']} vtable {_h(c['base'])} slot impl {_h(c['impl'])} "
-                         f"materialized in {', '.join(_h(f) for f in c['materializing_functions']) or '-'}")
+                         f"materialized in "
+                         f"{', '.join(_h(f) for f in c['materializing_functions']) or '-'}")
+        lines.append("  object pointer source: " + (", ".join(
+            f"{k} {v}" for k, v in sorted(res["by_obj_kind"].items(), key=lambda x: -x[1]))
+            or "-"))
+        lines.append(f"  functions: {len(res['by_function'])} (sites per function, most first)")
+        by_fn: dict = {}
         for s in res["sites"]:
-            mark = " *class-local" if s.get("materializes_class") else ""
-            lines.append(f"  blx {_h(s['blx'])} in fn {_h(s['function'])}: ldr r{s['vptr_reg']},[r{s['obj_reg']}] "
-                         f"@{_h(s['vptr_ldr'])}; ldr r{s['fn_reg']},[r{s['vptr_reg']},#0x{s['offset']:X}] "
-                         f"@{_h(s['slot_ldr'])}{mark}")
+            by_fn.setdefault(s["function"], []).append(s)
+        for fn, cnt in res["by_function"]:
+            lines.append(f"  fn {_h(fn)}: {cnt}")
+            for s in by_fn[fn]:
+                marks = [m for m, k in (("*class-local", "materializes_class"),
+                                        ("*object-from-class-ctor", "object_constructed_by_class_fn"),
+                                        ("*this-of-class-method", "this_of_class_method"))
+                         if s.get(k)]
+                lines.append(f"    blx {_h(s['blx'])} obj r{s['obj_reg']} = {s['obj_source']}"
+                             f"{_conf(s)}{' ' + ' '.join(marks) if marks else ''}")
+        lines.append("  limits: " + res["limits"])
     elif cmd == "build":
         lines.append(json.dumps(res, indent=1))
     return "\n".join(lines)
@@ -844,21 +1270,36 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--engine", choices=("auto", "native", "python"), default="auto")
     ap.add_argument("--cache-dir", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--all", dest="all_conf", action="store_true",
+                    help="also list records whose site is not a decoded instruction boundary")
+    # F-042: the same flags are accepted after the subcommand; SUPPRESS keeps a global value.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    common.add_argument("--all", dest="all_conf", action="store_true", default=argparse.SUPPRESS)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("who", help="callers and references of the function containing ADDR")
+    p = sub.add_parser("who", parents=[common],
+                       help="callers and references of the function containing ADDR")
     p.add_argument("addr", type=_int)
     p.add_argument("--data", action="store_true", help="exact value, no function snapping")
-    p = sub.add_parser("tree", help="walk callers upward")
+    p = sub.add_parser("tree", parents=[common], help="walk callers upward")
     p.add_argument("addr", type=_int)
     p.add_argument("--depth", type=int, default=3)
-    p = sub.add_parser("vtable", help="slots, class and constructors of a vtable candidate")
+    p = sub.add_parser("vtable", parents=[common],
+                       help="slots, class and constructors of a vtable candidate")
     p.add_argument("addr", type=_int)
-    p = sub.add_parser("vcalls", help="ldr rV,[rObj]; ldr rF,[rV,#off]; blx rF sites")
+    p = sub.add_parser("vcalls", parents=[common],
+                       help="ldr rV,[rObj]; ldr rF,[rV,#off]; blx rF sites")
     p.add_argument("--offset", type=_int, required=True)
     p.add_argument("--class", dest="cls", help="substring of the RTTI or demangled class name")
     p.add_argument("--local", action="store_true",
                    help="with --class: only sites in functions that materialize the vtable")
-    p = sub.add_parser("build", help="(re)build the index and report timings")
+    p.add_argument("--narrow", action="store_true",
+                   help="with --class: only sites whose object is statically of the class "
+                        "(returned by a materializing function, or `this` of a class method)")
+    p.add_argument("--in-function", type=_int, help="only sites in the function containing ADDR")
+    p.add_argument("--obj", help="object source: a kind (this/arg0, argument, global, "
+                                 "call-result, other) or a substring such as 0x1A79BE0 or +0x1C]")
+    sub.add_parser("build", parents=[common], help="(re)build the index and report timings")
     args = ap.parse_args(argv)
     try:
         image, base = resolve_image(args.image, args.base)
@@ -874,13 +1315,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             ix = Index.load(path, image)
             if args.cmd == "who":
-                res = cmd_who(ix, args.addr, data=args.data)
+                res = cmd_who(ix, args.addr, data=args.data, all_conf=args.all_conf)
             elif args.cmd == "tree":
-                res = cmd_tree(ix, args.addr, args.depth)
+                res = cmd_tree(ix, args.addr, args.depth, all_conf=args.all_conf)
             elif args.cmd == "vtable":
                 res = cmd_vtable(ix, args.addr)
             else:
-                res = cmd_vcalls(ix, args.offset, args.cls, args.local)
+                res = cmd_vcalls(ix, args.offset, args.cls, args.local,
+                                 in_function=args.in_function, obj=args.obj,
+                                 narrow=args.narrow, all_conf=args.all_conf)
             if info["built"]:
                 res["index_build"] = {k: info[k] for k in ("engine", "seconds")}
         res["query_seconds"] = round(time.perf_counter() - t0, 3)

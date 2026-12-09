@@ -5,18 +5,32 @@
 //! The record definitions are the contract shared with the pure-Python fallback in
 //! `tools/research/a6700_refs.py` (`build_index_python`); both must write identical bytes.
 //! Every address in the index is `base + file offset` (the Ghidra address of the CP image).
-//! Everything is a raw pattern scan at every 2-byte (Thumb) or 4-byte (words, A32) position,
-//! so data that looks like code yields false records; the Python query layer labels them.
+//! Candidates come from a raw pattern scan at every 2-byte (Thumb) or 4-byte (words, A32)
+//! position. A second pass sweeps the image by Thumb instruction length from `push {..,lr}`
+//! prologue anchors, skipping literal pools (forward LDR literal targets) and TBB/TBH tables,
+//! and every code-site record carries the decode confidence of its site (`conf` column): a
+//! BL pattern that starts in the middle of another instruction or inside a pool is kept but
+//! marked, and only decoded records create function-entry candidates.
 
 use std::env;
 use std::fs;
 use std::io::Write;
 use std::process::ExitCode;
 
-const MAGIC: &[u8; 8] = b"A6IDX001";
+const MAGIC: &[u8; 8] = b"A6IDX002";
 const MOVT_WINDOW: usize = 24; // bytes after a MOVW that may hold its MOVT
 const VCALL_WINDOW: usize = 16; // bytes searched backwards for each LDR of a virtual call
 const NAME_MAX: usize = 256;
+const FAR_ENTRY: usize = 0x10000; // an instruction further than this from its anchor is "unanchored"
+const STRING_MAX: usize = 256; // longest inline ADR string marked as data
+const TBB_WINDOW: usize = 16; // bytes searched backwards from TBB/TBH for `cmp rm,#imm8`
+
+// decode confidence of a record's site
+const CONF_DATA: u8 = 1; // inside a literal pool or branch table (0: mid-instruction)
+const CONF_UNANCHORED: u8 = 2; // instruction boundary, but no prologue anchor within FAR_ENTRY
+const CONF_DECODED: u8 = 3; // instruction boundary of the sweep from a prologue anchor
+const DATA_POOL: u8 = 1;
+const DATA_TABLE: u8 = 2;
 
 // edge kinds
 const K_BL: u32 = 0;
@@ -31,7 +45,7 @@ const F_BW: u32 = 2;
 const F_VSLOT: u32 = 4;
 const F_PROLOGUE: u32 = 8;
 const F_MOVW: u32 = 16;
-const F_A32BLX: u32 = 32;
+const F_VSLOT_ANON: u32 = 64; // slot of a pointer run without RTTI (weak)
 
 struct Img<'a> {
     d: &'a [u8],
@@ -159,15 +173,14 @@ fn main() -> ExitCode {
 fn build(data: &[u8], base: u32) -> Vec<u8> {
     let img = Img { d: data, base, n: data.len() };
     let n = img.n;
-    let mut edges: Vec<[u32; 3]> = Vec::new(); // dst, src, kind
-    let mut movs: Vec<[u32; 3]> = Vec::new(); // value, site, rd
-    let mut words: Vec<[u32; 2]> = Vec::new(); // value, addr
-    let mut ldrs: Vec<[u32; 4]> = Vec::new(); // value, site, lit, rt
-    let mut prologues: Vec<u32> = Vec::new();
-    let mut vcalls: Vec<[u32; 5]> = Vec::new(); // off, blx, slot ldr, vptr ldr, regs
-    let mut vtables: Vec<[u32; 5]> = Vec::new(); // start, count, tinfo, name off, name len
-    let mut names: Vec<u8> = Vec::new();
+    let nh = n / 2;
 
+    // ---- pass 1: raw candidates at every halfword (offsets, not addresses)
+    let mut raw_edges: Vec<(u32, usize, u32)> = Vec::new(); // dst, src off, kind
+    let mut raw_movs: Vec<(u32, usize, u32, usize)> = Vec::new(); // value, movw off, rd, movt off
+    let mut raw_ldrs: Vec<(u32, usize, u32, u32)> = Vec::new(); // value, off, lit, rt
+    let mut prologues: Vec<usize> = Vec::new();
+    let mut blx_regs: Vec<usize> = Vec::new();
     let mut off = 0usize;
     while off + 2 <= n {
         let h1 = img.hw(off);
@@ -183,8 +196,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
             let i2 = (!(j2 ^ s)) & 1;
             let imm = (s << 24) | (i1 << 23) | (i2 << 22) | ((h1 & 0x3FF) << 12) | ((h2 & 0x7FF) << 1);
             let imm = sext(imm, 25);
-            let op = h2 & 0x5000;
-            let hit = match op {
+            let hit = match h2 & 0x5000 {
                 0x5000 => Some((pc as i64 + imm, K_BL)),
                 0x4000 if (h2 & 1) == 0 => Some(((pc & !3) as i64 + imm, K_BLX)),
                 0x1000 => Some((pc as i64 + imm, K_BW)),
@@ -192,7 +204,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
             };
             if let Some((dst, kind)) = hit {
                 if dst >= base as i64 && dst < base as i64 + n as i64 {
-                    edges.push([dst as u32, img.va(off), kind]);
+                    raw_edges.push((dst as u32, off, kind));
                 }
             }
         }
@@ -208,7 +220,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
                     let hi = ((t1 & 0xF) << 12) | (((t1 >> 10) & 1) << 11) | (((t2 >> 12) & 7) << 8) | (t2 & 0xFF);
                     let v = (hi << 16) | lo;
                     if img.in_img(v) {
-                        movs.push([v, img.va(off), rd]);
+                        raw_movs.push((v, off, rd, off + k));
                     }
                     break;
                 }
@@ -228,45 +240,181 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
         if let Some((a, rt)) = lit {
             if let Some(v) = img.word_at(a) {
                 if img.in_img(v) {
-                    ldrs.push([v, img.va(off), a, rt]);
+                    raw_ldrs.push((v, off, a, rt));
                 }
             }
         }
         // prologues: push {..., lr} / stmdb sp!, {..., lr} without sp and pc
         if (h1 & 0xFF00) == 0xB500 || (four && h1 == 0xE92D && (h2 & 0xE000) == 0x4000) {
-            prologues.push(img.va(off));
+            prologues.push(off);
         }
-        // virtual call: ldr rV,[rObj,#0]; ldr rF,[rV,#off]; blx rF
         if (h1 & 0xFF87) == 0x4780 {
-            let rf = (h1 >> 3) & 0xF;
-            if let Some((p, voff, rv)) = back_ldr(&img, off, |rt, _rn, _imm| rt == rf) {
-                if let Some((q, _, robj)) = back_ldr(&img, p, |rt, _rn, imm| rt == rv && imm == 0) {
-                    vcalls.push([voff, img.va(off), img.va(p), img.va(q), (robj << 8) | (rv << 4) | rf]);
-                }
-            }
-        }
-        // A32 BL / BLX immediate at word positions
-        if off % 4 == 0 && four {
-            let w = img.word(off);
-            let apc = img.va(off) as i64 + 8;
-            let imm = sext(w & 0xFF_FFFF, 24) << 2;
-            let hit = if (w & 0xFF00_0000) == 0xEB00_0000 {
-                Some((apc + imm, K_A32_BL))
-            } else if (w & 0xFE00_0000) == 0xFA00_0000 {
-                Some((apc + imm + (((w >> 24) & 1) << 1) as i64, K_A32_BLX))
-            } else {
-                None
-            };
-            if let Some((dst, kind)) = hit {
-                if dst >= base as i64 && dst < base as i64 + n as i64 {
-                    edges.push([dst as u32, img.va(off), kind]);
-                }
-            }
+            blx_regs.push(off);
         }
         off += 2;
     }
 
+    // ---- pass 2: boundary sweep from prologue anchors (instruction starts, pools, tables)
+    let mut blt = vec![0u8; nh];
+    for e in &raw_edges {
+        if e.2 == K_BL {
+            blt[((e.0 - base) >> 1) as usize] = 1;
+        }
+    }
+    let mut bnd = vec![0u8; nh];
+    let mut dat = vec![0u8; nh];
+    let abase = (base & 3) as usize;
+    let mut pos = 0usize;
+    let mut last_anchor: i64 = -(FAR_ENTRY as i64) - 1;
+    let mut ai = 0usize;
+    let na = prologues.len();
+    let mut next_a = if na > 0 { prologues[0] } else { n + 1 };
+    while pos + 2 <= n {
+        if pos >= next_a {
+            while ai < na && prologues[ai] <= pos {
+                let a = prologues[ai];
+                ai += 1;
+                if a == pos {
+                    last_anchor = a as i64;
+                } else if blt[a >> 1] != 0 {
+                    // covered by the previous instruction but also a BL target: resync
+                    pos = a;
+                    last_anchor = a as i64;
+                }
+            }
+            next_a = if ai < na { prologues[ai] } else { n + 1 };
+        }
+        let i = pos >> 1;
+        if dat[i] != 0 {
+            pos += 2;
+            continue;
+        }
+        bnd[i] = if pos as i64 - last_anchor <= FAR_ENTRY as i64 { CONF_DECODED } else { CONF_UNANCHORED };
+        let h = img.hw(pos);
+        let ln = if (h >> 8) >= 0xE8 { 4 } else { 2 };
+        if ln == 4 && pos + 4 > n {
+            break;
+        }
+        if (h & 0xF800) == 0x4800 {
+            let a = ((pos + 4 + abase) & !3) - abase + ((h & 0xFF) * 4) as usize;
+            if pos < a && a + 4 <= n {
+                dat[a >> 1] = DATA_POOL;
+                dat[(a >> 1) + 1] = DATA_POOL;
+            }
+        } else if (h & 0xF800) == 0xA000 {
+            let a = ((pos + 4 + abase) & !3) - abase + ((h & 0xFF) * 4) as usize;
+            mark_string(&img, &mut dat, pos, a, abase);
+        } else if ln == 4 && (h & 0xFBFF) == 0xF20F && (img.hw(pos + 2) & 0x8000) == 0 {
+            let h2 = img.hw(pos + 2);
+            let imm = (((h >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF);
+            let a = ((pos + 4 + abase) & !3) - abase + imm as usize;
+            mark_string(&img, &mut dat, pos, a, abase);
+        } else if ln == 4 {
+            let h2 = img.hw(pos + 2);
+            if (h & 0xFF7F) == 0xF85F && (h & 0x80) != 0 {
+                let a = ((pos + 4 + abase) & !3) - abase + (h2 & 0xFFF) as usize;
+                if pos < a && a + 4 <= n {
+                    dat[a >> 1] = DATA_POOL;
+                    dat[(a >> 1) + 1] = DATA_POOL;
+                }
+            } else if h == 0xE8DF && (h2 & 0xFFE0) == 0xF000 {
+                // TBB/TBH [pc, rm]: the table follows; its size from `cmp rm,#imm8` before it
+                let rm = h2 & 0xF;
+                let mut count = 0usize;
+                let mut d = 2;
+                while d <= TBB_WINDOW && d <= pos {
+                    let q = pos - d;
+                    if bnd[q >> 1] != 0 && (img.hw(q) & 0xFF00) == (0x2800 | (rm << 8)) {
+                        count = (img.hw(q) & 0xFF) as usize + 1;
+                        break;
+                    }
+                    d += 2;
+                }
+                if count > 0 {
+                    let tlen = count * if (h2 & 0x10) != 0 { 2 } else { 1 };
+                    let mut t = pos + 4;
+                    let stop = (n & !1).min(t + ((tlen + 1) & !1));
+                    while t < stop {
+                        dat[t >> 1] = DATA_TABLE;
+                        t += 2;
+                    }
+                }
+            }
+        }
+        pos += ln;
+    }
+    let conf = |off: usize| -> u32 {
+        let i = off >> 1;
+        if dat[i] != 0 {
+            CONF_DATA as u32
+        } else {
+            bnd[i] as u32
+        }
+    };
+
+    // ---- records with their decode confidence
+    let mut edges: Vec<[u32; 4]> = raw_edges.iter().map(|e| [e.0, img.va(e.1), e.2, conf(e.1)]).collect();
+    let mut movs: Vec<[u32; 4]> =
+        raw_movs.iter().map(|m| [m.0, img.va(m.1), m.2, conf(m.1).min(conf(m.3))]).collect();
+    let mut ldrs: Vec<[u32; 5]> = raw_ldrs.iter().map(|l| [l.0, img.va(l.1), l.2, l.3, conf(l.1)]).collect();
+    let prol: Vec<[u32; 2]> = prologues.iter().map(|p| [img.va(*p), conf(*p)]).collect();
+
+    // virtual call: ldr rV,[rObj,#0]; ldr rF,[rV,#off]; blx rF, each on a decoded boundary
+    let back_ldr = |end: usize, ok: &dyn Fn(u32, u32, u32) -> bool| -> Option<(usize, u32, u32)> {
+        let mut d = 2;
+        while d <= VCALL_WINDOW && d <= end {
+            let p = end - d;
+            if bnd[p >> 1] != 0 && dat[p >> 1] == 0 {
+                if let Some((rt, rn, imm)) = thumb_ldr_imm(&img, p, end) {
+                    if ok(rt, rn, imm) {
+                        return Some((p, imm, rn));
+                    }
+                }
+            }
+            d += 2;
+        }
+        None
+    };
+    let mut vcalls: Vec<[u32; 6]> = Vec::new();
+    for &off in &blx_regs {
+        if bnd[off >> 1] == 0 || dat[off >> 1] != 0 {
+            continue;
+        }
+        let rf = (img.hw(off) >> 3) & 0xF;
+        if let Some((p, voff, rv)) = back_ldr(off, &|rt, _rn, _imm| rt == rf) {
+            if let Some((q, _, robj)) = back_ldr(p, &|rt, _rn, imm| rt == rv && imm == 0) {
+                let c = bnd[off >> 1].min(bnd[p >> 1]).min(bnd[q >> 1]) as u32;
+                vcalls.push([voff, img.va(off), img.va(p), img.va(q), (robj << 8) | (rv << 4) | rf, c]);
+            }
+        }
+    }
+
+    // A32 BL / BLX immediates at word positions (never decoded: the sweep is Thumb only)
+    let mut off = 0usize;
+    while off + 4 <= n {
+        let w = img.word(off);
+        let apc = img.va(off) as i64 + 8;
+        let imm = sext(w & 0xFF_FFFF, 24) << 2;
+        let hit = if (w & 0xFF00_0000) == 0xEB00_0000 {
+            Some((apc + imm, K_A32_BL))
+        } else if (w & 0xFE00_0000) == 0xFA00_0000 {
+            Some((apc + imm + (((w >> 24) & 1) << 1) as i64, K_A32_BLX))
+        } else {
+            None
+        };
+        if let Some((dst, kind)) = hit {
+            if dst >= base as i64 && dst < base as i64 + n as i64 {
+                let c = if dat[off >> 1] != 0 { CONF_DATA as u32 } else { CONF_UNANCHORED as u32 };
+                edges.push([dst as u32, img.va(off), kind, c]);
+            }
+        }
+        off += 4;
+    }
+
     // aligned words and vtable runs
+    let mut words: Vec<[u32; 2]> = Vec::new(); // value, addr
+    let mut vtables: Vec<[u32; 5]> = Vec::new(); // start, count, tinfo, name off, name len
+    let mut names: Vec<u8> = Vec::new();
     let is_cp = |v: u32| (v & 1) == 1 && img.in_img(v);
     let mut off = 0usize;
     let mut run_start: Option<usize> = None;
@@ -316,29 +464,33 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
         off += 4;
     }
 
-    // function-entry candidates
+    // function-entry candidates: decoded records and vtable slots only
     let mut entries: Vec<[u32; 2]> = Vec::new();
     for e in &edges {
-        let f = match e[2] {
-            K_BL => F_BL,
-            K_BLX | K_A32_BL => continue,
-            K_BW => F_BW,
-            _ => F_A32BLX,
-        };
-        entries.push([e[0], f]);
+        if e[3] != CONF_DECODED as u32 {
+            continue;
+        }
+        match e[2] {
+            K_BL => entries.push([e[0], F_BL]),
+            K_BW => entries.push([e[0], F_BW]),
+            _ => {}
+        }
     }
-    for p in &prologues {
-        entries.push([*p, F_PROLOGUE]);
+    for p in &prol {
+        if p[1] >= CONF_UNANCHORED as u32 {
+            entries.push([p[0], F_PROLOGUE]);
+        }
     }
     for m in &movs {
-        if m[0] & 1 == 1 {
+        if m[0] & 1 == 1 && m[3] == CONF_DECODED as u32 {
             entries.push([m[0] & !1, F_MOVW]);
         }
     }
     for vt in &vtables {
+        let bit = if vt[4] != 0 { F_VSLOT } else { F_VSLOT_ANON };
         for i in 0..vt[1] {
             let w = img.word_at(vt[0] + 4 * i).unwrap();
-            entries.push([w & !1, F_VSLOT]);
+            entries.push([w & !1, bit]);
         }
     }
     entries.sort_unstable();
@@ -348,6 +500,23 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
             Some(last) if last[0] == e[0] => last[1] |= e[1],
             _ => merged.push(e),
         }
+    }
+
+    // literal pool / branch table ranges
+    let mut ranges: Vec<[u32; 3]> = Vec::new();
+    let mut i = 0usize;
+    while i < nh {
+        let k = dat[i];
+        if k == 0 {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < nh && dat[j] == k {
+            j += 1;
+        }
+        ranges.push([img.va(2 * i), img.va(2 * j), k as u32]);
+        i = j;
     }
 
     edges.sort_unstable();
@@ -360,16 +529,16 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&base.to_le_bytes());
     out.extend_from_slice(&(n as u32).to_le_bytes());
-    out.extend_from_slice(&8u32.to_le_bytes());
-    section(&mut out, b"EDGE", 3, &edges);
-    section(&mut out, b"MOVW", 3, &movs);
+    out.extend_from_slice(&9u32.to_le_bytes());
+    section(&mut out, b"EDGE", 4, &edges);
+    section(&mut out, b"MOVW", 4, &movs);
     section(&mut out, b"WORD", 2, &words);
-    section(&mut out, b"LDRL", 4, &ldrs);
-    let pro: Vec<[u32; 1]> = prologues.iter().map(|p| [*p]).collect();
-    section(&mut out, b"PROL", 1, &pro);
-    section(&mut out, b"VCAL", 5, &vcalls);
+    section(&mut out, b"LDRL", 5, &ldrs);
+    section(&mut out, b"PROL", 2, &prol);
+    section(&mut out, b"VCAL", 6, &vcalls);
     section(&mut out, b"VTAB", 5, &vtables);
     section(&mut out, b"ENTR", 2, &merged);
+    section(&mut out, b"DATA", 3, &ranges);
     out.extend_from_slice(b"NAME");
     out.extend_from_slice(&(names.len() as u32).to_le_bytes());
     out.extend_from_slice(&names);
@@ -379,19 +548,32 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     out
 }
 
-/// Nearest `ldr rt,[rn,#imm]` that ends at or before `end` and starts within VCALL_WINDOW bytes.
-fn back_ldr(img: &Img, end: usize, ok: impl Fn(u32, u32, u32) -> bool) -> Option<(usize, u32, u32)> {
-    let mut d = 2;
-    while d <= VCALL_WINDOW && d <= end {
-        let p = end - d;
-        if let Some((rt, rn, imm)) = thumb_ldr_imm(img, p, end) {
-            if p + 2 <= img.n && ok(rt, rn, imm) {
-                return Some((p, imm, rn));
-            }
-        }
-        d += 2;
+/// ADR to a printable NUL-terminated string ahead of `pos`: inline data up to the next word.
+fn mark_string(img: &Img, dat: &mut [u8], pos: usize, a: usize, abase: usize) {
+    let n = img.n;
+    if !(pos < a && a < n) {
+        return;
     }
-    None
+    let mut k = 0usize;
+    while k < STRING_MAX && a + k < n {
+        let c = img.d[a + k];
+        if c == 0 {
+            break;
+        }
+        if !((0x20..=0x7E).contains(&c) || c == 9 || c == 10 || c == 13) {
+            return;
+        }
+        k += 1;
+    }
+    if k == 0 || k == STRING_MAX || a + k >= n {
+        return;
+    }
+    let end = (n & !1).min(((a + k + 1 + abase + 3) & !3) - abase);
+    let mut t = a & !1;
+    while t < end {
+        dat[t >> 1] = DATA_POOL;
+        t += 2;
+    }
 }
 
 /// Column-major section: tag, ncols, nrows, then each column as nrows little-endian u32.
