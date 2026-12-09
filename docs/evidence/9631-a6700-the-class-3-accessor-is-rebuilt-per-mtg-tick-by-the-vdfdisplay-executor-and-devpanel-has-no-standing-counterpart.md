@@ -1,6 +1,6 @@
 # E9631 - the class-3 accessor `0x2B73D74` is a per-tick stack slot of the VdfDisplay executor, not a standing object; the DevPanel has no counterpart in the window, and the class-2 poster chain is the first unreached link
 
-- **Superseded in part by:** E9632 section 0, items 2 and 3 (the call to `0x6C3F56` exists, from `0x6C3DE6` in the UpdYuvPin `vt+0x14` method; the "no static callers" of section 4 is withdrawn); E9633 section 1.1 (the "factory command" label of section 1.1 is withdrawn). The per-tick accessor finding stands.
+- **Superseded in part by:** E9635 section 6 item 3 (vt+8 of `0xD0480C` is `0x1F575C`, not `0x1F5910`; section 1.5 here is wrong; C9245). E9632 section 0, items 2 and 3 (the call to `0x6C3F56` exists, from `0x6C3DE6` in the UpdYuvPin `vt+0x14` method; the "no static callers" of section 4 is withdrawn); E9633 section 1.1 (the "factory command" label of section 1.1 is withdrawn). The per-tick accessor finding stands.
 - **Date:** 2026-12-09. **Scope:** CP side only. Read-only decode of `cpapp-b.bin` (Capstone helpers and Ghidra on the CP image, no save, rename or retype) and one log-only gated co-sim run from rung `e9590` (epoch 32900) to epoch 60000. No camera, USB, SD, `/dev/mem`, firmware write, tracked-file edit or commit. No stop claim, so E9211 does not apply.
 - **Labels:** [O] observed (decoded bytes, a Ghidra read or a gate line); [I] inference; [A] assumption; [U] undetermined; [O-neg] zero hits in a stated window.
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` (CP VA = file offset + `0x108000`). Gate binary `mtgst-e9607eq-fed95516`, rung `e9590`.
@@ -43,7 +43,7 @@
 
 ### 1.5 SysV handler and the walker [O]
 
-- The command object `cmd = 0x10C3AB4` (for VdfDisplay) has `vt+8` = `0x1F5910`. That function's strings are `SystemCmdSysv.cpp`, `VDF__IsClkChange` and `PanelSysvPrmGen` (Ghidra `FUN_001F5910`, decompiled read-only). Its parameters are `param_1 = cmd`, `param_2 = ref` and `param_3 = fb = [VdfDisplay+0x4150] = 0x12059C0`.
+- The command object `cmd = 0x10C3AB4` (for VdfDisplay) has `vt+8` = `0x1F5910` [wrong: vt+8 is `0x1F575C`, E9635 section 6 item 3]. That function's strings are `SystemCmdSysv.cpp`, `VDF__IsClkChange` and `PanelSysvPrmGen` (Ghidra `FUN_001F5910`, decompiled read-only). Its parameters are `param_1 = cmd`, `param_2 = ref` and `param_3 = fb = [VdfDisplay+0x4150] = 0x12059C0`.
 - Runtime `E9634_SYSV`: 813 hits, all with `r0 = 0x10C3AB4`, `r1 = 0x2B73D74`, `r2 = 0x12059C0`, LR `0x6D117F`, and `[ref+0xC] = 3` at entry.
 - The handler calls `ref->vt+0x78(ref, 2, 0)` (`0x1F5974..0x1F5980`). That forwards to the walker `0x6D138C` with `this = 0x1201540` and tag 2 (`E9634_WALKVT` 813 hits, LR `0x1F5983`).
 - The sweep `0x6D1504` runs after the walker (LR `0x6D1189`, inside the promotion) [O, E9633].

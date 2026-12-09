@@ -1,5 +1,7 @@
 # E9622 - K (DevPanel record `+0x24`) is the AP enum byte `msg+0x0C`, which every AP mode zeroes, so every mode parks the reply; AWAIT<1> has no timeout
 
+- **Superseded in part by:** E9635 section 6 item 4: the statement that no DevPanel arm writes kind 1 holds only for the 0x0119 SetPanelReverse dispatch. The DevPanelCmdOutv class-1 arm writes kind 1 on each notify-generated record (claim C9240). The K-table reading of section 0 is not changed by this.
+
 - **Date:** 2026-12-09. **Scope:** static only. No QEMU run, no gate run, no Ghidra save, no tracked-file edit, no commit. No camera, USB, SD or `/dev/mem`.
 - **Labels:** [O] observed (CP and AP bytes decoded with Capstone, Ghidra read-only, gate log line); [I] inference; [A] assumption; [U] undetermined; [O-neg] negative observation.
 - **Related:** E9620 (section 3.1 kind arm; sections 2.2 and 5 release reading), E9621 (callback invokers), E9615 (the reads of `r1` and `r2` that observe K), E9592 (AP mode table), E9582 (AWAIT<1> reading, confirmed here), E9618 (panel-reverse mode origin, F30), E9211.
@@ -136,5 +138,5 @@ venv/Scripts/python.exe -m tools.research.a6700_disasm xrefs artifacts/a6700-boo
 1. Owner of `0x6C3814` / `0x6C3862` (and `0x6C4400`, `0x6C462A`): decode the vtable that holds `0x6C3789` / `0x6C3815` (vtable word scan), then check whether that object is the DevPanel subsystem (`0x1239438`). Then a gate-only run to see whether it runs for the `0x0119` record. [U]
 2. Who posts `0x2000` to the AP await queue (`this+0xa8`), and who calls `0x322dbc8` (indirect). [U]
 3. Writer of the AP `this+0x2EC` (open in E9618). If the real camera holds a value other than 2, the AP would not send this child. [U]
-4. Whether a DevPanel record can reach `rec+8 = 1` under any input (no DevPanel arm writes it, and `0x6D101E` zeroes it). This affects whether the sweep tail can run for DevPanel at all. [O] for the arms; [U] for any other writer.
+4. Whether a DevPanel record can reach `rec+8 = 1` under any input (no DevPanel arm writes it [superseded in part by E9635 section 6 item 4: the DevPanelCmdOutv class-1 arm writes it], and `0x6D101E` zeroes it). This affects whether the sweep tail can run for DevPanel at all. [O] for the arms; [U] for any other writer.
 5. This record is not a map update: `docs/map` was not changed for it.

@@ -5,7 +5,7 @@
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` (CP VA = file offset + `0x108000`); Thumb bit set on vtable entries, so code addresses below are even. Gate binary `mtgst-e9607eq-fed95516`, rung `e9590`.
 - **Run:** `e9633-g1` (gate file `gates/e9633_cp_gates.txt`, 13 CP gates, and the AP set `gates/e9616_ap_gates.txt`). The run prefix `e9633` is the number of the gate set; this note was written under E9630. Receipt and raw log are in the WSL run root (not tracked).
 - **Related:** E9620 (the parked record and its first stop), E9622 (the K byte), E9623 (the walker and sweep), E9624 and E9625 (tick fan-out, sys-event 3 and row 0), E9626 and E9627 (unit-2 input 15 and the group helper), E9629 (owner dumps), E9631 (the accessor builder; corrects the word "standing" used here).
-- **Superseded in part by:** E9631 (the accessor at `0x2B73D74` is rebuilt on every tick and is not standing; sections 6 item 3 and 7 item 5 here). E9631 also says the DevPanel counterpart is not a standing object. The rest of this record stands.
+- **Superseded in part by:** E9635 section 6 item 4 ("no arm writes kind 1" holds for the SetPanelReverse dispatch only; the DevPanelCmdOutv class-1 arm `0x6BD50C` writes kind 1 on each notify-generated record; claim C9222 is retracted by C9240). E9631 (the accessor at `0x2B73D74` is rebuilt on every tick and is not standing; sections 6 item 3 and 7 item 5 here). E9631 also says the DevPanel counterpart is not a standing object. The rest of this record stands.
 - **Helpers (git-ignored, not tracked):** `artifacts/a6700-boot/analysis/notes/e9630/scripts/vt_slots.py`, `callsite_args.py`.
 
 ## 0. Answer in short
@@ -52,7 +52,7 @@ Arm table for the dispatch (all K values):
 | 3 | `0x1A` | `0x6C7324(this, ref, fb, 0x1A, 1)`: completes a parked entry with kind `0x1A`, class `0x2001`, command `0xF02E`, `E+0xE == 1`; otherwise `0x6C73E0` (not decoded) | 0 | completes a matching parked entry, else park |
 | >= 4 | none (`rec+8` stays 0) | no | 1 | validate error; executor returns 0 with no park and no reply |
 
-No arm writes kind 1. The execute route `0x6C746A` (command `vt+0x14`) is reachable from the DevPanel dispatch only through a class-2 accessor (the second arm of validate), which the 0x0119 record never gets.
+No arm writes kind 1 [superseded in part by E9635 section 6 item 4: true for the SetPanelReverse dispatch only]. The execute route `0x6C746A` (command `vt+0x14`) is reachable from the DevPanel dispatch only through a class-2 accessor (the second arm of validate), which the 0x0119 record never gets.
 
 ## 2. Conditions the park decision tests
 
