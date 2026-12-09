@@ -541,6 +541,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open (measured)
 - Occurrences:
   - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
+  - 2026-12-09 E9637: `wall_s` of the gated runs to epoch 60000 from rung e9590: 443 s, 511 s, 503 s (three in parallel); observer-free pair 380 s and 370 s (two in parallel). A rung-identity failure refuses in 4 s.
 - Idea: state the expected wall time for each window in the setup doc, and show the epoch-progress rate in the run output.
   - 2026-12-09 E9636: two gated runs from `e9590` to 60000 (`e9636-g1` and `e9636-g2`, launched 16:23 and 16:25 in parallel, receipts 16:30): about 7 minutes wall each, both `reached` with `0 of 10 checks failed`.
 
@@ -631,6 +632,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: done (e13a62294)
 - Occurrences:
   - 2026-12-09 E9636: the dry run printed the gate counts, the command and the environment, then the line "hung after 300 s without epoch progress; wall limit 3600 s". The run was not started. A reader can take that line for a failure.
+  - 2026-12-09 E9637: the dry run of `e9637-a1ms` and of the control printed the same "hung after 300 s" line after "dry run: nothing launched" was already printed. Seen again, 2 more times.
 - Idea: the dry run should print "dry run: nothing launched" as the last line and omit the hang rule.
 
 ### F-052 `a6700_gate_run --prefix P --name N` gives the run directory `P-P-N`
@@ -647,6 +649,54 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: done (naming rule in docs/A6700_SESSION_SETUP.md 3.2)
 - Occurrences:
   - 2026-12-09 records E9626-E9633: run `e9633-g1` is the E9630 gate set, while record E9633 is the 0x014F route; runs e9630-g6 and e9634..e9636 sit under other notes.
+
+### F-054 A HEAD build cannot load rung e9590: the AP `A6700CpStub` size changed through default-off opt-ins
+- Type: improvement
+- Category: rung identity (snapshot)
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9637: `a6700-snap blob: struct size 76376 in the stream, 76400 here (different QEMU binary); refusing the load` for `a6700-cp-stub` on the AP, with emulators commit `12005d8` (HEAD). The binary waiver (`A6700_REBIND_QEMU`) passed and the identity check passed, so the refusal is at the snapshot layer only. Cause: opt-in ADF/IMG fields added to `sony-a6700.c` after the rung's base (`68477fb`, `34bf542`, `a9b6025`) grew `A6700CpStub` by 24 bytes. Three failed receipts (`e9637-a1ms`, `e9637-a16ms`, `e9637-ctl`) kept.
+- Idea: record the saved blob sizes in the rung identity, or pin the base commit of each rung in its manifest. Keep default-off state in its own blob (E9634 does this with `cp-evr-diag`), not in an existing blob.
+
+### F-055 `build_qemu.sh` cannot build an older rung base
+- Type: improvement
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9637: a rung's base (the `mtgst-e9607eq` sources) plus one CP diff needs a tree that `build_qemu.sh` does not build: its `install_machine.sh` copies the checkout's machine sources (HEAD) over the tree. Configure was run by hand from line 39 of the script. Timings from log timestamps [O]: HEAD build about 3 min (16:39 to 16:42, 16 cores); base rebuild about 6 min including configure (16:46 to 16:53).
+- Idea: a `--no-install` mode in `build_qemu.sh`, and a documented base-tree recipe.
+
+### F-056 `a6700_gate_run` drops `A6700_REBIND_*` from the caller environment; an added option needs a preset row
+- Type: improvement
+- Category: tooling
+- Status: open (worked around in notes/e9634/scripts/run_e9637.py, no tool change)
+- Occurrences:
+  - 2026-12-09 E9637: the rebind for the added CP tokens (`A6700_REBIND_CP_ARGS`) must reach `identity_diff`, but `build_plan` filters every caller `A6700_REBIND_*`, and only preset env survives. A helper added one preset row. `CP_MORE` is not filtered and passes through.
+- Idea: `--rebind-cp-args` (or a preset file the caller names) on `a6700_gate_run`.
+
+### F-057 Gate-run text summary omitted the CP table for the diagnostic runs
+- Type: improvement
+- Category: tooling (output)
+- Status: open, cause not identified [U]
+- Occurrences:
+  - 2026-12-09 E9637: the `.gate_run.txt` of `e9637-b1ms` and `e9637-b16ms` ended after the AP table and the summary line; the CP counts were in `cp/pc_gates.log.gz` and `<run>.gate.json`. The control `e9637-bctl`, run in the same batch, printed its CP table.
+- Idea: always print the CP table, or print "CP table: see <file>" when it is left out.
+
+### F-058 Background launch in the shell: `&` after an `&&` chain backgrounds the whole chain
+- Type: improvement
+- Category: process / shell
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9637: `cd && N=... && PY=... && nohup ... &` on one line, then `nohup ... "$N/..."` on the next lines: the first run started and the other two failed at once with `Permission denied` on an empty path. A `wsl ... ninja &` started in a short call was stopped ("interrupted by user", exit 2) when the call returned, and `nohup sh -c` with nested quotes wrote no log. What worked: a launch script file run with `bash`, under `run_in_background` for the whole call. `chmod +x` on a `/mnt/c` file in Git Bash did not give execute permission in WSL (exit 127); `bash script` works.
+- Idea: write launch scripts to files, run them with `bash`, and never put `&` after `&&`.
+
+### F-059 Turn sink: locating gate labels and addresses across gate files and notes
+- Type: improvement
+- Category: turn sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9637: the AP await addresses (`E9574_AWAIT1_ENTRY`, `E9582_CHILD_AWAIT1`, `E9574_RET_AWAIT1`) and the CP chain addresses (from `e9626_cp_gates.txt`) took about 12 grep calls across `gates/` and the notes.
+- Idea: a label table per experiment (label, address, meaning) next to its gate file.
 
 ## Proposals
 

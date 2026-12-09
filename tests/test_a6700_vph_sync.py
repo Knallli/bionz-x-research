@@ -45,7 +45,9 @@ class VphSyncTests(unittest.TestCase):
         self.assertIn("BIT(31)", _body("static bool cp_vphs_enabled("))
 
     def test_pulse_sets_only_status_bits_of_matching_enabled_channels(self):
-        body = _body("static void cp_vphs_event(")
+        # E9634 moved the matching loop from cp_vphs_event into the shared helper cp_vphs_set_status
+        self.assertIn("cp_vphs_set_status(m, in)", _body("static void cp_vphs_event("))
+        body = _body("static uint32_t cp_vphs_set_status(")
         self.assertIn("m->u2[0x10 >> 2] & BIT(ch)", body)
         self.assertIn("m->u2[(0x40 >> 2) + ch] == in", body)
         self.assertIn("m->u2[(0x60 >> 2) + in] != 0", body)
