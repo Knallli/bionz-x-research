@@ -1480,8 +1480,31 @@ Rules from the friction log:
   matter because the run is used only to identify the binary), `declare RUNG --run RUN --reason TEXT`,
   `identity RUNG --stamp [--qbin Q]` (adds `machine_identity` to an older record from its recorded
   layout, and `rung_machine_identity` from Q), `check RUNG --qbin Q [--strict-identity]`. New rungs get
-  their sidecar with `bind --saved-by-run` after the saving run (the harness does not write it; a rung
-  without a sidecar loads only under its own binary).
+  their sidecar automatically (F-161): at the end of a saving run the harness calls
+  `a6700_layout.bind_saved_rungs` for every rung the run saved, in saved-by mode. It writes nothing,
+  and prints `layout sidecar none: rung T - run is not clean: ...`, when the harness verdict is not
+  `pass` or a failure row remains; it keeps an existing record and reports a `bind` refusal as
+  `refused`. The rows land in `harness.json` (`layout_sidecar`) and in the `a6700_gate_run` report.
+  `bind --saved-by-run` stays for older rungs. A rung without a sidecar loads only under its own
+  binary.
+- **Lockstep boundary contract (F-160, F-161).** A machine stops at a boundary `epoch * quantum` on
+  the first instruction end at or after it, because QEMU rounds the icount deadline up
+  (`icount_round`). With `-icount shift=1` an instruction is 2 ns, so a machine whose virtual clock has
+  an odd ns offset stops 1 ns late (offset 0 or 1 ns, never early). The offset becomes odd when an idle
+  `sleep=off` warp lands on a timer deadline of an odd ns count: the 54 MHz VPH/MTG period of
+  900900 clocks is 16683333 ns (it was 33366666 ns at 27 MHz). The harness therefore checks, per
+  boundary and machine, `0 <= vclock - epoch*quantum <= 2**shift - 1` (`a6700_timebase.boundary_error`),
+  not `skew == 0`; an early stop or a miss of 2 ns or more is still a failure. A pair save stays
+  refused at a boundary that is not exactly on the clock (`a6700-timebase` `pre_save`), so a save that
+  lands on an odd-offset boundary fails closed and the next one is used. Receipts written before the
+  change keep their `(expected 0)` rows; `a6700_timebase.recheck_run RUN` re-judges the sample stream
+  and `a6700_layout bind` / the sidecar writer treat those rows as superseded only when every sample
+  passes the contract.
+- **Harness verdict in the gate report (F-160).** `run_verdict` (reached, idle, fault: the guest
+  outcome) and the receipt `verdict` (pass/fail: the harness's own checks) are different fields. The
+  report line reads `reached (HARNESS VERDICT FAIL, N failures)` with the first three failure rows when
+  the receipt failed; `.gate.json` carries `harness_receipt_verdict`, `harness_failure_count`,
+  `harness_failures`.
 - **`--strict-identity` (E3, evidence runs).** `a6700_gate_run --strict-identity` (spec key
   `strict_identity`, `A6700_STRICT_BINARY=1`) turns the whole second identity off: only the exact rung
   binary loads; declared binaries, machine identity and layout comparison refuse. The flag is recorded

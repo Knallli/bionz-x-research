@@ -609,8 +609,13 @@ def harness_verdict_block(run_dir: Path) -> dict:
     rv = receipt.get("run_verdict") or {}
     refusals = [f[len("harness refusal: "):] for f in receipt.get("failures") or []
                 if isinstance(f, str) and f.startswith("harness refusal: ")]
+    failures = [f for f in receipt.get("failures") or [] if isinstance(f, str)]
     return {"harness_verdict": rv.get("name"), "harness_exit_code": rv.get("exit_code"),
-            "harness_reason": rv.get("reason"), "harness_refusal": refusals}
+            "harness_reason": rv.get("reason"), "harness_refusal": refusals,
+            # F-160: ``run_verdict`` is the guest outcome; the receipt ``verdict`` (pass/fail) is the
+            # harness's own checks (time base, link, content).  A run can be both reached and fail.
+            "harness_receipt_verdict": receipt.get("verdict"), "harness_failure_count": len(failures),
+            "harness_failures": failures[:3]}
 
 
 COUNTERS_RE = re.compile(r"a6700-cp-counters: (.*)")
@@ -644,9 +649,11 @@ def harness_extract(run_dir: Path) -> dict:
     except (OSError, ValueError):
         return {}
     out = {"layout_rebind": receipt.get("layout_rebind"),
-           "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier")}
+           "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier"),
+           "layout_sidecar": receipt.get("layout_sidecar")}
     hv = harness_verdict_block(run_dir)
-    out.update({k: hv.get(k) for k in ("harness_verdict", "harness_exit_code")})
+    out.update({k: hv.get(k) for k in ("harness_verdict", "harness_exit_code", "harness_receipt_verdict",
+                                       "harness_failure_count", "harness_failures")})
     return out
 
 
@@ -2329,8 +2336,21 @@ def find_in_gates(term: str, gates_dir: Path = GATES_DIR) -> List[str]:
 
 # --- output -----------------------------------------------------------------------------------------
 
+def outcome_label(summary: dict) -> str:
+    """F-160: the outcome with the harness's own verdict when its checks failed, so ``reached`` never
+    hides a receipt ``verdict: fail`` (a rung saved by such a run gets no layout sidecar)."""
+    outcome = summary["outcome"]
+    n = summary.get("harness_failure_count") or 0
+    if summary.get("harness_receipt_verdict") == "fail" and outcome in ("reached", "answered"):
+        return f"{outcome} (HARNESS VERDICT FAIL, {n} failure{'s' if n != 1 else ''})"
+    return outcome
+
+
 def print_report(summary: dict, out=sys.stdout) -> None:
-    print(f"run {summary.get('name', '?')}: {summary['outcome']} - {summary.get('reason', '')}", file=out)
+    print(f"run {summary.get('name', '?')}: {outcome_label(summary)} - {summary.get('reason', '')}", file=out)
+    if outcome_label(summary) != summary["outcome"]:
+        for line in summary.get("harness_failures") or []:
+            print(f"  harness failure: {line[:200]}", file=out)
     for line in summary.get("refusal", []):
         print(f"  refused: {line}", file=out)
     for comp in COMPONENTS:
@@ -2366,6 +2386,9 @@ def print_report(summary: dict, out=sys.stdout) -> None:
         detail = f" (holds {stats.get('holds')}, skipped {stats.get('skipped')})" if stats else ""
         print(f"timebase mode: machine barrier {'ON' if on else 'off'}{detail}; samples after the first link "
               "frame differ between the modes", file=out)
+    for row in summary.get("layout_sidecar") or []:   # F-161
+        print(f"layout sidecar {row.get('status')}: rung {row.get('tag')}"
+              + (f" - {row['reason']}" if row.get("reason") else ""), file=out)
     if summary.get("doorbell_counters"):
         counters = " ".join(f"{k} {v}" for k, v in summary["doorbell_counters"].items())
         print(f"doorbell counters (exact, at exit; pulses this process only): {counters}", file=out)

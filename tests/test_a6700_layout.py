@@ -197,5 +197,89 @@ class RungRebindTests(unittest.TestCase):
                 self.assertEqual(cs.identity_diff(rec, opt, rebind=bound), [])
 
 
+class SavedRungSidecarTests(unittest.TestCase):
+    """F-161: a clean saving run writes the rung's layout-rebind.json; an unclean one writes none."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.run = root / "runs" / "r1"
+        self.rung = root / "rungs" / "t1"
+        self.qbin = root / "qemu"
+        self.qbin.write_bytes(b"saving binary")
+        self.sha = L.sha256_file(self.qbin)
+        for d in (self.run / "ap", self.run / "cp", self.rung):
+            d.mkdir(parents=True)
+        for side in ("ap", "cp"):
+            (self.run / side / "summary.json").write_text(json.dumps({
+                "qemu_sha256": self.sha, "command": [str(self.qbin), "-M", side]}))
+        (self.rung / "pair.manifest.json").write_text(json.dumps({
+            "tag": "t1", "identity": {"qemu_sha256": self.sha}, "options": {"harness_dir": str(self.run)}}))
+
+    def _receipt(self, **over):
+        rec = {"verdict": "pass", "failures": [], "start": "cold",
+               "pair_snapshot": {"rung": str(self.rung), "saved": {"tag": "t1"}}}
+        rec.update(over)
+        (self.run / "harness.json").write_text(json.dumps(rec))
+
+    def _dump(self, qbin, args, **kw):
+        return _layout(machine="sony-a6700" if args[1] == "ap" else "sony-a6700-cp")
+
+    def test_clean_run_writes_the_record_once(self):
+        self._receipt()
+        with mock.patch.object(L, "dump_args_from_command", side_effect=lambda c: [c[1], c[2]]):
+            rows = L.bind_saved_rungs(self.run, dump=self._dump)
+            self.assertEqual([(r["tag"], r["status"]) for r in rows], [("t1", "written")], rows)
+            rec = json.loads((self.rung / L.RECORD).read_text())
+            self.assertEqual((rec["verified_by"]["mode"], rec["rung_qemu_sha256"]), ("saved-by", self.sha))
+            again = L.bind_saved_rungs(self.run, dump=self._dump)
+            self.assertEqual(again[0]["status"], "kept")
+
+    def test_unclean_run_writes_no_record_and_says_why(self):
+        for over in ({"verdict": "fail"},
+                     {"failures": ["timebase: epoch 80035: boundary missed"]}):
+            self._receipt(**over)
+            rows = L.bind_saved_rungs(self.run, dump=self._dump)
+            self.assertEqual(rows[0]["status"], "none")
+            self.assertIn("run is not clean", rows[0]["reason"])
+            self.assertFalse((self.rung / L.RECORD).exists())
+
+    def _legacy_run(self, overshoot_ns):
+        """A pre-F-161 receipt: verdict fail on the strict 'skew -1 ns (expected 0)' rows."""
+        fails = ["timebase: epoch 3: skew -1 ns (expected 0)"]
+        self._receipt(verdict="fail", failures=fails, timebase={"quantum_ns": 1000})
+        rows = [{"epoch": e, "ap_vclock_ns": e * 1000, "cp_vclock_ns": e * 1000 + (overshoot_ns if e == 3 else 0)}
+                for e in range(1, 5)]
+        (self.run / "timebase-samples.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    def test_legacy_one_ns_rows_are_superseded_by_the_contract(self):
+        self._legacy_run(1)
+        with mock.patch.object(L, "dump_args_from_command", side_effect=lambda c: [c[1], c[2]]):
+            rows = L.bind_saved_rungs(self.run, dump=self._dump)
+        self.assertEqual(rows[0]["status"], "written", rows)
+        self.assertEqual(L._run_machines(self.run)[3], self.sha)      # loaded-by bind accepts it as well
+
+    def test_legacy_rows_with_a_real_contract_error_stay_failures(self):
+        self._legacy_run(2)                                            # two instructions late
+        rows = L.bind_saved_rungs(self.run, dump=self._dump)
+        self.assertEqual(rows[0]["status"], "none")
+        with self.assertRaises(L.LayoutError):
+            L._run_machines(self.run)
+
+    def test_run_without_a_saved_rung_has_no_rows(self):
+        self._receipt(pair_snapshot={"rung": None})
+        self.assertEqual(L.bind_saved_rungs(self.run, dump=self._dump), [])
+
+    def test_bind_refusal_is_reported_not_raised(self):
+        self._receipt()
+        (self.rung / "pair.manifest.json").write_text(json.dumps({
+            "tag": "t1", "identity": {"qemu_sha256": "0" * 64}, "options": {"harness_dir": str(self.run)}}))
+        with mock.patch.object(L, "dump_args_from_command", side_effect=lambda c: [c[1], c[2]]):
+            rows = L.bind_saved_rungs(self.run, dump=self._dump)
+        self.assertEqual(rows[0]["status"], "refused")
+        self.assertIn("not the rung's", rows[0]["reason"])
+
+
 if __name__ == "__main__":
     unittest.main()

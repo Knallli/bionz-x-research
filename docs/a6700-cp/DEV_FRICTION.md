@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-161
+Next free id: F-162
 
 Entry format:
 
@@ -136,14 +136,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
-
-### F-160 A harness verdict `fail` (47 timebase skew -1 ns rows from epoch 80035) does not change a gate run's outcome `reached`
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 P-004 R3: run `f085-r2` (the run that saved rung `f085-e81501`) is `reached` in its `.gate.json`, yet `harness.json` has verdict `fail` with 47 failures (`timebase: epoch 80035: skew -1 ns (expected 0)`), so `a6700_layout bind` (which refuses runs with failures) could not bind the f142-e80000 load; the rungs were bound from the saving runs instead (`bind --saved-by-run`). Cost: 2 turns. Whether the skew is a real regression of the 54 MHz clock change (emulators `ce9b5f2`) is not decided here.
-- Idea: print the harness failure count in the `a6700_gate_run` report line and mark the outcome `reached (harness failures N)`; owner of the f085 line decides whether the skew is benign.
 
 ## Proposals
 

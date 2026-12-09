@@ -820,6 +820,28 @@ class TimebaseModeReportTests(unittest.TestCase):
         self.assertIn("machine barrier off", self._report(machine_barrier_stats=None))
         self.assertNotIn("timebase mode", self._report())
 
+    def test_reached_never_hides_a_failing_harness_verdict(self):
+        """F-160: run f085-r2 was ``reached`` with receipt verdict ``fail`` (47 time base rows)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp) / "r"
+            run.mkdir()
+            (run / "harness.json").write_text(json.dumps({
+                "verdict": "fail", "run_verdict": {"name": "reached", "exit_code": 0},
+                "failures": ["timebase: epoch 80035: boundary missed", "timebase: epoch 80043: x"]}))
+            hv = gr.harness_verdict_block(run)
+            self.assertEqual((hv["harness_receipt_verdict"], hv["harness_failure_count"]), ("fail", 2))
+            out = io.StringIO()
+            gr.print_report({"outcome": "reached", "components": {}, **hv}, out=out)
+            self.assertIn("reached (HARNESS VERDICT FAIL, 2 failures)", out.getvalue())
+            self.assertIn("harness failure: timebase: epoch 80035", out.getvalue())
+        clean = io.StringIO()
+        gr.print_report({"outcome": "reached", "components": {}, "harness_receipt_verdict": "pass",
+                         "harness_failure_count": 0,
+                         "layout_sidecar": [{"tag": "t", "status": "none", "reason": "run is not clean"}]},
+                        out=clean)
+        self.assertNotIn("HARNESS VERDICT", clean.getvalue())
+        self.assertIn("layout sidecar none: rung t - run is not clean", clean.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

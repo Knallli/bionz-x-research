@@ -15,7 +15,8 @@ declared time bases (``--timebase`` of ``a6700_link_harness``):
               the harness holds every link frame during an epoch and releases it at the
               boundary while both machines are stopped, then resumes both with QMP ``cont``.
               Frame delivery is then a function of guest time only, and the AP/CP skew is zero
-              at every boundary by construction (and checked, not assumed).
+              at every boundary by construction up to the instruction granularity (F-161:
+              each machine stops 0..2**shift-1 ns after the boundary; checked, not assumed).
 
 Everything here is host tooling: no camera, no firmware write.  QMP is used only through
 ``qom-get``, ``query-replay``, ``query-status`` and ``cont`` on a Unix socket the harness
@@ -35,6 +36,7 @@ from typing import Callable, Optional, Tuple
 
 __all__ = [
     "ICOUNT_SPEC", "MODES", "DEFAULT_QUANTUM_NS", "MAX_BOUNDARY_ROUNDS",
+    "ICOUNT_SHIFT", "BOUNDARY_OVERSHOOT_NS", "boundary_error", "recheck_run", "superseded_failures",
     "TimebaseError", "QmpClosed", "QmpClient", "DeferredEndpoint", "SkewRecorder", "LockstepClock",
     "describe_mode",
 ]
@@ -44,6 +46,17 @@ __all__ = [
 ICOUNT_SPEC = "shift=1,sleep=off"
 
 MODES = ("host", "icount", "lockstep")
+
+#: ``shift`` of :data:`ICOUNT_SPEC`: one guest instruction is ``2 ** ICOUNT_SHIFT`` virtual ns.
+ICOUNT_SHIFT = int(ICOUNT_SPEC.split(",")[0].split("=")[1])
+
+#: Largest overshoot of a boundary that the clock arithmetic allows (F-161).  The barrier timer
+#: fires at ``epoch * quantum``; QEMU turns that deadline into an instruction budget rounded UP
+#: (``icount_round``), so a machine whose virtual clock has an odd ns offset stops at the first
+#: instruction end after the boundary: 0 .. ``2 ** shift - 1`` ns late, never earlier.  The offset
+#: becomes odd when an idle ``sleep=off`` warp lands on a timer deadline that is an odd ns count
+#: (a 54 MHz counter period such as 900900 clocks = 16683333 ns; at 27 MHz it was 33366666 ns).
+BOUNDARY_OVERSHOOT_NS = (1 << ICOUNT_SHIFT) - 1
 
 #: Default barrier quantum: 1 ms of guest time.  A frame is delivered at the next boundary,
 #: so a one-way link latency is 0..quantum and a READ_REQ/READ_RESP pair settles inside one
@@ -336,6 +349,58 @@ class DeferredEndpoint:
         return len(queue)
 
 
+def boundary_error(epoch: int, quantum_ns: int, ap_ns: int, cp_ns: int) -> Optional[str]:
+    """Why a lockstep boundary sample breaks the clock contract (None = ok).
+
+    Contract: each machine's ``vclock-ns`` is ``epoch * quantum_ns`` plus 0 .. ``BOUNDARY_OVERSHOOT_NS``
+    (the instruction granularity, see there).  The AP/CP skew then lies within
+    +-``BOUNDARY_OVERSHOOT_NS`` (1 ns for ``shift=1``); anything else, and any early stop, is an error.
+    """
+    due = epoch * quantum_ns
+    late = {name: ns - due for name, ns in (("ap", ap_ns), ("cp", cp_ns))}
+    bad = {n: v for n, v in late.items() if not 0 <= v <= BOUNDARY_OVERSHOOT_NS}
+    if not bad:
+        return None
+    return (f"epoch {epoch}: boundary at {due} ns missed by "
+            + ", ".join(f"{n} {v:+d} ns" for n, v in sorted(bad.items()))
+            + f" (allowed 0..{BOUNDARY_OVERSHOOT_NS} ns, one instruction at shift={ICOUNT_SHIFT}); "
+              f"skew {ap_ns - cp_ns} ns")
+
+
+def recheck_run(run_dir) -> Optional[list]:
+    """Re-judge a finished run's full sample stream under the current boundary contract (F-160).
+
+    Returns the contract errors (``[]`` = clean), or None when the run has no ``timebase-samples.jsonl``
+    or no recorded quantum.  Runs before F-161 demanded skew 0 and failed on a 1 ns overshoot; their
+    receipts stay as written, this is how a later reader supersedes those rows with a reason.
+    """
+    from pathlib import Path
+    run_dir = Path(run_dir)
+    try:
+        receipt = json.loads((run_dir / "harness.json").read_text(encoding="utf-8"))
+        quantum = int((receipt.get("timebase") or {})["quantum_ns"])
+        lines = (run_dir / "timebase-samples.jsonl").read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    errors = []
+    for line in lines:
+        row = json.loads(line)
+        err = boundary_error(row["epoch"], quantum, row["ap_vclock_ns"], row["cp_vclock_ns"])
+        if err:
+            errors.append(err)
+    return errors
+
+
+def superseded_failures(run_dir, failures: list) -> list:
+    """The ``timebase: epoch N: skew ... (expected 0)`` rows of ``failures`` that the current contract
+    clears (all of them, or none: one real contract error keeps every row)."""
+    legacy = [f for f in failures if isinstance(f, str) and f.startswith("timebase: epoch ")
+              and "(expected 0)" in f]
+    if not legacy:
+        return []
+    return legacy if recheck_run(run_dir) == [] else []
+
+
 class SkewRecorder:
     """AP/CP guest-time skew samples, bounded in the receipt, digested in full.
 
@@ -502,8 +567,9 @@ class MachineBarrier:
                 raise TimebaseError(f"machine barrier: no log row for skipped epoch {epoch}")
             (ans, aic), (cns, cic) = ra.pop(epoch), rc.pop(epoch)
             row = clock.skew.add(epoch, ans, cns, aic, cic)
-            if row["skew_ns"] != 0:
-                clock.errors.append(f"epoch {epoch}: skew {row['skew_ns']} ns (expected 0)")
+            err = boundary_error(epoch, clock.quantum_ns, ans, cns)
+            if err:
+                clock.errors.append(err)
             self.skipped += 1
         stale = [e for e in list(ra) + list(rc) if e < held]
         if stale:
@@ -883,8 +949,9 @@ class LockstepClock:
         self.wall["sample"] += pc() - t
         if mb is not None and mb.enabled:
             mb.check_held(self, row)
-        if row["skew_ns"] != 0:
-            self.errors.append(f"epoch {self.epochs}: skew {row['skew_ns']} ns (expected 0)")
+        err = boundary_error(self.epochs, self.quantum_ns, row["ap_vclock_ns"], row["cp_vclock_ns"])
+        if err:
+            self.errors.append(err)
         if on_boundary is not None:   # E9413: the pair snapshot runs here, both machines paused
             on_boundary(self.epochs)
         if stop_check is not None and stop_check():

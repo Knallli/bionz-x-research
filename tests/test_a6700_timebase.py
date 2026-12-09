@@ -96,6 +96,23 @@ class BoundaryTest(unittest.TestCase):
         clock.advance(lambda: 0, lambda: 0)
         self.assertTrue(clock.summary("lockstep")["errors"])
 
+    def test_one_instruction_overshoot_is_the_clock_arithmetic_not_an_error(self):
+        # F-161: shift=1 -> 2 ns per instruction; an odd clock offset stops 1 ns after the boundary.
+        self.assertEqual((tb.ICOUNT_SHIFT, tb.BOUNDARY_OVERSHOOT_NS), (1, 1))
+        clock, _, _ = self._clock(ap_v=1000, cp_v=1001)
+        clock.advance(lambda: 0, lambda: 0)
+        self.assertEqual(clock.summary("lockstep")["errors"], [])
+        self.assertEqual(clock.summary("lockstep")["skew_ns"]["min"], -1)
+
+    def test_boundary_error_bounds(self):
+        ok = tb.boundary_error
+        self.assertIsNone(ok(80035, 1_000_000, 80035_000_000, 80035_000_000))
+        self.assertIsNone(ok(80035, 1_000_000, 80035_000_001, 80035_000_001))
+        self.assertIsNone(ok(80035, 1_000_000, 80035_000_000, 80035_000_001))
+        self.assertIn("cp +2 ns", ok(80035, 1_000_000, 80035_000_000, 80035_000_002))   # more than one instruction
+        self.assertIn("ap -1 ns", ok(80035, 1_000_000, 80034_999_999, 80035_000_000))   # early stop is never ok
+        self.assertIn("ap -1 ns", ok(80035, 1_000_000, 80034_999_999, 80034_999_999))   # equal skew does not hide it
+
     def test_a_machine_that_is_not_paused_at_the_sample_is_an_error(self):
         clock, ap, _ = self._clock()
         ap.state = "running"

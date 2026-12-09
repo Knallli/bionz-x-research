@@ -581,13 +581,24 @@ def _run_rebind_env(run_dir: Path) -> dict:
     return {}
 
 
+def _unsuperseded_failures(run_dir: Path, receipt: dict) -> list:
+    """The harness failures left after the legacy ``(expected 0)`` time base rows that the current
+    boundary contract clears (F-160, F-161) are taken out."""
+    from tools.research import a6700_timebase
+    fails = [f for f in receipt.get("failures") or [] if isinstance(f, str)]
+    gone = set(a6700_timebase.superseded_failures(run_dir, fails))
+    return [f for f in fails if f not in gone]
+
+
 def _run_machines(run_dir: Path, *, allow_failures: bool = False) -> tuple:
     """(harness receipt, {side: summary}, binary path, binary sha) of a run; both machines must have
     run one binary that still exists unchanged.  ``allow_failures`` is for a run that is used only as
     the identity of the binary that saved a rung (its layout), never as proof that a load worked."""
     receipt = json.loads((run_dir / "harness.json").read_text(encoding="utf-8"))
     if receipt.get("failures") and not allow_failures:
-        raise LayoutError(f"{run_dir}: the run has failures {receipt['failures'][:3]}")
+        left = _unsuperseded_failures(run_dir, receipt)
+        if left:
+            raise LayoutError(f"{run_dir}: the run has failures {left[:3]}")
     sides = {side: json.loads((run_dir / side / "summary.json").read_text(encoding="utf-8"))
              for side in ("ap", "cp")}
     shas = {s["qemu_sha256"] for s in sides.values()}
@@ -659,6 +670,48 @@ def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False, saved_by: 
            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     _write_record(rung_dir, rec, force)
     return rec
+
+
+def sidecar_blockers(receipt: dict, run_dir=None) -> list:
+    """Why a saving run's rungs get no layout sidecar (empty = the run is clean): the harness's own
+    verdict must be ``pass`` with no failure rows (F-160, F-161)."""
+    out = []
+    fails = ([f for f in receipt.get("failures") or [] if isinstance(f, str)] if run_dir is None
+             else _unsuperseded_failures(Path(run_dir), receipt))
+    if receipt.get("verdict") != "pass" and (run_dir is None or not receipt.get("failures") or fails):
+        out.append(f"harness verdict {receipt.get('verdict')!r}, not 'pass'")
+    if fails:
+        out.append(f"{len(fails)} harness failure(s), first: {fails[0][:160]}")
+    return out
+
+
+def bind_saved_rungs(run_dir, *, dump=dump_layout) -> list:
+    """Write ``layout-rebind.json`` (saved-by mode) next to every rung the run saved (F-161: what
+    ``bind --saved-by-run`` did by hand).  Nothing is written when the run is not clean
+    (:func:`sidecar_blockers`), when a record exists already (kept) or when ``bind`` refuses; each
+    rung gets one ``{tag, rung, status, reason}`` row (``written``, ``kept``, ``none`` or ``refused``)."""
+    run_dir = Path(run_dir)
+    receipt = json.loads((run_dir / "harness.json").read_text(encoding="utf-8"))
+    snap = receipt.get("pair_snapshot") or {}
+    rungs = list(snap.get("rungs") or ([{"tag": (snap.get("saved") or {}).get("tag"), "rung": snap["rung"]}]
+                                       if snap.get("rung") else []))
+    blockers = sidecar_blockers(receipt, run_dir)
+    rows = []
+    for item in rungs:
+        row = {"tag": item.get("tag"), "rung": item["rung"], "status": "refused", "reason": ""}
+        rows.append(row)
+        if blockers:
+            row["status"] = "none"
+            row["reason"] = "run is not clean: " + "; ".join(blockers)
+        elif (Path(item["rung"]) / RECORD).exists():
+            row["status"], row["reason"] = "kept", f"{RECORD} exists already"
+        else:
+            try:
+                bind(item["rung"], run_dir, dump=dump, saved_by=True)
+                row["status"] = "written"
+            except (LayoutError, OSError, ValueError, KeyError) as exc:
+                row["reason"] = str(exc)[:400]
+    return rows
 
 
 def declare_binary(rung_dir, run_dir, reason: str) -> dict:

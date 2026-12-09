@@ -2846,6 +2846,19 @@ def run_harness(plan: HarnessPlan) -> dict:
         receipt["finished_epoch"] = time.time()
         receipt["wall_seconds"] = round(receipt["finished_epoch"] - t0_wall, 1)
         write_receipt(plan.receipt_path, receipt)
+        if (receipt.get("pair_snapshot") or {}).get("rung") and not plan.dry_run:
+            # F-161: a saving run records how its own binary loads the rung it saved, once, when clean.
+            try:
+                from tools.research import a6700_layout
+                rows = a6700_layout.bind_saved_rungs(plan.harness_dir)
+            except Exception as exc:   # never lose the receipt over the sidecar
+                rows = [{"tag": None, "rung": None, "status": "refused", "reason": f"{type(exc).__name__}: {exc}"}]
+            receipt["layout_sidecar"] = rows
+            for row in rows:
+                msg = (f"layout sidecar {row['status']}: rung {row['tag']} {row['reason']}".rstrip()
+                       if row["status"] != "written" else f"layout sidecar written: rung {row['tag']}")
+                print("a6700-link-harness: " + msg, file=sys.stderr)
+            write_receipt(plan.receipt_path, receipt)
     return receipt
 
 
