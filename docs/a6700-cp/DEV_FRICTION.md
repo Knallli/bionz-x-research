@@ -94,7 +94,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-002 Agents wait on run monitors for runs that already ended or hung
 - Category: runs/rungs
-- Status: open
+- Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
   - 2026-12-09 E9625: agent waited on the e9625-g2 monitor; the coordinator had to check the
     run state and tell it to continue.
@@ -114,7 +114,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-004 Gate-file register or deref errors surface only as an opaque runner exit
 - Category: tooling
-- Status: open
+- Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
   - 2026-12-09 E9628: a 9-register gate (`regs=`) made the gate plugin reject the file at load
     (`bad regs=/deref=/deref2= on gate ...`, MAX_REGS 8). The run exited at 0.0 s as "CP runner
@@ -124,7 +124,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-005 A gate on a loop top only sees the iterations that run
 - Category: briefs/handoff
-- Status: open
+- Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
   - 2026-12-09 E9628: a gate at the channel loop of the unit-2 dispatch ISR (0x7958EC) recorded
     channels 0 to 2 only, because the loop exits once the status word is clear. Channel 6, the
@@ -144,6 +144,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     has three direct BL callers (found by Ghidra `get_xrefs_to` only after the address was fixed).
     The notes had recorded "no direct caller" from the offline scan. Cost: about 20 min and a
     superseded note.
+  - 2026-12-09 E9629: `xrefs` of the AWAIT<1> child `0x3228b60` returned no matches (it is reached by dispatch); the caller stayed unknown until a manual read of its body. About 2 calls wasted.
 - Idea: label each xref result as direct BL, B/tail, or indirect-only (table search), and print
   "no direct caller; table or indirect references not scanned" instead of "no matches".
 
@@ -156,6 +157,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     `emulators/<machine>` prefix). Cost: a missed file on the first try and a search.
 - Idea: state the real path in the brief, or add a path note to docs/A6700_SESSION_SETUP.md
   section 0 next to the layout table.
+  - 2026-12-09 P-001 implementer: brief named the plugin source under `emulators/qemu-a6700/tools/`; it is under the nested `emulators/emulators/qemu-a6700/tools/`. Cost one search turn.
+
 
 ### F-008 Addresses in notes and briefs are not checked against instruction boundaries
 - Category: briefs/handoff
@@ -193,7 +196,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-011 Gated run from a rung takes many manual steps
 - Category: turn-sink
-- Status: implementing (P-001)
+- Status: done (5acc74d8d, a6700_gate_run)
 - Occurrences:
   - 2026-12-09 E9626 g1-g3, E9627 g4-g5, E9627 g6: each gated run copied a launcher, wrote a
     gate file, launched, waited on a monitor, then grepped and counted gate hits by hand.
@@ -214,6 +217,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9628: `ghidra-cp` tools deferred again; ToolSearch load, `list_open_programs` and `list_class_members` (0 members: no class namespaces in the project) before the first answer; about 3 turns.
     then populated later), `search_tools` x2, `load_tool_group` x2 (xref, analysis), `ToolSearch`
     to fetch the schemas, then `get_xrefs_to` x2 to get the first answer. About 8 turns.
+  - 2026-12-09 E9629: the appFw listing of run_i (3085 instructions) exceeded the reply limit and was saved as a 168 KB one-line JSON file; a first regex over it hit the 120 s timeout and went to background. About 4 extra turns.
 - Steps: list instances, search the catalogue, load two groups, fetch schemas, call; then one
   call per address batch.
 - Tool sketch: `ghidra_mcp query --program a6700-cp --xrefs 0x6bb1fc,0x6cc5f8 --data-refs
@@ -231,6 +235,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     byte scan for its pointer word, `xrefs` (one target per call), a context disassembly at each
     caller, a vtable neighbourhood dump, and a backward scan for `push`. About 10 turns, and the
     first candidate address was wrong (F-008).
+  - 2026-12-09 E9629: the caller chain from the 0x0119 builder to the AWAIT child took 5 `xrefs`/`disasm` calls (builder, category wrapper, child, the child's callers, the second caller); one `chain` call would print it.
 - Steps: disasm candidate; check it starts a `push`; scan the image for pointer words; xrefs per
   target; disasm each caller; dump vtable neighbours; repeat for the callee's callees.
 - Tool sketch: `a6700_disasm chain cpapp-b.bin --base 0x108000 --entry 0x6bb1fc --depth 1`
@@ -281,10 +286,54 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Tool sketch: `a6700_disasm vcalls cpapp-b.bin --base 0x108000 --slot-offset 0x64` printing the `ldr rY,[rX,#off]; blx rY` sites (sp-based loads excluded) with the enclosing function and a count per function.
 - Idea: exclude `sp`-based loads and print a count line by default; add `--class-vtable` to tie a site to a known vtable.
 
+### F-017 Ghidra listings over the reply limit land in a one-line JSON file
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9629: `disassemble_function` on appFw `run_i` returned 3085 instructions, over the reply limit; the reply was saved to a file as one JSON line. Counting its call instructions with a regex blew the time limit. Reading it with `json` in a short script took 2 calls.
+- Idea: a `max_lines` or `calls_only` option on `disassemble_function`, or a plain text dump of the listing beside the JSON.
+
+### F-018 Owner dump inventory is not self-describing (boot type, user space, windows)
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9629: the brief treated `state-2` and `state-3` as two live user-space captures. `state-2` holds 192 kernel-only process files; `state-3` starts with a WARMBOOT line. Found only by reading `info.txt`, dmesg markers and pid files, about 12 turns.
+- Steps: read the `info.txt` head; grep dmesg for WARMBOOT, UDIF and LIRO counts; count threads per pid file; parse task ticks; diff the two `interrupts_*` snapshots and divide by the uptime window; diff `udm_gpio` RDATA. About 12 turns per dump pair.
+- Tool sketch: `python -m tools.research.a6700_dump_summary <dump-dir> [<other-dump>]` printing boot type (WARMBOOT or cold), uptime window, user-process count, thread groups with ran and total ticks, IRQ rates per window, and GPIO RDATA bit changes between two dumps (labels only, no raw content).
+- Helpers already written: `artifacts/a6700-boot/analysis/notes/e9629/scripts/thr_ticks.py` and `irq_delta.py` (see F-019).
+
+### F-019 Ad-hoc helpers for dump thread ticks and IRQ deltas
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9629: wrote `notes/e9629/scripts/thr_ticks.py` (task file to thread counts, nonzero-tick threads, named groups) and `irq_delta.py` (two interrupt snapshots to per-IRQ delta and rate). Same job as F-018, so F-018 is the entry to implement.
+- Idea: fold both into the `a6700_dump_summary` tool proposed in F-018.
+
+### F-020 Ghidra program executable_path points to another host's checkout
+- Category: Ghidra
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9629: `list_open_programs` for appFw.so reported an `executable_path` under another host's home directory. The image base (00100000) matched the brief, but the path cannot confirm that the open program is this host's file. One extra check call.
+- Idea: `list_open_programs` reports a SHA-256 of the executable; compare it with `artifacts/a6700-boot/analysis/usr_full/lib/appFw.so` before trusting the instance.
+
+### F-017 Epoch unit not documented
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-001: the draft tool divided guest_ns by 1e9; an epoch is 1 ms of guest time and is not stated in the harness or timebase docs. Cost a wrong mapping and a test that passed by accident.
+- Idea: one line in the harness docstring and docs/A6700_SESSION_SETUP.md section 3.
+
+### F-018 No a6700 QEMU build key in the host config
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-001: `project_paths.host_config["qemu_build"]` defaults to the a6400 build on WSL, so every a6700 tool hardcodes `~/qemu-a6700-build`.
+- Idea: add an `a6700_qemu_build` host key and use it in all a6700 tools.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
-- Status: auto-implement (F-011 at 6 occurrences, threshold 5)
+- Status: done (5acc74d8d); verified: e9630-p001-verify reproduces the e9630-g6 gate counts
 - Change: a research tool `python -m tools.research.a6700_gate_run` (research repo, WSL side)
   that wraps `tools/research/a6700_cosim.sh --load-pair`:
   1. validates the gate files before launch (register count per line, address syntax, known
