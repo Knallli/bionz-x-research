@@ -47,11 +47,17 @@ Entry format:
 
 ## Promotion rule
 
-When an entry (friction or turn sink) reaches **3 occurrences**, or a single occurrence cost more than about an hour
-or a whole run, the coordinator writes a proposal under "Proposals" below. A proposal states
-the change to tooling, process or docs, its scope (research vs. emulators repo), and how to
-verify it. The owner decides; accepted proposals are implemented as a normal commit and the
-entry is marked done.
+Count occurrences per entry (a bullet that names several runs or tasks counts each of them).
+
+- At **3 occurrences** the coordinator writes a proposal under "Proposals" below (the change,
+  its scope: research vs. emulators repo, and how to verify it).
+- At **5 occurrences** the coordinator sends an implementer agent right away, without waiting
+  for an owner decision. The implementer fixes the behaviour (tool, process or doc change)
+  with hermetic tests, commits in the right repository, and the entry is marked
+  `done (commit)`. Changes that would weaken a fidelity guard, touch firmware inputs, or need
+  camera access are never auto-implemented; they stay proposals for the owner.
+- A single occurrence that cost more than about an hour or a whole run counts as a proposal
+  immediately.
 
 ## Entries
 
@@ -73,6 +79,8 @@ entry is marked done.
   - 2026-12-09 E9625: agent waited on the e9625-g2 monitor; the coordinator had to check the
     run state and tell it to continue.
   - 2026-12-09 E9626: same with e9626-g2 (stopped by the harness at 68.7 s wall).
+  - 2026-12-09 E9630-g6: a foreground `sleep 240` was blocked by the shell tool ("use Monitor
+    or run_in_background"); waiting needed a Monitor until-loop, about 3 extra turns.
 - Idea: a run-status helper that reports ended/hung/progressing (epoch progress over time)
   so agents do not wait on a silent monitor.
 
@@ -164,20 +172,66 @@ entry is marked done.
 
 ### F-011 Gated run from a rung takes many manual steps
 - Category: turn-sink
-- Status: proposed (P-001)
+- Status: implementing (P-001)
 - Occurrences:
   - 2026-12-09 E9626 g1-g3, E9627 g4-g5, E9627 g6: each gated run copied a launcher, wrote a
     gate file, launched, waited on a monitor, then grepped and counted gate hits by hand.
+  - 2026-12-09 E9630-g6 (E9627 follow-up): about 12 turns: launcher copy with sed, gate file,
+    launch (background), one count attempt that read zero from a wrong path (F-010), a second
+    count, a blocked `sleep` (F-002), then a Monitor until-loop; counts were typed by hand.
 - Steps: copy launch_gN.sh, edit gate file (8-register limit checked by hand), launch in WSL,
   monitor, tail log, grep gate labels, count hits per label; about 8-12 turns per run.
 - Tool sketch: `a6700_gate_run --rung e9590 --gates <file> --epoch 60000 --name <run>`:
   validates the gate file before launch, runs, waits, and prints one table of hit counts and
   first/last epoch per gate label plus the run verdict (reached, refused, crashed, hung).
 
+### F-012 Ghidra cross-check needs five to eight tool turns before the first result
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630-g6 (E9627): `ghidra-cp` tools are deferred. Steps: `list_instances` (empty,
+    then populated later), `search_tools` x2, `load_tool_group` x2 (xref, analysis), `ToolSearch`
+    to fetch the schemas, then `get_xrefs_to` x2 to get the first answer. About 8 turns.
+- Steps: list instances, search the catalogue, load two groups, fetch schemas, call; then one
+  call per address batch.
+- Tool sketch: `ghidra_mcp query --program a6700-cp --xrefs 0x6bb1fc,0x6cc5f8 --data-refs
+  0x6bef0b` (read-only; loads the groups itself) printing per address: callers with kind (BL,
+  B/tail, DATA slot with the holder), and a single line when there are none. Interface note:
+  batch addresses are supported (`addresses=`), but the group and schema loading is not, so
+  each new session repeats it.
+
+### F-013 Caller chain and entry check need one call per question (offline disassembler)
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630-g6 (E9627): to check one routine I ran `disasm` at the candidate entry, a
+    byte scan for its pointer word, `xrefs` (one target per call), a context disassembly at each
+    caller, a vtable neighbourhood dump, and a backward scan for `push`. About 10 turns, and the
+    first candidate address was wrong (F-008).
+- Steps: disasm candidate; check it starts a `push`; scan the image for pointer words; xrefs per
+  target; disasm each caller; dump vtable neighbours; repeat for the callee's callees.
+- Tool sketch: `a6700_disasm chain cpapp-b.bin --base 0x108000 --entry 0x6bb1fc --depth 1`
+  printing: entry boundary check (warns on mid-instruction), direct callers with the caller's
+  function start, pointer-table and vtable-slot refs with the slot holder, and a 6-line summary
+  of the callee body (calls, tail jumps, offsets used).
+
+### F-014 Unit register map needs a hand-written decoder over the table sites
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630-g6 (E9627): to list every MMIO offset of the unit-2 base I wrote three
+    throwaway scripts (find the table load sites, decode the offset of each accessor arm, linear
+    sweep for stores) and read the accessor family by hand. About 6 turns, one wrong window size.
+- Steps: find the sites that load the base table; decode each accessor's offset and direction;
+  sweep the family for stores; compare with the notes.
+- Tool sketch: `a6700_disasm mmio-map cpapp-b.bin --base 0x108000 --table 0xd4e3ec --units 3`
+  printing one row per offset (read or write, site VA, function start) and flagging offsets with
+  no decoded access.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
-- Status: awaiting owner decision
+- Status: auto-implement (F-011 at 6 occurrences, threshold 5)
 - Change: a research tool `python -m tools.research.a6700_gate_run` (research repo, WSL side)
   that wraps `tools/research/a6700_cosim.sh --load-pair`:
   1. validates the gate files before launch (register count per line, address syntax, known

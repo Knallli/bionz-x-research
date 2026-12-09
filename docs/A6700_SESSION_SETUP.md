@@ -813,8 +813,8 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   occurrence to [a6700-cp/DEV_FRICTION.md](a6700-cp/DEV_FRICTION.md) and lists it in its
   report. Agents also record **turn sinks**: repeated multi-step tool sequences that one
   tool could do in a single call, and existing tools whose interface forces extra turns.
-  Entries that recur (3 occurrences) become proposals for tooling or process changes; see
-  the promotion rule in that file.
+  At 3 occurrences an entry becomes a proposal; at 5 the coordinator sends an implementer
+  that fixes it directly (see the promotion rule in that file).
 
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
 
