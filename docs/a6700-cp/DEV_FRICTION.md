@@ -843,7 +843,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-078 Windows Python text-mode writes changed line endings of shared machine sources
 - Type: bug
 - Category: tooling
-- Status: open (fix: .gitattributes eol=lf for qemu-a6700 sources)
+- Status: done (emulators 26116de: .gitattributes eol=lf)
 - Occurrences:
   - 2026-12-09 P-003B.
 
