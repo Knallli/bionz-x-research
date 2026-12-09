@@ -85,6 +85,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - **Type.** Every entry is a `bug` (something is wrong: a wrong result, a crash, a misleading
   message, a wrong path or doc statement, a broken test) or an `improvement` (it works but costs
   time: missing tool, turn sink, slow tool, missing doc). The category says where it is.
+- **Wasted runs and big time sinks are fixed right away**, whatever the type: anything that
+  silently wasted a run (wrong options, wrong binary, a control that was not a control) or
+  cost more than about 15 minutes. Prefer a fix in the tool (fail fast, verify the effective
+  configuration, refuse ambiguous input) over a doc line; add the doc line only as a
+  supplement.
 - **Bugs are fixed right away**, at any occurrence count, by the coordinator or an implementer.
   The only exception is a fix that would touch fidelity guards, firmware inputs or the camera;
   that goes to the owner.
@@ -705,6 +710,30 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 F-054 fix: `~/qemu-a6700-build/src/qemu-11.1.4` differs from the rung binary's tree `~/qemu-a6700-build/q11.1.4/qemu-11.1.4` in `accel/tcg/plugin-gen.c` and `tcg-accel-ops-rr.c`; a build from the wrong tree cannot be trusted to match the rung. Cost one rebuild.
 - Idea: name the canonical tree in docs/A6700_SESSION_SETUP.md and have build_qemu.sh check the core-file hashes against the rung binary's tree.
+
+### F-061 Gate-run dry-run does not show `CP_MORE`; a shell expansion error set it empty and a diagnostic run silently ran as a control
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9635: `export A6700_REBIND_CP_ARGS="$T" CP_MORE="$A6700_REBIND_CP_ARGS"` expanded the second value before the first assignment, so `CP_MORE` was empty. `a6700_gate_run` launched run `e9635-g3` with no pulse (no DIAGNOSTIC banner in any CP log) and only the notice "accepted for this load" from the rebind identity check. The `--dry-run` env listing does not print `CP_MORE` either, so the mistake was not visible before the run.
+  - Idea: print every inherited env key that reaches `a6700_cosim.sh` (including `CP_MORE`, `AP_MORE`) in the dry run, and fail when a caller-set rebind token has no matching banner in the first CP log lines.
+
+### F-062 Gate file overwritten: nothing protects an existing gate file name
+- Type: improvement
+- Category: process
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9635: `artifacts/a6700-boot/gates/e9635_cp_gates.txt` already existed (an earlier E9635 pass, runs `e9635-g1`/`g2`). A `cat >` for a new gate set overwrote it before the check. The gitignore covers `artifacts/`, so git could not restore it. It was rebuilt from the `gates.effective.txt` saved in run `e9635-g1` (same content, byte identity not proven).
+  - Idea: `a6700_gate_run` (or a helper) refuses to write a gate file whose name exists; the gate file copy used by a run is kept under the run directory (it already is, as `gates.effective.txt`).
+
+### F-063 Vtable slot labels in E9631 and E9634 were wrong; `a6700_refs vtable` shows the real slot
+- Type: bug
+- Category: analysis
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9635: E9634 said the SysV handler `0x1F5910` is vt+0x40 of vtable `0xD047E0`. That vtable is `SystemCmdInit` (vt+0x14 is `0x1F57F8`). `a6700_refs vtable 0xD0480C` shows `SystemCmdSysv` with vt+0x14 = `0x1F5910`. E9631 also called `0x1F5910` the vt+8 handler; vt+8 of that vtable is `0x1F575C`.
+  - Action: the corrected slots are recorded in the E9635 notes; the old labels are not re-edited here.
 
 ## Proposals
 
