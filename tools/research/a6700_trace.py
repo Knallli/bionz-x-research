@@ -1164,13 +1164,12 @@ def build_modules(d: Path, environ=None, rebuild: bool = False) -> dict:
         if cached.get("cov_sha256") == sha:
             return cached
     root = rootfs_dir(environ)
-    say(f"indexing the executable segments under {root} (one pass)")
-    fs = Rootfs(root)
+    from tools.research import a6700_rootfs_index   # cached Rust code index, Python fallback
     blocks = []
     for i in range(cov.n):
         va, size, _n, _c, _f, _l = cov.unpack("<QIIQQQ", i)
         blocks.append((va, size, cov.proc(i), cov.code(i)))
-    res = {"format": 1, "cov_sha256": sha, "rootfs": root.name, "procs": resolve_modules(blocks, fs)}
+    res = {"format": 1, "cov_sha256": sha, "rootfs": root.name, "procs": a6700_rootfs_index.resolve_modules(blocks, root)}
     tmp = out.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(res, indent=1), encoding="utf-8")
     os.replace(tmp, out)

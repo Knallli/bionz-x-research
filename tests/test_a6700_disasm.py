@@ -93,6 +93,74 @@ def _aarch64_elf() -> bytes:
     return bytes(image)
 
 
+def _aarch64_ko() -> bytes:
+    """ET_REL AArch64 module: .text = bl printk; bl helper; adrp x0, .rodata+0x20; nop; helper: ret."""
+    bl0 = bytes.fromhex("00000094")
+    code = bl0 + bl0 + ADRP_0x400010_TO_PAGE_0x400000 + NOP + RET
+    rodata = b"\0" * 0x40
+    strtab, name_at = _strtab(["printk", "helper"])
+    names = [".text", ".rodata", ".rela.text", ".symtab", ".strtab", ".shstrtab"]
+    shstrtab, sh_name = _strtab(names)
+    symtab = (b"\0" * 24
+              + _sym(0, 0x03, 2, 0, 0)                          # STT_SECTION .rodata (local)
+              + _sym(name_at["helper"], 0x02, 1, 0x10, 4)        # local FUNC in .text
+              + _sym(name_at["printk"], 0x10, 0, 0, 0))          # GLOBAL undefined
+    rela = (struct.pack("<QQq", 0x0, (3 << 32) | 283, 0)       # R_AARCH64_CALL26 printk
+            + struct.pack("<QQq", 0x4, (2 << 32) | 283, 0)     # R_AARCH64_CALL26 helper
+            + struct.pack("<QQq", 0x8, (1 << 32) | 275, 0x20)) # R_AARCH64_ADR_PREL_PG_HI21 .rodata+0x20
+    blobs = [code, rodata, rela, symtab, strtab, shstrtab]
+    offs, pos = [], 0x40
+    for blob in blobs:
+        pos = (pos + 7) & ~7
+        offs.append(pos)
+        pos += len(blob)
+    sh_off = (pos + 7) & ~7
+    ehdr = struct.pack("<4sBBBBB7sHHIQQQIHHHHHH", b"\x7fELF", 2, 1, 1, 0, 0, b"\0" * 7,
+                       1, 183, 1, 0, 0, sh_off, 0, 64, 0, 0, 64, 7, 6)
+    shdrs = (_sh(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+             + _sh(sh_name[".text"], 1, 0x6, 0, offs[0], len(code), 0, 0, 4, 0)
+             + _sh(sh_name[".rodata"], 1, 0x2, 0, offs[1], len(rodata), 0, 0, 8, 0)
+             + _sh(sh_name[".rela.text"], 4, 0x40, 0, offs[2], len(rela), 4, 1, 8, 24)
+             + _sh(sh_name[".symtab"], 2, 0, 0, offs[3], len(symtab), 5, 3, 8, 24)
+             + _sh(sh_name[".strtab"], 3, 0, 0, offs[4], len(strtab), 0, 0, 1, 0)
+             + _sh(sh_name[".shstrtab"], 3, 0, 0, offs[5], len(shstrtab), 0, 0, 1, 0))
+    image = bytearray(sh_off + len(shdrs))
+    image[0:len(ehdr)] = ehdr
+    for off, blob in zip(offs, blobs):
+        image[off:off + len(blob)] = blob
+    image[sh_off:] = shdrs
+    return bytes(image)
+
+
+class KoRelocTests(unittest.TestCase):
+    """F-129: .ko disassembly names the callees from the relocations."""
+
+    def test_calls_print_symbol_names(self):
+        FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+        ko = FIXTURE_DIR / "fixture_aarch64.ko"
+        ko.write_bytes(_aarch64_ko())
+        rows = d.disassemble(ko, 0, count=3)["instructions"]
+        self.assertEqual(rows[0]["symbol"], "printk")
+        self.assertIsNone(rows[0]["target"])
+        self.assertEqual(rows[0]["reloc"]["type"], "R_AARCH64_CALL26")
+        self.assertEqual((rows[1]["symbol"], rows[1]["target"]), ("helper", 0x10))
+        self.assertEqual(rows[2]["reloc"], {"type": "R_AARCH64_ADR_PREL_PG_HI21", "symbol": ".rodata",
+                                            "addend": 0x20})
+        text = d.format_disasm(d.disassemble(ko, 0, count=3))
+        self.assertIn("<printk>", text)
+        self.assertIn("R_AARCH64_ADR_PREL_PG_HI21 .rodata+0x20", text)
+
+    def test_cp_alias_fills_unset_options(self):
+        import argparse
+        args = argparse.Namespace(cp=False, file="cp", base=None, arch=None, space=None, vaddr=False)
+        d.apply_cp_alias(args)
+        self.assertTrue(args.file.endswith("cpapp-b.bin"))
+        self.assertEqual((args.base, args.arch, args.space), (0x108000, "thumb", "ghidra"))
+        args = argparse.Namespace(cp=True, file="x", base=0x1000, arch=None, space=None, vaddr=True)
+        d.apply_cp_alias(args)
+        self.assertEqual((args.base, args.arch, args.space), (0x1000, "thumb", None))
+
+
 class _FixtureCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

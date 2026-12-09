@@ -1011,7 +1011,7 @@ back to `\\wsl.localhost\<distro>\home\...` (distro: `A6700_WSL_DISTRO`, `WSL_DI
 from `wsl.exe -l -q`). `a6700_gate_hits`, `a6700_trace`, `a6700_ram --store` and `a6700_symreach --store`
 use it.
 
-### 2.15 Whole-tree binary searches on the AP side (`a6700_binsearch`, F-120, F-121)
+### 2.15 Whole-tree binary searches on the AP side (`a6700_binsearch`, F-120, F-121, F-129)
 
 The Grep tool misses names inside binaries and a whole-tree `grep -a` over `usr_full/` (about
 50,000 files) runs past the 120 s foreground limit. Use:
@@ -1027,8 +1027,42 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   values are not found; a zero result is not proof that no receiver exists (F-121). A brief for an
   AP receiver question names the registration request codes (`0x80000008` and its sub-flag) and the
   object key, and asks for both halves of the qid.
-- Inputs and setup: the module tree `artifacts/a6700-boot/analysis/usr_full` (or `--root`) and
-  `pyelftools` from `requirements.txt`. A missing tree stops with a message naming it.
+- `consts VALUE` finds the code that builds a constant (F-129): AArch64 `movz`/`movk` chains (every
+  non-zero half in one register within `--window` instructions), Thumb-2 and A32 `movw`/`movt` pairs,
+  and the literal. `--file X` scans one ELF or raw image (`--base`, `--arch a64|thumb|arm|arm+thumb`);
+  `--cp` is `cpapp-b.bin` at `0x108000`, ARM and Thumb. Results list `matches` (all halves) and
+  `partial` (one half). Thumb is decoded at every halfword, so confirm a hit with `a6700_disasm`.
+  Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
+- Engines: the Rust crate `tools/native/a6700-binsearch` (built on first use; `--engine auto`, the
+  default) and the pure-Python reference (`--engine python`), which give the same JSON
+  (`tests/test_a6700_rootfs_index.py` compares them).
+- Wall times on usr_full (Windows host, warm file cache; 2026-12-09):
+
+  | Query | old Python | Python engine | Rust engine |
+  |---|---|---|---|
+  | `qid 0x003E014D` | 16.2 s | 16.9 s | 5.6 s |
+  | `importers u_osal_reg_sync_msg_queue_cb` | 14.7 s | 12.0 s | 6.1 s |
+  | `consts 0x19DA1B8 --cp` | - | 2.2 s | 0.29 s |
+  | `consts 0x003E014D` (tree) | - | 21.4 s | 5.9 s |
+
+  A cold first read of the tree took 282 s (old `qid`). The outputs of all engines were identical.
+- Inputs and setup: the module tree `artifacts/a6700-boot/analysis/usr_full` (or `--root`),
+  `cargo` for the native engine (without it the Python engine runs) and `pyelftools` from
+  `requirements.txt`. A missing tree stops with a message naming it.
+
+**Kernel modules in `a6700_disasm` (F-129).** For an ET_REL `.ko` the relocations against `.text` are
+applied to the listing: a `bl` prints its callee (`bl #0x3c  ; <vpool_alloc>`), with `target` set for a
+callee in the module's own `.text`, and other relocations print as `; R_AARCH64_ADR_PREL_PG_HI21
+.rodata+0x20` (JSON key `reloc`). `cp` as the file (or `--cp`) is `cpapp-b.bin` with `--base 0x108000
+--arch thumb --space ghidra`; pass `--arch arm` for the ARM functions.
+
+**Rootfs code index (`a6700_rootfs_index`).** `a6700_trace modules` matched executed AP blocks
+against the whole rootfs, read in full on each build (minutes over `/mnt/c`). The index
+(`python -m tools.research.a6700_rootfs_index build`, also built on first use) keeps the executable
+segments and their 8-byte keys under `artifacts/.host-state/a6700-rootfs-index/<rootfs>/` (local, not
+synced; rebuilt when the rootfs file list, sizes or mtimes change), and a query hashes only the
+executed blocks. `A6700_ROOTFS_INDEX` moves the index root. Only occurrences whose ELF VA has the
+block VA modulo 4 count toward the 64-hit cap.
 
 **Disassembly exports (F-119).** Ad-hoc listings under `appfw-work/.../dis/` are not authoritative:
 they can be partial and their kernel-module addresses can sit at the ELF `.text` file offset instead

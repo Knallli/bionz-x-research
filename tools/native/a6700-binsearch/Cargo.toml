@@ -1,0 +1,12 @@
+[package]
+name = "a6700-binsearch"
+version = "0.1.0"
+edition = "2021"
+description = "Whole-tree ELF searches and the cached rootfs code index (tools.research.a6700_binsearch, a6700_rootfs_index)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

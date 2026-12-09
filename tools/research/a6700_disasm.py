@@ -32,6 +32,15 @@ follow register-indirect branches, literal loads or stored pointers. It scans on
 executable sections, at most ``--max-bytes`` in total; a truncated scan says so and
 is not a complete negative result. ``disasm`` never decodes past its region.
 
+Kernel modules (ET_REL ``.ko``, F-129): the relocations that target ``.text`` are read, and each
+instruction they patch carries ``reloc`` (type, symbol, addend). A call or jump relocation sets the row's
+``symbol`` to the callee name (``bl`` in a ``.ko`` is encoded as a branch to itself) and, for a callee
+defined in the module's own ``.text``, its ``target``. Section-relative relocations name the section
+(``.rodata+0x120``).
+
+``cp`` as the file (or ``--cp``) is ``cpapp-b.bin`` with ``--base 0x108000 --arch thumb --space ghidra``
+unless those options are given.
+
 Usage, from the repository root:
 
     python -m tools.research.a6700_disasm disasm <file> --addr 0x402490 --count 8
@@ -39,6 +48,8 @@ Usage, from the repository root:
     python -m tools.research.a6700_disasm disasm <blob> --base 0x108000 --arch thumb \\
         --vaddr --addr 0x108000
     python -m tools.research.a6700_disasm xrefs <file> 0x402500 --max-bytes 8388608
+    python -m tools.research.a6700_disasm disasm backup.ko --addr 0x120 --count 32   # calls by name
+    python -m tools.research.a6700_disasm disasm cp --addr 0x19DA1B8 --count 8
 """
 from __future__ import annotations
 
@@ -57,7 +68,9 @@ from typing import Iterator, Sequence
 import capstone
 from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
+from elftools.elf.relocation import RelocationSection
 
+from project_paths import PROJECT_ROOT
 from tools.research import a6700_address_map as amap
 
 SPACES = ("file", "vaddr", "ghidra")
@@ -113,6 +126,25 @@ class Binary:
     symbols: tuple[Symbol, ...] = ()                 # sorted by value
     symbol_values: tuple[int, ...] = ()
     base: int | None = None                          # raw blob: address of offset 0
+    relocs: dict | None = None                       # ET_REL: .text offset -> Reloc (F-129)
+
+
+@dataclass(frozen=True)
+class Reloc:
+    type: str
+    symbol: str
+    addend: int | None
+    target: int | None = None    # call/jump to a function defined in this module's .text
+
+    def label(self) -> str:
+        if not self.addend:
+            return self.symbol
+        return f"{self.symbol}{'+' if self.addend > 0 else '-'}0x{abs(self.addend):x}"
+
+
+#: Relocation types of calls and jumps (the instruction's own immediate is 0 in a .ko).
+CALL_RELOCS = frozenset({"R_AARCH64_CALL26", "R_AARCH64_JUMP26", "R_ARM_CALL", "R_ARM_JUMP24",
+                         "R_ARM_PC24", "R_ARM_THM_CALL", "R_ARM_THM_JUMP24"})
 
 
 # ---- loading ---------------------------------------------------------------
@@ -155,6 +187,7 @@ def _load_elf(path: Path, size: int) -> Binary:
                     text_index = index
             machine = elf["e_machine"]
             symbols = _elf_symbols(elf, elf_type == "ET_REL", text_index)
+            relocs = _text_relocs(elf, text_index) if elf_type == "ET_REL" else None
             if machine == "EM_AARCH64":
                 symbols = tuple(sorted(symbols + _a64_plt_symbols(elf),
                                        key=lambda sym: (sym.value, sym.name)))
@@ -166,8 +199,32 @@ def _load_elf(path: Path, size: int) -> Binary:
     return Binary(
         path=path, size=size, elf=True, elf_type=elf_type, machine=machine,
         segments=segments, exec_ranges=tuple(exec_ranges), text_range=text_range,
-        symbols=symbols, symbol_values=tuple(sym.value for sym in symbols),
+        symbols=symbols, symbol_values=tuple(sym.value for sym in symbols), relocs=relocs,
     )
+
+
+def _text_relocs(elf: ELFFile, text_index: int | None) -> dict:
+    """F-129: relocations that patch ``.text`` of an ET_REL module, keyed by ``.text`` offset."""
+    from elftools.elf.descriptions import describe_reloc_type
+    out: dict = {}
+    if text_index is None:
+        return out
+    for sec in elf.iter_sections():
+        if not isinstance(sec, RelocationSection) or sec["sh_info"] != text_index:
+            continue
+        symtab = elf.get_section(sec["sh_link"])
+        for rel in sec.iter_relocations():
+            sym = symtab.get_symbol(rel["r_info_sym"])
+            name, shndx = sym.name, sym["st_shndx"]
+            if not name and sym["st_info"]["type"] == "STT_SECTION" and isinstance(shndx, int):
+                name = elf.get_section(shndx).name
+            rtype = describe_reloc_type(rel["r_info_type"], elf)
+            addend = rel["r_addend"] if sec.is_RELA() else None
+            target = None
+            if rtype in CALL_RELOCS and shndx == text_index:
+                target = sym["st_value"] + (addend or 0)
+            out[rel["r_offset"]] = Reloc(rtype, name or f"sym#{rel['r_info_sym']}", addend, target)
+    return out
 
 
 def _elf_symbols(elf: ELFFile, rel: bool, text_index: int | None) -> tuple[Symbol, ...]:
@@ -382,6 +439,13 @@ def _branch_target(insn: capstone.CsInsn) -> int | None:
     return imms[-1] if imms else None
 
 
+def _reloc_at(binary: Binary, file_off: int, size: int) -> Reloc | None:
+    if not binary.relocs or binary.text_range is None:
+        return None
+    rel_off = file_off - binary.text_range[0]
+    return next((binary.relocs[k] for k in range(rel_off, rel_off + size) if k in binary.relocs), None)
+
+
 def _read(path: Path, offset: int, length: int) -> bytes:
     with path.open("rb") as stream:
         stream.seek(offset)
@@ -423,7 +487,7 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
             break
         target = _branch_target(insn)
         symbol = symbol_for(binary, vaddr_of(binary, space, target)) if target is not None else None
-        rows.append({
+        row = {
             "address": insn_addr,
             "file_offset": off + (insn_addr - addr),
             "bytes": insn.bytes.hex(" "),
@@ -431,7 +495,16 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
             "op_str": insn.op_str,
             "target": target,
             "symbol": symbol,
-        })
+        }
+        rel = _reloc_at(binary, row["file_offset"], insn.size)
+        if rel is not None:
+            row["reloc"] = {"type": rel.type, "symbol": rel.symbol, "addend": rel.addend}
+            if rel.type in CALL_RELOCS:
+                row["symbol"] = rel.label()
+                row["target"] = None
+                if rel.target is not None and space in ("vaddr", "file"):
+                    row["target"] = rel.target if space == "vaddr" else rel.target + binary.text_range[0]
+        rows.append(row)
     if count is not None and len(rows) == count:
         stop = "count reached"
     elif stop.startswith("read budget") and length is not None and budget == length:
@@ -819,6 +892,10 @@ def format_disasm(result: dict) -> str:
                 f"{row['bytes']:<11}  {row['mnemonic']:<7} {row['op_str']}").rstrip()
         if row["symbol"]:
             line += f"  ; <{row['symbol']}>"
+        rel = row.get("reloc")
+        if rel and rel["type"] not in CALL_RELOCS:
+            label = Reloc(rel["type"], rel["symbol"], rel["addend"]).label()
+            line += f"  ; {rel['type']} {label}"
         lines.append(line)
     lines.append(f"stop: {result['stop']}")
     return "\n".join(lines)
@@ -868,6 +945,23 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
                      help="address space (default: vaddr for ELF, file for raw blobs)")
     sub.add_argument("--vaddr", action="store_true", help="shorthand for --space vaddr")
     sub.add_argument("--json", action="store_true", help="print JSON instead of text")
+    sub.add_argument("--cp", action="store_true",
+                     help="the CP image: file cpapp-b.bin, --base 0x108000 --arch thumb --space ghidra "
+                          "(also when the file is given as 'cp')")
+
+
+CP_ALIAS = {"base": 0x108000, "arch": "thumb", "space": "ghidra"}
+
+
+def apply_cp_alias(args) -> None:
+    """F-129: ``cp`` (file) or ``--cp`` fills the CP image and its options that are not given."""
+    if not (args.cp or args.file == "cp"):
+        return
+    args.file = str(PROJECT_ROOT / amap.resolve("cpapp-b.bin").path)
+    args.base = CP_ALIAS["base"] if args.base is None else args.base
+    args.arch = args.arch or CP_ALIAS["arch"]
+    if args.space is None and not args.vaddr:
+        args.space = CP_ALIAS["space"]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -903,6 +997,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _add_common(xr)
 
     args = parser.parse_args(argv)
+    apply_cp_alias(args)
     if args.vaddr and args.space not in (None, "vaddr"):
         parser.error("--vaddr conflicts with --space " + args.space)
     space = "vaddr" if args.vaddr else args.space
