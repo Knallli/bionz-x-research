@@ -8157,7 +8157,8 @@
         "C8681",
         "C9300",
         "C9304",
-        "C9306"
+        "C9306",
+        "C9312"
       ],
       "inactive_claims": [
         "C45",
@@ -55814,6 +55815,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9656": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9312",
+        "file": "9656-a6700-cp-intid-290-handler-and-the-interrupt-capture-table-show-no-software-toggle-detection-the-ap-doorbell-is-consumed-as-discrete-events.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65009,6 +65019,9 @@
       "qemu-a6700"
     ],
     "9655-a6700-sendglobalmsg-broadcasts-to-queue-0x90bf0274-and-the-extfl-gp-event-source-selection-family-is-the-cp-input-wiring-mechanism.md": [
+      "qemu-a6700"
+    ],
+    "9656-a6700-cp-intid-290-handler-and-the-interrupt-capture-table-show-no-software-toggle-detection-the-ap-doorbell-is-consumed-as-discrete-events.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

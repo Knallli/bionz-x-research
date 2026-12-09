@@ -312,9 +312,11 @@ records = [
   "E9647",
   # E9653-E9654 (static, CP VDF): the OSD-pin sequencer driver task and queue 0x90BF0274 (E9653, C9308); factory slot 1043 is a method-table installer, not a create function (E9654, C9309).
   # E9655 (static, CP event wiring): SendGlobalMsg broadcast to 0x90BF0274 via the LiroSeq steps; the ExtFl/GP event-source-selection command family 0x82C..0x87F is the CP input-wiring surface (E9655, C9310/C9311).
+  # E9656 (static, CP interrupts): the INTID->handler capture table 0xCF5DA8; INTID 290 handler 0x1BDE14 does no software toggle detection (E9656, C9312).
   "E9653",
   "E9654",
   "E9655",
+  "E9656",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5923,6 +5925,13 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9655 [O]: FUN_004191C8 is SendGlobalMsg (its own error strings s_SendGlobalMsg_00419284 / osal_valloc_msg_error / osal_snd_msg_error): it allocates a message, sets destination queue 0x90BF0274, copies the payload and sends. Queue 0x90BF0274 is a global broadcast queue consumed by task 0x6701B4. The OSD-pin sub-step 0x19DA4C feeds it itself through the LiroSeq steps FUN_004194C0 (IssueCmdEE, key 0x90030001, payload 0x3003) and FUN_00419544 (Fast Wake Up, queues 0x92A2482F/0x80920863, key 0x90040193, payload 0x403F0005); FUN_00AA7660 sends payload 0x40F00005 with key 0x90030001. The other external producers are the ExtFl configuration senders FUN_00680B18/0x6808B0 and the fixed notifier FUN_008BFE1C (0x10-byte message, DAT_01A4DF1D switch). The first-fire producer on real hardware stays [U]."
 evidence = ["E9655"]
+
+[[claim]]
+id = "C9312"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9656 [O]: the CP interrupt handler table at 0xCF5DA8..0xCF5F08 holds 44 {intid, handler} pairs for INTIDs 0x100..0x168; INTID 0x122 (290) maps to handler 0x1BDE14. Every handler has the same shape: read the interrupt-context payload byte(s) from r0+8.., snapshot them into per-interrupt capture registers of the MMIO block 0x01FF2298 (INTID 290 -> +0x2FC = 0x01FF2594), and post a category-0x284 event message to queue/pool 0x8F013A via FUN_0069A4CE/FUN_0069A4EA. The INTID 290 handler performs no GPIO pin-level read and no comparison against a stored previous level: the CP does not reconstruct a level from toggles in software. The edge-per-toggle hardware stage (E9580 rule) is the consistent reading [I]. Remaining [U]: hardware-stage location, the functional consumer of the capture register / 0x284 messages, and whether the table is the functional GIC vector table or a diagnostic capture table."
+evidence = ["E9656"]
 
 [[claim]]
 id = "C9311"

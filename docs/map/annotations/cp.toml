@@ -980,3 +980,8 @@ evidence = ["E9655"]
 addr = 0x8BFE1C
 name = "EvtNotify::Fixed16"
 evidence = ["E9655"]
+
+[[function]]
+addr = 0x1BDE14
+name = "IRQ_Capture::Int290"
+evidence = ["E9656"]
