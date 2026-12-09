@@ -78,7 +78,8 @@ MAX_SIG_HEX = 64        # 32 bytes = 64 hex digits; the plugin also needs at lea
 MIN_SIG_HEX = 8
 
 #: Exit codes of the tool (the run outcomes follow the verdict style of a6700_verdict: 0 is the only success).
-EXIT_CODES = {"reached": 0, "setup": 2, "crashed": 20, "refused": 30, "hung": 40, "unreached": 50}
+EXIT_CODES = {"reached": 0, "setup": 2, "crashed": 20, "refused": 30, "hung": 40, "unreached": 50,
+              "option-missing": 60}
 
 NAME_RE = re.compile(r"[A-Za-z0-9_.\-]+")
 REG_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -119,6 +120,10 @@ PRESETS: Dict[str, dict] = {
 REBIND_PREFIX = "A6700_REBIND_"
 MANAGED_ENV = ("QBIN", "A6700_PY", "A6700_PAIR_ROOT", "A6700_EMMC", "A6700_RUNS", "RUNPFX", "GATES",
                "A6700_GATE_PLUGIN", "CP_GATES", "AP_GATES")
+#: Caller variables that a6700_cosim.sh reads and that change the run; shown in the dry run and the run
+#: header, empty values flagged (F-061).
+RUN_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "CP_BACKUP", "NOR_IMAGE", "IDT_PRELOAD")
+OPT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*=[^\s,=]+")
 
 
 class GateRunError(Exception):
@@ -784,6 +789,9 @@ class Plan:
     qbin: Path
     notes: List[str] = field(default_factory=list)
     rebind: Dict[str, str] = field(default_factory=dict)
+    run_env: Dict[str, str] = field(default_factory=dict)
+    cp_opts: List[str] = field(default_factory=list)
+    ap_opts: List[str] = field(default_factory=list)
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
@@ -824,7 +832,13 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     if gate_files:
         managed.update({"A6700_GATE_PLUGIN": str(paths["plugin"]),
                         "CP_GATES": gate_files["cp"].path, "AP_GATES": gate_files["ap"].path})
+    cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
+    ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
+    opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts)
+    notes += opt_notes
+    environ.update(opt_env)
     rebind = rebind_env(preset["env"], environ)
+    run_env = {k: environ[k] for k in RUN_ENV if k in environ}
     env = {k: v for k, v in environ.items()
            if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k == "LEGACY_RUNG_QEMU")}
     env.update(rebind)
@@ -833,9 +847,133 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             "--stop-at-epoch", str(args.epoch)]
     shown = dict(managed)
     shown.update(rebind)
+    shown.update(run_env)
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
                 name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
-                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind)
+                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind,
+                run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts)
+
+
+# --- machine options (F-061) -------------------------------------------------------------------------
+
+def check_opts(opts: List[str], flag: str) -> List[str]:
+    for opt in opts:
+        if not OPT_RE.fullmatch(opt):
+            raise GateRunError(f"{flag} {opt!r}: expected NAME=VALUE (no spaces or commas)")
+    names = [o.split("=", 1)[0] for o in opts]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise GateRunError(f"{flag}: option(s) {dup} given more than once")
+    return list(opts)
+
+
+def cp_opt_tokens(opts: List[str]) -> List[str]:
+    """CP runner tokens for machine options, the form a6700_cosim.sh documents for CP_MORE."""
+    return [t for o in opts for t in ("--qemu-arg=-machine", f"--qemu-arg={o}")]
+
+
+def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[str]
+                    ) -> Tuple[Dict[str, str], List[str]]:
+    """Env for ``--cp-opt`` / ``--ap-opt``: the runner variables and the matching recorded-rebind declaration.
+
+    CP: tokens appended to ``CP_MORE`` and declared in ``A6700_REBIND_CP_ARGS`` (one contiguous run after a
+    caller declaration). AP: options appended to ``AP_STANDINS`` (the launcher adds them to the harness base
+    ``--machine-opts``; ``AP_MORE`` cannot, a second ``--machine-opts`` would replace the base list) and
+    declared in ``A6700_REBIND_AP_OPTS``. The snapshot tools still compare every other identity key strictly.
+    """
+    out: Dict[str, str] = {}
+    notes: List[str] = []
+
+    def join(old: Optional[str], new: str, sep: str) -> str:
+        return f"{old}{sep}{new}" if (old or "").strip() else new
+
+    if cp_opts:
+        toks = " ".join(cp_opt_tokens(cp_opts))
+        out["CP_MORE"] = join(environ.get("CP_MORE"), toks, " ")
+        out["A6700_REBIND_CP_ARGS"] = join(environ.get("A6700_REBIND_CP_ARGS"), toks, " ")
+        if (environ.get("CP_MORE") or "").strip():
+            notes.append(f"caller CP_MORE merged with --cp-opt: CP_MORE={out['CP_MORE']}")
+        if (environ.get("A6700_REBIND_CP_ARGS") or "").strip():
+            notes.append(f"caller A6700_REBIND_CP_ARGS merged with --cp-opt: {out['A6700_REBIND_CP_ARGS']}")
+    if ap_opts:
+        opts = ",".join(ap_opts)
+        out["AP_STANDINS"] = join(environ.get("AP_STANDINS"), opts, ",")
+        out["A6700_REBIND_AP_OPTS"] = join(environ.get("A6700_REBIND_AP_OPTS"), opts, ",")
+        if (environ.get("AP_STANDINS") or "").strip():
+            notes.append(f"caller AP_STANDINS merged with --ap-opt: AP_STANDINS={out['AP_STANDINS']}")
+        if (environ.get("A6700_REBIND_AP_OPTS") or "").strip():
+            notes.append(f"caller A6700_REBIND_AP_OPTS merged with --ap-opt: {out['A6700_REBIND_AP_OPTS']}")
+    return out, notes
+
+
+def effective_machine_opts(argv: List[str]) -> Tuple[Optional[str], Dict[str, str]]:
+    """(machine type, effective name->value) of a QEMU argv; later ``-M``/``-machine`` values win."""
+    mtype: Optional[str] = None
+    eff: Dict[str, str] = {}
+    for i, tok in enumerate(argv[:-1]):
+        if tok not in ("-M", "-machine", "--machine"):
+            continue
+        for item in argv[i + 1].split(","):
+            if "=" in item:
+                k, v = item.split("=", 1)
+                eff[k] = v
+            elif item:
+                mtype = item
+    return mtype, eff
+
+
+def missing_opts(argv: List[str], opts: List[str]) -> List[str]:
+    """The requested ``NAME=VALUE`` options that are not in effect on a QEMU command line."""
+    eff = effective_machine_opts(argv)[1]
+    return [o for o in opts if eff.get(o.split("=", 1)[0]) != o.split("=", 1)[1]]
+
+
+def qemu_side(argv: List[str]) -> Optional[str]:
+    """'cp' or 'ap' for a sony-a6700 QEMU command line, else None."""
+    if not argv or not os.path.basename(argv[0]).startswith("qemu-system"):
+        return None
+    mtype = effective_machine_opts(argv)[0]
+    return {"sony-a6700-cp": "cp", "sony-a6700": "ap"}.get(mtype or "")
+
+
+def _cmdline(pid: int) -> List[str]:
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return []
+    return [t.decode("utf-8", "replace") for t in raw.split(b"\0") if t]
+
+
+def env_lines(plan: "Plan") -> List[str]:
+    """Every env key passed to a6700_cosim.sh that affects the run (F-061); empty values flagged."""
+    lines = ["environment passed to a6700_cosim.sh:"]
+    for key in sorted(plan.managed):
+        lines.append(f"  {key}={plan.managed[key]}")
+    for key in RUN_ENV:
+        if key in plan.run_env and not plan.run_env[key].strip():
+            lines.append(f"  WARNING: {key} is set but empty")
+    for key in sorted(plan.rebind):
+        if not plan.rebind[key].strip():
+            lines.append(f"  WARNING: {key} is set but empty")
+    unset = [k for k in RUN_ENV if k not in plan.run_env]
+    lines.append(f"  (unset: {', '.join(unset)})" if unset else "")
+    if plan.cp_opts or plan.ap_opts:
+        lines.append(f"requested machine options: CP {plan.cp_opts or '-'}, AP {plan.ap_opts or '-'} "
+                     "(checked on the QEMU command lines after launch)")
+    return [ln for ln in lines if ln]
+
+
+def new_gate_file(path: Path, text: str) -> None:
+    """F-062: create a gate file; never overwrite an existing one."""
+    try:
+        with open(path, "x", encoding="utf-8") as fh:
+            fh.write(text)
+    except FileExistsError:
+        raise GateRunError(f"{path} exists; gate files are never overwritten (pick a new name)") from None
+
+
+GATE_TEMPLATE = ("# <experiment> <CP|AP> gates: purpose, binary and address source.\n"
+                 "# NAME abs VA [regs=r0,r1] [deref=REG+OFF:LEN]   |   NAME rel ELFVA SIG\n")
 
 
 def rebind_env(preset_env: Dict[str, str], environ: Dict[str, str]) -> Dict[str, str]:
@@ -887,6 +1025,9 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
     hung_reason: Optional[str] = None
     killed: List[int] = []
     left: List[int] = []
+    want = {"cp": plan.cp_opts, "ap": plan.ap_opts}
+    checked: Dict[str, dict] = {}
+    opt_error: Optional[str] = None
     with open(launcher_log, "w", encoding="utf-8") as logf:
         proc = sp.Popen(plan.argv, cwd=plan.cwd, env=plan.env, stdin=sp.DEVNULL, stdout=logf,
                         stderr=sp.STDOUT, start_new_session=True)
@@ -895,6 +1036,13 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
                 pf.write(json.dumps({"launcher_pid": proc.pid, "started_unix": time.time()}) + "\n")
                 while True:
                     track(tracked, proc.pid)
+                    opt_error = opt_error or check_started(tracked, want, checked)
+                    if opt_error:
+                        print(f"a6700_gate_run: {opt_error}; killing the processes this tool started",
+                              file=sys.stderr, flush=True)
+                        killed, left = kill_tracked(tracked)
+                        proc.wait()
+                        break
                     epoch = read_epoch(timebase)
                     now = time.monotonic()
                     if epoch is not None and (last_epoch is None or epoch > last_epoch):
@@ -931,7 +1079,10 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
     rc = _launcher_rc(runs / f"{plan.run_dir.name}.pids")
     if rc is None and proc.returncode not in (0, None):
         rc = proc.returncode
-    result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=hung_reason)
+    if opt_error:
+        result = {"outcome": "option-missing", "reason": opt_error, "refusal": []}
+    else:
+        result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=hung_reason)
     summary = summarize_run(plan.run_dir) if plan.run_dir.exists() else {"components": {}}
     summary.update({
         "schema": SCHEMA, "schema_version": SCHEMA_VERSION, "name": plan.name, "prefix": plan.prefix,
@@ -942,6 +1093,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "gate_files": {c: {"path": g.path, "sha256": g.sha256, "gates": len(g.gates)}
                        for c, g in plan.gate_files.items()},
         "qbin": str(plan.qbin), "managed_env": plan.managed, "rebind_env": plan.rebind,
+        "machine_opt_check": checked,
     })
     summary["warnings"] = zero_hit_warnings(summary) + [
         w for g in plan.gate_files.values() for w in g.warnings]
@@ -949,6 +1101,24 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
     out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     summary["summary_json"] = str(out)
     return summary
+
+
+def check_started(tracked: Dict[int, str], want: Dict[str, List[str]], checked: Dict[str, dict]
+                  ) -> Optional[str]:
+    """Check each started CP/AP QEMU command line once for the requested options. Returns an error or None."""
+    for pid in list(tracked):
+        argv = _cmdline(pid)
+        side = qemu_side(argv)
+        if side is None or side in checked:
+            continue
+        miss = missing_opts(argv, want.get(side) or [])
+        checked[side] = {"pid": pid, "requested": want.get(side) or [], "missing": miss}
+        if miss:
+            return (f"{side.upper()} QEMU (pid {pid}) started without requested machine option(s) {miss}; "
+                    f"effective: {effective_machine_opts(argv)[1]}")
+        if want.get(side):
+            print(f"option check: {side.upper()} QEMU pid {pid} has {want[side]}", flush=True)
+    return None
 
 
 def _launcher_rc(pids_path: Path) -> Optional[int]:
@@ -1038,9 +1208,27 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--find", metavar="LABEL_OR_ADDR",
                     help="search the gate files under artifacts/a6700-boot/gates for a label or address "
                          "(case-insensitive substring; 0x optional) and print file:line")
+    ap.add_argument("--cp-opt", action="append", default=[], metavar="NAME=VALUE",
+                    help="CP machine option (repeatable): added to CP_MORE as --qemu-arg=-machine "
+                         "--qemu-arg=NAME=VALUE, declared in A6700_REBIND_CP_ARGS and checked on the "
+                         "started CP QEMU command line (exit 60 if absent)")
+    ap.add_argument("--ap-opt", action="append", default=[], metavar="NAME=VALUE",
+                    help="AP machine option (repeatable): added to AP_STANDINS, declared in "
+                         "A6700_REBIND_AP_OPTS and checked on the started AP QEMU command line")
+    ap.add_argument("--new-gates", metavar="PATH",
+                    help="create a gate file from stdin (or a template when stdin is a terminal); "
+                         "refuses an existing file (F-062)")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     args = ap.parse_args(argv)
     try:
+        if args.new_gates:
+            text = GATE_TEMPLATE if sys.stdin.isatty() else sys.stdin.read()
+            new_gate_file(Path(args.new_gates), text)
+            _, errs, warns = validate_gate_text(text, args.new_gates)
+            print(f"created {args.new_gates}")
+            for line in errs + warns:
+                print(f"  {line}")
+            return 0
         if args.find:
             hits = find_in_gates(args.find)
             print("\n".join(hits) if hits else f"no gate line matches {args.find!r} in {GATES_DIR}")
@@ -1072,9 +1260,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             # F-051: validation and the resolved command only; no watchdog rules.
             print(f"run directory: {plan.run_dir} (launcher would write {plan.run_dir}.out and .pids)")
             print("command: " + " ".join(plan.argv) + f"   (cwd {plan.cwd})")
-            print("environment set by this tool:")
-            for key in sorted(plan.managed):
-                print(f"  {key}={plan.managed[key]}")
+            print("\n".join(env_lines(plan)))
             print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])))
             for comp, g in plan.gate_files.items():
                 print(f"{comp} gates: {len(g.gates)} gate(s), sha256 {g.sha256[:16]}.. ({g.path})")
@@ -1083,6 +1269,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("dry run: nothing launched")
             return 0
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
+        print("\n".join(env_lines(plan)))
         print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])), flush=True)
         summary = run_plan(plan, hung_after=args.hung_after, max_wall=args.max_wall)
         print_report(summary)

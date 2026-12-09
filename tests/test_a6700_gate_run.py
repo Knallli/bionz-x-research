@@ -470,5 +470,51 @@ class KillTests(unittest.TestCase):
                     proc.wait()
 
 
+class MachineOptTests(unittest.TestCase):
+    """F-061: --cp-opt/--ap-opt build runner tokens and the rebind declaration; missing options are detected."""
+
+    def test_cp_tokens_and_rebind_env(self):
+        env, notes = gr.machine_opt_env({}, ["cp-vph-sync=on", "cp-evr-diag-pulse=15"], [])
+        toks = "--qemu-arg=-machine --qemu-arg=cp-vph-sync=on --qemu-arg=-machine --qemu-arg=cp-evr-diag-pulse=15"
+        self.assertEqual(env, {"CP_MORE": toks, "A6700_REBIND_CP_ARGS": toks})
+        self.assertEqual(notes, [])
+
+    def test_caller_cp_more_is_merged_and_reported(self):
+        env, notes = gr.machine_opt_env({"CP_MORE": "--foo", "A6700_REBIND_CP_ARGS": "--foo"}, ["a=1"], [])
+        self.assertEqual(env["CP_MORE"], "--foo --qemu-arg=-machine --qemu-arg=a=1")
+        self.assertEqual(env["A6700_REBIND_CP_ARGS"], "--foo --qemu-arg=-machine --qemu-arg=a=1")
+        self.assertTrue(any("CP_MORE merged" in n for n in notes))
+
+    def test_ap_opts_go_to_standins_and_rebind(self):
+        env, _ = gr.machine_opt_env({"AP_STANDINS": "cp-front-key=on"}, [], ["x=on", "y=2"])
+        self.assertEqual(env["AP_STANDINS"], "cp-front-key=on,x=on,y=2")
+        self.assertEqual(env["A6700_REBIND_AP_OPTS"], "x=on,y=2")
+
+    def test_bad_and_duplicate_opts_rejected(self):
+        for bad in (["noval"], ["a=1,b=2"], ["a=1", "a=2"]):
+            with self.assertRaises(gr.GateRunError):
+                gr.check_opts(bad, "--cp-opt")
+
+    def test_missing_option_detection(self):
+        cp = ["/b/qemu-system-aarch64", "-M", "sony-a6700-cp,cp-image=x,cp-vph-sync=off",
+              "-machine", "cp-vph-sync=on", "-machine", "cp-evr-diag-pulse=15"]
+        self.assertEqual(gr.qemu_side(cp), "cp")
+        self.assertEqual(gr.missing_opts(cp, ["cp-vph-sync=on", "cp-evr-diag-pulse=15"]), [])
+        self.assertEqual(gr.missing_opts(cp, ["cp-evr-diag-pulse=16", "cp-nope=on"]),
+                         ["cp-evr-diag-pulse=16", "cp-nope=on"])
+        ap = ["qemu-system-aarch64", "-M", "sony-a6700,cp-stub=on,x=on", "-machine", "x=off"]
+        self.assertEqual(gr.qemu_side(ap), "ap")
+        self.assertEqual(gr.missing_opts(ap, ["x=on"]), ["x=on"])     # a later -machine wins
+        self.assertIsNone(gr.qemu_side(["python", "-M", "sony-a6700"]))
+
+    def test_new_gate_file_refuses_existing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "g.txt"
+            gr.new_gate_file(path, "A abs 1000\n")
+            with self.assertRaises(gr.GateRunError):
+                gr.new_gate_file(path, "B abs 2000\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "A abs 1000\n")
+
+
 if __name__ == "__main__":
     unittest.main()

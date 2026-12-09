@@ -884,6 +884,12 @@ python -m tools.research.a6700_gate_run --list-presets
 - Per gate label: hits, approximate first/last epoch (plugin icount scaled onto the timebase),
   last `deref` bytes; zero-hit labels are folded into one line plus an F-005 warning. The
   full summary is written to `<runs>/<prefix>-<name>.gate.json`.
+- Machine options go in `--cp-opt NAME=VALUE` / `--ap-opt NAME=VALUE` (repeatable), never a hand-built
+  `CP_MORE`: the tool builds the runner tokens and the rebind declaration, prints every env key it passes
+  (empty ones flagged), and exits 60 (`option-missing`) right after launch when a requested option is not
+  on the started QEMU command line (F-061).
+- Write gate files only with `--new-gates PATH` (stdin, refuses an existing file) or under
+  `set -o noclobber` (F-062).
 
 ## 4. Where the current state lives
 
