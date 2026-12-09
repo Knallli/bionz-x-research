@@ -166,6 +166,12 @@ class SearchTests(FixtureCase):
         self.assertEqual([p.label for p in sm.select(programs, "a6700-cp:/cpapp-b.bin")],
                          ["a6700-cp:/cpapp-b.bin"])
 
+    def test_single_ghidra_strmap_wins_over_legacy_copies(self):   # F-047
+        g = sm.Program(file=Path("g"), kind="ghidra", label="p:/appFw.so", name="appFw.so", selectors=("appfw.so",))
+        legacy = sm.Program(file=Path("l"), kind="legacy", label="legacy:lib/appFw.so",
+                        name="appFw.so", selectors=("appfw.so",))
+        self.assertEqual(sm.select([legacy, g], "appFw.so"), [g])
+
     def test_cli_search_output_has_next_step_and_placement(self):
         # The next step names a local executable when one exists; pin that lookup so the output does
         # not depend on which firmware images the machine running the test happens to have.

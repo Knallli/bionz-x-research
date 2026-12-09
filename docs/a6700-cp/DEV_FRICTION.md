@@ -224,14 +224,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: `mcp__ghidra-cp__force_decompile` on `0x1CB7AC` (SendVDF_UpdateYuv) and on `0x1C0EF0` / `0x1C1518` (the fid switch) returned "Function not found" (Ghidra function list lacks them). The name `InfraBB::Function::SendVDF_UpdateYuv` was read from the string that the code references with `adr` at `0x1CBA78`, by a byte read of the image (no Ghidra call). The image has 48,721 functions, so the list is incomplete for this region.
 - Idea: `a6700_refs` (or a new read-only tool) lists the strings a function references (`adr`/`ldr pc`), so the name is one call; the Ghidra "not found" error should say that the function is undefined and offer the byte-level listing.
 
-### F-047 `a6700_strmap --program appFw.so` is refused as ambiguous; the full label is needed
-- Type: improvement
-- Category: tooling
-- Status: open (minor)
-- Occurrences:
-  - 2026-12-09 E9636: two strmaps match `appFw.so` (`a6700-appfw-full:/appFw.so` and `legacy:lib/appFw.so`); the first call was refused and repeated with the full label.
-- Idea: prefer the `ghidra`/`a6700-appfw-full` strmap when the bare name matches two, or list the labels in the refusal (the refusal already does) and make the doc example use the full label.
-
 ### F-048 `ghidra-appfw` call-graph and xref tools are not loaded by ToolSearch; the query returns only `list_open_programs`
 - Type: improvement
 - Category: tooling
