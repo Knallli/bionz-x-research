@@ -32,37 +32,37 @@ statement = "Once the transfer is carried, the next stop is on the OSD hand-off 
 status = "open"
 evidence_for = ["note:E9646"]
 evidence_against = []
-owner_note = "[O] request #573 0x9281074E len 8 (cmd 0x2001, reply-wait per analysis/cp-9281074e-decode.md) at epoch 40706. The real CP answered: CP ring descriptors #810/#812 and AP pulls of CP 0x1E1E4C0 len 0x20/0x28. Then #574 0x9061003C (DMM/icdt) at 40711 and the q=5 list at 40715. [U] the transfer length (E9552 saw kind 9 len 0x140000 for this list) and which CP task consumes the buffer."
+owner_note = "[O] request #573 0x9281074E len 8 (cmd 0x2001, reply-wait per analysis/cp-9281074e-decode.md) at epoch 40706. The real CP answered: CP ring descriptors #810/#812 and AP pulls of CP 0x1E1E4C0 len 0x20/0x28. Then #574 0x9061003C (DMM/icdt) at 40711 and the q=5 list at 40715. E9647 (static): the CP consumer is task 0xD4 (entry 0xBD893A, rcv 0x9281074E) -> 0xBD8638 -> osdTrans::CmdProcessorApp 0x56D7D0 [O]. 0x2001 acquires a cpgrm::DoubleBufferManager slot (0xBD83AA, slot SemLock taken) and replies {0x7001, u32 handle @+8, u64 bus addr @+0x10, u32 size @+0x18}; it ran once at ~40709 in e9646-l2 [O]. 0x2002 translates the bus address through 0xCD0960 (a miss logs do_proc and dereferences NULL at 0x56D904), logs CPGRM_OSD_RCV, releases the slot (0xBD83DA) and calls CpApp::AppUpdateIf::updateOsdTrans 0x16A2EC -> {2,id} to 0x92900778 -> BEAppManager::processMsgMix case 2 (0x16B43E, this+0x11C = 1); none of it ran [O-neg]. [I] the slot stays locked until a 0x2002, so a second 0x2001 first can block task 0xD4. [U] the transfer length and the reader of the buffer behind this+0x11C (lockAndUpdateOsdTransData not located)."
 
 [hypothesis.discriminator]
 kind = "trace-query"
-tool = "a6700-trace sends/never-ran/who-wrote on the run after the F30-H1 fix; a6700_cp_waits --run"
-text = "In the first run past 40715: does the AP send 0x2002 on 0x9281074E? Which CP task receives on queue 0x074E? Who reads the CP DRAM destination 0x3A6xxxxx (watch cp:3A64F000+0x140000:r)? Does the AP UART or frame loop advance?"
+tool = "gates artifacts/a6700-boot/gates/e9647_cp_gates.txt (E9647_OT_*, E9647_BE_OSD) on the run after the F30-H1 fix; a6700-trace sends/who-wrote; a6700_cp_waits --run"
+text = "In the first run past 40715: does E9647_OT_PROC see cmd 0x2002, followed by E9647_OT_CPU (r5 != 0), E9647_OT_REL, E9647_OT_CB (r1 = 0x16A2ED), E9647_OT_UPD and E9647_BE_OSD? Two E9647_OT_ACQ hits without E9647_OT_REL between = task 0xD4 blocks on the slot lock; an E9647_OT_DOPROC hit = the 0x7001 address is outside 0xCD0960 and the CP faults at 0x56D904. Who reads the destination (watch cp:<E9647_OT_2001_RPLY +0x10 lo>+<size>:r)? Does the AP UART or frame loop advance?"
 
 [[hypothesis]]
 id = "F30-H3"
 statement = "Unmodelled per-frame MMIO on the CP: the HBRW access pointer 0xF48A1014 (and 0xF48ABE14 on the same path) reads 0 on each VPH_PNL frame (235 reads = 235 frames). Abb_DrvHbrwGetAccessPointerAddress 0x50FD98 then takes its error path and returns 0. This can matter once the OSD/YC buffer path (F30-H2) uses HBRW addresses."
-status = "open"
+status = "refuted"
 evidence_for = ["note:E9646"]
-evidence_against = []
-owner_note = "[O] mmio --unmodelled on e9646-l2: 0xF48A1014 R235 (pc 0x50FDAC), 0xF48ABE14 R235 (pc 0xB46CB0), 0xF12500C0 R232, 0xF100F014/0xF1010014 R391 each, 0xF4810180 R780/W28. [I] Not a blocker in the window: nothing waits on them and no pending queue is left unsignalled (cp_waits). Classified as a missing hardware model (HBRW unit 0xF48A0000, register +0x14 access pointer) to decode before it blocks."
+evidence_against = ["note:E9647"]
+owner_note = "[O] mmio --unmodelled on e9646-l2: 0xF48A1014 R235 (pc 0x50FDAC), 0xF48ABE14 R235 (pc 0xB46CB0), 0xF12500C0 R232, 0xF100F014/0xF1010014 R391 each, 0xF4810180 R780/W28. [I] Not a blocker in the window: nothing waits on them and no pending queue is left unsignalled (cp_waits). Classified as a missing hardware model (HBRW unit 0xF48A0000, register +0x14 access pointer) to decode before it blocks. E9647 refutes it as an F30 blocker and corrects the error-path reading: [O] 0xF48A1014 is Abb_DrvHbrwGetAccessPointerAddressNow (firmware name, string 0x50FDFC), channel 0 (HBW0, audio baseband HBRW DMA write master) +0x14 = current DMA access pointer; a read of 0 matches range entry 1 of 0xCD0B60 (identity, bus 0..0x80000000) and returns 0 with no log: the error branch 0x50FDE2 never ran, the match branch 0x50FDF0 ran x235 (e9646-l2). The value goes only to the ABB snapshot 0x19C0058. 0xF48ABE14 is the ABB sync sample position: only a change enters the ABB_WRAP five-sequence check (800 then 801 x4 = 4004 per 5 ticks, 48 kHz at 59.94 Hz [I]); 0x51464C never ran. [I-strong] producer is hardware (audio DMA / sample counter), not the AP, and nothing on the osdTrans path reads either. Model spec cp-abb-hbrw (draft, default-off, not recommended) in the E9647 note. H6 lead [I]: the Abb tick runs at the VPH_PNL rate (queue 0x3F event 4) and the five-sequence implies a 59.94 Hz tick."
 
 [hypothesis.discriminator]
 kind = "static"
-tool = "typed Ghidra decompile of the callers of 0x50FD98 and 0xB46CB0 + annotation ledger"
+tool = "typed Ghidra decompile (8093) of 0x50FD98, 0xB4E16C, 0xB52774, 0x51464C + a6700_trace never-ran on e9646-l2 + annotation ledger"
 text = "Decode who calls Abb_DrvHbrwGetAccessPointerAddress per frame, what the 0 return does (skip, error count, retry), and the register contract (written by DMA as it advances? range table 0xCD0B60). No run."
 
 [[hypothesis]]
 id = "F30-H4"
 statement = "The AP still gets doorbell edges from a stand-in in the co-sim: cp-stub=on (group stand-in) holds and re-pulses AP doorbell P17.4 (52 'bell pulse' edges in e9646-l2), while every CP reply payload comes from firmware (334 serve-pull READ_RESP status 0, CP ring WRITEs from the real CP)."
-status = "open"
-evidence_for = ["note:E9646"]
+status = "supported"
+evidence_for = ["note:E9646", "note:E9647"]
 evidence_against = []
-owner_note = "M6 line. [O] In e9646-l2 the AP has no cp-peer, cp-seq-probe or cp-osd-reply option. The only AP option in the stand-in group is cp-stub, logged as 'read-only observer, handshake pulses only'. CP-side [A] inputs remain: the map-A Backup overlays (E9446, E9513) and the idt_cam preload. [I] The P17.4 hold/drop/pulse logic (a6700_cp_peer_bell_raise/_drop, E9576/E9577) stands in for the doorbell line contract of the real link."
+owner_note = "M6 line. [O] In e9646-l2 the AP has no cp-peer, cp-seq-probe or cp-osd-reply option. The only AP option in the stand-in group is cp-stub, logged as 'read-only observer, handshake pulses only'. CP-side [A] inputs remain: the map-A Backup overlays (E9446, E9513) and the idt_cam preload. [I] The P17.4 hold/drop/pulse logic (a6700_cp_peer_bell_raise/_drop, E9576/E9577) stands in for the doorbell line contract of the real link. E9647 (static + log counts on e9646-l2): the stub is an edge regenerator 1:1 with real CP doorbells. [O] CP 0xBD2380 (read-and-invert of P18.3) ran x385 = 385 CP P18.3 changes (alternating) = 385 AP BELL ch 0; 0 latch re-raises, 0 200-ms drops, 0 retry raises. The 52 is the throttled log count (pulse lines n <= 50 or n % 100): true pulses 200..299 plus >= 101 raises = 385 [O/I]. What stays a stand-in is the line contract (hold/drop from AP guest memory; toggle -> rising edge), carried to F30-H7."
 
 [hypothesis.discriminator]
 kind = "static"
-tool = "code read of a6700_cp_peer_bell_raise/_drop against cp-link BELL frames; a6700-trace diff once a cp-stub=off run is needed for another question"
+tool = "code read of a6700_cp_peer_bell_raise/_drop against cp-link BELL frames; model.log/stderr.log counts; a6700_trace never-ran 0xBD2380"
 text = "Check whether each stub pulse coincides with a cp-link BELL from the real CP (an edge regenerator of a real event) or adds edges the CP never sent. Only the second case is a fidelity gap that needs a model of the doorbell line."
 
 [[hypothesis]]
@@ -86,3 +86,16 @@ kind = "camera"
 needs_go_ahead = true
 tool = "tools/camera_debugger.py (owner, read-only)"
 text = "One owner read on an ILCE-6700 in shooting mode: read 0xF5411484 and 0xF54109A0 twice, 1 s apart (CP MMIO, read-only; per-address go-ahead under devmem_policy). About 30 MAIN_L increments per second with VPH_PNL bit 31 set would confirm the pairing and the rate. Without camera access, the remaining [A]/[U] items do not affect any run from the rung, and the coordinator decides the default-on flip."
+
+[[hypothesis]]
+id = "F30-H7"
+statement = "The CP-to-AP doorbell is a level toggle (CP P18.3, one change per ring, 0xBD2380) while the AP registers INTID 92 (P17.4) rising-edge: the real path either detects both edges or converts each toggle to a pulse. If so, cp-stub can be replaced by a pure line model (one CP level change = one 0-1-0 edge on P17.4, no hold, no latch, no AP-memory read; the E9580 channel-1 rule) with no change in run behaviour."
+status = "open"
+evidence_for = ["note:E9647"]
+evidence_against = []
+owner_note = "[O] 0xBD2380 toggles; CP machine sends one BELL per change; pcie-if requests INTID 92 IRQF_TRIGGER_RISING|ONESHOT and its ISR clears the attention words itself (C1102). [I] every P17.4 edge in e9646-l2 is one CP change, so the hold/drop has no effect on an edge-configured line. [U] the physical path (C1102: real GPIO trigger setup unknown); a direct wire into a rising-edge input would see every second ring. Code blockers for the model: cp-link requires cp-stub=on (sony-a6700.c 17955), the P17.4 irq lives in the raw-saved A6700CpStub (snapshot compatibility). The handshake windows are inert from rung e9590. [O GPL ilce-6700-v200 drivers/udif/mach-cxd900xx] gpio.c: port 17 (GPIO_INT) pin b is IRQ_GPIO_BASE 88 + b, so P17.4 = INTID 92 is a plain GIC SPI; gic.c offers only edge (IRQF_TRIGGER_RISING) or level-high, no both-edge. So no AP software setting turns a toggle into one interrupt per ring [O]; a 1:1 ring needs a hardware stage before the GIC input [U], otherwise the AP sees every second ring and catches up by draining the queue [I]."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "code read of the CP receiver of the AP toggle (AP P18.9 -> CP INTID 290): GIC config of INTID 290 in the CP image and its ISR"
+text = "If the CP ISR for INTID 290 reads the pin level and compares it with the last level (software toggle detection), the designers expect a level toggle on a level input; then the AP side is likely the same and the line model must deliver level changes, not edges. If the CP configures INTID 290 as an edge and never reads the pin, an edge-per-toggle hardware stage is the consistent reading and the E9580 rule is the contract. Last resort (camera, owner go-ahead): /proc/interrupts pcie_ep_int_lo over 1 s against a CP ring count."
