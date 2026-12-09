@@ -5,6 +5,24 @@ briefs, Ghidra access, docs, and handoffs. Every agent adds an entry when someth
 time that better tooling or a better process would have saved. The goal is a workflow that
 learns from its own friction.
 
+## Turn sinks: tool consolidation
+
+Besides friction, agents record **turn sinks**: sequences of tool calls they repeat (within one
+task or across tasks) that a single tool could do in one call. The aim is to save agent turns
+and context, not just wall time. Typical signs:
+
+- the same 3+ steps every time (copy a launcher, write a gate file, launch, poll, grep the log,
+  count hits);
+- reading large outputs only to extract a few numbers;
+- hand-written one-off scripts that recur in other notes;
+- looking up the same facts (addresses, paths, rung identities) in several files.
+
+A turn-sink entry uses category `turn-sink` and adds two lines: **Steps** (the repeated
+sequence, with a rough turn count) and **Tool sketch** (what one command would take as input
+and print as output). Agents also review the existing tools they used (`tools/research/*`)
+and note where a tool's output or interface forces extra turns (too verbose, missing a
+summary mode, no machine-readable output, no single entry point).
+
 ## How to add an entry
 
 - Before adding a new entry, check whether an existing entry already covers it. If one does,
@@ -18,16 +36,18 @@ Entry format:
 
 ```
 ### F-NNN <short title>
-- Category: tooling | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
+- Category: tooling | turn-sink | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
 - Status: open | proposed (P-NNN) | done (commit) | rejected (reason)
 - Occurrences:
   - 2026-12-09 E9626: <what happened>; cost <...>
+- Steps (turn-sink only): <repeated sequence>, about N turns each time
+- Tool sketch (turn-sink only): <one command: inputs -> printed summary>
 - Idea (optional): <what would have avoided it>
 ```
 
 ## Promotion rule
 
-When an entry reaches **3 occurrences**, or a single occurrence cost more than about an hour
+When an entry (friction or turn sink) reaches **3 occurrences**, or a single occurrence cost more than about an hour
 or a whole run, the coordinator writes a proposal under "Proposals" below. A proposal states
 the change to tooling, process or docs, its scope (research vs. emulators repo), and how to
 verify it. The owner decides; accepted proposals are implemented as a normal commit and the
@@ -92,6 +112,10 @@ entry is marked done.
     and for the group-wrapper entry 0x6BB230; both are reached through pointer tables or as `b.w`
     tails (the wrapper 0x6CC5F8 showed only a `b.w`). "No matches" reads as "no caller". Cost: a
     wrong lead of about 10 min.
+  - 2026-12-09 E9630: the same wrong entry `0x6BB230` gave "no matches"; the real function `0x6BB1FC`
+    has three direct BL callers (found by Ghidra `get_xrefs_to` only after the address was fixed).
+    The notes had recorded "no direct caller" from the offline scan. Cost: about 20 min and a
+    superseded note.
 - Idea: label each xref result as direct BL, B/tail, or indirect-only (table search), and print
   "no direct caller; table or indirect references not scanned" instead of "no matches".
 
@@ -105,6 +129,67 @@ entry is marked done.
 - Idea: state the real path in the brief, or add a path note to docs/A6700_SESSION_SETUP.md
   section 0 next to the layout table.
 
+### F-008 Addresses in notes and briefs are not checked against instruction boundaries
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9627: the note and brief named the group routine `0x6BB230`, which lies inside the
+    4-byte `movt` at `0x6BB22E`; the real entry is `0x6BB1FC`. Every "entry" gate or xref built on
+    the wrong address would have recorded nothing. Cost: one wrong chain (about 20 min) and a
+    corrected note (E9627 static note section 0).
+- Idea: when an address is cited as a function entry, have the note tooling decode it and check
+  that it starts a `push` or is a known boundary; print a warning otherwise.
+
+### F-009 Ghidra CP instance not running when the session started
+- Category: Ghidra
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9627: `ghidra-cp` `list_instances` returned no instances at the start; the
+    static work fell back to the offline disassembler. The CP server (port 8091) came up later
+    after a coordinator message. Cost: the Ghidra cross-check was delayed and started late.
+- Idea: a session preflight line (`ghidra_mcp status --all`) in the brief, with the expected
+  instance names, so a missing server is known before the static work starts.
+
+### F-010 Git Bash shell here: WSL paths and `$VAR` inside `wsl bash -lc` fail silently
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9627: the Bash tool runs Git Bash, so `cd /mnt/c/...` failed; the launcher and
+    checks had to run through `wsl -d Debian`. A `$L` variable inside `wsl bash -lc '...'` expanded
+    to empty, and `ls -la $L` silently listed the repository root, so the first gate-count check
+    read zero hits from a wrong path. Cost: about 4 wasted calls and one wrong "0 hits" reading.
+- Idea: state in the brief that WSL commands use `wsl -d Debian bash -c '<cmd>'` with absolute
+  `/home/...` or `/mnt/c/...` paths and no shell variables; add the same note to
+  docs/A6700_SESSION_SETUP.md section 0.
+
+### F-011 Gated run from a rung takes many manual steps
+- Category: turn-sink
+- Status: proposed (P-001)
+- Occurrences:
+  - 2026-12-09 E9626 g1-g3, E9627 g4-g5, E9627 g6: each gated run copied a launcher, wrote a
+    gate file, launched, waited on a monitor, then grepped and counted gate hits by hand.
+- Steps: copy launch_gN.sh, edit gate file (8-register limit checked by hand), launch in WSL,
+  monitor, tail log, grep gate labels, count hits per label; about 8-12 turns per run.
+- Tool sketch: `a6700_gate_run --rung e9590 --gates <file> --epoch 60000 --name <run>`:
+  validates the gate file before launch, runs, waits, and prints one table of hit counts and
+  first/last epoch per gate label plus the run verdict (reached, refused, crashed, hung).
+
 ## Proposals
 
-(none yet)
+### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
+- Status: awaiting owner decision
+- Change: a research tool `python -m tools.research.a6700_gate_run` (research repo, WSL side)
+  that wraps `tools/research/a6700_cosim.sh --load-pair`:
+  1. validates the gate files before launch (register count per line, address syntax, known
+     labels) and fails with a readable message instead of the runner's opaque rc 2 (F-004);
+  2. takes rung, binary/rebind preset, gate files, stop epoch and run name as arguments, so no
+     launcher copy per run;
+  3. waits itself and classifies the run as reached, refused (with the identity diff), crashed
+     or hung (no epoch progress for N wall seconds) (F-002);
+  4. prints one compact table: per gate label hit count, first and last epoch, and the last
+     dereferenced values; plus a warning for labels with zero hits whose gate sits on a loop
+     head or a function that did run (F-005);
+  5. writes the same summary as JSON next to the run for later notes.
+- Verification: hermetic unit tests for gate validation, run classification and the summary
+  parser on constructed logs; one real run from rung e9590 that reproduces the E9627 g6 counts.
+- Expected saving: about 8-12 agent turns per gated run down to 1-2.
