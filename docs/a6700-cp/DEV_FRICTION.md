@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-137
+Next free id: F-142
 
 Entry format:
 
@@ -401,6 +401,48 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Steps (turn-sink only): launching an inline script on this host, about 2 turns each time.
 - Tool sketch (turn-sink only): write the script with the Write tool into the scratchpad, then `python <file> < /dev/null`.
 - Idea: brief the agents to write scripts to files; never use `python -` with a heredoc on the Windows shell.
+
+### F-137 A new opt-in model option cannot load a rung through layout identity; the rebind lists had to be copied by hand
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: run e9644-m1 was refused on pair identity (CP args with `cp-vph-pnl-frame=on` are not waived). For e9644-m2 the agent copied `A6700_REBIND_QEMU`, 12 dropped AP options and the dropped CP args from layout-rebind.json into the environment by hand. Cost: 1 refused run and about 4 turns.
+- Idea: `a6700_gate_run --rung X --add-cp-opt NAME=on` checks that the option is inert by default and that struct hashes are unchanged, then writes the rebind environment itself.
+
+### F-138 `annotations add` rejects C prototypes with `uint`/`int`
+- Type: bug
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: two function entries were refused for `uint`/`int` in the prototype and were re-added with `u32`/`s32`. Cost: 2 turns.
+- Idea: map `uint`, `int` and `undefined4` to the ledger types, or name the accepted types in the error.
+
+### F-139 Git Bash breaks `wsl.exe bash -lc` calls: variables come out empty and /mnt paths are rewritten
+- Type: bug
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: `$PY`, `$L` and `$r` inside `wsl.exe bash -lc '...'` came out empty ("-m: command not found"), both from Git Bash and from PowerShell. `wsl.exe bash /mnt/c/...script.sh` from Git Bash turned into `C:/Program Files/Git/mnt/c/...`. `a6700_gate_hits <run name>` resolved the name against the Windows checkout. Cost: about 5 turns.
+- Steps (turn-sink only): run a research tool in WSL on a run directory, about 2 to 3 turns each time.
+- Tool sketch (turn-sink only): write the script with Write into the scratchpad, run it with PowerShell `wsl.exe bash /mnt/c/.../script.sh`, and pass run directories as absolute WSL paths.
+- Idea: add this recipe to A6700_SESSION_SETUP, or provide a `tools/research/wsl_run` wrapper.
+
+### F-140 `a6700_trace never-ran --side ap --module appFw.so` takes more than 300 s on a 7000-epoch window
+- Type: improvement
+- Category: slow-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: eight appFw addresses on run e9644-m2 (both sides traced, dump_every=100) ran for more than 300 s in the foreground and then for several minutes in the background. It was stopped; the AP UART answered the question instead.
+- Idea: native (Rust) address-set scan over the AP trace, the same way `a6700_gate_hits` is native.
+
+### F-141 No tool reads CP MMIO register words at a rung
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: VFC_EN, VPH_PNL/LINE and the unit-2 enable at rung e9590 were needed. `a6700_ram --rung` reads RAM only and does not run from Windows (the store is in WSL). The values were taken from a run-start log that the new model prints. Cost: one model log hook, about 3 turns.
+- Idea: an info-mtree/xp QMP read at rung load (`a6700_rung mmio --rung X --cp 0xF5411404`), allow-listed to registers that have no read side effects.
 
 ## Proposals
 
