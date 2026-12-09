@@ -395,10 +395,12 @@ def delivery_lag(status: dict, expected: dict) -> list:
     that machine (its next send sequence), ``tx_seq`` = frames the bridge has read from it (its
     next receive sequence).  Delivered means: the machine has applied every frame it was sent
     (``rx_seq`` equal, no partial frame in its receive buffer) and the bridge has read every frame
-    the machine sent (``tx_seq`` equal).  A failed endpoint or bytes parked in the machine's own
-    outbound queue raise: that queue retries on the virtual clock, which does not run while the
-    machines are paused, so waiting cannot settle it and going on would deliver it at a
-    host-timed epoch.
+    the machine sent (``tx_seq`` equal).  A failed endpoint raises.  Bytes parked in the machine's
+    own outbound queue (``txq_len``) are lag, not an error (F-142, emulators ``a6700_link_txq``
+    POLLOUT watch): the machine drains that queue from a main-loop watch that runs while it is
+    paused, as the bridge reads, so the boundary waits for it.  The frames were all sent inside
+    the epoch (``tx_seq`` already counts them); only their bytes are still in transit.  A machine
+    binary without the watch never drains it, and the poll bound then fails the boundary.
     """
     lag = []
     for name, exp in expected.items():
@@ -408,10 +410,7 @@ def delivery_lag(status: dict, expected: dict) -> list:
         if st.get("failed"):
             raise TimebaseError(f"{name}: link endpoint failed: {st}")
         if st.get("txq_len"):
-            raise TimebaseError(
-                f"{name}: {st['txq_len']} outbound link bytes are queued in the machine at a "
-                "boundary (the socket refused them during the epoch); their delivery epoch "
-                "would depend on host timing")
+            lag.append(f"{name} has {st['txq_len']} outbound link bytes queued in the machine")
         if st.get("rx_seq") != exp["rx_seq"] or st.get("rx_len"):
             lag.append(f"{name} applied {st.get('rx_seq')} of {exp['rx_seq']} frames "
                        f"({st.get('rx_len')} bytes buffered)")

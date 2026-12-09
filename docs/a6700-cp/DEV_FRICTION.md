@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-148
+Next free id: F-151
 
 Entry format:
 
@@ -143,13 +143,29 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-004 package B: normal 98.5/71.0/83.9 s vs LTO 62.8/107.7/100.5 s, identical output.
 
-### F-142 A large Icdt transfer ends every co-sim run: the AP link backlog cannot drain across a boundary
+### F-148 The 8093 read-only guard refuses `/get_function_containing`, a pure query
 - Type: bug
-- Category: runs/rungs
+- Category: Ghidra
 - Status: open
 - Occurrences:
-  - 2026-12-09 E9646: e9646-l1 (rolling saves, no barrier) stopped at epoch 40703, and the retry e9646-l2 (`--machine-barrier`) stopped at 40715. Both ended with harness error "ap: 3880 outbound link bytes are queued in the machine at a boundary". The stop is deterministic, not host-timed. It comes at the first Icdt q=5 OSD transfer (`cp-link-icdt-dma`, about 207 x 3840-byte CP_DRAM WRITE frames in one epoch), after osdTrans 0x2001. The AP endpoint retries its backlog only from a QEMU_CLOCK_VIRTUAL timer (`a6700_link_txq_drain`), and that clock is stopped at the pause, so the backlog can never drain; `delivery_lag` then fails closed. It blocks the co-sim past epoch ~40715 for every run from e9590. Cost: two runs, and no rung was saved (the first save was due at 45000).
-- Idea: flush the machine outbound queue while paused before the boundary sample (a QMP/link-status hook that writes txq until empty while the bridge reads), or pace the eDMA list by link credit. Never drop or reorder frames. gate_run should report the verdict as `transport` with the epoch, not `crashed`.
+  - 2026-12-09 E9647: `curl :8093/get_function_containing?address=0xB46CB0` returned the F-118 refusal ("not a read-only tool"). Worked around with `force_decompile` on the address, which resolves the containing function. Cost: 1 turn.
+- Idea: add `get_function_containing` (and any other lookup the schema marks non-read-only by mistake) to the guard's allow-list.
+
+### F-149 Emulator doorbell log lines are throttled, so line counts are read as event counts
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9647: E9646 reported "52 bell pulse edges" from `grep -c` on model.log. The pulse line prints only for n <= 50 or n % 100 == 0 (counter per process), and `doorbell P17.4 raised` only for bells <= 32 or % 100 (counter in the snapshot). The real window count was 200..299 pulses plus >= 101 raises (385 CP BELLs). Cost: a wrong number in F30-H4 and about 4 turns to reconstruct. Ad-hoc helpers `notes/e9647/scripts/bells2.sh`, `bells3.sh` (doorbell counts on both sides of a run; input: run dir; output: counts and the pulse/raise n values).
+- Idea: print exact stub and link counters (pulses, raises, latched, re-raised, drops, BELL in/out) at the end of each epoch window or at exit into `summary.json`, and let `a6700_trace` or `a6700_gate_run --summarize` show them.
+
+### F-150 Ledger comments state an execution path without a coverage check
+- Type: improvement
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9647: the E9646 ledger comment on 0x50FD98 said a read of 0 "logs the error and returns 0", and F31-H3 (then called F30-H3) was built on it. `a6700_trace never-ran` shows the error branch never ran; 0 matches the identity range. Cost: one wrong hypothesis row, corrected by E9647.
+- Idea: `annotations add --covered-by RUN --branch ADDR` (or a brief rule) so a comment that claims a branch is taken cites a never-ran/ran count.
 
 ## Proposals
 

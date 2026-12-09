@@ -263,8 +263,11 @@ class DeliveryBarrierTests(unittest.TestCase):
         lag = tb.delivery_lag({"ap": self._st(4, 3), "cp": self._st(2, 3)}, exp)
         self.assertEqual(len(lag), 2)
         self.assertTrue(tb.delivery_lag({"ap": self._st(5, 3, rx_len=16), "cp": self._st(2, 2)}, exp))
-        with self.assertRaises(tb.TimebaseError):
-            tb.delivery_lag({"ap": self._st(5, 3, txq_len=8), "cp": self._st(2, 2)}, exp)
+        # F-142: a machine-side outbound backlog is lag (the machine drains it while paused
+        # from its POLLOUT watch), even when the sequence numbers already agree.
+        lag = tb.delivery_lag({"ap": self._st(5, 3, txq_len=8), "cp": self._st(2, 2)}, exp)
+        self.assertEqual(len(lag), 1)
+        self.assertIn("8 outbound link bytes", lag[0])
         with self.assertRaises(tb.TimebaseError):
             tb.delivery_lag({"ap": self._st(5, 3, failed=True), "cp": self._st(2, 2)}, exp)
 
