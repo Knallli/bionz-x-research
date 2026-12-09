@@ -190,6 +190,11 @@ class RungRebindTests(unittest.TestCase):
             self.assertEqual(cs.identity_diff(rec, cur, rebind=bound), [])
             other = dict(cur, quantum_ns=2)
             self.assertEqual(cs.identity_diff(rec, other, rebind=bound), ["quantum_ns: 1 -> 2"])
+            # F-137: a declared added opt-in CP option loads through the layout rebind, an undeclared one not
+            opt = dict(cur, cp_args=["--k", "--qemu-arg=cp-new=on"])
+            self.assertTrue(cs.identity_diff(rec, opt, rebind=bound))
+            with mock.patch.dict(os.environ, {"A6700_REBIND_CP_ARGS": "--qemu-arg=cp-new=on"}):
+                self.assertEqual(cs.identity_diff(rec, opt, rebind=bound), [])
 
 
 if __name__ == "__main__":

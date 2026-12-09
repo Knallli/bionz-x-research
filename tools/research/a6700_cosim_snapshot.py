@@ -75,7 +75,7 @@ DROP_FLAG = frozenset({"--keep-big-logs", "--no-compress-logs", "--qmp-external"
 #: rung saved observer-free serves gated runs, as the AP snapshot layer already allows
 #: (``a6700_snapshot.compare_identity``: a plugin is compared only when both sides have one; the AP
 #: runner still refuses a rung saved with a different plugin build).  Dropped from the pair identity.
-OBSERVER_WITH_VALUE = frozenset({"--gates", "--pc-gates", "--pc-gate-plugin"})
+OBSERVER_WITH_VALUE = frozenset({"--gates", "--pc-gates", "--pc-gate-plugin", "--loop-watch-plugin"})
 #: AP snapshot identity keys that name the observer plugin and gate list (blanked in the digest).
 OBSERVER_IDENTITY_KEYS = ("plugin", "gates_source")
 
@@ -128,6 +128,10 @@ def runner_identity_args(cmd: Iterable[str]) -> list:
             skip = True
             continue
         key = a.split("=", 1)[0]
+        # F-075: the log-only loop_watch spin detector (optional SPEC value) is an observer too
+        if key == "--loop-watch":
+            skip = "=" not in a and i + 1 < len(args) and not args[i + 1].startswith("-")
+            continue
         if key in DROP_WITH_VALUE or key in OBSERVER_WITH_VALUE:
             skip = "=" not in a
             continue
@@ -232,14 +236,28 @@ def _real_token(tok):
     """``tok`` with an existing absolute path (plain or the value of ``ADDR=path``) replaced by its
     real path, so a checkout reached through a symlink or junction (the 2026-12-09 relocation)
     compares equal to its target.  Tokens that do not name an existing file are unchanged."""
-    if not isinstance(tok, str) or "/" not in tok:
+    if not isinstance(tok, str) or not ("/" in tok or "\\" in tok):
         return tok
-    head, sep, tail = tok.partition("=") if not tok.startswith("/") else ("", "", tok)
+    is_abs = tok.startswith("/") or (len(tok) > 2 and tok[1] == ":" and tok[2] in "\\/")
+    head, sep, tail = tok.partition("=") if not is_abs else ("", "", tok)
     cand = tail if (sep or not head) else tok
-    if not cand.startswith("/") or not os.path.exists(cand):
+    if not (cand.startswith("/") or (len(cand) > 2 and cand[1] == ":" and cand[2] in "\\/")):
         return tok
-    real = os.path.realpath(cand)
+    real = os.path.realpath(cand) if os.path.exists(cand) else cand
+    real = _checkout_relative(real)
     return f"{head}{sep}{real}" if sep else real
+
+
+#: F-068: path segments that start the checkout-relative part of a runner path.  A path under
+#: one of them compares as ``<checkout>/<rest>``, so a rung saved from another checkout (another
+#: user, drive, ``git archive`` tree or WSL mount) has the same identity; file hashes stay strict.
+CHECKOUT_ANCHORS = ("/artifacts/", "/qemu-a6700/", "/tools/")
+
+
+def _checkout_relative(path: str) -> str:
+    norm = path.replace("\\", "/")
+    hits = [norm.find(a) for a in CHECKOUT_ANCHORS if norm.find(a) >= 0]
+    return "<checkout>" + norm[min(hits):] if hits else path
 
 
 def _real_paths(identity: dict) -> dict:
@@ -270,8 +288,8 @@ def identity_diff(recorded: dict, current: dict, *, rebind=None) -> list:
     ignore: set = set()
     canon_rec, canon_cur = _real_paths(recorded), _real_paths(current)
     if canon_rec != recorded or canon_cur != current:
-        print("a6700-cosim-snapshot: NOTICE: runner paths compared by real path (symlinked or "
-              "relocated checkout); file hashes stay strict", file=sys.stderr)
+        print("a6700-cosim-snapshot: NOTICE: runner paths compared checkout-relative (F-068: "
+              "symlinked, relocated or other checkout); file hashes stay strict", file=sys.stderr)
     recorded, current = canon_rec, canon_cur
     cur = dict(current)
     waive = snapshots.rebind_qemu_sha()
@@ -281,11 +299,11 @@ def identity_diff(recorded: dict, current: dict, *, rebind=None) -> list:
                  and rebind.current_qemu_sha256 == current.get("qemu_sha256"))
     if env_ok or layout_ok:
         ignore |= {"qemu_sha256", "ap_identity_sha256"}
-        added = shlex.split(os.environ.get(snapshots.REBIND_CP_ARGS_ENV, "")) if env_ok else []
+        # F-137: declared added opt-in tokens are honoured under the layout rebind too
+        added = shlex.split(os.environ.get(snapshots.REBIND_CP_ARGS_ENV, ""))
         if added:
             cur["cp_args"] = _without_run(list(current.get("cp_args") or []), added)
-        ap_added = ([t for t in os.environ.get(REBIND_AP_OPTS_ENV, "").split(",") if t.strip()]
-                    if env_ok else [])
+        ap_added = [t for t in os.environ.get(REBIND_AP_OPTS_ENV, "").split(",") if t.strip()]
         if ap_added:
             cur["ap_args"] = _without_machine_opts(list(current.get("ap_args") or []), ap_added)
         # E9605: tokens the rung recorded explicitly that the rebuilt binary now defaults on
@@ -312,7 +330,8 @@ def identity_diff(recorded: dict, current: dict, *, rebind=None) -> list:
         else:
             print(f"a6700-cosim-snapshot: NOTICE: qemu {str(recorded.get('qemu_sha256'))[:16]}.. -> "
                   f"{str(current.get('qemu_sha256'))[:16]}.. accepted without {snapshots.REBIND_ENV}: "
-                  f"{rebind.reason}; all other pair identity keys stay strict", file=sys.stderr)
+                  f"{rebind.reason}; declared CP runner tokens {added} and AP machine options "
+                  f"{ap_added} accepted; all other pair identity keys stay strict", file=sys.stderr)
     waived: list = []
     for key in ("ap_args", "cp_args"):
         if isinstance(cur.get(key), list):

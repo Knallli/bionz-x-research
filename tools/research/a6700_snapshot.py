@@ -252,7 +252,7 @@ def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = Tru
     env_ok = bool(rebind_qemu_sha()) and rec_sha == rebind_qemu_sha()
     layout_ok = (not env_ok and rebind is not None and rebind.rung_qemu_sha256 == rec_sha
                  and rebind.current_qemu_sha256 == (current.get("qemu") or {}).get("sha256"))
-    waive_opts = rebind_ap_opts() if env_ok else []
+    waive_opts = rebind_ap_opts() if (env_ok or layout_ok) else []   # F-137: layout rebind too
     dropped = rebind_dropped_opts() if env_ok else (list(rebind.dropped_ap_opts) if layout_ok else [])
     if dropped and all(t in rt for t in dropped):
         rt = [t for t in rt if t not in dropped]

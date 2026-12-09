@@ -110,6 +110,24 @@ class RebindTests(unittest.TestCase):
             gone = dict(rec, cp_args=["--image", str(link_dir / "missing.bin")])
             self.assertTrue(ps.identity_diff(gone, cur))
 
+    def test_loop_watch_is_an_observer(self):
+        # F-075: --loop-watch [SPEC] and its plugin path are not part of the pair identity
+        base = ["py", "-m", "mod", "rd", "--k", "1"]
+        self.assertEqual(ps.runner_identity_args(base + ["--loop-watch", "--x"]), ["--k", "1", "--x"])
+        self.assertEqual(ps.runner_identity_args(base + ["--loop-watch", "n=5", "--loop-watch-plugin", "/p"]),
+                         ["--k", "1"])
+
+    def test_other_checkout_compares_checkout_relative_with_strict_hashes(self):
+        # F-068: a rung saved from another checkout (Windows path) loads in a git-archive tree
+        a = "C:\\x\\research\\artifacts\\a6700-boot\\cp.bin"
+        b = "/home/u/tree/artifacts/a6700-boot/cp.bin"
+        rec = {"cp_args": ["--image", a, "--preload", f"0x10={a}"], "cp_files": {a: "a" * 64}}
+        cur = {"cp_args": ["--image", b, "--preload", f"0x10={b}"], "cp_files": {b: "a" * 64}}
+        self.assertEqual(ps.identity_diff(rec, cur), [])
+        self.assertTrue(ps.identity_diff(rec, dict(cur, cp_files={b: "b" * 64})))
+        c = "/home/u/tree/artifacts/a6700-boot/other.bin"
+        self.assertTrue(ps.identity_diff(rec, dict(cur, cp_args=["--image", c, "--preload", f"0x10={b}"])))
+
     def test_rebind_waives_only_the_named_binary_and_added_tokens(self):
         rec, cur = self._ids(added=self.ADD)
         env = {"A6700_REBIND_QEMU": self.OLD, "A6700_REBIND_CP_ARGS": " ".join(self.ADD)}
