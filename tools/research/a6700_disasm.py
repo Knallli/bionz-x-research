@@ -886,6 +886,16 @@ def _scan_block_fast(arch: str, block: bytes, block_addr: int, block_file: int,
 
 # ---- output ----------------------------------------------------------------
 
+CALL_MNEMONICS = ("bl", "blx", "blr")
+
+
+def calls_only(result: dict) -> dict:
+    """F-017: the disassembly reduced to its call rows (``stop`` and counts kept)."""
+    rows = result["instructions"]
+    calls = [r for r in rows if r["mnemonic"].split(".")[0] in CALL_MNEMONICS]
+    return dict(result, instructions=calls, filter=f"calls: {len(calls)} of {len(rows)} instructions")
+
+
 def format_disasm(result: dict) -> str:
     lines = [f"{result['file']}: arch {result['arch']} space {result['space']} "
              f"start 0x{result['start']:x} (file offset 0x{result['file_offset']:x})"]
@@ -899,6 +909,8 @@ def format_disasm(result: dict) -> str:
             label = Reloc(rel["type"], rel["symbol"], rel["addend"]).label()
             line += f"  ; {rel['type']} {label}"
         lines.append(line)
+    if result.get("filter"):
+        lines.append(f"filter: {result['filter']}")
     lines.append(f"stop: {result['stop']}")
     return "\n".join(lines)
 
@@ -1010,6 +1022,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                      help="maximum instructions (default 16 when --len is absent)")
     dis.add_argument("--len", dest="length", type=_parse_int,
                      help="maximum bytes to decode")
+    dis.add_argument("--calls", action="store_true",
+                     help="print only call instructions (bl, blx, blr) of the range (F-017)")
     _add_common(dis)
 
     xr = sub.add_parser("xrefs", help="find BL/B and ADRP+ADD references to a target")
@@ -1036,6 +1050,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "disasm":
             result = disassemble(args.file, args.addr, space=space, count=args.count,
                                  length=args.length, arch=args.arch, base=args.base)
+            if args.calls:
+                result = calls_only(result)
             text = format_disasm(result)
         else:
             result = find_xrefs(args.file, args.target, space=space, arch=args.arch,

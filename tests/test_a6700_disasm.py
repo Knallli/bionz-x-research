@@ -160,6 +160,12 @@ class KoRelocTests(unittest.TestCase):
         d.apply_cp_alias(args)
         self.assertEqual((args.base, args.arch, args.space), (0x1000, "thumb", None))
 
+    def test_calls_only_keeps_call_rows(self):   # F-017
+        rows = [{"mnemonic": m} for m in ("push", "bl", "blx", "b", "blr", "bl.w", "bx")]
+        out = d.calls_only({"instructions": rows, "stop": "x"})
+        self.assertEqual([r["mnemonic"] for r in out["instructions"]], ["bl", "blx", "blr", "bl.w"])
+        self.assertEqual(out["filter"], "calls: 4 of 7 instructions")
+
     def test_region_arch_picks_a32_or_thumb(self):
         a32 = struct.pack("<4I", 0xE92D4010, 0xE3A00001, 0xE8BD8010, 0xE12FFF1E) * 64
         thumb = struct.pack("<4H", 0xB510, 0x2001, 0xBD10, 0x4770) * 128

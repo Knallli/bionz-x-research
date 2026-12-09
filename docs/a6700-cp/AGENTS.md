@@ -53,6 +53,10 @@ All commands are `python -m tools.research.<tool>`.
 | Typed C, classes, vtables | derived Ghidra on port 8093 (`ghidra_mcp start`), read-only |
 | Name or type something | `annotations add`; `annotations drift` checks the ledger against Ghidra |
 | Callers and vtable slots of an address | `a6700_refs who/tree/chain/check` (pre-filter) |
+| CP function name from its strings | `a6700_refs strings ADDR` |
+| Calls in a long function (any binary) | `a6700_disasm disasm FILE --addr A --len N --calls` |
+| appFw.so or kernel callers | `a6700_strmap callers --depth N`, `a6700_disasm xrefs` |
+| Anything known about an address | `knowledge_map query 0x...` (map, cp-map shards, ledger names) |
 | Importer, qid or constant search across binaries | `a6700_binsearch importers/qid/consts` |
 | Similar functions in another binary | `derived_ghidra bsim query` |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
@@ -77,6 +81,15 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   no changes to the machines' RAM or CPU settings.
 - The shared Ghidra projects (ports 8089–8092) are read-only. Close anything you open there with
   `save=false`.
+- Static lookups start with the command-line tools in the table above (one call, batch
+  addresses), not with Ghidra MCP: the Ghidra tools are deferred and cost several turns to load,
+  and `ghidra` and `ghidra-appfw` expose no xref or call-graph tools at all (only `ghidra-cp`
+  does). Use Ghidra for typed C (8093) and for decompiling. Load the tools with one
+  `ToolSearch select:` of the exact names. For listings over the reply limit, use
+  `a6700_disasm --calls` or `--count`, not `disassemble_function`.
+- Ghidra "Function not found" or `caller_count 0` is not a negative result: the shared projects
+  lack many vtable-only methods. Check with `a6700_refs who`/`check`/`strings` (prologue sweep
+  and vtable slots) or on the derived project 8093, which is seeded with those entries.
 - Research agents do not commit; they write notes under
   `artifacts/a6700-boot/analysis/notes/eNNNN/`. Whoever commits stages only their own hunks,
   after `git pull --rebase --autostash`.

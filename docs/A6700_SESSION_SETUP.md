@@ -1312,6 +1312,8 @@ Rules from the friction log:
   rules; it warns when the signature occurs more than once in LIB and refuses one that runs past the end of
   the PT_LOAD segment holding ELFVA. Pipe the lines into `--new-gates`. When the signature is not unique
   even at `--sig-len 32` (shared prologues), gate a unique call site instead (the `bl` into the function,
+  from `a6700_disasm xrefs` or `a6700_strmap callers`) and record that the entry is gated through it (F-049). When the signature is not unique
+  even at `--sig-len 32` (shared prologues), gate a unique call site instead (the `bl` into the function,
   from `a6700_disasm xrefs` or `a6700_strmap callers`) and record that the entry is gated through it (F-049).
 - **Module of a `rel` gate (F-088):** `mod=NAME` (a rootfs basename such as `libosal_uipc.so`, or a
   rootfs path) on a `rel` line makes `a6700_gate_run` check before launch that the signature is at ELFVA
