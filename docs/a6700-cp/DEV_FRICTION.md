@@ -42,6 +42,8 @@ entry is marked done.
   - 2026-12-09 E9626: rung e9590 was refused at pair load because it recorded paths under the
     old checkout path (now a junction); file hashes were identical. Cost: one refused run and
     an agent stop that waited for an owner decision.
+  - 2026-12-09 E9627: e9627-g3 refused at pair load for the same reason (launched 14:28 local); cost
+    one refused run and a stop until the coordinator's identity fix (a9aba8d48).
 - Idea: identity compares paths by real path, hashes stay strict (implemented).
 
 ### F-002 Agents wait on run monitors for runs that already ended or hung
@@ -61,6 +63,47 @@ entry is marked done.
   - 2026-12-09 E9625 records: `test_repository_render_links_all_resolve` fails on the E9553
     record, whose full path is exactly 260 characters.
 - Idea: cap evidence record file names (length check in the record tooling or a test).
+
+### F-004 Gate-file register or deref errors surface only as an opaque runner exit
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9628: a 9-register gate (`regs=`) made the gate plugin reject the file at load
+    (`bad regs=/deref=/deref2= on gate ...`, MAX_REGS 8). The run exited at 0.0 s as "CP runner
+    exited (rc 2)" with a legacy-monitor notice. Cost: one relaunch under a new run name.
+- Idea: validate gate files (register count <= 8, deref length <= 64, register names) before
+  launch, and print the plugin error in the harness verdict.
+
+### F-005 A gate on a loop top only sees the iterations that run
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9628: a gate at the channel loop of the unit-2 dispatch ISR (0x7958EC) recorded
+    channels 0 to 2 only, because the loop exits once the status word is clear. Channel 6, the
+    point of the question, was never read. Cost: one run (about 6 min) and a second gate set.
+- Idea: a brief or gate-writing note that states the loop exit condition, and gates that read
+  each record at a fixed offset from the base on the first iteration.
+
+### F-006 Xrefs show "no matches" for table-dispatched and tail-called functions
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9627: `a6700_disasm xrefs` reported "no matches" for the MTG group handler 0xB73530
+    and for the group-wrapper entry 0x6BB230; both are reached through pointer tables or as `b.w`
+    tails (the wrapper 0x6CC5F8 showed only a `b.w`). "No matches" reads as "no caller". Cost: a
+    wrong lead of about 10 min.
+- Idea: label each xref result as direct BL, B/tail, or indirect-only (table search), and print
+  "no direct caller; table or indirect references not scanned" instead of "no matches".
+
+### F-007 Brief paths for the emulators checkout are one folder off
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9626: the brief named `emulators/qemu-a6700/AGENTS.md` under the emulators
+    checkout. The machine tree is `emulators/emulators/qemu-a6700/` (the repo keeps the
+    `emulators/<machine>` prefix). Cost: a missed file on the first try and a search.
+- Idea: state the real path in the brief, or add a path note to docs/A6700_SESSION_SETUP.md
+  section 0 next to the layout table.
 
 ## Proposals
 
