@@ -123,6 +123,18 @@ PRESETS: Dict[str, dict] = {
         # e9590..60000 window of every E9519..E9595 CP gate set as sys_ev_notify).
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
     },
+    # A HEAD build (emulators 03e91ef): no rebind env; the rung loads through the layout identity
+    # (<rung>/layout-rebind.json, research 4ee58b55c) and the binary has the P-003b machine barrier
+    # (--machine-barrier, opt-in).
+    "e9590-head": {
+        "summary": "rung e9590 (epoch 32900) under an emulators HEAD build (03e91ef) through the layout "
+                   "identity, no rebind env; supports --machine-barrier (opt-in)",
+        "qemu": "bins/mb-03e91ef-1075b4b1/qemu-system-aarch64",
+        "plugin": "plugins/mb-03e91ef/libpc_gate_trace.so",
+        "env": {},
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+    },
 }
 
 #: Variables this tool sets. Caller ``A6700_REBIND_*`` and ``LEGACY_RUNG_QEMU`` pass through on top of the
@@ -523,6 +535,46 @@ def read_epoch(path: Path) -> Optional[int]:
     return None
 
 
+#: P-003b machine barrier logs (``--machine-barrier``): one ``<epoch> <vclock_ns> <icount>`` row per
+#: boundary, written by the machines; the samples file then grows only at held boundaries.
+BARRIER_LOGS = ("barrier-ap.log", "barrier-cp.log")
+
+
+def _last_log_epoch(path: Path) -> Optional[int]:
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4096))
+            lines = fh.read().decode("ascii", errors="replace").split("\n")[:-1]
+    except OSError:
+        return None
+    for line in reversed(lines):
+        parts = line.split()
+        if len(parts) == 3 and parts[0].isdigit():
+            return int(parts[0])
+    return None
+
+
+def read_progress(run_dir: Path) -> Optional[int]:
+    """Epoch progress of a live run: the samples file, or with the machine barrier the newer of it
+    and the barrier logs (rows of skipped boundaries reach the samples only at the next hold)."""
+    run_dir = Path(run_dir)
+    found = [e for e in [read_epoch(run_dir / TIMEBASE)] +
+             [_last_log_epoch(run_dir / n) for n in BARRIER_LOGS] if e is not None]
+    return max(found) if found else None
+
+
+def harness_extract(run_dir: Path) -> dict:
+    """``layout_rebind`` (the rung identity accepted through ``layout-rebind.json``, None = exact
+    identity) and the machine-barrier counters from the run's ``harness.json``."""
+    try:
+        receipt = json.loads((Path(run_dir) / "harness.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {"layout_rebind": receipt.get("layout_rebind"),
+            "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier")}
+
+
 def summarize_run(run_dir: Path) -> dict:
     """Per-component label table for a run directory (works on finished and on partial runs)."""
     run_dir = Path(run_dir)
@@ -786,6 +838,63 @@ def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = No
             "python": Path(repo_python(ROOT, venv=venv))}
 
 
+def preset_qbin(preset: dict, environ: dict) -> Path:
+    """The binary a preset names (below ``A6700_QEMU_BUILD``), whatever ``QBIN``/``--qbin`` say."""
+    build = os.path.expanduser(environ.get("A6700_QEMU_BUILD")
+                               or host_config(ROOT, environ).get("a6700_qemu_build") or DEFAULT_QEMU_BUILD)
+    return Path(build) / preset["qemu"]
+
+
+_SHA_CACHE: Dict[str, str] = {}
+
+
+def file_sha256(path: Path) -> Optional[str]:
+    key = str(path)
+    if key not in _SHA_CACHE:
+        try:
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            _SHA_CACHE[key] = h.hexdigest()
+        except OSError:
+            return None
+    return _SHA_CACHE[key]
+
+
+def like_defaults(run: Path) -> dict:
+    """F-090 ``--like RUN``: binary, preset and machine options of an earlier run (its ``.gate.json``,
+    else its ``.env`` for the binary).  Returns argparse defaults; flags given on the command line win."""
+    run = Path(run)
+    gate_json = run.with_name(run.name + ".gate.json")
+    out: dict = {}
+    if gate_json.is_file():
+        try:
+            rec = json.loads(gate_json.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise GateRunError(f"--like {run}: {gate_json} is not JSON: {exc}") from None
+        if rec.get("qbin"):
+            out["qbin"] = rec["qbin"]
+        if rec.get("preset"):
+            out["preset"] = rec["preset"]
+        if rec.get("machine_barrier"):
+            out["machine_barrier"] = True
+        check = rec.get("machine_opt_check") or {}
+        for side in ("cp", "ap"):
+            opts = (check.get(side) or {}).get("requested") or []
+            if opts:
+                out[f"{side}_opt"] = list(opts)
+        return out
+    env = run.with_name(run.name + ".env")
+    if env.is_file():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            if line.startswith("QBIN="):
+                out["qbin"] = line[5:].strip("'\"")
+        if out:
+            return out
+    raise GateRunError(f"--like {run}: neither {gate_json.name} nor {env.name} found beside it")
+
+
 @dataclass
 class Plan:
     argv: List[str]
@@ -828,6 +937,16 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     if bool(args.gates_cp) != bool(args.gates_ap):
         raise GateRunError("give both --gates-cp and --gates-ap, or neither (the launcher needs both files)")
     paths = resolve_paths(environ, preset, getattr(args, "qbin", None))
+    pq = preset_qbin(preset, environ)
+    if paths["qbin"].resolve() != pq.resolve():
+        qsha, psha = file_sha256(paths["qbin"]), file_sha256(pq)
+        if qsha != psha:
+            notes_qbin = [f"WARNING (F-090): binary {paths['qbin']} (sha256 {(qsha or '?')[:16]}) is not the "
+                          f"preset {args.preset} binary {pq} (sha256 {(psha or 'missing')[:16]})"]
+        else:
+            notes_qbin = []
+    else:
+        notes_qbin = []
     manifest = paths["pair_root"] / args.rung / "pair.manifest.json"
     if not manifest.is_file():
         raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest} (check A6700_PAIR_ROOT)")
@@ -838,6 +957,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         if not paths["plugin"].is_file():
             raise GateRunError(f"gate plugin not found: {paths['plugin']} (set A6700_GATE_PLUGIN)")
     name, notes = normalize_name(args.prefix, args.name)
+    notes = notes_qbin + notes
     run_dir = paths["runs"] / f"{args.prefix}-{name}"
     stem = paths["runs"] / f"{args.prefix}-{name}"
     stop_file = stem.with_name(stem.name + ".stop")
@@ -882,6 +1002,10 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     shown.update(run_env)
     if until:
         argv += ["--stop-request", str(stop_file)]
+    if getattr(args, "machine_barrier", False):
+        if getattr(args, "save_tag", None):
+            raise GateRunError("--machine-barrier with --save-tag is refused (a save boundary would not hold)")
+        argv += ["--machine-barrier"]
     argv += save_args(args)
     argv[2:2] = ["--env-file", str(env_file)]
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
@@ -1150,8 +1274,9 @@ def run_status(run_dir: Path, hung_after: float = 300.0) -> dict:
         tracked[int(info["gate_run_pid"])] = str(info["gate_run_start"])
     alive = any(_alive(p, st) for p, st in tracked.items())
     tb = run_dir / TIMEBASE
-    last_epoch = read_epoch(tb)
-    newest = [p.stat().st_mtime for p in (tb, run_dir / "harness.log") if p.is_file()]
+    last_epoch = read_progress(run_dir)
+    newest = [p.stat().st_mtime for p in (tb, run_dir / "harness.log",
+                                          *(run_dir / n for n in BARRIER_LOGS)) if p.is_file()]
     age = time.time() - max(newest) if newest else (time.time() - info["started_unix"]
                                                     if info.get("started_unix") else None)
     target = info.get("epoch")
@@ -1186,12 +1311,20 @@ def status_text(st: dict) -> str:
     return f"{name}: {st['state']} (no summary yet; last epoch {st['last_epoch']})"
 
 
+#: F-091: ``--wait`` prints one progress line this often (wall seconds).
+WAIT_PROGRESS_S = 60.0
+
+
 def wait_run(run_dir: Path, timeout_s: float, poll_s: float = 2.0, out=sys.stdout) -> int:
     """Block until the run's summary exists (or its processes are gone), then print the report."""
     end = time.monotonic() + timeout_s
     gate_json = Path(run_dir).with_name(Path(run_dir).name + ".gate.json")
+    next_line = time.monotonic() + WAIT_PROGRESS_S
     while True:
         st = run_status(run_dir)
+        if time.monotonic() >= next_line and st["state"] in ("running", "hung"):
+            print(status_text(st), file=out, flush=True)   # F-091: one progress line per minute
+            next_line = time.monotonic() + WAIT_PROGRESS_S
         if gate_json.is_file() and st.get("outcome"):
             summary = json.loads(gate_json.read_text(encoding="utf-8"))
             summary["summary_json"] = str(gate_json)
@@ -1212,7 +1345,8 @@ def wait_run(run_dir: Path, timeout_s: float, poll_s: float = 2.0, out=sys.stdou
 SPEC_KEYS = {"rung": "rung", "preset": "preset", "qbin": "qbin", "epoch": "epoch", "name": "name",
              "prefix": "prefix", "budget": "budget", "cp_opts": "cp_opt", "ap_opts": "ap_opt",
              "until_hit": "until_hit", "until_control": "until_control", "hung_after": "hung_after",
-             "max_wall": "max_wall", "control": "control", "gates_cp": "gates_cp", "gates_ap": "gates_ap"}
+             "max_wall": "max_wall", "control": "control", "gates_cp": "gates_cp", "gates_ap": "gates_ap",
+             "machine_barrier": "machine_barrier"}
 
 
 def load_spec(path: Path) -> Tuple[dict, dict]:
@@ -1236,7 +1370,7 @@ def load_spec(path: Path) -> Tuple[dict, dict]:
     if unknown:
         raise GateRunError(f"--spec {path}: unknown key(s) {unknown}; known: {sorted(SPEC_KEYS) + ['gates']}")
     types = {"epoch": int, "budget": int, "hung_after": (int, float), "max_wall": (int, float),
-             "control": bool, "cp_opts": list, "ap_opts": list, "until_hit": (list, str)}
+             "control": bool, "machine_barrier": bool, "cp_opts": list, "ap_opts": list, "until_hit": (list, str)}
     out: dict = {}
     for key, value in spec.items():
         want = types.get(key, str)
@@ -1577,7 +1711,7 @@ def _launch_once(plan: Plan, *, hung_after: float, max_wall: float, poll_s: floa
                         st["killed"], st["left"] = kill_tracked(tracked)
                         proc.wait()
                         break
-                    epoch = read_epoch(timebase)
+                    epoch = read_progress(plan.run_dir)
                     now = time.monotonic()
                     if epoch is not None and (st["last_epoch"] is None or epoch > st["last_epoch"]):
                         st["last_epoch"], last_progress = epoch, now
@@ -1690,7 +1824,9 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "machine_opt_check": checked, "control": plan.control, "until": plan.until, "early_stop": early,
         "env_file": str(plan.env_file) if plan.env_file else None, "spec": plan.spec,
         "epoch_rate_ms": run_rates(plan.run_dir), "start_attempts": attempts,
+        "machine_barrier": "--machine-barrier" in plan.argv,
     })
+    summary.update(harness_extract(plan.run_dir))
     for c, g in plan.gate_files.items():
         if g.source_path:
             summary["gate_files"][c].update(source_path=g.source_path, source_sha256=g.source_sha256)
@@ -1907,11 +2043,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--save-every", type=int, metavar="N",
                     help="rolling saves every N epochs as TAG-e<epoch> (harness --pair-save-every)")
     ap.add_argument("--save-keep", type=int, metavar="K", help="keep the newest K saves (harness --pair-keep)")
+    ap.add_argument("--like", metavar="RUN",
+                    help="F-090: take the binary, preset and --cp-opt/--ap-opt of an earlier run (its .gate.json, "
+                         "else its .env); flags given here win")
+    ap.add_argument("--machine-barrier", action="store_true",
+                    help="P-003b opt-in: boundaries without link frames resume inside the machines (harness "
+                         "--machine-barrier; needs a QEMU with timebase-barrier, emulators 60d1eab; refused with "
+                         "--save-tag). Same samples as without it, about 1.7x faster")
     ap.add_argument("--detach", action="store_true",
                     help="F-073: start the run in its own session (survives the calling shell), wait until "
                          "the run has started, print its pid and log, return; fails loudly if the start fails")
     args = ap.parse_args(argv)
     try:
+        if args.like:
+            ap.set_defaults(**like_defaults(resolve_run(args.like)))
+            args = ap.parse_args(argv)
         if args.spec:
             defaults, info = load_spec(Path(args.spec))
             ap.set_defaults(**defaults)
@@ -1939,7 +2085,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0 if hits else 1
         if args.list_presets:
             for key in sorted(PRESETS):
-                print(f"{key}: {PRESETS[key]['summary']}")
+                qb = preset_qbin(PRESETS[key], dict(os.environ))
+                print(f"{key}: {PRESETS[key]['summary']}\n  binary {qb} sha256 "
+                      f"{file_sha256(qb) or 'missing'}")
             return 0
         if args.summarize:
             run_dir = Path(os.path.expanduser(args.summarize))
@@ -1963,6 +2111,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.dry_run:
             # F-051: validation and the resolved command only; no watchdog rules.
             print(f"run directory: {plan.run_dir} (launcher would write {plan.run_dir}.out and .pids)")
+            print(f"binary: {plan.qbin} sha256 {file_sha256(plan.qbin)}")
             print("command: " + " ".join(plan.argv) + f"   (cwd {plan.cwd})")
             print("\n".join(env_lines(plan)))
             print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])))

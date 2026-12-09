@@ -86,6 +86,7 @@ import json
 import os
 import re
 import select
+import secrets
 import signal
 import socket
 import struct
@@ -355,6 +356,9 @@ class HarnessPlan:
     #: P-003 item 1: lockstep stops at the next boundary once this file exists (a6700_gate_run
     #: ``--until-hit``); the run is then an exact prefix of the full run.
     stop_request: Optional[Path] = None
+    #: P-003b ``--machine-barrier``: boundaries without link frames resume inside the machines
+    #: (emulators 60d1eab); the harness sees only held boundaries and merges the logged rows.
+    machine_barrier: bool = False
 
     @property
     def sides(self) -> list:
@@ -460,7 +464,8 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
                cp_until: tuple = (), fault_on: tuple = (), ap_fault_on: tuple = (),
                cp_fault_on: tuple = (), pair_save: Optional[dict] = None,
                pair_load: Optional[dict] = None,
-               stop_epoch: Optional[int] = None) -> HarnessPlan:
+               stop_epoch: Optional[int] = None,
+               machine_barrier: bool = False) -> HarnessPlan:
     """Validate the configuration and build every command, starting nothing.
 
     Raises :class:`HarnessError` (pre-flight refusal, exit 2) for an
@@ -511,6 +516,18 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         if stop_epoch is not None and pair_save.get("at_epoch") is not None \
                 and stop_epoch <= pair_save["at_epoch"]:
             raise HarnessError("--stop-at-epoch must lie after --snapshot-at-epoch")
+    if machine_barrier:
+        # P-003b: the machine barrier holds only at frames, runctl stops and one hold epoch (the
+        # stop epoch); anything that needs the harness at other boundaries is refused.
+        if timebase != "lockstep" or stop_epoch is None:
+            raise HarnessError("--machine-barrier needs --timebase lockstep and --stop-at-epoch "
+                               "(the stop epoch is the machines' hold epoch)")
+        if pair_save is not None:
+            raise HarnessError("--machine-barrier with a pair save is refused: a save boundary "
+                               "would not hold (the machines hold only at the stop epoch)")
+        if any(n.startswith("link-") for n in split_event_names(until)):
+            raise HarnessError("--machine-barrier with a cross-event target (--until link-*) is "
+                               "refused: cross events are checked only at held boundaries")
     if pair_load is not None and stop_epoch is not None and stop_epoch <= pair_load["epoch"]:
         raise HarnessError(f"--stop-at-epoch {stop_epoch} is not after the rung epoch "
                            f"{pair_load['epoch']}")
@@ -688,7 +705,7 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         log_path=harness_dir / "harness.log",
         receipt_path=harness_dir / "harness.json",
         timebase=timebase, quantum_ns=quantum_ns if timebase == "lockstep" else 0,
-        runctl=runctl_cfg, pair=pair_cfg)
+        runctl=runctl_cfg, pair=pair_cfg, machine_barrier=machine_barrier)
 
 
 # ---------------------------------------------------------------------------
@@ -2555,6 +2572,7 @@ def run_harness(plan: HarnessPlan) -> dict:
         receipt["start"] = f"pair:{pair['load']['tag']}"
     else:
         receipt["start"] = "cold"
+    receipt["layout_rebind"] = start.get("layout_rebind")
     receipt["start_reason"] = start.get("reason") or (
         "no lockstep timebase: pair snapshots need the epoch barrier" if not plan.pair
         else "cold co-sim")
@@ -2670,6 +2688,14 @@ def run_harness(plan: HarnessPlan) -> dict:
                     clock.skew.sink = open(plan.harness_dir / "timebase-samples.jsonl", "w")
                     clock.read_verdicts = plan.runctl is not None
                     clock.connect(connect_deadline)
+                    if plan.machine_barrier:
+                        if not pair.get("load"):
+                            raise tbase.TimebaseError(
+                                "--machine-barrier needs a pair rung start (--load-pair): the "
+                                "barrier is armed while both loaded machines are paused")
+                        clock.machine_barrier = tbase.MachineBarrier(
+                            plan.harness_dir, pair["stop_epoch"],
+                            f"/tmp/a6700mb-{os.getpid()}-{secrets.token_hex(3)}.sock")
                     log(f"timebase {plan.timebase}: QMP connected to both machines")
                 if plan.runctl is not None:
                     cross = CrossEvents(plan.runctl.get("cross_targets") or ())
@@ -2717,6 +2743,8 @@ def run_harness(plan: HarnessPlan) -> dict:
                                 {"what": "QMP quit", "reason": "machine did not close after quit",
                                  "outcomes": outcomes_q})
                     receipt["timebase"] = clock.summary(plan.timebase)
+                    if clock.machine_barrier is not None:
+                        clock.machine_barrier.close()
                     if clock.skew.sink is not None:
                         clock.skew.sink.close()
                     clock.close()
@@ -2895,6 +2923,7 @@ def choose_pair_start(plan: HarnessPlan, kwargs: dict, args) -> HarnessPlan:
                 "icount": manifest["icount"]}
         plan = build_plan(plan.harness_dir, **dict(kwargs, pair_load=load))
         start["start"] = f"pair:{manifest['tag']}"
+        start["layout_rebind"] = manifest.get("layout_rebind")
     plan.pair.update(start=start, identity=identity, ap_identity=ap_identity)
     return plan
 
@@ -2989,6 +3018,10 @@ def main(argv=None) -> int:
                     help="directory of the pair rungs (default artifacts/a6700-boot/snapshots/cosim)")
     ap.add_argument("--stop-at-epoch", type=int, default=None, metavar="X",
                     help="lockstep: end the co-sim at boundary X (verdict reached, exit 0)")
+    ap.add_argument("--machine-barrier", action="store_true",
+                    help="P-003b opt-in: boundaries without link frames resume inside the machines "
+                         "(needs a QEMU with timebase-barrier, emulators 60d1eab; --load-pair and "
+                         "--stop-at-epoch; refused with pair saves and link-* targets)")
     ap.add_argument("--stop-request", metavar="FILE", default=None,
                     help="lockstep: end the co-sim at the first boundary after FILE exists (its text "
                          "is the recorded reason; verdict reached, ended_by stop-request; P-003)")
@@ -3043,7 +3076,8 @@ def main(argv=None) -> int:
                       until=tuple(args.until), ap_until=tuple(args.ap_until),
                       cp_until=tuple(args.cp_until), fault_on=tuple(args.fault_on),
                       ap_fault_on=tuple(args.ap_fault_on), cp_fault_on=tuple(args.cp_fault_on),
-                      pair_save=pair_save, stop_epoch=args.stop_at_epoch)
+                      pair_save=pair_save, stop_epoch=args.stop_at_epoch,
+                      machine_barrier=args.machine_barrier)
         plan = build_plan(Path(args.harness_dir), **kwargs)
         if plan.pair is not None:
             plan = choose_pair_start(plan, kwargs, args)

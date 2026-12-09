@@ -764,3 +764,23 @@ class SaveArgsTests(unittest.TestCase):
                    dict(save_tag="p3", save_from=70000), dict(save_tag="a b", save_from=1)):
             with self.assertRaises(gr.GateRunError):
                 gr.save_args(self._a(**kw))
+
+
+class MachineBarrierArgTests(unittest.TestCase):
+    setUp = PlanTests.setUp
+    tearDown = PlanTests.tearDown
+
+    def test_flag_passes_through_and_refuses_saves(self):
+        self.args.machine_barrier = True
+        plan = gr.build_plan(self.args, environ=self.env)
+        self.assertEqual(plan.argv[-1], "--machine-barrier")
+        self.args.save_tag, self.args.save_from = "p", 40000
+        with self.assertRaises(gr.GateRunError):
+            gr.build_plan(self.args, environ=self.env)
+
+    def test_progress_reads_barrier_logs(self):
+        run = self.base / "r"
+        run.mkdir()
+        (run / gr.TIMEBASE).write_text('{"epoch": 33000}\n', encoding="utf-8")
+        (run / "barrier-ap.log").write_text("33050 1 2\n33051 1", encoding="utf-8")
+        self.assertEqual(gr.read_progress(run), 33050)

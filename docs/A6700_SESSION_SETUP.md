@@ -948,6 +948,19 @@ python -m tools.research.a6700_gate_run --list-presets
   (`tx_seq`); bytes left in a machine's own outbound queue end the run. The old sync (two `query-status`
   round trips) was not a delivery proof and diverged under parallel load. `harness.json`
   `timebase.barrier_polls` counts boundaries by polls needed.
+- **Machine barrier (P-003b, opt-in):** `--machine-barrier` (spec key `machine_barrier = true`) lets
+  both machines pass boundaries without link frames on their own (emulators `60d1eab`); the harness
+  handles only held boundaries (frames, runctl stops, the `--epoch` stop) and merges the skipped rows
+  from `barrier-{ap,cp}.log`, so `timebase-samples.jsonl` is the same stream. Receipt: harness.json
+  `timebase.machine_barrier`, `.gate.json` `machine_barrier_stats`. Refused with `--save-tag`, link-*
+  targets and binaries without the property; `--until-hit` stops at the next held boundary. Rung e9590
+  to 46000 (`mb-*`): byte-identical gated and ungated, also 4 in parallel; 76.7 s -> 38.6 s ungated,
+  83.2 s -> 43.3 s gated. Not the default yet.
+- **Binary and long waits (F-090, F-091):** `--list-presets` and `--dry-run` print the binary path and
+  sha256; a `--qbin`/`QBIN` binary that differs from the preset's is a warning; `--like RUN` takes the
+  binary, preset and machine options of an earlier run. Start long runs with `--detach`, then
+  `--wait RUN` under a Bash timeout of 600000 ms (one progress line per minute), or a Monitor on
+  `<run>.gate.json`. `.gate.json` and harness.json carry `layout_rebind` (None = exact identity).
 - **Run spec (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative to
   the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`, `prefix`,
   `budget`; command-line flags win. The launcher gets its whole configuration from one generated

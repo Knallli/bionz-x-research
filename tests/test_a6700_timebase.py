@@ -311,3 +311,88 @@ class DeliveryBarrierTests(unittest.TestCase):
         self.assertTrue(conts and min(conts) > max(polls))
         self.assertEqual(clock.barrier_polls, {4: 1})
         self.assertEqual(clock.epochs, 1)
+
+
+class MachineBarrierTest(unittest.TestCase):
+    """P-003b --machine-barrier: skipped-boundary rows merge in epoch order; refusals."""
+
+    def _setup(self, ap_rows, cp_rows, epochs=10):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ap, cp = FakeMachine(13000, 130), FakeMachine(13000, 230)
+        clock = tb.LockstepClock(ap, cp, 1000)
+        clock.paused = {"ap": True, "cp": True}
+        clock.epochs = epochs
+        mb = tb.MachineBarrier(tmp.name, 50, "/tmp/x.sock")
+        for name, rows in (("ap", ap_rows), ("cp", cp_rows)):
+            Path(mb.log_path(name)).write_text("".join(f"{e} {ns} {ic}\n" for e, ns, ic in rows))
+            mb.files[name] = open(mb.log_path(name), encoding="ascii")
+            self.addCleanup(mb.files[name].close)
+        mb.enabled = True
+        clock.machine_barrier = mb
+        return clock, mb
+
+    def test_skipped_rows_merge_in_order_before_the_held_sample(self):
+        clock, mb = self._setup([(11, 11000, 110), (12, 12000, 120), (13, 13000, 130)],
+                                [(11, 11000, 210), (12, 12000, 220), (13, 13000, 230)])
+        clock.advance(lambda: 0, lambda: 0)
+        rows = [(r["epoch"], r["ap_icount"], r["cp_icount"]) for r in clock.skew.rows]
+        self.assertEqual(rows, [(11, 110, 210), (12, 120, 220), (13, 130, 230)])
+        self.assertEqual(clock.epochs, 13)
+        self.assertEqual(clock.errors, [])
+        self.assertEqual((mb.holds, mb.skipped, mb.row_mismatch), (1, 2, 0))
+
+    def test_partial_line_waits_for_the_next_hold(self):
+        clock, mb = self._setup([(11, 11000, 110), (12, 12000, 120), (13, 13000, 130)],
+                                [(11, 11000, 210), (12, 12000, 220), (13, 13000, 230)])
+        with open(mb.log_path("ap"), "a") as f:
+            f.write("14 14")             # half-written row of a later boundary is not read yet
+        clock.advance(lambda: 0, lambda: 0)
+        self.assertEqual(mb.buf["ap"], "14 14")
+
+    def test_held_row_differing_from_the_qmp_sample_is_an_error(self):
+        clock, mb = self._setup([(11, 11000, 110), (12, 12000, 999)],
+                                [(11, 11000, 210), (12, 12000, 220)])
+        clock.ap.v, clock.cp.v = 12000, 12000
+        clock.ap.i, clock.cp.i = 120, 220
+        clock.advance(lambda: 0, lambda: 0)
+        self.assertEqual(mb.row_mismatch, 1)
+        self.assertTrue(any("barrier log row" in e for e in clock.errors))
+
+    def test_missing_or_unequal_rows_refuse(self):
+        clock, _ = self._setup([(11, 11000, 110), (13, 13000, 130)],
+                               [(11, 11000, 210), (13, 13000, 230)])
+        with self.assertRaisesRegex(tb.TimebaseError, "skipped epoch 12"):
+            clock.advance(lambda: 0, lambda: 0)
+        clock, _ = self._setup([(11, 11000, 110), (12, 12000, 120)], [(11, 11000, 210)])
+        with self.assertRaisesRegex(tb.TimebaseError, "held epoch differs"):
+            clock.advance(lambda: 0, lambda: 0)
+
+    def test_binary_without_the_properties_fails_fast(self):
+        class Old(FakeMachine):
+            def gather(self, count, timeout_s=0):
+                self.replies = self.replies[count:]
+                return [tb.TimebaseError("Property 'timebase-barrier-stats' not found")] * count
+        clock = tb.LockstepClock(Old(0, 0), Old(0, 0), 1000)
+        clock.machine_barrier = tb.MachineBarrier(tempfile.gettempdir(), 50, "/tmp/x.sock")
+        with self.assertRaisesRegex(tb.TimebaseError, "predates emulators 60d1eab"):
+            clock.cont_all()
+        self.assertNotIn("cont", clock.ap.cmds)
+
+
+class MachineBarrierPlanTest(unittest.TestCase):
+    def _plan(self, **kw):
+        base = dict(side="both", dry_run=True, timebase="lockstep", runctl=True,
+                    stop_epoch=46000, machine_barrier=True)
+        base.update(kw)
+        return harness.build_plan(Path(tempfile.mkdtemp(prefix="mb")) / "h", **base)
+
+    def test_accepted_with_stop_epoch(self):
+        self.assertTrue(self._plan().machine_barrier)
+
+    def test_refusals(self):
+        for kw in (dict(stop_epoch=None),
+                   dict(pair_save={"tag": "t", "at_epoch": 40000}),
+                   dict(until=("link-first-ap-publish",))):
+            with self.assertRaises(harness.HarnessError, msg=kw):
+                self._plan(**kw)

@@ -420,6 +420,120 @@ def delivery_lag(status: dict, expected: dict) -> list:
     return lag
 
 
+#: QOM properties of the machine-side barrier (emulators 60d1eab, ``hw/arm/a6700-tbbarrier.h``).
+BARRIER_PROPS = ("timebase-barrier", "timebase-barrier-log", "timebase-barrier-hold-epoch",
+                 "timebase-barrier-stats")
+
+
+class MachineBarrier:
+    """Opt-in direct AP/CP epoch barrier (P-003b, ``--machine-barrier``).
+
+    Both machines quiesce at every boundary and exchange one message over a private unix socket;
+    boundaries with no link frame on either side and no hold resume without the harness.  Each
+    machine logs ``<epoch> <vclock_ns> <icount>`` per boundary to ``barrier-{ap,cp}.log``.  At the
+    next held boundary :meth:`merge` adds the skipped boundaries' rows to the skew record in epoch
+    order (the stream equals the M1 path's), and :meth:`check_held` compares the held boundary's
+    log row with the QMP sample.  ``hold_epoch`` (the stop epoch) always holds.
+    """
+
+    def __init__(self, rundir, hold_epoch: int, socket_path: str):
+        if hold_epoch <= 0:
+            raise TimebaseError("--machine-barrier needs a stop epoch (the hold epoch)")
+        self.rundir = str(rundir)
+        self.hold_epoch = hold_epoch
+        self.socket_path = socket_path
+        self.files: dict = {}
+        self.buf = {"ap": "", "cp": ""}
+        self.rows: dict = {"ap": {}, "cp": {}}
+        self.held_row: Optional[tuple] = None
+        self.holds = 0
+        self.skipped = 0
+        self.row_mismatch = 0
+        self.enabled = False
+
+    def log_path(self, name: str) -> str:
+        return f"{self.rundir}/barrier-{name}.log"
+
+    def enable(self, clock: "LockstepClock") -> None:
+        """Both machines paused after the load: check the binary, then arm (CP listens first)."""
+        got = clock._both([("qom-get", {"path": "/machine", "property": "timebase-barrier-stats"})])
+        for name, (reply,) in got.items():
+            if isinstance(reply, TimebaseError):
+                raise TimebaseError(
+                    f"{name}: --machine-barrier: the QEMU binary has no timebase-barrier properties "
+                    f"(it predates emulators 60d1eab): {reply}")
+        for name in ("cp", "ap"):
+            client = clock.clients[name]
+            spec = ("listen:" if name == "cp" else "connect:") + self.socket_path
+            for prop, value in (("timebase-barrier-log", self.log_path(name)),
+                                ("timebase-barrier-hold-epoch", self.hold_epoch),
+                                ("timebase-barrier", spec)):
+                try:
+                    client.command("qom-set", {"path": "/machine", "property": prop, "value": value})
+                except TimebaseError as exc:
+                    raise TimebaseError(f"{name}: --machine-barrier: qom-set {prop}: {exc}") from exc
+            self.files[name] = open(self.log_path(name), encoding="ascii")
+        self.enabled = True
+        clock._log(f"machine barrier on: socket {self.socket_path}, hold epoch {self.hold_epoch}")
+
+    def _read(self, name: str) -> None:
+        data = self.buf[name] + self.files[name].read()
+        lines = data.split("\n")
+        self.buf[name] = lines.pop()
+        for line in lines:
+            parts = line.split()
+            if len(parts) != 3:
+                raise TimebaseError(f"{name}: bad barrier log row {line!r}")
+            epoch, ns, icount = (int(x) for x in parts)
+            self.rows[name][epoch] = (ns, icount)
+
+    def merge(self, clock: "LockstepClock") -> int:
+        """At a held boundary (both paused): record the skipped boundaries, return the held epoch."""
+        for name in ("ap", "cp"):
+            self._read(name)
+        ra, rc = self.rows["ap"], self.rows["cp"]
+        held_ap = max(ra) if ra else None
+        held_cp = max(rc) if rc else None
+        if held_ap is None or held_ap != held_cp or held_ap <= clock.epochs:
+            raise TimebaseError(f"machine barrier: held epoch differs or did not advance "
+                                f"(ap {held_ap}, cp {held_cp}, harness at {clock.epochs})")
+        held = held_ap
+        for epoch in range(clock.epochs + 1, held):
+            if epoch not in ra or epoch not in rc:
+                raise TimebaseError(f"machine barrier: no log row for skipped epoch {epoch}")
+            (ans, aic), (cns, cic) = ra.pop(epoch), rc.pop(epoch)
+            row = clock.skew.add(epoch, ans, cns, aic, cic)
+            if row["skew_ns"] != 0:
+                clock.errors.append(f"epoch {epoch}: skew {row['skew_ns']} ns (expected 0)")
+            self.skipped += 1
+        stale = [e for e in list(ra) + list(rc) if e < held]
+        if stale:
+            raise TimebaseError(f"machine barrier: log rows before the harness epoch: {sorted(stale)[:4]}")
+        self.held_row = (ra.pop(held), rc.pop(held))
+        clock.epochs = held - 1
+        self.holds += 1
+        return held
+
+    def check_held(self, clock: "LockstepClock", row: dict) -> None:
+        """The QMP sample of the held boundary must equal both machines' log rows."""
+        if self.held_row is None:
+            return
+        (ap, cp), self.held_row = self.held_row, None
+        if (row["ap_vclock_ns"], row["ap_icount"]) != ap or (row["cp_vclock_ns"], row["cp_icount"]) != cp:
+            self.row_mismatch += 1
+            clock.errors.append(f"epoch {row['epoch']}: barrier log row {ap}/{cp} differs from the "
+                                f"QMP sample {row}")
+
+    def close(self) -> None:
+        for f in self.files.values():
+            f.close()
+
+    def summary(self) -> dict:
+        return {"enabled": self.enabled, "hold_epoch": self.hold_epoch, "holds": self.holds,
+                "skipped": self.skipped, "row_mismatch": self.row_mismatch,
+                "logs": {n: self.log_path(n) for n in ("ap", "cp")}}
+
+
 class LockstepClock:
     """Boundary driver for two QMP-attached machines (lockstep) or a sampler (icount)."""
 
@@ -458,6 +572,8 @@ class LockstepClock:
         self.delivery: Optional[Callable[[], dict]] = None
         #: boundaries by the number of link-status polls they needed (1 = delivered at once)
         self.barrier_polls: dict = {}
+        #: Opt-in machine-side barrier (:class:`MachineBarrier`); armed by the first ``cont_all``.
+        self.machine_barrier: Optional[MachineBarrier] = None
 
     def _note_stop(self, name: str, count: int) -> None:
         if count:
@@ -687,6 +803,9 @@ class LockstepClock:
 
     def cont_all(self) -> None:
         """Resume both machines (fire-and-forget ``cont``, as at a boundary)."""
+        mb = self.machine_barrier
+        if mb is not None and not mb.enabled:
+            mb.enable(self)
         for name, client in self.clients.items():
             self.paused[name] = False
             client.send_requests([("cont", None)], expect_reply=False)
@@ -714,6 +833,9 @@ class LockstepClock:
         t0 = pc()
         if self._t_cont is not None:
             self.wall["run"] += t0 - self._t_cont
+        mb = self.machine_barrier
+        if mb is not None and mb.enabled:
+            mb.merge(self)   # skipped boundaries -> skew record; epochs = held - 1
         rounds = 0
         polls = 0
         got = None
@@ -760,6 +882,8 @@ class LockstepClock:
         t = pc()
         row = self._add_sample(got, self.epochs) if got is not None else self.sample(self.epochs)
         self.wall["sample"] += pc() - t
+        if mb is not None and mb.enabled:
+            mb.check_held(self, row)
         if row["skew_ns"] != 0:
             self.errors.append(f"epoch {self.epochs}: skew {row['skew_ns']} ns (expected 0)")
         if on_boundary is not None:   # E9413: the pair snapshot runs here, both machines paused
@@ -797,6 +921,8 @@ class LockstepClock:
         if self.read_verdicts:
             out["runctl"] = {"verdicts_read": True, "mid_quantum_stops": self.mid_quantum_stops,
                              "terminal_machine": (self.terminal or {}).get("machine")}
+        if self.machine_barrier is not None:
+            out["machine_barrier"] = self.machine_barrier.summary()
         if self.quit_outcomes is not None:
             out["quit_outcomes"] = dict(self.quit_outcomes)
         out.update(self.skew.summary())
