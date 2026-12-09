@@ -345,10 +345,11 @@ Rules for the shared CP program:
 - `function=0x...` must be a real function entry. For an interior address use
   `get_xrefs_to`/`get_xrefs_from`, or disassemble the bytes with `capstone` (the QEMU build
   venv has 5.0.7).
-- For byte-level strings, references and direct callers, use
-  `venv/bin/python -m tools.research.cp_image_index artifacts/a6700-boot/cp-fw/cpapp-b.bin
-  --base 0x108000 query ...` (strings/xref/callers/mmio). It is a raw pattern scan and
-  labels every function as heuristic.
+- For byte-level strings, references, callers, jump tables and MMIO offsets, use
+  `a6700_refs` (section 2.11), the one static-query entry point: `find REGEX` (strings and
+  their references), `who` / `who --data` (callers, xrefs), `strings`, `switch`, `check`,
+  `mmio`, `mmio --census` (F-030). `cp_image_index` remains only as the raw scanner behind
+  `find` and `mmio --census`.
 - The E9217 entry points are listed below; add a row only with a new evidence receipt.
 
 | Address | Role in E9217 | Used by |
@@ -659,7 +660,31 @@ python -m tools.research.a6700_refs who 0x6BB232          # snaps to fn 0x6BB1FC
 python -m tools.research.a6700_refs tree 0xB818B2 --depth 4
 python -m tools.research.a6700_refs vtable 0xD050AC       # slots, RTTI class, constructors
 python -m tools.research.a6700_refs vcalls --offset 0x64 --class DevCmdSetLineOut [--local]
+python -m tools.research.a6700_refs switch 0x1BC13A [--case 0x19]  # TBB/TBH: base = insn + 4
+python -m tools.research.a6700_refs strings 0x591F04      # strings of a function (LDR, MOVW/MOVT, ADR)
+python -m tools.research.a6700_refs check 0x6BB230 0x6CEF27  # entry, instruction start or mid-insn
+python -m tools.research.a6700_refs mmio 0xD4E3EC         # offsets R/W through a base or base table
+python -m tools.research.a6700_refs mmio --census --prefix 0xF541 --pages
+python -m tools.research.a6700_refs find 'dmm_module'     # strings by regex and their references
 python -m tools.research.a6700_refs build                 # rebuild and print row counts and timing
+```
+
+- `switch` takes the TBB/TBH address (any other address lists every table of its function);
+  the index also records each case target as a `tbb-case`/`tbh-case` reference, so `who` on a
+  case target names the table. `check` strips the Thumb bit and is the gate and note check of
+  F-008. `mmio` is a linear decode per site that materializes the value (unconditional `b`
+  followed, conditional branches not); a base passed to an accessor is listed, not traced.
+
+Sibling query tools (same conventions, `--json`):
+
+```sh
+# guest RAM of a saved pair rung, offline (no QEMU): CP addresses are identity-mapped PAs,
+# AP addresses are PAs (RAM at 0x4_0000_0000); first read per rung indexes the vmstate (~10 s)
+python3 -m tools.research.a6700_ram --rung e9590 --cp 0x1705D04 --len 0x20 --words   # WSL
+python -m tools.research.a6700_ram --store '\\wsl.localhost\Debian\home\<user>\a6700-xfs\store' \
+    --rung e9590 --cp 0x1239438 --ptrs                    # Windows: the symlink target
+python -m tools.research.evidence_digest E9572..E9625 [--sections title,result,corrections,next]
+python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/dumps/<state-3>
 ```
 
 - Addresses are Ghidra addresses (file offset + `0x108000`), the `a6700_disasm --space ghidra`
