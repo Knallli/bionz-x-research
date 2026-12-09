@@ -18,6 +18,7 @@ from tools.research import avcam_leaf_specs as leaf_specs
 from tools.research import avcam_linked_v2_specs as lv2
 from tools.research import avcam_linked_v9_specs as lv9
 from tools.research import avcam_s9r_tag_v3_specs as tv3
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = REPO_ROOT / "docs" / "avcam-map"
@@ -179,6 +180,7 @@ class S1HarnessV17(S1HarnessV16):
 class OfflineS9RS1BandUipcVpoolV17UpgradesTests(unittest.TestCase):
     """Offline CI checks for s1-band-upgrades-5.jsonl and verbatim 0x635e0c3c utimer sync-msg replay."""
 
+    @doc_pin
     def test_s1_band_upgrades_5_ledger_is_valid_sorted_and_disjoint(self) -> None:
         self.assertTrue(S1_UPGRADES_5_LEDGER.is_file())
         self.assertTrue(EVIDENCE_PATH.is_file())

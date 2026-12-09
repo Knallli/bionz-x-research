@@ -32,6 +32,7 @@ from src.a6400.targets import (
     profile_ids,
     registry_dict,
 )
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED_A6400_KALLSYMS = (
@@ -318,6 +319,7 @@ class TestCxd90014Registry(unittest.TestCase):
         with self.assertRaises(ValueError):
             TargetRegistry((ILCE_6000,), soc="CXD90042")
 
+    @doc_pin
     def test_ilce_6000_is_a_sourced_reference_profile(self):
         self.assertEqual(ILCE_6000.status, STATUS_REFERENCE)
         self.assertEqual(ILCE_6000.soc, SOC_CXD90014)
@@ -338,6 +340,7 @@ class TestIlce7cUsbIdentity(unittest.TestCase):
     def setUp(self):
         self.profile = get_profile("ilce_7c")
 
+    @doc_pin
     def test_usb_and_product_code_cite_external_receipt(self):
         receipt = "docs/evidence/external-ilce7c-usb-ids/README.md"
         self.assertEqual(self.profile.product_code, "0032852231")

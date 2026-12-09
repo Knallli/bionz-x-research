@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from elftools.elf.elffile import ELFFile
 
 from tools.research import build_debug_patch_module as builder
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 
 class ExportParsingTests(unittest.TestCase):
@@ -49,6 +50,7 @@ class CarrierPreparationTests(unittest.TestCase):
 
 
 class ModuleSourceInvariantTests(unittest.TestCase):
+    @doc_pin
     def test_patch_source_keeps_the_two_exact_descriptor_arrays(self):
         source = (builder.ROOT / 'tools/native_camera/a6400_dbg_patch.c').read_text(encoding='utf-8')
         self.assertIn('0x4d, 0x00, 0x53, 0x00, 0x46, 0x00, 0x54, 0x00', source)

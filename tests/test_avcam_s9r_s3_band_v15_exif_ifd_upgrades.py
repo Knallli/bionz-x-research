@@ -20,6 +20,7 @@ from tools.research import avcam_linked_v4_specs as lv4
 from tools.research import avcam_linked_v6_specs as lv6
 from tools.research import avcam_linked_v9_specs as lv9
 from tools.research import avcam_s9r_tag_v3_specs as tv3
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = REPO_ROOT / "docs" / "avcam-map"
@@ -376,6 +377,7 @@ class _ReplayHarnessE5015(lv9.LinkedHarnessV9):
 class OfflineS9RS3BandV15ExifIfdTests(unittest.TestCase):
     """Offline CI checks for s3-band-functions-1/2.jsonl, s3-band-upgrades-2.jsonl, and 0x63a92a70."""
 
+    @doc_pin
     def test_ledgers_are_sorted_disjoint_and_shard_synced(self) -> None:
         self.assertTrue(FN1_LEDGER.is_file())
         self.assertTrue(FN2_LEDGER.is_file())

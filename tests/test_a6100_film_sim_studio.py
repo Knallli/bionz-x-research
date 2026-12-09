@@ -12,6 +12,7 @@ except ImportError:
     np = None
 
 from mods.film_sims import studio_core as sc
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,6 +109,7 @@ class TestFilmSimStudioCore(unittest.TestCase):
             self.assertIn("#define EC_GAMMA_PA 0x03e553b0u", l61)
             self.assertIn("#define REFADR0_PA 0x044acd37u", l61)
 
+    @doc_pin
     def test_live_picker_sources_encode_a6100_and_a6400_targets(self):
         live_hdr = (ROOT / "mods/film_sims/live_picker/film_sim_live_data.h").read_text(encoding="utf-8")
         for needle in (

@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.native_camera.mlv2 import ilce7rm4a_layout as layout
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MLV2 = ROOT / 'tools/native_camera/mlv2'
@@ -163,6 +164,7 @@ class TestIlce7rm4aWiring(unittest.TestCase):
         for row in ('event_ctor', 'event_push'):
             self.assertEqual(layout.LIBOBJ_EVENTS[row]['a7rm4a'] & 1, 1)       # Thumb entries
 
+    @doc_pin
     def test_build_and_package_know_the_target(self):
         self.assertIn('"ilce_7rm4a"', (MLV2 / 'package.py').read_text(encoding='utf-8'))
         build = (MLV2 / 'build_wsl.sh').read_text(encoding='utf-8')

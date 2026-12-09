@@ -9,15 +9,18 @@ from __future__ import annotations
 import re
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "PLATFORM_MODEL.md"
 
 
 class PlatformModelTests(unittest.TestCase):
+    @doc_pin
     def test_the_document_exists(self) -> None:
         self.assertTrue(DOC.is_file(), "docs/PLATFORM_MODEL.md is the platform deliverable")
 
+    @doc_pin
     def test_every_cited_table_names_an_image_hash(self) -> None:
         """The provenance may sit in the citation's paragraph, not on its own line."""
         text = DOC.read_text()
@@ -30,12 +33,14 @@ class PlatformModelTests(unittest.TestCase):
                 f"{table} is cited without an image hash or an evidence id",
             )
 
+    @doc_pin
     def test_the_document_states_the_flash_boundary(self) -> None:
         text = DOC.read_text().lower()
         self.assertIn("crc32", text, "the integrity mechanism must be named")
         self.assertIn("md5", text)
         self.assertIn("unknown", text, "what remains unverified must be stated as unknown")
 
+    @doc_pin
     def test_the_document_does_not_claim_a_boot_acceptance(self) -> None:
         """A bare substring check cannot tell a claim from its denial, so this reads the sentence.
 
@@ -55,6 +60,7 @@ class PlatformModelTests(unittest.TestCase):
                 f"the platform model states a boot claim without qualification: {sentence!r}")
         self.assertNotIn("custom firmware is now possible", text)
 
+    @doc_pin
     def test_every_claim_cites_an_evidence_record(self) -> None:
         text = DOC.read_text()
         ids = set(re.findall(r"E0\d{3}", text))

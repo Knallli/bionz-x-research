@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -167,6 +168,7 @@ class ImolaNewlineEncstateTest(unittest.TestCase):
             self.assertIn("0x%x" % (va - 0x1A8), row["identity"], row["fn_va"])
             self.assertIn("0x645710dc+0x9c*%d" % TABLE_IDX[k], row["identity"], row["fn_va"])
 
+    @doc_pin
     def test_record_has_no_refuted_claims(self) -> None:
         text = EVIDENCE.read_text(encoding="utf-8") + CONS.read_text(encoding="utf-8") + SITES.read_text(encoding="utf-8")
         for phrase in ("42 distinct `string_va`", "No store outside the", "only reached from the `exec_host_msg`",
@@ -212,11 +214,13 @@ class ImolaNewlineEncstateTest(unittest.TestCase):
                 if row["fn_va"] == fn:
                     self.assertNotIn("(event id ?)", row["reachable_by"], fn)
 
+    @doc_pin
     def test_late_entries_are_renamed(self) -> None:
         text = CONS.read_text(encoding="utf-8") + SITES.read_text(encoding="utf-8") + EVIDENCE.read_text(encoding="utf-8")
         for late in ("0x639e0cd6", "0x639cccb6", "0x639dcdd0", "0x639dcd64", "0x639dc844"):
             self.assertNotIn(late, text)
 
+    @doc_pin
     def test_evidence_record_exists(self) -> None:
         text = EVIDENCE.read_text(encoding="utf-8")
         self.assertIn("E4056", text)

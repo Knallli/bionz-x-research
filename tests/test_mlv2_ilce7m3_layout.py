@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from tools.native_camera.mlv2 import ilce7m3_layout as layout
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MLV2 = ROOT / 'tools/native_camera/mlv2'
@@ -127,6 +128,7 @@ class TestIlce7m3Wiring(unittest.TestCase):
         build = (MLV2 / 'build_wsl.sh').read_text(encoding='utf-8')
         self.assertIn('-DMLV2_TARGET_ILCE7M3=1', build)
 
+    @doc_pin
     def test_gcc_build_is_neon_free_and_runs_in_ci(self):
         build = (MLV2 / 'build_wsl.sh').read_text(encoding='utf-8')
         self.assertIn('target_defs=(-DMLV2_TARGET_ILCE7M3=1 -mfpu=vfpv3-d16)', build)

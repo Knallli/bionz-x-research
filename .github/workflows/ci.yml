@@ -103,6 +103,7 @@ jobs:
       - name: Run local/CI parity guardrails and knowledge map check
         run: |
           python -m tools.research.knowledge_map check
+          python -m tools.research.a6700_summaries --check
           python -m tools.research.ci_check --summary
 
       - name: Check claim-coverage ledger
@@ -145,10 +146,14 @@ jobs:
 
       - name: Run doc/status verification (docs-only PR)
         if: needs.changes.outputs.docs_only == 'true'
+        env:
+          PRISM_DOC_TESTS: "1"
         run: python -m unittest tests.test_knowledge_map tests.test_research_status_sync tests.test_research_status_dashboard tests.test_avcam_status_svg tests.test_pages_site -q
 
       - name: Run full offline test suite
         if: needs.changes.outputs.docs_only != 'true'
+        env:
+          PRISM_DOC_TESTS: "1"
         run: python -m unittest discover -s tests -q
 
   native-probes:

@@ -2,6 +2,7 @@
 import re
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 # The tracked file is AGENTS.MD; accept either casing so case-sensitive filesystems
@@ -30,6 +31,7 @@ class TestAgentsMdArchiveIntegrity(unittest.TestCase):
         size = self.agents_md.stat().st_size
         self.assertLess(size, 12_288, f"{self.agents_md.name} grew too large ({size} bytes); keep historical logs in docs/archives/")
 
+    @doc_pin
     def test_archive_exists_and_preserves_all_historical_records(self):
         self.assertTrue(ARCHIVE_MD.is_file(), f"missing archive {ARCHIVE_MD}")
         archive_text = ARCHIVE_MD.read_text(encoding="utf-8")

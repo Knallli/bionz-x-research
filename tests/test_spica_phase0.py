@@ -14,6 +14,7 @@ from pathlib import Path
 import sys
 import unittest
 import uuid
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -283,6 +284,7 @@ class ShippedMapTests(unittest.TestCase):
         self.assertEqual(result["counts"]["anchors"], 35)
         self.assertGreater(result["overall"]["maturity"], 0.0)
 
+    @doc_pin
     @unittest.skipUnless((ROOT / "docs" / "spica-map" / "denominators.json").is_file(),
                          "docs/spica-map is not present")
     def test_committed_page_block_is_current(self) -> None:

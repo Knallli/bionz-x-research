@@ -302,6 +302,8 @@ def check_guardrail_tests(root: Path, include_self: bool = True) -> CheckResult:
     if include_self:
         modules.append("tests.test_ci_check")
 
+    # Guardrails include doc/source-text pins (tests/doc_pins.py); always run them here.
+    os.environ["PRISM_DOC_TESTS"] = "1"
     loader = unittest.TestLoader()
     suite = unittest.TestSuite()
     for mod in modules:

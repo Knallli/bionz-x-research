@@ -26,6 +26,7 @@ from src.a6400.mod_manager.usb_driver import (
     parse_hardware_id,
 )
 from tools.mod_manager_gui import API_DISPATCH_METHODS, ModManagerApi
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 MSC = UsbDeviceRecord("USB\\VID_054C&PID_0CA8\\1", 0x054C, 0x0CA8, None, "USBSTOR", "USB Mass Storage Device")
 MSC_WINUSB = UsbDeviceRecord("USB\\VID_054C&PID_0CA8\\1", 0x054C, 0x0CA8, None, "WinUSB", "ILCE-6400")
@@ -99,6 +100,7 @@ class ClassificationTests(unittest.TestCase):
         self.assertEqual(parse_hardware_id("USB\\VID_03F0&PID_0491&REV_0100&MI_02"), (0x03F0, 0x0491, 2))
         self.assertIsNone(parse_hardware_id("HID\\VID_054C"))
 
+    @doc_pin
     def test_senser_pids_match_pmca(self):
         sony = PROJECT_ROOT / "Sony-PMCA-RE" / "pmca" / "usb" / "sony.py"
         if not sony.is_file():

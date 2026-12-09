@@ -43,6 +43,7 @@ import unittest
 from project_paths import PROJECT_ROOT
 from src.a6400.targets.catalog import DEFAULT_REGISTRY
 from tests.test_qemu_emmc import NATIVE_AVAILABLE, QEMU
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 
 EXPECTED_BODY_MAP = {
@@ -73,6 +74,7 @@ def _load_rear_panel_module():
 class HostContractParityTests(unittest.TestCase):
     """Host-independent checks covering all 8 modeled bodies and rear_panel touch."""
 
+    @doc_pin
     def test_all_registered_targets_have_qemu_machine_definitions(self):
         registered_ids = set(DEFAULT_REGISTRY.ids())
         self.assertEqual(registered_ids, set(EXPECTED_BODY_MAP.keys()))
@@ -122,6 +124,7 @@ class HostContractParityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rp.send_touch_event(qmp, "pinch", 0.5, 0.5)
 
+    @doc_pin
     def test_touch_int_repeat_property_and_asserted_only_timer(self):
         src = (PROJECT_ROOT / "emulators/qemu-a6400/qemu-overlay/hw/misc/cxd90045_touch.c").read_text(
             encoding="utf-8"

@@ -39,6 +39,7 @@ from tools.research import avcam_dashboard as dashboard
 from tools.research import avcam_leaf_specs as leaf_specs
 from tools.research import avcam_linked_v3_specs as lv3
 from tools.research import avcam_linked_v4_specs as lv4
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = REPO_ROOT / "docs" / "avcam-map"
@@ -62,6 +63,7 @@ STATIC_ATEXIT_0X63A80720_HEX = (
 class OfflineS9RS3BandUnmappedAndUpgradesTests(unittest.TestCase):
     """Offline CI checks for s3-band-functions-1.jsonl, s3-band-upgrades-1.jsonl, and 0x63a80720."""
 
+    @doc_pin
     def test_s3_band_ledgers_are_valid_sorted_disjoint_and_counted(self) -> None:
         self.assertTrue(S3_FUNCTIONS_LEDGER.is_file())
         self.assertTrue(S3_UPGRADES_LEDGER.is_file())

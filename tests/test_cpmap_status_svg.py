@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 
 from tools.research import cpmap_dashboard as dashboard
 from tools.research import render_cpmap_status as renderer
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACKED_MAP = ROOT / "docs" / "a6700-cp" / "cp-map"
@@ -83,6 +84,7 @@ class CpmapTrackedMapTests(unittest.TestCase):
             self.assertNotIn("bytes", data, shard.name)
             self.assertNotIn("strings", data, shard.name)
 
+    @doc_pin
     def test_hub_links_its_map_readme_and_status_image(self) -> None:
         text = HUB.read_text(encoding="utf-8")
         self.assertIn("a6700-cp/cp-map/README.md", text)

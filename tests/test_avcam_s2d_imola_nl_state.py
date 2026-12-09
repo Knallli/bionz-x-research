@@ -20,6 +20,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -93,6 +94,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
         cls.ledger_text = LEDGER.read_text(encoding="utf-8")
         cls.consumer_text = CONSUMERS.read_text(encoding="utf-8")
 
+    @doc_pin
     def test_counts(self) -> None:
         self.assertEqual(len(self.rows), SITES)
         self.assertEqual(len({r["string_va"] for r in self.rows}), TEXTS)
@@ -107,6 +109,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
             sizes[r["fn_size"]] = sizes.get(r["fn_size"], 0) + 1
         self.assertEqual(sizes, FN_SIZES)
 
+    @doc_pin
     def test_required_keys(self) -> None:
         for r in self.rows:
             with self.subTest(site=r.get("ldr_va")):
@@ -115,6 +118,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
             with self.subTest(fn=c.get("fn_va")):
                 self.assertEqual(set(c), CONSUMER_KEYS)
 
+    @doc_pin
     def test_rows_are_self_consistent(self) -> None:
         ldrs = [int(r["ldr_va"], 16) for r in self.rows]
         adds = [int(r["add_va"], 16) for r in self.rows]
@@ -149,6 +153,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
                     self.assertRegex(arg["offset"], STACK_RE)
                     self.assertTrue(arg["source"])
 
+    @doc_pin
     def test_prefix_distribution(self) -> None:
         counts = {p: 0 for p in PREFIXES}
         for r in self.rows:
@@ -161,6 +166,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
         self.assertEqual(counts, {"[IMLCMNSTATE]": 22, "[IMLCMN    ]": 5, "[IMLADEC   ]": 3,
                                   "execute_msg": 2, "handler": 2})
 
+    @doc_pin
     def test_corrected_entries(self) -> None:
         by_fn = {c["fn_va"]: c for c in self.consumers}
         self.assertEqual(set(by_fn), FN_VAS)
@@ -177,6 +183,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
         for late in LATE_ENTRIES:
             self.assertNotIn(late, fn_keys)
 
+    @doc_pin
     def test_consumers_match_sites(self) -> None:
         by_fn = {c["fn_va"]: c for c in self.consumers}
         for r in self.rows:
@@ -189,6 +196,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
         self.assertIn("state byte [r1+2]", " ".join(r["gate"] for r in self.rows))
         self.assertIn("0x639cd0d8", self.evidence)
 
+    @doc_pin
     def test_refuted_phrases_absent(self) -> None:
         for bad in REFUTED_LEDGER:
             with self.subTest(ledger=bad):
@@ -198,6 +206,7 @@ class ImolaNewlineStateTest(unittest.TestCase):
             with self.subTest(record=bad):
                 self.assertNotIn(bad, self.evidence)
 
+    @doc_pin
     def test_evidence_record(self) -> None:
         self.assertIn("dd8f8d0cc74ad4b70100e5728cf8b159b5155e7fb50eaf1147b99c9054740209", self.evidence)
         self.assertIn("Status:** `revised`", self.evidence)

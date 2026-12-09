@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.native_camera.mlv2 import a7c_layout as layout
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 BINS_ROOT = Path(os.environ.get('A7C_BINS_ROOT', '')) if os.environ.get('A7C_BINS_ROOT') else None
@@ -56,6 +57,7 @@ class TestA7CLayout(unittest.TestCase):
 
 
 class TestA7CTargetWiring(unittest.TestCase):
+    @doc_pin
     def test_mlv2_sources_define_a7c_target(self):
         mlv2_dir = ROOT / 'tools/native_camera/mlv2'
         self.assertIn('MLV2_TARGET_A7C', (mlv2_dir / 'mlv2.h').read_text(encoding='utf-8'))
@@ -65,6 +67,7 @@ class TestA7CTargetWiring(unittest.TestCase):
         self.assertIn('a7c', (mlv2_dir / 'package.py').read_text(encoding='utf-8'))
         self.assertIn('a7c', (mlv2_dir / 'build_wsl.sh').read_text(encoding='utf-8'))
 
+    @doc_pin
     def test_header_plt_offsets_match_the_layout(self):
         header = (ROOT / 'tools/native_camera/mlv2/mlv2.h').read_text(encoding='utf-8')
         block = re.split(r'#(?:elif|else|endif)\b', header.split('#elif defined(MLV2_TARGET_A7C)', 1)[1], maxsplit=1)[0]

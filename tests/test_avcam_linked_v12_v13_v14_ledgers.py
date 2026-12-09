@@ -9,6 +9,7 @@ import unittest
 from tools.research import avcam_linked_v12_specs as lv12
 from tools.research import avcam_linked_v13_specs as lv13
 from tools.research import avcam_linked_v14_specs as lv14
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP_DIR = ROOT / "docs" / "avcam-map"
@@ -75,6 +76,7 @@ class TestAvcamLinkedV12V13V14Ledgers(unittest.TestCase):
             self.assertGreaterEqual(len(r["ldr_sites"]), 1)
             self.assertEqual(len(r["body_sha256"]), 64)
 
+    @doc_pin
     def test_shard_accounting_and_evidence_files(self) -> None:
         s9r = json.loads((MAP_DIR / "shards" / "S9R_residue.json").read_text(encoding="utf-8"))
         fn = s9r["functions"]

@@ -19,6 +19,7 @@ import unittest
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -34,6 +35,7 @@ CUSTOM_OS_AVAILABLE = (PROJECT_ROOT / "custom_os/usb/a6400_composite_fn.c").is_f
 
 @unittest.skipUnless(CUSTOM_OS_AVAILABLE, "Optional gitignored custom_os tree absent")
 class CompositeSourceTests(unittest.TestCase):
+    @doc_pin
     def test_start_helper_builds_uvc_interfaces(self):
         text = (PROJECT_ROOT / "custom_os/launcher/usb_gift_start.c").read_text()
         self.assertIn("g_uvc_vc_desc", text)
@@ -42,6 +44,7 @@ class CompositeSourceTests(unittest.TestCase):
         self.assertIn("g_interfaces[3].uc_num_if_tables = 2", text)
         self.assertIn("g_config.uc_num_interfaces = 4", text)
 
+    @doc_pin
     def test_driver_registers_uvc_and_answers_probe(self):
         text = (PROJECT_ROOT / "custom_os/usb/a6400_composite_fn.c").read_text()
         self.assertIn('a6400_uvc_vs_driver.interface = 3', text)

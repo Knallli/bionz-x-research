@@ -13,6 +13,14 @@ is required and no test may touch USB or the device.
 python3 -m unittest discover -s tests -q
 ```
 
+Documentation and source-text pin tests (marked `@doc_pin`, see `tests/doc_pins.py`) are
+skipped in that default loop and run when `PRISM_DOC_TESTS=1` is set; CI and
+`tools.research.ci_check` always set it:
+
+```powershell
+$env:PRISM_DOC_TESTS = "1"; .\venv\Scripts\python.exe -m unittest discover -s tests -q
+```
+
 Structure/target/docs contracts on their own (also what CI runs):
 
 ```powershell

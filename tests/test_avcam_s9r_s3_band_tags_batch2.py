@@ -32,6 +32,7 @@ from unicorn.arm_const import (
 )
 
 from tests.test_avcam_s2d_seven_binary_tags_and_contracts import SCRATCH
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 AVCAM_BASE = 0x635C6000
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -141,6 +142,7 @@ def _find_sqlite_db() -> Path | None:
 class TestAvcamS9rS3BandTagsBatch2(unittest.TestCase):
     """Offline cleanroom + 7-binary Unicorn verification for E5013."""
 
+    @doc_pin
     def test_s9r_s3_band_16_tags_shard_state_and_evidence_doc(self) -> None:
         self.assertEqual(len(PURE_S3_S9R_TAGS_BATCH2), 16)
         self.assertEqual(len(S3_S9R_BATCH2_RECIPES), 78)

@@ -31,6 +31,7 @@ from tools.research import avcam_linked_v3_specs as lv3
 from tools.research import avcam_linked_v6_specs as lv6
 from tools.research import avcam_linked_v9_specs as lv9
 from tools.research import avcam_s9r_tag_v3_specs as tv3
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = REPO_ROOT / "docs" / "avcam-map"
@@ -253,6 +254,7 @@ class _ReplayHarnessE5017(_ReplayHarnessE5016):
 class OfflineS9RS3BandV20BkupNzGraphTests(unittest.TestCase):
     """Offline CI checks for s3-band-upgrades-4.jsonl and verbatim 0x63d6a930 byte/word object guard."""
 
+    @doc_pin
     def test_ledger_is_sorted_disjoint_and_shard_synced(self) -> None:
         self.assertTrue(UP4_LEDGER.is_file())
         self.assertTrue(EVIDENCE_PATH.is_file())

@@ -34,6 +34,7 @@ from unicorn.arm_const import (
 )
 
 from tests.test_avcam_s2d_seven_binary_tags_and_contracts import SCRATCH
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 AVCAM_BASE = 0x635C6000
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +138,7 @@ def _find_sqlite_db() -> Path | None:
 class TestAvcamS2cGolfshotTrkCompleteClosure(unittest.TestCase):
     """Offline cleanroom + 7-binary Unicorn verification closing live S2C (E5012)."""
 
+    @doc_pin
     def test_s2c_100pct_live_shard_state_and_evidence_doc(self) -> None:
         self.assertEqual(len(GOLFSHOT_REAL_12), 12)
         self.assertEqual(len(GOLFSHOT_TRK_179_RECIPES), 179)

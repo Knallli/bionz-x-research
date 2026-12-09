@@ -9,6 +9,7 @@ import unittest
 
 from tools.research import avcam_a7m3_sensor_timing as st
 from tools.research import avcam_a7m3_vmax_patch as vp
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,6 +48,7 @@ class VmaxPatchTests(unittest.TestCase):
             src.write_bytes(_synthetic())
             self.assertEqual(vp.main([str(src), str(Path(t, "o.bin")), "--set", "19=4064"]), 2)
 
+    @doc_pin
     def test_run_sh_patches_only_the_run_copy(self) -> None:
         text = (ROOT / "emulators" / "qemu-a6400" / "run.sh").read_text()
         block = text[text.index('if [ -n "${AVCAM_MODE_VMAX:-}" ]'):]

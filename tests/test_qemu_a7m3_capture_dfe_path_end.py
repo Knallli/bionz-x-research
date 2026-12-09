@@ -25,6 +25,7 @@ from tests.test_qemu_emmc import NATIVE_AVAILABLE, QEMU
 from tests import test_qemu_liveview
 from project_paths import PROJECT_ROOT
 from tests.test_qemu_media import qtest_machine, sio3_exchange, submicro_crc, temporary_media
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 DFE_TOP = 0xFC0A0000
 FE_DMAC = 0xFC01D000
@@ -171,6 +172,7 @@ class QemuSubmicroMemTests(unittest.TestCase):
 
 
 class RunShWiringTests(unittest.TestCase):
+    @doc_pin
     def test_run_sh_maps_dfe_path_end(self):
         text = (PROJECT_ROOT / 'emulators/qemu-a6400/run.sh').read_text(encoding='utf-8')
         self.assertIn('MACHINE="$MACHINE,dfe-path-end=on"', text)

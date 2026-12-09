@@ -62,6 +62,7 @@ from tests.test_avcam_s1b_all_tags_spec_ready_closure import (
 from tests.test_avcam_s1b_uipc_commands import _find_extracted_tar_root
 from tools.research import avcam_linked_v3_specs as lv3
 from tools.research import avcam_linked_v4_specs as lv4
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 AVCAM_BASE = 0x635C6000
 S1_BAND_MIN = 0x635C6000
@@ -231,6 +232,7 @@ def _find_sqlite_db() -> Path | None:
 class TrackedS9rS1BandTagsClosureTests(unittest.TestCase):
     """Always-run CI checks for the 7 PR-#931-disjoint pure Slot-1 S9R tags and synthetic Thumb-2 contract."""
 
+    @doc_pin
     def test_all_7_pure_s1_band_s9r_tags_are_spec_ready_and_in_band(self) -> None:
         self.assertEqual(len(PURE_S1_S9R_TAGS_7), 7)
         self.assertEqual(len(E3106_NEW_FAST_82), 82)

@@ -11,6 +11,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -192,6 +193,7 @@ class ImolaNewlineOpaATest(unittest.TestCase):
             self.assertEqual(mine_ldr & {r["ldr_va"] for r in old}, set())
             self.assertEqual(mine_str & {r["string_va"] for r in old}, set())
 
+    @doc_pin
     def test_corrections_are_applied(self) -> None:
         rows = {r["ldr_va"]: r for r in self.rows}
         self.assertIn("handler+0x828", rows["0x639c512e"]["notes"])
@@ -211,6 +213,7 @@ class ImolaNewlineOpaATest(unittest.TestCase):
         self.assertIn("9 distinct texts", body)
         self.assertNotIn("13 distinct texts", body)
 
+    @doc_pin
     def test_evidence_record(self) -> None:
         self.assertTrue(EVIDENCE.exists())
         body = EVIDENCE.read_text(encoding="utf-8")

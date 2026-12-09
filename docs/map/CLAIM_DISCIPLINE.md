@@ -21,6 +21,14 @@ known about a binary; they do not say a backlog unlock was reached. A claim may 
 `verified-offline` while the row stays `untouched`. Coverage percentages describe how much of
 an inventory the map summarises and never set an outcome's status.
 
+## Run notes
+
+A run note ([`docs/a6700-cp/RUN_NOTES.md`](../a6700-cp/RUN_NOTES.md)) records a run that only
+narrows an open question. It is not an evidence record: it has no `E` number, lives outside
+`docs/evidence/`, and cannot back a claim of any status, a frontier state or a coverage row.
+A conclusion drawn from a run note becomes citable only through a full evidence record that
+names the note's receipt.
+
 ## Reporting
 
 - Every status report or handoff that mentions a backlog outcome gives its ledger verdict and

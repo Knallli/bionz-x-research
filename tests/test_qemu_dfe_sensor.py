@@ -18,6 +18,7 @@ from project_paths import PROJECT_ROOT
 from src.a6400.sensor.imx284_p2s import IMX284_CHIP_ID, P2sBurst, encode_p2s_frame
 from tests.test_qemu_emmc import NATIVE_AVAILABLE
 from tests.test_qemu_media import qtest_machine, temporary_media
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 
 DFE_CORE_SGC0 = 1 << 8
@@ -111,6 +112,7 @@ def _program_dfe_and_mode1_sgc0(io, *, rpt: int = 1, trig_mode: int = 1) -> None
 class QemuDfeSensorStaticHygieneTests(unittest.TestCase):
     """Always-run static checks for QEMU patch, machine defaults, and run.sh opt-ins."""
 
+    @doc_pin
     def test_patch_and_overlay_register_cxd90045_dfe(self) -> None:
         dfe_c = PROJECT_ROOT / "emulators/qemu-a6400/qemu-overlay/hw/misc/cxd90045_dfe.c"
         dfe_h = PROJECT_ROOT / "emulators/qemu-a6400/qemu-overlay/include/hw/misc/cxd90045_dfe.h"
@@ -122,6 +124,7 @@ class QemuDfeSensorStaticHygieneTests(unittest.TestCase):
         self.assertIn("../misc/cxd90045_dfe.c", patch_text)
         self.assertIn("CONFIG_SONY_A6400", patch_text)
 
+    @doc_pin
     def test_machine_defaults_and_run_sh_opt_in_wiring(self) -> None:
         machine_c = (
             PROJECT_ROOT / "emulators/qemu-a6400/qemu-overlay/hw/arm/sony_a6400.c"

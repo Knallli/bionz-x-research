@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -166,6 +167,7 @@ class CmnHandlerNewlineBandATest(unittest.TestCase):
             self.assertIn(IMAGE_SHA, con["notes"])
             self.assertTrue(con["inputs"] and con["returns"] and con["identity"])
 
+    @doc_pin
     def test_evidence_record(self) -> None:
         text = EVIDENCE.read_text(encoding="utf-8")
         self.assertTrue(text.splitlines()[0].startswith("# E4048 "))

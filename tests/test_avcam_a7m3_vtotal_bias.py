@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 from tools.research import avcam_a7m3_vtotal_bias as vb
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 CANDIDATES = (
@@ -70,6 +71,7 @@ class EncodingTests(unittest.TestCase):
 
 
 class RunShTests(unittest.TestCase):
+    @doc_pin
     def test_run_sh_patches_only_the_run_copy(self) -> None:
         text = (ROOT / "emulators" / "qemu-a6400" / "run.sh").read_text()
         self.assertIn("AVCAM_VTOTAL_BIAS", text)

@@ -13,6 +13,7 @@ from unicorn import arm_const as arm
 from tests import test_dfeout_driver_banks as banks
 from tests.test_dfeout_dfetop_linked import link_allocation
 from tests.test_dfeout_o2e_resources_replay import DEFAULT_RESOURCE
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,6 +110,7 @@ class PreviewDriverSequence(unittest.TestCase):
                 self.assertEqual((0xFC0A9200, 1) in start, resource == 0x2F)
                 self.assertLess(start.index((0xFC0A1310, 1)), start.index((0xFC0A1210, 1)))
 
+    @doc_pin
     def test_ranked_standalone_comparison(self):
         src = ROOT / "research/zve10/research/device/zve10_ram_boot"
         runner = (src / "senser_bayer_runner.c").read_bytes()

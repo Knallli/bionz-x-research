@@ -33,6 +33,7 @@ from tools.research import avcam_linked_v4_specs as lv4
 from tools.research import avcam_linked_v6_specs as lv6
 from tools.research import avcam_linked_v8_specs as lv8
 from tools.research import avcam_linked_v9_specs as lv9
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = REPO_ROOT / "docs" / "avcam-map"
@@ -175,6 +176,7 @@ class S1HarnessV13(lv9.LinkedHarnessV9):
 class OfflineS9RS1BandUnmappedAndUpgradesTests(unittest.TestCase):
     """Offline CI checks for s1-band-functions-1.jsonl, s1-band-upgrades-1.jsonl, and S1_LITERAL_POOLS."""
 
+    @doc_pin
     def test_s1_band_ledgers_and_literal_pools_are_valid_sorted_and_disjoint(self) -> None:
         self.assertTrue(S1_FUNCTIONS_LEDGER.is_file())
         self.assertTrue(S1_UPGRADES_LEDGER.is_file())

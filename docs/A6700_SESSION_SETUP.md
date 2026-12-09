@@ -927,6 +927,29 @@ Tracked:
 - [emulators/qemu-a6700/README.md](../emulators/qemu-a6700/README.md): machine build and
   device-model options.
 
+Generated summaries: the a6700 update and index blocks of
+[a6700-cp/FINDINGS.md](a6700-cp/FINDINGS.md), the AGENTS.md checkpoint line and the
+[CURRENT_STATE.md](CURRENT_STATE.md) a6700 paragraph sit between `<!-- generated:... -->`
+markers and are rendered from the evidence records (title, date) and the map sources (claims,
+frontier items). Do not edit them by hand; edit the record or `docs/map/sources/*.toml`, then
+run `python -m tools.research.a6700_summaries --write` (CI runs `--check`). The few hand-set
+parameters (first record of the current batch, frontier ids, checkpoint wording) are in
+[a6700-cp/summary.toml](a6700-cp/summary.toml).
+
+Two record tiers:
+
+- **Full evidence record** (`docs/evidence/NNNN-a6700-*.md`, full template): any run or
+  static result that adds or changes a map claim, a frontier state, a contract or an opt-in.
+- **Run note** ([a6700-cp/RUN_NOTES.md](a6700-cp/RUN_NOTES.md), one paragraph: question, gate
+  file sha256, rung and binary, verdict with positive control, receipt path, next): a gated
+  run that only narrows an open question. A run note has no `E` number and **cannot back a
+  claim** ([CLAIM_DISCIPLINE.md](map/CLAIM_DISCIPLINE.md#run-notes)); if it matters later,
+  write a full record citing its receipt.
+
+Test loop: the default `python -m unittest discover -s tests -q` skips doc and source-text
+pin tests (`@doc_pin`, `tests/doc_pins.py`). Before committing doc changes, and in CI, run
+them with `PRISM_DOC_TESTS=1` (PowerShell: `$env:PRISM_DOC_TESTS = "1"`).
+
 Git-ignored (local only, under `artifacts/a6700-boot/analysis/`; the preflight lists the
 newest five):
 

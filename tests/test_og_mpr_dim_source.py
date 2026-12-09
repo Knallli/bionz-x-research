@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import struct
 import unittest
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MAIN_REPO = Path(r"C:\Users\Administrator\Desktop\a6400 project")
@@ -27,6 +28,7 @@ def _find_asset(rel: Path) -> Path | None:
 
 
 class TestOgMprDimSource(unittest.TestCase):
+    @doc_pin
     def test_map_jsonl_and_spec_english_only(self) -> None:
         map_path = REPO_ROOT / "docs/avcam-map/og-mpr-dim-source-map.jsonl"
         spec_path = REPO_ROOT / "docs/avcam-map/og-mpr-dim-source-spec.md"

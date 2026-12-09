@@ -12,6 +12,7 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT, RECORD_PATH_MAX, long_path
 from tools.research import knowledge_map as km
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -529,6 +530,7 @@ class CrossAreaClaimTest(unittest.TestCase):
         measured = km.baseline_from_shared(km.shared_claim_ids(areas))
         self.assertEqual(dict(km.SHARED_CLAIM_IDS), measured)
 
+    @doc_pin
     def test_baseline_roundtrip_is_idempotent(self):
         areas = km.load_areas(ROOT / "docs" / "map" / "sources")
         frozen = km.baseline_from_shared(km.shared_claim_ids(areas))
@@ -563,6 +565,7 @@ class OddBacktickLintTest(unittest.TestCase):
         self.assertEqual(1, len(km.odd_backtick_problems(
             [(self.PAGE, text)], baseline={self.PAGE: [1]})))
 
+    @doc_pin
     def test_repository_baseline_is_empty_and_true(self):
         """Every rendered page is balanced today, so nothing is frozen."""
         self.assertEqual({}, dict(km.ODD_BACKTICK_BASELINE))
@@ -570,6 +573,7 @@ class OddBacktickLintTest(unittest.TestCase):
         rendered = [(f"docs/map/{p.name}", p.read_text(encoding="utf-8")) for p in pages]
         self.assertEqual([], km.odd_backtick_problems(rendered))
 
+    @doc_pin
     def test_generate_wires_the_lint(self):
         """``generate`` routes rendered pages through the lint (fail-closed on a bad row)."""
         source = (ROOT / "tools" / "research" / "knowledge_map.py").read_text(encoding="utf-8")
@@ -611,6 +615,7 @@ class RebaseNoteLinksTest(unittest.TestCase):
                 text = f"[x]({target})"
                 self.assertEqual(text, km._rebase_note_links(text, "notes/record.md"))
 
+    @doc_pin
     def test_repository_render_links_all_resolve(self):
         """Every note link in the rendered pages must exist on disk."""
         missing = []

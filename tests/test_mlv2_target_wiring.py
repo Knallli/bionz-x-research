@@ -12,6 +12,7 @@ package.py, the per-target lines of build_wsl.sh and the CI builds. Adding a tar
 import re
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MLV2 = ROOT / 'tools/native_camera/mlv2'
@@ -210,6 +211,7 @@ class TestMlv2TargetWiring(unittest.TestCase):
         self.assertEqual(v1_none, V1_NONE)
         self.assertEqual(NOT_6400 - v1_none, set())
 
+    @doc_pin
     def test_ci_builds_the_pinned_targets(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text(encoding='utf-8')
         built = set(re.findall(r'MLV2_TARGET=(\w+) bash tools/native_camera/mlv2/build_wsl\.sh', ci))

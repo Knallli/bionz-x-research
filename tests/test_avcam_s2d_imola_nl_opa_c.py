@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -151,6 +152,7 @@ class ImolaNewlineOpaBandTest(unittest.TestCase):
             "0x639c9e60": 1, "0x639c9eb4": 2, "0x639ca17c": 1, "0x639cd520": 3,
         })
 
+    @doc_pin
     def test_evidence_record(self) -> None:
         text = EVIDENCE.read_text(encoding="utf-8")
         self.assertIn("Status:** `verified`", text)

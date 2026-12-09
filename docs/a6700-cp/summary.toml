@@ -1,0 +1,17 @@
+# Parameters for the generated ILCE-6700 summary regions (tools/research/a6700_summaries.py).
+# Everything else in those regions comes from docs/evidence/ and docs/map/sources/.
+# After editing this file, a record or the map: python -m tools.research.a6700_summaries --write
+
+[findings]
+# First record of the current batch. When a new batch starts, fold the rendered update block of
+# FINDINGS.md into a hand-written "Earlier update" paragraph above the region, then move this on.
+update_from = "E9626"
+# Frontier items (map ids) shown in the FINDINGS update, the AGENTS checkpoint and CURRENT_STATE.
+frontiers = ["F29"]
+# Section (g) lists every ILCE-6700 record from this number on; earlier lines stay hand-written.
+index_from = "E9616"
+
+[agents]
+# AGENTS.md section 3 checkpoint line. Placeholders: {first} {last} {frontier} {batch_first}.
+# Keep AGENTS.md under its 12,288-byte cap (tests/test_agents_md_archive_integrity.py).
+template = "- **ILCE-6700 AP/CP QEMU (`sony-a6700`, separate from L2):** `{first}–{last}`. Frontier {frontier} F26 needs go-ahead. Hub (read first): [FINDINGS](docs/a6700-cp/FINDINGS.md); handoff [NEXT_SESSION](docs/a6700-cp/NEXT_SESSION.md). Machine code is in the `emulators` checkout (`AlphaPrism-dev/emulators`) per [the split](docs/A6700_SESSION_SETUP.md#0-repository-layout-split-of-2026-12-09); its rules: `emulators/qemu-a6700/AGENTS.md`."

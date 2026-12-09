@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import unittest
 from pathlib import Path
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "docs" / "avcam-map"
@@ -117,6 +118,7 @@ class ImolaNlPrmBandTest(unittest.TestCase):
                           "enc_30p_type", "VuiFlags", "RcMethod",
                           "stream_type (m_open_param.stream_type)", "gate_7b4"})
 
+    @doc_pin
     def test_evidence_record_names_the_ledgers(self) -> None:
         text = EVIDENCE.read_text(encoding="utf-8")
         self.assertTrue(text.splitlines()[0].startswith("# E4054 "))

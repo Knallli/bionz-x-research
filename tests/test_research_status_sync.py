@@ -21,6 +21,7 @@ from tools.research.render_research_status import (
     svg_cache_buster,
     sync_readme_cache_buster,
 )
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -46,6 +47,7 @@ def _test_counts(text):
 
 
 class TestResearchStatusSync(unittest.TestCase):
+    @doc_pin
     def test_readme_cites_the_snapshot_latest_evidence(self):
         ids = _evidence_ids(_normalized_text(README))
         self.assertTrue(ids, "README.md cites no evidence record")
@@ -56,6 +58,7 @@ class TestResearchStatusSync(unittest.TestCase):
             "update tools/research/a6400_status_data.py or the README together",
         )
 
+    @doc_pin
     def test_readme_test_count_matches_snapshot(self):
         counts = _test_counts(_normalized_text(README))
         self.assertTrue(counts, "README.md states no recorded test count")
@@ -132,6 +135,7 @@ class TestResearchStatusSync(unittest.TestCase):
         self.assertEqual(STATUS_SNAPSHOT.latest.date, STATUS_SNAPSHOT.as_of)
         self.assertLessEqual(STATUS_SNAPSHOT.suite.recorded_at, STATUS_SNAPSHOT.as_of)
 
+    @doc_pin
     def test_no_unrecorded_newer_evidence(self):
         ids = []
         for path in EVIDENCE_DIR.iterdir():
@@ -158,6 +162,7 @@ class TestResearchStatusSync(unittest.TestCase):
             self.assertTrue(card.tier, "every card must state its evidence tier")
             self.assertTrue(card.demonstrated and card.boundary)
 
+    @doc_pin
     def test_readme_image_url_pins_the_svg_cache_buster(self):
         readme = _normalized_text(README)
         embedded = readme_image_url_in(readme)
@@ -171,10 +176,12 @@ class TestResearchStatusSync(unittest.TestCase):
         self.assertIsNone(_image_link_re(GROWTH_IMAGE_REL).search(readme))
         self.assertIn(f"]({GROWTH_IMAGE_REL})", readme)
 
+    @doc_pin
     def test_cache_buster_sync_is_idempotent(self):
         old_url, new_url = sync_readme_cache_buster(render_svg(), write=False)
         self.assertEqual(old_url, new_url, "README cache buster is stale; run --write")
 
+    @doc_pin
     def test_readme_evidence_links_resolve(self):
         readme = _normalized_text(README)
         links = re.findall(r"\]\((docs/evidence/[0-9]{4}-[a-z0-9-]+\.md)\)", readme)

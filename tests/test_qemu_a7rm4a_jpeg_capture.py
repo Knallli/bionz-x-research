@@ -25,6 +25,7 @@ import unittest
 from project_paths import PROJECT_ROOT
 from tests.test_qemu_emmc import NATIVE_AVAILABLE
 from tests import test_qemu_liveview
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 OVERLAY = PROJECT_ROOT / 'emulators/qemu-a6400/qemu-overlay'
 
@@ -47,11 +48,13 @@ class QemuA7rm4aCaifCaptureSyncTests(unittest.TestCase):
 
 
 class A7rm4aJpegCaptureSourceTests(unittest.TestCase):
+    @doc_pin
     def test_run_sh_maps_caif_capture_sync(self):
         text = (PROJECT_ROOT / 'emulators/qemu-a6400/run.sh').read_text(encoding='utf-8')
         self.assertIn('CAIF_CAPTURE_SYNC=1', text)
         self.assertIn('MACHINE="$MACHINE,caif-capture-sync=on"', text)
 
+    @doc_pin
     def test_run_sh_maps_caif_frame_pad_opt_out(self):
         text = (PROJECT_ROOT / 'emulators/qemu-a6400/run.sh').read_text(encoding='utf-8')
         self.assertIn('if [ "${CAIF_FRAME_PAD:-1}" = 0 ]; then', text)

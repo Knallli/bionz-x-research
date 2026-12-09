@@ -22,6 +22,7 @@ import unittest
 
 from project_paths import PROJECT_ROOT
 from tests.test_qemu_emmc import NATIVE_AVAILABLE, QEMU
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 A6000_DIR = PROJECT_ROOT / "emulators/a6000"
 _SPEC = importlib.util.spec_from_file_location(
@@ -322,6 +323,7 @@ class A6000ToolingTests(unittest.TestCase):
                       "/inputs.local.json*"):
             self.assertIn(entry, ignore)
 
+    @doc_pin
     def test_scripts_carry_licence_and_provenance(self) -> None:
         for path in sorted(A6000_DIR.rglob("*")):
             if path.suffix not in {".sh", ".py", ".c"} or "pmca-socket" in path.parts:

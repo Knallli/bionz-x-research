@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -41,12 +42,14 @@ EXPECTED_CONFIG = "09021200010100c0320904000000ff000000"
 
 @unittest.skipUnless(CUSTOM_OS_AVAILABLE, "Optional gitignored custom_os tree absent")
 class Gate2SourceTests(unittest.TestCase):
+    @doc_pin
     def test_start_helper_uses_the_start_ioctl(self):
         text = (PROJECT_ROOT / "custom_os/launcher/usb_gift_start.c").read_text()
         self.assertIn("0x400ce203UL", text)
         self.assertIn("--offline-qemu-only", text)
         self.assertIn("desc_tbl", text)
 
+    @doc_pin
     def test_vendor_driver_queues_a_dma_capable_reply(self):
         text = (PROJECT_ROOT / "custom_os/usb/a6400_vendor_fn.c").read_text()
         self.assertIn("usb_gadgetcore_register_driver", text)
@@ -54,6 +57,7 @@ class Gate2SourceTests(unittest.TestCase):
         self.assertIn("usb_ep_queue", text)
         self.assertIn("kmalloc(4, GFP_ATOMIC)", text)
 
+    @doc_pin
     def test_abi_mirror_is_checked_against_the_kernel(self):
         header = (PROJECT_ROOT / "custom_os/usb/gadget_desc_abi.h").read_text()
         check = (PROJECT_ROOT / "custom_os/usb/abi_check.c").read_text()

@@ -13,6 +13,7 @@ from pathlib import Path
 from tools.native_camera.mlv2 import ilce7rm4a_layout as layout
 from tools.native_camera.mlv2 import ilce7rm4a_mods as mods
 from tools.research.pack_mod_v2 import load_bss_caps, read_layout
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 
 ROOT = Path(__file__).resolve().parents[1]
 MLV2 = ROOT / 'tools/native_camera/mlv2'
@@ -55,6 +56,7 @@ class TestReferenceLayout(unittest.TestCase):
 
 
 class TestSourceWiring(unittest.TestCase):
+    @doc_pin
     def test_sources_hold_the_layout_addresses(self):
         bases = mods.layout_bases()
         for rel, rows in mods.SOURCES.items():
@@ -81,6 +83,7 @@ class TestSourceWiring(unittest.TestCase):
         block = core.split('#elif defined(MLV2_TARGET_ILCE7RM4A)   /* ModsTabLook */', 1)[1].split('#else', 1)[0]
         self.assertIn(f'REF_LIBOBJ_BASE + 0x{layout.MODS_TAB_LOOK["lookup"]:x}u + 2u + core_libobj_bias', block)
 
+    @doc_pin
     def test_dcv_soft_is_the_ilce6400_package(self):
         # Hookless and target-free: one source, no layout; ON checks the stock tables by size and FNV-1a.
         build = (ROOT / 'mods/dcv_soft/build_wsl.sh').read_text(encoding='utf-8')
