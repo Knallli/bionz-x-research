@@ -23,6 +23,26 @@ and print as output). Agents also review the existing tools they used (`tools/re
 and note where a tool's output or interface forces extra turns (too verbose, missing a
 summary mode, no machine-readable output, no single entry point).
 
+## Ad-hoc tools: harvest what agents build for themselves
+
+When an agent writes its own helper to reach its goal (a one-off decoder, log parser, byte
+scanner, gate generator, Ghidra script, inline `python -c` longer than a few lines), that is a
+sign a shared tool is missing. Agents must:
+
+1. **Check first** whether a shared tool already does it (`tools/research/`, the "Tools"
+   lines in docs/A6700_SESSION_SETUP.md, `python -m tools.research.<tool> --help`). Using an
+   existing tool beats writing a new one, even when it needs one more flag.
+2. **Keep the helper** as a file under `artifacts/a6700-boot/analysis/notes/<E-id>/scripts/`
+   (git-ignored), never only inline in a shell call, so it can be harvested.
+3. **Record it** as category `ad-hoc-tool` with: the script path, what it does in one line,
+   inputs and outputs. If an existing `ad-hoc-tool` entry covers the same job, add an
+   occurrence there instead (same job = same kind of input and output, even if the code
+   differs).
+
+At 5 occurrences the implementer turns the best of the collected scripts into a shared,
+tested tool in `tools/research/`, documents it in docs/A6700_SESSION_SETUP.md, and the
+coordinator points future briefs at it.
+
 ## How to add an entry
 
 - Before adding a new entry, check whether an existing entry already covers it. If one does,
@@ -36,7 +56,7 @@ Entry format:
 
 ```
 ### F-NNN <short title>
-- Category: tooling | turn-sink | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
+- Category: tooling | turn-sink | ad-hoc-tool | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
 - Status: open | proposed (P-NNN) | done (commit) | rejected (reason)
 - Occurrences:
   - 2026-12-09 E9626: <what happened>; cost <...>
