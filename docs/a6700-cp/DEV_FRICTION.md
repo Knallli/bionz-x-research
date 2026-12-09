@@ -358,6 +358,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9630: the message appears at exactly start + `--len` (0x6D1090 + 0x60 printed `stop ... at 0x6d10f0`; 0x1FE8E0 + 0x90 printed `0x1fe970`), with no read limit reached. It reads as truncation, so about three decodes were repeated over other ranges. A pipe to `head` does not cause it (checked).
 - Idea: print "end of --len range at X (next instruction X)" and keep the budget wording for a real limit only.
+  - 2026-12-09 E9631: `a6700_disasm disasm --len 0x70` at 0x1F5930 ended at 0x1F59A0 with the "read budget exhausted" line again (exactly start + len). A start address inside a data run gave "no instruction decodes" with no hint about the next decodable address.
 
 ### F-025 No wait primitive for a background gated run (the harness blocks `sleep`)
 - Category: turn-sink
@@ -373,7 +374,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9630 e9633-g1: the summary's `last deref` column is the last hit only. To learn that the class word was 1 for all 1628 constructor hits and that the walker ran only on one subsystem, I grepped `/home/simon/a6700-xfs/runs/<run>/cp/pc_gates.log` (`REGS`/`DEREF` lines) by hand. About 3 turns.
 - Idea: `--summarize --values <label>` printing counts of each register or deref value per gate.
-
+  - 2026-12-09 E9631 e9634-g1: the `last deref` column again showed one value per gate. The distribution of `r0`, `r1`, `r14` and the deref values came from grepping `pc_gates.log` (`REGS name=...`) with `sort | uniq -c`, about 4 turns. The summary needs `--values <label>` (see the proposal under F-026).
 
 ## Proposals
 
@@ -412,3 +413,19 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Verification: hermetic tests on a constructed Thumb blob; reproduce the E9627/E9628 chain
   (`0xB818B2` <- `0x6CC5F8` <- `0x6BB1FC` <- three vtable methods with their RTTI names) in one call.
 - Expected saving: about 8-10 turns per caller-chain question down to 1.
+
+### F-027 No shared tool to find who writes a field, passes an argument, or holds a function pointer
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9631: to find the origin of the class word at `ref+0xC` I needed four searches that no shared tool does: (a) MOVW/MOVT pairs and literal words for a vtable address (inline constructors), (b) pointer words and ARM BLX sites for a Thumb function, (c) Thumb `ldr.w [rN,#off]` sites followed by `blx` through the same register (virtual calls, with the argument register set before the call), (d) the decoded setter argument. `a6700_disasm xrefs` sees only Thumb BL/B and ADRP+ADD, so the class setter (vtable slot `+0x8C`, called as `vt+0x8C(ref, 3)`) and the promotion were invisible to it. About 12 turns; the class-3 source was found only after the setter route.
+  - Helpers written this session (saved under `notes/e9631/scripts/`): `find_imm_pairs.py`, `find_ctor_inline.py`, `find_ptr_and_blx.py`, `find_vslot_loads.py` (superseded by `find_vcall_setter.py`), `find_vcall_setter.py`.
+- Steps (turn-sink only): decode the candidate; search its vtable slot; search the slot's virtual calls; read the setter argument; repeat for the caller.
+- Tool sketch (promotion candidate, count 1 of the 3 needed): one `a6700_callers` command with `--field-writes OFF`, `--slot OFF`, `--ptr ADDR`, `--const VALUE`, each printing address, LR and the argument register setup. Promotion needs the second occurrence (proposal).
+
+### F-028 "Standing" was used for a per-tick stack slot in E9633 and E9630, so a DevPanel "standing accessor" was sought that does not exist
+- Category: docs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9631: E9633 section 6 called the VdfDisplay accessor 0x2B73D74 "standing", and E9630 asked for a DevPanel "standing accessor" analogous to it. The gate log shows the accessor address is rebuilt by the executor (`0x6D102C`, LR `0x6D1031`) on each of 814 ticks at the same stack slot, so there is no standing object to find. The label cost one wrong search (the DevPanel analogue) and one static chase of the wrong structure. Fix: E9631 section 5 records the correction; E9630 and E9633 need a pointer to it.
+- Idea: a gate-log rule that a fixed address reused by a constructor counts as a per-call slot, not a standing object (check the constructor's LR against the hit count, one line in the gate summary).
