@@ -455,9 +455,12 @@ def _mutate_r6(ledger: dict) -> None:
 
 
 def _mutate_r7(ledger: dict) -> None:
-    row = _first_verdict(ledger, "untouched")
-    if row is None:
-        raise LookupError("no untouched row to strip")
+    row = _first_verdict(ledger, "untouched") or _first_verdict(ledger, "blocked")
+    if row is None:      # the ledger has no untouched row left: demote a partial row
+        row = _first_verdict(ledger, "partial")
+        if row is None:
+            raise LookupError("no row to demote to untouched")
+        row["verdict"] = "untouched"
     row["gap"] = ""
 
 
@@ -472,6 +475,25 @@ def _mutate_r8(ledger: dict) -> None:
 
 def _mutate_r9(ledger: dict) -> None:
     ledger["summary"]["delivered"] = 8
+
+
+#: Evidence id of the constructed stamped record the R10 mutations cite (written to a temporary
+#: evidence directory, never to docs/evidence).
+STAMPED_ID = "E9999"
+
+
+def _mutate_r10(ledger: dict) -> None:
+    row = _first_verdict(ledger, "partial")
+    if row is None:
+        raise LookupError("no partial row to cite a stamped record")
+    row["evidence"] = [STAMPED_ID]
+
+
+#: R10 mutations: (rule, description, mutation, stamp written into the constructed record).
+STAMP_MUTATIONS = (
+    ("R10", "evidence record carries the probe stamp", _mutate_r10, PROBE_STAMP),
+    ("R10", "evidence record carries the symreach lead stamp", _mutate_r10, LEAD_STAMP),
+)
 
 
 MUTATIONS = (
@@ -514,7 +536,25 @@ def run_self_test(ledger_text: str, areas: dict[str, dict]) -> int:
             passed += 1
         print(f"{'PASS' if tripped else 'FAIL'} {rule} {description}")
 
-    total = len(MUTATIONS)
+    import tempfile
+    for rule, description, mutate, stamp in STAMP_MUTATIONS:
+        candidate = tomllib.loads(ledger_text)
+        try:
+            mutate(candidate)
+            with tempfile.TemporaryDirectory() as tmp:
+                number = STAMPED_ID[1:]
+                (Path(tmp) / f"{number}-self-test.md").write_text(
+                    f"# E{number} self-test record\n\n{stamp}\n", encoding="utf-8")
+                violations, _, _ = validate(candidate, backlog_text, areas, evidence_dir=Path(tmp))
+            tripped = any(reason.startswith(f"{rule}:") and repr(STAMPED_ID) in reason
+                          for _, reason in violations)
+        except Exception:  # noqa: BLE001 - a broken mutation is a failed mutation
+            tripped = False
+        if tripped:
+            passed += 1
+        print(f"{'PASS' if tripped else 'FAIL'} {rule} {description}")
+
+    total = len(MUTATIONS) + len(STAMP_MUTATIONS)
     all_ok = clean_ok and passed == total
     print(f"{'OK' if all_ok else 'FAIL'} {passed}/{total} mutations trip; clean ledger {'passes' if clean_ok else 'fails'}")
     return 0 if all_ok else 1
