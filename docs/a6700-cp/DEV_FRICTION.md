@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-124
+Next free id: F-131
 
 Entry format:
 
@@ -335,6 +335,48 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: in progress (routed to the barrier implementer)
 - Occurrences:
   - 2026-12-09 P-004 package B.
+
+### F-126 Probe runs with `--preset e9590-head` cannot find a QEMU tree
+- Type: bug
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: `--probe-poke` needs the plugin built against a QEMU tree; the e9590-head binary has no tree.json, so the probe refused until `A6700_QEMU_TREE` was set to the mb build tree by hand. Cost 2 turns.
+- Idea: record the tree in the preset (or in a tree.json next to the binary), and name the env var in the refusal.
+
+### F-127 AP gates under `--preset e9590-head` change the AP plugin identity and the rung load is refused
+- Type: bug
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643 probe-e9643-rdy: with `--gates-ap` the AP plugin sha differed from the one the rung was saved with, the harness guard refused the load (exit 40, 0 epochs). Relaunched without AP gates. Cost one refused run.
+- Idea: check the identity in `--dry-run` and name the option that changes it; or exclude the gate file from the AP identity as for the CP side.
+
+### F-128 Trace queries one address at a time; no value search and no raw instruction-record dump
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: `who-wrote` takes one target, so a loop script (`ww.sh`) wrote 20+ calls; finding "who stored value 0x36 anywhere" needed `lastw_find.py` over the lastw table; reading register values at given PCs from the instruction trace needed `insn_dump.py`. All three under notes/e9643/scripts/. Cost about 5 turns.
+- Idea: `a6700_trace who-wrote ADDR...` (several targets, ranges), `a6700_trace lastw --value V [--pc LO..HI]`, `a6700_trace insn --pc PC [--limit N]`.
+
+### F-129 No static scan for movw/movt or AArch64 constants of a RAM address, and no .ko relocation-aware disassembly
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: `a6700_refs who` found no reference to the singleton 0x19DA1B8 (built with movw/movt); ad-hoc `movwt_scan.py` (Thumb), `a64_const_scan.py` (movz/movk), and for backup.ko / osal_uipc.ko `ko_dis.py` (disassembly with resolved relocations) and `ko_reltable.py` (function-pointer tables from relocations). `a6700_disasm` also needs `--base 0x108000 --arch thumb --space ghidra` for cpapp-b.bin on every call. Cost about 6 turns.
+- Idea: `a6700_refs who` covers movw/movt and movz/movk pairs; `a6700_disasm` takes a `cp` alias and an ELF .ko with relocations.
+
+### F-130 AP model.log lines carry no epoch
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: the AP request stream ("AP request #N published") has no epoch or icount, so comparing two runs' request timing (stand-in vs probe) was by request number only; placing the first new request after the probe needed a join through the CP gate epochs. Cost 2 turns.
+- Idea: prefix model.log lines with the epoch, as the CP gate lines have.
+
+## Proposals
 
 ### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
 - Status: approved by the owner 2026-12-09; item 1 done (13125705c), item 4 not committed (no gain on a quiet host, one non-identical run), items 2/3 in progress
