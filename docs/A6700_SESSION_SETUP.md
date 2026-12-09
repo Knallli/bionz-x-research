@@ -825,7 +825,7 @@ version. A ledger change alone goes through step 3. Measured 2026-12-09 on cp:
 | Need | Where | If missing |
 | --- | --- | --- |
 | Ghidra 12.x + JDK 21+ | `GHIDRA_HOME`, `JAVA_HOME` (or the host config written by `scripts/bootstrap.sh` / `.ps1`) | the command names the variable |
-| `cpapp-b.bin`, `appFw.so`, `usr_full/kmod/*.ko`, `vmlinux-kallsyms.elf` | paths and SHA-256 in `tools/research/derived_inputs.toml` (git-ignored firmware data: Syncthing, or extraction per section 0) | the command names the exact path and expected hash |
+| `cpapp-b.bin`, `appFw.so`, `usr_full/kmod/*.ko`, `vmlinux-kallsyms.elf` | paths and SHA-256 in `tools/research/a6700_inputs.toml` (git-ignored firmware data: Syncthing, or extraction per section 0) | the command names the exact path and expected hash |
 
 ```sh
 python -m tools.research.derived_ghidra ensure            # cp, appfw, kmods, kallsyms + strmaps + refs index
@@ -904,7 +904,7 @@ kmod/osal_uipc.ko` finds `__osal_snd_sync_msg` (1.0).
 With only ILCE-6700 2.00 present a query finds the function itself (similarity 1.0) and
 same-image near-duplicates. It returns cross-binary leads as soon as a sibling image (ILCE-7M4,
 ILME-FX30, ILCE-7CM2) or a second a6700 firmware version is added. Add the image's path and
-SHA-256 to `derived_inputs.toml` with a target, then run `ensure` and `bsim add`. Supplying the
+SHA-256 to `tools/research/a6700_inputs.toml` with a target, then run `ensure` and `bsim add`. Supplying the
 firmware is the owner's step. Matches are leads [I] until confirmed in the a6700 image (AGENTS
 section 5). FunctionID suits exact library matches, not matching across builds.
 
@@ -1057,7 +1057,9 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
 applied to the listing: a `bl` prints its callee (`bl #0x3c  ; <vpool_alloc>`), with `target` set for a
 callee in the module's own `.text`, and other relocations print as `; R_AARCH64_ADR_PREL_PG_HI21
 .rodata+0x20` (JSON key `reloc`). `cp` as the file (or `--cp`) is `cpapp-b.bin` with `--base 0x108000
---arch thumb --space ghidra`; pass `--arch arm` for the ARM functions.
+--space ghidra`; `disasm` without `--arch` takes the mode of the 1 KiB block at the address (most of
+the image is Thumb, A32 regions such as `0x5D5C00..0x610800` decode as `arm`; a stderr note names
+the choice), `xrefs` scans Thumb unless `--arch arm`.
 
 **Rootfs code index (`a6700_rootfs_index`).** `a6700_trace modules` matched executed AP blocks
 against the whole rootfs, read in full on each build (minutes over `/mnt/c`). The index

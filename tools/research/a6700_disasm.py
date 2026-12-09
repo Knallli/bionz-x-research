@@ -38,8 +38,10 @@ instruction they patch carries ``reloc`` (type, symbol, addend). A call or jump 
 defined in the module's own ``.text``, its ``target``. Section-relative relocations name the section
 (``.rodata+0x120``).
 
-``cp`` as the file (or ``--cp``) is ``cpapp-b.bin`` with ``--base 0x108000 --arch thumb --space ghidra``
-unless those options are given.
+``cp`` as the file (or ``--cp``) is ``cpapp-b.bin`` with ``--base 0x108000 --space ghidra`` unless
+those options are given. Without ``--arch``, ``disasm`` takes the mode of the 1 KiB block at the
+address (most of the image is Thumb; A32 regions such as 0x5D5C00..0x610800 decode as ``arm``) and
+``xrefs`` scans Thumb.
 
 Usage, from the repository root:
 
@@ -953,15 +955,43 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
 CP_ALIAS = {"base": 0x108000, "arch": "thumb", "space": "ghidra"}
 
 
+REGION_BLOCK = 1024   # bytes per mode decision
+A32_AL_RATIO = 0.5    # measured on cpapp-b.bin: per 1 KiB block the share of words with the A32
+                      # "always" condition is below 0.2 in Thumb code and above 0.6 in A32 code
+
+
+def region_arch(data: bytes, offset: int) -> tuple[str, float]:
+    """``arm`` or ``thumb`` for the aligned 1 KiB block holding ``offset`` (A32 words carry
+    condition 0xE; Thumb halfwords rarely form such words), with the measured ratio."""
+    lo = max(0, (offset // REGION_BLOCK) * REGION_BLOCK)
+    block = data[lo:lo + REGION_BLOCK]
+    n = len(block) // 4
+    if not n:
+        return "thumb", 0.0
+    words = array("I", block[:n * 4])
+    if sys.byteorder != "little":
+        words.byteswap()
+    ratio = sum(1 for w in words if w >> 28 == 0xE) / n
+    return ("arm" if ratio >= A32_AL_RATIO else "thumb"), round(ratio, 2)
+
+
 def apply_cp_alias(args) -> None:
-    """F-129: ``cp`` (file) or ``--cp`` fills the CP image and its options that are not given."""
+    """F-129: ``cp`` (file) or ``--cp`` fills the CP image and its options that are not given.
+    The CP image mixes Thumb (most of it) and A32 regions: ``disasm`` without ``--arch`` picks
+    the mode of the block at ``--addr`` (``region_arch``, reported on stderr); ``xrefs`` scans
+    Thumb unless ``--arch arm`` is given."""
     if not (args.cp or args.file == "cp"):
         return
     args.file = str(PROJECT_ROOT / amap.resolve("cpapp-b.bin").path)
     args.base = CP_ALIAS["base"] if args.base is None else args.base
-    args.arch = args.arch or CP_ALIAS["arch"]
     if args.space is None and not args.vaddr:
         args.space = CP_ALIAS["space"]
+    if args.arch is None and getattr(args, "command", None) == "disasm":
+        offset = args.addr - (args.base if (args.space != "file" or args.vaddr) else 0)
+        args.arch, ratio = region_arch(Path(args.file).read_bytes(), offset)
+        print(f"note: cp mode {args.arch} at {args.addr:#x} (A32 condition ratio {ratio} in its "
+              f"{REGION_BLOCK} B block; --arch overrides)", file=sys.stderr)
+    args.arch = args.arch or CP_ALIAS["arch"]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

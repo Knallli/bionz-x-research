@@ -160,6 +160,13 @@ class KoRelocTests(unittest.TestCase):
         d.apply_cp_alias(args)
         self.assertEqual((args.base, args.arch, args.space), (0x1000, "thumb", None))
 
+    def test_region_arch_picks_a32_or_thumb(self):
+        a32 = struct.pack("<4I", 0xE92D4010, 0xE3A00001, 0xE8BD8010, 0xE12FFF1E) * 64
+        thumb = struct.pack("<4H", 0xB510, 0x2001, 0xBD10, 0x4770) * 128
+        blob = thumb + a32
+        self.assertEqual(d.region_arch(blob, 0x10)[0], "thumb")
+        self.assertEqual(d.region_arch(blob, 0x400 + 0x20), ("arm", 1.0))
+
 
 class _FixtureCase(unittest.TestCase):
     @classmethod
