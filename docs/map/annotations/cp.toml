@@ -644,12 +644,6 @@ comment = "copies the 0x1C-byte reply header + payload into a CpMsgPool_Alloc en
 evidence = ["note:E9646"]
 
 [[function]]
-addr = 0x50FD98
-name = "Abb_DrvHbrwGetAccessPointerAddress"
-comment = "reads 0xF48A1014 + 0x400*ch (& 0x3FFFFFFF), maps it through 4 ranges at 0xCD0B60; a value outside all ranges (0 in the co-sim, unmodelled) logs the error and returns 0"
-evidence = ["note:E9646"]
-
-[[function]]
 addr = 0xB7A2BE
 name = "MTG_DbgVfcSetSyncSelInputv"
 comment = "debug command mtg_vfc_set_sync_sel_inputv (table 0x119D540): MTG_VfcCtrlSetBit4 = inputv sync select"
@@ -660,3 +654,93 @@ addr = 0xB7A350
 name = "MTG_DbgVfcSetSyncSelRefv"
 comment = "debug command mtg_vfc_set_sync_sel_refv: MTG_VfcCtrlSetSel (VFC_CONTROL bits 10:8) = refv sync select"
 evidence = ["note:E9646"]
+
+[[function]]
+addr = 0x50FD98
+name = "Abb_DrvHbrwGetAccessPointerAddressNow"
+comment = "firmware name from its own error string 0x50FDFC. Reads HBRW ch base 0xF48A1000+0x400*ch, +0x14 = current DMA access pointer (bus addr, bits 29:0); maps bus->CPU via 4 ranges at 0xCD0B60 (entry 1 = identity 0..0x80000000, so a read of 0 matches and returns 0; the error branch 0x50FDE2 never ran in e9646-l2)"
+evidence = ["note:E9646", "note:E9647"]
+
+[[function]]
+addr = 0x50FB10
+name = "Abb_DrvHbrwRegistParamRingBufferAddressAndSize"
+comment = "ch regs +0x00 = ring base (CPU->bus via 0xCD0860, & 0x3FFFFFFF), +0x04 = ring size"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x50FBB8
+name = "Abb_DrvHbrwGetRingBufferAddressAndSize"
+comment = "reads ch +0x00 (bus->CPU via 0xCD0B60) and +0x04"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x50FC60
+name = "Abb_DrvHbrwRegistParamAccessPointerAddressInitial"
+comment = "writes ch +0x0C = initial access pointer (CPU->bus)"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x50FD00
+name = "Abb_DrvHbrwGetAccessPointerAddressInitial"
+comment = "reads ch +0x0C (bus->CPU)"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x50FE24
+name = "Abb_DrvHbrwRegistParamStopPointerAddress"
+comment = "writes ch +0x18 = stop pointer (CPU->bus)"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0xB52774
+text = "Abb tick (vtable 0xE6D3A8 slot 7 via 0xB510FA): latches 0xF48ABE14 (audio sample position at sync [I]); a delta of 800 then 801 (0x51464C, five-sequence) sets lock state this+0x664/0x668; an unchanged value does nothing"
+kind = "plate"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0x51464C
+text = "ABB_WRAP five-sequence phase check: delta 0x321 expected after 800; else logs '[AIP][ABB_WRAP][ERR]FiveSequence Illegal PhaseValue' and sets state 3"
+kind = "plate"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x56D6FC
+name = "osdTrans::OsdTransferMsgCtrl::WaitAndExecuteUpdateExec"
+comment = "CP copy; name from its assert string 0xFBEFF8; receives on 0x8280084D (0x1003) or 0x8280084E (0x1005)"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0xBD893A
+text = "CP task 0xD4 entry: loops osal rcv on 0x9281074E (osdTrans request queue) -> 0xBD8638 -> osdTrans::CmdProcessorApp 0x56D7D0"
+kind = "plate"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0x56D84C
+text = "cmd 0x2001: DoubleBufferManager acquire (vt+8, 0xBD83AA, takes the slot SemLock), keep MemorySpace {+8 handle, +0x10 u64 bus addr, +0x18 size} in this+4, reply {u16 0x7001, u32 handle @+8, u64 addr @+0x10, u32 size @+0x18} to the request src"
+kind = "pre"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0x56D80A
+text = "cmd 0x2002: bus addr from 0x2001 -> CPU via ranges 0xCD0960 (miss: log do_proc, r5=0, then NULL deref at 0x56D904); CPGRM_OSD_RCV 0x56DA40; release vt+0xC (0xBD83DA, slot SemLock); callback [0x11A75D8+4] = AppUpdateIf::updateOsdTrans 0x16A2EC"
+kind = "pre"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x16A2EC
+name = "CpApp::AppUpdateIf::updateOsdTrans"
+comment = "name from its error string 0x16A384; posts {2, u16 id} to 0x92900778 (BEAppManager); registered by BEAppManager slot 1 via 0xBD8734"
+evidence = ["note:E9647"]
+
+[[function]]
+addr = 0x16B37C
+name = "CpApp::BEAppManager::processMsgMix"
+comment = "name from string 0x16B47C; switch on msg word 0: 2 = '[M]osd_trans' (0x16B43E) -> 0x16DBBC, this+0x11C = 1"
+evidence = ["note:E9647"]
+
+[[comment]]
+addr = 0xBD2380
+text = "CP pcie-if doorbell: read pin (table 0xE7CC98+8*ch) and invert it, one level change per ring (P18.3 ch 0). Callers 0x55FC52 (send thread 0x55F42C), 0x560478 (snd_wkup 0x56016C), 0x55E8EC (init 'PCIeIF Trigger to other chip')"
+kind = "plate"
+evidence = ["note:E9647"]
