@@ -13,6 +13,13 @@ scripts: the Ghidra home, Java, jar and project paths come from
 non-synced host state directory so a machine hand-off never carries a stale pid.
 Only ``start``/``stop`` mutate anything; ``env`` and ``command`` are read-only.
 ``headless-import`` prints the analyzeHeadless command and only runs it with ``--run``.
+
+F-118: the shared registry ports (8089-8092) are always started behind
+``tools.research.ghidra_guard``: Java listens on ``port + 1000`` (127.0.0.1) and the guard on the
+public port forwards only paths the server's ``/mcp/schema`` marks read-only (plus open, close and
+switch program), so saves and edits of the shared projects are refused. ``--writable`` is accepted
+only for a private server on another port. ``status --all`` shows ``guard on|OFF`` per port; a
+server started before this change shows ``OFF`` until it is restarted (when no one else uses it).
 """
 from __future__ import annotations
 
@@ -327,23 +334,76 @@ def start(args) -> int:
               file=sys.stderr)
         return 2
 
+    guarded = is_guarded_port(args.port)
+    if guarded and getattr(args, "writable", False):
+        print(f"error: port {args.port} serves a shared project and is always read-only (F-118); "
+              "start a private server on another port for --writable", file=sys.stderr)
+        return 2
+    java_port = guard_backend_port(args.port) if guarded else args.port
+    java_bind = "127.0.0.1" if guarded else args.bind
+    if guarded and not port_is_free(java_port):
+        print(f"error: guard backend port {java_port} is already in use", file=sys.stderr)
+        return 2
+
     pid_file, log_file = state_files(args.port)
     command = build_command(config, java=java, jar=jar, project=project,
-                            program=args.program, port=args.port, bind=args.bind, heap=args.heap)
+                            program=args.program, port=java_port, bind=java_bind, heap=args.heap)
+    process = _spawn(command, log_file)
+    pid_file.write_text(f"{process.pid}\n", encoding="utf-8")
+    print(f"started pid {process.pid} on {java_bind}:{java_port}")
+    if guarded:
+        guard = _spawn([sys.executable, "-m", "tools.research.ghidra_guard", "--listen", str(args.port),
+                        "--backend", str(java_port), "--bind", args.bind], log_file)
+        guard_pid_file(args.port).write_text(f"{guard.pid}\n", encoding="utf-8")
+        print(f"read-only guard pid {guard.pid} on {args.bind}:{args.port} -> {java_port} (F-118: saves and "
+              "edits refused)")
+    print(f"log  {log_file}")
+    return 0
+
+
+#: F-118: the shared registry ports are served through tools.research.ghidra_guard (read-only).
+def is_guarded_port(port: int) -> bool:
+    return server_for(port) is not None
+
+
+def guard_backend_port(port: int) -> int:
+    from tools.research.ghidra_guard import BACKEND_OFFSET
+    return port + BACKEND_OFFSET
+
+
+def guard_running(port: int) -> bool:
+    try:
+        pid = int(guard_pid_file(port).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    return process_alive(pid)
+
+
+def guard_pid_file(port: int) -> Path:
+    return host_state_dir(PROJECT_ROOT) / f"ghidra-guard-{port}.pid"
+
+
+def _spawn(command: list[str], log_file: Path) -> subprocess.Popen:
     kwargs = {"stdout": log_file.open("a", encoding="utf-8"), "stderr": subprocess.STDOUT,
               "stdin": subprocess.DEVNULL, "cwd": str(PROJECT_ROOT)}
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS
     else:
         kwargs["start_new_session"] = True
-    process = subprocess.Popen(command, **kwargs)
-    pid_file.write_text(f"{process.pid}\n", encoding="utf-8")
-    print(f"started pid {process.pid} on {args.bind}:{args.port}")
-    print(f"log  {log_file}")
-    return 0
+    return subprocess.Popen(command, **kwargs)
 
 
 def stop(args) -> int:
+    try:
+        gpid = int(guard_pid_file(args.port).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        gpid = None
+    if gpid and process_alive(gpid):
+        try:
+            os.kill(gpid, 15)
+            print(f"signalled guard pid {gpid}")
+        except OSError as error:
+            print(f"warning: could not signal guard pid {gpid}: {error}", file=sys.stderr)
     pid = read_pid(args.port)
     if not pid or not process_alive(pid):
         print(f"no running server registered for port {args.port}")
@@ -367,7 +427,8 @@ def start_all(args) -> int:
             print(f"{srv.port}: already listening, left alone")
             continue
         child = argparse.Namespace(port=srv.port, project="", program="", heap="",
-                                   java=args.java, jar=args.jar, bind=args.bind, all=False)
+                                   java=args.java, jar=args.jar, bind=args.bind, all=False,
+                                   writable=False)
         print(f"{srv.port}: starting {srv.project}")
         worst = max(worst, start(child))
     return worst
@@ -387,7 +448,8 @@ def status_rows(servers=A6700_SERVERS, info=None) -> list[dict]:
         else:
             state = f"WRONG PROJECT {served!r}"
         rows.append({"port": srv.port, "expected": srv.name, "served": served,
-                     "pid": (data or {}).get("pid"), "state": state, "role": srv.role})
+                     "pid": (data or {}).get("pid"), "state": state, "role": srv.role,
+                     "guard": guard_running(srv.port) if data is not None else None})
     return rows
 
 
@@ -395,8 +457,9 @@ def status(args) -> int:
     if getattr(args, "all", False):
         rows = status_rows()
         for row in rows:
+            guard = {True: "guard on", False: "guard OFF", None: ""}[row.get("guard")]
             print(f"{row['port']}  {row['state']:<16} {row['expected']:<18} "
-                  f"pid {row['pid'] or '-':<7} {row['role']}")
+                  f"pid {row['pid'] or '-':<7} {guard:<9} {row['role']}")
         for line in derived_status_lines():
             print(line)
         bad = [r for r in rows if r["state"] not in ("ok", "off (on demand)")]
@@ -646,6 +709,9 @@ def main(argv=None) -> int:
         if name in ("start", "command"):
             child.add_argument("--bind", default=DEFAULT_BIND)
             child.add_argument("--heap", default="", help="JVM -Xmx (default: the registry value)")
+        if name == "start":
+            child.add_argument("--writable", action="store_true",
+                               help="no read-only guard; refused on the shared ports 8089-8092 (F-118)")
         if name in ("start", "status"):
             child.add_argument("--all", action="store_true",
                                help="every shared A6700 server (8089 headless, 8090 appFw, "

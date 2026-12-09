@@ -378,14 +378,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
 
-### F-118 Headless Ghidra server: no open program, no `get_xrefs_to`, and `open_program` opens read-write
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9642: the brief named "ghidra or ghidra-appfw"; the module `osal_uipc.ko` was not open on the headless server (no open program), so it had to be opened (`open_program` reported `read_only: false`), and that server's tool list has no `get_xrefs_to`, so callers came from `get_functions fields=callers`. Cost: about 6 turns and one unsafe-looking open.
-- Idea: `ghidra_mcp status --all` names which server holds each module and whether it is open; `open_program` on a shared server defaults to read-only.
-
 ### F-119 Disassembly export is partial and offset from Ghidra; jump-table targets have no Ghidra function
 - Type: improvement
 - Category: tooling

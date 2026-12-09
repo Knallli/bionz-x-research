@@ -177,6 +177,19 @@ listens on a unix socket `$TMPDIR/ghidra-mcp-$USER/ghidra-<pid>.sock`. Do not st
 server against the same project; it is locked by the running one. Never stop a server other
 agents are using.
 
+**Read-only guard (F-118).** The GhidraMCP server opens programs read-write and serves save and edit
+tools, so `ghidra_mcp start` runs each shared port behind `tools/research/ghidra_guard.py`: Java
+listens on `port + 1000` (127.0.0.1) and the guard on the public port forwards only the paths the
+server's `/mcp/schema` marks `read_only`, plus `open_program`, `close_program` and `switch_program`.
+`save_program`, `save_all_programs`, every edit tool and `exit_ghidra` return HTTP 403 with a
+message. `open_program` may still report `read_only: false`; nothing can be written through the
+guard. `status --all` prints `guard on` or `guard OFF` per port; a server started before the guard
+existed shows `guard OFF` until it is restarted at a time no one else uses it. The unix socket of
+the Java process is not guarded; the pinned bridges use TCP only. `--writable` is refused on 8089-8092
+and is meant for a private server on another port. Annotations go to the derived projects
+(`tools.research.annotations`), never to the shared ones. On 8089 the `ghidra` MCP tool list has no
+`get_xrefs_to`; call the HTTP endpoint (section 2.4 examples) or use `get_functions fields=callers`.
+
 ### 2.1 Calling it
 
 `venv/bin/python -m tools.research.mcp_config write` generates `.mcp.json` (device-local) with
