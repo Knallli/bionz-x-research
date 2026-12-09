@@ -468,6 +468,29 @@ class ModelLogTests(unittest.TestCase):
 
 
 
+class EffectiveOptionsTests(unittest.TestCase):
+    """P-004 E1: the effective option line of each machine log lands in the side record."""
+
+    LINE = ('a6700-options: {"schema":"a6700-effective-options","version":1,"machine":"m",'
+            '"models":"verified","model_on":["ldec"],"model_off":[],"stand_in_on":[],"stand_in_off":[],'
+            '"diagnostic_on":[],"harness_set":[],"params":{"log-level":"summary"}}')
+
+    def test_both_sides_record_the_line(self):
+        import types
+        with tempfile.TemporaryDirectory() as tmp:
+            ap, cp = Path(tmp) / "ap", Path(tmp) / "cp"
+            ap.mkdir()
+            cp.mkdir()
+            (ap / "model.log").write_text("boot\n" + self.LINE + "\n", encoding="utf-8")
+            (cp / "stderr.log").write_text(self.LINE + "\n", encoding="utf-8")
+            plan = types.SimpleNamespace(ap=types.SimpleNamespace(rundir=ap), cp=types.SimpleNamespace(rundir=cp))
+            for out in (h.collect_ap_side(plan), h.collect_cp_side(plan)):
+                self.assertEqual(out["effective_options"]["models"], "verified")
+                self.assertEqual(out["effective_options"]["model_on"], ["ldec"])
+            (ap / "model.log").write_text("no line\n", encoding="utf-8")
+            self.assertIsNone(h.collect_ap_side(plan)["effective_options"])
+
+
 class GeometryTests(unittest.TestCase):
     def test_golden_publish_is_the_high_window_slot_zero(self):
         geo = h.validate_publish_geometry([(0x3F82020, 32), (0x3F82004, 4),

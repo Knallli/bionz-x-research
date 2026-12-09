@@ -101,6 +101,7 @@ from typing import Callable, Optional
 from project_paths import PROJECT_ROOT
 from tools.research import a6700_cosim_snapshot as pairsnap
 from tools.research import a6700_cp_run
+from tools.research import a6700_layout
 from tools.research import a6700_link as link
 from tools.research import a6700_run
 from tools.research import a6700_timebase as tbase
@@ -2097,8 +2098,9 @@ def collect_ap_side(plan: HarnessPlan) -> dict:
         out["summary_error"] = "summary.json missing (the runner did not complete)"
     model_path = rundir / "model.log"   # the runner may have gzipped it (log_store)
     out["model_log_present"] = log_store.log_exists(model_path)
-    out["model_log"] = parse_ap_model_log(
-        log_store.read_log_text(model_path) if log_store.log_exists(model_path) else "")
+    text = log_store.read_log_text(model_path) if log_store.log_exists(model_path) else ""
+    out["model_log"] = parse_ap_model_log(text)
+    out["effective_options"] = a6700_layout.parse_effective_options(text)   # P-004 E1
     uart_path = rundir / "uart0.log"
     out["uart_transfer_fail"] = (log_store.read_log_text(uart_path)
                                  .count("PCIeDMAC transfer fail")
@@ -2120,8 +2122,9 @@ def collect_cp_side(plan: HarnessPlan) -> dict:
         out["summary_error"] = "summary.json missing (the runner did not complete)"
     log_path = rundir / "stderr.log"   # the runner may have gzipped it (log_store)
     out["model_log_present"] = log_store.log_exists(log_path)
-    out["model_log"] = parse_cp_model_log(
-        log_store.read_log_text(log_path) if log_store.log_exists(log_path) else "")
+    text = log_store.read_log_text(log_path) if log_store.log_exists(log_path) else ""
+    out["model_log"] = parse_cp_model_log(text)
+    out["effective_options"] = a6700_layout.parse_effective_options(text)   # P-004 E1
     uart_path = rundir / "cp-uart.log"
     out["cp_uart_present"] = log_store.log_exists(uart_path)
     return out
@@ -2843,13 +2846,15 @@ def run_harness(plan: HarnessPlan) -> dict:
                 receipt["run_verdict"] = {"name": "error", "exit_code": verdicts.exit_code("error"),
                                           "reason": "harness verdict failed:\n" + traceback.format_exc(limit=4)}
         log_fh.close()
+        # P-004 E1: the effective option set each machine printed at start, one record per side.
+        receipt["effective_options"] = {side: (receipt.get(side) or {}).get("effective_options")
+                                        for side in ("ap", "cp")}
         receipt["finished_epoch"] = time.time()
         receipt["wall_seconds"] = round(receipt["finished_epoch"] - t0_wall, 1)
         write_receipt(plan.receipt_path, receipt)
         if (receipt.get("pair_snapshot") or {}).get("rung") and not plan.dry_run:
             # F-161: a saving run records how its own binary loads the rung it saved, once, when clean.
             try:
-                from tools.research import a6700_layout
                 rows = a6700_layout.bind_saved_rungs(plan.harness_dir)
             except Exception as exc:   # never lose the receipt over the sidecar
                 rows = [{"tag": None, "rung": None, "status": "refused", "reason": f"{type(exc).__name__}: {exc}"}]

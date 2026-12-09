@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-162
+Next free id: F-163
 
 Entry format:
 
@@ -137,19 +137,27 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
 
+### F-162 A gate run from rung f085-e81501 under another binary needs two undocumented inputs
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-10 P-004 E1/E2 implementer: `--preset f085-head --rung f085-e81501` refused twice before it ran: first "pair identity does not match" (the rung was saved with `cp-vph-pnl-frame=on`, so `--cp-opt cp-vph-pnl-frame=on` is needed), then "backing image mtime differs" (`A6700_EMMC=~/a6700-inputs/emmc-full.img`, the path the saving run used). Cost: 2 launches, 3 turns.
+- Idea: store the saved run's extra machine options and emmc path in the rung's `layout-rebind.json` (or `pair.manifest.json`) and print them in the refusal as the exact command fix. Also: `emulators/qemu-a6700/AGENTS.md` is 13.5 KB, over its own 12,288-byte cap; move history to `docs/archives/`.
+
 ## Proposals
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
-- Status: proposed; owner decisions marked in the review
-- 2026-12-09 done: P2 (run notes, RUN_NOTES.md, AGENTS wording) and P5 (`@doc_pin`, `python -m tools.research.a6700_tests`).
-- 2026-12-09 done: R2 (typed run spec `a6700_runspec`, launcher, harness `--run-spec`, `a6700_cosim.sh`
-  now a deprecated wrapper, env input accepted for one release, `--dry-run` prints the whole spec), R3
-  (rebind recorded once in `<rung>/layout-rebind.json`; presets carry only binary, plugin pin and control;
-  `declare`, `bind --saved-by-run`) and E3 (machine identity, `--strict-identity`, `bins/<id>/machine-identity.json`)
-  (setup section 3.2). Open follow-ups: drop the deprecated env input after one release; E1 and E2 stay.
-- a6700_refs as the single static-query entry point (fold in cp_image_index, F-030);
-  add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
-  records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
-  machine options into verified models, stand-ins and diagnostics.
-
+- Status: closed 2026-12-10 (all owner-approved items done)
+- Done: P2 (run notes), P5 (`@doc_pin`, `a6700_tests`), R2 (typed run spec and launcher), R3 (rebind recorded
+  with the rung), E3 (machine identity), E1 (option groups, `models=`, effective-options line in
+  `harness.json`) and E2 (subsection rule, `needed` in the layout descriptor, check against every pinned
+  rung with a layout record). Details: setup section 3.2 ("Rung identity", "Option groups and `models=`",
+  "Snapshot subsections").
+- Out of a6700 scope or not approved, not done here: R1, T1 (retirement), T6, T7, P1, E5 and the safe
+  cleanups (R4 to R8, T2 to T5, T8, P3, P4, P6, E4); they stay in the review for the owner of those areas.
+- Follow-ups: drop the deprecated env input of `a6700_cosim.sh` after one release; the stand-in and
+  diagnostic fields inside the whole-struct `A6700Pciedma` blob (cp-peer, ap-send-trace, cp-link-pull,
+  E9417) and the two option mirrors in `A6700Regs` cannot move without breaking the pinned rungs; move them
+  only together with the next intentional rung break.
 

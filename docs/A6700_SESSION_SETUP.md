@@ -1509,6 +1509,32 @@ Rules from the friction log:
   `strict_identity`, `A6700_STRICT_BINARY=1`) turns the whole second identity off: only the exact rung
   binary loads; declared binaries, machine identity and layout comparison refuse. The flag is recorded
   in the run spec and the receipt.
+- **Option groups and `models=` (P-004 E1).** Every machine property carries its group as the first
+  token of its description; `emulators/qemu-a6700/a6700_options.json` lists them (AP and CP, 116
+  booleans): **model** (49: 25 AP, 24 CP; verified hardware models, default on, `name=off` is the
+  control), **stand-in** (60: 54 AP, 6 CP; host-made replies, probes, boot-mode alternatives,
+  input-bound devices; opt-in, always listed explicitly), **diagnostic** (log-only; never part of the
+  machine identity or of a rebind token list), plus `param` and `harness` values. The source of truth is
+  the tag plus `tests/test_a6700_default_on.py`; nothing was reclassified. Both machines accept
+  `models=verified` (default, same as no `models=`) and `models=none` (every `[model]` boolean the
+  command line did not set is switched off: the flag-off control of all models at once). An explicit
+  `name=on/off` always wins, in any order, so every old command and rung stays valid. Each machine
+  prints one line at machine-init-done, after the defaults resolved:
+  `a6700-options: {"schema":"a6700-effective-options","version":1,"machine":...,"models":...,
+  "model_on":[],"model_off":[],"stand_in_on":[],"stand_in_off":[],"diagnostic_on":[],"harness_set":[],
+  "params":{}}` (AP in `model.log`, CP in `stderr.log`). The harness copies it into `harness.json`:
+  `ap.effective_options`, `cp.effective_options` and `effective_options.{ap,cp}`
+  (`a6700_layout.parse_effective_options`). `cp-vph-pnl-frame` is tagged `[model]` but default off until
+  verified (E9644); it is the one `[model]` option `models=verified` does not enable.
+- **Snapshot subsections (P-004 E2).** State that exists only with an opt-in or stand-in option goes into
+  its own conditionally registered blob or a vmstate subsection with a `needed` callback, never into a
+  whole-struct section (F-054). The layout descriptor reports `needed` for every vmsd and subsection.
+  `compare_layout` compares everything outside the subsections strictly, refuses a removed or changed
+  subsection, and accepts a new subsection only when it has a `needed` callback; the machine identity
+  ignores the flag. `a6700_layout check-build QBIN` (run by `build_qemu.sh`) checks the binary against
+  every pinned rung that has a `layout-rebind.json` (`e9590`, `f085-e81501`, `f142-e80000`,
+  `f142-e79000`, plus any other tag of `cosim/PINNED` that has one) and reports the rest as not
+  checkable (saved before the layout descriptor). `A6700_LAYOUT_STRICT=1` makes a drift fail the build.
 
 ```toml
 name = "q1"

@@ -73,7 +73,7 @@ DUMP_ENV = "A6700_LAYOUT_DUMP"
 STRICT_ENV = "A6700_STRICT_BINARY"
 #: Rungs whose recorded layout a new build is checked against (build_qemu.sh, check-build).
 PINNED_ENV = "A6700_LAYOUT_PIN"
-DEFAULT_PINNED = ("e9590", "f085-e81501")
+DEFAULT_PINNED = ("e9590", "f085-e81501", "f142-e80000", "f142-e79000")
 #: Option values that leave a new option inert (a new option must have one of these to be accepted).
 INERT_VALUES = frozenset({"false", "off", "0", "", "none", None})
 
@@ -271,6 +271,59 @@ def _keyed(rows: list, key) -> dict:
     return out
 
 
+def _vm_core(v: dict, path: str, subs: dict) -> dict:
+    """A vmsd without its ``needed`` flag and without subsections at every depth.  The subsections go
+    into ``subs`` as ``{path: (core, needed)}`` (E2: a rung saved without an option has no such
+    subsection in its stream, so only the part outside the subsections decides whether it loads)."""
+    out = {k: val for k, val in v.items() if k not in ("needed", "subsections", "fields")}
+    fields = []
+    for f in v.get("fields") or []:
+        f2 = dict(f)
+        if isinstance(f.get("vmsd"), dict):
+            f2["vmsd"] = _vm_core(f["vmsd"], f"{path}/{f.get('name')}", subs)
+        fields.append(f2)
+    out["fields"] = fields
+    for sub in v.get("subsections") or []:
+        sp = f"{path}//{sub.get('name')}"
+        subs[sp] = (_vm_core(sub, sp, subs), bool(sub.get("needed")))
+    return out
+
+
+def _row_core(row: dict, subs: dict) -> dict:
+    """A ``vmsd``/``qdev`` descriptor row with its vmsd reduced to the part outside the subsections."""
+    out = dict(row)
+    if isinstance(row.get("vmsd"), dict):
+        out["vmsd"] = _vm_core(row["vmsd"], "", subs)
+    return out
+
+
+def _subsection_diff(label: str, recorded: dict, current: dict) -> list:
+    """Differences of the subsections of one section: a recorded one must remain unchanged; a new one
+    must carry a ``needed`` callback (so a stream saved without its option stays loadable)."""
+    out = []
+    for path in sorted(set(recorded) | set(current)):
+        r, c = recorded.get(path), current.get(path)
+        name = path.rsplit("//", 1)[-1]
+        if c is None:
+            out.append(f"{label}: subsection {name} removed")
+        elif r is None:
+            if not c[1]:
+                out.append(f"{label}: subsection {name} added without a needed callback")
+        elif json.dumps(r[0], sort_keys=True) != json.dumps(c[0], sort_keys=True):
+            out.append(f"{label}: subsection {name} layout changed")
+    return out
+
+
+def _strip_needed(v):
+    """The same structure without the ``needed`` flags (identity does not depend on how a subsection
+    is gated, only on the layout; a new subsection still changes it and falls to the full comparison)."""
+    if isinstance(v, dict):
+        return {k: _strip_needed(x) for k, x in v.items() if k != "needed"}
+    if isinstance(v, list):
+        return [_strip_needed(x) for x in v]
+    return v
+
+
 def compare_layout(recorded: dict, current: dict) -> list:
     """Every difference between a recorded and a current layout descriptor (empty = same layout).
 
@@ -332,8 +385,13 @@ def compare_layout(recorded: dict, current: dict) -> list:
             r, c = kr.get(k), kc.get(k)
             if r is None or c is None:
                 out.append(f"{label} {k[0]}: {'added' if r is None else 'removed'}")
-            elif json.dumps(r, sort_keys=True) != json.dumps(c, sort_keys=True):
-                out.append(f"{label} {k[0]}: field list changed")
+                continue
+            sub_r: dict = {}
+            sub_c: dict = {}
+            core_r, core_c = _row_core(r, sub_r), _row_core(c, sub_c)
+            if json.dumps(core_r, sort_keys=True) != json.dumps(core_c, sort_keys=True):
+                out.append(f"{label} {k[0]}: field list changed outside the subsections")
+            out.extend(_subsection_diff(f"{label} {k[0]}", sub_r, sub_c))
 
     ro = {o["name"]: o for o in recorded.get("options") or []}
     co = {o["name"]: o for o in current.get("options") or []}
@@ -352,6 +410,30 @@ def compare_layout(recorded: dict, current: dict) -> list:
         elif r.get("group") != c.get("group"):
             out.append(f"option {name}: group {r.get('group')!r} -> {c.get('group')!r}")
     return out
+
+
+# --- effective option line (E1) -----------------------------------------------------------------
+
+EFFECTIVE_SCHEMA = "a6700-effective-options"
+EFFECTIVE_PREFIX = "a6700-options: "
+
+
+def parse_effective_options(text: str) -> Optional[dict]:
+    """The last ``a6700-options: {...}`` line of a machine log (the effective option set the machine
+    printed once at start: ``models`` profile, ``model_on/off``, ``stand_in_on/off``, ``diagnostic_on``,
+    ``harness_set``, ``params``), or None when the log has none (a binary built before E1)."""
+    found = None
+    for line in (text or "").splitlines():
+        i = line.find(EFFECTIVE_PREFIX)
+        if i < 0:
+            continue
+        try:
+            doc = json.loads(line[i + len(EFFECTIVE_PREFIX):])
+        except ValueError:
+            continue
+        if isinstance(doc, dict) and doc.get("schema") == EFFECTIVE_SCHEMA:
+            found = doc
+    return found
 
 
 # --- machine identity (E3) ------------------------------------------------------------------
@@ -374,7 +456,7 @@ def side_identity(desc: dict) -> str:
     b = desc["build"]
     proj = {"machine": desc.get("machine"), "core_tree_sha256": b.get("core_tree_sha256"),
             "structs": b.get("structs") or {}, "blobs": _canon(desc.get("blobs")),
-            "vmsd": _canon(desc.get("vmsd")), "qdev": _canon(desc.get("qdev")),
+            "vmsd": _canon(_strip_needed(desc.get("vmsd"))), "qdev": _canon(_strip_needed(desc.get("qdev"))),
             "options": _canon({"name": o.get("name"), "value": o.get("value"), "group": o.get("group")}
                               for o in desc.get("options") or [] if o.get("group") != "diagnostic")}
     return hashlib.sha256(json.dumps(proj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -774,14 +856,34 @@ def _find_rung(tag: str) -> Optional[Path]:
     return None
 
 
+def pinned_tags() -> list:
+    """The rungs a new binary is checked against: ``A6700_LAYOUT_PIN`` (comma list) when set, else
+    :data:`DEFAULT_PINNED` plus every tag of the store's ``cosim/PINNED`` file (E2: all pinned rungs;
+    one without a layout record cannot be checked and is reported, not failed)."""
+    env = os.environ.get(PINNED_ENV)
+    if env:
+        return [t for t in env.split(",") if t]
+    tags = list(DEFAULT_PINNED)
+    for root in _pair_roots():
+        try:
+            lines = (root / "PINNED").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            tag = line.split("#", 1)[0].strip()
+            if tag and tag not in tags:
+                tags.append(tag)
+        break
+    return tags
+
+
 def check_build(qbin) -> int:
-    pinned = [t for t in (os.environ.get(PINNED_ENV) or ",".join(DEFAULT_PINNED)).split(",") if t]
     rc = 0
-    for tag in pinned:
+    unchecked = []
+    for tag in pinned_tags():
         rung = _find_rung(tag)
         if rung is None:
-            print(f"a6700-layout: no {RECORD} for pinned rung {tag} under "
-                  f"{', '.join(map(str, _pair_roots()))}; layout not checked")
+            unchecked.append(tag)
             continue
         rec = read_record(rung)
         bound, reasons = rung_rebind(rung, rec["rung_qemu_sha256"], qbin)
@@ -793,6 +895,10 @@ def check_build(qbin) -> int:
                   "identity:")
             for r in reasons[:30]:
                 print(f"  - {r}")
+    if unchecked:
+        print(f"a6700-layout: {len(unchecked)} pinned rung(s) have no {RECORD} (saved before the layout "
+              f"descriptor; only their own binary or a declared binary loads them, not checkable here): "
+              f"{', '.join(unchecked)}")
     return rc
 
 
@@ -809,11 +915,12 @@ def record_bin(qbin, *, dump=None) -> dict:
     sha = sha256_file(qbin)
     rungs: dict = {}
     commit = None
-    for tag in [t for t in (os.environ.get(PINNED_ENV) or ",".join(DEFAULT_PINNED)).split(",") if t]:
+    for tag in pinned_tags():
         rung = _find_rung(tag)
         if rung is None:
-            rungs[tag] = {"error": f"no {RECORD} for pinned rung {tag}"}
-            continue
+            if tag in DEFAULT_PINNED or os.environ.get(PINNED_ENV):
+                rungs[tag] = {"error": f"no {RECORD} for pinned rung {tag}"}
+            continue   # a PINNED-file rung saved before the layout descriptor: nothing to record
         rec = read_record(rung)
         try:
             layouts = {side: dump(qbin, rec["dump_args"][side], qbin_sha=sha) for side in ("ap", "cp")}

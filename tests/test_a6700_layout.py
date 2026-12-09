@@ -138,6 +138,65 @@ class CompareLayoutTests(unittest.TestCase):
                 self.assertTrue(L.compare_layout(_layout(), _layout(**over)))
 
 
+class SubsectionAndOptionLineTests(unittest.TestCase):
+    """E2: only the part outside the subsections decides; E1: the effective option line parses."""
+
+    @staticmethod
+    def _vm(fields=("a",), subs=()):
+        return {"name": "dev", "needed": False, "version_id": 1, "minimum_version_id": 1,
+                "fields": [{"name": n, "size": 4} for n in fields], "subsections": list(subs)}
+
+    def _with(self, vmsd):
+        return _layout(vmsd=[{"instance": 0, "vmsd": vmsd}])
+
+    def _sub(self, needed, fields=("x",)):
+        return dict(self._vm(fields), name="dev/opt", needed=needed)
+
+    def test_new_needed_subsection_is_accepted_and_keeps_the_identity_rule(self):
+        base = self._with(self._vm())
+        new = self._with(self._vm(subs=[self._sub(True)]))
+        self.assertEqual(L.compare_layout(base, new), [])
+        # the identity differs (a new layout item), so the full comparison decides, and it accepts
+        self.assertNotEqual(L.side_identity(base), L.side_identity(new))
+
+    def test_needed_flag_alone_does_not_change_the_identity(self):
+        a = self._with(self._vm(subs=[self._sub(True)]))
+        b = self._with(self._vm(subs=[self._sub(False)]))
+        self.assertEqual(L.side_identity(a), L.side_identity(b))
+
+    def test_subsection_without_needed_and_changes_outside_subsections_are_refused(self):
+        base = self._with(self._vm(subs=[self._sub(True)]))
+        cases = {
+            "added without needed": (self._with(self._vm()), self._with(self._vm(subs=[self._sub(False)]))),
+            "field outside": (base, self._with(self._vm(fields=("a", "b"), subs=[self._sub(True)]))),
+            "subsection removed": (base, self._with(self._vm())),
+            "subsection changed": (base, self._with(self._vm(subs=[self._sub(True, fields=("x", "y"))]))),
+        }
+        for label, (rec, cur) in cases.items():
+            with self.subTest(label):
+                self.assertTrue(L.compare_layout(rec, cur))
+
+    def test_effective_options_line(self):
+        doc = {"schema": L.EFFECTIVE_SCHEMA, "version": 1, "machine": "m", "models": "verified",
+               "model_on": ["ldec"], "model_off": [], "stand_in_on": [], "stand_in_off": ["cp-stub"],
+               "diagnostic_on": [], "harness_set": [], "params": {}}
+        text = "noise\na6700-options: " + json.dumps(doc) + "\na6700-options: {broken\n"
+        self.assertEqual(L.parse_effective_options(text), doc)
+        self.assertIsNone(L.parse_effective_options("no line here"))
+        self.assertIsNone(L.parse_effective_options('a6700-options: {"schema": "other"}'))
+
+    def test_pinned_tags_read_the_store_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "PINNED").write_text("e9590  # c\nold-rung  # x\n\n", encoding="utf-8")
+            with mock.patch.object(L, "_pair_roots", return_value=[Path(tmp)]), \
+                    mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop(L.PINNED_ENV, None)
+                tags = L.pinned_tags()
+        self.assertEqual(tags[:4], list(L.DEFAULT_PINNED))
+        self.assertIn("old-rung", tags)
+        self.assertEqual(tags.count("e9590"), 1)
+
+
 class RungRebindTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
