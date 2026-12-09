@@ -32,6 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_REL = "docs/a6700-cp/summary.toml"
+FRONTIER_TABLE_DIR = "docs/a6700-cp/frontier"
 EVIDENCE_REL = "docs/evidence"
 MAP_SOURCES = ("docs/map/sources/qemu-a6700.toml", "docs/map/sources/a6700-cp.toml")
 FIRST_A6700_RECORD = 9201
@@ -141,6 +142,7 @@ class Context:
     records: dict[int, Record]
     claims: list[dict]
     frontier: dict[str, dict]
+    tables: dict[str, dict] | None = None
 
     def batch(self) -> list[Record]:
         first = int(self.config["findings"]["update_from"].lstrip("E"))
@@ -204,12 +206,41 @@ def render_update(ctx: Context) -> str:
         "",
     ]
     for item in ctx.frontiers():
+        table = (ctx.tables or {}).get(item["id"])
+        if table is not None:
+            lines += render_frontier_table(item, table)
+            continue
         lines.append(f"- **{item['id']} ({item['state']}):** {item['title']}")
         if item.get("next"):
             lines.append(f"  **Next:** {item['next']}")
     lines += ["", "Records in this batch (titles from the records):", ""]
     lines += [f"- {_link(rec, '../evidence/')} {rec.title}" for rec in batch]
     return "\n".join(lines)
+
+
+def render_frontier_table(item: dict, table: dict) -> list[str]:
+    """Frontier paragraph from its hypothesis table (``docs/a6700-cp/frontier/<id>.toml``, Rec 5)."""
+    fr = table.get("frontier", {})
+    rows = table.get("hypothesis", [])
+    lines = [f"- **{item['id']} ({item['state']}):** {fr.get('statement') or item['title']} "
+             f"Facts: {', '.join(fr.get('facts', [])) or 'none'}. Hypotheses "
+             f"([table](frontier/{item['id']}.toml), updated {fr.get('updated', 'undated')}):"]
+    for row in rows:
+        text = f"  - **{row['id']} ({row.get('status', '?')}):** {row.get('statement', '').strip()}"
+        disc = row.get("discriminator")
+        if row.get("status") == "open" and isinstance(disc, dict):
+            text += f" *Discriminator ({disc.get('kind')}):* {str(disc.get('text', '')).strip()}"
+        lines.append(text)
+    return lines
+
+
+def load_tables(root: Path, ids) -> dict[str, dict]:
+    out = {}
+    for fid in ids:
+        path = root / FRONTIER_TABLE_DIR / f"{fid}.toml"
+        if path.is_file():
+            out[fid] = tomllib.loads(path.read_text(encoding="utf-8"))
+    return out
 
 
 def render_index(ctx: Context) -> str:
@@ -261,7 +292,8 @@ def _agents_path(root: Path) -> Path:
 def build_context(root: Path) -> Context:
     config = tomllib.loads((root / CONFIG_REL).read_text(encoding="utf-8"))
     claims, frontier = load_map(root)
-    return Context(config, load_records(root), claims, frontier)
+    tables = load_tables(root, config.get("findings", {}).get("frontiers", []))
+    return Context(config, load_records(root), claims, frontier, tables)
 
 
 def render_all(root: Path) -> dict[Path, str]:

@@ -26,7 +26,7 @@ import re
 import tomllib
 from pathlib import Path
 
-from tools.research.probe_fence import PROBE_STAMP
+from tools.research.probe_fence import LEAD_STAMP, PROBE_STAMP
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER_PATH = ROOT / "docs" / "map" / "coverage.toml"
@@ -124,6 +124,20 @@ def evidence_is_probe(evidence_id: str, evidence_dir: Path = EVIDENCE_DIR) -> bo
     for path in evidence_dir.glob(f"{match.group(1)}-*.md"):
         try:
             if PROBE_STAMP in path.read_text(encoding="utf-8", errors="replace"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def evidence_is_lead(evidence_id: str, evidence_dir: Path = EVIDENCE_DIR) -> bool:
+    """Gap 8: whether the record carries the a6700_symreach lead stamp."""
+    match = EVIDENCE_RE.match(evidence_id)
+    if match is None:
+        return False
+    for path in evidence_dir.glob(f"{match.group(1)}-*.md"):
+        try:
+            if LEAD_STAMP in path.read_text(encoding="utf-8", errors="replace"):
                 return True
         except OSError:
             continue
@@ -283,6 +297,9 @@ def validate(
         for item in evidence:
             if not evidence_resolves(item, evidence_dir):
                 fail(label, f"{rule}: evidence id {item!r} does not resolve")
+            elif evidence_is_lead(item, evidence_dir):
+                fail(label, f"R10: evidence id {item!r} is a symbolic lead ({LEAD_STAMP}); leads are [I], never "
+                            "evidence (Gap 8)")
             elif evidence_is_probe(item, evidence_dir):
                 fail(label, f"R10: evidence id {item!r} reports a probe run ({PROBE_STAMP}); a forced "
                             "run is never delivery evidence (Rec 4)")

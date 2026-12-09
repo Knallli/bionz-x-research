@@ -107,6 +107,14 @@ def text_is_probe(text: str) -> bool:
     return PROBE_STAMP in (text or "")
 
 
+#: Gap 8: stamp of an a6700_symreach symbolic lead. A record carrying it backs no claim at all.
+LEAD_STAMP = "A6700-SYMREACH-LEAD"
+
+
+def text_is_lead(text: str) -> bool:
+    return LEAD_STAMP in (text or "")
+
+
 def claim_allowed(claim_text: str) -> bool:
     """A probe record may back only 'forcing X is / is not sufficient for Y'."""
     return bool(SUFFICIENCY_RE.search(claim_text or ""))

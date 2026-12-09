@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-122
+Next free id: F-124
 
 Entry format:
 
@@ -479,3 +479,20 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 Rec 2 implementer: `a6700_cp_waits` names the OSAL queue of 124 of 144 sleeping CP tasks at rung e9590, but none of the 1222 `osal_snd_msg`/`osal_snd_sync_direct` call sites passes a constant queue id, so "who signals this queue" stays empty statically; system `python3` on WSL had no capstone (the repo venv on WSL has it); cost about 3 turns
 - Idea: join the a6700_trace send log (queue id at the `osal_snd_msg` entry) into `--run`; document the WSL venv in host setup.
+
+### F-122 angr 10 API drift breaks code written from older angr examples
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 Gap 8 implementer: with `angr==10.0.8` (Python 3.14) `import claripy` fails (it is `angr.claripy`), AST objects have no `leaf_asts()`, and `state.inspect.<var>` is deprecated for `state.inspect.attrs.<var>`; `a6700_symreach` carries shims (`_claripy`, `_attrs`); cost about 3 turns
+- Idea: keep the angr pin in `requirements-tools.txt`; upgrade only together with the symreach fixture tests.
+
+### F-123 Symbolic runs need concrete message objects the rung does not name
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 Gap 8 validation: for 0x1F8884 the message argument r1 is not known at a rung, so it was made symbolic and the `MsgAccessor vt+8` call was replaced with `--skip-call 0x1F889A=0x1234E18` (E from the E9636 gate samples); symbolic-pointer loads then error 5 states and add `reg_r0 + 4 == 4` artefacts; cost about 2 turns
+- Steps (turn-sink only): look up a live argument value in a gate log, pass it as `--reg` or `--skip-call`, about 2 turns each time
+- Tool sketch (turn-sink only): `a6700_symreach --args-from RUN LABEL` -> take r0..r3 of the first hit of a gate label as `--reg` values

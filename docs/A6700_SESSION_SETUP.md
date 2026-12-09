@@ -867,6 +867,57 @@ Every missing input stops the tool with a message naming it and where it goes.
   snapshot's `arm_gic` section; "never raised" needs a joined trace.
 - Stack return candidates are a heuristic [I].
 
+### 2.14 Symbolic reachability for one function (`a6700_symreach`, Gap 8)
+
+Lead generator, never evidence: every output line is `[I]` and the report starts with the stamp
+`A6700-SYMREACH-LEAD`. `knowledge_map check` and `claim_coverage --check` refuse a record that carries the
+stamp (`probe_fence.LEAD_STAMP`), and `--out` refuses `docs/evidence`. The tool loads CP memory from a
+pinned rung (offline, through `a6700_ram`) or only the flat image, marks fields or registers symbolic,
+explores the function with angr and prints, per distinct input condition, the constraints and one
+example value. Use it to choose which trace query, probe run or camera read to make. Frontier tables
+may name it as discriminator kind `symbolic` (`frontier_check` requires `tool = "a6700_symreach"`).
+
+```sh
+python -m tools.research.a6700_symreach --check          # angr, CP image, rung: what is missing and the fix
+python -m tools.research.a6700_symreach --setup          # pip install the pinned angr into this interpreter
+python3 -m tools.research.a6700_symreach --rung p003-e35000 --entry 0x1F8884 --target 0x1F8A16 \
+    --reg r2=0x1234F28 --sym-reg r0 --sym-reg r1 --skip-call 0x1F889A=0x1234E18 \
+    --sym '[r2+4]+0x30:4' --sym '[r2+8]+0x5C:4' --sym '0x1234E18:4' [--json] [--out lead.json]
+```
+
+- Addresses are CP Ghidra addresses (file offset + 0x108000; Thumb unless `--arm`). `--sym ADDR:LEN`
+  takes an expression of numbers, `--reg` registers, `+`/`-` and `[x]` (word at x in the source).
+- Calls are followed to `--call-depth` (default 1). A call with a symbolic target, a target outside
+  the image, a deeper call, or `--skip-call SITE[=VALUE]` returns a fresh symbol `ret_<return addr>`
+  (or VALUE); each is listed as a stub. Pages the source lacks stay unconstrained and are listed.
+- Constraints such as `reg_r0 + 4 == 4` come from angr concretizing a symbolic pointer; they are
+  artefacts of the model, not conditions. Errored states (symbolic loads that could not be
+  concretized) are listed, not hidden. Bounds: `--max-steps` (400), `--max-paths` (8).
+- Validation (2026-12-09, rung `p003-e35000`, about 15 s in WSL): for DevPanel execute 0x1F8884 the
+  tool finds the tag-2 walk 0x1F8A16 under three input conditions: readiness `[[fb+8]+0x5C] == 0`
+  (via 0x1F8916 and 0x1F8922), owner mismatch (`E+0` low 24 bits nonzero while readiness != 0, via
+  0x1F8922), and a new lead: flag `[[fb+4]+0x30] == 0xFFFFFFFF` with matching owner (the +1 at
+  0x1F893A wraps to 0). The first two match E9636 by hand.
+- Python, not Rust: angr orchestration with no hot path of its own.
+
+**Inputs and setup.** `python -m tools.research.a6700_symreach --setup` (callable as
+`a6700_symreach.ensure_ready(install=True, store, rung)`) installs `angr` at the version pinned in
+`requirements-tools.txt` (`angr==10.0.8`; installs cleanly with Python 3.14 on Windows and in the WSL
+venv). It needs:
+- `angr` in the interpreter that runs it (Windows venv or WSL venv);
+- `cpapp-b.bin` at the path `a6700_address_map` names (section 2.7), or `--image FILE --base ADDR`;
+- for `--rung`: the co-sim store from `project_paths.a6700_store()` (`A6700_STORE`, host config
+  `a6700_store`, `~/a6700-store`) or `--store`. Run rung reads inside WSL, where the store lives; from
+  Windows pass the store target as `//wsl.localhost/<distro>/...` (a Git Bash `/home/...` rewrite is
+  mapped back, see below).
+Each missing input stops the tool with the command that fixes it.
+
+**WSL paths from Git Bash (F-099).** `project_paths.normalize_wsl_path` accepts `\\wsl.localhost\<distro>\...`,
+`//wsl.localhost/<distro>/...`, `wsl$`, and the Git Bash rewrite `<drive>:/.../Git/home/...`, which it maps
+back to `\\wsl.localhost\<distro>\home\...` (distro: `A6700_WSL_DISTRO`, `WSL_DISTRO_NAME`, else the default
+from `wsl.exe -l -q`). `a6700_gate_hits`, `a6700_trace`, `a6700_ram --store` and `a6700_symreach --store`
+use it.
+
 ## 3. Probe conventions
 
 ### 3.0 Run controller mode (default; acceptance E9399, snapshots E9396, rules in `docs/a6700-cp/FINDINGS.md` section (e))
@@ -1071,7 +1122,8 @@ python -m tools.research.a6700_gate_run --list-presets
   `set -o noclobber` (F-062).
 - **`rel` gate line (F-104):** `--rel-gate LIB ELFVA NAME [--sig-len 16]` prints `NAME rel ELFVA SIG
   # LIB file offset 0x...` with the file bytes at ELFVA (PT_LOAD mapping), validated with the gate-file
-  rules; it warns when the signature occurs more than once in LIB. Pipe the lines into `--new-gates`.
+  rules; it warns when the signature occurs more than once in LIB and refuses one that runs past the end of
+  the PT_LOAD segment holding ELFVA. Pipe the lines into `--new-gates`.
 - **Early stop (P-003):** `--until-hit L1,L2 [--until-control LABEL]` ends the run at the next epoch
   boundary once every label and the positive control have hit: verdict `answered` (exit 0), stop epoch
   and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
@@ -1085,7 +1137,7 @@ python -m tools.research.a6700_gate_run --list-presets
   gate's module; `x30` is `unmapped` unless a `/proc/<pid>/maps` text is given (`--maps` or
   `ap/maps.txt`), because the plugin logs only the gate module's base. RUN may be
   `//wsl.localhost/<distro>/home/...` or `\\wsl.localhost\<distro>\...` (F-099); under Git Bash a bare
-  `/home/...` is rewritten to a Windows path, so run it from WSL with the WSL path or use the UNC form.
+  `/home/...` (rewritten by MSYS to `<Git>/home/...`) is mapped back to the UNC form (section 2.14).
 - **Positive control (F-041):** every gated run gets the preset's control gate (e9590: CP
   `ctl_cp_sys_ev_notify abs 1e396c`; a CP file that already gates that address keeps its own label),
   written to `<runs>/<prefix>-<name>.cp_gates.txt`; the summary warns when the control has zero hits.

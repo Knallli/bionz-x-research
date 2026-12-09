@@ -38,6 +38,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, Sequence
 
+from project_paths import normalize_wsl_path
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = REPO_ROOT / "artifacts" / ".cache" / "a6700_ram"     # git-ignored (.cache/)
 DEFAULT_STORE = Path("~/a6700-store").expanduser()
@@ -582,7 +584,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     addr = args.cp if machine == "cp" else args.ap
     try:
         if args.rung:
-            paths, tag = rung_paths(args.store.expanduser(), args.rung)
+            paths, tag = rung_paths(normalize_wsl_path(str(args.store)), args.rung)
             qcow2 = paths[machine]
             tag = args.tag or tag
         else:

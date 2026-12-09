@@ -604,6 +604,17 @@ def _as_list(value) -> list:
 
 
 _PROBE_CACHE: dict[str, bool] = {}
+_LEAD_CACHE: dict[str, bool] = {}
+
+
+def lead_record(ref: str, catalog: dict[str, list[str]], root: Path) -> bool:
+    """Gap 8: whether an evidence reference resolves to a record stamped as an a6700_symreach lead."""
+    probe_record(ref, catalog, root)
+    try:
+        rel = resolve_evidence(ref, catalog)
+    except LookupError:
+        return False
+    return _LEAD_CACHE.get(str(root / EVIDENCE_DIR_REL / rel), False)
 
 
 def probe_record(ref: str, catalog: dict[str, list[str]], root: Path) -> bool:
@@ -616,8 +627,9 @@ def probe_record(ref: str, catalog: dict[str, list[str]], root: Path) -> bool:
     key = str(path)
     if key not in _PROBE_CACHE:
         try:
-            _PROBE_CACHE[key] = probe_fence.text_is_probe(
-                long_path(path).read_text(encoding="utf-8", errors="replace"))
+            text = long_path(path).read_text(encoding="utf-8", errors="replace")
+            _PROBE_CACHE[key] = probe_fence.text_is_probe(text)
+            _LEAD_CACHE[key] = probe_fence.text_is_lead(text)
         except OSError:
             _PROBE_CACHE[key] = False
     return _PROBE_CACHE[key]
@@ -681,6 +693,9 @@ def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list
         check_entities(f"claim {cid}", claim.get("entities"))
         check_evidence(f"claim {cid}", claim.get("evidence"))
         for ref in _as_list(claim.get("evidence")):
+            if lead_record(ref, catalog, root):
+                problems.append(f"{where}: claim {cid} cites {ref}, a symbolic lead ({probe_fence.LEAD_STAMP}); "
+                                "leads are [I] and back no claim (Gap 8)")
             if probe_record(ref, catalog, root) and not probe_fence.claim_allowed(claim.get("text") or ""):
                 problems.append(
                     f"{where}: claim {cid} cites {ref}, a probe-run record ({probe_fence.PROBE_STAMP}); a "

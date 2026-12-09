@@ -1585,6 +1585,11 @@ REL_GATE_SIG_BYTES = 16
 
 def elf_va_to_offset(data: bytes, va: int) -> int:
     """F-104: file offset of ELF VA ``va`` from the PT_LOAD headers (ELF32/ELF64, little endian)."""
+    return elf_va_segment(data, va)[0]
+
+
+def elf_va_segment(data: bytes, va: int) -> Tuple[int, int]:
+    """File offset of ELF VA ``va`` and the file offset where its PT_LOAD segment's file bytes end."""
     import struct
     if data[:4] != b"\x7fELF":
         raise GateRunError("not an ELF file")
@@ -1604,7 +1609,7 @@ def elf_va_to_offset(data: bytes, va: int) -> int:
         else:
             p_type, p_offset, p_vaddr, _pa, p_filesz = struct.unpack_from("<IIIII", data, base)
         if p_type == 1 and p_vaddr <= va < p_vaddr + p_filesz:
-            return p_offset + (va - p_vaddr)
+            return p_offset + (va - p_vaddr), p_offset + p_filesz
     raise GateRunError(f"ELF VA 0x{va:x} is not inside the file bytes of any PT_LOAD segment")
 
 
@@ -1616,7 +1621,11 @@ def rel_gate_line(path: Path, va_text: str, name: str, length: int = REL_GATE_SI
     if va is None:
         raise GateRunError(f"address {va_text!r} is not hexadecimal")
     data = Path(path).read_bytes()
-    off = elf_va_to_offset(data, va)
+    off, seg_end = elf_va_segment(data, va)
+    if off + length > seg_end:
+        raise GateRunError(f"a {length}-byte signature at ELF VA 0x{va:x} (file offset 0x{off:x}) runs "
+                           f"0x{off + length - seg_end:x} bytes past the end of its PT_LOAD segment (file "
+                           f"offset 0x{seg_end:x}); pick an earlier address or a shorter --sig-len")
     sig = data[off:off + length]
     if len(sig) != length:
         raise GateRunError(f"only {len(sig)} of {length} bytes at ELF VA 0x{va:x} (file offset 0x{off:x})")

@@ -94,6 +94,24 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("E9303", index)
         self.assertEqual(gen.render_checkpoint(ctx), "- line `E9201-E9302` F1: Frontier title.")
 
+    def test_frontier_paragraph_comes_from_hypothesis_table_and_drift_is_caught(self):
+        self.assertEqual(self.run_main("--write"), 0)
+        tdir = self.root / "docs" / "a6700-cp" / "frontier"
+        tdir.mkdir()
+        (tdir / "F1.toml").write_text(
+            '[frontier]\nid = "F1"\nstatement = "Table statement."\nupdated = "2026-12-09"\nfacts = ["E9301"]\n\n'
+            '[[hypothesis]]\nid = "F1-H1"\nstatement = "Open row."\nstatus = "open"\n'
+            '[hypothesis.discriminator]\nkind = "symbolic"\ntool = "a6700_symreach"\ntext = "Lead."\n\n'
+            '[[hypothesis]]\nid = "F1-H2"\nstatement = "Gone."\nstatus = "refuted"\n', encoding="utf-8")
+        self.assertEqual(self.run_main("--check"), 1)          # the table changed: region is stale
+        update = gen.render_update(gen.build_context(self.root))
+        self.assertIn("**F1 (open):** Table statement. Facts: E9301.", update)
+        self.assertIn("**F1-H1 (open):** Open row. *Discriminator (symbolic):* Lead.", update)
+        self.assertIn("**F1-H2 (refuted):** Gone.", update)
+        self.assertNotIn("**Next:** Do this.", update)
+        self.assertEqual(self.run_main("--write"), 0)
+        self.assertEqual(self.run_main("--check"), 0)
+
     def test_unknown_frontier_fails_closed(self):
         cfg = self.root / "docs" / "a6700-cp" / "summary.toml"
         cfg.write_text(cfg.read_text(encoding="utf-8").replace('["F1"]', '["F9"]'), encoding="utf-8")

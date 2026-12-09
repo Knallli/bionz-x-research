@@ -834,3 +834,13 @@ class RelGateLineTests(unittest.TestCase):
                 gr.rel_gate_line(lib, "6048", "G_SHORT")   # runs past the segment end
             with self.assertRaises(gr.GateRunError):
                 gr.rel_gate_line(lib, "9000", "G_OUT")
+
+    def test_signature_past_segment_end_is_rejected_even_with_file_bytes_after(self):
+        payload = bytes(range(64))
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "liby.so"
+            lib.write_bytes(_elf64(payload, 0x6000) + bytes(range(100, 164)))   # trailing non-segment bytes
+            with self.assertRaisesRegex(gr.GateRunError, "past the end of its PT_LOAD segment"):
+                gr.rel_gate_line(lib, "6038", "G_TAIL")
+            line, _ = gr.rel_gate_line(lib, "6030", "G_FIT")
+            self.assertIn(bytes(range(0x30, 0x40)).hex(), line)

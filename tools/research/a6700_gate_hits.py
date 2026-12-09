@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 from tools.research import log_store
+from project_paths import normalize_wsl_path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CRATE_DIR = REPO_ROOT / "tools" / "native" / "a6700-gatelog"
@@ -167,20 +168,9 @@ def map_addr(maps: list, addr: int) -> str:
 
 # ---- run layout -----------------------------------------------------------------------
 
-_WSL_UNC = re.compile(r"^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]([^\\/]+)(?:[\\/](.*))?$", re.IGNORECASE)
-
-
 def normalize_run_path(text: str, on_windows: bool | None = None) -> Path:
-    """F-099: accept ``\\\\wsl.localhost\\<distro>\\...`` and ``//wsl.localhost/<distro>/...`` (also
-    ``wsl$``). On Windows the UNC form is kept (backslashes); inside WSL/Linux it becomes the POSIX path."""
-    on_windows = (os.name == "nt") if on_windows is None else on_windows
-    m = _WSL_UNC.match(str(text))
-    if not m:
-        return Path(os.path.expanduser(str(text)))
-    distro, rest = m.group(1), (m.group(2) or "").replace("\\", "/").strip("/")
-    if on_windows:
-        return Path("\\\\wsl.localhost\\" + distro + "\\" + rest.replace("/", "\\"))
-    return Path("/" + rest)
+    """F-099: WSL UNC paths and Git Bash ``.../Git/home/...`` rewrites (shared helper in project_paths)."""
+    return normalize_wsl_path(text, on_windows=on_windows)
 
 
 def find_logs(run: Path, comp: str | None) -> list[tuple[str, Path]]:
@@ -201,8 +191,8 @@ def find_logs(run: Path, comp: str | None) -> list[tuple[str, Path]]:
             out.append((run.name, log))
     if not out:
         raise HitsError(f"{run}: no pc_gates.log[.gz] (looked in ap/, cp/ and the directory; resolved path "
-                        f"{run.absolute()}; from Git Bash a /home/... path is rewritten to a Windows path: run "
-                        "from WSL with the WSL path, or pass //wsl.localhost/<distro>/home/...)")
+                        f"{run.absolute()}; a /home/... path rewritten by Git Bash is mapped back to "
+                        "//wsl.localhost/<distro>/...; set A6700_WSL_DISTRO if the distro is wrong)")
     return out
 
 

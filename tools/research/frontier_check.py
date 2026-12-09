@@ -42,7 +42,7 @@ SOURCES_DIR = ROOT / "docs" / "map" / "sources"
 NOTES_DIR = ROOT / "artifacts" / "a6700-boot" / "analysis" / "notes"
 
 STATUSES = ("open", "supported", "refuted", "superseded")
-DISCRIMINATOR_KINDS = ("static", "trace-query", "probe-run", "camera")
+DISCRIMINATOR_KINDS = ("static", "symbolic", "trace-query", "probe-run", "camera")
 REF_RE = re.compile(r"^(note:)?([EC])(\d{4})$")
 
 
@@ -155,6 +155,9 @@ def validate(table: dict, name: str, resolver: Resolver) -> list[str]:
                 fail(rid, "discriminator has no text")
             if disc.get("kind") == "camera" and disc.get("needs_go_ahead") is not True:
                 fail(rid, "camera discriminator must set needs_go_ahead = true")
+            if disc.get("kind") == "symbolic" and "a6700_symreach" not in str(disc.get("tool", "")):
+                fail(rid, "symbolic discriminator must name tool a6700_symreach (its output is an [I] lead, "
+                          "so the row also needs a trace-query, probe-run or camera confirmation)")
     return problems
 
 

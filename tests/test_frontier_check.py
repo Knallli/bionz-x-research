@@ -84,6 +84,13 @@ class FrontierCheckTest(unittest.TestCase):
         t["hypothesis"][0]["discriminator"]["needs_go_ahead"] = True
         self.assertEqual(self.run_check(t), [])
 
+    def test_symbolic_kind_names_symreach(self):
+        t = base_table()
+        t["hypothesis"][0]["discriminator"] = {"kind": "symbolic", "text": "t"}
+        self.assertTrue(any("a6700_symreach" in p for p in self.run_check(t)))
+        t["hypothesis"][0]["discriminator"]["tool"] = "a6700_symreach"
+        self.assertEqual(self.run_check(t), [])
+
     def test_check_dir_counts_rows(self):
         d = self.root / "fr"
         d.mkdir()
