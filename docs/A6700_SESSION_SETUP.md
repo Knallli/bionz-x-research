@@ -1220,7 +1220,7 @@ sufficient for Y". A record that reports a probe result carries this sentence (`
 | Input | Where it comes from | When it is missing |
 |---|---|---|
 | plugin source | emulators `emulators/qemu-a6700/tools/probe_poke.c`, found through `project_paths.emulators_location()` (sibling clone or `ALPHAPRISM_EMULATORS`) | named error: clone the emulators repo or set `ALPHAPRISM_EMULATORS` |
-| QEMU 11.1 source tree (plugin API 7, write calls) | `A6700_QEMU_TREE`, else the tree that holds `QBIN` (`<tree>/build/...`); binaries under `bins/` need `A6700_QEMU_TREE` | named error with the `build_qemu.sh` command |
+| QEMU 11.1 source tree (plugin API 7, write calls) | `A6700_QEMU_TREE`, else the `tree.json` manifest beside `QBIN` (written when `build_qemu.sh` freezes a binary with `A6700_BIN_ID=<id>`: tree relative to the build root, emulators commit, plugin API version, `qemu-plugin.h` SHA-256), else the tree that holds `QBIN` (`<tree>/build/...`); older bins without the manifest still need `A6700_QEMU_TREE` | named error with the `build_qemu.sh` command |
 | plugin binary | built on first use by `bash emulators/qemu-a6700/build_plugin.sh TREE probe_poke OUT` into `artifacts/a6700-boot/plugins/probe-<tree id>/` (`build_qemu.sh` also builds it with every tree); `A6700_PROBE_PLUGIN` overrides | build failure is printed with the exact command |
 | pair rung | `A6700_PAIR_ROOT` as for every gated run | named error |
 
@@ -1237,8 +1237,8 @@ side=ap at=LABEL|0xVA hit=N reg=REGNAME=HEXVALUE        [name=NAME]
 `at=LABEL` is an `abs` gate of that side's gate file; `hit=N` acts at the Nth execution of that PC, once.
 `ADDR` is `0xVA` or `REG[+-OFF]` plus pointer steps `@[+-]OFF` (`ptr=` bytes each), e.g.
 `mem=r4+0x4@+0x30:4=00000000 ptr=4` writes 4 zero bytes at `[[r4+4]+0x30]`. HEX is little-endian. The CP
-AArch32 register view is read-only (`patch_gdb_aa32_view.py`), so `reg=` pokes on the CP log `ok=0`; use
-`mem=`.
+AArch32 register view is read-only (`patch_gdb_aa32_view.py` refuses writes and the plugin API has no other
+write path for it), so `side=cp ... reg=` is refused when the poke file is parsed; use `mem=` on the CP.
 
 ```bash
 python -m tools.research.a6700_gate_run --rung e9590 --preset e9590-head --machine-barrier \
@@ -1511,7 +1511,11 @@ These rules apply exactly as written; the AGENTS file keeps a one-line pointer t
 - **Tree layout (E9460):** `q11.1.4` is G14's tree (AP-only probe) and `q11.1.4b` is M6a's (co-sim). Both are rebuilt
   incrementally only (rerun `sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/q11.1.4[b]`);
   a new tree is a full build and needs a reason in the record. 10.0.0 trees are frozen (reproducing records before E9460).
-  Freeze each new binary as `bins/<id>-<sha8>/` with its plugins in `artifacts/a6700-boot/plugins/<id>-<sha8>/`.
+  Freeze each new binary as `bins/<id>-<sha8>/` with its plugins in `artifacts/a6700-boot/plugins/<id>-<sha8>/`:
+  `A6700_BIN_ID=<id> sh emulators/qemu-a6700/build_qemu.sh <tree> [<dir>]` does both and writes `bins/<id>-<sha8>/tree.json`
+  (F-113), from which the probe and trace plugin builds find their tree. Build a single plugin only with
+  `bash emulators/qemu-a6700/build_plugin.sh TREE NAME OUT` (the one plugin build entry point; `build_qemu.sh`,
+  `a6700_probe_poke.ensure_ready` and `a6700_trace.ensure_ready` all call it).
 - **Deterministic cold boots (E9463):** binaries carrying `patch_icount_det.py` (default from `det-b69f3fc7` on) give
   identical cold and loaded runs; a mismatch there is a finding. The runners pin `-rtc base=2026-01-01T00:00:00,clock=vm`
   (`--rtc-base`), and the RTC base is part of every AP snapshot and pair identity (older rungs refuse). Rebuild ladders after

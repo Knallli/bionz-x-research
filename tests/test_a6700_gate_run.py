@@ -267,6 +267,24 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(r["outcome"], "unreached")
         self.assertIn("peer-stop", r["reason"])
 
+    def test_harness_refusal_wins_over_launcher_rc0(self):
+        # F-116 (e9639-g1): launcher exit 0, harness refused at pair resume.
+        d = tempfile.mkdtemp()
+        run = Path(d) / "gate-x"
+        run.mkdir()
+        (run / "harness.log").write_text("harness verdict: error (x)\n", encoding="utf-8")
+        (run / "harness.json").write_text(json.dumps({
+            "failures": ["harness refusal: machine barrier not supported by this binary"],
+            "run_verdict": {"name": "error", "exit_code": 2, "reason": "x"}}), encoding="utf-8")
+        r = gr.classify_run(run, launcher_rc=0, hung_reason=None)
+        self.assertEqual(r["outcome"], "refused")
+        self.assertEqual(r["refusal"], ["machine barrier not supported by this binary"])
+        (run / "harness.json").write_text(json.dumps({
+            "failures": [], "run_verdict": {"name": "error", "exit_code": 2, "reason": "boom"}}), encoding="utf-8")
+        r = gr.classify_run(run, launcher_rc=0, hung_reason=None)
+        self.assertEqual(r["outcome"], "crashed")
+        self.assertIn("exit 2", r["reason"])
+
     def test_launcher_rc_from_pids_line(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "gate-x.pids"

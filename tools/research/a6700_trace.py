@@ -108,9 +108,18 @@ def plugin_source(environ=None) -> Path:
 
 
 def plugin_include(environ=None) -> Path:
-    """Directory with qemu-plugin.h of a QEMU 11.1 tree (plugin API 7): A6700_PLUGIN_INCLUDE, else the
-    first ``<a6700_qemu_build>/*/tree/qemu-*/include/plugins`` (the trees build_qemu.sh creates)."""
+    """Directory with qemu-plugin.h of a QEMU 11.1 tree (plugin API 7): A6700_PLUGIN_INCLUDE, else the tree
+    named by the ``tree.json`` manifest beside ``QBIN`` (F-113, written by build_qemu.sh A6700_BIN_ID=...),
+    else the first ``<a6700_qemu_build>/*/tree/qemu-*/include/plugins`` (the trees build_qemu.sh creates)."""
     environ = os.environ if environ is None else environ
+    if not environ.get("A6700_PLUGIN_INCLUDE") and environ.get("QBIN"):
+        from tools.research import a6700_probe_poke
+        try:
+            tree = a6700_probe_poke.tree_from_bin_manifest(Path(os.path.expanduser(environ["QBIN"])))
+        except a6700_probe_poke.ProbeError as exc:
+            raise TraceError(str(exc)) from None
+        if tree is not None:
+            return tree / "include" / "plugins"
     if environ.get("A6700_PLUGIN_INCLUDE"):
         inc = Path(os.path.expanduser(environ["A6700_PLUGIN_INCLUDE"]))
         if (inc / "qemu-plugin.h").is_file():
@@ -145,16 +154,13 @@ def plugin_path(environ=None, build: bool = True) -> Path:
         raise TraceError(f"the trace plugin {out} is not built; build it on the WSL/Linux side "
                          "(python -m tools.research.a6700_trace setup)")
     inc = plugin_include(environ)
-    compat = src.parent
-    glib = subprocess.run(["pkg-config", "--cflags", "glib-2.0"], capture_output=True, text=True).stdout.split()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    say(f"building the trace plugin {out.name} from {src} (headers {inc})")
-    cmd = ["cc", "-O2", "-Wall", "-Wextra", "-Wno-unused-parameter", "-fPIC", "-shared", *glib,
-           f"-I{inc}", f"-I{inc.parent / 'qemu'}", f"-I{compat}", str(src), "-o", str(out) + ".tmp"]
+    tree = inc.parent.parent
+    script = src.parent.parent / "build_plugin.sh"       # the single plugin build entry point (F-112)
+    say(f"building the trace plugin {out.name} from {src} (tree {tree})")
+    cmd = ["bash", str(script), str(tree), PLUGIN_NAME, str(out.parent)]
     proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
+    if proc.returncode != 0 or not out.is_file():
         raise TraceError(f"trace plugin build failed: {' '.join(cmd)}\n{proc.stderr[-800:]}")
-    os.replace(str(out) + ".tmp", out)
     return out
 
 

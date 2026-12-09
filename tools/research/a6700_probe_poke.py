@@ -15,8 +15,9 @@ Poke file (``--probe-poke FILE``), one poke per line, ``#`` starts a comment::
 the Nth execution (1-based), once. ``ADDR`` is ``0xVA`` or ``REG[+-OFF]``, optionally followed by pointer
 steps ``@[+-]OFF`` (each loads a ``ptr=``-byte pointer at the current address and adds OFF), e.g.
 ``mem=r4+0x4@+0x30:4=00000000 ptr=4`` writes four zero bytes at ``[[r4+4]+0x30]``. HEX is the
-little-endian byte string. The CP's AArch32 register view is read-only, so ``reg=`` pokes there log
-``ok=0``; use ``mem=`` pokes.
+little-endian byte string. The CP's AArch32 register view (``patch_gdb_aa32_view.py``) refuses writes, and
+the plugin API has no other register write path for it, so ``side=cp ... reg=`` is refused at parse time;
+use ``mem=`` pokes there.
 """
 from __future__ import annotations
 
@@ -164,6 +165,11 @@ def parse_poke_text(text: str, gate_vas: Dict[str, Dict[str, int]], source: str 
             if not m:
                 errors.append(f"{where}: reg= must be REGNAME=HEXVALUE")
                 bad = True
+            elif side == "cp":
+                errors.append(f"{where}: reg= is not supported on the CP: its AArch32 register view is "
+                              "read-only (patch_gdb_aa32_view.py refuses writes), so the poke could not take "
+                              "effect; poke memory instead with mem=ADDR:LEN=HEX")
+                bad = True
             elif m.group(1) in ("pc", "r15"):
                 errors.append(f"{where}: the program counter cannot be poked")
                 bad = True
@@ -234,9 +240,37 @@ def setup(poke_path: Path, gate_files: dict, *, gate_plugin: Optional[Path], env
     return ps
 
 
+BIN_MANIFEST = "tree.json"
+
+
+def tree_from_bin_manifest(qbin: Path, environ: Optional[Dict[str, str]] = None) -> Optional[Path]:
+    """F-113: the QEMU tree named by ``tree.json`` beside a binary frozen under ``<build root>/bins/<id>/``
+    (written by ``build_qemu.sh`` with ``A6700_BIN_ID``). ``tree`` is relative to the build root, i.e. the
+    parent of ``bins/``. None when there is no manifest; ProbeError when it names a missing tree."""
+    qbin = Path(qbin).expanduser()
+    for exe in dict.fromkeys((qbin, qbin.resolve())):
+        manifest = exe.parent / BIN_MANIFEST
+        if not manifest.is_file():
+            continue
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            rel = data["tree"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise ProbeError(f"{manifest} is not a bin tree manifest ({exc}); rebuild the bin with "
+                             "A6700_BIN_ID=<id> sh <emulators>/emulators/qemu-a6700/build_qemu.sh <tree>") from None
+        root = exe.parent.parent.parent              # <build root>/bins/<id>/qemu-system-aarch64
+        tree = (root / rel).resolve()
+        if not (tree / "include" / "plugins" / "qemu-plugin.h").is_file():
+            raise ProbeError(f"{manifest} names tree {rel!r} (resolved {tree}), which has no "
+                             "include/plugins/qemu-plugin.h; restore that tree or set " + TREE_ENV)
+        return tree
+    return None
+
+
 def find_tree(environ: Dict[str, str], qbin: Optional[Path] = None) -> Path:
-    """The QEMU source tree the probe plugin is built against: ``A6700_QEMU_TREE``, else the tree that
-    holds ``qbin`` (``<tree>/build/qemu-system-aarch64``). Named error otherwise."""
+    """The QEMU source tree the probe plugin is built against: ``A6700_QEMU_TREE``, else the tree named by
+    the ``tree.json`` manifest beside ``qbin`` (F-113), else the tree that holds ``qbin``
+    (``<tree>/build/qemu-system-aarch64``). Named error otherwise."""
     if environ.get(TREE_ENV):
         tree = Path(environ[TREE_ENV]).expanduser()
         if not (tree / "include" / "plugins" / "qemu-plugin.h").is_file():
@@ -244,12 +278,16 @@ def find_tree(environ: Dict[str, str], qbin: Optional[Path] = None) -> Path:
                              "one with: bash <emulators>/emulators/qemu-a6700/build_qemu.sh <qemu-11.1.x source> <dir>")
         return tree
     if qbin is not None:
+        tree = tree_from_bin_manifest(Path(qbin), environ)
+        if tree is not None:
+            return tree
         for cand in Path(qbin).expanduser().resolve().parents:
             if (cand / "include" / "plugins" / "qemu-plugin.h").is_file():
                 return cand
-    raise ProbeError(f"no QEMU source tree for the probe plugin: set {TREE_ENV} to the QEMU 11.1 tree the run "
-                     "binary was built from (the binary under bins/ does not name it); create one with: bash "
-                     "<emulators>/emulators/qemu-a6700/build_qemu.sh <qemu-11.1.x source> <dir>")
+    raise ProbeError(f"no QEMU source tree for the probe plugin: the run binary has no {BIN_MANIFEST} beside it "
+                     f"and is not inside a tree; refreeze it with A6700_BIN_ID=<id> sh "
+                     "<emulators>/emulators/qemu-a6700/build_qemu.sh <qemu-11.1.x tree> <dir> (writes the "
+                     f"manifest), or set {TREE_ENV} to the QEMU 11.1 tree the binary was built from")
 
 
 def ensure_ready(environ: Optional[Dict[str, str]] = None, *, qbin: Optional[Path] = None,

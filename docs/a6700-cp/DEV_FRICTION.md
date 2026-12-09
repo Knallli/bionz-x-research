@@ -378,14 +378,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
 
-### F-116 Gate summary reports a refused run as clean (launcher_rc 0, no refusal, "13 of 13 never hit")
-- Type: bug
-- Category: runs/rungs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9639 (`e9639-g1`): `--machine-barrier` with the e9634 binary was refused at pair resume (harness verdict `error (exit 2)`, epoch 32900). The run's `gate.json` still says `launcher_rc: 0`, `refusal: []` and warns "13 of 13 label(s) never hit", which reads as a clean run with no hits. The verdict is only in the console and `harness.json`. Cost: one run, and a wrong "not reached" reading until the harness receipt was opened.
-- Idea: copy the harness verdict and exit code into `gate.json` and exit nonzero from `a6700_gate_run`; have `--machine-barrier` check the binary's barrier properties before launch (the dry run did not catch it, E9639).
-
 ### F-118 Headless Ghidra server: no open program, no `get_xrefs_to`, and `open_program` opens read-write
 - Type: improvement
 - Category: tooling
@@ -439,22 +431,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
-
-### F-112 Brief named a build script that does not exist (`lnk-5b5f827/build.sh`)
-- Type: improvement
-- Category: briefs/handoff
-- Status: open
-- Occurrences:
-  - 2026-12-09 Rec 4 implementer: the private build dir holds only `build.log`, `plugins/`, `src/`, `tree/`; the plugin compile line had to be read out of `build_qemu.sh`; cost about 3 turns
-- Idea: `emulators/qemu-a6700/build_plugin.sh TREE NAME OUT` (added with Rec 4) builds one plugin without QEMU; briefs should cite it.
-
-### F-113 Bins under `bins/` do not record the QEMU source tree they came from
-- Type: improvement
-- Category: build
-- Status: open
-- Occurrences:
-  - 2026-12-09 Rec 4 implementer: building a plugin for the `e9590-head` binary needs the matching plugin API tree, but `bins/mb-03e91ef-*` does not name it; `A6700_QEMU_TREE` must be set by hand
-- Idea: `install` step writes `<bin dir>/tree.txt` (tree path and `qemu-plugin.h` SHA-256); `a6700_probe_poke.find_tree` reads it.
 
 ### F-114 E9636..E9641 exist only as untracked notes, so the ledger cannot cite a record
 - Type: improvement

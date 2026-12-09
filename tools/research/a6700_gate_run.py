@@ -565,6 +565,20 @@ def read_progress(run_dir: Path) -> Optional[int]:
     return max(found) if found else None
 
 
+def harness_verdict_block(run_dir: Path) -> dict:
+    """F-116: the harness verdict, its exit code and any harness refusal from ``harness.json`` (empty when
+    there is no receipt), so ``gate.json`` cannot read as a clean run when the harness refused it."""
+    try:
+        receipt = json.loads((Path(run_dir) / "harness.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    rv = receipt.get("run_verdict") or {}
+    refusals = [f[len("harness refusal: "):] for f in receipt.get("failures") or []
+                if isinstance(f, str) and f.startswith("harness refusal: ")]
+    return {"harness_verdict": rv.get("name"), "harness_exit_code": rv.get("exit_code"),
+            "harness_reason": rv.get("reason"), "harness_refusal": refusals}
+
+
 def harness_extract(run_dir: Path) -> dict:
     """``layout_rebind`` (the rung identity accepted through ``layout-rebind.json``, None = exact
     identity) and the machine-barrier counters from the run's ``harness.json``."""
@@ -572,8 +586,11 @@ def harness_extract(run_dir: Path) -> dict:
         receipt = json.loads((Path(run_dir) / "harness.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return {"layout_rebind": receipt.get("layout_rebind"),
-            "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier")}
+    out = {"layout_rebind": receipt.get("layout_rebind"),
+           "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier")}
+    hv = harness_verdict_block(run_dir)
+    out.update({k: hv.get(k) for k in ("harness_verdict", "harness_exit_code")})
+    return out
 
 
 def probe_block(run_dir: Path) -> dict:
@@ -749,6 +766,16 @@ def classify_run(run_dir: Path, *, launcher_rc: Optional[int], hung_reason: Opti
         return {"outcome": "refused", "refusal": refusal, "reason": "pair identity does not match the rung"}
     if hung_reason:
         return {"outcome": "hung", "refusal": [], "reason": hung_reason}
+    # F-116: the launcher can exit 0 while the harness refused or failed; its receipt is authoritative.
+    hv = harness_verdict_block(run_dir)
+    if hv.get("harness_refusal"):
+        return {"outcome": "refused", "refusal": hv["harness_refusal"],
+                "reason": f"harness refused the run (harness verdict {hv.get('harness_verdict')}, "
+                          f"exit {hv.get('harness_exit_code')})"}
+    if hv.get("harness_verdict") in ("error", "refused"):     # guest outcomes (idle, budget, fault) stay below
+        return {"outcome": "crashed", "refusal": [],
+                "reason": f"harness verdict {hv.get('harness_verdict')} (exit {hv.get('harness_exit_code')}): "
+                          + str(hv.get("harness_reason") or "")[:400]}
     verdict = _last_match(r"harness verdict: (\S+)", texts) or _last_match(r"run verdict: (\S+)", texts)
     if launcher_rc not in (0, None) or (launcher_rc is None and verdict is None):
         tail = [ln for t in texts for ln in t.splitlines() if ln.strip()][-3:]
@@ -1966,7 +1993,9 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
     for c, g in plan.gate_files.items():
         if g.source_path:
             summary["gate_files"][c].update(source_path=g.source_path, source_sha256=g.source_sha256)
-    summary["warnings"] = zero_hit_warnings(summary) + control_warnings(summary, plan.control) + [
+    # F-116: zero-hit rows mean nothing when the run did not run its course.
+    zero = zero_hit_warnings(summary) if result["outcome"] in ("reached", "answered", "unreached") else []
+    summary["warnings"] = zero + control_warnings(summary, plan.control) + [
         w for g in plan.gate_files.values() for w in g.warnings]
     if result["outcome"] == "answered" and any(w.startswith("WARN ") and "never hit" in w
                                                for w in summary["warnings"]):

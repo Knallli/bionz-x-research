@@ -40,7 +40,8 @@ class ParseTests(unittest.TestCase):
             "side=cp at=NOPE hit=1 mem=0x10:1=00": "not an abs gate label",
             "side=cp at=0x10 hit=1 mem=0x10:2=00": "data has 1 byte",
             "side=cp at=0x10 hit=1 mem=r4@+0x30:4=00000000": "need ptr=4",
-            "side=cp at=0x10 hit=1 reg=pc=0": "program counter",
+            "side=ap at=0x10 hit=1 reg=pc=0": "program counter",
+            "side=cp at=0x10 hit=1 reg=r0=1": "not supported on the CP",
             "side=cp at=0x10 hit=1 reg=r0=1 mem=0x10:1=00": "exactly one",
             "side=cp at=0x10 hit=1 mem=0x10:1=00 bogus=1": "unknown key",
         }
@@ -170,10 +171,27 @@ class EnsureReadyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaisesRegex(pp.ProbeError, "pair rung 'e1' missing.*A6700_PAIR_ROOT"):
                 pp.ensure_ready({}, pair_root=Path(d), rung="e1")
-            with self.assertRaisesRegex(pp.ProbeError, "A6700_QEMU_TREE.*build_qemu.sh"):
+            with self.assertRaisesRegex(pp.ProbeError, "build_qemu.sh.*A6700_QEMU_TREE"):
                 pp.ensure_ready({"PATH": "/usr/bin"}, qbin=Path(d) / "qemu-system-aarch64")
             with self.assertRaisesRegex(pp.ProbeError, "not a QEMU tree"):
                 pp.ensure_ready({pp.TREE_ENV: d})
+
+    def test_tree_from_bin_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            tree = root / "q11" / "qemu-11.1.4"
+            (tree / "include" / "plugins").mkdir(parents=True)
+            (tree / "include" / "plugins" / "qemu-plugin.h").write_text("#define QEMU_PLUGIN_VERSION 7\n")
+            bindir = root / "bins" / "x-12345678"
+            bindir.mkdir(parents=True)
+            qbin = bindir / "qemu-system-aarch64"
+            qbin.write_text("")
+            self.assertIsNone(pp.tree_from_bin_manifest(qbin))
+            (bindir / pp.BIN_MANIFEST).write_text(json.dumps({"tree": "q11/qemu-11.1.4"}))
+            self.assertEqual(pp.find_tree({}, qbin), tree.resolve())
+            (bindir / pp.BIN_MANIFEST).write_text(json.dumps({"tree": "gone"}))
+            with self.assertRaisesRegex(pp.ProbeError, "names tree 'gone'"):
+                pp.find_tree({}, qbin)
 
     def test_env_plugin_wins(self):
         with tempfile.TemporaryDirectory() as d:
