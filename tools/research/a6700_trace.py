@@ -1292,7 +1292,9 @@ def hx(v: Optional[int]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="a6700_trace", description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=["who-wrote", "callers", "never-ran", "read-never-written", "irqs", "watch",
-                                    "mmio", "slice", "diff", "modules", "sends", "meta", "setup"])
+                                    "mmio", "slice", "diff", "modules", "sends", "meta", "setup", "insn"])
+    ap.add_argument("--value", help="who-wrote without targets (F-128): words whose last stored value is V (hex)")
+    ap.add_argument("--pc", help="insn: records at this PC (hex) or LO-HI; who-wrote --value: last writer pc in LO-HI")
     ap.add_argument("targets", nargs="*", help="diff: RUN_A RUN_B (runs or trace directories)")
     ap.add_argument("--run")
     ap.add_argument("--dir", help="trace directory itself (instead of --run)")
@@ -1470,9 +1472,41 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
             target.write_text(text, encoding="utf-8")
             out(f"wrote {target} ({len(conflicts)} conflicting ranges left out)")
         return mods
+    if args.cmd == "insn":
+        # F-128: raw instruction records (registers, memory operands) at a PC from --trace-insn
+        if not args.pc:
+            raise TraceError("insn --pc PC|LO-HI [--limit N]")
+        lo, hi = parse_range(args.pc) if "-" in args.pc else (int(args.pc, 16) & ~1, (int(args.pc, 16) & ~1) + 1)
+        recs = [r for r in load_insns(d) if lo <= (r["pc"] & ~1) < hi]
+        shown = recs if args.limit == 0 else recs[:args.limit]
+        for r in shown:
+            regs = " ".join(f"r{i}={r['regs'][i]:x}" for i in range(16))
+            mems = " ".join(f"[{a:x}]={v:x}" for a, v, _f in r["mems"])
+            out(f"{hc(r['pc'])} at {ep(r['ic'])}: {regs}" + (f"  {mems}" if mems else ""))
+        out(f"{len(recs)} record(s) at {args.pc}" + (f", {len(shown)} shown (--limit)" if len(shown) < len(recs) else ""))
+        return {"records": shown, "total": len(recs)}
+    if args.cmd == "who-wrote" and args.value is not None:
+        # F-128: value search over the last-writer table (last stored value only)
+        val = int(args.value, 16)
+        plo, phi = (parse_range(args.pc) if args.pc else (0, 2 ** 64))
+        t = Table(d, "lastw").need()
+        rows = [w for w in (_lastw_row(t, i) for i in range(t.n))
+                if w["last_val"] == val and plo <= w["last_pc"] < phi]
+        for w in rows:
+            out(f"0x{w['addr']:x}: last pc {hc(w['last_pc'])} value {hx(w['last_val'])} at {ep(w['last_ic'])}; "
+                f"{w['count']} stores")
+        out(f"{len(rows)} word(s) whose last CPU store wrote {hx(val)} (earlier stores of the value are not kept)")
+        return {"lastw": rows}
+    if args.cmd == "who-wrote" and len(args.targets) > 1:
+        # F-128: several targets in one call
+        res = {"targets": []}
+        for t in args.targets:
+            sub = argparse.Namespace(**dict(vars(args), targets=[t]))
+            res["targets"].append(dict(_dispatch(sub, d, run, meta, eng, ep, to_ic), target=t))
+        return res
     if args.cmd == "who-wrote":
         if len(args.targets) != 1:
-            raise TraceError("who-wrote ADDR[+LEN]")
+            raise TraceError("who-wrote ADDR[+LEN] [ADDR[+LEN] ...] | who-wrote --value V [--pc LO-HI]")
         lo, hi = parse_addr_len(args.targets[0])
         before = None
         if args.at is not None:
@@ -1527,9 +1561,20 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
         ranges = [parse_range(s) for s in specs]
         if args.module:
             rows = []
+            # F-140: resolve every target once and query the reader once per process (all ranges in
+            # one call), instead of one full reader call per (address, process).
+            targets = [t for t in _module_targets(args, d, ranges) if proc is None or t[0] == proc]
+            by_proc: Dict[int, List[Tuple[int, int]]] = {}
+            for t in targets:
+                by_proc.setdefault(t[0], []).append((t[1], t[2]))
+            answers: Dict[Tuple[int, int, int], dict] = {}
+            for p, rs in by_proc.items():
+                uniq = sorted(set(rs))
+                for (rlo, rhi), row in zip(uniq, eng.ran(uniq, p)["ranges"]):
+                    answers[(p, rlo, rhi)] = row
             for s, (lo, hi) in zip(specs, ranges):
-                per = [t for t in _module_targets(args, d, [(lo, hi)]) if proc is None or t[0] == proc]
-                runs = [dict(eng.ran([(t[1], t[2])], t[0])["ranges"][0], proc=t[0]) for t in per]
+                per = [t for t in targets if (t[3], t[4]) == (lo, hi)]
+                runs = [dict(answers[(t[0], t[1], t[2])], proc=t[0]) for t in per]
                 hit = [r for r in runs if r["tbs"]]
                 rows.append({"spec": s, "lo": lo, "hi": hi, "procs": runs, "tbs": sum(r["tbs"] for r in runs)})
                 out(f"{args.module}+{s}: " + ("NEVER RAN" + (" (module not mapped there)" if not per else "")

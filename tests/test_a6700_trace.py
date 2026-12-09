@@ -333,6 +333,43 @@ class TraceV2(unittest.TestCase):
 
 
 class LedgerNameTest(unittest.TestCase):
+    def test_f128_value_search_multi_target_and_insn(self):
+        base = dict(file=None, module=None, side="cp", proc=None, json=True, no_ledger_names=True, at=None,
+                    limit=100, value=None, pc=None)
+        build_fixture(FIX)
+        eng = tr.PyEngine(FIX)
+        run = lambda **kw: tr._dispatch(argparse.Namespace(**dict(base, **kw)), FIX, None,
+                                        {"lastw": {"lo": 0, "hi": 1}}, eng, lambda ic: "-", None)
+        self.assertEqual([w["addr"] for w in run(cmd="who-wrote", targets=[], value="1239")["lastw"]], [0x1000])
+        self.assertEqual(run(cmd="who-wrote", targets=[], value="1239", pc="0x200-0x300")["lastw"], [])
+        multi = run(cmd="who-wrote", targets=["0x1000", "0x1004"])["targets"]
+        self.assertEqual([m["lastw"][0]["addr"] for m in multi], [0x1000, 0x1004])
+        ins = run(cmd="insn", targets=[], pc="0x106")
+        self.assertEqual(ins["total"], 1)
+        self.assertEqual(ins["records"][0]["regs"][3], 0x1239)
+
+    def test_never_ran_module_one_reader_call_per_process(self):
+        # F-140: all module targets of one process go to the reader in one call
+        from unittest import mock
+
+        class Eng:
+            calls = []
+
+            def ran(self, ranges, proc=None):
+                self.calls.append((proc, list(ranges)))
+                return {"ranges": [{"lo": lo, "hi": hi, "tbs": int(lo == 0x5010), "count": int(lo == 0x5010)}
+                                   for lo, hi in ranges]}
+
+        targets = [(1, 0x5010, 0x5012, 0x10, 0x12), (2, 0x7010, 0x7012, 0x10, 0x12),
+                   (1, 0x5020, 0x5022, 0x20, 0x22), (2, 0x7020, 0x7022, 0x20, 0x22)]
+        args = argparse.Namespace(cmd="never-ran", targets=["0x10-0x12", "0x20-0x22"], file=None, module="m.so",
+                                  side="ap", proc=None, json=True, no_ledger_names=True)
+        eng = Eng()
+        with mock.patch.object(tr, "_module_targets", return_value=targets):
+            res = tr._dispatch(args, FIX, None, {}, eng, lambda ic: "-", None)
+        self.assertEqual(len(eng.calls), 2)
+        self.assertEqual([r["tbs"] for r in res["ranges"]], [1, 0])
+
     def test_code_namer_cp_only(self):
         from unittest import mock
         from tools.research import a6700_trace as tr, annotations
