@@ -915,6 +915,36 @@ python -m tools.research.a6700_gate_run --list-presets
   on the started QEMU command line (F-061).
 - Write gate files only with `--new-gates PATH` (stdin, refuses an existing file) or under
   `set -o noclobber` (F-062).
+- **Early stop (P-003):** `--until-hit L1,L2 [--until-control LABEL]` ends the run at the next epoch
+  boundary once every label and the positive control have hit: verdict `answered` (exit 0), stop epoch
+  and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
+  of the full run (`p003a-until1`: 6771 sample rows byte-identical to the full runs). A zero-hit row of
+  an answered run only covers epochs up to the stop.
+- **Positive control (F-041):** every gated run gets the preset's control gate (e9590: CP
+  `ctl_cp_sys_ev_notify abs 1e396c`; a CP file that already gates that address keeps its own label),
+  written to `<runs>/<prefix>-<name>.cp_gates.txt`; the summary warns when the control has zero hits.
+  `--no-control` leaves it out.
+- **Status and wait (F-002, F-025):** `--status RUN` prints one line (`running at epoch X (rate, time
+  left)`, `hung`, `reached`, `answered` or `ended`); `--wait RUN [--timeout 540]` blocks until the run
+  ends and prints its summary (exit 3 on timeout). RUN is a directory, `<prefix>-<name>` or `<name>`.
+  Start the run itself with `run_in_background`, then use these instead of `sleep` or tail loops.
+- **Epoch rate:** the summary and `.gate.json` (`epoch_rate_ms`) give ms per epoch at the start,
+  middle and end (about 5 to 6 ms on an idle host; a rising end value is a harness regression).
+- **Run spec (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative to
+  the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`, `prefix`,
+  `budget`; command-line flags win. The launcher gets its whole configuration from one generated
+  `<runs>/<prefix>-<name>.env` (`a6700_cosim.sh --env-file`); none of its variables is inherited.
+
+```toml
+name = "q1"
+rung = "e9590"
+preset = "e9590"
+epoch = 60000
+until_hit = ["K_SyS_read"]
+[gates]
+cp = "../artifacts/a6700-boot/gates/e9637_cp_gates.txt"
+ap = "../artifacts/a6700-boot/gates/e9637_ap_gates.txt"
+```
 
 ## 4. Where the current state lives
 

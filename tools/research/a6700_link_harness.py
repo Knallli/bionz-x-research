@@ -352,6 +352,9 @@ class HarnessPlan:
     #: E9413 pair snapshots (lockstep only): {"cp_drive", "save": {...} | None,
     #: "load": {"tag", "rung", "epoch"} | None, "stop_epoch": X | None}.
     pair: Optional[dict] = None
+    #: P-003 item 1: lockstep stops at the next boundary once this file exists (a6700_gate_run
+    #: ``--until-hit``); the run is then an exact prefix of the full run.
+    stop_request: Optional[Path] = None
 
     @property
     def sides(self) -> list:
@@ -1660,9 +1663,10 @@ class BridgeSession:
 
     def __init__(self, ap_sock: socket.socket, cp_sock: socket.socket,
                  deadline: float, log: Callable[[str], None], clock=None, cross=None,
-                 stop_epoch: Optional[int] = None):
+                 stop_epoch: Optional[int] = None, stop_request: Optional[Path] = None):
         self.cross = cross  # P3 CrossEvents (runctl mode) or None
         self.stop_epoch = stop_epoch   # E9413: end the lockstep co-sim at this boundary
+        self.stop_request = str(stop_request) if stop_request else None   # P-003 early stop
         self.saver = None              # E9413: a6700_cosim_snapshot.PairSaver (boundary hook)
         self.resume_state: Optional[dict] = None   # E9413: bridge state of a loaded pair rung
         self.clock = clock  # M1 a6700_timebase.LockstepClock (None: no clock, frames at once)
@@ -1762,6 +1766,19 @@ class BridgeSession:
             self.summary["closed_by"]["stop-epoch"] = self.clock.epochs
             self.summary["stop_epoch"] = self.clock.epochs
             self._log(f"--stop-at-epoch {self.stop_epoch}: co-sim ends at epoch {self.clock.epochs}")
+            return True
+        if self.stop_request is not None and os.path.exists(self.stop_request):
+            epoch = self.clock.epochs
+            try:
+                with open(self.stop_request, encoding="utf-8") as fh:
+                    reason = fh.read(2000).strip()
+            except OSError as exc:
+                reason = f"(unreadable: {exc})"
+            self.summary["closed_by"]["stop-request"] = epoch
+            self.summary["stop_epoch"] = epoch
+            self.summary["stop_request"] = {"path": self.stop_request, "epoch": epoch,
+                                            "reason": reason}
+            self._log(f"stop request {self.stop_request}: co-sim ends at epoch {epoch} ({reason})")
             return True
         return False
 
@@ -1868,7 +1885,8 @@ class BridgeSession:
                             self.summary["closed_by"]["runctl"] = "terminal runctl verdict"
                             return
                         stop = (self._stop_check if self.cross is not None
-                                or self.stop_epoch is not None else None)
+                                or self.stop_epoch is not None
+                                or self.stop_request is not None else None)
                         if clock.advance(self._drain_links, self._flush_held, stop,
                                          on_boundary=self._on_boundary if self.saver else None):
                             return
@@ -2301,6 +2319,14 @@ def harness_verdict(plan: HarnessPlan, receipt: dict, clock=None, cross=None) ->
         hit = cross.target_hit
         out.update(name="reached", source="bridge", ended_by="cross-event", event=dict(hit),
                    reason=f"cross-machine event {hit['name']}")
+    elif bridge.get("stop_request") is not None:
+        req = bridge["stop_request"]
+        n = req["epoch"]
+        out.update(name="reached", source="bridge", ended_by="stop-request",
+                   event={"name": f"epoch {n}", "epoch": n,
+                          "guest_ns": n * plan.quantum_ns if plan.quantum_ns else None},
+                   stop_request=dict(req),
+                   reason=f"stop request at epoch {n}: {req.get('reason')}")
     elif bridge.get("stop_epoch") is not None:
         n = bridge["stop_epoch"]
         out.update(name="reached", source="bridge", ended_by="stop-epoch",
@@ -2642,7 +2668,8 @@ def run_harness(plan: HarnessPlan) -> dict:
                 if plan.runctl is not None:
                     cross = CrossEvents(plan.runctl.get("cross_targets") or ())
                 bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log, clock, cross,
-                                       stop_epoch=pair.get("stop_epoch"))
+                                       stop_epoch=pair.get("stop_epoch"),
+                                       stop_request=plan.stop_request)
                 after_resume = None
                 if pair.get("save"):
                     sv = pair["save"]
@@ -2924,6 +2951,9 @@ def main(argv=None) -> int:
                     help="directory of the pair rungs (default artifacts/a6700-boot/snapshots/cosim)")
     ap.add_argument("--stop-at-epoch", type=int, default=None, metavar="X",
                     help="lockstep: end the co-sim at boundary X (verdict reached, exit 0)")
+    ap.add_argument("--stop-request", metavar="FILE", default=None,
+                    help="lockstep: end the co-sim at the first boundary after FILE exists (its text "
+                         "is the recorded reason; verdict reached, ended_by stop-request; P-003)")
     ap.add_argument("--cold", metavar="REASON", default=None,
                     help="boot both machines cold although a matching pair rung exists")
     ap.add_argument("--require-snapshot", action="store_true",
@@ -2981,6 +3011,10 @@ def main(argv=None) -> int:
             plan = choose_pair_start(plan, kwargs, args)
         elif args.load_pair or args.require_snapshot:
             raise HarnessError("--load-pair/--require-snapshot need --timebase lockstep")
+        if args.stop_request and args.timebase != "lockstep":
+            raise HarnessError("--stop-request needs --timebase lockstep")
+        if args.stop_request:
+            plan = dataclasses.replace(plan, stop_request=Path(args.stop_request))
     except HarnessError as exc:
         print(f"a6700-link-harness: {exc}", file=sys.stderr)
         return 2

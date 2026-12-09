@@ -367,39 +367,43 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.argv[-6:], ["--load-pair", "e9590", "--stop-at-epoch", "60000"][-6:][:0]
                          + plan.argv[-6:])
         self.assertEqual(plan.argv[1].endswith("a6700_cosim.sh"), True)
-        self.assertEqual(plan.argv[2:5], ["t1", "3000", "--load-pair"])
-        self.assertEqual(plan.env["LEGACY_RUNG_QEMU"], gr.PRESETS["e9590"]["env"]["LEGACY_RUNG_QEMU"])
-        self.assertEqual(plan.env["GATES"], "1")
-        self.assertEqual(plan.env["RUNPFX"], "gate")
-        self.assertEqual(plan.env["CP_GATES"], str(self.cp.resolve()))
+        self.assertEqual(plan.argv[2:7], ["--env-file", str(self.runs / "gate-t1.env"), "t1", "3000",
+                                          "--load-pair"])
+        self.assertNotIn("QBIN", plan.env)          # P-004: only through the env file
+        self.assertEqual(plan.managed["LEGACY_RUNG_QEMU"], gr.PRESETS["e9590"]["env"]["LEGACY_RUNG_QEMU"])
+        self.assertEqual(plan.managed["GATES"], "1")
+        self.assertEqual(plan.managed["RUNPFX"], "gate")
+        self.assertEqual(plan.managed["CP_GATES"], str(self.runs / "gate-t1.cp_gates.txt"))   # + control
+        self.assertEqual(plan.gate_files["cp"].source_path, str(self.cp.resolve()))
+        self.assertEqual(plan.control, "ctl_cp_sys_ev_notify")
         self.assertEqual(plan.run_dir, self.runs / "gate-t1")
-        self.assertTrue(plan.env["QBIN"].endswith("qemu-system-aarch64"))
+        self.assertTrue(plan.managed["QBIN"].endswith("qemu-system-aarch64"))
 
     def test_name_repeating_prefix_is_not_doubled(self):
         args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="e9636-g1"))
         plan = gr.build_plan(args, environ=self.env)
         self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
-        self.assertEqual(plan.argv[2], "g1")
-        self.assertEqual(plan.env["RUNPFX"], "e9636")
+        self.assertEqual(plan.argv[4], "g1")
+        self.assertEqual(plan.managed["RUNPFX"], "e9636")
         self.assertTrue(plan.notes)
         args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="g1"))
         plan = gr.build_plan(args, environ=self.env)
         self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
-        self.assertEqual(plan.notes, [])
+        self.assertEqual([n for n in plan.notes if not n.startswith("control:")], [])
 
     def test_caller_rebind_passes_through_over_preset(self):
         env = dict(self.env, A6700_REBIND_CP_ARGS="--cp-x", A6700_REBIND_DROPPED_OPTS="mine")
         plan = gr.build_plan(self.args, environ=env)
-        self.assertEqual(plan.env["A6700_REBIND_CP_ARGS"], "--cp-x")
-        self.assertEqual(plan.env["A6700_REBIND_DROPPED_OPTS"], "mine")          # caller wins
-        self.assertEqual(plan.env["A6700_REBIND_DROPPED_CP_ARGS"],
+        self.assertEqual(plan.managed["A6700_REBIND_CP_ARGS"], "--cp-x")
+        self.assertEqual(plan.managed["A6700_REBIND_DROPPED_OPTS"], "mine")          # caller wins
+        self.assertEqual(plan.managed["A6700_REBIND_DROPPED_CP_ARGS"],
                          gr.PRESETS["e9590"]["env"]["A6700_REBIND_DROPPED_CP_ARGS"])   # preset kept
         self.assertEqual(plan.rebind["A6700_REBIND_DROPPED_OPTS"], "mine")
         qbin = self.base / "other-qemu"
         qbin.write_text("x", encoding="utf-8")
         plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), qbin=str(qbin))),
                              environ=dict(env, QBIN="/nonexistent"))
-        self.assertEqual(plan.env["QBIN"], str(qbin))
+        self.assertEqual(plan.managed["QBIN"], str(qbin))
 
     def test_missing_host_paths_are_named(self):
         nowhere = self.base / "nowhere"
@@ -416,7 +420,7 @@ class PlanTests(unittest.TestCase):
         hc = {"a6700_qemu_build": str(self.base / "qemu")}
         with mock.patch.object(gr, "host_config", lambda *a, **k: hc):
             plan = gr.build_plan(self.args, environ=env)
-        self.assertTrue(plan.env["QBIN"].startswith(str(self.base / "qemu")))
+        self.assertTrue(plan.managed["QBIN"].startswith(str(self.base / "qemu")))
 
     def test_gate_files_must_come_in_pairs_and_exist(self):
         bad = SimpleNamespace(**dict(vars(self.args), gates_ap=None))
@@ -443,8 +447,8 @@ class PlanTests(unittest.TestCase):
     def test_no_gates_sets_gates_off(self):
         plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_cp=None, gates_ap=None)),
                              environ=self.env)
-        self.assertEqual(plan.env["GATES"], "0")
-        self.assertNotIn("CP_GATES", plan.env)
+        self.assertEqual(plan.managed["GATES"], "0")
+        self.assertNotIn("CP_GATES", plan.managed)
 
 
 @unittest.skipUnless(Path("/proc/self/stat").is_file(), "needs Linux /proc")
@@ -514,6 +518,164 @@ class MachineOptTests(unittest.TestCase):
             with self.assertRaises(gr.GateRunError):
                 gr.new_gate_file(path, "B abs 2000\n")
             self.assertEqual(path.read_text(encoding="utf-8"), "A abs 1000\n")
+
+
+class EarlyStopTests(unittest.TestCase):
+    """P-003 item 1: label selection, incremental HIT reading, stop request, control (F-041)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _gf(self, comp, text):
+        path = self.base / f"{comp}.txt"
+        path.write_text(text, encoding="utf-8")
+        return gr.load_gate_file(path, comp)
+
+    def test_until_labels_adds_control_and_checks_names(self):
+        files = {"cp": self._gf("cp", "C1 abs 1000\nCTL abs 2000\n"), "ap": self._gf("ap", "A1 abs 3000\n")}
+        self.assertEqual(gr.until_labels("A1, C1", None, "CTL", files), ["A1", "C1", "CTL"])
+        self.assertEqual(gr.until_labels(None, None, "CTL", files), [])
+        self.assertEqual(gr.until_labels("A1", "C1", "CTL", files), ["A1", "C1"])   # explicit control wins
+        with self.assertRaises(gr.GateRunError):
+            gr.until_labels("NOPE", None, "CTL", files)
+        with self.assertRaises(gr.GateRunError):
+            gr.until_labels("A1", None, None, files)          # no control at all
+        with self.assertRaises(gr.GateRunError):
+            gr.until_labels("A1", None, "CTL", {})            # no gates
+
+    def test_add_control_generates_file_or_reuses_gate(self):
+        preset = {"control": {"cp": "ctl_x abs 1e396c"}}
+        files = {"cp": self._gf("cp", "C1 abs 1000"), "ap": self._gf("ap", "A1 abs 3000\n")}
+        out = self.base / "gen.txt"
+        label, note = gr.add_control(files, preset, out)
+        self.assertEqual(label, "ctl_x")
+        self.assertEqual(files["cp"].path, str(out))
+        self.assertTrue(files["cp"].source_path.endswith("cp.txt"))
+        self.assertTrue(files["cp"].text.endswith("C1 abs 1000\n# a6700_gate_run positive control (F-041; "
+                                                  "--no-control leaves it out)\nctl_x abs 1e396c\n"))
+        self.assertFalse(out.exists())                        # written at launch, not at plan time
+        files = {"cp": self._gf("cp", "MINE abs 1e396d regs=r0\n"), "ap": self._gf("ap", "A1 abs 3000\n")}
+        label, _ = gr.add_control(files, preset, out)
+        self.assertEqual(label, "MINE")                       # same address (Thumb bit ignored): reused
+        self.assertIsNone(files["cp"].text)
+
+    def test_watcher_reads_appended_lines_and_partial_line(self):
+        (self.base / "ap").mkdir()
+        (self.base / "cp").mkdir()
+        ap_log = self.base / "ap" / gr.GATE_LOG
+        cp_log = self.base / "cp" / gr.GATE_LOG
+        ap_log.write_text("HIT name=A1 hits=1 icount=5\n", encoding="utf-8")
+        w = gr.HitWatcher(self.base, ["A1", "CTL"])
+        self.assertFalse(w.poll(100))
+        self.assertEqual(w.seen["A1"]["epoch_seen"], 100)
+        with open(cp_log, "w", encoding="utf-8") as fh:
+            fh.write("REGS name=CTL r0=1\nHIT name=CT")         # partial line: not yet a hit
+        self.assertFalse(w.poll(101))
+        with open(cp_log, "a", encoding="utf-8") as fh:
+            fh.write("L hits=1 icount=9\n")
+        self.assertTrue(w.poll(102))
+        self.assertEqual(w.seen["CTL"], {"component": "cp", "epoch_seen": 102, "wall_unix": w.seen["CTL"]["wall_unix"]})
+        stop = self.base / "run.stop"
+        reason = gr.request_stop(stop, w, "CTL")
+        self.assertEqual(reason, "until-hit: A1 hit; control CTL hit")
+        self.assertEqual(stop.read_text(encoding="utf-8"), reason + "\n")
+        with self.assertRaises(FileExistsError):
+            gr.request_stop(stop, w, "CTL")                   # never rewritten
+
+    def test_control_warning(self):
+        summary = {"components": {"cp": {"rows": [{"label": "CTL", "hits": 0}]}}}
+        self.assertIn("zero hits", gr.control_warnings(summary, "CTL")[0])
+        summary["components"]["cp"]["rows"][0]["hits"] = 3
+        self.assertEqual(gr.control_warnings(summary, "CTL"), [])
+        self.assertEqual(gr.control_warnings(summary, None), [])
+
+
+class RateAndStatusTests(unittest.TestCase):
+    """P-004 R1 epoch rate and F-002/F-025 status classification."""
+
+    def test_harness_points_and_rates(self):
+        lines = ["[100.000] pair resume: both machines at epoch 32900 (...)",
+                 "[100.500] bridge cp->ap: WRITE",
+                 "[105.000] epoch 33000 boundary: skew 0 ns, rounds 0, boundary work 1.0 ms",
+                 "[110.000] epoch 34000 boundary: skew 0 ns, rounds 0, boundary work 1.0 ms",
+                 "[120.000] epoch 35000 boundary: skew 0 ns, rounds 0, boundary work 1.0 ms",
+                 "[121.000] --stop-at-epoch 35100: co-sim ends at epoch 35100"]
+        pts = gr.harness_points(lines)
+        self.assertEqual([e for _, e in pts], [32900, 33000, 34000, 35000, 35100])
+        rates = gr.epoch_rates(pts)
+        self.assertEqual(rates["start"], 9.091)           # 32900 -> 34000 (nearest to 33900): 10 s / 1100
+        self.assertEqual(rates["end"], 10.0)              # 34000 -> 35100: 11 s / 1100
+        self.assertEqual(rates["overall"], round(21000 / 2200, 3))
+        self.assertEqual((rates["first_epoch"], rates["last_epoch"]), (32900, 35100))
+        self.assertIsNone(gr.epoch_rates(pts[:1]))
+
+    def test_classify_status(self):
+        c = gr.classify_status
+        self.assertEqual(c(ended={"outcome": "answered"}, alive=False, last_epoch=1, target=9,
+                           progress_age=1, hung_after=300), "answered")
+        self.assertEqual(c(ended={"outcome": "crashed"}, alive=False, last_epoch=1, target=9,
+                           progress_age=1, hung_after=300), "ended")
+        self.assertEqual(c(ended=None, alive=True, last_epoch=5, target=9, progress_age=10,
+                           hung_after=300), "running")
+        self.assertEqual(c(ended=None, alive=True, last_epoch=5, target=9, progress_age=301,
+                           hung_after=300), "hung")
+        self.assertEqual(c(ended=None, alive=False, last_epoch=9, target=9, progress_age=1,
+                           hung_after=300), "reached")
+        self.assertEqual(c(ended=None, alive=False, last_epoch=5, target=9, progress_age=1,
+                           hung_after=300), "ended")
+
+
+class SpecTests(unittest.TestCase):
+    """P-004 R2: typed run spec."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _spec(self, text):
+        path = self.base / "run.toml"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_spec_maps_to_cli_destinations(self):
+        path = self._spec('name = "x"\nrung = "e9590"\npreset = "e9590"\nepoch = 40000\n'
+                          'cp_opts = ["a=on"]\nuntil_hit = ["L1", "L2"]\ncontrol = false\n'
+                          '[gates]\ncp = "g/cp.txt"\nap = ' + json.dumps(str(self.base / "ap.txt")) + '\n')
+        out, info = gr.load_spec(path)
+        self.assertEqual(out["name"], "x")
+        self.assertEqual(out["epoch"], 40000)
+        self.assertEqual(out["cp_opt"], ["a=on"])
+        self.assertEqual(out["until_hit"], "L1,L2")
+        self.assertTrue(out["no_control"])
+        self.assertEqual(Path(out["gates_cp"]), (self.base / "g" / "cp.txt").resolve())   # relative to the spec
+        self.assertEqual(out["gates_ap"], str(self.base / "ap.txt"))
+        self.assertEqual(len(info["sha256"]), 64)
+
+    def test_spec_rejects_unknown_keys_and_types(self):
+        for text in ('nmae = "x"\n', 'epoch = "60000"\n', 'cp_opts = "a=on"\n', '[gates]\nxp = "a"\n',
+                     'epoch = true\n', 'name = = \n'):
+            with self.assertRaises(gr.GateRunError, msg=text):
+                gr.load_spec(self._spec(text))
+
+    def test_cli_flags_win_over_spec(self):
+        path = self._spec('name = "fromspec"\nrung = "nope"\npreset = "e9590"\n')
+        seen = {}
+
+        def fake_build(args, environ=None):
+            seen.update(vars(args))
+            raise gr.GateRunError("stop here")
+        with mock.patch.object(gr, "build_plan", fake_build), contextlib.redirect_stderr(io.StringIO()):
+            rc = gr.main(["--spec", str(path), "--name", "fromcli", "--dry-run"])
+        self.assertEqual(rc, gr.EXIT_CODES["setup"])
+        self.assertEqual((seen["name"], seen["rung"]), ("fromcli", "nope"))
+        self.assertEqual(seen["spec_info"]["path"], str(path.resolve()))
 
 
 if __name__ == "__main__":

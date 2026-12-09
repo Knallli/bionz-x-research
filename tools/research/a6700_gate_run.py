@@ -14,7 +14,12 @@ WSL side, where the rung store, the QEMU build and the venv live):
   ``<runs>/<prefix>-<name>.gate.pids`` (with their start times) are signalled (F-002);
 * prints one table per component (AP, CP): hit count, first and last epoch, last dereferenced bytes, and a
   warning for labels with zero hits (F-005);
-* writes the same summary as JSON beside the run directory: ``<runs>/<prefix>-<name>.gate.json``.
+* writes the same summary as JSON beside the run directory: ``<runs>/<prefix>-<name>.gate.json``;
+* P-003/P-004: ``--until-hit`` stops the run at the next epoch boundary once the listed labels and the
+  positive control have hit (verdict ``answered``; the run is an exact prefix of the full run), an automatic
+  positive control gate per preset (F-041, ``--no-control``), ms-per-epoch rates in the summary,
+  ``--status RUN`` / ``--wait RUN`` (F-002, F-025) and ``--spec FILE.toml`` (typed run spec); the launcher
+  gets its whole configuration from one generated env file (``<runs>/<prefix>-<name>.env``).
 
 Usage, from the repository root on WSL::
 
@@ -39,6 +44,7 @@ import re
 import signal
 import subprocess
 import sys
+import shlex
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,8 +84,10 @@ MAX_SIG_HEX = 64        # 32 bytes = 64 hex digits; the plugin also needs at lea
 MIN_SIG_HEX = 8
 
 #: Exit codes of the tool (the run outcomes follow the verdict style of a6700_verdict: 0 is the only success).
-EXIT_CODES = {"reached": 0, "setup": 2, "crashed": 20, "refused": 30, "hung": 40, "unreached": 50,
-              "option-missing": 60}
+EXIT_CODES = {"reached": 0, "answered": 0, "setup": 2, "crashed": 20, "refused": 30, "hung": 40,
+              "unreached": 50, "option-missing": 60}
+#: ``--wait`` ran out of ``--timeout`` while the run was still going.
+EXIT_WAIT_TIMEOUT = 3
 
 NAME_RE = re.compile(r"[A-Za-z0-9_.\-]+")
 REG_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -111,6 +119,9 @@ PRESETS: Dict[str, dict] = {
                                              "--qemu-arg=cp-gpe=sync --qemu-arg=-machine "
                                              "--qemu-arg=cp-mtg-recv-tick=on"),
         },
+        # F-041: a known-good gate added to every gated run (CP system event notify, hit in the
+        # e9590..60000 window of every E9519..E9595 CP gate set as sys_ev_notify).
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
     },
 }
 
@@ -153,6 +164,10 @@ class GateFile:
     sha256: str
     gates: List[Gate]
     warnings: List[str]
+    #: set when this tool generated the file (control gate added): the caller's file and the text to write
+    source_path: Optional[str] = None
+    source_sha256: Optional[str] = None
+    text: Optional[str] = None
 
 
 def _int_text(text: str) -> Optional[int]:
@@ -792,6 +807,11 @@ class Plan:
     run_env: Dict[str, str] = field(default_factory=dict)
     cp_opts: List[str] = field(default_factory=list)
     ap_opts: List[str] = field(default_factory=list)
+    control: Optional[str] = None             # F-041 positive control label (None: no control)
+    until: List[str] = field(default_factory=list)   # P-003 early stop: labels that must hit
+    stop_file: Optional[Path] = None          # the harness --stop-request file
+    env_file: Optional[Path] = None           # the launcher's whole configuration (P-004)
+    spec: Optional[dict] = None               # --spec path and sha256
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
@@ -819,10 +839,21 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             raise GateRunError(f"gate plugin not found: {paths['plugin']} (set A6700_GATE_PLUGIN)")
     name, notes = normalize_name(args.prefix, args.name)
     run_dir = paths["runs"] / f"{args.prefix}-{name}"
+    stem = paths["runs"] / f"{args.prefix}-{name}"
+    stop_file = stem.with_name(stem.name + ".stop")
+    env_file = stem.with_name(stem.name + ".env")
     for leftover in (run_dir, run_dir.with_name(run_dir.name + ".pids"),
-                     run_dir.with_name(run_dir.name + ".out")):
+                     run_dir.with_name(run_dir.name + ".out"), stop_file, env_file,
+                     stem.with_name(stem.name + ".cp_gates.txt")):
         if leftover.exists():
             raise GateRunError(f"run name already used: {leftover} exists (pick another --name)")
+    control: Optional[str] = None
+    if gate_files and not getattr(args, "no_control", False):
+        control, note = add_control(gate_files, preset, stem.with_name(stem.name + ".cp_gates.txt"))
+        if note:
+            notes.append(note)
+    until = until_labels(getattr(args, "until_hit", None), getattr(args, "until_control", None),
+                         control, gate_files)
     managed = {
         "QBIN": str(paths["qbin"]), "A6700_PY": str(paths["python"]),
         "A6700_PAIR_ROOT": str(paths["pair_root"]), "A6700_EMMC": str(paths["emmc"]),
@@ -839,19 +870,359 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     environ.update(opt_env)
     rebind = rebind_env(preset["env"], environ)
     run_env = {k: environ[k] for k in RUN_ENV if k in environ}
+    # P-004: the launcher reads its configuration only from the generated env file (env_file_text);
+    # none of the variables it reads is inherited from the caller's environment.
     env = {k: v for k, v in environ.items()
-           if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k == "LEGACY_RUNG_QEMU")}
-    env.update(rebind)
-    env.update(managed)
+           if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k in RUN_ENV
+                   or k == "LEGACY_RUNG_QEMU")}
     argv = ["bash", str(COSIM), name, str(args.budget), "--load-pair", args.rung,
             "--stop-at-epoch", str(args.epoch)]
     shown = dict(managed)
     shown.update(rebind)
     shown.update(run_env)
+    if until:
+        argv += ["--stop-request", str(stop_file)]
+    argv[2:2] = ["--env-file", str(env_file)]
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
                 name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
                 budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind,
-                run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts)
+                run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
+                stop_file=stop_file if until else None, env_file=env_file,
+                spec=getattr(args, "spec_info", None))
+
+
+# --- positive control (F-041) and early stop (P-003) ---------------------------------------------------
+
+def add_control(gate_files: Dict[str, GateFile], preset: dict, out_path: Path) -> Tuple[Optional[str], str]:
+    """Add the preset's control gate to the CP gate file. Returns (control label, notice).
+
+    A gate file that already gates the control address keeps its own label as the control and is used
+    unchanged; otherwise the CP gates go to ``out_path`` (written at launch) with the control line
+    appended, and the summary keeps the caller's file path and hash."""
+    line = (preset.get("control") or {}).get("cp")
+    if not line or "cp" not in gate_files:
+        return None, ""
+    ctl, errs, _ = validate_gate_text(line, "control")
+    if errs:
+        raise GateRunError(f"preset control gate rejected: {errs}")
+    ctl_gate = ctl[0]
+    src = gate_files["cp"]
+    for gate in src.gates:
+        if gate.kind == "abs" and gate.va & ~1 == ctl_gate.va & ~1:
+            return gate.name[:MAX_NAME], (f"control: CP gate {gate.name} already gates "
+                                          f"0x{ctl_gate.va:x}; it is the positive control")
+    if ctl_gate.name in {g.name for g in src.gates}:
+        raise GateRunError(f"CP gate file uses the control label {ctl_gate.name} for another address")
+    text = Path(src.path).read_text(encoding="utf-8", errors="replace")
+    text = (text if text.endswith("\n") or not text else text + "\n") + \
+        "# a6700_gate_run positive control (F-041; --no-control leaves it out)\n" + line + "\n"
+    gates, errs, warns = validate_gate_text(text, str(out_path))
+    if errs:
+        raise GateRunError("CP gate file with the control gate rejected:\n  " + "\n  ".join(errs))
+    gate_files["cp"] = GateFile(path=str(out_path), sha256=hashlib.sha256(text.encode()).hexdigest(),
+                                gates=gates, warnings=warns, source_path=src.path,
+                                source_sha256=src.sha256, text=text)
+    return ctl_gate.name, f"control: CP gate {ctl_gate.name} added ({line}); CP gates file {out_path}"
+
+
+def until_labels(until_hit, until_control: Optional[str], control: Optional[str],
+                 gate_files: Dict[str, GateFile]) -> List[str]:
+    """The labels ``--until-hit`` waits for: the listed ones plus the control (explicit or automatic)."""
+    items: List[str] = []
+    for chunk in ([until_hit] if isinstance(until_hit, str) else (until_hit or [])):
+        items += [x.strip() for x in str(chunk).split(",") if x.strip()]
+    if not items and not until_control:
+        return []
+    if not gate_files:
+        raise GateRunError("--until-hit/--until-control need gate files")
+    known = {g.name[:MAX_NAME] for gf in gate_files.values() for g in gf.gates}
+    ctl = until_control or control
+    if ctl is None:
+        raise GateRunError("--until-hit needs a positive control: give --until-control LABEL "
+                           "(--no-control removed the automatic one)")
+    want = list(dict.fromkeys([x[:MAX_NAME] for x in items] + [ctl[:MAX_NAME]]))
+    unknown = [x for x in want if x not in known]
+    if unknown:
+        raise GateRunError(f"--until-hit/--until-control label(s) {unknown} are not in the gate files")
+    return want
+
+
+HIT_NAME = re.compile(r"^HIT\b.*?\bname=(\S+)")
+
+
+class HitWatcher:
+    """Reads the live ``pc_gates.log`` of each component incrementally and records the first HIT of each
+    wanted label (the plugin flushes every HIT line)."""
+
+    def __init__(self, run_dir: Path, wanted: List[str]):
+        self.run_dir = Path(run_dir)
+        self.wanted = list(wanted)
+        self.seen: Dict[str, dict] = {}
+        self._pos: Dict[str, int] = {}
+        self._rest: Dict[str, bytes] = {}
+
+    def poll(self, epoch: Optional[int] = None) -> bool:
+        """Read what was appended since the last call; True once every wanted label has hit."""
+        for comp in COMPONENTS:
+            path = self.run_dir / comp / GATE_LOG
+            try:
+                with open(path, "rb") as fh:
+                    fh.seek(self._pos.get(comp, 0))
+                    data = fh.read()
+            except OSError:
+                continue
+            self._pos[comp] = self._pos.get(comp, 0) + len(data)
+            data = self._rest.get(comp, b"") + data
+            lines = data.split(b"\n")
+            self._rest[comp] = lines.pop()
+            for raw in lines:
+                m = HIT_NAME.match(raw.decode("utf-8", "replace"))
+                if m and m.group(1) in self.wanted and m.group(1) not in self.seen:
+                    self.seen[m.group(1)] = {"component": comp, "epoch_seen": epoch,
+                                             "wall_unix": round(time.time(), 3)}
+        return self.done()
+
+    def done(self) -> bool:
+        return bool(self.wanted) and all(x in self.seen for x in self.wanted)
+
+    def missing(self) -> List[str]:
+        return [x for x in self.wanted if x not in self.seen]
+
+
+def request_stop(stop_file: Path, watcher: "HitWatcher", control: Optional[str]) -> str:
+    """Create the harness stop-request file (once); its text is the recorded reason."""
+    reason = (f"until-hit: {', '.join(x for x in watcher.wanted if x != control) or '-'} hit"
+              + (f"; control {control} hit" if control in watcher.wanted else ""))
+    with open(stop_file, "x", encoding="utf-8") as fh:
+        fh.write(reason + "\n")
+    return reason
+
+
+def control_warnings(summary: dict, control: Optional[str]) -> List[str]:
+    """F-041: a control without hits makes every zero of the run worthless."""
+    if not control:
+        return []
+    for comp, data in summary.get("components", {}).items():
+        for row in data.get("rows", []):
+            if row["label"] == control[:MAX_NAME]:
+                if row["hits"] == 0:
+                    return [f"WARN control {control} ({comp}) has zero hits: the gate path itself may be dead; "
+                            "no zero-hit row of this run is evidence (F-041)"]
+                return []
+    return [f"WARN control {control} has no row in the gate logs (F-041)"]
+
+
+# --- epoch rate (P-004 R1) and run status (F-002, F-025) ---------------------------------------------
+
+BOUNDARY_LINE = re.compile(r"^\[(\d+(?:\.\d+)?)\] (?:epoch (\d+) boundary"
+                           r"|pair resume: both machines at epoch (\d+)"
+                           r"|.*co-sim ends at epoch (\d+))")
+
+
+def harness_points(lines: Iterable[str]) -> List[Tuple[float, int]]:
+    """(wall time, epoch) points from ``harness.log``: the resume, every logged boundary and the end."""
+    pts: Dict[int, float] = {}
+    for line in lines:
+        m = BOUNDARY_LINE.match(line)
+        if m:
+            ep = int(next(g for g in m.groups()[1:] if g is not None))
+            pts.setdefault(ep, float(m.group(1)))
+    return sorted((t, e) for e, t in pts.items())
+
+
+def epoch_rates(points: List[Tuple[float, int]], window: int = 1000) -> Optional[dict]:
+    """Wall ms per epoch near the start, the middle and the end of the run, and overall."""
+    pts = sorted(points, key=lambda p: p[1])
+    if len(pts) < 2 or pts[-1][1] <= pts[0][1]:
+        return None
+    first, last = pts[0][1], pts[-1][1]
+    span = last - first
+    w = min(window, span)
+
+    def seg(lo: int, hi: int) -> Optional[float]:
+        a = min(pts, key=lambda p: (abs(p[1] - lo), p[1]))
+        b = min(pts, key=lambda p: (abs(p[1] - hi), -p[1]))
+        if b[1] <= a[1]:
+            return None
+        return round((b[0] - a[0]) * 1000.0 / (b[1] - a[1]), 3)
+
+    mid = first + span // 2
+    return {"start": seg(first, first + w), "middle": seg(mid - w // 2, mid + w // 2),
+            "end": seg(last - w, last), "overall": seg(first, last), "first_epoch": first,
+            "last_epoch": last, "wall_s": round(pts[-1][0] - pts[0][0], 3)}
+
+
+def run_rates(run_dir: Path) -> Optional[dict]:
+    log = Path(run_dir) / "harness.log"
+    if not log.is_file():
+        return None
+    return epoch_rates(harness_points(log.read_text(encoding="utf-8", errors="replace").splitlines()))
+
+
+def rate_text(rates: Optional[dict]) -> str:
+    if not rates:
+        return "epoch rate: not enough boundary lines in harness.log"
+    def f(v):
+        return "-" if v is None else f"{v:.2f}"
+    return (f"epoch rate: start {f(rates['start'])}, middle {f(rates['middle'])}, end {f(rates['end'])} ms "
+            f"per epoch (overall {f(rates['overall'])} ms, epochs {rates['first_epoch']}..{rates['last_epoch']}"
+            f" in {rates['wall_s']:.1f} s)")
+
+
+def classify_status(*, ended: Optional[dict], alive: bool, last_epoch: Optional[int], target: Optional[int],
+                    progress_age: Optional[float], hung_after: float) -> str:
+    """``reached`` / ``answered`` / ``running`` / ``hung`` / ``ended`` for ``--status``."""
+    if ended is not None:
+        outcome = ended.get("outcome")
+        return outcome if outcome in ("reached", "answered") else "ended"
+    if not alive:
+        if last_epoch is not None and target is not None and last_epoch >= target:
+            return "reached"
+        return "ended"
+    if progress_age is not None and progress_age > hung_after:
+        return "hung"
+    return "running"
+
+
+def resolve_run(arg: str, environ: Optional[dict] = None) -> Path:
+    """A run directory from a path, ``<prefix>-<name>`` or ``<name>`` (prefix ``gate``) under A6700_RUNS."""
+    environ = os.environ if environ is None else environ
+    path = Path(os.path.expanduser(arg))
+    if path.is_dir() or path.with_name(path.name + ".gate.pids").exists():
+        return path
+    runs = Path(os.path.expanduser(environ.get("A6700_RUNS") or "~/a6700-runs"))
+    for cand in (runs / arg, runs / f"gate-{arg}"):
+        if cand.is_dir() or cand.with_name(cand.name + ".gate.pids").exists():
+            return cand
+    raise GateRunError(f"no run {arg!r} (looked for {path}, {runs / arg} and {runs / ('gate-' + arg)})")
+
+
+def run_status(run_dir: Path, hung_after: float = 300.0) -> dict:
+    """One-shot state of a run started by this tool (read-only)."""
+    run_dir = Path(run_dir)
+    gate_json = run_dir.with_name(run_dir.name + ".gate.json")
+    ended = None
+    if gate_json.is_file():
+        try:
+            ended = json.loads(gate_json.read_text(encoding="utf-8"))
+        except ValueError:
+            ended = None
+    info: dict = {}
+    pids = run_dir.with_name(run_dir.name + ".gate.pids")
+    if pids.is_file():
+        try:
+            info = json.loads(pids.read_text(encoding="utf-8").splitlines()[0])
+        except (ValueError, IndexError):
+            info = {}
+    tracked = {int(k): str(v) for k, v in (info.get("tracked") or {}).items()}
+    if info.get("gate_run_pid") and info.get("gate_run_start"):
+        tracked[int(info["gate_run_pid"])] = str(info["gate_run_start"])
+    alive = any(_alive(p, st) for p, st in tracked.items())
+    tb = run_dir / TIMEBASE
+    last_epoch = read_epoch(tb)
+    newest = [p.stat().st_mtime for p in (tb, run_dir / "harness.log") if p.is_file()]
+    age = time.time() - max(newest) if newest else (time.time() - info["started_unix"]
+                                                    if info.get("started_unix") else None)
+    target = info.get("epoch")
+    state = classify_status(ended=ended, alive=alive, last_epoch=last_epoch, target=target,
+                            progress_age=age, hung_after=hung_after)
+    rates = run_rates(run_dir)
+    out = {"run": str(run_dir), "state": state, "last_epoch": last_epoch, "target_epoch": target,
+           "progress_age_s": None if age is None else round(age, 1), "alive": alive, "rates": rates,
+           "until": info.get("until") or []}
+    if ended is not None:
+        out["outcome"] = ended.get("outcome")
+        out["reason"] = ended.get("reason")
+    return out
+
+
+def status_text(st: dict) -> str:
+    name = Path(st["run"]).name
+    if st["state"] == "running":
+        r = st.get("rates") or {}
+        rate = r.get("end")
+        eta = ""
+        if rate and st.get("target_epoch") and st.get("last_epoch") is not None:
+            eta = f", about {max(0, st['target_epoch'] - st['last_epoch']) * rate / 1000:.0f} s to epoch " \
+                  f"{st['target_epoch']}"
+        until = f", waiting for {','.join(st['until'])}" if st.get("until") else ""
+        return (f"{name}: running at epoch {st['last_epoch']} "
+                f"({'-' if rate is None else f'{rate:.2f} ms per epoch'}{eta}{until})")
+    if st["state"] == "hung":
+        return f"{name}: hung (no progress for {st['progress_age_s']} s, last epoch {st['last_epoch']})"
+    if "outcome" in st:
+        return f"{name}: {st['state']} (outcome {st['outcome']}: {st.get('reason')})"
+    return f"{name}: {st['state']} (no summary yet; last epoch {st['last_epoch']})"
+
+
+def wait_run(run_dir: Path, timeout_s: float, poll_s: float = 2.0, out=sys.stdout) -> int:
+    """Block until the run's summary exists (or its processes are gone), then print the report."""
+    end = time.monotonic() + timeout_s
+    gate_json = Path(run_dir).with_name(Path(run_dir).name + ".gate.json")
+    while True:
+        st = run_status(run_dir)
+        if gate_json.is_file() and st.get("outcome"):
+            summary = json.loads(gate_json.read_text(encoding="utf-8"))
+            summary["summary_json"] = str(gate_json)
+            print_report(summary, out=out)
+            return EXIT_CODES.get(summary.get("outcome"), 1)
+        if st["state"] in ("ended", "reached") and not st["alive"]:
+            print(status_text(st), file=out)
+            return 1
+        if time.monotonic() >= end:
+            print(f"wait timed out after {timeout_s:g} s: {status_text(st)}", file=out)
+            return EXIT_WAIT_TIMEOUT
+        time.sleep(poll_s)
+
+
+# --- typed run spec (P-004 R2) ------------------------------------------------------------------------
+
+#: spec key -> argparse destination
+SPEC_KEYS = {"rung": "rung", "preset": "preset", "qbin": "qbin", "epoch": "epoch", "name": "name",
+             "prefix": "prefix", "budget": "budget", "cp_opts": "cp_opt", "ap_opts": "ap_opt",
+             "until_hit": "until_hit", "until_control": "until_control", "hung_after": "hung_after",
+             "max_wall": "max_wall", "control": "control", "gates_cp": "gates_cp", "gates_ap": "gates_ap"}
+
+
+def load_spec(path: Path) -> Tuple[dict, dict]:
+    """Read a TOML run spec. Returns (argparse defaults, {path, sha256}). Unknown keys are errors.
+
+    ``gates`` may be a table ``{cp = "...", ap = "..."}``; ``until_hit`` a list or a comma string;
+    ``control = false`` is ``--no-control``. Relative gate paths are relative to the spec file."""
+    import tomllib
+    path = Path(path)
+    try:
+        data = path.read_bytes()
+        spec = tomllib.loads(data.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise GateRunError(f"--spec {path}: {exc}") from None
+    gates = spec.pop("gates", None)
+    if gates is not None:
+        if not isinstance(gates, dict) or set(gates) - {"cp", "ap"}:
+            raise GateRunError(f"--spec {path}: gates must be a table with keys cp and ap")
+        spec.update({f"gates_{k}": v for k, v in gates.items()})
+    unknown = sorted(set(spec) - set(SPEC_KEYS))
+    if unknown:
+        raise GateRunError(f"--spec {path}: unknown key(s) {unknown}; known: {sorted(SPEC_KEYS) + ['gates']}")
+    types = {"epoch": int, "budget": int, "hung_after": (int, float), "max_wall": (int, float),
+             "control": bool, "cp_opts": list, "ap_opts": list, "until_hit": (list, str)}
+    out: dict = {}
+    for key, value in spec.items():
+        want = types.get(key, str)
+        if not isinstance(value, want) or (want is int and isinstance(value, bool)):
+            raise GateRunError(f"--spec {path}: {key} = {value!r} has the wrong type")
+        if key in ("cp_opts", "ap_opts") and not all(isinstance(v, str) for v in value):
+            raise GateRunError(f"--spec {path}: {key} must be a list of NAME=VALUE strings")
+        if key in ("gates_cp", "gates_ap"):
+            value = str((path.parent / os.path.expanduser(value)).resolve()) \
+                if not os.path.isabs(os.path.expanduser(value)) else os.path.expanduser(value)
+        if key == "control":
+            out["no_control"] = not value
+            continue
+        if key == "until_hit" and isinstance(value, list):
+            value = ",".join(value)
+        out[SPEC_KEYS[key]] = list(value) if isinstance(value, list) else value
+    return out, {"path": str(path.resolve()), "sha256": hashlib.sha256(data).hexdigest()}
 
 
 # --- machine options (F-061) -------------------------------------------------------------------------
@@ -1008,12 +1379,40 @@ def normalize_name(prefix: str, name: str) -> Tuple[str, List[str]]:
     return name, []
 
 
+def env_file_text(plan: Plan) -> str:
+    """P-004: the launcher's whole configuration (managed, rebind and run variables) as shell assignments."""
+    lines = [f"# a6700_gate_run {plan.prefix}-{plan.name}: sourced by a6700_cosim.sh --env-file (P-004)"]
+    for key in sorted(plan.managed):
+        lines.append(f"{key}={shlex.quote(plan.managed[key])}")
+    return "\n".join(lines) + "\n"
+
+
+def write_launch_files(plan: Plan) -> None:
+    """Create the env file and a generated CP gate file; never overwrite (the names are per run)."""
+    plan.runs.mkdir(parents=True, exist_ok=True)
+    with open(plan.env_file, "x", encoding="utf-8") as fh:
+        fh.write(env_file_text(plan))
+    for gf in plan.gate_files.values():
+        if gf.text is not None:
+            with open(gf.path, "x", encoding="utf-8") as fh:
+                fh.write(gf.text)
+
+
 def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 2.0) -> dict:
     """Launch the cosim launcher, wait, kill on a hang, classify. Returns the summary dict."""
     if not Path("/proc/self/stat").is_file():
         raise GateRunError("this tool needs Linux /proc: run it on the WSL side")
     runs = plan.runs
     runs.mkdir(parents=True, exist_ok=True)
+    if plan.env_file is not None and not plan.env_file.exists():
+        write_launch_files(plan)
+    watcher = HitWatcher(plan.run_dir, plan.until) if plan.until else None
+    early: Optional[dict] = None
+    if watcher is not None:
+        poll_s = min(poll_s, 0.25)   # the stop lands at the next boundary after the request
+    me = _proc_stat(os.getpid())
+    head = {"launcher_pid": None, "gate_run_pid": os.getpid(), "gate_run_start": me[2] if me else None,
+            "started_unix": time.time(), "epoch": plan.epoch, "until": plan.until}
     launcher_log = runs / f"{plan.run_dir.name}.launcher.log"
     pids_file = runs / f"{plan.run_dir.name}.gate.pids"
     timebase = plan.run_dir / TIMEBASE
@@ -1032,8 +1431,10 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         proc = sp.Popen(plan.argv, cwd=plan.cwd, env=plan.env, stdin=sp.DEVNULL, stdout=logf,
                         stderr=sp.STDOUT, start_new_session=True)
         try:
+            head["launcher_pid"] = proc.pid
             with open(pids_file, "w", encoding="utf-8") as pf:
-                pf.write(json.dumps({"launcher_pid": proc.pid, "started_unix": time.time()}) + "\n")
+                pf.write(json.dumps(head) + "\n")
+                pf.flush()
                 while True:
                     track(tracked, proc.pid)
                     opt_error = opt_error or check_started(tracked, want, checked)
@@ -1047,6 +1448,12 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
                     now = time.monotonic()
                     if epoch is not None and (last_epoch is None or epoch > last_epoch):
                         last_epoch, last_progress = epoch, now
+                    if watcher is not None and early is None and watcher.poll(epoch):
+                        reason = request_stop(plan.stop_file, watcher, plan.control)
+                        early = {"requested_at_epoch_seen": epoch, "reason": reason,
+                                 "hits_seen": dict(watcher.seen)}
+                        print(f"until-hit: all of {plan.until} hit (epoch about {epoch}); stop requested "
+                              "at the next boundary", flush=True)
                     if proc.poll() is not None:
                         break
                     if now - last_progress > hung_after:
@@ -1060,7 +1467,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
                         break
                     pf.seek(0)
                     pf.truncate()
-                    pf.write(json.dumps({"launcher_pid": proc.pid, "tracked": tracked}) + "\n")
+                    pf.write(json.dumps(dict(head, tracked=tracked)) + "\n")
                     pf.flush()
                     time.sleep(poll_s)
                 proc.wait()
@@ -1071,8 +1478,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
                     killed += more_killed
                 pf.seek(0)
                 pf.truncate()
-                pf.write(json.dumps({"launcher_pid": proc.pid, "tracked": tracked, "killed": killed,
-                                     "left": left}) + "\n")
+                pf.write(json.dumps(dict(head, tracked=tracked, killed=killed, left=left)) + "\n")
         except KeyboardInterrupt:
             kill_tracked(tracked)
             raise
@@ -1083,6 +1489,14 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         result = {"outcome": "option-missing", "reason": opt_error, "refusal": []}
     else:
         result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=hung_reason)
+    if early is not None:
+        early.update(answered_stop(plan.run_dir))
+        if result["outcome"] == "reached" and early.get("stop_epoch") is not None:
+            result = {"outcome": "answered", "refusal": [],
+                      "reason": f"stopped at epoch {early['stop_epoch']} after {early['reason']}"}
+    elif watcher is not None:
+        early = {"requested_at_epoch_seen": None, "missing": watcher.missing(),
+                 "hits_seen": dict(watcher.seen)}
     summary = summarize_run(plan.run_dir) if plan.run_dir.exists() else {"components": {}}
     summary.update({
         "schema": SCHEMA, "schema_version": SCHEMA_VERSION, "name": plan.name, "prefix": plan.prefix,
@@ -1093,14 +1507,33 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "gate_files": {c: {"path": g.path, "sha256": g.sha256, "gates": len(g.gates)}
                        for c, g in plan.gate_files.items()},
         "qbin": str(plan.qbin), "managed_env": plan.managed, "rebind_env": plan.rebind,
-        "machine_opt_check": checked,
+        "machine_opt_check": checked, "control": plan.control, "until": plan.until, "early_stop": early,
+        "env_file": str(plan.env_file) if plan.env_file else None, "spec": plan.spec,
+        "epoch_rate_ms": run_rates(plan.run_dir),
     })
-    summary["warnings"] = zero_hit_warnings(summary) + [
+    for c, g in plan.gate_files.items():
+        if g.source_path:
+            summary["gate_files"][c].update(source_path=g.source_path, source_sha256=g.source_sha256)
+    summary["warnings"] = zero_hit_warnings(summary) + control_warnings(summary, plan.control) + [
         w for g in plan.gate_files.values() for w in g.warnings]
+    if result["outcome"] == "answered" and any(w.startswith("WARN ") and "never hit" in w
+                                               for w in summary["warnings"]):
+        summary["warnings"].append(f"NOTE: the run stopped early at epoch {early['stop_epoch']}; a zero-hit row "
+                                   f"covers epochs up to {early['stop_epoch']} only, not --epoch {plan.epoch}")
     out = runs / f"{plan.run_dir.name}.gate.json"
     out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     summary["summary_json"] = str(out)
     return summary
+
+
+def answered_stop(run_dir: Path) -> dict:
+    """The stop epoch the harness recorded for a stop request (``harness.json`` bridge block)."""
+    try:
+        receipt = json.loads((Path(run_dir) / "harness.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    req = (receipt.get("bridge") or {}).get("stop_request") or {}
+    return {"stop_epoch": req.get("epoch")} if req else {}
 
 
 def check_started(tracked: Dict[int, str], want: Dict[str, List[str]], checked: Dict[str, dict]
@@ -1177,6 +1610,19 @@ def print_report(summary: dict, out=sys.stdout) -> None:
             print(line, file=out)
     for w in summary.get("warnings", []):
         print(w, file=out)
+    if summary.get("control"):
+        print(f"positive control: {summary['control']}", file=out)
+    early = summary.get("early_stop")
+    if early:
+        if early.get("stop_epoch") is not None:
+            seen = early.get("requested_at_epoch_seen")
+            near = f"near epoch {seen}" if seen is not None else "before the first sample was read"
+            print(f"early stop: {early.get('reason')}; requested {near}, stopped at epoch {early['stop_epoch']}",
+                  file=out)
+        else:
+            print(f"early stop: not triggered (missing: {early.get('missing') or '-'})", file=out)
+    if "epoch_rate_ms" in summary:
+        print(rate_text(summary.get("epoch_rate_ms")), file=out)
     if summary.get("killed_pids"):
         print(f"killed by this tool: {summary['killed_pids']}; left behind: {summary.get('left_behind', [])}",
               file=out)
@@ -1219,8 +1665,36 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="create a gate file from stdin (or a template when stdin is a terminal); "
                          "refuses an existing file (F-062)")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
+    ap.add_argument("--until-hit", metavar="LABEL[,LABEL...]",
+                    help="stop at the next epoch boundary once every label and the positive control have hit "
+                         "(verdict answered, exit 0; the run is an exact prefix of the full run)")
+    ap.add_argument("--until-control", metavar="LABEL",
+                    help="the control label --until-hit also waits for (default: the automatic control)")
+    ap.add_argument("--no-control", action="store_true",
+                    help="do not add the preset's positive control gate to the CP gates (F-041)")
+    ap.add_argument("--status", metavar="RUN", help="one line: reached / answered / running at epoch X with "
+                    "rate / hung / ended (RUN: directory, <prefix>-<name> or <name> under A6700_RUNS)")
+    ap.add_argument("--wait", metavar="RUN", help="block until RUN ends, then print its summary (F-025)")
+    ap.add_argument("--timeout", type=float, default=540.0,
+                    help=f"with --wait: give up after this many seconds (exit {EXIT_WAIT_TIMEOUT}; default 540)")
+    ap.add_argument("--spec", metavar="FILE.toml",
+                    help="typed run spec (rung, preset, qbin, gates = {cp, ap}, cp_opts, ap_opts, epoch, "
+                         "until_hit, until_control, control, name, prefix, budget); command-line flags win")
     args = ap.parse_args(argv)
     try:
+        if args.spec:
+            defaults, info = load_spec(Path(args.spec))
+            ap.set_defaults(**defaults)
+            args = ap.parse_args(argv)
+            args.spec_info = info
+        if args.status:
+            st = run_status(resolve_run(args.status), hung_after=args.hung_after)
+            print(status_text(st))
+            if st.get("rates"):
+                print(rate_text(st["rates"]))
+            return 0
+        if args.wait:
+            return wait_run(resolve_run(args.wait), args.timeout)
         if args.new_gates:
             text = GATE_TEMPLATE if sys.stdin.isatty() else sys.stdin.read()
             new_gate_file(Path(args.new_gates), text)
@@ -1262,6 +1736,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("command: " + " ".join(plan.argv) + f"   (cwd {plan.cwd})")
             print("\n".join(env_lines(plan)))
             print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])))
+            print(f"env file (written at launch): {plan.env_file}")
+            if plan.control:
+                print(f"positive control: {plan.control}")
+            if plan.until:
+                print(f"until-hit: {plan.until} (stop request file {plan.stop_file})")
             for comp, g in plan.gate_files.items():
                 print(f"{comp} gates: {len(g.gates)} gate(s), sha256 {g.sha256[:16]}.. ({g.path})")
                 for w in g.warnings:
@@ -1271,6 +1750,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
         print("\n".join(env_lines(plan)))
         print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])), flush=True)
+        if plan.until:
+            print(f"until-hit: {plan.until}; status: python -m tools.research.a6700_gate_run --status "
+                  f"{plan.run_dir}", flush=True)
         summary = run_plan(plan, hung_after=args.hung_after, max_wall=args.max_wall)
         print_report(summary)
         return EXIT_CODES[summary["outcome"]]

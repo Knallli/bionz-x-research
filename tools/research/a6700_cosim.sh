@@ -3,8 +3,13 @@
 # (hardware models default ON); it passes only what is NOT a default: the CP-stub stand-in (from the
 # harness base), the run inputs, the co-sim port counts and whatever stand-ins you add.
 #
-# usage: tools/research/a6700_cosim.sh NAME BUDGET_GUEST_S [a6700_link_harness args...]
+# usage: tools/research/a6700_cosim.sh [--env-file FILE] NAME BUDGET_GUEST_S [a6700_link_harness args...]
 #   e.g. tools/research/a6700_cosim.sh r1 3000 --load-pair e9605 --stop-at-epoch 40000
+#
+# --env-file FILE (P-004, written by a6700_gate_run as <runs>/<prefix>-<name>.env): the run's whole
+#   configuration as shell assignments; it is sourced first, and its values replace any inherited ones.
+#   The file is the record of what the run was given (a6700_gate_run strips these variables from the
+#   environment it passes, so nothing loose is inherited).
 #
 # env (all optional except QBIN):
 #   QBIN             qemu-system-aarch64 built at/after E9605 (refused otherwise)
@@ -24,6 +29,11 @@
 #   A6700_REBIND_*   any further recorded rebind variable is passed through unchanged
 # E9211 still applies: a claim that execution stops needs one run without gdbstub or single-stepping.
 set -u
+if [ "${1:-}" = --env-file ]; then
+  ENV_FILE=${2:?--env-file needs a file}; shift 2
+  [ -r "$ENV_FILE" ] || { echo "env file not readable: $ENV_FILE" >&2; exit 2; }
+  set -a; . "$ENV_FILE" || { echo "env file failed: $ENV_FILE" >&2; exit 2; }; set +a
+fi
 NAME=${1:?run name}; BUD=${2:?budget in guest seconds}; shift 2
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 A6700_PY=${A6700_PY:-${A6400_VENV:+$A6400_VENV/bin/python}}
@@ -54,7 +64,7 @@ fi
 MO=()
 [ -n "${AP_STANDINS:-}" ] && MO=(--machine-opts "$(cd "$REPO" && "$A6700_PY" -c 'import sys; from tools.research import a6700_link_harness as h; print(h.AP_MACHINE_OPTS + "," + sys.argv[1])' "$AP_STANDINS")")
 mkdir -p "$A6700_RUNS"
-echo "start $(date -Is) qbin $QBIN" > "$RD.pids"
+echo "start $(date -Is) qbin $QBIN env_file ${ENV_FILE:-none}" > "$RD.pids"
 cd "$REPO" || exit 2
 setsid "$A6700_PY" -m tools.research.a6700_link_harness "$RD" --side both --peer protocol --timebase lockstep --quantum-us 1000 \
   ${MO[@]+"${MO[@]}"} --qemu-timeout 7200 \
