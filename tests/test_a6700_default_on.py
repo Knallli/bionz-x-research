@@ -17,9 +17,11 @@ from unittest import mock
 from tools.research import a6700_cosim_snapshot as cs
 from tools.research import a6700_snapshot as snaps
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-AP = (ROOT / "emulators/qemu-a6700/hw/arm/sony-a6700.c").read_text(encoding="utf-8")
-CP = (ROOT / "emulators/qemu-a6700/hw/arm/sony-a6700-cp.c").read_text(encoding="utf-8")
+AP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700.c").read_text(encoding="utf-8")
+CP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700-cp.c").read_text(encoding="utf-8")
 
 # --- classification -----------------------------------------------------------------------------
 AP_HW_ON = {

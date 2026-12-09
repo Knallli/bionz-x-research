@@ -16,8 +16,10 @@ import zlib
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 REPO = Path(__file__).resolve().parents[1]
-PANEL_DIR = REPO / "emulators" / "qemu-a6700" / "tools"
+PANEL_DIR = emulator_dir("qemu-a6700") / "tools"
 
 
 def _load_panel():

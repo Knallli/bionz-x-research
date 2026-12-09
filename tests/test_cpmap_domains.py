@@ -7,8 +7,10 @@ import unittest
 
 from tools.research import cpmap_domains as d
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-CP_SOURCE = ROOT / "emulators" / "qemu-a6700" / "hw" / "arm" / "sony-a6700-cp.c"
+CP_SOURCE = emulator_dir("qemu-a6700") / "hw" / "arm" / "sony-a6700-cp.c"
 
 
 class DomainTests(unittest.TestCase):

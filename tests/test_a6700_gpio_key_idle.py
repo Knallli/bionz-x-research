@@ -11,8 +11,10 @@ import re
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-AP = (ROOT / "emulators/qemu-a6700/hw/arm/sony-a6700.c").read_text(encoding="utf-8")
+AP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700.c").read_text(encoding="utf-8")
 
 CREATE_BRANCH = "    if (ms->gpio_model) {\n        /*\n         * An explicit gpio-reset-high"
 

@@ -10,8 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / "emulators" / "qemu-a6700" / "patch_gdb_aa32_view.py"
+PATCH = emulator_dir("qemu-a6700") / "patch_gdb_aa32_view.py"
 GDB_REL = Path("target") / "arm" / "gdbstub.c"
 
 GDB_C = """#include "gdbstub/helpers.h"
@@ -79,7 +81,7 @@ class PcGateTraceAa32Tests(unittest.TestCase):
     """pc_gate_trace.c must not log stale aarch64-core registers for an AArch32 vCPU (E9517)."""
 
     def test_plugin_source_guards_stale_registers(self):
-        src = (ROOT / "emulators" / "qemu-a6700" / "tools" / "pc_gate_trace.c").read_text()
+        src = (emulator_dir("qemu-a6700") / "tools" / "pc_gate_trace.c").read_text()
         self.assertIn('"aa32_cpsr"', src)             # the view register that proves AArch32 state
         self.assertIn("stale(aa32)", src)              # stale names are reported, never read
         self.assertIn("aa64_core_name", src)

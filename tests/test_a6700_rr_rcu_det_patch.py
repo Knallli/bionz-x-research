@@ -9,8 +9,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / "emulators" / "qemu-a6700" / "patch_rr_rcu_det.py"
+PATCH = emulator_dir("qemu-a6700") / "patch_rr_rcu_det.py"
 RR_REL = Path("accel") / "tcg" / "tcg-accel-ops-rr.c"
 
 RR_C = """#include "exec/icount.h"
@@ -91,7 +93,7 @@ class RrRcuDetPatchTests(unittest.TestCase):
             self.assertIn("not a QEMU tree", res.stderr)
 
     def test_install_machine_applies_it_after_icount_det_for_11_1_trees(self):
-        text = (ROOT / "emulators" / "qemu-a6700" / "install_machine.sh").read_text()
+        text = (emulator_dir("qemu-a6700") / "install_machine.sh").read_text()
         det = text.index('patch_icount_det.py" "$SRC"')
         rcu = text.index('patch_rr_rcu_det.py" "$SRC"')
         self.assertLess(det, rcu)

@@ -10,8 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-QDIR = ROOT / "emulators" / "qemu-a6700"
+QDIR = emulator_dir("qemu-a6700")
 SD_PATCH = QDIR / "patch_sd_inserted_fast.py"
 FF_PATCH = QDIR / "patch_plugin_icount_ff.py"
 

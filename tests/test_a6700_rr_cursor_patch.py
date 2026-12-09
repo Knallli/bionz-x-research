@@ -11,8 +11,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-PATCH_DIR = ROOT / "emulators" / "qemu-a6700"
+PATCH_DIR = emulator_dir("qemu-a6700")
 RR_REL = Path("accel") / "tcg" / "tcg-accel-ops-rr.c"
 GEN_REL = Path("accel") / "tcg" / "plugin-gen.c"
 

@@ -5,6 +5,11 @@ corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md
 emulator status). This file is only the handoff: where each track stops, what is pending, and the exact next steps.
 Evidence labels: [O] observed, [I] inference, [A] assumption, [U] unknown. [README.md](README.md) indexes the older CP reports.
 
+**Repository split (2026-12-09):** the machine sources, QEMU patches, plugins and panel now live in the sibling clone
+`../emulators` (`AlphaPrism-dev/emulators`, same `emulators/qemu-a6700/` paths); this repository keeps runners, tests, records
+and maps. Edit emulator code only there, and split spanning work into two linked pull requests:
+[A6700_SESSION_SETUP.md section 0](../A6700_SESSION_SETUP.md#0-repository-layout-split-of-2026-12-09).
+
 Strategy: two-process AP+CP co-sim with the critical path M0..M9 (FINDINGS section (c)). Progress metric: the M0 gate list and
 the scanout draw count, not the ring head.
 

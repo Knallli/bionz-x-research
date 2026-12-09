@@ -6,6 +6,84 @@ current state lives, and how parallel agents divide the work. Research results b
 evidence records and the [qemu-a6700 map page](map/qemu-a6700.md), not here.
 Every tool and its invocation: [A6700_TOOLS.md](A6700_TOOLS.md).
 
+## 0. Repository layout (split of 2026-12-09)
+
+The organisation split the former single repository into sibling repositories
+([AlphaPrism-dev/workspace](https://github.com/AlphaPrism-dev/workspace) lists them in `repos.lock`;
+no Git submodules). For ILCE-6700 work two of them matter:
+
+| Repository | Owns | ILCE-6700 content |
+| --- | --- | --- |
+| [`AlphaPrism-dev/emulators`](https://github.com/AlphaPrism-dev/emulators) | QEMU machines, overlays, patches, plugins | `emulators/qemu-a6700/` (machine and CP sources, `patch_*.py`, `install_machine.sh`, `build_qemu.sh`, `tools/` plugins and panel, its `AGENTS.md`) |
+| [`AlphaPrism-dev/prism-research`](https://github.com/AlphaPrism-dev/prism-research) (this repository) | reverse engineering, evidence, maps, research tools | `tools/research/a6700_*`, `tests/test_a6700_*`, `docs/a6700-cp/`, `docs/A6700_*.md`, `docs/evidence/`, `docs/map/`, the git-ignored `artifacts/a6700-boot/` |
+
+The extraction kept the history and the `emulators/<machine>` prefix, so every
+`emulators/qemu-a6700/...` path in an evidence record or map claim is still valid: read it relative to
+the emulators checkout. The other split repositories (`prism-loader`, `prism-mods`, `devices`,
+`prism-manager`, `look-lab`, `website`) hold no ILCE-6700 simulator code.
+
+**Checkout.** Use the workspace layout on every host that builds or runs QEMU (WSL sees the same
+folders under `/mnt/c`):
+
+```text
+AlphaPrism/                  # git clone https://github.com/AlphaPrism-dev/workspace.git AlphaPrism
+  emulators/                 # git clone https://github.com/AlphaPrism-dev/emulators.git
+  prism-research/            # this repository: a clone, or a link to an existing checkout
+```
+
+`workspace/bootstrap` creates it; `-LinkLocalResearch <existing checkout>` links an existing
+checkout (Windows: directory junction) so its `venv/`, `artifacts/` and Syncthing folder stay where
+they are.
+
+**How the two sides find each other.** Nothing is copied between the repositories.
+
+- Research side: `project_paths.emulators_location()` returns the emulator trees. Order: the host
+  config key `emulators` (`ALPHAPRISM_EMULATORS`, or pinned in
+  `artifacts/.host-state/<platform>/hostconfig.json`; a wrong value is an error), then a sibling
+  clone `../emulators`, then the pre-split `emulators/` directory of this checkout. A linked
+  checkout resolves to its real path, where no sibling exists, so pin the key there:
+  `"emulators": "<path of the emulators checkout>"` (Windows and WSL each have their own file).
+  Tests and `a6700_preflight` use the resolver; the preflight row `emulator sources` names the copy
+  in use and warns when the pre-split copy is used or differs from the checkout.
+- Emulator side: `build_qemu.sh` (plugin output) and `tools/a6700_panel.py` need the research
+  checkout for `artifacts/` and `tools/research/`. Order: `PRISM_RESEARCH_ROOT`, the checkout that
+  contains the emulator directory (pre-split), then a sibling named `prism-research` or
+  `bionz-x-research`. No match is an error.
+
+**Keeping the boundary.** While upstream `prism-research` still tracks `emulators/`, its
+`emulators/qemu-a6700/` is a frozen pre-split copy that nothing builds or tests once the emulators
+checkout is found. Hide it from the working tree so it cannot be edited or read by mistake; the
+index keeps tracking it, so merges from upstream are unaffected:
+
+```sh
+git sparse-checkout init --no-cone
+echo '/*' > .git/info/sparse-checkout
+echo '!/emulators/qemu-a6700/' >> .git/info/sparse-checkout
+git sparse-checkout reapply            # undo: git sparse-checkout disable
+```
+
+After that a tool that finds no emulators checkout fails on the missing path instead of silently
+using old sources. Do not commit emulator code to this repository, and do not commit decompiled
+output, firmware-derived data or evidence records to the emulators repository.
+
+**Where a change goes.**
+
+| Change | Repository |
+| --- | --- |
+| Machine model, device window, opt-in or default-on property, QEMU core patch, TCG plugin, panel | `emulators` |
+| Runner, gate, snapshot ladder, analysis tool, hermetic test | `prism-research` |
+| Evidence record, map claim, FINDINGS, INVENTORY, handoff | `prism-research` |
+
+A change that spans both (for example a new machine property plus its runner option, test and
+record) is two commits and two linked pull requests. Merge order: `emulators` first, then
+`prism-research`, whose record cites the emulators commit that carries the code. Build identity is
+unchanged: a run is a receipt for the QEMU binary it names, and `qemu binary vs sources` in the
+preflight compares that binary with the sources of the copy in use.
+
+**Tests.** The hermetic `tests/test_a6700_*` stay here and read the emulator sources through the
+resolver, so run the suite from this checkout after an emulator change and before either pull
+request. Decompiled output and raw evidence never go to the emulators repository.
+
 ## 1. Checklist
 
 1. Run the read-only preflight from the repository root:

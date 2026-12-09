@@ -5,8 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / "emulators" / "qemu-a6700" / "patch_plugin_runctl.py"
+PATCH = emulator_dir("qemu-a6700") / "patch_plugin_runctl.py"
 
 PLUGIN_H = """#define QEMU_PLUGIN_API
 QEMU_PLUGIN_API
@@ -136,7 +138,7 @@ class PluginRunctlPatchTests(unittest.TestCase):
             self.assertTrue((root / "include" / "qemu" / "plugin-runctl.h").is_file())
 
     def test_unsupported_qemu_version_is_refused(self):
-        sd_patch = ROOT / "emulators" / "qemu-a6700" / "patch_sd_emmc.py"
+        sd_patch = emulator_dir("qemu-a6700") / "patch_sd_emmc.py"
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "VERSION").write_text("10.2.0\n")
             result = subprocess.run([sys.executable, str(sd_patch), tmp], capture_output=True, text=True)

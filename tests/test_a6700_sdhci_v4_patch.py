@@ -10,8 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-PATCH = ROOT / "emulators" / "qemu-a6700" / "patch_sdhci_v4_blkcnt.py"
+PATCH = emulator_dir("qemu-a6700") / "patch_sdhci_v4_blkcnt.py"
 
 WP = ('    DEFINE_PROP_BOOL("wp-inverted", SDHCIState,\n'
       "                     wp_inverted, false),\n")

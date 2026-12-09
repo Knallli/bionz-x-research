@@ -9,8 +9,10 @@ import re
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-CP = (ROOT / "emulators/qemu-a6700/hw/arm/sony-a6700-cp.c").read_text(encoding="utf-8")
+CP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700-cp.c").read_text(encoding="utf-8")
 GATES = (ROOT / "artifacts/a6700-boot/gates/e9598_cp_gates.txt").read_text(encoding="utf-8")
 
 

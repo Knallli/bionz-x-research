@@ -22,8 +22,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from project_paths import emulator_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-HEADER_DIR = ROOT / "emulators/qemu-a6700/hw/misc"
+HEADER_DIR = emulator_dir("qemu-a6700") / "hw/misc"
 
 try:
     from PIL import Image
