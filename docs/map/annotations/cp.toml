@@ -803,3 +803,48 @@ addr = 0x57EB48
 name = "pbl_tpu_get_data"
 comment = "TPU_DEBUG measurement command (strings 0xFC3BCA/0xFC3B87); reads TPU counter halves at 0xF100B014+(idx<<12) via 0xBDE9F2/0xBDEDB0 (enable bytes 0x01A68E2D+idx); the E9649 0xF100F014/0xF1010014 poller path; not a wait, not on the osdTrans chain"
 evidence = ["note:E9650"]
+
+[[function]]
+addr = 0x16BA1C
+name = "CpApp::BEAppManager::processMsgFrameBuffer"
+comment = "name from string 0x16BB50; sole writer of BEAppManager+0x44 (fbChange) is its strb 1 at 0x16BB36; reached only via processMsgMix id-3 tail (0x16B45E -> 0x16B476); never ran on f142-r1"
+evidence = ["note:E9651"]
+
+[[function]]
+addr = 0x16A3B8
+name = "CpApp::AppUpdateIf::updateFrameBuffer"
+comment = "name from string 0x16A3F2; only producer of queue-0x778 msg id 3: UIPC alloc 4B, word0=3 at 0x16A40E, post via helper 0x16A1C4 at 0x16A42A; callback registered by BEAppManager ctor 0x16A94C via 0x565780 (slot [0x016AE0E4], trigger 0xBD4933 on hub 0x019C1BC0 slot +0x80); never ran on f142-r1"
+evidence = ["note:E9651"]
+
+[[function]]
+addr = 0x16A130
+name = "CpApp::AppUpdateIf::sendUpdateModel"
+comment = "name from string 0x16A166; word0=0 hardcoded (sb=0 at 0x16A13A), posts {0,u16,u16} via helper 0x16A1C4; ran x1437 on f142-r1 (all queue-0x778 traffic but the 11 osd msgs); consumed via id-0 path 0x16B3BA -> 0x16B9A0 (word0==0) -> 0x63EF2C -> delegate [[this+0x2C]] vfunc0"
+evidence = ["note:E9651"]
+
+[[function]]
+addr = 0x16BBC4
+name = "CpApp::BEAppManager::updateLayoutAndSend"
+comment = "name from string 0x16BC5E; callers 0x16B6CE (lockAndUpdateOsdTransData) and 0x63F31A; ran x2 on f142-r1 (~40713/~46418); tail-calls dispatch helper 0x63F0BC"
+evidence = ["note:E9651"]
+
+[[function]]
+addr = 0x63F038
+name = "CpApp::AppUpdateIf::notifyCpWidgetInfo"
+comment = "name from string 0x63F078; posts {6,id} via helper 0x16A1C4; never ran on f142-r1"
+evidence = ["note:E9651"]
+
+[[comment]]
+addr = 0x16B9A0
+text = "id-0 msg dispatcher, NOT the NG logger: word0==0 -> 0x16B9A4 -> 0x63EF2C delegate call; word0!=0 -> 0x16B9AA logs '[%s]msg id NG %d' (string 0xF0B2CF). On f142-r1 0x16B9A0 ran x1437 but 0x16B9AA NEVER ran: zero 'msg id NG' lines were printed; the 1437 msgs are id-0 sendUpdateModel consumed by the delegate path. E9650's '1437 msg id NG' claim is corrected."
+evidence = ["note:E9651"]
+
+[[comment]]
+addr = 0x16BB36
+text = "sole nonzero writer of BEAppManager+0x44 (fbChange) in cpapp-b.bin: strb.w r0(=1),[r4,#0x44] in processMsgFrameBuffer 0x16BA1C; other +0x44 stores belong to other classes (RTAppManager 0x16D058/0x16D204/0x16D35A etc.); main() clears at 0x16B130/0x16B13C"
+evidence = ["note:E9651"]
+
+[[comment]]
+addr = 0x16B37C
+text = "processMsgMix id table base 0x16B3B6 (entries at 0x16B3B6/0x16B3B8/0x16B3BA/0x16B3BC): id0->0x16B3BA (delegate path), id1->0x16B420 (->0x63F2D6), id2->0x16B43E (osd), id3->0x16B45E (->processMsgFrameBuffer); id>3 -> 0x16B3E6 NG log. f142-r1: id0 x1437, id1 x0, id2 x11, id3 x0"
+evidence = ["note:E9651"]
