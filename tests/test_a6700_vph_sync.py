@@ -42,7 +42,9 @@ class VphSyncTests(unittest.TestCase):
         self.assertIn("if (!m) {\n        return;\n    }", _body("static void cp_vph_written("))
 
     def test_period_and_clock_come_from_the_register(self):
-        self.assertIn("#define CP_VPHS_CLK_HZ          27000000ULL /* [A] */", CP)
+        # E9648 (emulators ce9b5f2): the MTG and VPHS clocks are 54 MHz [I] (were 27 MHz [A])
+        self.assertIn("#define CP_VPHS_CLK_HZ          54000000ULL /* [I] E9648", CP)
+        self.assertIn("#define CP_MTG_CLK_HZ           54000000ULL /* [I] E9648", CP)
         self.assertIn("& 0x3FFFFFF) + 1", _body("static uint32_t cp_vphs_period_ns("))
         self.assertIn("BIT(31)", _body("static bool cp_vphs_enabled("))
 

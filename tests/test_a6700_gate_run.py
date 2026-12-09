@@ -513,6 +513,33 @@ class KillTests(unittest.TestCase):
                     proc.wait()
 
 
+class RungPreflightTests(unittest.TestCase):
+    """F-162: a rung's recorded options and backing image are checked at plan time (the dry run)."""
+
+    REC = {"cp_args": ["--cores", "4", "--qemu-arg=-machine", "--qemu-arg=cp-vph-pnl-frame=on"],
+           "backing": {"policy": "size-mtime", "path": "/x/emmc-full.img", "bytes": 3, "mtime_ns": 1_000_000_000}}
+
+    def test_missing_cp_opt_names_the_fix(self):
+        out = gr.rung_preflight({"cp_args": self.REC["cp_args"]}, "", Path("nope"))
+        self.assertEqual(len(out), 1)
+        self.assertIn("--cp-opt cp-vph-pnl-frame=on", out[0])
+
+    def test_passed_or_dropped_option_is_clean(self):
+        tok = "--qemu-arg=-machine --qemu-arg=cp-vph-pnl-frame=on"
+        self.assertEqual(gr.rung_preflight({"cp_args": self.REC["cp_args"]}, tok, Path("nope")), [])
+        self.assertEqual(gr.rung_preflight({"cp_args": self.REC["cp_args"]}, "", Path("nope"),
+                                           ["--qemu-arg=cp-vph-pnl-frame=on"]), [])
+
+    def test_backing_mismatch_names_a6700_emmc(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            img = Path(d) / "emmc.img"
+            img.write_bytes(b"abc")
+            out = gr.rung_preflight({"backing": self.REC["backing"]}, "", img)
+            self.assertEqual(len(out), 1)
+            self.assertIn("set A6700_EMMC=/x/emmc-full.img", out[0])
+
+
 class MachineOptTests(unittest.TestCase):
     """F-061: --cp-opt/--ap-opt build runner tokens and the rebind declaration; missing options are detected."""
 

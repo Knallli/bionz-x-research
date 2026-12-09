@@ -1153,6 +1153,15 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts, recorded=_recorded_identity(manifest))
     notes += opt_notes
     environ.update(opt_env)
+    rung_dir = paths["pair_root"] / args.rung
+    try:
+        dropped = list(json.loads((rung_dir / "layout-rebind.json").read_text(encoding="utf-8"))
+                       .get("dropped_cp_args") or [])
+    except (OSError, ValueError, AttributeError):
+        dropped = []
+    problems = rung_preflight(_recorded_identity(manifest), environ.get("CP_MORE", ""), paths["emmc"], dropped)
+    if problems:
+        raise GateRunError(f"rung {args.rung!r} would refuse to load (F-162): " + "; ".join(problems))
     # Rec 1 / F-107: the log-only window_trace plugin (--trace, --watch, --trace-insn/--window)
     from tools.research import a6700_trace
     try:
@@ -1732,6 +1741,41 @@ def _recorded_identity(manifest: Path) -> dict:
         return dict(json.loads(manifest.read_text(encoding="utf-8")).get("identity") or {})
     except (OSError, ValueError):
         return {}
+
+
+def rung_preflight(recorded: dict, cp_more: str, emmc: Path, dropped_cp_args: Optional[List[str]] = None,
+                   cp_opts: Optional[List[str]] = None) -> List[str]:
+    """F-162: what the rung's recorded identity needs that this plan does not give, with the exact fix.
+
+    ``recorded`` is the rung's pair identity. A load refuses late otherwise (after the launcher started), so
+    the dry run reports it first: (1) explicit CP machine options the rung was saved with (``cp_args`` holds only
+    explicit ``-machine`` extras, never defaults) that ``--cp-opt``/``CP_MORE`` do not carry, minus the tokens the
+    rung's layout rebind drops; (2) the backing image the rung pins by size and mtime (``backing``) against
+    the eMMC image this plan resolved (``A6700_EMMC``)."""
+    from tools.research.a6700_snapshot import _mtime_equivalent
+    problems: List[str] = []
+    have = set((cp_more or "").split())
+    drop = list(dropped_cp_args or [])
+    missing: List[str] = []
+    args = [str(x) for x in (recorded.get("cp_args") or [])]
+    for i in range(len(args) - 1):
+        if args[i] == "--qemu-arg=-machine" and args[i + 1].startswith("--qemu-arg="):
+            opt = args[i + 1][len("--qemu-arg="):]
+            if args[i + 1] not in have and args[i + 1] not in drop:
+                missing.append(opt)
+    if missing:
+        problems.append("the rung was saved with CP machine options this run does not pass: "
+                        + ", ".join(missing) + "; add " + " ".join(f"--cp-opt {o}" for o in missing)
+                        + " (or `cp_opts` in the run spec)")
+    back = recorded.get("backing") or {}
+    if back.get("policy") == "size-mtime" and emmc.is_file():
+        st = emmc.stat()
+        if st.st_size != back.get("bytes") or not _mtime_equivalent(back.get("mtime_ns"), st.st_mtime_ns):
+            rec_path = back.get("path")
+            problems.append(f"the rung pins backing image {rec_path} (size {back.get('bytes')}, mtime_ns "
+                            f"{back.get('mtime_ns')}) but this run uses {emmc} (size {st.st_size}, mtime_ns "
+                            f"{st.st_mtime_ns}); set A6700_EMMC={rec_path} (or `emmc` in the run spec)")
+    return problems
 
 
 def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[str],

@@ -1284,6 +1284,7 @@ python -m tools.research.a6700_gate_run --rung e9590 --preset e9590 \
   --gates-ap artifacts/a6700-boot/gates/e9616_ap_gates.txt \
   --epoch 60000 --name my-run --prefix e9630          # run dir ~/a6700-runs/e9630-my-run
 python -m tools.research.a6700_gate_run ... --dry-run  # validate gates; print command, the whole run spec and the rung load decision
+#   (F-162: also refuses a rung whose recorded CP machine options or pinned eMMC image this run lacks, with the exact --cp-opt / A6700_EMMC fix)
 python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6   # table of an old run
 python -m tools.research.a6700_gate_run --list-presets
 ```

@@ -137,14 +137,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
 
-### F-162 A gate run from rung f085-e81501 under another binary needs two undocumented inputs
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-10 P-004 E1/E2 implementer: `--preset f085-head --rung f085-e81501` refused twice before it ran: first "pair identity does not match" (the rung was saved with `cp-vph-pnl-frame=on`, so `--cp-opt cp-vph-pnl-frame=on` is needed), then "backing image mtime differs" (`A6700_EMMC=~/a6700-inputs/emmc-full.img`, the path the saving run used). Cost: 2 launches, 3 turns.
-- Idea: store the saved run's extra machine options and emmc path in the rung's `layout-rebind.json` (or `pair.manifest.json`) and print them in the refusal as the exact command fix. Also: `emulators/qemu-a6700/AGENTS.md` is 13.5 KB, over its own 12,288-byte cap; move history to `docs/archives/`.
-
 ## Proposals
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
