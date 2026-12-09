@@ -61,7 +61,7 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(d.model_of_page(0xF5412000)[0], "unmapped")
         self.assertEqual(d.model_of_page(0xF42A0000)[0], "unmapped")
         self.assertEqual(d.model_of_page(0xF1388000)[0], "partial")
-        self.assertEqual(d.model_of_page(0xF35A1000)[0], "unmapped")
+        self.assertEqual(d.model_of_page(0xF35A1000)[0], "partial")
 
     def test_seed_pages(self):
         self.assertEqual(d.seed_page_state(0xF55A0000)[0], "CONTRACT")

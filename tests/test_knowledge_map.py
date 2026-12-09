@@ -4,6 +4,7 @@ The whole-repository checks (sources valid, outputs current, every evidence file
 generated links resolve) are slow and depend on other agents' in-flight evidence files, so
 they run only as ``python -m tools.research.knowledge_map check`` in the guardrail job.
 """
+import os
 import shutil
 import tempfile
 import textwrap
@@ -621,7 +622,10 @@ class RebaseNoteLinksTest(unittest.TestCase):
                     target = match.group(1)
                     if not target.startswith("../evidence/"):
                         continue
-                    if not (page.parent / target.split("#")[0]).exists():
+                    path = os.path.abspath(page.parent / target.split("#")[0])
+                    if os.name == "nt":  # long-path safe (F-003): records may exceed MAX_PATH
+                        path = "\\\\?\\" + path
+                    if not os.path.exists(path):
                         missing.append(f"{page.name}:{number}: {target}")
         self.assertEqual([], missing)
 

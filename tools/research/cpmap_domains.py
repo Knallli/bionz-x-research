@@ -209,6 +209,7 @@ MODEL_WINDOWS: tuple[ModelWindow, ...] = (
     ModelWindow(0xF4840000, 0xF4841000, "mapped", "cp-dev-f484", f"{_SRC}:4501 plain storage"),
     ModelWindow(0xF4850000, 0xF4851000, "mapped", "cp-dev-f485", f"{_SRC}:4502 plain storage"),
     ModelWindow(0xF4930000, 0xF4931000, "mapped", "cp-dev-f493", f"{_SRC}:4503 plain storage"),
+    ModelWindow(0xF35A1000, 0xF35A2000, "partial", "cp-prc-ports", f"{_SRC}:5395 plain storage + busy-bit clear of +0x204/+0x284 (E9599 cp-prc-ports, default on)"),
     ModelWindow(0xF4800000, 0xF4810000, "mapped", "cp-hs", f"{_SRC}:4505 plain storage (cp-hs)"),
     ModelWindow(0xF101D000, 0xF101E000, "partial", "gpio", f"{_SRC}:4733 GPIO model"),
     ModelWindow(0xF1054000, 0xF1055000, "opt-in", "cp-ospi", f"{_SRC}:4352 ospi-model / ospi-flash (default off)"),
