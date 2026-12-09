@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-117
+Next free id: F-118
 
 Entry format:
 
@@ -447,3 +447,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 Rec 3 implementer: `.dynsym` of `rootfs15/lib/libosal_uipc.so` gives `osal_snd_sync_msg` = 0x6458 and `__osal_snd_sync_msg` = 0x61E8; E9636 section 0 item 7 and E9639 use the wrong name for the gate `OSAL_SND_SYNC_6458`
 - Idea: correct the name when E9636 is written as a record; an AP ledger (`ap.toml`) entry once the AP side has one.
+
+### F-117 CP waits: OSAL queue senders have no constant id, and WSL tool runs need the WSL venv
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 2 implementer: `a6700_cp_waits` names the OSAL queue of 124 of 144 sleeping CP tasks at rung e9590, but none of the 1222 `osal_snd_msg`/`osal_snd_sync_direct` call sites passes a constant queue id, so "who signals this queue" stays empty statically; system `python3` on WSL had no capstone (the repo venv on WSL has it); cost about 3 turns
+- Idea: join the a6700_trace send log (queue id at the `osal_snd_msg` entry) into `--run`; document the WSL venv in host setup.

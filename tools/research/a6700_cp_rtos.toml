@@ -1,0 +1,120 @@
+# CP RTOS layout used by `a6700_cp_waits` (RE pipeline review, Recommendation 2).
+#
+# Image: cpapp-b.bin (sha256 61b7fe5c...), Ghidra address = file offset + 0x108000. All addresses
+# are CP addresses (identity-mapped PA). The kernel is ARM (A32) code at 0x005D5000..0x005F3000.
+#
+# Evidence tags: [O] read from code (the `ev` value names the instruction or function that shows
+# it, `code:ADDR`, or an evidence record), [I] inferred (the `ev` value says from what).
+# The kernel matches TOPPERS/FMP3 (giant spinlock 0x01ACF0F4, assertion strings
+# "p_queue->p_prev == p_queue" and "precond_disp ... my_p_pcb->p_runtsk"). Each state code below
+# is [O] from the byte store in the named service; codes are (n << 3) | 2 (waiting) as TOPPERS
+# TS_WAIT_* are. Service names are [I] unless the entry says the body was read; the mbf
+# direction is decided by the copy direction.
+
+[task]
+max_id = 0x00E91750            # [O] act_tsk 0x005E2A60 range check (E9507)
+tcb_array = 0x01A7A458         # [O] TCB(id) = [tcb_array + id*4] (E9507, act_tsk 0x005E2A60)
+static_record_base = 0x00E8E0D4  # [O] record(id) = base + id*0x28 (E9520, CPM18)
+static_record_stride = 0x28
+per_cpu_ctl = 0x01A79E3C       # [O] [per_cpu_ctl + cpu*4] -> per-CPU block, word 0 = running TCB (code:0x005DDBD4)
+cpus = 4
+
+[tcb]  # offsets inside a TCB
+queue_next = 0x00     # [O] wait/ready queue links (code:0x005EE608 queue insert)
+queue_prev = 0x04     # [O] (code:0x005EE608)
+tinib = 0x08          # [O] static record - 8; tinib+0x08 = entry|1, +0x0C base prio, +0x10 stack size, +0x14 stack base (E9507; task 0x10: 0xE8E34C = record 0xE8E354 - 8)
+state = 0x0C          # [O] u8 state code (code:0x005DDBD4 strb #0x2A; table below)
+cur_prio = 0x0E       # [O] u8 (E9507)
+actflags = 0x0F       # [O] bit0 queued activation (act_tsk, E9507), bit1 pending wake-up (code:0x005E6C78 slp_tsk)
+pcb = 0x14            # [O] per-CPU block the task is bound to (E9507)
+saved_sp = 0x18       # [O] (E9507, act_tsk start path 0x005DC60C)
+saved_pc = 0x1C       # [O] (E9507)
+wercd = 0x24          # [O] wait result code returned by the service after the dispatch (code:0x005DDBD4, 0x005E6C78)
+tmevt = 0x2C          # [I] timeout event word: cleared before an untimed wait (code:0x005E6C78, 0x005EE608), the timed variants call 0x005E7F90(tmout) instead; its format is not decoded
+wobj = 0x44           # [O] control block of the object waited on (code:0x005EE608 str [tcb,#0x44]; E9502 flag 0x4D waiter)
+wdata0 = 0x48         # [O] flag: wait pattern (code:0x005DDBD4); dtq: data; mbf: message pointer (code:0x005E102C)
+wdata1 = 0x4C         # [O] flag: wait mode (code:0x005DDBD4); mbf: size (code:0x005E102C)
+wdata2 = 0x50         # [O] flag: released pattern (code:0x005DDBD4)
+
+# State codes: (code << 3) | 2 = waiting; 0 dormant; bit0 runnable; bit2 suspended [I TOPPERS].
+[states]
+0x00 = { name = "dormant", ev = "E9507 act_tsk 0x005E2A60 [O]" }
+0x01 = { name = "runnable", ev = "E9507 make-ready 0x005DC60C [O]" }
+0x02 = { name = "dly_tsk (delay)", kind = "dly", ev = "code:0x005E7F00 strb #0x2 [O]; name [I]" }
+0x0A = { name = "slp_tsk (sleep)", kind = "slp", ev = "code:0x005E6DF4 in slp_tsk 0x005E6C78, code:0x005E7000 in tslp_tsk 0x005E6E70 [O]", signal = [0x005E7094, 0x005E7294] }
+0x12 = { name = "rcv_dtq", kind = "dtq", ev = "code:0x005EE7A8 in 0x005EE608 (copies the queued word to *arg) [O]", signal = [0x005ED664, 0x005ED948, 0x005EDBA8, 0x005EDDFC, 0x005EE118] }
+0x1A = { name = "rcv_pdq", kind = "pdq", ev = "code:0x005EB5C8 in 0x005EB424 [O store]; kind and direction [I]", signal = [0x005EA788, 0x005EAAE8, 0x005EADC4, 0x005EB094] }
+0x22 = { name = "wai_sem", kind = "sem", ev = "code:0x005D6164 in 0x005D5FEC (takes cb+0x0C when non-zero) [O]", signal = [0x005D5DC4] }
+0x2A = { name = "wai_flg", kind = "flg", ev = "code:0x005DDDE0 in 0x005DDBD4; E9502 [O]", signal = [0x005DD6B4] }
+0x32 = { name = "snd_dtq", kind = "dtq", ev = "code:0x005ED814 in 0x005ED664 [O store]; direction [I]", signal = [0x005EE608, 0x005EE994, 0x005EEC6C] }
+0x3A = { name = "snd_pdq", kind = "pdq", ev = "code:0x005EA95C in 0x005EA788 [O store]; kind and direction [I]", signal = [0x005EB424, 0x005EB824, 0x005EBB60] }
+0x42 = { name = "rcv_mbx", kind = "mbx", ev = "code:0x005ECAB4 in 0x005EC938 [O store]; kind [I]", signal = [0x005EC660] }
+0x4A = { name = "get_mpf", kind = "mpf", ev = "code:0x005F18E8 in 0x005F176C [O store]; kind [I]", signal = [] }
+0x52 = { name = "loc_mtx", kind = "mtx", ev = "code:0x005DAB84 in 0x005DA9C4 (owner TCB at cb+0x0C) [O]", signal = [] }
+0x5A = { name = "rcv_mbf", kind = "mbf", ev = "code:0x005E11D8 in 0x005E102C (memcpy 0x00612240 copies a sender's message INTO the caller's buffer) [O]", signal = [0x005E037C, 0x005E07BC, 0x005E0BB4] }
+0x62 = { name = "snd_mbf", kind = "mbf", ev = "code:0x005E0598 in 0x005E037C [O store]; direction [I] (mirror of 0x5A)", signal = [0x005E102C, 0x005E15D0] }
+
+# `signal` lists the services whose call with r0 = the object id (task id for slp) releases a
+# waiter in that state. All are [I] (position in the TOPPERS service group and the call shape),
+# except: wup_tsk 0x005E7094 / iwup_tsk 0x005E7294 [O: osal_snd_sync_direct 0x00558F38 wakes a
+# sleeping task with one or the other after the context check 0x005E62B4].
+
+# Object kinds: id -> control block. `ptr_table`: cb(id) = [ptr_table + (id-1)*4];
+# `inline`: cb(id) = base + (id-1)*stride. `max_id` holds the highest id.
+[kinds.sem]
+max_id = 0x00E91760
+ptr_table = 0x01A759CC
+ev = "code:0x005D5FEC [O]"
+[kinds.flg]
+max_id = 0x00E9176C
+ptr_table = 0x01A7A8D4
+ev = "code:0x005DDBD4; E9502 [O]"
+[kinds.dtq]
+max_id = 0x00E91778
+ptr_table = 0x01A7A8BC
+ev = "code:0x005EE608 [O]"
+[kinds.pdq]
+max_id = 0x00E91784
+ptr_table = 0x01A72920
+ev = "code:0x005EB424 [O]"
+[kinds.mbx]
+max_id = 0x00E91790
+ptr_table = 0x01A73F84
+ev = "code:0x005EC938 [O]"
+[kinds.mtx]
+max_id = 0x00E917A8
+inline = 0x01A731B8
+stride = 0x14
+owner = 0x0C
+ev = "code:0x005DA9C4 [O]"
+[kinds.mpf]
+max_id = 0x00E917B4
+ptr_table = 0x01A73604
+ev = "code:0x005F176C [O]"
+[kinds.mbf]
+max_id = 0x00E917C0
+inline = 0x01A79000
+stride = 0x28
+ev = "code:0x005E102C [O]"
+
+# OSAL message queues (UIPC layer above the kernel). Most CP tasks sleep (state 0x0A) inside
+# osal_rcv_msg_tmo 0x00559334 [O string]; the queue, not the kernel, says what they wait for.
+[osal]
+rcv = 0x00559334            # osal_rcv_msg_tmo(qid, &msg, tmo) [O string 0x559584]
+snd = [0x00558AC4, 0x00558F38]   # osal_snd_msg [O string 0x558CA0], osal_snd_sync_direct [O string 0x559178]; r0 = qid
+small_table = 0x011DF7C8    # qid < 0x40: q = [small_table + qid*4] (code:0x00BCF53A) [O]
+big_table = 0x011DF8D0      # else [[[[big + (qid&0x7FFF)>>9 *4] + ((qid&0x1FF)>>6)*4] + ((qid&0x3F)>>3)*4] + (qid&7)*4] [O]
+q_waiters = 0x04            # [O] singly linked list of waiter records (code:0x00559334)
+q_pending = 0x08            # [O] list of queued messages, next pointer at +0 (code:0x00559334)
+q_sync = 0x14               # [O] non-zero for a callback-registered queue (code:0x00558F38)
+rec_wake = 0x08             # [O] waiter record +0x08 = 0x00BCFBD1 wake callback (code:0x00559334 local_40)
+rec_tid = 0x14              # [O] waiter record +0x14 = waiting task id from 0x005E5B5C (code:0x00559334 local_34); name of 0x005E5B5C (get_tid) [I]
+
+# Interrupts: INTNO table rows {?, ?, ?, INTID, 0, handler|1, 0} (E9503, CPM18).
+[intno]
+base = 0x00E8B658
+stride = 0x1C
+count = 195
+intid = 0x0C
+handler = 0x14
+ev = "CPM18, E9503 [O]"

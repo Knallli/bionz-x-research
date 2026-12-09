@@ -821,6 +821,42 @@ confirmed in the a6700 image (AGENTS section 5). FunctionID suits exact library 
 of little use across firmware builds. The sibling input hashes belong in
 `derived_inputs.toml` (and later the `devices` repository).
 
+### 2.12 What the CP is waiting for (`a6700_cp_waits`, Rec 2)
+
+Offline report from a pair rung (no QEMU run, nothing written): every CP RTOS task with its state
+and the object it waits on, the OSAL message queue a sleeping task waits in, the static signal
+sites with a constant id, and the interrupts the GIC has enabled at the rung.
+
+```sh
+python3 -m tools.research.a6700_cp_waits --setup --rung e9590   # prepare and check the inputs
+python3 -m tools.research.a6700_cp_waits --rung e9590 [--all] [--json]
+python3 -m tools.research.a6700_cp_waits --rung e9590 --coverage cov.json   # {"functions": [...], "irqs": [...]}
+python3 -m tools.research.a6700_cp_waits --rung e9590 --run RUN  # via tools.research.a6700_trace.coverage(run), when present
+```
+
+**Inputs and setup.** One command prepares and checks everything:
+`python3 -m tools.research.a6700_cp_waits --setup --rung <rung>` (callable as
+`a6700_cp_waits.ensure_ready(store, rung)`). It needs:
+- the repository requirements (`capstone` among them) in the interpreter you use:
+  `python3 -m pip install -r requirements.txt` in your venv (WSL/Linux included);
+  `--no-signals` runs without Capstone and without the signal sites;
+- `cpapp-b.bin` at the path `a6700_address_map` names (extracted from the ILCE-6700 firmware
+  dump, section 2.7); the `a6700_refs` index is built from it on first use;
+- the co-sim store with the pinned rung under `cosim/<rung>/`: `project_paths.a6700_store()` =
+  `A6700_STORE`, then the host config key `a6700_store`, then `~/a6700-store`; `--store` overrides.
+  The first read of a rung builds the `a6700_ram` page index (about 10 s, cached).
+Every missing input stops the tool with a message naming it and where it goes.
+
+- Layout: `tools/research/a6700_cp_rtos.toml` (TCB, state codes, object tables, OSAL queues,
+  INTNO table), each field with its evidence ([O] code address or record, [I]).
+- The kernel is TOPPERS/FMP3-like. State `0x0A` (sleep) is mostly `osal_rcv_msg_tmo`
+  (0x559334): the report names the OSAL queue from the waiter record on the task's stack.
+- Signal sites are calls of the releasing service with a constant `r0` (Thumb callers only);
+  OSAL senders compute the queue id, so OSAL queues usually show none; use a trace for those.
+- The GIC bits (enabled, pending, active, level) are the state at the rung, read from the
+  snapshot's `arm_gic` section; "never raised" needs a joined trace.
+- Stack return candidates are a heuristic [I].
+
 ## 3. Probe conventions
 
 ### 3.0 Run controller mode (default; acceptance E9399, snapshots E9396, rules in `docs/a6700-cp/FINDINGS.md` section (e))
