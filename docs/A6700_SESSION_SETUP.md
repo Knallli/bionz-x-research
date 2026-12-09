@@ -228,6 +228,8 @@ slides and drift check are in [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md).
 appFw.so sites are Ghidra - `0x100000`). The `xrefs` header names the space; add
 `--print-space ghidra` to get a Ghidra column per site (for example `xrefs appFw.so 0x34bca4c
 --space vaddr --print-space ghidra` prints `ghidra 0x03593dec  vaddr 0x03493dec`).
+For an AArch64 ELF, calls into the PLT print the import (`bl #0x28a0  ; <osal_lock@plt>`), named
+from `.rela.plt` through each `adrp x16 / ldr x17 / br x17` stub (F-101).
 
 **Program identity (F-020):** the shared Ghidra projects were imported on another host, so
 `executable_path` names that host's checkout. Never fix it in Ghidra (projects are read-only).
@@ -942,6 +944,9 @@ python -m tools.research.a6700_gate_run --list-presets
   on the started QEMU command line (F-061).
 - Write gate files only with `--new-gates PATH` (stdin, refuses an existing file) or under
   `set -o noclobber` (F-062).
+- **`rel` gate line (F-104):** `--rel-gate LIB ELFVA NAME [--sig-len 16]` prints `NAME rel ELFVA SIG
+  # LIB file offset 0x...` with the file bytes at ELFVA (PT_LOAD mapping), validated with the gate-file
+  rules; it warns when the signature occurs more than once in LIB. Pipe the lines into `--new-gates`.
 - **Early stop (P-003):** `--until-hit L1,L2 [--until-control LABEL]` ends the run at the next epoch
   boundary once every label and the positive control have hit: verdict `answered` (exit 0), stop epoch
   and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
@@ -961,9 +966,15 @@ python -m tools.research.a6700_gate_run --list-presets
   written to `<runs>/<prefix>-<name>.cp_gates.txt`; the summary warns when the control has zero hits.
   `--no-control` leaves it out.
 - **Status and wait (F-002, F-025):** `--status RUN` prints one line (`running at epoch X (rate, time
-  left)`, `hung`, `reached`, `answered` or `ended`); `--wait RUN [--timeout 540]` blocks until the run
-  ends and prints its summary (exit 3 on timeout). RUN is a directory, `<prefix>-<name>` or `<name>`.
+  left)`, `hung`, `reached`, `answered` or `ended`); `--wait RUN [--wait-max SECONDS]` blocks until the
+  run ends and prints its summary, or returns after at most SECONDS (default 100, below the 120 s
+  foreground tool limit; F-102) with exit 3, the status line and the re-poll command. `--timeout` is the
+  old name of `--wait-max`. RUN is a directory, `<prefix>-<name>` or `<name>`.
   Start the run itself with `run_in_background`, then use these instead of `sleep` or tail loops.
+- **Link line epochs (F-103):** the bridge `harness.log` line `bridge ap->cp: WRITE (...)` ends with
+  `epoch=N` (the epoch at receipt) and each `harness.json` bridge decision has `epoch`; binaries built
+  from emulators `5b5f827` on also end the AP `link route bank A`, `cp-dmatx route bank A` and
+  `AP request #N published` lines with `epoch=N`. `a6700_cosim_rowcheck` prints the epoch per row.
 - **Epoch rate:** the summary and `.gate.json` (`epoch_rate_ms`) give ms per epoch at the start,
   middle and end (about 5 to 6 ms on an idle host; a rising end value is a harness regression).
 - **Early death (2026-12-09):** a started QEMU, runner or harness that dies while the launcher still runs
@@ -996,7 +1007,8 @@ python -m tools.research.a6700_gate_run --list-presets
 - **Binary and long waits (F-090, F-091):** `--list-presets` and `--dry-run` print the binary path and
   sha256; a `--qbin`/`QBIN` binary that differs from the preset's is a warning; `--like RUN` takes the
   binary, preset and machine options of an earlier run. Start long runs with `--detach`, then
-  `--wait RUN` under a Bash timeout of 600000 ms (one progress line per minute), or a Monitor on
+  repeated `--wait RUN` calls (each returns within `--wait-max`, default 100 s), or `--wait RUN
+  --wait-max 540` under a Bash timeout of 600000 ms (one progress line per minute), or a Monitor on
   `<run>.gate.json`. `.gate.json` and harness.json carry `layout_rebind` (None = exact identity).
 - **Run spec (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative to
   the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`, `prefix`,

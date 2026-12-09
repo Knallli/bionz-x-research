@@ -1340,6 +1340,9 @@ def status_text(st: dict) -> str:
     return f"{name}: {st['state']} (no summary yet; last epoch {st['last_epoch']})"
 
 
+#: F-102: default ``--wait-max``: below the 120 s limit of a foreground agent tool call.
+WAIT_DEFAULT_S = 100.0
+
 #: F-091: ``--wait`` prints one progress line this often (wall seconds).
 WAIT_PROGRESS_S = 60.0
 
@@ -1363,7 +1366,9 @@ def wait_run(run_dir: Path, timeout_s: float, poll_s: float = 2.0, out=sys.stdou
             print(status_text(st), file=out)
             return 1
         if time.monotonic() >= end:
-            print(f"wait timed out after {timeout_s:g} s: {status_text(st)}", file=out)
+            print(f"wait returned after {timeout_s:g} s, run still going: {status_text(st)}\n"
+                  f"re-poll: python -m tools.research.a6700_gate_run --wait {Path(run_dir).name} "
+                  f"(or --status {Path(run_dir).name})", file=out)
             return EXIT_WAIT_TIMEOUT
         time.sleep(poll_s)
 
@@ -1535,6 +1540,56 @@ def new_gate_file(path: Path, text: str) -> None:
             fh.write(text)
     except FileExistsError:
         raise GateRunError(f"{path} exists; gate files are never overwritten (pick a new name)") from None
+
+
+REL_GATE_SIG_BYTES = 16
+
+
+def elf_va_to_offset(data: bytes, va: int) -> int:
+    """F-104: file offset of ELF VA ``va`` from the PT_LOAD headers (ELF32/ELF64, little endian)."""
+    import struct
+    if data[:4] != b"\x7fELF":
+        raise GateRunError("not an ELF file")
+    if data[5] != 1:
+        raise GateRunError("big-endian ELF is not supported")
+    is64 = data[4] == 2
+    if is64:
+        phoff, = struct.unpack_from("<Q", data, 0x20)
+        phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+    else:
+        phoff, = struct.unpack_from("<I", data, 0x1C)
+        phentsize, phnum = struct.unpack_from("<HH", data, 0x2A)
+    for i in range(phnum):
+        base = phoff + i * phentsize
+        if is64:
+            p_type, _flags, p_offset, p_vaddr, _pa, p_filesz = struct.unpack_from("<IIQQQQ", data, base)
+        else:
+            p_type, p_offset, p_vaddr, _pa, p_filesz = struct.unpack_from("<IIIII", data, base)
+        if p_type == 1 and p_vaddr <= va < p_vaddr + p_filesz:
+            return p_offset + (va - p_vaddr)
+    raise GateRunError(f"ELF VA 0x{va:x} is not inside the file bytes of any PT_LOAD segment")
+
+
+def rel_gate_line(path: Path, va_text: str, name: str, length: int = REL_GATE_SIG_BYTES) -> Tuple[str, List[str]]:
+    """F-104: ``NAME rel ELFVA SIG`` for ``va_text`` in ``path``, validated like a gate file line.
+
+    Returns the line and warnings (a signature that also occurs elsewhere in the file)."""
+    va = _hex_addr(va_text)
+    if va is None:
+        raise GateRunError(f"address {va_text!r} is not hexadecimal")
+    data = Path(path).read_bytes()
+    off = elf_va_to_offset(data, va)
+    sig = data[off:off + length]
+    if len(sig) != length:
+        raise GateRunError(f"only {len(sig)} of {length} bytes at ELF VA 0x{va:x} (file offset 0x{off:x})")
+    line = f"{name} rel {va:x} {sig.hex()}"
+    gate, errs, warns = _parse_gate(line.split(), 1)
+    if errs:
+        raise GateRunError("; ".join(errs))
+    if data.count(sig) > 1:
+        warns.append(f"signature occurs {data.count(sig)} times in {Path(path).name}; "
+                     "use a longer --sig-len or another address")
+    return f"{line}  # {Path(path).name} file offset 0x{off:x}", warns
 
 
 GATE_TEMPLATE = ("# <experiment> <CP|AP> gates: purpose, binary and address source.\n"
@@ -2050,6 +2105,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--new-gates", metavar="PATH",
                     help="create a gate file from stdin (or a template when stdin is a terminal); "
                          "refuses an existing file (F-062)")
+    ap.add_argument("--rel-gate", nargs=3, metavar=("LIB", "ELFVA", "NAME"),
+                    help="F-104: print a validated 'NAME rel ELFVA SIG' gate line with the file bytes at ELFVA "
+                         "(PT_LOAD mapping) of LIB; append it to a gate file")
+    ap.add_argument("--sig-len", type=int, default=REL_GATE_SIG_BYTES,
+                    help=f"with --rel-gate: signature bytes ({MIN_SIG_HEX // 2}..{MAX_SIG_HEX // 2}, "
+                         f"default {REL_GATE_SIG_BYTES})")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     ap.add_argument("--until-hit", metavar="LABEL[,LABEL...]",
                     help="stop at the next epoch boundary once every label and the positive control have hit "
@@ -2061,8 +2122,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--status", metavar="RUN", help="one line: reached / answered / running at epoch X with "
                     "rate / hung / ended (RUN: directory, <prefix>-<name> or <name> under A6700_RUNS)")
     ap.add_argument("--wait", metavar="RUN", help="block until RUN ends, then print its summary (F-025)")
-    ap.add_argument("--timeout", type=float, default=540.0,
-                    help=f"with --wait: give up after this many seconds (exit {EXIT_WAIT_TIMEOUT}; default 540)")
+    ap.add_argument("--wait-max", "--timeout", dest="timeout", type=float, metavar="SECONDS",
+                    default=WAIT_DEFAULT_S,
+                    help=f"F-102: with --wait, return the status after at most SECONDS (exit {EXIT_WAIT_TIMEOUT} "
+                         f"while the run goes on; re-poll with --status/--wait; default {WAIT_DEFAULT_S:g}, "
+                         "below a 120 s foreground tool limit)")
     ap.add_argument("--spec", metavar="FILE.toml",
                     help="typed run spec (rung, preset, qbin, gates = {cp, ap}, cp_opts, ap_opts, epoch, "
                          "until_hit, until_control, control, name, prefix, budget); command-line flags win")
@@ -2100,6 +2164,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if args.wait:
             return wait_run(resolve_run(args.wait), args.timeout)
+        if args.rel_gate:
+            lib, va_text, name = args.rel_gate
+            line, warns = rel_gate_line(Path(lib), va_text, name, args.sig_len)
+            print(line)
+            for w in warns:
+                print(f"warning: {w}", file=sys.stderr)
+            return 0
         if args.new_gates:
             text = GATE_TEMPLATE if sys.stdin.isatty() else sys.stdin.read()
             new_gate_file(Path(args.new_gates), text)

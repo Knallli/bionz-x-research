@@ -153,8 +153,11 @@ def _load_elf(path: Path, size: int) -> Binary:
                 if sec.name == ".text":
                     text_range = (sec["sh_offset"], sec["sh_size"])
                     text_index = index
-            symbols = _elf_symbols(elf, elf_type == "ET_REL", text_index)
             machine = elf["e_machine"]
+            symbols = _elf_symbols(elf, elf_type == "ET_REL", text_index)
+            if machine == "EM_AARCH64":
+                symbols = tuple(sorted(symbols + _a64_plt_symbols(elf),
+                                       key=lambda sym: (sym.value, sym.name)))
     except (ELFError, OSError, ValueError, struct.error) as exc:
         raise DisasmError(f"{path}: not a readable ELF file ({exc})") from exc
     for off, _vaddr, filesz in segments:
@@ -184,6 +187,45 @@ def _elf_symbols(elf: ELFFile, rel: bool, text_index: int | None) -> tuple[Symbo
             found.append(Symbol(sym["st_value"], sym["st_size"], sym.name))
     found.sort(key=lambda sym: (sym.value, sym.name))
     return tuple(found)
+
+
+def a64_plt_stubs(plt: bytes, plt_vaddr: int, slot_names: dict[int, str]) -> dict[int, str]:
+    """F-101: AArch64 PLT stub address -> import name.
+
+    A stub is ``adrp x16, PAGE; ldr x17, [x16, #LO]; [add x16, x16, #LO;] br x17``; the GOT slot
+    ``PAGE + LO`` is looked up in ``slot_names`` (``.rela.plt`` r_offset -> symbol name)."""
+    stubs = {}
+    words = [int.from_bytes(plt[i:i + 4], "little") for i in range(0, len(plt) - 3, 4)]
+    for i, w in enumerate(words[:-2]):
+        if w & 0x9F00001F != 0x90000010:                 # adrp x16
+            continue
+        ldr = words[i + 1]
+        if ldr & 0xFFC003FF != 0xF9400211:               # ldr x17, [x16, #imm12*8]
+            continue
+        if 0xD61F0220 not in words[i + 2:i + 4]:         # br x17
+            continue
+        pc = plt_vaddr + 4 * i
+        imm = ((w >> 29) & 3) | (((w >> 5) & 0x7FFFF) << 2)
+        page = (pc & ~0xFFF) + (_sext(imm, 21) << 12)
+        slot = page + ((ldr >> 10) & 0xFFF) * 8
+        if slot in slot_names:
+            stubs[pc] = slot_names[slot]
+    return stubs
+
+
+def _a64_plt_symbols(elf: ELFFile) -> tuple[Symbol, ...]:
+    rela = elf.get_section_by_name(".rela.plt")
+    plt = elf.get_section_by_name(".plt")
+    if rela is None or plt is None or plt["sh_type"] == "SHT_NOBITS":
+        return ()
+    symtab = elf.get_section(rela["sh_link"])
+    names = {}
+    for reloc in rela.iter_relocations():
+        sym = symtab.get_symbol(reloc["r_info_sym"])
+        if sym is not None and sym.name:
+            names[reloc["r_offset"]] = sym.name
+    stubs = a64_plt_stubs(plt.data(), plt["sh_addr"], names)
+    return tuple(Symbol(addr, 16, f"{name}@plt") for addr, name in stubs.items())
 
 
 @functools.lru_cache(maxsize=16)

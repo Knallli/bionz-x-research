@@ -127,6 +127,14 @@ class TableTests(unittest.TestCase):
         self.assertEqual(p.overall(checks + [p.Check("x", "FAIL", "")]), "FAIL")
         self.assertEqual(p.overall([]), "PASS")
 
+    def test_windows_qemu_rows_are_info_when_wsl_is_the_run_path(self):
+        win = [p.Check("qemu binary", "FAIL", "missing"), p.Check("qemu-img", "FAIL", "not on PATH")]
+        rows = p.wsl_run_path_checks(win, (True, "binary: /q"))
+        self.assertEqual([r.status for r in rows], ["INFO", "INFO", "PASS"])
+        self.assertEqual(p.overall(rows), "PASS")
+        self.assertEqual(p.overall(p.wsl_run_path_checks(win, (False, "missing"))), "FAIL")
+        self.assertEqual(p.overall(p.wsl_run_path_checks(win, None)), "FAIL")
+
     def test_human(self):
         self.assertEqual(p.human(3 * p.GIB), "3.0 GiB")
         self.assertEqual(p.human(5 * 1024 ** 2), "5 MiB")

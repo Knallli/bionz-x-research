@@ -804,3 +804,33 @@ class MachineBarrierArgTests(unittest.TestCase):
         (run / gr.TIMEBASE).write_text('{"epoch": 33000}\n', encoding="utf-8")
         (run / "barrier-ap.log").write_text("33050 1 2\n33051 1", encoding="utf-8")
         self.assertEqual(gr.read_progress(run), 33050)
+
+
+def _elf64(payload: bytes, vaddr: int, file_off: int = 0x100) -> bytes:
+    """Minimal little-endian ELF64 with one PT_LOAD mapping ``payload`` at ``vaddr``."""
+    import struct
+    hdr = bytearray(0x40)
+    hdr[:6] = b"\x7fELF\x02\x01"
+    struct.pack_into("<Q", hdr, 0x20, 0x40)
+    struct.pack_into("<HH", hdr, 0x36, 56, 1)
+    ph = struct.pack("<IIQQQQQQ", 1, 5, file_off, vaddr, vaddr, len(payload), len(payload), 0x1000)
+    body = bytes(hdr) + ph
+    return body + b"\0" * (file_off - len(body)) + payload
+
+
+class RelGateLineTests(unittest.TestCase):
+    def test_line_from_elf_va_is_valid_and_reports_duplicates(self):
+        payload = bytes(range(64)) + bytes(range(16))
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "libx.so"
+            lib.write_bytes(_elf64(payload, 0x6000))
+            line, warns = gr.rel_gate_line(lib, "0x6010", "G_X")
+            self.assertTrue(line.startswith("G_X rel 6010 " + bytes(range(16, 32)).hex()))
+            self.assertEqual(warns, [])
+            self.assertEqual(_errs(line.split("#")[0]), [])
+            _, warns = gr.rel_gate_line(lib, "6000", "G_DUP")
+            self.assertIn("2 times", warns[0])
+            with self.assertRaises(gr.GateRunError):
+                gr.rel_gate_line(lib, "6048", "G_SHORT")   # runs past the segment end
+            with self.assertRaises(gr.GateRunError):
+                gr.rel_gate_line(lib, "9000", "G_OUT")

@@ -63,6 +63,17 @@ class BridgeRouterTests(unittest.TestCase):
         self.assertEqual(router.counters["writes"]["ap->cp"], 1)
         self.assertEqual(ap.calls, [])
 
+    def test_frame_line_and_decision_carry_the_epoch(self):
+        lines = []
+        router = h.BridgeRouter(FakeEndpoint(), FakeEndpoint(), lines.append, epoch_fn=lambda: 41)
+        router.handle("ap", _golden_body())
+        self.assertTrue(lines[-1].startswith("bridge ap->cp: WRITE"))
+        self.assertTrue(lines[-1].endswith(" epoch=41"))
+        self.assertEqual(router.decisions[-1]["epoch"], 41)
+        plain = h.BridgeRouter(FakeEndpoint(), FakeEndpoint())
+        plain.handle("ap", _golden_body())
+        self.assertNotIn("epoch", plain.decisions[-1])
+
     def test_cp_bank_a_publish_reaches_the_ap_peer_shadow(self):
         router, ap, cp = self._router()
         body = link.Write(link.Space.AP, (

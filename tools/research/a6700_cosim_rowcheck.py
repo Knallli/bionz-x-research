@@ -83,7 +83,7 @@ LINK_ISR = (0xBD2330, 0x20)   # INTID 290 ch 0 consumer handler (E9361)
 SENDTRACE = re.compile(
     r"a6700-sendtrace: #(\d+) t=(\d+) ns idx (\d+): dst=0x([0-9a-f]+) len=(\d+) "
     r"src=0x([0-9a-f]+) payload_pa=0x([0-9a-f]+)")
-SLOT = re.compile(r"A1 AP send -> CP ring HIGH window page (\d+) slot (\d+)")
+SLOT = re.compile(r"A1 AP send -> CP ring HIGH window page (\d+) slot (\d+)(?: epoch=(\d+))?")
 PCSAMPLE = re.compile(r"PC-SAMPLE n=\d+ t_ns=\d+ cpu=\d+ pc=0x([0-9a-f]+)")
 MMIOPC = re.compile(r"MMIO-TRACE .* pc=0x([0-9a-f]+)")
 APWRITE = re.compile(r"a6700-cp-link: WRITE #(\d+) space AP parts \d+:(.*)")
@@ -95,6 +95,7 @@ AP_LOW_HEAD_PAGES = (0x403F80000, 0x403F81000)  # LOW window page of the AP ring
 class Row:
     n: int
     slot: int | None = None
+    epoch: int | None = None   # F-103: bridge receipt epoch (harness decision), else the route line
     ident: dict | None = None
     bell: int = 0
     fetched: int = 0
@@ -149,8 +150,9 @@ def build_report(run_dir: Path, ident_log: Path | None = None) -> Report:
                          "paired by publish order only)")
     cp_lines = _lines(run_dir / "cp" / "stderr.log")
 
-    slots = [int(m.group(2)) for ln in (slots_src if ident_log else ap_lines)
-             if (m := SLOT.search(ln))]
+    slot_matches = [m for ln in (slots_src if ident_log else ap_lines) if (m := SLOT.search(ln))]
+    slots = [int(m.group(2)) for m in slot_matches]
+    slot_epochs = [int(m.group(3)) if m.group(3) else None for m in slot_matches]
     traces = []
     for ln in ap_lines:
         m = SENDTRACE.search(ln)
@@ -196,7 +198,8 @@ def build_report(run_dir: Path, ident_log: Path | None = None) -> Report:
         if src == "ap" and kind == "WRITE" and "bank-A" in (d.get("reason") or ""):
             n = len(rep.rows)
             row = Row(n=n, slot=slots[n] if n < len(slots) else None,
-                      ident=traces[n] if n < len(traces) else None)
+                      ident=traces[n] if n < len(traces) else None,
+                      epoch=d.get("epoch", slot_epochs[n] if n < len(slot_epochs) else None))
             row.expected = _expected_for(row.ident)
             rep.rows.append(row)
             cur = row
@@ -245,7 +248,8 @@ def render(rep: Report) -> str:
                    f"{('yes' if r.bell else 'no'):<4} {('yes' if r.fetched else 'no'):<5} "
                    f"{('yes' if r.reply_writes else 'no'):<5} "
                    f"{('yes' if r.head_updates else 'no'):<4} {r.handler:<8} "
-                   f"{r.expected['name'] if r.expected else 'n/o'}")
+                   f"{r.expected['name'] if r.expected else 'n/o'}"
+                   + (f"  epoch {r.epoch}" if r.epoch is not None else ""))
     out.append("")
     out.append("handler samples in the run: " + "; ".join(
         f"{k}: {v}" for k, v in rep.handler_hits.items()))

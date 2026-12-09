@@ -515,3 +515,19 @@ class FastEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PltStubTests(unittest.TestCase):
+    def test_adrp_ldr_br_stub_maps_to_rela_plt_name(self):
+        import struct
+        from tools.research import a6700_disasm as dis
+        plt_va, got_slot = 0x2370, 0x13ff8
+        page_delta = ((got_slot & ~0xFFF) - (plt_va & ~0xFFF)) >> 12
+        adrp = 0x90000010 | ((page_delta & 3) << 29) | (((page_delta >> 2) & 0x7FFFF) << 5)
+        ldr = 0xF9400211 | (((got_slot & 0xFFF) // 8) << 10)
+        add = 0x91000210 | ((got_slot & 0xFFF) << 10)
+        stub = struct.pack("<4I", adrp, ldr, add, 0xD61F0220)
+        nop = struct.pack("<I", 0xD503201F)
+        self.assertEqual(dis.a64_plt_stubs(nop * 4 + stub, plt_va - 16, {got_slot: "uipc_send"}),
+                         {plt_va: "uipc_send"})
+        self.assertEqual(dis.a64_plt_stubs(stub, plt_va, {}), {})

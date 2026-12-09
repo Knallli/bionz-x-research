@@ -1427,9 +1427,12 @@ class BridgeRouter:
     """
 
     def __init__(self, ap_endpoint, cp_endpoint,
-                 log: Optional[Callable[[str], None]] = None):
+                 log: Optional[Callable[[str], None]] = None,
+                 epoch_fn: Optional[Callable[[], Optional[int]]] = None):
         self.endpoints = {"ap": ap_endpoint, "cp": cp_endpoint}
         self._log = log or (lambda message: None)
+        # F-103: the lockstep epoch at which a frame was received (None without a clock)
+        self._epoch = epoch_fn or (lambda: None)
         self.pending_reads: dict = {}
         # E9422 section 4: CP READ_REQs in space AP_DRAM (own id space).
         self.pending_cp_reads: dict = {}
@@ -1449,7 +1452,11 @@ class BridgeRouter:
 
     def _record(self, decision: RouteDecision) -> None:
         if len(self.decisions) < FRAME_LOG_CAP:
-            self.decisions.append(dataclasses.asdict(decision))
+            rec = dataclasses.asdict(decision)
+            epoch = self._epoch()
+            if epoch is not None:
+                rec["epoch"] = epoch
+            self.decisions.append(rec)
 
     def unserved_reads(self) -> list:
         return ([{"request_id": rid, **info}
@@ -1509,8 +1516,10 @@ class BridgeRouter:
             return decision
         self.counters["frames_out"][decision.target] += 1
         self._record(decision)
+        epoch = self._epoch()
         self._log(f"bridge {source}->{decision.target}: {decision.kind} "
-                  f"({decision.translation or decision.reason})")
+                  f"({decision.translation or decision.reason})"
+                  + (f" epoch={epoch}" if epoch is not None else ""))
         return decision
 
 
@@ -1700,9 +1709,11 @@ class BridgeSession:
             # Lockstep: the router forwards into queues; the clock releases them at a boundary.
             self.deferred = {"ap": tbase.DeferredEndpoint(self.ap, "ap"),
                              "cp": tbase.DeferredEndpoint(self.cp, "cp")}
-            self.router = BridgeRouter(self.deferred["ap"], self.deferred["cp"], log)
+            self.router = BridgeRouter(self.deferred["ap"], self.deferred["cp"], log,
+                                       epoch_fn=lambda: clock.epochs)
         else:
-            self.router = BridgeRouter(self.ap, self.cp, log)
+            self.router = BridgeRouter(self.ap, self.cp, log,
+                                       epoch_fn=(lambda: clock.epochs) if clock is not None else None)
         self.summary = {
             "mode": "bridge",
             "connected": True,

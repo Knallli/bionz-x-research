@@ -31,13 +31,14 @@ class RowCheckTest(unittest.TestCase):
                    "payload_pa=0x4081ff8c0\n"
                    "a6700-sendtrace:   payload[8]: 0d 20 3f 03 08 00 01 80\n"
                    "a6700-pciedma: link route bank A q=0 cmd=0x300: A1 AP send -> CP ring "
-                   "HIGH window page 0 slot 1\n")
+                   "HIGH window page 0 slot 1 epoch=60\n")
             _write(d / "cp" / "stderr.log", "")
             rep = build_report(d)
         self.assertEqual(len(rep.rows), 2)
         self.assertEqual((rep.rows[0].bell, rep.rows[0].reply_writes), (1, 1))
         self.assertEqual((rep.rows[1].bell, rep.rows[1].reply_writes), (0, 0))
         self.assertEqual(rep.rows[0].ident["cmd"], 0x033F)
+        self.assertEqual((rep.rows[0].epoch, rep.rows[1].epoch), (None, 60))   # F-103
         self.assertIn("SYSTEM_SOUND", rep.rows[0].expected["name"])
         self.assertIsNone(rep.rows[1].ident)
 

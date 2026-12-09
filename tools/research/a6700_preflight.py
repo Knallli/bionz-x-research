@@ -2,7 +2,8 @@
 
   python -m tools.research.a6700_preflight [--json]
 
-Prints a PASS/WARN/FAIL table and exits 1 if any check FAILs.  Host RAM is not checked:
+Prints a PASS/WARN/FAIL table and exits 1 if any check FAILs.  On a Windows host the WSL QEMU
+(the co-sim run path) is checked and the Windows QEMU rows are INFO only (F-105).  Host RAM is not checked:
 it is never a reason to skip, shorten or memory-limit a run.  Nothing is started, stopped
 or modified: running QEMU processes are only listed (never killed), ports are tested with a
 local bind (never a connect, because opening a QEMU gdbstub connection pauses that guest),
@@ -45,7 +46,8 @@ HANDOFF = PROJECT_ROOT / "docs" / "a6700-cp" / "NEXT_SESSION.md"
 MACHINE_NAMES = ("sony-a6700.c", "sony-a6700-cp.c")
 IN_TREE_EMULATOR = PROJECT_ROOT / "emulators" / "qemu-a6700"
 MACHINE_SOURCES = tuple(emulator_dir("qemu-a6700") / "hw" / "arm" / name for name in MACHINE_NAMES)
-STATUS_ORDER = ("PASS", "WARN", "FAIL")
+STATUS_ORDER = ("PASS", "WARN", "FAIL")  # INFO rows are reported but never change the overall result
+WSL_QEMU = "$HOME/qemu-a6700-build/bins/current/qemu-system-aarch64"
 ANALYSIS_MODULES = ("unicorn", "capstone", "elftools")
 JAVA_MIN = JAVA_FALLBACK_MIN  # used only if the Ghidra install declares no application.java.min
 
@@ -114,7 +116,36 @@ def format_table(checks: list[Check]) -> str:
 
 
 def overall(checks: list[Check]) -> str:
-    return max((c.status for c in checks), key=STATUS_ORDER.index, default="PASS")
+    return max((c.status for c in checks if c.status in STATUS_ORDER), key=STATUS_ORDER.index,
+               default="PASS")
+
+
+def wsl_run_path_checks(windows_checks: list[Check], wsl_result: tuple[bool, str] | None) -> list[Check]:
+    """F-105: on a Windows host co-sim runs go through WSL, so the WSL QEMU is authoritative.
+
+    ``windows_checks`` (Windows QEMU binary/age/qemu-img rows) become INFO; ``wsl_result`` is
+    ``(ok, detail)`` from probing the WSL binary and qemu-img, or None when wsl.exe is unavailable."""
+    info = [Check(c.name + " (Windows, info)", "INFO", c.detail) for c in windows_checks]
+    if wsl_result is None:
+        return info + [Check("qemu binary (WSL run path)", "FAIL",
+                             "wsl.exe not available; runs need the WSL QEMU (docs/A6700_SESSION_SETUP.md)")]
+    ok, detail = wsl_result
+    return info + [Check("qemu binary (WSL run path)", "PASS" if ok else "FAIL", detail)]
+
+
+def probe_wsl_qemu() -> tuple[bool, str] | None:
+    """Test the WSL QEMU binary and qemu-img through wsl.exe (read-only)."""
+    exe = shutil.which("wsl.exe") or shutil.which("wsl")
+    if exe is None:
+        return None
+    script = (f'q="{WSL_QEMU}"; if [ -x "$q" ]; then echo "binary: $(readlink -f "$q")"; else echo "missing: $q"; fi; '
+              'command -v qemu-img >/dev/null && echo "qemu-img: $(command -v qemu-img)" || echo "qemu-img: not on PATH"')
+    try:
+        proc = subprocess.run([exe, "-e", "sh", "-lc", script], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"wsl probe failed: {exc}"
+    out = proc.stdout.replace("\x00", "").strip()
+    return ("binary:" in out and "not on PATH" not in out), out or proc.stderr.strip()
 
 
 def human(n: int) -> str:
@@ -259,13 +290,16 @@ def check_emulator_sources(location=None, in_tree: Path = IN_TREE_EMULATOR) -> C
 def check_inputs() -> list[Check]:
     emmc_src = "A6700_EMMC" if "A6700_EMMC" in os.environ else "default"
     bk_src = "A6700_BACKUP" if "A6700_BACKUP" in os.environ else "default"
-    checks = [check_emulator_sources(), check_file("qemu binary", run.QBIN), check_binary_age(run.QBIN),
+    qemu = [check_file("qemu binary", run.QBIN), check_binary_age(run.QBIN)]
+    if shutil.which("qemu-img") is None:
+        qemu.append(Check("qemu-img", "FAIL", "not on PATH (a6700_run creates overlays with it)"))
+    if host_platform() == "windows":
+        qemu = wsl_run_path_checks(qemu, probe_wsl_qemu())
+    checks = [check_emulator_sources(), *qemu,
               check_file(f"eMMC base ({emmc_src})", run.EMMC_BASE),
               check_file(f"Backup.bin ({bk_src})", run.BACKUP)]
     checks += [check_file(f"input {p.name}", p) for p in
                (run.KERNEL, run.DTB, run.INITRD, run.AVCAM, run.KEMCO)]
-    if shutil.which("qemu-img") is None:
-        checks.append(Check("qemu-img", "FAIL", "not on PATH (a6700_run creates overlays with it)"))
     return checks
 
 

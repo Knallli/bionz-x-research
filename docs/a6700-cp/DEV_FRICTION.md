@@ -377,45 +377,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
 
-### F-101 a6700_disasm does not name PLT/GOT imports; each `adrp x16 / ldr x17 / br` stub had to be mapped to its import by hand
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9640: `bl 0x2370`, `bl 0x2530` and `bl 0x2790` in libosal_uipc.so were resolved by computing the stub-to-GOT-slot step (16 bytes per stub, 8 bytes per slot) and reading `.rela.plt` with an inline pyelftools snippet. About 6 turns. No helper file was kept.
-- Idea: `a6700_disasm disasm` annotates a `br x17` stub with the import name from `.rela.plt` (ELF input), so call sites print `bl <import>`.
-
-### F-102 `a6700_gate_run --wait` blocks the foreground Bash call; the tool call moved to the background after 120 s
-- Type: improvement
-- Category: slow-tool
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9640: `--wait gate-e9640-a` ran in the foreground and hit the 120 s tool limit (the run takes about 157 s), and `sleep` to wait was blocked. The wait then ran as a background task. About 3 turns.
-- Idea: `--wait` returns the status after a fixed time and the caller re-polls with `--status`, or the wait is documented as a background-task call from the start.
-
-### F-103 Link logs carry no epoch or icount, so bank-A frames cannot be counted per epoch
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9640: `model.log` link lines (`link route bank A`, `AP request #N published`) and the bridge `harness.log` lines (wall-stamped) carry no epoch. Frames for the 54 sends could only be compared by totals to epoch 60000 (41 published, 77 route lines), not by epoch. Settled only by the dst field of the published records.
-- Idea: the link plugin stamps `epoch` (or the AP icount) on each route and published line, and the bridge adds the epoch to each frame line.
-
-### F-104 Each `rel` gate needs a 16-byte signature; no helper writes the gate line from a symbol and offset
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9640: five AP gates needed their 16 file bytes at each ELF VA. The bytes were read with an inline python snippet and copied into the gate file. About 2 turns, and a wrong byte count would have made the gate fail to match only at run time.
-- Idea: `a6700_gate_run --new-gates` (or a `rel-gate` subcommand) takes `libosal_uipc.so 0x61e8 NAME` and prints the gate line with the signature, validated against the file.
-
-### F-105 `a6700_preflight` reports overall FAIL on the Windows QEMU path when runs go through WSL
-- Type: bug
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9640: the preflight row `qemu binary` fails on `C:\Users\rahns\qemu-a6700-build\bins\current\qemu-system-aarch64`, and `qemu-img` is not on the Windows PATH. Co-sim runs go through WSL (`~/qemu-a6700-build`), so the overall result is FAIL although the runs work. The check should use the WSL binary when the WSL runner is the configured one.
-
 ## Proposals
 
 ### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
