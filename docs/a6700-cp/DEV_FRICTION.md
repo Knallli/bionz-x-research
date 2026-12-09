@@ -669,7 +669,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-056 `a6700_gate_run` drops `A6700_REBIND_*` from the caller environment; an added option needs a preset row
 - Type: improvement
 - Category: tooling
-- Status: open (worked around in notes/e9634/scripts/run_e9637.py, no tool change)
+- Status: done (43caab5f6: caller rebind env passthrough, --qbin)
 - Occurrences:
   - 2026-12-09 E9637: the rebind for the added CP tokens (`A6700_REBIND_CP_ARGS`) must reach `identity_diff`, but `build_plan` filters every caller `A6700_REBIND_*`, and only preset env survives. A helper added one preset row. `CP_MORE` is not filtered and passes through.
 - Idea: `--rebind-cp-args` (or a preset file the caller names) on `a6700_gate_run`.
@@ -677,7 +677,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-057 Gate-run text summary omitted the CP table for the diagnostic runs
 - Type: improvement
 - Category: tooling (output)
-- Status: open, cause not identified [U]
+- Status: done (43caab5f6: gz logs via log_store)
 - Occurrences:
   - 2026-12-09 E9637: the `.gate_run.txt` of `e9637-b1ms` and `e9637-b16ms` ended after the AP table and the summary line; the CP counts were in `cp/pc_gates.log.gz` and `<run>.gate.json`. The control `e9637-bctl`, run in the same batch, printed its CP table.
 - Idea: always print the CP table, or print "CP table: see <file>" when it is left out.
@@ -693,7 +693,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-059 Turn sink: locating gate labels and addresses across gate files and notes
 - Type: improvement
 - Category: turn sink
-- Status: open
+- Status: done (43caab5f6: --find)
 - Occurrences:
   - 2026-12-09 E9637: the AP await addresses (`E9574_AWAIT1_ENTRY`, `E9582_CHILD_AWAIT1`, `E9574_RET_AWAIT1`) and the CP chain addresses (from `e9626_cp_gates.txt`) took about 12 grep calls across `gates/` and the notes.
 - Idea: a label table per experiment (label, address, meaning) next to its gate file.
