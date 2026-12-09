@@ -954,8 +954,8 @@ Tracked:
   [qemu-a6700 map page](map/qemu-a6700.md).
 - The CP contracts and handoff live in [a6700-cp/README.md](a6700-cp/README.md) and
   [a6700-cp/NEXT_SESSION.md](a6700-cp/NEXT_SESSION.md).
-- [emulators/qemu-a6700/README.md](../emulators/qemu-a6700/README.md): machine build and
-  device-model options.
+- [emulators/qemu-a6700/README.md](https://github.com/AlphaPrism-dev/emulators/blob/main/emulators/qemu-a6700/README.md)
+  in the emulators checkout (section 0): machine build and device-model options.
 
 Generated summaries: the a6700 update and index blocks of
 [a6700-cp/FINDINGS.md](a6700-cp/FINDINGS.md), the AGENTS.md checkpoint line and the
