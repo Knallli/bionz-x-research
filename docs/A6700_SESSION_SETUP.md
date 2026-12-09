@@ -896,6 +896,12 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 
 ### 3.2 Gated co-sim runs from a pair rung (`a6700_gate_run`, P-001)
 
+**Run policy (owner, 2026-12-09):** no verification runs. Start a simulator run only to find
+the next blockage, and use as few as possible. Answer everything else from existing run data and
+static analysis, put all gates for a question into one run, and start from the nearest rung. A
+gate-plugin run without gdb is already observer-free (E9211). Reports list every run with the
+reason it was needed.
+
 One command replaces the per-run launcher copy (`notes/e9626/launch_g*.sh`), the monitor loop and
 the hand count of gate hits. Run it on the WSL side from the repository root.
 **Epoch unit (F-021):** one epoch = 1 ms of guest time (`a6700_cosim.sh` runs the lockstep with
