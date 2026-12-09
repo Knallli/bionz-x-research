@@ -322,6 +322,7 @@ records = [
   "E9657",
   "E9658",
   "E9659",
+  "E9660",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5958,6 +5959,13 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9659 [O]: the display-task init FUN_0066EB18 (string 'base Init') unpacks a config word (FUN_00bccc92 of DAT_0092001c) into five bit-fields of the control block 0x01FEA460 - ee_play (+0x10BF, 0x01FEB51F), logodisplay (+0x10BD), startupsound (+0x10BE), panelout (+0x10BC), w_power_mode (+0x10C0) - and reads boot_fact_type (+0x1128, 0x01FEB588) from queue 0x92A2482F (word local_28[2], or 1 on failure). The OSD-pin sequencer step 5 (0x19C850) is not sentinel-filtered; it is a 3-state machine on +0x10F8 whose start (state 0) requires ee_play != 0 OR boot_fact_type in {4,8}. The OSD-pin sequence (and the hub-notifier -> updateFrameBuffer -> content chain) therefore starts only on those two conditions; in the co-sim, if neither holds, the sequence never starts - a concrete CP-internal gate for the F31-H8 content stall. The config blob DAT_0092001c and any post-init writers of the gate words stay [U]."
 evidence = ["E9659"]
+
+[[claim]]
+id = "C9316"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9660 [O]: FUN_00199154 (the ADF boot-type classifier, single caller FUN_00668E06) receives queue 0x92A2482F and reads word[2] as the boot type: 1=ColdBoot, 4=HotBoot, 8=SnapShotBoot (log strings 'ADF ColdBoot'/'ADF HotBoot'/'ADF SnapShotBoot'). This is the same word the display-task init FUN_0066EB18 (E9659) stores as boot_fact_type (+0x1128). Therefore the OSD-pin sequencer gate (boot_fact_type in {4,8}) opens on HotBoot/SnapShotBoot and stays closed on ColdBoot unless ee_play is set: the OSD-pin/display-content chain runs only on a warm boot path. The boot-type message producer and the post-classify action (FUN_0066a176/FUN_00669F2E) stay [U]."
+evidence = ["E9660"]
 
 [[claim]]
 id = "C9311"

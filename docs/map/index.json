@@ -8868,6 +8868,7 @@
         "C9313",
         "C9314",
         "C9315",
+        "C9316",
         "C9311"
       ],
       "inactive_claims": [
@@ -55854,6 +55855,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9660": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9316",
+        "file": "9660-a6700-the-cp-boot-type-is-an-adf-classification-1-coldboot-4-hotboot-8-snapshotboot-and-the-display-task-osd-pin-gate-opens-on-hotboot-snapshotboot.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65061,6 +65071,9 @@
       "qemu-a6700"
     ],
     "9659-a6700-the-display-task-init-sets-the-osd-pin-sequencer-gate-from-the-ee-play-config-bit-and-the-boot-fact-type.md": [
+      "qemu-a6700"
+    ],
+    "9660-a6700-the-cp-boot-type-is-an-adf-classification-1-coldboot-4-hotboot-8-snapshotboot-and-the-display-task-osd-pin-gate-opens-on-hotboot-snapshotboot.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

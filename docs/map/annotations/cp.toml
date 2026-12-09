@@ -1010,3 +1010,8 @@ evidence = ["E9657"]
 addr = 0x66EB18
 text = "Display-task base init (string 'base Init' 0x19BE44). Unpacks config word FUN_00bccc92(DAT_0092001c) into ee_play(+0x10BF)/logodisplay/startupsound/panelout/w_power_mode bits of control block 0x01FEA460, and reads boot_fact_type (+0x1128) from queue 0x92A2482F. Sets the OSD-pin sequencer gate (step 5 0x19C850 starts on ee_play!=0 or boot_fact_type in {4,8}). [E9659]"
 evidence = ["E9659"]
+
+[[comment]]
+addr = 0x199154
+text = "ADF boot-type classifier: receives queue 0x92A2482F and reads word[2] as the boot type: 1=ColdBoot, 4=HotBoot, 8=SnapShotBoot (log strings ADF ColdBoot/HotBoot/SnapShotBoot). Same word the display-task init FUN_0066EB18 reads as boot_fact_type (+0x1128); the OSD-pin gate (boot_fact_type in {4,8}) opens on HotBoot/SnapShotBoot. Caller FUN_00668E06. [E9660]"
+evidence = ["E9660"]

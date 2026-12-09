@@ -43,7 +43,7 @@ The OSD-pin sequencer — and therefore the chain OSD-pin handshake `0x19D37C` -
 
 - The config source of the `ee_play` bit is a **persistent settings/backup blob**, not a runtime value: `FUN_00bccc92` -> `FUN_00bcccd0` reads it via `FUN_00bcd466` (a two-level settings index: group = key bits 16+, entry = low bits, 6-byte entries; group `0x92` for key `0x0092001C`, descriptor tables `_DAT_019ca360`/`_DAT_019ca364`), `FUN_00bcd4fc` (size), `FUN_00bcd530` (data), guarded by a `backup_size_err` string. The exact settings-entry layout and runtime value stay [U].
 - Whether `+0x10BF` / `+0x1128` are rewritten after init (the init is the identified source; runtime modification is not traced).
-- The meaning of `boot_fact_type` values 4 and 8 (manufacturing/boot-mode classes) is not established.
+- The meaning of `boot_fact_type` values 4 and 8 was [U] here; E9660 establishes them via the ADF boot-type classifier `FUN_00199154`: 1=ColdBoot, 4=HotBoot, 8=SnapShotBoot. So the gate opens on a warm boot (HotBoot/SnapShotBoot), not on ColdBoot.
 
 ## 5. Next boundary (static, no run)
 
