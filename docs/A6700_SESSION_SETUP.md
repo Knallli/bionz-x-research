@@ -754,6 +754,35 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 - A shell client must keep the *connected* socket from a successful `connect()`; keeping a
   failed `socket()` object and sending on it gives `ENOTCONN`.
 
+### 3.2 Gated co-sim runs from a pair rung (`a6700_gate_run`, P-001)
+
+One command replaces the per-run launcher copy (`notes/e9626/launch_g*.sh`), the monitor loop and
+the hand count of gate hits. Run it on the WSL side from the repository root:
+
+```bash
+python -m tools.research.a6700_gate_run --rung e9590 --preset e9590 \
+  --gates-cp artifacts/a6700-boot/gates/e9630_cp_gates.txt \
+  --gates-ap artifacts/a6700-boot/gates/e9616_ap_gates.txt \
+  --epoch 60000 --name my-run --prefix e9630          # run dir ~/a6700-runs/e9630-my-run
+python -m tools.research.a6700_gate_run ... --dry-run  # validate gates, print command and env only
+python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6   # table of an old run
+python -m tools.research.a6700_gate_run --list-presets
+```
+
+- Both gate files are checked against the `pc_gate_trace` loader rules (8 tokens and 8 `regs=`
+  per line, `deref=`/`deref2=` syntax and 1..64 byte lengths, `rel` signatures, `after=`
+  targets) before anything starts; each problem is printed as `file:line`.
+- `--preset` selects the QEMU binary and the recorded rebind environment (`PRESETS` in the
+  module; add a row instead of copying a launcher). Host paths come from `A6700_PAIR_ROOT`,
+  `A6700_EMMC`, `A6700_QEMU_BUILD` or `QBIN`, `A6700_RUNS`, `A6400_VENV`, else the defaults
+  of the other a6700 tools; a missing one is a named error.
+- The tool waits and prints the verdict: `reached` (exit 0), `refused` (30, identity diff
+  printed), `crashed` (20), `unreached` (50) or `hung` (40: no epoch progress for
+  `--hung-after` s, default 300; only the processes it started are killed).
+- Per gate label: hits, approximate first/last epoch (plugin icount scaled onto the timebase),
+  last `deref` bytes; zero-hit labels are folded into one line plus an F-005 warning. The
+  full summary is written to `<runs>/<prefix>-<name>.gate.json`.
+
 ## 4. Where the current state lives
 
 Tracked:
@@ -807,6 +836,8 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   read-only queries.
 - Each agent reports its run directories, pids it started and stopped, and new reports, so
   the owner can update the tracked docs.
+- **Gated runs use `python -m tools.research.a6700_gate_run`** (section 3.2) by default; copy
+  a launcher only for a configuration the tool cannot express, and record why.
 - **Friction log (self-learning workflow).** Whenever something in the workflow costs time
   that better tooling or process would have saved (a refused run, a missing helper, a
   misleading doc, a brief that lacked context, repeated manual steps), the agent adds an
