@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-159
+Next free id: F-160
 
 Entry format:
 
@@ -253,3 +253,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9650: `artifacts/a6700-boot/analysis/notes/e9650/scripts/scan_0x11c.py` (linear Thumb sweep of cpapp-b.bin collecting every memory access with a given immediate, e.g. a struct offset — 1497 hits for 0x11c), `peek_data.py` (words at a VA), `peek_strings.py` (NUL-terminated string at a CP VA). Inputs: binary path + offset/VA list; outputs: hit list / decoded words / strings. A shared `a6700_disasm scan-offset --imm 0x11c` or `a6700_refs strings-at` would replace them.
+
+### F-159 `a6700_binsearch consts` partial matches cross different bases (E9651)
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9651: searching the hub address 0x019C1BC0 reported "0 construction sites, 10 partial (one half only)"; disassembling the partials showed they were `movw #0xc1bc` paired with `movt #0x1a6`/`#0x195`, i.e. 0x01A61BC0/0x01951BC0 — different addresses sharing the low half. Chasing them cost 2 disasm detours before the real registration sites (0xBD5CBE..0xBD5CE4) were found by disassembling the caller instead. Cost: ~5 min.
+- Idea: when reporting partials, print the full address the half implies under each plausible companion (e.g. "0xC1BC + movt 0x1a6 -> 0x01A61BC0") or mark partials whose companion would not reproduce the queried constant.
