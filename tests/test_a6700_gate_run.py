@@ -163,6 +163,20 @@ class LogParseTests(unittest.TestCase):
         self.assertEqual(parsed["labels"]["E9630_HELP"]["gate"]["hits"], 0)
         self.assertEqual(parsed["exit"], {"total_icount": 725581745, "gates": 3, "reached": 2})
 
+    def test_gzipped_cp_log_is_summarized(self):
+        import gzip
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d)
+            (run / "cp").mkdir()
+            (run / "ap").mkdir()
+            with gzip.open(run / "cp" / (gr.GATE_LOG + ".gz"), "wt", encoding="utf-8") as fh:
+                fh.write(FINAL_LOG)
+            summary = gr.summarize_run(run)
+            rows = {r["label"]: r for r in summary["components"]["cp"]["rows"]}
+            self.assertEqual(rows["E9630_NOTIFY"]["hits"], 813)
+            self.assertTrue(summary["components"]["cp"]["final"])
+            self.assertIn("ap", summary["missing_logs"])
+
     def test_epoch_mapping_from_runctl_and_timebase(self):
         with tempfile.TemporaryDirectory() as d:
             run = Path(d)
@@ -373,12 +387,19 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
         self.assertEqual(plan.notes, [])
 
-    def test_stale_rebind_from_caller_is_dropped(self):
-        env = dict(self.env, A6700_REBIND_QEMU="deadbeef", A6700_REBIND_DROPPED_OPTS="stale")
+    def test_caller_rebind_passes_through_over_preset(self):
+        env = dict(self.env, A6700_REBIND_CP_ARGS="--cp-x", A6700_REBIND_DROPPED_OPTS="mine")
         plan = gr.build_plan(self.args, environ=env)
-        self.assertNotIn("A6700_REBIND_QEMU", plan.env)
-        self.assertEqual(plan.env["A6700_REBIND_DROPPED_OPTS"],
-                         gr.PRESETS["e9590"]["env"]["A6700_REBIND_DROPPED_OPTS"])
+        self.assertEqual(plan.env["A6700_REBIND_CP_ARGS"], "--cp-x")
+        self.assertEqual(plan.env["A6700_REBIND_DROPPED_OPTS"], "mine")          # caller wins
+        self.assertEqual(plan.env["A6700_REBIND_DROPPED_CP_ARGS"],
+                         gr.PRESETS["e9590"]["env"]["A6700_REBIND_DROPPED_CP_ARGS"])   # preset kept
+        self.assertEqual(plan.rebind["A6700_REBIND_DROPPED_OPTS"], "mine")
+        qbin = self.base / "other-qemu"
+        qbin.write_text("x", encoding="utf-8")
+        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), qbin=str(qbin))),
+                             environ=dict(env, QBIN="/nonexistent"))
+        self.assertEqual(plan.env["QBIN"], str(qbin))
 
     def test_missing_host_paths_are_named(self):
         nowhere = self.base / "nowhere"

@@ -7,6 +7,7 @@ WSL side, where the rung store, the QEMU build and the venv live):
   (``emulators/qemu-a6700/tools/pc_gate_trace.c``: ``load_gates``, ``parse_dump``, ``parse_off_len``),
   and reports every problem with ``file:line`` instead of the runner's opaque exit 2 (F-004);
 * takes the binary and the rebind environment from :data:`PRESETS` instead of a launcher copy (F-011);
+  caller `A6700_REBIND_*` and `--qbin` override the preset (F-056); `--find` locates gate labels (F-059);
 * waits for the run and classifies it: ``reached``, ``refused`` (pair identity diff printed), ``crashed``
   (nonzero harness exit), ``unreached`` (clean exit without the stop epoch) or ``hung`` (no epoch progress
   for ``--hung-after`` wall seconds). A hung run is killed; only processes recorded in
@@ -47,6 +48,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from project_paths import host_config, repo_python  # noqa: E402
+from tools.research import log_store  # noqa: E402
 
 COSIM = ROOT / "tools" / "research" / "a6700_cosim.sh"
 BOOT_ART = ROOT / "artifacts" / "a6700-boot"
@@ -111,8 +113,10 @@ PRESETS: Dict[str, dict] = {
     },
 }
 
-#: Variables this tool sets; any other A6700_REBIND_* in the caller's environment is dropped, so a stale
-#: rebind from an earlier shell cannot leak into a run.
+#: Variables this tool sets. Caller ``A6700_REBIND_*`` and ``LEGACY_RUNG_QEMU`` pass through on top of the
+#: preset (the caller wins, F-056) and are printed in the dry run and the run header; the snapshot tools
+#: still verify the pair identity against them.
+REBIND_PREFIX = "A6700_REBIND_"
 MANAGED_ENV = ("QBIN", "A6700_PY", "A6700_PAIR_ROOT", "A6700_EMMC", "A6700_RUNS", "RUNPFX", "GATES",
                "A6700_GATE_PLUGIN", "CP_GATES", "AP_GATES")
 
@@ -503,11 +507,15 @@ def summarize_run(run_dir: Path) -> dict:
     """Per-component label table for a run directory (works on finished and on partial runs)."""
     run_dir = Path(run_dir)
     out: Dict[str, dict] = {}
+    missing: Dict[str, str] = {}
     for comp in COMPONENTS:
-        log = run_dir / comp / GATE_LOG
-        if not log.is_file():
+        log = log_store.resolve_log(run_dir / comp / GATE_LOG)
+        if log is None:
+            if (run_dir / comp).is_dir():
+                missing[comp] = f"no {GATE_LOG} or {GATE_LOG}.gz in {run_dir / comp}"
             continue
-        parsed = parse_gate_log(log.read_text(encoding="utf-8", errors="replace").splitlines())
+        # F-057: a6700_cp_run gzips logs over 8 MiB at run end (log_store), so a large CP log is .gz
+        parsed = parse_gate_log(line.rstrip("\n") for line in log_store.iter_log_lines(log))
         total = (parsed["exit"] or {}).get("total_icount")
         at = epoch_index(run_dir, comp, total)
         rows = []
@@ -525,8 +533,9 @@ def summarize_run(run_dir: Path) -> dict:
                          "first_epoch": at(first_ic) if hits else None,
                          "last_epoch": at(last_ic) if hits else None,
                          "last_deref": deref})
-        out[comp] = {"exit": parsed["exit"], "rows": rows, "final": parsed["exit"] is not None}
-    return {"components": out}
+        out[comp] = {"exit": parsed["exit"], "rows": rows, "final": parsed["exit"] is not None,
+                     "log": str(log)}
+    return {"components": out, "missing_logs": missing}
 
 
 VALUES_TOP = 20
@@ -539,11 +548,11 @@ def value_distribution(run_dir: Path, label: str) -> Dict[str, Dict[str, Dict[st
     ``deref2`` (the data only; the address usually varies per hit)."""
     out: Dict[str, Dict[str, Dict[str, int]]] = {}
     for comp in COMPONENTS:
-        log = Path(run_dir) / comp / GATE_LOG
-        if not log.is_file():
+        log = log_store.resolve_log(Path(run_dir) / comp / GATE_LOG)
+        if log is None:
             continue
         dist: Dict[str, Dict[str, int]] = {}
-        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in log_store.iter_log_lines(log):
             match = LINE_TAG.match(line)
             if not match or match.group(1) not in ("REGS", "DEREF", "DEREF2"):
                 continue
@@ -730,9 +739,11 @@ def _signal(pid: int, sig: int) -> None:
 
 # --- presets, paths and the plan ----------------------------------------------------------------------
 
-def resolve_paths(environ: dict, preset: dict) -> dict:
+def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = None) -> dict:
     """Host paths from the environment (or the host config for the venv). Missing ones are named errors."""
-    if environ.get("QBIN"):
+    if qbin_override:
+        qbin = Path(os.path.expanduser(qbin_override))
+    elif environ.get("QBIN"):
         qbin = Path(os.path.expanduser(environ["QBIN"]))
     else:
         build = os.path.expanduser(environ.get("A6700_QEMU_BUILD")
@@ -772,6 +783,7 @@ class Plan:
     gate_files: Dict[str, GateFile]
     qbin: Path
     notes: List[str] = field(default_factory=list)
+    rebind: Dict[str, str] = field(default_factory=dict)
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
@@ -787,7 +799,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         raise GateRunError("--epoch and --budget must be positive")
     if bool(args.gates_cp) != bool(args.gates_ap):
         raise GateRunError("give both --gates-cp and --gates-ap, or neither (the launcher needs both files)")
-    paths = resolve_paths(environ, preset)
+    paths = resolve_paths(environ, preset, getattr(args, "qbin", None))
     manifest = paths["pair_root"] / args.rung / "pair.manifest.json"
     if not manifest.is_file():
         raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest} (check A6700_PAIR_ROOT)")
@@ -812,17 +824,34 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     if gate_files:
         managed.update({"A6700_GATE_PLUGIN": str(paths["plugin"]),
                         "CP_GATES": gate_files["cp"].path, "AP_GATES": gate_files["ap"].path})
+    rebind = rebind_env(preset["env"], environ)
     env = {k: v for k, v in environ.items()
-           if not (k.startswith("A6700_REBIND_") or k in MANAGED_ENV or k == "LEGACY_RUNG_QEMU")}
-    env.update(preset["env"])
+           if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k == "LEGACY_RUNG_QEMU")}
+    env.update(rebind)
     env.update(managed)
     argv = ["bash", str(COSIM), name, str(args.budget), "--load-pair", args.rung,
             "--stop-at-epoch", str(args.epoch)]
     shown = dict(managed)
-    shown.update({k: v for k, v in preset["env"].items()})
+    shown.update(rebind)
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
                 name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
-                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes)
+                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind)
+
+
+def rebind_env(preset_env: Dict[str, str], environ: Dict[str, str]) -> Dict[str, str]:
+    """F-056: preset rebind env with the caller's ``A6700_REBIND_*`` / ``LEGACY_RUNG_QEMU`` on top (caller wins)."""
+    out = dict(preset_env)
+    out.update({k: v for k, v in environ.items() if k.startswith(REBIND_PREFIX) or k == "LEGACY_RUNG_QEMU"})
+    return out
+
+
+def rebind_lines(rebind: Dict[str, str], preset_env: Dict[str, str]) -> List[str]:
+    lines = ["effective rebind env:"]
+    for key in sorted(rebind):
+        origin = "preset" if preset_env.get(key) == rebind[key] else (
+            "caller, overrides preset" if key in preset_env else "caller")
+        lines.append(f"  {key}={rebind[key]}   ({origin})")
+    return lines if rebind else ["effective rebind env: none"]
 
 
 def normalize_name(prefix: str, name: str) -> Tuple[str, List[str]]:
@@ -912,7 +941,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "wall_s": round(time.monotonic() - started, 1), "killed_pids": killed, "left_behind": left,
         "gate_files": {c: {"path": g.path, "sha256": g.sha256, "gates": len(g.gates)}
                        for c, g in plan.gate_files.items()},
-        "qbin": str(plan.qbin), "managed_env": plan.managed,
+        "qbin": str(plan.qbin), "managed_env": plan.managed, "rebind_env": plan.rebind,
     })
     summary["warnings"] = zero_hit_warnings(summary) + [
         w for g in plan.gate_files.values() for w in g.warnings]
@@ -933,6 +962,32 @@ def _launcher_rc(pids_path: Path) -> Optional[int]:
     return found
 
 
+# --- search (F-059) -------------------------------------------------------------------------------------
+
+GATES_DIR = BOOT_ART / "gates"
+
+
+def find_in_gates(term: str, gates_dir: Path = GATES_DIR) -> List[str]:
+    """``file:line: text`` for gate-file lines that contain ``term`` (case-insensitive). An address term
+    also matches without ``0x`` and without leading zeros."""
+    needles = {term.lower()}
+    bare = term.lower()[2:] if term.lower().startswith("0x") else term.lower()
+    if HEX_RE.fullmatch(bare):
+        needles.add(bare.lstrip("0") or "0")
+    out = []
+    for path in sorted(Path(gates_dir).glob("*")):
+        if not path.is_file():
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if any(n in line.lower() for n in needles):
+                try:
+                    shown = path.relative_to(ROOT)
+                except ValueError:
+                    shown = path
+                out.append(f"{shown}:{lineno}: {line.strip()}")
+    return out
+
+
 # --- output -----------------------------------------------------------------------------------------
 
 def print_report(summary: dict, out=sys.stdout) -> None:
@@ -942,6 +997,9 @@ def print_report(summary: dict, out=sys.stdout) -> None:
     for comp in COMPONENTS:
         data = summary.get("components", {}).get(comp)
         if not data:
+            why = summary.get("missing_logs", {}).get(comp)
+            if why:
+                print(f"\n{comp.upper()} gates: no table ({why})", file=out)
             continue
         title = f"{comp.upper()} gates ({'final' if data['final'] else 'partial: counts are lower bounds'})"
         print("", file=out)
@@ -975,9 +1033,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--values", metavar="LABEL",
                     help="with --summarize: counts per distinct register and deref value of one gate label "
                          f"(top {VALUES_TOP} per key)")
+    ap.add_argument("--qbin", help="QEMU binary (overrides QBIN and the preset binary; the pair identity is "
+                                   "still verified by the snapshot tools)")
+    ap.add_argument("--find", metavar="LABEL_OR_ADDR",
+                    help="search the gate files under artifacts/a6700-boot/gates for a label or address "
+                         "(case-insensitive substring; 0x optional) and print file:line")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     args = ap.parse_args(argv)
     try:
+        if args.find:
+            hits = find_in_gates(args.find)
+            print("\n".join(hits) if hits else f"no gate line matches {args.find!r} in {GATES_DIR}")
+            return 0 if hits else 1
         if args.list_presets:
             for key in sorted(PRESETS):
                 print(f"{key}: {PRESETS[key]['summary']}")
@@ -1008,12 +1075,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("environment set by this tool:")
             for key in sorted(plan.managed):
                 print(f"  {key}={plan.managed[key]}")
+            print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])))
             for comp, g in plan.gate_files.items():
                 print(f"{comp} gates: {len(g.gates)} gate(s), sha256 {g.sha256[:16]}.. ({g.path})")
                 for w in g.warnings:
                     print(f"  warning: {w}")
             print("dry run: nothing launched")
             return 0
+        print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
+        print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])), flush=True)
         summary = run_plan(plan, hung_after=args.hung_after, max_wall=args.max_wall)
         print_report(summary)
         return EXIT_CODES[summary["outcome"]]
