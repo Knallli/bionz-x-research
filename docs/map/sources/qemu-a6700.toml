@@ -311,8 +311,10 @@ records = [
   "E9646",
   "E9647",
   # E9653-E9654 (static, CP VDF): the OSD-pin sequencer driver task and queue 0x90BF0274 (E9653, C9308); factory slot 1043 is a method-table installer, not a create function (E9654, C9309).
+  # E9655 (static, CP event wiring): SendGlobalMsg broadcast to 0x90BF0274 via the LiroSeq steps; the ExtFl/GP event-source-selection command family 0x82C..0x87F is the CP input-wiring surface (E9655, C9310/C9311).
   "E9653",
   "E9654",
+  "E9655",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5914,4 +5916,18 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9654 [O]: factory slot 1043 (0xFD2610) holds 0xC1244F; its target 0xC1244E is a static initializer that installs 25 method-table pointers (four-pointer groups in 0xE85888..0xE85CD4) into the array 0x19DA18C..0x19DA1F0 and registers 0x19DA1D8/0x19DBCE0. It carries no class/cmd id, so the F29-H4 discriminator premise fails; 0x5A542C is a generic virtual execute wrapper. The sender of SystemCmdPinRequestDisconnect must be found via vtable-installation or message-construction sites. F29-H4 stays open."
 evidence = ["E9654"]
+
+[[claim]]
+id = "C9310"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9655 [O]: FUN_004191C8 is SendGlobalMsg (its own error strings s_SendGlobalMsg_00419284 / osal_valloc_msg_error / osal_snd_msg_error): it allocates a message, sets destination queue 0x90BF0274, copies the payload and sends. Queue 0x90BF0274 is a global broadcast queue consumed by task 0x6701B4. The OSD-pin sub-step 0x19DA4C feeds it itself through the LiroSeq steps FUN_004194C0 (IssueCmdEE, key 0x90030001, payload 0x3003) and FUN_00419544 (Fast Wake Up, queues 0x92A2482F/0x80920863, key 0x90040193, payload 0x403F0005); FUN_00AA7660 sends payload 0x40F00005 with key 0x90030001. The other external producers are the ExtFl configuration senders FUN_00680B18/0x6808B0 and the fixed notifier FUN_008BFE1C (0x10-byte message, DAT_01A4DF1D switch). The first-fire producer on real hardware stays [U]."
+evidence = ["E9655"]
+
+[[claim]]
+id = "C9311"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9655 [O]: the CP-side input/event-source wiring surface exists in firmware: command table 0xE51508.. holds 16-byte records {cmd_id, name_ptr, type in {1,4}} for ids 0x82C..0x87F named ExtFlMLvlGpMLvlSelSet{1..4}{Sel,Set,SetValue,SetValue2}, ExtFlEvSfGpEvSftSelSet{0..4}{EvSftSel,Value,Value2} and ExtFlEvSftGpAllEvSftSelSet. FUN_00680B18 sends structured unit/field/len requests to queue 0x90BF0274 from pool _DAT_016E60C0 (selected via FUN_00BCCC92(0x133003C/D)); roots FUN_006806E8/FUN_0068083C have no direct callers (table-installed). Which command/slot maps to unit-2 input 15 stays [U]; F29-H5 stays open with the wiring surface located."
+evidence = ["E9655"]
 

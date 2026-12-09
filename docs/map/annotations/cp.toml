@@ -945,3 +945,38 @@ addr = 0x677ADA
 name = "VDFDisp::SetDstQueue"
 comment = "Stores the destination queue key at buf+0xC (message-slot reserve used by the 0x90BF0274 producers)"
 evidence = ["E9653"]
+
+[[function]]
+addr = 0x4191C8
+name = "SendGlobalMsg"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x4194C0
+name = "LiroSeq::IssueCmdEE"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x419544
+name = "LiroSeq::FastWakeUp"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x680B18
+name = "ExtFlCfg::SendCfg"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x68083C
+name = "ExtFlCfg::RootPoll"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x6806E8
+name = "ExtFlCfg::Init"
+evidence = ["E9655"]
+
+[[function]]
+addr = 0x8BFE1C
+name = "EvtNotify::Fixed16"
+evidence = ["E9655"]
