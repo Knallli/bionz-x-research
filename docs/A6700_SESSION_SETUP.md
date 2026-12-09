@@ -926,6 +926,12 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   Minimal fixes (doc lines, messages, small flags) are done right away; major changes
   become a proposal at 3 occurrences and go to an implementer at 5 (see the promotion rule in that file).
 
+
+**Naming (one number per task).** Name gate files, run names and notes after the task's own
+E-id: gate files `gates/eNNNN_{cp,ap}[_gK]_gates.txt`, runs `eNNNN-gK`, notes `notes/eNNNN/`.
+Do not start a separate counter for gate sets or runs; mismatched numbers (run `e9633-g1`
+belonging to record E9630) made cross-reading error-prone.
+
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
 
 These rules apply exactly as written; the AGENTS file keeps a one-line pointer to each.

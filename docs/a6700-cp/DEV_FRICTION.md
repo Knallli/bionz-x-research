@@ -430,6 +430,12 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
 - Idea: silence or capture stderr in those tests.
 
+### F-053 Gate-set, run and record numbers diverge
+- Category: briefs/handoff
+- Status: done (naming rule in docs/A6700_SESSION_SETUP.md 3.2)
+- Occurrences:
+  - 2026-12-09 records E9626-E9633: run `e9633-g1` is the E9630 gate set, while record E9633 is the 0x014F route; runs e9630-g6 and e9634..e9636 sit under other notes.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
