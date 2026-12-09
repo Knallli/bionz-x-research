@@ -18,10 +18,15 @@ the repository root `AGENTS.md`, which wins on conflict.
 
 ## Language
 
-- New tooling with a hot path is written in Rust under `tools/native/<name>/`, with a thin Python
-  CLI in `tools/research/` and a pure-Python fallback.
-- Python is for orchestration, QMP and harness glue, and small extensions of existing CLIs.
-- When a new tool stays in Python, say why in one line in its docstring.
+- **Rust first (owner rule).** Every new tool is written in Rust under
+  `tools/native/<name>/`, not only tools with a hot path. A thin Python CLI in
+  `tools/research/` calls it, and a pure-Python fallback keeps the hermetic tests running.
+- **Python is the alternative.** Use it only where Rust does not fit:
+  - orchestration and QMP or harness glue;
+  - drivers for Python-only libraries such as angr, or for Ghidra scripting;
+  - small extensions of existing Python CLIs.
+- **Justify Python.** A new tool that stays in Python states the reason in one line of its
+  docstring.
 
 ## Reproducible setup
 
