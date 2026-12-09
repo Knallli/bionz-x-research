@@ -745,6 +745,81 @@ python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/
 - "No references" means no direct, tail, constant or table reference; other register-indirect
   calls are not indexed. Confirm leads in Ghidra.
 
+### 2.12 Annotation ledger and derived Ghidra projects (Rec 3)
+
+The shared projects (8089-8092) stay read-only for agents. What the research establishes about
+a program (function names and entries, structs with typed fields, vtable slot names and
+prototypes, labels, comments) goes into a tracked text ledger, and a script applies it to a
+**fresh, separate, git-ignored derived project**. Nobody saves in a shared project.
+
+- Ledger: [docs/map/annotations/cp.toml](map/annotations/cp.toml) (CP image; the format is in
+  its header and in `tools/research/annotations.py`). Addresses are Ghidra addresses without
+  the Thumb bit. Every entry cites `E####` (record in `docs/evidence`), `C####` (active claim)
+  or `note:E####` (research note whose record is pending: a warning, an error with `--strict`).
+- Check (CI, about 0.3 s): `python -m tools.research.annotations check`. It validates the
+  schema, name collisions, struct layouts and type references, and the evidence ids. With the
+  image present it also checks every address with the `a6700_refs` index (function entry or
+  instruction start; labels not mid-instruction) and every vtable slot `impl` against the
+  word in the image and the RTTI class name.
+- `python -m tools.research.annotations export cp` prints the ledger as JSON for other tools.
+
+**Inputs and setup.**
+
+| Need | Where | If missing |
+| --- | --- | --- |
+| Ghidra 12.x + JDK 21+ | `GHIDRA_HOME`, `JAVA_HOME` (or the host config written by `scripts/bootstrap.sh` / `.ps1`) | the command names the variable |
+| `cpapp-b.bin`, `appFw.so`, `usr_full/kmod/*.ko`, `vmlinux-kallsyms.elf` | paths and SHA-256 in `tools/research/derived_inputs.toml` (git-ignored firmware data: Syncthing, or extraction per section 0) | the command names the exact path and expected hash |
+
+One command, idempotent (skips every target whose key, a hash over the input hashes, the
+recipe, the scripts and the Ghidra version, is already built):
+
+```sh
+python -m tools.research.derived_ghidra ensure            # cp, appfw, kmods, kallsyms + strmaps + refs index
+python -m tools.research.derived_ghidra ensure --targets cp --dry-run
+python -m tools.research.derived_ghidra status
+```
+
+Callable: `tools.research.derived_ghidra.ensure_ready(targets, strmaps=True, dry_run=False)`
+raises `SetupError` with the exact fix. Steps per target, each a fresh project under
+`artifacts/ghidra-derived/<target>-<key>/` with `build.json` and a pointer
+`artifacts/ghidra-derived/<target>.latest.json`:
+
+- `cp`: raw import at `0x108000` (`ARM:LE:32:v7`, compiler marked gcc). Before analysis the
+  pre-script seeds Thumb entries: the ledger functions, the ledger slot targets and about
+  51,000 `a6700_refs` entries (RTTI vtable slot targets and prologue-sweep entries, which
+  covers the vtable-only methods of F-038). Then auto-analysis, Ghidra's shipped
+  `RecoverClassesFromRTTIScript` (GCC/Itanium path), and the ledger post-script: structs in
+  `/annotations`, one `<Class>_vtbl` struct per ledger vtable applied at the vtable address,
+  slot functions named `<Class>::<slot>` with prototypes, functions, labels, comments.
+  Ledger names are set `USER_DEFINED` last, so they win over class-recovery names. The receipt
+  `apply-receipt.json` records the seed counts, the recovered class and vtable counts and any
+  failure. `annotations build cp [--run] [--no-rtti]` runs this target alone.
+- `appfw` (ELF, image base `0x100000`), `kmods` (all `.ko`, base `0x100000`), `kallsyms`:
+  import and auto-analysis. RTTI recovery on appFw is opt-in (`--appfw-rtti`): slow on
+  93,000 functions.
+- Strmaps of `/cpapp-b.bin`, `/appFw.so`, `/vmlinux-kallsyms.elf`: the derived project is
+  served on port 8093 only while `a6700_string_index build --port 8093` runs, then stopped;
+  output in `artifacts/ghidra-derived/strmap/`.
+- `a6700_refs` index of the CP image.
+
+**Serving a derived project to agents.** `python -m tools.research.ghidra_mcp start --port 8093
+--project derived:cp --program cpapp-b.bin` (`derived:<target>` resolves the pointer file).
+`ghidra_mcp status --all` prints a `derived` line (built, current or STALE against the
+ledger) and the 8093 state. Point an MCP bridge at it with `GHIDRA_MCP_URL=http://127.0.0.1:8093`
+and `GHIDRA_MCP_PIN_URL=1`. The coordinator switches agents to a new derived build between
+sessions; agents stay read-only on it as well (it is rebuilt, never edited).
+
+**Cross-binary matching (Gap 6), follow-up.** Not built yet. No sibling BIONZ XR CP image
+(ILCE-7M4, ILME-FX30, ILCE-7CM2) and no second ILCE-6700 firmware version is present in this
+checkout (only `ILCE-6700 2.00`; `artifacts/firmware/` holds only `a6700-2.00` and `a6700-complete`). A Sony open-source package for this model is present under `artifacts/sony-gpl/ilce-6700-v200`; whether it holds the kernel-side link driver is still unchecked (Gap 6). Once one is supplied,
+the cheap path is Ghidra BSim with the shipped H2 scripts on derived projects only:
+`CreateH2BSimDatabaseScript` once, `AddProgramToH2BSimDatabaseScript` per program (headless
+`-process` on the derived `cp` project and on a derived project of the sibling image), then
+`LocalBSimQueryScript` from the VDF/DevPanel functions; results are leads ([I]) until
+confirmed in the a6700 image (AGENTS section 5). FunctionID suits exact library matches and is
+of little use across firmware builds. The sibling input hashes belong in
+`derived_inputs.toml` (and later the `devices` repository).
+
 ## 3. Probe conventions
 
 ### 3.0 Run controller mode (default; acceptance E9399, snapshots E9396, rules in `docs/a6700-cp/FINDINGS.md` section (e))
@@ -1185,6 +1260,12 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   coordinator owns the table, picks the next task by cheapest discriminator first, and each brief
   names the row ids it should support, refute or split. A record that confirms or refutes a row
   updates its status and evidence in the same change; a refuted row keeps its line.
+- **Annotations go into the ledger (Rec 3).** A research task that decodes a function, object
+  or vtable ends its report with ledger entries for `docs/map/annotations/<program>.toml`
+  (function names and entries, struct fields with offsets and types, vtable slot names with
+  `impl`, labels, comments; each with its `E`/`C`/`note:` id), not prose only, and runs
+  `python -m tools.research.annotations check` on them. Agents still do not commit and never
+  save in a Ghidra project; the coordinator merges the entries and commits.
 - **Wide questions before backward chases.** A brief first asks what is waiting (`a6700_cp_waits`),
   what never ran and which enabled interrupts never fired (`a6700-trace never-ran`,
   `irqs --enabled-never-raised`), and answers writer questions from a recorded window

@@ -1,0 +1,30 @@
+# Expected inputs of the derived Ghidra projects (Rec 3, tools.research.derived_ghidra).
+# The single place the setup reads input identity from. Paths are relative to the repository
+# root; the files themselves are proprietary, git-ignored and never committed.
+# Ownership: firmware input identity belongs in the `devices` repository (content-addressed
+# Sony firmware identity database); a follow-up cross-repo PR (devices -> prism-research)
+# should move these hashes there and this file should then read them from it.
+# A `tree_sha256` is the SHA-256 over the concatenated bytes of the directory's files sorted
+# by name (`cat <dir>/*.ko | sha256sum`).
+
+schema = 1
+firmware = "ILCE-6700 2.00"
+how_to_get = "Git-ignored firmware-derived data: on a new host it arrives through Syncthing (docs/HOST_SWITCHING.md); otherwise extract it from the ILCE-6700 2.00 firmware as described in docs/A6700_SESSION_SETUP.md section 0 and docs/ADDING_A_BIONZX_CAMERA.md."
+
+[input.cpapp]
+path = "artifacts/a6700-boot/cp-fw/cpapp-b.bin"
+sha256 = "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559"
+
+[input.appfw]
+path = "artifacts/a6700-boot/analysis/usr_full/lib/appFw.so"
+sha256 = "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+
+[input.kallsyms]
+path = "artifacts/a6700-boot/analysis/vmlinux-kallsyms.elf"
+sha256 = "384631de6753a6dae5c2324852a4b9b9dd912a679f67c20add765ae406188b24"
+
+[input.kmods]
+path = "artifacts/a6700-boot/analysis/usr_full/kmod"
+glob = "*.ko"
+count = 120
+tree_sha256 = "db223188a51c6ef06b42014671146c5201bb84111db043209de55c2d0de0a377"

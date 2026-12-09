@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-114
+Next free id: F-116
 
 Entry format:
 
@@ -442,3 +442,18 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 Rec 4 implementer: building a plugin for the `e9590-head` binary needs the matching plugin API tree, but `bins/mb-03e91ef-*` does not name it; `A6700_QEMU_TREE` must be set by hand
 - Idea: `install` step writes `<bin dir>/tree.txt` (tree path and `qemu-plugin.h` SHA-256); `a6700_probe_poke.find_tree` reads it.
 
+### F-114 E9636..E9641 exist only as untracked notes, so the ledger cannot cite a record
+- Type: improvement
+- Category: records
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 3 implementer: the frontier facts the ledger seeds from (fb, readiness, owner, P1..P3) are in `notes/e9636..e9641` only; ledger entries cite `note:E####` (warning in `annotations check`) until full records land
+- Idea: write the E9636..E9641 records, then replace `note:` citations (the checker says when a record exists).
+
+### F-115 Research note named the AP send `__osal_snd_sync_msg` at libosal_uipc +0x6458; the dynsym says `osal_snd_sync_msg`
+- Type: bug
+- Category: records
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 3 implementer: `.dynsym` of `rootfs15/lib/libosal_uipc.so` gives `osal_snd_sync_msg` = 0x6458 and `__osal_snd_sync_msg` = 0x61E8; E9636 section 0 item 7 and E9639 use the wrong name for the gate `OSAL_SND_SYNC_6458`
+- Idea: correct the name when E9636 is written as a record; an AP ledger (`ap.toml`) entry once the AP side has one.

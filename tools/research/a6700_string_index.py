@@ -47,12 +47,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT
-from tools.research.ghidra_mcp import A6700_SERVERS
+from tools.research.ghidra_mcp import A6700_SERVERS, DERIVED_PORT, instance_info
 
 TOOL_VERSION = "a6700_string_index/1"
 HOST = "127.0.0.1"
 DEFAULT_OUT = PROJECT_ROOT / "artifacts" / "a6700-boot" / "analysis" / "strmap"
 SERVER_PROJECTS = {s.port: s.name for s in A6700_SERVERS if s.shared}
+# Rec 3: a derived annotation project served on DERIVED_PORT; its name is read from the server.
+SERVER_PROJECTS[DERIVED_PORT] = "derived"
 GET_PATHS = frozenset({
     "/get_project_info", "/list_open_programs", "/get_change_token", "/list_strings",
     "/find_functions", "/get_xrefs_to", "/get_program_options",
@@ -469,7 +471,10 @@ def _program_state(client: Client, program: str, *, open_if_closed: bool, analyz
         print(f"warning: {program}: {check['verdict']}: Ghidra {ghidra_sha}, "
               f"local {check['local_path']} {check['local_sha256']}", file=sys.stderr)
     sha = ghidra_sha or (check["local_sha256"] if exe and Path(exe).is_file() else None)
-    identity = {"port": client.port, "project": SERVER_PROJECTS.get(client.port),
+    project = SERVER_PROJECTS.get(client.port)
+    if client.port == DERIVED_PORT:
+        project = (instance_info(DERIVED_PORT) or {}).get("project") or project
+    identity = {"port": client.port, "project": project,
                 "program_path": program, "program_name": entry.get("name"),
                 "language": entry.get("language"), "image_base": entry.get("image_base"),
                 "executable_path": exe, "executable_sha256": sha,

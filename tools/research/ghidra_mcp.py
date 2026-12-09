@@ -179,8 +179,18 @@ def resolve_jar(override: str = "") -> Path:
     return PROJECT_ROOT / JAR_RELATIVE
 
 
+DERIVED_PORT = 8093  # suggested port for a derived annotation project (annotations build)
+
+
 def resolve_project(config: dict, project: str = "") -> Path:
-    """A project path; a bare file name (``a6700-cp.gpr``) is taken from ``ghidra_projects``."""
+    """A project path; a bare file name (``a6700-cp.gpr``) is taken from ``ghidra_projects``;
+    ``derived:<program>`` is the latest derived annotation project (``annotations build``)."""
+    if project.startswith("derived:"):
+        from tools.research import annotations
+        record = annotations.read_latest(PROJECT_ROOT, project.split(":", 1)[1])
+        if record is None:
+            raise SystemExit(f"error: no derived project for {project}; run annotations build")
+        return Path(record["gpr"])
     root = Path(config.get("ghidra_projects") or str(Path.home() / "ghidra-projects")).expanduser()
     if project:
         path = Path(project).expanduser()
@@ -387,6 +397,8 @@ def status(args) -> int:
         for row in rows:
             print(f"{row['port']}  {row['state']:<16} {row['expected']:<18} "
                   f"pid {row['pid'] or '-':<7} {row['role']}")
+        for line in derived_status_lines():
+            print(line)
         bad = [r for r in rows if r["state"] not in ("ok", "off (on demand)")]
         return 1 if bad else 0
     pid = read_pid(args.port)
@@ -397,6 +409,20 @@ def status(args) -> int:
     print(f"port      {args.port} {'free' if free else 'in use'}")
     print(f"log       {log_file}")
     return 0 if (alive or free) else 1
+
+
+def derived_status_lines(info=None) -> list[str]:
+    """Derived annotation projects (read-only Rec 3 copies) and whether DERIVED_PORT serves one."""
+    from tools.research import annotations
+    try:
+        lines = annotations.status_lines(PROJECT_ROOT)
+    except Exception as exc:  # status must never fail on a ledger problem
+        return [f"derived   unavailable: {exc}"]
+    data = (info or instance_info)(DERIVED_PORT)
+    served = (data or {}).get("project")
+    lines.append(f"{DERIVED_PORT}  {'ok' if served else 'off (on demand)':<16} derived project "
+                 f"{served or '-'} (start --port {DERIVED_PORT} --project derived:cp --program cpapp-b.bin)")
+    return lines
 
 
 def env_report(args) -> int:

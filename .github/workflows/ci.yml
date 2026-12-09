@@ -103,6 +103,7 @@ jobs:
       - name: Run local/CI parity guardrails and knowledge map check
         run: |
           python -m tools.research.knowledge_map check
+          python -m tools.research.annotations check
           python -m tools.research.a6700_summaries --check
           python -m tools.research.ci_check --summary
 
