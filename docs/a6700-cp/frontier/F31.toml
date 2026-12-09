@@ -12,7 +12,7 @@
 id = "F31"
 statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8)."
 updated = "2026-12-09"
-facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649"]
+facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650"]
 
 [[hypothesis]]
 id = "F31-H1"
@@ -91,15 +91,15 @@ text = "One owner read on an ILCE-6700 in shooting mode: read 0xF5411484 and 0xF
 [[hypothesis]]
 id = "F31-H8"
 statement = "The OSD hand-off completes at the CP but dies downstream of BEAppManager case 2: updateOsdTrans posts {2,id} to 0x92900778, case 2 runs (x11), TransDataMgr reserve 0x16DBBC runs and this+0x11C = 1 is set, but nothing reads that flag or consumes the transferred OSD buffer (E9647 [U]: lockAndUpdateOsdTransData not located), so no completion or display step ever reaches the AP; the AP re-sends the same batch about every 5.6 s (epochs 40703, 46382, 52062, 57661, 63353..64469, 69662, 75341) and the periodic CP->AP pulls carry byte-identical status (sha256 5649e745..., descriptors #38/#39 at epochs 78350/79351). The system is progressing at machine level (CP VDF queues active to ~79999, INTID 290 acked to ~79352, transport clean) but parked at content level."
-status = "open"
-evidence_for = ["note:E9649"]
+status = "supported"
+evidence_for = ["note:E9649", "note:E9650"]
 evidence_against = []
-owner_note = "[O] run f142-r1 (note:E9649): 11 identical osdTrans cycles fully consumed by the CP, last activity ~75347; UART silent since 35.27 s; identical-payload pulls to 79351. [O-neg] no new content after ~75347. [I] the AP retry cadence (~5.6 s) is a wait-for-completion retry loop. [U] the AP side is not traced in this run, so the AP thread wait itself is inferred, not observed."
+owner_note = "[O] run f142-r1 (note:E9649): 11 identical osdTrans cycles fully consumed by the CP, last activity ~75347; UART silent since 35.27 s; identical-payload pulls to 79351. [O-neg] no new content after ~75347. [I] the AP retry cadence (~5.6 s) is a wait-for-completion retry loop. [U] the AP side is not traced in this run. E9650 (static + offline trace) locates the reader and the gate: the only reader of BEAppManager+0x11C is 0x16B09E (ldrb.w [sl,#0x11c]) inside CpApp::BEAppManager::main (0x16AA5C, vtable 0xCEF344 slot 2) - full linear sweep of cpapp-b.bin, 1497 #0x11c hits, no other object reader; it acts (0x63F5A8 -> [+4] -> [+0x60] -> 0xBD4EC8) and clears (0x16B0B0). E9647's candidate 0x16DBBC is CpApp::TransDataMgr::reserveSwap (string 0x16DC1C), not the reader; lockAndUpdateOsdTransData = 0x16B500 (string 0x16B53A) RUNS x1412 on f142-r1 with its osd branch x11 (0x16B542/0x16B546/0x16B5A0, ~40713..~75347) - the CP does consume the transferred buffers into TransDataMgr. [O-neg] never ran on f142-r1: 0x16B09E/0x16B0AC/0x16B0B0 and the whole phase-2 tail (0x16AFA0..0x16B130): main()'s loop ran x1412 (recv wrapper 0x169D50 on queue 0x92900778, handler processMsgMix, 1448 sends from 0x16A238; case 2 x11 set the flag), but phase 2 is gated at 0x16AF92 by the global word 0x016D25CC (r5 reloaded at 0x16ADA8..AE), which had NO CPU store in the window; its only writer 0x16AEB0 sits inside the first buffer loop, gated by the fbChange flag this+0x44 (0x16ADD4 -> beq 0x16AF88; body 0x16ADE0.. never ran; main() only clears +0x44). [I] case 2 sets +0x11C but not the fbChange flag, so the display/composition step that consumes +0x11C and would complete the AP wait never runs: the stall is CP-internal, not an unmodelled-register wait. The E9649 pollers are not the gate: 0xBDE9FC is the pbl_tpu_get_data (TPU_DEBUG, string 0xFC3BCA) measurement leaf via 0xBDEDB0 <- 0x57EB48 (enable bytes 0x01A68E2D+idx), and 0xBEF618 is a byte-accessor leaf of the DFS-factor accessor vtable 0x11C6860 (descriptor table 0xE81B54, strings 0xFC8538/48/63); neither is on the osdTrans chain and cp_waits shows no task waiting on them."
 
 [hypothesis.discriminator]
 kind = "static"
-tool = "xref/string search in cpapp-b.bin for readers of BEAppManager+0x11C and callers of 0x16DBBC (derived Ghidra 8093, a6700_refs/strings); identify unmodelled polling functions 0xBEF59A (reads 0xF4810180 x4701) and 0xBDE9FC (reads 0xF100F014/0xF1010014 x2355)"
-text = "If a located reader of this+0x11C is gated by a condition that never becomes true in the run (or by an unmodelled register poll such as 0xF4810180/0xF100F014), that register becomes the next device-model target. Fallback discriminator: one run with --trace ap to observe the AP's wait between retries."
+tool = "xref sweep for writers of BEAppManager this+0x44 (fbChange) across cpapp-b.bin; identification of the 1437 'msg id NG' message ids on queue 0x92900778 (producer 0x16A1C4 helper, 8 call sites); AP-side message inventory if static is inconclusive"
+text = "Find the producer of the fbChange event: what sets this+0x44 (and thus 0x016D25CC) in real operation - another message type on 0x92900778 or an Fbm/BE sync. If no producer exists on a path the AP drives, the missing piece is AP-side and one run with --trace ap is the fallback. If a finding run is chosen instead (from pinned rung f142-e80000, CP trace), the gates are 0x16ADD4 (fbChange check), 0x16ADE0 (fbChange body), 0x16AEB0 (0x016D25CC store), 0x16B09E (flag read), 0x16B0AC (display push)."
 
 [[hypothesis]]
 id = "F31-H7"

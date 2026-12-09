@@ -371,7 +371,26 @@ impl = 0x6D138C
 prototype = "void walkPoolByTag(VDF_SubsystemFactory * this, u32 tag, u32 arg)"
 comment = "for each pool entry: match = (kind == tag), match2 = (kind2 == tag) (C9239)"
 
+[[struct]]
+name = "BEAppManager"
+comment = "CP back-end app manager; main() 0x16AA5C (vtable 0xCEF344 slot 2) loops on queue 0x92900778 with handler processMsgMix 0x16B37C. Only the fields behind the F31-H8 osdTrans hand-off are decoded."
+evidence = ["note:E9650"]
+
 # ---------------------------------------------------------------- functions
+
+[[struct.field]]
+offset = 0x44
+name = "fbChangePending"
+type = "u8"
+comment = "checked each main() iteration at 0x16ADD4; nonzero runs the buffer loop whose vtable get feeds the only writer of global 0x016D25CC (0x16AEB0); cleared at 0x16B130/0x16B13C; never nonzero in f142-r1"
+evidence = ["note:E9650"]
+
+[[struct.field]]
+offset = 0x11C
+name = "osdTransDataPending"
+type = "u8"
+comment = "set to 1 by processMsgMix case 2 (0x16B456); only reader 0x16B09E (main() phase 2, gated by 0x016D25CC != 0), cleared there at 0x16B0B0; never read in f142-r1"
+evidence = ["note:E9650"]
 
 [[function]]
 addr = 0x1F8884
@@ -744,3 +763,43 @@ addr = 0xBD2380
 text = "CP pcie-if doorbell: read pin (table 0xE7CC98+8*ch) and invert it, one level change per ring (P18.3 ch 0). Callers 0x55FC52 (send thread 0x55F42C), 0x560478 (snd_wkup 0x56016C), 0x55E8EC (init 'PCIeIF Trigger to other chip')"
 kind = "plate"
 evidence = ["E9647"]
+
+[[function]]
+addr = 0x16AA5C
+name = "CpApp::BEAppManager::main"
+comment = "name from string 0x16AA68; vtable 0xCEF344 slot 2; loop: recv queue 0x92900778 (handler processMsgMix, wrapper 0x169D50) -> lockAndUpdateOsdTransData 0x16B500 -> fbChange-gated buffer loops; phase-2 reader of +0x11C at 0x16B09E"
+evidence = ["note:E9650"]
+
+[[function]]
+addr = 0x16B500
+name = "CpApp::BEAppManager::lockAndUpdateOsdTransData"
+comment = "name from debug string 0x16B53A; caller 0x16ADBE in main(); does NOT read +0x11C; ran x1412 on f142-r1, osd branch (0x16DCB8/0x16DD28) x11"
+evidence = ["note:E9650"]
+
+[[function]]
+addr = 0x16DBBC
+name = "CpApp::TransDataMgr::reserveSwap"
+comment = "name from string 0x16DC1C; only caller 0x16B450 (processMsgMix case 2); id 0 counts in table 0x016D25F4, else id_err; E9647 candidate for the +0x11C reader - corrected by E9650"
+evidence = ["note:E9650"]
+
+[[function]]
+addr = 0x16DA84
+name = "CpApp::TransDataMgr::lock"
+comment = "name from string 0x16DA96 'bool CpApp::TransDataMgr::lock(GuiId)'; called x1412 from lockAndUpdateOsdTransData 0x16B596 on f142-r1"
+evidence = ["note:E9650"]
+
+[[comment]]
+addr = 0x16B09E
+text = "only reader of BEAppManager+0x11C (main() phase 2): if set, push via 0x63F5A8->[+4]->[+0x60]->0xBD4EC8, then clear; NEVER RAN on f142-r1 (gate: global 0x016D25CC == 0, no CPU store in window)"
+evidence = ["note:E9650"]
+
+[[comment]]
+addr = 0x16AF92
+text = "phase-2 gate: ldr r0,[r5] with r5=0x016D25CC (reloaded at 0x16ADA8..AE); zero -> idle tail 0x16B138 -> loop head 0x16AD2A"
+evidence = ["note:E9650"]
+
+[[function]]
+addr = 0x57EB48
+name = "pbl_tpu_get_data"
+comment = "TPU_DEBUG measurement command (strings 0xFC3BCA/0xFC3B87); reads TPU counter halves at 0xF100B014+(idx<<12) via 0xBDE9F2/0xBDEDB0 (enable bytes 0x01A68E2D+idx); the E9649 0xF100F014/0xF1010014 poller path; not a wait, not on the osdTrans chain"
+evidence = ["note:E9650"]
