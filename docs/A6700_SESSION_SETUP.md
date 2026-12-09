@@ -95,6 +95,9 @@ evidence never go to the emulators repository.
 Commands below use the macOS/Linux interpreter path `venv/bin/python`. On the Windows host use
 `venv\Scripts\python.exe` (Git Bash: `venv/Scripts/python.exe`); WSL-side tools (QEMU runs,
 `a6700_gate_run`) use the WSL venv. See the Windows box in section 2.8.
+Repository-wide text searches use the ripgrep `Grep` tool with a `path` or `glob` that skips
+`artifacts/`, `venv/` and `.git/`; a Bash `grep -r` from the root walks the multi-GB artifacts
+tree and runs past the tool timeout (F-109).
 
 1. Run the read-only preflight from the repository root:
 

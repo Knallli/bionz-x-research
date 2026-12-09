@@ -2428,6 +2428,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=40)
     sub.add_parser("build", parents=[common], help="(re)build the index and report timings")
     args = ap.parse_args(argv)
+    if args.cmd != "build":
+        # F-108: check/chain/disasm decode with capstone; fail with one line, not a traceback.
+        try:
+            import capstone  # noqa: F401
+        except ImportError:
+            print("a6700_refs: capstone is not importable by this Python; run it with the "
+                  "repository venv (venv/Scripts/python.exe or venv/bin/python)", file=sys.stderr)
+            return 2
     try:
         image, base = resolve_image(args.image, args.base)
         t0 = time.perf_counter()

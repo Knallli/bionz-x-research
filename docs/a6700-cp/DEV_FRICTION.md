@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-106
+Next free id: F-111
 
 Entry format:
 
@@ -206,6 +206,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: partly done (c9953514b: grouping, object-source, --in-function/--obj/--narrow; static narrowing limited)
 - Occurrences:
   - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
+  - 2026-12-09 E9641: `vcalls --offset 0x78` returned 132 sites with the object source but no tag argument (the tag is `movs r1,#imm` before the `blx`). The tag per site had to be extracted with an ad-hoc capstone helper in the session scratchpad (about 60 of 132 sites have a computed r1). About 4 turns, and the helper is not in the repository.
 - Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
 
 ### F-038 Ghidra has no function for a vtable-only method, so "no callers" is misleading
@@ -376,6 +377,24 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
+
+### F-106 E9640 left the kernel `/dev/uipc` route undetermined for lack of kernel symbols, although `osal_uipc.ko` and the kallsyms ELF are in the shared Ghidra project
+- Type: improvement
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 RE pipeline review (reading E9640): the note says no kernel symbol is available in the artifacts and marks the kernel routing of qid 0x003E014D as undetermined. `usr_full/kmod/osal_uipc.ko` is one of the 120 imported and analysed modules, and `vmlinux-kallsyms.elf` carries 41,265 names (session setup 2.6). Cost: one open question carried forward, and a proposed further gate run for something a static read may answer.
+- Idea: the brief for an AP-side question names the kernel module that owns the device node; `a6700_refs` or the preflight prints the module list with the device nodes each one registers.
+
+### F-107 No memory-access gate: every "who writes this RAM field" question needs a static writer search plus PC gates on each candidate
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 RE pipeline review (reading E9635, E9636, E9639): the writers of `[S+0x30]`, `[Z+0x5C]` and `[E+0]` were sought with `a6700_refs writes --offset` (904 and about 320 candidate sites, filtered by hand; register-offset and helper stores are not indexed) and then PC gates on the survivors (11 gates at zero in `e9639-g2`). Cost: three tasks and four runs for one field family.
+- Steps (turn-sink only): static `writes --offset`, filter by base provenance, `check` each address, write a gate file, run, count hits, repeat for the next field; about 15 to 30 turns each time
+- Tool sketch (turn-sink only): `a6700_gate_run ... --watch cp:ADDR+LEN:w` -> every store to the range with pc, value, icount and epoch (plugin memory callback, log-only), plus a last-writer table for the whole CP RAM at the end of the run
+- Idea: see the review `artifacts/a6700-boot/analysis/notes/perf/re_pipeline_review.md`, recommendation 1.
 
 ## Proposals
 
