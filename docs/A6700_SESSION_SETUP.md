@@ -112,7 +112,9 @@ evidence never go to the emulators repository.
    directory to the session owner instead.
 3. Read the map first: `venv/bin/python -m tools.research.knowledge_map query <term>` and
    [map/qemu-a6700.md](map/qemu-a6700.md), then the newest handoff and reports (section 4).
-4. Check the Ghidra MCP server state (section 2) before planning static work.
+4. Check the Ghidra MCP server state before planning static work:
+   `python -m tools.research.ghidra_mcp status --all`, then `start --all` if a server is down
+   (section 2).
 5. Changing the machine? Build your own QEMU tree, never the shared one (two `ninja` runs in
    one build directory corrupt it, and installing your sources overwrites another agent's):
 
@@ -406,6 +408,26 @@ terminates the process without a graceful shutdown; liveness uses `tasklist` and
 listing uses PowerShell CIM.
 
 **Windows + WSL split (checked 2026-12-02, [E9478](evidence/9478-a6700-windows-wsl-host-bring-up-cross-host-cold-boot-identity.md)).** Ghidra and the MCP servers run Windows-native. The QEMU build and all a6700 runners run in WSL, with `A6400_VENV` and `A6400_QEMU_BUILD` exported in `~/.profile`. Ladder and pair rungs are per binary and shared through Syncthing, so on a second host create host-suffixed ladders (for example `ap-boot-winwsl`) instead of rebuilding the shared ones. A cold G7 run on the WSL-built binary matched the macOS identity (E9478).
+
+> **Windows host shell and paths (F-007, F-009, F-010, F-033).** Agent sessions on the Windows
+> checkout hit these on the first calls:
+>
+> - **Emulators checkout path:** the machine tree is `emulators/emulators/qemu-a6700/` inside the
+>   `emulators` checkout (the repository keeps the `emulators/<machine>` prefix), so its
+>   `AGENTS.md`, `hw/arm/` sources and `tools/pc_gate_trace.c` are one folder deeper than a brief
+>   that says `emulators/qemu-a6700/` suggests.
+> - **Git Bash is not WSL:** the Bash tool runs Git Bash, where `/mnt/c/...` does not exist
+>   (`/c/...` does). Run QEMU, runners and run-log checks with
+>   `wsl -d Debian -e bash -lc '...'` and absolute `/mnt/c/...` (or `~/...`) paths. Inside that
+>   single-quoted script, a `$VAR` set by the outer shell is empty; define it inside the quotes
+>   (`L=...; ls -la "$L"`). An empty variable silently turns `ls $L` into a listing of the current
+>   directory, which reads as "0 hits".
+> - **Python:** `python3` on Windows is the Microsoft Store stub; use `venv\Scripts\python.exe`
+>   (`venv/Scripts/python.exe` from Git Bash).
+> - **Commit messages:** in PowerShell, `git commit -F -` with a piped here-string treats `-` as a
+>   file name. Write the message to a file and use `git commit -F <file>`.
+> - **Ghidra servers:** run `python -m tools.research.ghidra_mcp status --all` before static work;
+>   if a server (8089, 8090, 8091) is down, `python -m tools.research.ghidra_mcp start --all`.
 
 ### 2.9 Ghidra program manifest
 
@@ -803,7 +825,9 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 ### 3.2 Gated co-sim runs from a pair rung (`a6700_gate_run`, P-001)
 
 One command replaces the per-run launcher copy (`notes/e9626/launch_g*.sh`), the monitor loop and
-the hand count of gate hits. Run it on the WSL side from the repository root:
+the hand count of gate hits. Run it on the WSL side from the repository root.
+**Epoch unit (F-021):** one epoch = 1 ms of guest time (`a6700_cosim.sh` runs the lockstep with
+`--quantum-us 1000`; `guest_ns = epoch * 1e6`, so `--epoch 60000` is guest 60 s).
 
 ```bash
 python -m tools.research.a6700_gate_run --rung e9590 --preset e9590 \

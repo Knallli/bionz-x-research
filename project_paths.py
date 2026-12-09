@@ -28,13 +28,14 @@ EMULATORS_REPO_NAME = "emulators"
 HOST_STATE_REL = Path("artifacts") / ".host-state"
 _HOST_CONFIG_SCHEMA = 1
 # Host-config keys and the environment variable that overrides each one.
-_HOST_KEYS = ("tools_root", "venv", "ghidra_home", "ghidra_projects", "qemu_build", "emulators")
+_HOST_KEYS = ("tools_root", "venv", "ghidra_home", "ghidra_projects", "qemu_build", "a6700_qemu_build", "emulators")
 _HOST_ENV_KEYS = {
     "tools_root": "A6400_TOOLS_ROOT",
     "venv": "A6400_VENV",
     "ghidra_home": "GHIDRA_HOME",
     "ghidra_projects": "A6400_GHIDRA_PROJECTS",
     "qemu_build": "A6400_QEMU_BUILD",
+    "a6700_qemu_build": "A6700_QEMU_BUILD",
     "emulators": EMULATORS_ENV,
 }
 # Sane per-platform defaults; a stored hostconfig.json or an environment variable wins.
@@ -43,18 +44,21 @@ _HOST_DEFAULTS = {
         "ghidra_home": "/opt/homebrew/opt/ghidra/libexec",
         "ghidra_projects": "~/ghidra-projects",
         "qemu_build": "~/qemu-a6700-build",
+        "a6700_qemu_build": "~/qemu-a6700-build",
         "tools_root": "~/a6400-rea-tools",
     },
     "linux": {
         "ghidra_home": "~/ghidra_12.2_PUBLIC",
         "ghidra_projects": "~/ghidra-projects",
         "qemu_build": "~/sony-a6400-qemu-11.1.3",
+        "a6700_qemu_build": "~/qemu-a6700-build",
         "tools_root": "~/a6400-rea-tools",
     },
     "wsl": {
         "ghidra_home": "~/a6400-rea-tools/ghidra_12.2_PUBLIC",
         "ghidra_projects": "~/ghidra-projects",
         "qemu_build": "~/sony-a6400-qemu-11.1.3",
+        "a6700_qemu_build": "~/qemu-a6700-build",
         "tools_root": "~/a6400-rea-tools",
     },
     "windows": {

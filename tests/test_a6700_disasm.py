@@ -8,6 +8,8 @@ Run only this module:
 
     ./venv/bin/python -m unittest tests.test_a6700_disasm -q
 """
+import contextlib
+import io
 import json
 import struct
 import unittest
@@ -112,6 +114,12 @@ class DecodeTests(_FixtureCase):
                          [("nop", ""), ("ret", "")])
         self.assertEqual(result["instructions"][0]["bytes"], "1f 20 03 d5")
         self.assertEqual(result["stop"], "count reached")
+
+    def test_len_range_end_is_not_budget_exhaustion(self):
+        result = d.disassemble(self.raw, 0x1000, base=0x1000, space="vaddr", length=4)
+        self.assertEqual(result["stop"], "end of --len range at 0x1004 (next instruction 0x1004)")
+        result = d.disassemble(self.raw, 0x1000, base=0x1000, space="vaddr", length=64)
+        self.assertTrue(result["stop"].startswith("read budget exhausted at 0x1008"))
 
     def test_known_thumb_encodings(self):
         result = d.disassemble(self.thumb, 0, base=0, space="vaddr", arch="thumb")
@@ -266,9 +274,12 @@ class RawBlobXrefTests(unittest.TestCase):
         self.assertIn("fixture_raw_empty.bin", str(ctx.exception))
 
     def test_cli_exit_2_on_zero_scan(self):
-        rc = d.main(["xrefs", str(self.empty), "0", "--base", "0", "--arch", "arm",
-                     "--space", "vaddr"])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            rc = d.main(["xrefs", str(self.empty), "0", "--base", "0", "--arch", "arm",
+                         "--space", "vaddr"])
         self.assertEqual(rc, 2)
+        self.assertIn("fixture_raw_empty.bin", err.getvalue())
 
 
 def _w32(value: int) -> bytes:
@@ -494,9 +505,12 @@ class FastEngineTests(unittest.TestCase):
         with self.assertRaises(d.DisasmError):
             d.find_xrefs(path, self.BASE, base=self.BASE, arch="arm64", space="vaddr",
                          engine="nope")
-        rc = d.main(["xrefs", str(path), hex(self.BASE), "--base", hex(self.BASE),
-                     "--arch", "arm64", "--space", "vaddr", "--engine", "capstone"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = d.main(["xrefs", str(path), hex(self.BASE), "--base", hex(self.BASE),
+                         "--arch", "arm64", "--space", "vaddr", "--engine", "capstone"])
         self.assertEqual(rc, 0)
+        self.assertIn("fast_default.bin", out.getvalue())
 
 
 if __name__ == "__main__":

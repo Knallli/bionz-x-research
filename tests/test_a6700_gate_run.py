@@ -1,5 +1,7 @@
 """Hermetic tests for tools/research/a6700_gate_run.py: gate-file validation, log parsing, epoch mapping,
 run classification and the plan. Constructed fixtures only; no firmware, no QEMU, no host paths."""
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -271,6 +273,52 @@ class TimebaseTests(unittest.TestCase):
             self.assertIsNone(gr.read_epoch(Path(d) / "absent.jsonl"))
 
 
+VALUES_LOG = """\
+REGS name=G1 hit=1 r0=0x1 r14=0x5e9a0c
+REGS name=G1 hit=2 r0=0x1 r14=0x5e9b00
+REGS name=G1 hit=3 r0=0x2 r14=0x5e9a0c
+REGS name=OTHER hit=1 r0=0x9
+DEREF name=G1 hit=1 addr=0x7fa0 len=4 data=01000000
+DEREF name=G1 hit=2 addr=0x7fa8 len=4 data=01000000
+DEREF2 name=G1 hit=2 addr=0x1234 len=4 data=unreadable
+"""
+
+
+class ValuesTests(unittest.TestCase):
+    def _run(self, d: str) -> Path:
+        run = Path(d)
+        (run / "cp").mkdir()
+        (run / "cp" / gr.GATE_LOG).write_text(VALUES_LOG, encoding="utf-8")
+        return run
+
+    def test_distribution_counts_each_register_and_deref(self):
+        with tempfile.TemporaryDirectory() as d:
+            dist = gr.value_distribution(self._run(d), "G1")
+        self.assertEqual(list(dist), ["cp"])
+        self.assertEqual(dist["cp"]["r0"], {"0x1": 2, "0x2": 1})
+        self.assertEqual(dist["cp"]["r14"], {"0x5e9a0c": 2, "0x5e9b00": 1})
+        self.assertEqual(dist["cp"]["deref"], {"01000000": 2})
+        self.assertEqual(dist["cp"]["deref2"], {"unreadable": 1})
+        self.assertNotIn("hit", dist["cp"])
+
+    def test_format_caps_at_top_and_cli_prints(self):
+        dist = {"cp": {"r0": {hex(i): i + 1 for i in range(25)}}}
+        lines = gr.format_values("G1", dist)
+        self.assertIn("  r0: 25 distinct, 325 samples (+5 more distinct)", lines)
+        self.assertEqual(sum(1 for ln in lines if ln.startswith("    ")), gr.VALUES_TOP)
+        self.assertTrue(lines[2].strip().startswith("25  0x18"))
+        with tempfile.TemporaryDirectory() as d:
+            run = self._run(d)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = gr.main(["--summarize", str(run), "--values", "G1"])
+        self.assertEqual(rc, 0)
+        self.assertIn("cp: values for G1", out.getvalue())
+        self.assertIn("r0: 2 distinct, 3 samples", out.getvalue())
+        self.assertEqual(gr.format_values("NONE", {}),
+                         ["values for NONE: no REGS/DEREF lines in any component"])
+
+
 class PlanTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -323,12 +371,19 @@ class PlanTests(unittest.TestCase):
     def test_missing_host_paths_are_named(self):
         nowhere = self.base / "nowhere"
         with mock.patch.multiple(gr, DEFAULT_PAIR_ROOT=nowhere, DEFAULT_EMMC=nowhere,
-                                 DEFAULT_QEMU_BUILD=str(nowhere)):
+                                 DEFAULT_QEMU_BUILD=str(nowhere), host_config=lambda *a, **k: {}):
             for var in ("A6700_PAIR_ROOT", "A6700_EMMC", "A6700_QEMU_BUILD"):
                 env = {k: v for k, v in self.env.items() if k != var}
                 with self.assertRaises(gr.GateRunError) as ctx:
                     gr.build_plan(self.args, environ=env)
                 self.assertIn(var, str(ctx.exception))
+
+    def test_qemu_build_falls_back_to_host_config_key(self):
+        env = {k: v for k, v in self.env.items() if k != "A6700_QEMU_BUILD"}
+        hc = {"a6700_qemu_build": str(self.base / "qemu")}
+        with mock.patch.object(gr, "host_config", lambda *a, **k: hc):
+            plan = gr.build_plan(self.args, environ=env)
+        self.assertTrue(plan.env["QBIN"].startswith(str(self.base / "qemu")))
 
     def test_gate_files_must_come_in_pairs_and_exist(self):
         bad = SimpleNamespace(**dict(vars(self.args), gates_ap=None))

@@ -21,6 +21,7 @@ Usage, from the repository root on WSL::
         --gates-cp artifacts/a6700-boot/gates/e9630_cp_gates.txt \\
         --gates-ap artifacts/a6700-boot/gates/e9616_ap_gates.txt --epoch 60000 --name check1
     python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6     # read-only table
+    python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6 --values E9630_DEREF
 
 Host paths come from the environment (``A6700_PAIR_ROOT``, ``A6700_EMMC``, ``A6700_QEMU_BUILD`` or ``QBIN``,
 ``A6700_RUNS``, ``A6400_VENV`` or the host config), else from the repo/home defaults of the other a6700 tools;
@@ -528,6 +529,55 @@ def summarize_run(run_dir: Path) -> dict:
     return {"components": out}
 
 
+VALUES_TOP = 20
+VALUE_SKIP_KEYS = ("name", "hit")
+
+
+def value_distribution(run_dir: Path, label: str) -> Dict[str, Dict[str, Dict[str, int]]]:
+    """F-026: per component, the count of each distinct register value (``REGS`` lines) and dereferenced
+    data (``DEREF``/``DEREF2`` lines) printed for gate ``label``. Keys are register names, ``deref`` and
+    ``deref2`` (the data only; the address usually varies per hit)."""
+    out: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for comp in COMPONENTS:
+        log = Path(run_dir) / comp / GATE_LOG
+        if not log.is_file():
+            continue
+        dist: Dict[str, Dict[str, int]] = {}
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            match = LINE_TAG.match(line)
+            if not match or match.group(1) not in ("REGS", "DEREF", "DEREF2"):
+                continue
+            kv = dict(KV.findall(line))
+            if kv.get("name") != label:
+                continue
+            if match.group(1) == "REGS":
+                items = [(k, v) for k, v in kv.items() if k not in VALUE_SKIP_KEYS]
+            else:
+                items = [(match.group(1).lower(), kv.get("data", "-"))]
+            for key, value in items:
+                bucket = dist.setdefault(key, {})
+                bucket[value] = bucket.get(value, 0) + 1
+        if dist:
+            out[comp] = dist
+    return out
+
+
+def format_values(label: str, dist: Dict[str, Dict[str, Dict[str, int]]], top: int = VALUES_TOP) -> List[str]:
+    """Counts per distinct value, most frequent first, capped at ``top`` per key."""
+    if not dist:
+        return [f"values for {label}: no REGS/DEREF lines in any component"]
+    lines = []
+    for comp, keys in dist.items():
+        lines.append(f"{comp}: values for {label}")
+        for key, counts in keys.items():
+            ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            more = f" (+{len(ranked) - top} more distinct)" if len(ranked) > top else ""
+            lines.append(f"  {key}: {len(ranked)} distinct, {sum(counts.values())} samples{more}")
+            for value, n in ranked[:top]:
+                lines.append(f"    {n:>8}  {value}")
+    return lines
+
+
 ZERO_NAMES_SHOWN = 12
 
 
@@ -685,7 +735,8 @@ def resolve_paths(environ: dict, preset: dict) -> dict:
     if environ.get("QBIN"):
         qbin = Path(os.path.expanduser(environ["QBIN"]))
     else:
-        build = os.path.expanduser(environ.get("A6700_QEMU_BUILD") or DEFAULT_QEMU_BUILD)
+        build = os.path.expanduser(environ.get("A6700_QEMU_BUILD")
+                                   or host_config(ROOT, environ).get("a6700_qemu_build") or DEFAULT_QEMU_BUILD)
         qbin = Path(build) / preset["qemu"]
     if not qbin.is_file():
         raise GateRunError(f"QEMU binary not found: {qbin} (set A6700_QEMU_BUILD to the build root that holds "
@@ -903,6 +954,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--max-wall", type=float, default=3600.0, help="wall limit before a run is killed")
     ap.add_argument("--dry-run", action="store_true", help="validate and print the command and env; launch nothing")
     ap.add_argument("--summarize", metavar="RUNDIR", help="print the table for an existing run directory")
+    ap.add_argument("--values", metavar="LABEL",
+                    help="with --summarize: counts per distinct register and deref value of one gate label "
+                         f"(top {VALUES_TOP} per key)")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     args = ap.parse_args(argv)
     try:
@@ -912,6 +966,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if args.summarize:
             run_dir = Path(os.path.expanduser(args.summarize))
+            if args.values:
+                print("\n".join(format_values(args.values, value_distribution(run_dir, args.values))))
+                return 0
             summary = summarize_run(run_dir)
             summary["name"] = run_dir.name
             summary["outcome"] = "summary"

@@ -8,6 +8,10 @@ own sequence state make a *pair rung*; a later run loads both machines (``-loadv
 reconnects the link without a HELLO (the endpoints keep their sequence numbers, machine property
 ``cp-link-snap=on``), restores the bridge peers and resumes the lockstep at the saved epoch.
 
+Epoch unit (F-021): one epoch is one lockstep quantum of guest time, ``guest_ns = epoch * quantum``.
+``a6700_cosim.sh`` runs with ``--quantum-us 1000``, so there one epoch = 1 ms of guest time (epoch
+32900 = guest 32.9 s); divide ``guest_ns`` by 1e6, not 1e9.
+
 Quiescence proof (all must hold, :func:`quiescence`):
   * both clocks are exactly ``epoch * quantum`` (a boundary; no warp in the stop path);
   * each machine endpoint reports ``quiescent`` (open, ready, not failed, no partial inbound frame,

@@ -78,7 +78,7 @@ def _qemu_binary() -> Path:
     if override:
         return Path(override)
     exe = "qemu-system-aarch64"
-    home_root = Path(os.path.expanduser("~/qemu-a6700-build"))
+    home_root = Path(host_config().get("a6700_qemu_build") or os.path.expanduser("~/qemu-a6700-build"))
     build = host_config().get("qemu_build")
     new: list[Path] = []
     if build:

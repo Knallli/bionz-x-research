@@ -1,11 +1,14 @@
+import contextlib
 import gzip
 import hashlib
+import io
 import json
 import os
 import subprocess
 import tempfile
 import time
 import unittest
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -26,6 +29,9 @@ class LogStoreTests(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
         self.d = Path(self._t.name)
+        # F-034: hosts without an open-file check warn per file; keep that noise out of the suite output.
+        self.enterContext(warnings.catch_warnings())
+        warnings.filterwarnings("ignore", message="cannot check whether .* is open on this host")
 
     def tearDown(self):
         self._t.cleanup()
@@ -155,12 +161,16 @@ class LogStoreTests(unittest.TestCase):
         _mk(b / "stderr.log")
         os.utime(a, (time.time() - 7200, time.time() - 7200))
         (b / "fresh.txt").write_text("x")     # run-b has a young entry
-        self.assertEqual(ls.main(["compress", str(self.d), "--min-bytes", "1000", "--dry-run"]), 0)
-        self.assertTrue((a / "stderr.log").exists())
-        ls.main(["compress", str(self.d), "--min-bytes", "1000", "--skip-recent-hours", "1"])
-        self.assertFalse((a / "stderr.log").exists())
-        self.assertTrue((b / "stderr.log").exists())
-        self.assertEqual(ls.main(["verify", str(self.d)]), 0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(ls.main(["compress", str(self.d), "--min-bytes", "1000", "--dry-run"]), 0)
+            self.assertTrue((a / "stderr.log").exists())
+            ls.main(["compress", str(self.d), "--min-bytes", "1000", "--skip-recent-hours", "1"])
+            self.assertFalse((a / "stderr.log").exists())
+            self.assertTrue((b / "stderr.log").exists())
+            self.assertEqual(ls.main(["verify", str(self.d)]), 0)
+        self.assertIn("2 file(s) would be compressed", out.getvalue())
+        self.assertIn("1 file(s) compressed, 1 skipped", out.getvalue())
 
     def test_protected_segment_skipped(self):
         p = self.d / "usr_full"

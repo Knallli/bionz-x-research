@@ -7,6 +7,7 @@ import os
 import tempfile
 import time
 import unittest
+import warnings
 from pathlib import Path
 
 from tools.research import a6700_cp_run, a6700_link_harness, a6700_run, log_store
@@ -28,6 +29,11 @@ def self_exit():
 
 
 class WiringTests(unittest.TestCase):
+    def setUp(self):
+        # F-034: hosts without an open-file check warn per file; keep that noise out of the suite output.
+        self.enterContext(warnings.catch_warnings())
+        warnings.filterwarnings("ignore", message="cannot check whether .* is open on this host")
+
     def test_flag_in_all_three_runners(self):
         for mod in (a6700_run, a6700_cp_run, a6700_link_harness):
             self.assertIn("--no-compress-logs", _help(mod.main), mod.__name__)
@@ -35,13 +41,17 @@ class WiringTests(unittest.TestCase):
     def test_harness_forwards_no_compress_logs(self):
         with tempfile.TemporaryDirectory() as t:
             d = Path(t) / "run"
-            self.assertEqual(a6700_link_harness.main([str(d), "--side", "both", "--dry-run",
-                                                      "--no-compress-logs"]), 0)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(a6700_link_harness.main([str(d), "--side", "both", "--dry-run",
+                                                          "--no-compress-logs"]), 0)
             cmds = json.loads((d / "harness.json").read_text())["commands"]
             self.assertIn("--no-compress-logs", cmds["runner"])
             self.assertIn("--no-compress-logs", cmds["cp_runner"])
             d2 = Path(t) / "run2"
-            a6700_link_harness.main([str(d2), "--side", "both", "--dry-run"])
+            with contextlib.redirect_stdout(out):
+                a6700_link_harness.main([str(d2), "--side", "both", "--dry-run"])
+            self.assertIn("no process started", out.getvalue())
             cmds = json.loads((d2 / "harness.json").read_text())["commands"]
             self.assertNotIn("--no-compress-logs", cmds["runner"])
 

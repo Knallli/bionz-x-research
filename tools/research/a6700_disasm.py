@@ -392,6 +392,10 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
         })
     if count is not None and len(rows) == count:
         stop = "count reached"
+    elif stop.startswith("read budget") and length is not None and budget == length:
+        # F-024: the --len range ended normally; this is not a truncated read.
+        nxt = rows[-1]["address"] + len(bytes.fromhex(rows[-1]["bytes"])) if rows else addr
+        stop = f"end of --len range at 0x{addr + length:x} (next instruction 0x{nxt:x})"
     if not rows:
         raise _fail(binary, space, addr, f"no instruction decodes ({stop})")
     return {

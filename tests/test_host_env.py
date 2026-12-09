@@ -46,6 +46,14 @@ class HostConfigTests(unittest.TestCase):
         config = host_config(self.root, env={"A6400_TOOLS_ROOT": "/opt/tools"})
         self.assertEqual(config["tools_root"], os.path.normpath("/opt/tools"))
 
+    def test_a6700_qemu_build_key_has_wsl_default_and_env_override(self):
+        with patch("project_paths.host_platform", lambda env=None: "wsl"):
+            wsl = host_config(self.root, env={})
+            override = host_config(self.root, env={"A6700_QEMU_BUILD": "/opt/q"})
+        self.assertEqual(wsl["a6700_qemu_build"], str(Path("~/qemu-a6700-build").expanduser()))
+        self.assertNotEqual(wsl["a6700_qemu_build"], wsl["qemu_build"])
+        self.assertEqual(override["a6700_qemu_build"], os.path.normpath("/opt/q"))
+
     def test_stored_config_is_read_and_environment_still_wins(self):
         path = host_config_path(self.root, host_platform({}))
         path.parent.mkdir(parents=True, exist_ok=True)
