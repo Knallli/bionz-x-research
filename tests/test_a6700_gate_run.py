@@ -383,48 +383,63 @@ class PlanTests(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def test_dry_plan_resolves_command_and_preset_env(self):
+    def test_dry_plan_resolves_command_and_run_spec(self):
         plan = gr.build_plan(self.args, environ=self.env)
-        self.assertEqual(plan.argv[-6:], ["--load-pair", "e9590", "--stop-at-epoch", "60000"][-6:][:0]
-                         + plan.argv[-6:])
-        self.assertEqual(plan.argv[1].endswith("a6700_cosim.sh"), True)
-        self.assertEqual(plan.argv[2:7], ["--env-file", str(self.runs / "gate-t1.env"), "t1", "3000",
+        spec_file = str(self.runs / "gate-t1.runspec.json")
+        self.assertEqual(plan.argv[1:8], ["-m", "tools.research.a6700_runspec", "launch", spec_file, "t1", "3000",
                                           "--load-pair"])
-        self.assertNotIn("QBIN", plan.env)          # P-004: only through the env file
-        self.assertEqual(plan.managed["LEGACY_RUNG_QEMU"], gr.PRESETS["e9590"]["env"]["LEGACY_RUNG_QEMU"])
-        self.assertEqual(plan.managed["GATES"], "1")
-        self.assertEqual(plan.managed["RUNPFX"], "gate")
-        self.assertEqual(plan.managed["CP_GATES"], str(self.runs / "gate-t1.cp_gates.txt"))   # + control
+        self.assertEqual(plan.spec_file, Path(spec_file))
+        self.assertNotIn("QBIN", plan.env)          # P-004: only through the run spec
+        spec = plan.run_spec
+        self.assertEqual(spec["rebind"]["qemu_sha256"], None)      # the preset carries no rebind (R3)
+        self.assertEqual(plan.rebind, {})
+        self.assertEqual(spec["prefix"], "gate")
+        self.assertEqual(spec["gates"]["cp"], str(self.runs / "gate-t1.cp_gates.txt"))   # + control
+        self.assertEqual(spec["gates"]["plugin"], str(self.plugin))
         self.assertEqual(plan.gate_files["cp"].source_path, str(self.cp.resolve()))
         self.assertEqual(plan.control, "ctl_cp_sys_ev_notify")
         self.assertEqual(plan.run_dir, self.runs / "gate-t1")
-        self.assertTrue(plan.managed["QBIN"].endswith("qemu-system-aarch64"))
+        self.assertTrue(spec["qbin"].endswith("qemu-system-aarch64"))
+        self.assertFalse(spec["strict_identity"])
+        self.assertNotIn("env", gr.PRESETS["e9590"])
+        text = "\n".join(gr.env_lines(plan))             # F-061: the dry run prints the whole spec
+        for key in ("qbin", "python", "gates.cp", "cp_more", "ap_standins", "rebind.qemu_sha256",
+                    "strict_identity", "inputs.nor_image"):
+            self.assertIn(key, text)
 
     def test_name_repeating_prefix_is_not_doubled(self):
         args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="e9636-g1"))
         plan = gr.build_plan(args, environ=self.env)
         self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
-        self.assertEqual(plan.argv[4], "g1")
-        self.assertEqual(plan.managed["RUNPFX"], "e9636")
+        self.assertEqual(plan.argv[5], "g1")
+        self.assertEqual(plan.run_spec["prefix"], "e9636")
         self.assertTrue(plan.notes)
         args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="g1"))
         plan = gr.build_plan(args, environ=self.env)
         self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
         self.assertEqual([n for n in plan.notes if not n.startswith("control:")], [])
 
-    def test_caller_rebind_passes_through_over_preset(self):
-        env = dict(self.env, A6700_REBIND_CP_ARGS="--cp-x", A6700_REBIND_DROPPED_OPTS="mine")
+    def test_caller_rebind_is_read_into_the_spec_and_deprecated(self):
+        sha = "ab" * 32
+        env = dict(self.env, A6700_REBIND_QEMU=sha, A6700_REBIND_CP_ARGS="--cp-x",
+                   A6700_REBIND_DROPPED_OPTS="mine", A6700_REBIND_DROPPED_CP_ARGS="--a --b")
         plan = gr.build_plan(self.args, environ=env)
-        self.assertEqual(plan.managed["A6700_REBIND_CP_ARGS"], "--cp-x")
-        self.assertEqual(plan.managed["A6700_REBIND_DROPPED_OPTS"], "mine")          # caller wins
-        self.assertEqual(plan.managed["A6700_REBIND_DROPPED_CP_ARGS"],
-                         gr.PRESETS["e9590"]["env"]["A6700_REBIND_DROPPED_CP_ARGS"])   # preset kept
+        self.assertEqual(plan.run_spec["rebind"], {
+            "qemu_sha256": sha, "dropped_ap_opts": ["mine"], "dropped_cp_args": ["--a", "--b"],
+            "added_cp_args": ["--cp-x"], "added_ap_opts": []})
         self.assertEqual(plan.rebind["A6700_REBIND_DROPPED_OPTS"], "mine")
+        self.assertTrue(any("DEPRECATED caller environment" in n for n in plan.notes))
         qbin = self.base / "other-qemu"
         qbin.write_text("x", encoding="utf-8")
-        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), qbin=str(qbin))),
+        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), qbin=str(qbin), name="t3")),
                              environ=dict(env, QBIN="/nonexistent"))
-        self.assertEqual(plan.managed["QBIN"], str(qbin))
+        self.assertEqual(plan.run_spec["qbin"], str(qbin))
+
+    def test_strict_identity_and_empty_caller_values_are_recorded(self):
+        plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), strict_identity=True)),
+                             environ=dict(self.env, CP_MORE=""))
+        self.assertTrue(plan.run_spec["strict_identity"])
+        self.assertTrue(any("CP_MORE is set but empty" in n for n in plan.notes))        # F-061
 
     def test_missing_host_paths_are_named(self):
         nowhere = self.base / "nowhere"
@@ -441,18 +456,17 @@ class PlanTests(unittest.TestCase):
         hc = {"a6700_qemu_build": str(self.base / "qemu")}
         with mock.patch.object(gr, "host_config", lambda *a, **k: hc):
             plan = gr.build_plan(self.args, environ=env)
-        self.assertTrue(plan.managed["QBIN"].startswith(str(self.base / "qemu")))
+        self.assertTrue(plan.run_spec["qbin"].startswith(str(self.base / "qemu")))
 
     def test_gate_files_one_side_alone_and_must_exist(self):
         # F-100: one side alone is allowed; the other side gets no gate file.
         plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_ap=None)), environ=self.env)
-        self.assertEqual(plan.managed["GATES"], "1")
-        self.assertIn("CP_GATES", plan.managed)
-        self.assertNotIn("AP_GATES", plan.managed)
+        self.assertIsNotNone(plan.run_spec["gates"]["cp"])
+        self.assertIsNone(plan.run_spec["gates"]["ap"])
         plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_cp=None, name="t2")),
                              environ=self.env)
         self.assertEqual(set(plan.gate_files), {"ap"})
-        self.assertNotIn("CP_GATES", plan.managed)
+        self.assertIsNone(plan.run_spec["gates"]["cp"])
         missing = SimpleNamespace(**dict(vars(self.args), gates_cp=str(self.base / "nope.txt")))
         with self.assertRaises(gr.GateRunError) as ctx:
             gr.build_plan(missing, environ=self.env)
@@ -473,8 +487,7 @@ class PlanTests(unittest.TestCase):
     def test_no_gates_sets_gates_off(self):
         plan = gr.build_plan(SimpleNamespace(**dict(vars(self.args), gates_cp=None, gates_ap=None)),
                              environ=self.env)
-        self.assertEqual(plan.managed["GATES"], "0")
-        self.assertNotIn("CP_GATES", plan.managed)
+        self.assertEqual(plan.run_spec["gates"], {"plugin": None, "cp": None, "ap": None})
 
 
 @unittest.skipUnless(Path("/proc/self/stat").is_file(), "needs Linux /proc")

@@ -115,11 +115,11 @@ class GateRunFenceTests(unittest.TestCase):
     def test_probe_plan_loads_plugin_on_cp_only(self):
         plan = self._plan()
         self.assertEqual(plan.run_dir.name, "gate-probe-t1")
-        cp_more = plan.managed["CP_MORE"]
+        cp_more = plan.run_spec["cp_more"]
         self.assertIn("--qemu-arg=-plugin", cp_more)
         self.assertIn("libprobe_poke.so,pokes=", cp_more)
         self.assertIn("run=gate-probe-t1", cp_more)
-        self.assertNotIn("AP_MORE", plan.managed)
+        self.assertEqual(plan.run_spec["ap_more"], "")
         gr.write_launch_files(plan)
         marker = json.loads(plan.probe.marker.read_text(encoding="utf-8"))
         self.assertTrue(marker["probe"])

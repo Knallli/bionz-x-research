@@ -145,8 +145,9 @@ tree and runs past the tool timeout (F-109).
    is quiet for HEAD builds; the two original files are kept in `~/qemu-a6700-build/q11.1.4-core-backup-f085`.
    Clone from that tree. `~/qemu-a6700-build/src/qemu-11.1.4` has different core files and builds from it do
    not match. Old rungs stay pinned with their old binaries (e9590: `mtgst-e9607eq-fed95516`, f142:
-   `f142-2c928aee`); a rung saved by an older binary loads under a newer one through the layout identity
-   or the recorded `A6700_REBIND_QEMU`. The HEAD binary of 2026-12-09 is
+   `f142-2c928aee`); a rung saved by an older binary loads under a newer one through the rung's recorded
+   rebind or machine identity (`<rung>/layout-rebind.json`, section 3.2 "Rung identity"; the
+   `A6700_REBIND_QEMU` environment variable is deprecated). The HEAD binary of 2026-12-09 is
    `bins/f085-head-a87ceb01` (emulators `083356d`, tree `f085/qemu-11.1.4`); presets `f085-head` (its own
    rungs, `f085-e*`) and `f142-on-f085` (rungs f142-e80000/e79000).
 
@@ -1274,7 +1275,7 @@ reason it was needed. Use the window trace (`--trace`, below) before a writer ch
 
 One command replaces the per-run launcher copy (`notes/e9626/launch_g*.sh`), the monitor loop and
 the hand count of gate hits. Run it on the WSL side from the repository root.
-**Epoch unit (F-021):** one epoch = 1 ms of guest time (`a6700_cosim.sh` runs the lockstep with
+**Epoch unit (F-021):** one epoch = 1 ms of guest time (the launcher runs the lockstep with
 `--quantum-us 1000`; `guest_ns = epoch * 1e6`, so `--epoch 60000` is guest 60 s).
 
 ```bash
@@ -1282,7 +1283,7 @@ python -m tools.research.a6700_gate_run --rung e9590 --preset e9590 \
   --gates-cp artifacts/a6700-boot/gates/e9630_cp_gates.txt \
   --gates-ap artifacts/a6700-boot/gates/e9616_ap_gates.txt \
   --epoch 60000 --name my-run --prefix e9630          # run dir ~/a6700-runs/e9630-my-run
-python -m tools.research.a6700_gate_run ... --dry-run  # validate gates, print command and env only
+python -m tools.research.a6700_gate_run ... --dry-run  # validate gates; print command, the whole run spec and the rung load decision
 python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6   # table of an old run
 python -m tools.research.a6700_gate_run --list-presets
 ```
@@ -1298,8 +1299,7 @@ Rules from the friction log:
 - **Per-hit cap (F-072).** Per-hit `REGS` lines stop at `max=` (default 64); the summary prints
   `WARN ... logged N of M hits` when the cap cut them, and `--values` sees only the logged hits.
 - **New opt-in model option (F-137).** `--preset e9590-head --cp-opt NAME=on` (or `--ap-opt`) loads a
-  rung through its layout identity: the declared tokens are waived there as with an env rebind; no
-  hand-copied rebind lists.
+  rung through its recorded rebind: the declared tokens are waived there; no hand-copied rebind lists.
 - **Pinned tree (F-069).** While other agents edit the shared checkout, run from a pinned tree
   (`git worktree add <dir> <rev>` or `git archive <rev>` with `artifacts/` linked), never from the
   working tree with foreign uncommitted edits.
@@ -1315,8 +1315,9 @@ Rules from the friction log:
   gate plugin. Gate files are checked against the `pc_gate_trace` loader rules (8 tokens and 8 `regs=`
   per line, `deref=`/`deref2=` syntax and 1..64 byte lengths, `rel` signatures, `after=`
   targets) before anything starts; each problem is printed as `file:line`.
-- `--preset` selects the QEMU binary and the recorded rebind environment (`PRESETS` in the
-  module; add a row instead of copying a launcher). Host paths come from `A6700_PAIR_ROOT`,
+- `--preset` selects the QEMU binary, its plugin pin and the control gate (`PRESETS` in the
+  module; add a row instead of copying a launcher). A preset carries no rebind: how a rung loads under
+  that binary is read from the rung (below). Host paths come from `A6700_PAIR_ROOT`,
   `A6700_EMMC`, `A6700_QEMU_BUILD` or `QBIN`, `A6700_RUNS`, `A6400_VENV`, else the defaults
   of the other a6700 tools; a missing one is a named error.
 - The tool waits and prints the verdict: `reached` (exit 0), `refused` (30, identity diff
@@ -1427,10 +1428,64 @@ Rules from the friction log:
   repeated `--wait RUN` calls (each returns within `--wait-max`, default 100 s), or `--wait RUN
   --wait-max 540` under a Bash timeout of 600000 ms (one progress line per minute), or a Monitor on
   `<run>.gate.json`. `.gate.json` and harness.json carry `layout_rebind` (None = exact identity).
-- **Run spec (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative to
-  the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`, `prefix`,
-  `budget`; command-line flags win. The launcher gets its whole configuration from one generated
-  `<runs>/<prefix>-<name>.env` (`a6700_cosim.sh --env-file`); none of its variables is inherited.
+- **Run request (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative
+  to the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`,
+  `prefix`, `budget`, `machine_barrier`, `strict_identity`; command-line flags win. It is what the
+  caller asks for; the effective configuration is the run spec below.
+- **Run spec and launcher (P-004 R2).** `a6700_gate_run` writes the effective configuration of the run to
+  `<runs>/<prefix>-<name>.runspec.json` (schema `a6700-run-spec` v1, created once, never overwritten) and
+  starts `python -m tools.research.a6700_runspec launch SPEC NAME BUDGET --load-pair ...`; the launcher
+  (a Python port of the old `a6700_cosim.sh`) builds the harness command from the spec and the harness
+  verifies it (`a6700_link_harness --run-spec FILE` refuses to start when its QEMU binary or its
+  rebind/strict environment differs from the spec; `harness.json` `run_spec` holds path, sha256, strict
+  flag and rebind). Fields: `qbin`, `python`, `runs`, `prefix`, `pair_root`, `emmc`,
+  `inputs.{cp_backup,nor_image,idt_preload}`, `gates.{plugin,cp,ap}`, `cp_more`, `ap_more`,
+  `ap_standins`, `rebind.{qemu_sha256,dropped_ap_opts,dropped_cp_args,added_cp_args,added_ap_opts}`
+  (explicit declarations only), `strict_identity`. Unknown keys and wrong types refuse. `--dry-run`
+  prints every field (F-061; `--cp-opt`/`--ap-opt` end up in `cp_more`/`ap_standins` and
+  `rebind.added_*`), the preset binary check, and the **rung load decision**: accepted or refused, the
+  route (`exact-binary`, `verified-binary`, `machine-identity`, `layout-compare`, `declared-binary`,
+  `declared-in-spec`), both binary hashes and the machine identity. The decision covers binary and layout
+  identity; every other pair identity key (runner arguments, inputs, RTC) is still compared by the harness
+  at load time. `python -m tools.research.a6700_runspec show SPEC` prints a spec.
+- **Deprecated for one release (P-004 R2):** the environment contract of `a6700_cosim.sh` (`QBIN`,
+  `A6700_PY`, `CP_MORE`, `AP_MORE`, `AP_STANDINS`, `GATES` with `A6700_GATE_PLUGIN`/`CP_GATES`/
+  `AP_GATES`, `LEGACY_RUNG_QEMU`, `A6700_REBIND_*`, `CP_BACKUP`, `NOR_IMAGE`, `IDT_PRELOAD`). The script is
+  now a ten-line wrapper over `a6700_runspec from-env`, and `a6700_gate_run` still reads these variables
+  from the caller's environment into the run spec; both print a DEPRECATED note. Use `--preset`,
+  `--cp-opt`/`--ap-opt`, `--spec` and the rung record instead. `LEGACY_RUNG_QEMU` now takes the dropped
+  lists from the rung's `layout-rebind.json` (a rung without one needs explicit `A6700_REBIND_DROPPED_*`).
+  `a6700_gate_run` keeps no `.env` file any more (`--like` still reads one from an old run). The host
+  path variables of `a6700_gate_run` itself (`A6700_PAIR_ROOT`, `A6700_EMMC`, `A6700_QEMU_BUILD`/`QBIN`,
+  `A6700_RUNS`, `A6400_VENV`) are not deprecated.
+- **Rung identity (P-004 R3, E3).** Two identities, both checked fail-closed at load:
+  1. *Binary hash* (sha256 of `qemu-system-aarch64`, in every rung manifest): the exact-binary route.
+  2. *Machine identity* (`python -m tools.research.a6700_layout identity RUNG [--qbin Q]`): one sha256
+     over everything `compare_layout` is strict about (machine, core QEMU tree hash, struct-definition
+     hashes of the machine sources, a6700-snap blobs, vmstate sections, qdev vmsds, non-diagnostic option
+     values), per machine and combined. The machine source revision enters only as those struct hashes;
+     `emulators_commit` and the binary hash are reported as information (a commit that changes no layout
+     must not invalidate a rung). Equal identity implies an empty layout comparison, so it is the fast
+     accept; an unequal one falls through to the full comparison, which tolerates only new structs and new
+     inert options and refuses on any other drift.
+
+  `<rung>/layout-rebind.json` (the sidecar; schema `a6700-rung-layout-rebind` v1, outside git like the
+  rung store) records, once: the rung's binary hash, the dropped default tokens (`dropped_ap_opts`,
+  `dropped_cp_args`), the dump arguments, the layout and `machine_identity` of the verifying binary,
+  and `declared_binaries` (a binary without a layout descriptor, named by hash, with the run that showed
+  it loads the rung). Load order for a binary that is not the rung's own: declared binary, verifying
+  binary, equal machine identity, accepted layout comparison; anything else refuses with the reasons.
+  Commands: `a6700_layout bind RUNG --run RUN` (RUN loaded the rung, no failures), `bind RUNG --run RUN
+  --saved-by-run` (RUN saved the rung; its binary is the identity and the run's harness failures do not
+  matter because the run is used only to identify the binary), `declare RUNG --run RUN --reason TEXT`,
+  `identity RUNG --stamp [--qbin Q]` (adds `machine_identity` to an older record from its recorded
+  layout, and `rung_machine_identity` from Q), `check RUNG --qbin Q [--strict-identity]`. New rungs get
+  their sidecar with `bind --saved-by-run` after the saving run (the harness does not write it; a rung
+  without a sidecar loads only under its own binary).
+- **`--strict-identity` (E3, evidence runs).** `a6700_gate_run --strict-identity` (spec key
+  `strict_identity`, `A6700_STRICT_BINARY=1`) turns the whole second identity off: only the exact rung
+  binary loads; declared binaries, machine identity and layout comparison refuse. The flag is recorded
+  in the run spec and the receipt.
 
 ```toml
 name = "q1"

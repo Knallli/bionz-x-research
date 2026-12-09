@@ -2537,6 +2537,7 @@ def run_harness(plan: HarnessPlan) -> dict:
         "peer_mode": plan.peer_mode,
         "effective_peer": plan.effective_peer,
         "harness_dir": str(plan.harness_dir),
+        "run_spec": RUN_SPEC_INFO,
         "socket_path": str(plan.socket_path),
         "socket_cp": str(plan.socket_cp) if plan.socket_cp else None,
         "machine_opts": plan.machine_opts,
@@ -2954,7 +2955,12 @@ def choose_pair_start(plan: HarnessPlan, kwargs: dict, args) -> HarnessPlan:
     return plan
 
 
+#: P-004 R2: ``--run-spec`` verified and recorded (path, sha256, strict flag) in the receipt; None without it.
+RUN_SPEC_INFO = None
+
+
 def main(argv=None) -> int:
+    global RUN_SPEC_INFO
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("harness_dir",
                     help="fresh run directory the harness owns (refused if it exists)")
@@ -3059,8 +3065,22 @@ def main(argv=None) -> int:
                     help="guest RTC base date of both machines (-rtc base=ISO,clock=vm; exported as "
                          "A6700_RTC_BASE to both runners; default %s; part of the pair identity, E9463)"
                          % a6700_run.RTC_BASE_DEFAULT)
+    ap.add_argument("--run-spec", metavar="FILE", default=None,
+                    help="P-004 R2: the typed run spec this run was launched with (a6700_runspec); the "
+                         "harness refuses to start when its process environment or QEMU binary differs "
+                         "from what the spec names, and records the spec hash in the receipt")
     args = ap.parse_args(argv)
     a6700_run.set_rtc_base(args.rtc_base)
+    if args.run_spec:
+        from tools.research import a6700_runspec
+        try:
+            info = a6700_runspec.verify_in_harness(args.run_spec, dict(os.environ), a6700_run.QBIN)
+        except a6700_runspec.SpecError as exc:
+            print(f"a6700-link-harness: {exc}", file=sys.stderr)
+            return 2
+        RUN_SPEC_INFO = {"path": info["path"], "sha256": info["sha256"],
+                         "strict_identity": info["spec"]["strict_identity"],
+                         "rebind": info["spec"]["rebind"]}
     try:
         import shlex
         no_gz = ("--no-compress-logs",) if args.no_compress_logs else ()

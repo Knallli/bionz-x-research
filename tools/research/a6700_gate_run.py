@@ -1,13 +1,16 @@
 """One command for a gated ILCE-6700 co-sim run from a pair rung (P-001; friction F-011, F-004, F-002, F-005).
 
-Wraps ``tools/research/a6700_cosim.sh NAME BUDGET --load-pair RUNG --stop-at-epoch EPOCH`` (run it on the
+Builds a typed run spec (``tools/research/a6700_runspec.py``, P-004 R2) and launches
+``a6700_runspec launch SPEC NAME BUDGET --load-pair RUNG --stop-at-epoch EPOCH`` (run it on the
 WSL side, where the rung store, the QEMU build and the venv live):
 
 * validates the gate files before launch with the rules of the ``pc_gate_trace`` plugin
   (``emulators/qemu-a6700/tools/pc_gate_trace.c``: ``load_gates``, ``parse_dump``, ``parse_off_len``),
   and reports every problem with ``file:line`` instead of the runner's opaque exit 2 (F-004);
-* takes the binary and the rebind environment from :data:`PRESETS` instead of a launcher copy (F-011);
-  caller `A6700_REBIND_*` and `--qbin` override the preset (F-056); `--find` locates gate labels (F-059);
+* takes the binary from :data:`PRESETS` instead of a launcher copy (F-011); how a rung loads under another
+  binary is read from the rung's ``layout-rebind.json`` (P-004 R3), not from the preset; `--qbin` overrides
+  the preset binary, `--strict-identity` accepts only the exact rung binary (E3); `--find` locates gate
+  labels (F-059);
 * waits for the run and classifies it: ``reached``, ``refused`` (pair identity diff printed), ``crashed``
   (nonzero harness exit), ``unreached`` (clean exit without the stop epoch) or ``hung`` (no epoch progress
   for ``--hung-after`` wall seconds). A hung run is killed; only processes recorded in
@@ -18,8 +21,9 @@ WSL side, where the rung store, the QEMU build and the venv live):
 * P-003/P-004: ``--until-hit`` stops the run at the next epoch boundary once the listed labels and the
   positive control have hit (verdict ``answered``; the run is an exact prefix of the full run), an automatic
   positive control gate per preset (F-041, ``--no-control``), ms-per-epoch rates in the summary,
-  ``--status RUN`` / ``--wait RUN`` (F-002, F-025) and ``--spec FILE.toml`` (typed run spec); the launcher
-  gets its whole configuration from one generated env file (``<runs>/<prefix>-<name>.env``).
+  ``--status RUN`` / ``--wait RUN`` (F-002, F-025) and ``--spec FILE.toml`` (the run request); the launcher
+  and the harness get the whole configuration from one generated run spec
+  (``<runs>/<prefix>-<name>.runspec.json``), and ``--dry-run`` prints all of it.
 
 Usage, from the repository root on WSL::
 
@@ -56,8 +60,8 @@ if str(ROOT) not in sys.path:
 from project_paths import host_config, repo_python  # noqa: E402
 from tools.research import log_store  # noqa: E402
 from tools.research import a6700_probe_poke as probe_poke  # noqa: E402
+from tools.research import a6700_runspec as runspec  # noqa: E402
 
-COSIM = ROOT / "tools" / "research" / "a6700_cosim.sh"
 BOOT_ART = ROOT / "artifacts" / "a6700-boot"
 SCHEMA = "a6700-gate-run"
 SCHEMA_VERSION = 1
@@ -100,38 +104,27 @@ HEX_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{1,16}")
 
 #: Binary and rebind environment of the launchers (E9626 launch_g3/g5, E9627 launch_g6, E9630 launch_g6).
 #: ``qemu`` is a path below ``A6700_QEMU_BUILD`` (or ``QBIN`` names the binary outright); ``plugin`` is below
-#: ``artifacts/a6700-boot``; ``env`` holds the recorded rebind a rung saved before the E9605 default-on flip.
-#: Add a row for a new rung/binary pair instead of copying a launcher.
+#: ``artifacts/a6700-boot``.  A preset is a binary plus its plugin pin and control gate (P-004 R3): the rebind
+#: of a rung to that binary is recorded with the rung (``<rung>/layout-rebind.json``), never here.
+#: Add a row for a new binary instead of copying a launcher.
 PRESETS: Dict[str, dict] = {
     "e9590": {
-        "summary": "rung e9590 (epoch 32900) under the mtgst-e9607eq-fed95516 binary with the E9605 recorded "
-                   "rebind (the launch_g3/g5/g6 set)",
+        "summary": "rung e9590 (epoch 32900) under the mtgst-e9607eq-fed95516 binary (declared in the "
+                   "rung's layout-rebind.json, E9605 recorded rebind)",
         "qemu": "bins/mtgst-e9607eq-fed95516/qemu-system-aarch64",
         "plugin": "plugins/mtgst-e9607/libpc_gate_trace.so",
         "plugin_sha256": "dd8258a11b50d4cadfa4a2c52ce96d15b15ada027d7c16f9769a82122d1ee5b3",
         "tree": "mtgst-e9607eq/qemu-11.1.4",
-        "env": {
-            "LEGACY_RUNG_QEMU": "3387daa2135eb4ffbb832f0d5b209ef8d9f71da81e6890b1f66eeebc02092fa9",
-            "A6700_REBIND_DROPPED_OPTS": ("cp-link-bell=on,cp-link-pull=on,cp-link-pull-defer=on,"
-                                          "cp-link-bell-latch=on,cp-link-defer-all=on,pciedma-irq-mask=on,"
-                                          "pciedma-strict=on,cp-link-serve-pull=on,cp-link-serve-pull-split=on,"
-                                          "ldec=on,cp-link-bell-pulse=on,cp-link-bell-ch1-pin=on"),
-            "A6700_REBIND_DROPPED_CP_ARGS": ("--cp-ospi-model --cp-dram-window --cp-link-bell-out "
-                                             "--cp-link-peer-pull --qemu-arg=-machine "
-                                             "--qemu-arg=cp-link-peer-pull-split=on --qemu-arg=-machine "
-                                             "--qemu-arg=cp-gpe=sync --qemu-arg=-machine "
-                                             "--qemu-arg=cp-mtg-recv-tick=on"),
-        },
         # F-041: a known-good gate added to every gated run (CP system event notify, hit in the
         # e9590..60000 window of every E9519..E9595 CP gate set as sys_ev_notify).
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
     },
-    # A HEAD build (emulators 03e91ef): no rebind env; the rung loads through the layout identity
+    # A HEAD build (emulators 03e91ef): the rung loads through the layout identity
     # (<rung>/layout-rebind.json, research 4ee58b55c) and the binary has the P-003b machine barrier
     # (--machine-barrier, opt-in).
     "e9590-head": {
         "summary": "rung e9590 (epoch 32900) under an emulators HEAD build (03e91ef) through the layout "
-                   "identity, no rebind env; supports --machine-barrier (opt-in)",
+                   "identity; supports --machine-barrier (opt-in)",
         "qemu": "bins/mb-03e91ef-1075b4b1/qemu-system-aarch64",
         "plugin": "plugins/mb-03e91ef/libpc_gate_trace.so",
         # F-127: the rung recorded the mtgst-e9607 plugin; the AP layer accepts this build of the log-only
@@ -139,7 +132,6 @@ PRESETS: Dict[str, dict] = {
         "plugin_sha256": "942dc39729b3688737c0b54dfdbfca5bef962b32101cc0a7977ebc30ecbfce13",
         # F-126: the binary predates bins/<id>/tree.json; the tree it was built from (below A6700_QEMU_BUILD).
         "tree": "mb-03e91ef/tree/qemu-11.1.4",
-        "env": {},
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
     },
@@ -153,32 +145,30 @@ PRESETS: Dict[str, dict] = {
         "plugin": "plugins/f085-head-a87ceb01/libpc_gate_trace.so",
         "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
         "tree": "f085/qemu-11.1.4",
-        "env": {},
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
     },
     # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
     "f142-on-f085": {
         "summary": "rung f142-e80000/f142-e79000 (binary f142-2c928aee) under f085-head-a87ceb01 through "
-                   "the recorded rebind A6700_REBIND_QEMU (F-085)",
+                   "the rung's recorded rebind (same binary as f085-head, kept as a name, F-085)",
         "qemu": "bins/f085-head-a87ceb01/qemu-system-aarch64",
         "plugin": "plugins/f085-head-a87ceb01/libpc_gate_trace.so",
         "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
         "tree": "f085/qemu-11.1.4",
-        "env": {"A6700_REBIND_QEMU": "2c928aeeb65c53875be4de8343e04825791c9a89252d8cc9019a61537dcbe760"},
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
     },
 }
 
-#: Variables this tool sets. Caller ``A6700_REBIND_*`` and ``LEGACY_RUNG_QEMU`` pass through on top of the
-#: preset (the caller wins, F-056) and are printed in the dry run and the run header; the snapshot tools
-#: still verify the pair identity against them.
+#: Deprecated caller input (P-004 R2): ``A6700_REBIND_*`` and ``LEGACY_RUNG_QEMU`` in the caller's environment
+#: are still read into the run spec (``rebind``, shown in the dry run and the run header; the snapshot tools
+#: still verify the pair identity against them) and reported as deprecated.
 REBIND_PREFIX = "A6700_REBIND_"
 MANAGED_ENV = ("QBIN", "A6700_PY", "A6700_PAIR_ROOT", "A6700_EMMC", "A6700_RUNS", "RUNPFX", "GATES",
                "A6700_GATE_PLUGIN", "CP_GATES", "AP_GATES")
-#: Caller variables that a6700_cosim.sh reads and that change the run; shown in the dry run and the run
-#: header, empty values flagged (F-061).
+#: Caller variables of the former launcher contract, still read into the run spec for one release
+#: (deprecated, P-004 R2); empty values are flagged (F-061).
 RUN_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "CP_BACKUP", "NOR_IMAGE", "IDT_PRELOAD")
 OPT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*=[^\s,=]+")
 
@@ -1032,6 +1022,13 @@ def like_defaults(run: Path) -> dict:
             if opts:
                 out[f"{side}_opt"] = list(opts)
         return out
+    spec_json = run.with_name(run.name + runspec.SPEC_SUFFIX)
+    if spec_json.is_file():
+        try:
+            out["qbin"] = json.loads(spec_json.read_text(encoding="utf-8"))["qbin"]
+        except (ValueError, KeyError) as exc:
+            raise GateRunError(f"--like {run}: {spec_json} is not a run spec: {exc}") from None
+        return out
     env = run.with_name(run.name + ".env")
     if env.is_file():
         for line in env.read_text(encoding="utf-8").splitlines():
@@ -1047,7 +1044,7 @@ class Plan:
     argv: List[str]
     cwd: str
     env: Dict[str, str]
-    managed: Dict[str, str]
+    run_spec: dict
     run_dir: Path
     runs: Path
     name: str
@@ -1059,20 +1056,21 @@ class Plan:
     gate_files: Dict[str, GateFile]
     qbin: Path
     notes: List[str] = field(default_factory=list)
-    rebind: Dict[str, str] = field(default_factory=dict)
-    run_env: Dict[str, str] = field(default_factory=dict)
+    rebind: Dict[str, str] = field(default_factory=dict)   # the spec's explicit rebind as env-style keys
     cp_opts: List[str] = field(default_factory=list)
     ap_opts: List[str] = field(default_factory=list)
     control: Optional[str] = None             # F-041 positive control label (None: no control)
     until: List[str] = field(default_factory=list)   # P-003 early stop: labels that must hit
     stop_file: Optional[Path] = None          # the harness --stop-request file
-    env_file: Optional[Path] = None           # the launcher's whole configuration (P-004)
-    spec: Optional[dict] = None               # --spec path and sha256
+    pair_root: Path = Path(".")               # the rung store of the run spec
+    spec_file: Optional[Path] = None          # the run spec file the launcher and harness read (P-004 R2)
+    spec: Optional[dict] = None               # --spec (run request) path and sha256
     probe: Optional["probe_poke.ProbeSetup"] = None   # Rec 4 --probe-poke (fenced what-if fork)
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
     environ = dict(os.environ if environ is None else environ)
+    caller_environ = dict(environ)
     if args.preset not in PRESETS:
         raise GateRunError(f"unknown preset {args.preset!r}; known: {', '.join(sorted(PRESETS))}")
     preset = PRESETS[args.preset]
@@ -1118,7 +1116,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     run_dir = paths["runs"] / f"{args.prefix}-{name}"
     stem = paths["runs"] / f"{args.prefix}-{name}"
     stop_file = stem.with_name(stem.name + ".stop")
-    env_file = stem.with_name(stem.name + ".env")
+    spec_file = stem.with_name(stem.name + runspec.SPEC_SUFFIX)
     # Rec 4: probe fences (probe-* name, no saves, probe plugin only through --probe-poke).
     try:
         probe_poke.check_fences(run_dir_name=run_dir.name, name=args.name, save_args=save_args(args),
@@ -1131,7 +1129,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         raise GateRunError(str(exc)) from None
     probe_files = ([probe.marker, *probe.files.values(), *probe.logs.values()] if probe else [])
     for leftover in (*probe_files, run_dir, run_dir.with_name(run_dir.name + ".pids"),
-                     run_dir.with_name(run_dir.name + ".out"), stop_file, env_file,
+                     run_dir.with_name(run_dir.name + ".out"), stop_file, spec_file,
                      stem.with_name(stem.name + ".cp_gates.txt"), stem.with_name(stem.name + ".ap_gates.txt")):
         if leftover.exists():
             raise GateRunError(f"run name already used: {leftover} exists (pick another --name)")
@@ -1143,16 +1141,6 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             notes.append(note)
     until = until_labels(getattr(args, "until_hit", None), getattr(args, "until_control", None),
                          control, gate_files)
-    managed = {
-        "QBIN": str(paths["qbin"]), "A6700_PY": str(paths["python"]),
-        "A6700_PAIR_ROOT": str(paths["pair_root"]), "A6700_EMMC": str(paths["emmc"]),
-        "A6700_RUNS": str(paths["runs"]), "RUNPFX": args.prefix,
-        "GATES": "1" if gate_files else "0",
-    }
-    if gate_files:
-        managed["A6700_GATE_PLUGIN"] = str(paths["plugin"])
-        for comp in gate_files:
-            managed[f"{comp.upper()}_GATES"] = gate_files[comp].path
     cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts, recorded=_recorded_identity(manifest))
@@ -1171,18 +1159,17 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             key = f"{side.upper()}_MORE"
             toks = probe_poke.runner_tokens(probe, side, run_dir.name)
             environ[key] = f"{environ[key]} {toks}" if (environ.get(key) or "").strip() else toks
-    rebind = rebind_env(preset["env"], environ)
-    run_env = {k: environ[k] for k in RUN_ENV if k in environ}
-    # P-004: the launcher reads its configuration only from the generated env file (env_file_text);
-    # none of the variables it reads is inherited from the caller's environment.
+    # P-004 R2: the launcher and the harness read their configuration from the run spec file; none of the
+    # variables of the former contract is inherited from the caller's environment (child_env drops them).
+    spec_file = stem.with_name(stem.name + runspec.SPEC_SUFFIX)
+    run_spec, spec_notes = build_run_spec(args, environ, paths, gate_files, caller_environ)
+    notes += spec_notes
+    rebind = {name_: v for name_, v in runspec.process_env(run_spec).items() if name_.startswith(REBIND_PREFIX)}
     env = {k: v for k, v in environ.items()
            if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k in RUN_ENV
-                   or k == "LEGACY_RUNG_QEMU")}
-    argv = ["bash", str(COSIM), name, str(args.budget), "--load-pair", args.rung,
-            "--stop-at-epoch", str(args.epoch)]
-    shown = dict(managed)
-    shown.update(rebind)
-    shown.update(run_env)
+                   or k in ("LEGACY_RUNG_QEMU", runspec.STRICT_ENV))}
+    argv = [str(paths["python"]), "-m", "tools.research.a6700_runspec", "launch", str(spec_file), name,
+            str(args.budget), "--load-pair", args.rung, "--stop-at-epoch", str(args.epoch)]
     if until:
         argv += ["--stop-request", str(stop_file)]
     if getattr(args, "machine_barrier", False):
@@ -1190,13 +1177,64 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             raise GateRunError("--machine-barrier with --save-tag is refused (a save boundary would not hold)")
         argv += ["--machine-barrier"]
     argv += save_args(args)
-    argv[2:2] = ["--env-file", str(env_file)]
-    return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
+    return Plan(argv=argv, cwd=str(ROOT), env=env, run_spec=run_spec, run_dir=run_dir, runs=paths["runs"],
                 name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
                 budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind,
-                run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
-                stop_file=stop_file if until else None, env_file=env_file,
+                cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
+                stop_file=stop_file if until else None, spec_file=spec_file, pair_root=paths["pair_root"],
                 spec=getattr(args, "spec_info", None), probe=probe)
+
+
+DEPRECATED_CALLER_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "LEGACY_RUNG_QEMU", "CP_BACKUP", "NOR_IMAGE",
+                         "IDT_PRELOAD")
+
+
+def build_run_spec(args, environ: dict, paths: dict, gate_files: Dict[str, "GateFile"],
+                   caller: Optional[dict] = None) -> Tuple[dict, List[str]]:
+    """The effective run spec (P-004 R2) from the plan's resolved paths, gate files, the machine-option
+    variables ``machine_opt_env`` produced and the caller's deprecated environment declarations
+    (``caller`` = the environment as the caller gave it, before ``--cp-opt``/``--ap-opt`` merged into it)."""
+    notes: List[str] = []
+    caller = environ if caller is None else caller
+    stale = sorted(k for k in DEPRECATED_CALLER_ENV if caller.get(k)) + sorted(
+        k for k in caller if k.startswith(REBIND_PREFIX) and caller.get(k))
+    if stale:
+        notes.append(f"DEPRECATED caller environment {stale}: still read into the run spec for one release; use "
+                     "--cp-opt/--ap-opt/--spec (options) and the rung's layout-rebind.json (rebind) instead")
+    for key in (*RUN_ENV, *(k for k in caller if k.startswith(REBIND_PREFIX))):
+        if key in caller and not str(caller[key]).strip():
+            notes.append(f"WARNING: {key} is set but empty in the caller environment (F-061: a shell expansion "
+                         "error empties it); the run spec holds an empty value")
+    sha = (environ.get("A6700_REBIND_QEMU") or environ.get("LEGACY_RUNG_QEMU") or "").strip().lower() or None
+    rebind = {"qemu_sha256": sha, "dropped_ap_opts": [], "dropped_cp_args": [],
+              "added_cp_args": runspec._words(environ.get("A6700_REBIND_CP_ARGS")),
+              "added_ap_opts": runspec._csv(environ.get("A6700_REBIND_AP_OPTS"))}
+    if "A6700_REBIND_DROPPED_OPTS" in environ or "A6700_REBIND_DROPPED_CP_ARGS" in environ:
+        rebind["dropped_ap_opts"] = runspec._csv(environ.get("A6700_REBIND_DROPPED_OPTS"))
+        rebind["dropped_cp_args"] = runspec._words(environ.get("A6700_REBIND_DROPPED_CP_ARGS"))
+    elif environ.get("LEGACY_RUNG_QEMU"):
+        try:
+            rebind["dropped_ap_opts"], rebind["dropped_cp_args"], note = runspec.recorded_dropped(
+                dict(environ, A6700_PAIR_ROOT=str(paths["pair_root"])), args.rung, sha)
+        except runspec.SpecError as exc:
+            raise GateRunError(str(exc)) from None
+        notes.append(note)
+    gates = {"plugin": str(paths["plugin"]) if gate_files else None,
+             "cp": gate_files["cp"].path if "cp" in gate_files else None,
+             "ap": gate_files["ap"].path if "ap" in gate_files else None}
+    try:
+        spec = runspec.new_spec(
+            qbin=paths["qbin"], python=paths["python"], runs=paths["runs"], prefix=args.prefix,
+            pair_root=paths["pair_root"], emmc=paths["emmc"],
+            inputs={"cp_backup": environ.get("CP_BACKUP"), "nor_image": environ.get("NOR_IMAGE"),
+                    "idt_preload": environ.get("IDT_PRELOAD")},
+            gates=gates, cp_more=environ.get("CP_MORE") or "", ap_more=environ.get("AP_MORE") or "",
+            ap_standins=environ.get("AP_STANDINS") or "", rebind=rebind,
+            strict_identity=bool(getattr(args, "strict_identity", False)) or os.environ.get(
+                runspec.STRICT_ENV) == "1", repo=ROOT)
+    except runspec.SpecError as exc:
+        raise GateRunError(str(exc)) from None
+    return spec, notes
 
 
 def save_args(args) -> List[str]:
@@ -1619,7 +1657,7 @@ SPEC_KEYS = {"rung": "rung", "preset": "preset", "qbin": "qbin", "epoch": "epoch
              "prefix": "prefix", "budget": "budget", "cp_opts": "cp_opt", "ap_opts": "ap_opt",
              "until_hit": "until_hit", "until_control": "until_control", "hung_after": "hung_after",
              "max_wall": "max_wall", "control": "control", "gates_cp": "gates_cp", "gates_ap": "gates_ap",
-             "machine_barrier": "machine_barrier"}
+             "machine_barrier": "machine_barrier", "strict_identity": "strict_identity"}
 
 
 def load_spec(path: Path) -> Tuple[dict, dict]:
@@ -1643,7 +1681,7 @@ def load_spec(path: Path) -> Tuple[dict, dict]:
     if unknown:
         raise GateRunError(f"--spec {path}: unknown key(s) {unknown}; known: {sorted(SPEC_KEYS) + ['gates']}")
     types = {"epoch": int, "budget": int, "hung_after": (int, float), "max_wall": (int, float),
-             "control": bool, "machine_barrier": bool, "cp_opts": list, "ap_opts": list, "until_hit": (list, str)}
+             "control": bool, "machine_barrier": bool, "strict_identity": bool, "cp_opts": list, "ap_opts": list, "until_hit": (list, str)}
     out: dict = {}
     for key, value in spec.items():
         want = types.get(key, str)
@@ -1779,18 +1817,9 @@ def _cmdline(pid: int) -> List[str]:
 
 
 def env_lines(plan: "Plan") -> List[str]:
-    """Every env key passed to a6700_cosim.sh that affects the run (F-061); empty values flagged."""
-    lines = ["environment passed to a6700_cosim.sh:"]
-    for key in sorted(plan.managed):
-        lines.append(f"  {key}={plan.managed[key]}")
-    for key in RUN_ENV:
-        if key in plan.run_env and not plan.run_env[key].strip():
-            lines.append(f"  WARNING: {key} is set but empty")
-    for key in sorted(plan.rebind):
-        if not plan.rebind[key].strip():
-            lines.append(f"  WARNING: {key} is set but empty")
-    unset = [k for k in RUN_ENV if k not in plan.run_env]
-    lines.append(f"  (unset: {', '.join(unset)})" if unset else "")
+    """The complete effective option set of the run (F-061): every field of the run spec, empty values
+    flagged, and the machine options that are checked after the launch."""
+    lines = runspec.effective_lines(plan.run_spec, plan.spec_file)
     if plan.cp_opts or plan.ap_opts:
         lines.append(f"requested machine options: CP {plan.cp_opts or '-'}, AP {plan.ap_opts or '-'} "
                      "(checked on the QEMU command lines after launch)")
@@ -1869,20 +1898,13 @@ GATE_TEMPLATE = ("# <experiment> <CP|AP> gates: purpose, binary and address sour
                  "# NAME abs VA [regs=r0,r1] [deref=REG+OFF:LEN]   |   NAME rel ELFVA SIG\n")
 
 
-def rebind_env(preset_env: Dict[str, str], environ: Dict[str, str]) -> Dict[str, str]:
-    """F-056: preset rebind env with the caller's ``A6700_REBIND_*`` / ``LEGACY_RUNG_QEMU`` on top (caller wins)."""
-    out = dict(preset_env)
-    out.update({k: v for k, v in environ.items() if k.startswith(REBIND_PREFIX) or k == "LEGACY_RUNG_QEMU"})
-    return out
-
-
-def rebind_lines(rebind: Dict[str, str], preset_env: Dict[str, str]) -> List[str]:
-    lines = ["effective rebind env:"]
-    for key in sorted(rebind):
-        origin = "preset" if preset_env.get(key) == rebind[key] else (
-            "caller, overrides preset" if key in preset_env else "caller")
-        lines.append(f"  {key}={rebind[key]}   ({origin})")
-    return lines if rebind else ["effective rebind env: none"]
+def rebind_lines(plan: "Plan") -> List[str]:
+    """The explicit rebind declaration of the run spec (empty = the rung's own record decides at load)."""
+    r = plan.run_spec["rebind"]
+    if not any(r.values()):
+        return ["explicit rebind declaration: none (the rung's layout-rebind.json decides at load)"]
+    return ["explicit rebind declaration (run spec, deprecated caller input or --cp-opt/--ap-opt):"] + [
+        f"  {key} = {r[key]!r}" for key in runspec.REBIND_KEYS]
 
 
 def normalize_name(prefix: str, name: str) -> Tuple[str, List[str]]:
@@ -1901,19 +1923,10 @@ def normalize_name(prefix: str, name: str) -> Tuple[str, List[str]]:
     return name, []
 
 
-def env_file_text(plan: Plan) -> str:
-    """P-004: the launcher's whole configuration (managed, rebind and run variables) as shell assignments."""
-    lines = [f"# a6700_gate_run {plan.prefix}-{plan.name}: sourced by a6700_cosim.sh --env-file (P-004)"]
-    for key in sorted(plan.managed):
-        lines.append(f"{key}={shlex.quote(plan.managed[key])}")
-    return "\n".join(lines) + "\n"
-
-
 def write_launch_files(plan: Plan) -> None:
-    """Create the env file and a generated CP gate file; never overwrite (the names are per run)."""
+    """Create the run spec file and a generated CP gate file; never overwrite (the names are per run)."""
     plan.runs.mkdir(parents=True, exist_ok=True)
-    with open(plan.env_file, "x", encoding="utf-8") as fh:
-        fh.write(env_file_text(plan))
+    runspec.write_spec(plan.run_spec, plan.spec_file)
     for gf in plan.gate_files.values():
         if gf.text is not None:
             with open(gf.path, "x", encoding="utf-8") as fh:
@@ -2129,7 +2142,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         raise GateRunError("this tool needs Linux /proc: run it on the WSL side")
     runs = plan.runs
     runs.mkdir(parents=True, exist_ok=True)
-    if plan.env_file is not None and not plan.env_file.exists():
+    if plan.spec_file is not None and not plan.spec_file.exists():
         write_launch_files(plan)
     watcher = HitWatcher(plan.run_dir, plan.until) if plan.until else None
     if watcher is not None:
@@ -2179,9 +2192,10 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "wall_s": round(time.monotonic() - started, 1), "killed_pids": killed, "left_behind": left,
         "gate_files": {c: {"path": g.path, "sha256": g.sha256, "gates": len(g.gates)}
                        for c, g in plan.gate_files.items()},
-        "qbin": str(plan.qbin), "managed_env": plan.managed, "rebind_env": plan.rebind,
+        "qbin": str(plan.qbin), "run_spec": plan.run_spec, "rebind_env": plan.rebind,
         "machine_opt_check": checked, "control": plan.control, "until": plan.until, "early_stop": early,
-        "env_file": str(plan.env_file) if plan.env_file else None, "spec": plan.spec,
+        "run_spec_file": str(plan.spec_file) if plan.spec_file else None,
+        "run_spec_sha256": runspec.spec_sha256(plan.run_spec), "spec": plan.spec,
         "epoch_rate_ms": run_rates(plan.run_dir), "start_attempts": attempts,
         "machine_barrier": "--machine-barrier" in plan.argv,
     })
@@ -2423,6 +2437,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--spec", metavar="FILE.toml",
                     help="typed run spec (rung, preset, qbin, gates = {cp, ap}, cp_opts, ap_opts, epoch, "
                          "until_hit, until_control, control, name, prefix, budget); command-line flags win")
+    ap.add_argument("--strict-identity", action="store_true",
+                    help="E3: evidence-run mode: only the exact rung binary loads (no layout or machine "
+                         "identity, no declared binary; recorded in the run spec)")
     ap.add_argument("--save-tag", metavar="TAG", help="F-067: save pair rungs TAG (harness --pair-save)")
     ap.add_argument("--save-from", type=int, metavar="EPOCH",
                     help="first save boundary (harness --snapshot-at-epoch)")
@@ -2532,8 +2549,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"binary: {plan.qbin} sha256 {file_sha256(plan.qbin)}")
             print("command: " + " ".join(plan.argv) + f"   (cwd {plan.cwd})")
             print("\n".join(env_lines(plan)))
-            print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])))
-            print(f"env file (written at launch): {plan.env_file}")
+            print("\n".join(rebind_lines(plan)))
+            print(f"run spec file (written at launch): {plan.spec_file}")
+            print("\n".join(runspec.decision_lines(runspec.load_decision(
+                plan.pair_root / plan.rung, plan.qbin, plan.run_spec))))
             if plan.control:
                 print(f"positive control: {plan.control}")
             if plan.until:
@@ -2553,7 +2572,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             return detach(plan, list(sys.argv[1:] if argv is None else argv))
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
         print("\n".join(env_lines(plan)))
-        print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])), flush=True)
+        print("\n".join(rebind_lines(plan)))
+        print("\n".join(runspec.decision_lines(runspec.load_decision(
+            plan.pair_root / plan.rung, plan.qbin, plan.run_spec))), flush=True)
         if plan.until:
             print(f"until-hit: {plan.until}; status: python -m tools.research.a6700_gate_run --status "
                   f"{plan.run_dir}", flush=True)

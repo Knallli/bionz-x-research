@@ -23,10 +23,26 @@ Three parts, all fail-closed (P-004, F-054 follow-up):
    the same dump arguments) matches the recorded one (:func:`rung_rebind`).  Anything missing,
    unreadable or different refuses.
 
+4. **Machine identity** (E3, :func:`machine_identity`).  One SHA-256 over everything
+   :func:`compare_layout` is strict about (machine, core tree hash, struct-definition hashes of the
+   machine sources, snapshot blobs, vmstate sections, qdev vmsds, non-diagnostic option values),
+   per machine and combined.  Equal identity implies an empty :func:`compare_layout`, so the
+   recorded identity is a fast accept; a different identity falls through to the full comparison
+   (which still tolerates new structs and new inert options) and refuses on any drift.  The machine
+   source revision enters as those struct-definition hashes, never as a commit id (a commit that
+   changes no layout must not invalidate a rung); ``emulators_commit`` and the binary hash are
+   reported as information.  ``--strict-identity`` / ``A6700_STRICT_BINARY=1`` turns all of it off.
+5. **Declared binaries** (``declared_binaries`` in the record): a binary that cannot dump a layout
+   (built before the descriptor) but is named by hash as loading this rung, with the run that
+   showed it (``declare``).  This replaces the ``A6700_REBIND_*`` environment lists of the presets.
+
 CLI::
 
     python -m tools.research.a6700_layout dump QBIN --rung DIR [--side ap|cp]
-    python -m tools.research.a6700_layout bind RUNG_DIR --run RUN_DIR
+    python -m tools.research.a6700_layout bind RUNG_DIR --run RUN_DIR [--saved-by-run]
+    python -m tools.research.a6700_layout declare RUNG_DIR --run RUN_DIR --reason TEXT
+    python -m tools.research.a6700_layout identity RUNG_DIR [--qbin QBIN] [--stamp]
+    python -m tools.research.a6700_layout record-bin BINS_DIR/qemu-system-aarch64     # build_qemu.sh
     python -m tools.research.a6700_layout check RUNG_DIR [--qbin QBIN]
     python -m tools.research.a6700_layout check-build QBIN        # build_qemu.sh, pinned rungs
 
@@ -57,7 +73,7 @@ DUMP_ENV = "A6700_LAYOUT_DUMP"
 STRICT_ENV = "A6700_STRICT_BINARY"
 #: Rungs whose recorded layout a new build is checked against (build_qemu.sh, check-build).
 PINNED_ENV = "A6700_LAYOUT_PIN"
-DEFAULT_PINNED = ("e9590",)
+DEFAULT_PINNED = ("e9590", "f085-e81501")
 #: Option values that leave a new option inert (a new option must have one of these to be accepted).
 INERT_VALUES = frozenset({"false", "off", "0", "", "none", None})
 
@@ -183,6 +199,24 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
+def _has_dump_support(qbin) -> bool:
+    """Static scan for the environment variable name only a binary with the layout descriptor reads (a
+    binary without it starts the machine and waits for the dump timeout)."""
+    marker = DUMP_ENV.encode()
+    try:
+        with open(qbin, "rb") as fh:
+            tail = b""
+            while True:
+                chunk = fh.read(1 << 22)
+                if not chunk:
+                    return False
+                if marker in tail + chunk:
+                    return True
+                tail = chunk[-len(marker):]
+    except OSError:
+        return False
+
+
 def dump_layout(qbin, args: list, *, timeout: float = 120.0, cache: bool = True,
                 qbin_sha: Optional[str] = None) -> dict:
     """The layout descriptor of ``qbin`` started with ``args`` (``{sock}`` becomes a private socket
@@ -198,6 +232,9 @@ def dump_layout(qbin, args: list, *, timeout: float = 120.0, cache: bool = True,
             return json.loads(cpath.read_text(encoding="utf-8"))
         except ValueError:
             pass
+    if not _has_dump_support(qbin):
+        raise LayoutError(f"layout dump of {qbin} failed: the binary has no {DUMP_ENV} support (built before "
+                          "the layout descriptor; it would only run until the timeout)")
     with tempfile.TemporaryDirectory(prefix="a6700-layout-") as tmp:
         out = Path(tmp) / "layout.json"
         argv = [str(qbin)] + [str(a).replace("{sock}", str(Path(tmp) / "l.sock")) for a in args]
@@ -317,6 +354,59 @@ def compare_layout(recorded: dict, current: dict) -> list:
     return out
 
 
+# --- machine identity (E3) ------------------------------------------------------------------
+
+IDENTITY_SCHEMA = "a6700-machine-identity"
+IDENTITY_VERSION = 1
+
+
+def _canon(rows) -> list:
+    return sorted((json.dumps(r, sort_keys=True, separators=(",", ":")) for r in rows or []))
+
+
+def side_identity(desc: dict) -> str:
+    """SHA-256 of one machine's layout projection: exactly the items :func:`compare_layout` is strict
+    about.  Raises :class:`LayoutError` for a descriptor without build info or an incomplete one."""
+    if not isinstance(desc, dict) or desc.get("schema") != "a6700-snap-layout":
+        raise LayoutError("layout descriptor missing")
+    if desc.get("incomplete") is not False or not desc.get("build"):
+        raise LayoutError("layout descriptor is incomplete or has no build info")
+    b = desc["build"]
+    proj = {"machine": desc.get("machine"), "core_tree_sha256": b.get("core_tree_sha256"),
+            "structs": b.get("structs") or {}, "blobs": _canon(desc.get("blobs")),
+            "vmsd": _canon(desc.get("vmsd")), "qdev": _canon(desc.get("qdev")),
+            "options": _canon({"name": o.get("name"), "value": o.get("value"), "group": o.get("group")}
+                              for o in desc.get("options") or [] if o.get("group") != "diagnostic")}
+    return hashlib.sha256(json.dumps(proj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def machine_identity(layouts: dict) -> dict:
+    """The machine identity of ``{"ap": descriptor, "cp": descriptor}``: per-side hashes, the combined
+    hash and the informational source revision (not part of the hash)."""
+    sides = {side: side_identity(layouts[side]) for side in ("ap", "cp")}
+    combined = hashlib.sha256(json.dumps(sides, sort_keys=True).encode()).hexdigest()
+    b = layouts["ap"]["build"]
+    return {"schema": IDENTITY_SCHEMA, "version": IDENTITY_VERSION, "sha256": combined, "sides": sides,
+            "source": {"emulators_commit": b.get("emulators_commit"),
+                       "core_tree_sha256": b.get("core_tree_sha256"),
+                       "struct_hashes_sha256": hashlib.sha256(json.dumps(
+                           {s: layouts[s]["build"].get("structs") or {} for s in ("ap", "cp")},
+                           sort_keys=True).encode()).hexdigest()}}
+
+
+def recorded_identity_ok(rec: dict) -> Optional[str]:
+    """The record's combined machine identity when it is present and equals the identity recomputed
+    from the record's own layout (a stale or edited identity is ignored, so the full comparison runs)."""
+    mi = rec.get("machine_identity")
+    if not isinstance(mi, dict) or mi.get("schema") != IDENTITY_SCHEMA:
+        return None
+    try:
+        again = machine_identity(rec["layout"])["sha256"]
+    except (LayoutError, KeyError, TypeError):
+        return None
+    return again if mi.get("sha256") == again else None
+
+
 # --- dump arguments from a run receipt ---------------------------------------------------------
 
 #: QEMU options of a run command that are run plumbing (logs, sockets, plugin, load) and are left
@@ -377,12 +467,15 @@ class RungRebind:
     dropped_cp_args: list = field(default_factory=list)
     reason: str = ""
     record: str = ""
+    via: str = ""                    # verified-binary | machine-identity | layout-compare | declared-binary
+    machine_identity: Optional[str] = None   # combined identity of the current binary (information)
 
     def receipt(self) -> dict:
         return {"rung": self.rung, "rung_qemu_sha256": self.rung_qemu_sha256,
                 "current_qemu_sha256": self.current_qemu_sha256, "reason": self.reason,
                 "record": self.record, "dropped_ap_opts": list(self.dropped_ap_opts),
-                "dropped_cp_args": list(self.dropped_cp_args)}
+                "dropped_cp_args": list(self.dropped_cp_args), "via": self.via,
+                "machine_identity": self.machine_identity}
 
 
 def read_record(rung_dir) -> Optional[dict]:
@@ -398,15 +491,29 @@ def read_record(rung_dir) -> Optional[dict]:
     return data
 
 
+def strict_identity() -> bool:
+    return os.environ.get(STRICT_ENV) == "1"
+
+
+def declared_entry(rec: dict, qbin_sha: str) -> Optional[dict]:
+    for e in rec.get("declared_binaries") or []:
+        if isinstance(e, dict) and e.get("qemu_sha256") == qbin_sha:
+            return e
+    return None
+
+
 def rung_rebind(rung_dir, rung_qemu_sha: str, qbin, *, qbin_sha: Optional[str] = None,
-                dump=dump_layout) -> tuple:
+                dump=None, strict: Optional[bool] = None) -> tuple:
     """(RungRebind or None, reasons).  Accepts the current binary for a rung saved with another one
-    only through the rung's recorded layout rebind: the record must name the rung's binary, and the
-    current binary must be the verifying binary or dump a layout equal to the recorded one for both
-    machines.  Every missing piece is a reason and no rebind (strict identity)."""
+    only through the rung's recorded rebind: the record must name the rung's binary, and the current
+    binary must be (in this order) a declared binary, the verifying binary, or dump a layout with the
+    recorded machine identity, or failing that a layout :func:`compare_layout` accepts, for both
+    machines.  Every missing piece is a reason and no rebind (strict identity).  ``strict`` (default:
+    ``A6700_STRICT_BINARY=1``, the CLI's ``--strict-identity``) accepts nothing but the exact binary."""
     rung_dir = Path(rung_dir)
-    if os.environ.get(STRICT_ENV) == "1":
-        return None, [f"{STRICT_ENV}=1: layout identity off, the binary hash is strict"]
+    dump = dump or dump_layout
+    if strict if strict is not None else strict_identity():
+        return None, [f"strict identity ({STRICT_ENV}=1 / --strict-identity): the binary hash is strict"]
     try:
         rec = read_record(rung_dir)
     except LayoutError as exc:
@@ -424,20 +531,40 @@ def rung_rebind(rung_dir, rung_qemu_sha: str, qbin, *, qbin_sha: Optional[str] =
     common = dict(rung=rec.get("tag") or rung_dir.name, rung_qemu_sha256=rung_qemu_sha,
                   current_qemu_sha256=cur_sha, dropped_ap_opts=list(rec.get("dropped_ap_opts") or []),
                   dropped_cp_args=list(rec.get("dropped_cp_args") or []), record=str(rung_dir / RECORD))
+    declared = declared_entry(rec, cur_sha)
+    if declared is not None:
+        return RungRebind(via="declared-binary",
+                          reason=f"binary {cur_sha[:16]} is declared in {RECORD} as loading this rung "
+                                 f"({declared.get('run')}: {declared.get('reason')})", **common), []
     verified = (rec.get("verified_by") or {}).get("qemu_sha256")
+    rec_id = (rec.get("machine_identity") or {}).get("sha256")
     if cur_sha == verified:
-        return RungRebind(reason=f"binary {cur_sha[:16]} verified this rung's load "
+        return RungRebind(via="verified-binary", machine_identity=rec_id,
+                          reason=f"binary {cur_sha[:16]} verified this rung's load "
                                  f"({(rec.get('verified_by') or {}).get('run')})", **common), []
-    reasons: list = []
+    curs: dict = {}
     for side in ("ap", "cp"):
         try:
-            cur = dump(qbin, rec["dump_args"][side], qbin_sha=cur_sha)
+            curs[side] = dump(qbin, rec["dump_args"][side], qbin_sha=cur_sha)
         except (LayoutError, KeyError) as exc:
             return None, [f"{side}: {exc}"]
-        reasons += [f"{side}: {p}" for p in compare_layout((rec.get("layout") or {}).get(side), cur)]
+    try:
+        cur_id = machine_identity(curs)["sha256"]
+    except LayoutError:
+        cur_id = None
+    want = recorded_identity_ok(rec)
+    if cur_id is not None and want is not None and cur_id == want:
+        return RungRebind(via="machine-identity", machine_identity=cur_id,
+                          reason=f"machine identity {cur_id[:16]} of binary {cur_sha[:16]} equals the "
+                                 f"identity recorded for this rung (binary hash is information; verified "
+                                 f"by {str(verified)[:16]})", **common), []
+    reasons: list = []
+    for side in ("ap", "cp"):
+        reasons += [f"{side}: {p}" for p in compare_layout((rec.get("layout") or {}).get(side), curs[side])]
     if reasons:
         return None, reasons
-    return RungRebind(reason=f"layout identity: binary {cur_sha[:16]} has the snapshot layout, struct "
+    return RungRebind(via="layout-compare", machine_identity=cur_id,
+                      reason=f"layout comparison: binary {cur_sha[:16]} has the snapshot layout, struct "
                              f"definitions, core tree and option values recorded for this rung "
                              f"(verified by {str(verified)[:16]})", **common), []
 
@@ -454,8 +581,37 @@ def _run_rebind_env(run_dir: Path) -> dict:
     return {}
 
 
-def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False) -> dict:
-    """Write ``<rung>/layout-rebind.json`` from a run that loaded the rung (reached, no failures)."""
+def _run_machines(run_dir: Path, *, allow_failures: bool = False) -> tuple:
+    """(harness receipt, {side: summary}, binary path, binary sha) of a run; both machines must have
+    run one binary that still exists unchanged.  ``allow_failures`` is for a run that is used only as
+    the identity of the binary that saved a rung (its layout), never as proof that a load worked."""
+    receipt = json.loads((run_dir / "harness.json").read_text(encoding="utf-8"))
+    if receipt.get("failures") and not allow_failures:
+        raise LayoutError(f"{run_dir}: the run has failures {receipt['failures'][:3]}")
+    sides = {side: json.loads((run_dir / side / "summary.json").read_text(encoding="utf-8"))
+             for side in ("ap", "cp")}
+    shas = {s["qemu_sha256"] for s in sides.values()}
+    if len(shas) != 1:
+        raise LayoutError(f"{run_dir}: AP and CP ran different binaries {sorted(shas)}")
+    qsha = shas.pop()
+    qbin = Path(sides["ap"]["command"][0])
+    if not qbin.is_file() or sha256_file(qbin) != qsha:
+        raise LayoutError(f"{qbin} is gone or changed since the run (sha {qsha[:16]})")
+    return receipt, sides, qbin, qsha
+
+
+def _write_record(rung_dir: Path, rec: dict, force: bool) -> None:
+    out = rung_dir / RECORD
+    if out.exists() and not force:
+        raise LayoutError(f"{out} exists (pass --force to replace it)")
+    tmp = out.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    tmp.replace(out)
+
+
+def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False, saved_by: bool = False) -> dict:
+    """Write ``<rung>/layout-rebind.json`` from a run that loaded the rung (reached, no failures), or
+    with ``saved_by`` from the run that saved it (the rung's own binary; no rebind delta)."""
     rung_dir, run_dir = Path(rung_dir), Path(run_dir)
     from tools.research import probe_fence
     try:
@@ -465,30 +621,25 @@ def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False) -> dict:
     pair = json.loads((rung_dir / "pair.manifest.json").read_text(encoding="utf-8"))
     tag = pair["tag"]
     rung_sha = pair["identity"]["qemu_sha256"]
-    receipt = json.loads((run_dir / "harness.json").read_text(encoding="utf-8"))
-    if receipt.get("start") != f"pair:{tag}":
-        raise LayoutError(f"{run_dir}: start {receipt.get('start')!r}, not a load of rung {tag}")
-    if receipt.get("failures"):
-        raise LayoutError(f"{run_dir}: the run has failures {receipt['failures'][:3]}")
-    sides = {}
-    for side in ("ap", "cp"):
-        s = json.loads((run_dir / side / "summary.json").read_text(encoding="utf-8"))
-        sides[side] = s
-    shas = {s["qemu_sha256"] for s in sides.values()}
-    if len(shas) != 1:
-        raise LayoutError(f"{run_dir}: AP and CP ran different binaries {sorted(shas)}")
-    qsha = shas.pop()
-    qbin = Path(sides["ap"]["command"][0])
-    if not qbin.is_file() or sha256_file(qbin) != qsha:
-        raise LayoutError(f"{qbin} is gone or changed since the run (sha {qsha[:16]})")
-    env = _run_rebind_env(run_dir)
-    env_rung = env.get("A6700_REBIND_QEMU") or env.get("LEGACY_RUNG_QEMU")
-    if qsha != rung_sha and env_rung != rung_sha:
-        raise LayoutError(f"{run_dir}: binary {qsha[:16]} is not the rung's {rung_sha[:16]} and the run "
-                          "has no recorded rebind naming it")
-    if env.get("A6700_REBIND_CP_ARGS") or env.get("A6700_REBIND_AP_OPTS"):
-        raise LayoutError(f"{run_dir}: the run added options through A6700_REBIND_CP_ARGS/_AP_OPTS; bind "
-                          "from a run with the rung's own option set")
+    receipt, sides, qbin, qsha = _run_machines(run_dir, allow_failures=saved_by)
+    env: dict = {}
+    if saved_by:
+        hdir = ((pair.get("options") or {}).get("harness_dir") or "").replace("\\", "/").rstrip("/")
+        if hdir.rsplit("/", 1)[-1] != run_dir.name:
+            raise LayoutError(f"{run_dir}: rung {tag} was saved by {hdir!r}, not by this run")
+        if qsha != rung_sha:
+            raise LayoutError(f"{run_dir}: binary {qsha[:16]} is not the rung's {rung_sha[:16]}")
+    else:
+        if receipt.get("start") != f"pair:{tag}":
+            raise LayoutError(f"{run_dir}: start {receipt.get('start')!r}, not a load of rung {tag}")
+        env = _run_rebind_env(run_dir)
+        env_rung = env.get("A6700_REBIND_QEMU") or env.get("LEGACY_RUNG_QEMU")
+        if qsha != rung_sha and env_rung != rung_sha and not (receipt.get("layout_rebind") or {}):
+            raise LayoutError(f"{run_dir}: binary {qsha[:16]} is not the rung's {rung_sha[:16]} and the run "
+                              "has no recorded rebind naming it")
+        if env.get("A6700_REBIND_CP_ARGS") or env.get("A6700_REBIND_AP_OPTS"):
+            raise LayoutError(f"{run_dir}: the run added options through A6700_REBIND_CP_ARGS/_AP_OPTS; bind "
+                              "from a run with the rung's own option set")
     dropped_ap = [t for t in (env.get("A6700_REBIND_DROPPED_OPTS") or "").split(",") if t.strip()]
     dropped_cp = (env.get("A6700_REBIND_DROPPED_CP_ARGS") or "").split()
     dump_args = {side: dump_args_from_command(sides[side]["command"]) for side in ("ap", "cp")}
@@ -497,19 +648,60 @@ def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False) -> dict:
         if not layout[side].get("build") or layout[side].get("incomplete") is not False:
             raise LayoutError(f"{side}: the verifying binary's descriptor has no build info or is "
                               "incomplete; rebuild with build_qemu.sh")
-    out = rung_dir / RECORD
-    if out.exists() and not force:
-        raise LayoutError(f"{out} exists (pass --force to replace it)")
     rec = {"schema": SCHEMA, "schema_version": SCHEMA_VERSION, "tag": tag,
            "rung_qemu_sha256": rung_sha, "dropped_ap_opts": dropped_ap, "dropped_cp_args": dropped_cp,
-           "dump_args": dump_args, "layout": layout,
+           "dump_args": dump_args, "layout": layout, "machine_identity": machine_identity(layout),
            "verified_by": {"qemu_sha256": qsha, "qbin": str(qbin), "run": str(run_dir),
                            "receipt": str(run_dir / "harness.json"),
+                           "mode": "saved-by" if saved_by else "loaded-by",
+                           "run_failures": len(receipt.get("failures") or []),
                            "epochs": receipt.get("epochs") or receipt.get("verdict")},
            "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    tmp = out.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    tmp.replace(out)
+    _write_record(rung_dir, rec, force)
+    return rec
+
+
+def declare_binary(rung_dir, run_dir, reason: str) -> dict:
+    """Append a ``declared_binaries`` entry to an existing record: the binary of ``run_dir`` (which must
+    have loaded the rung, reached, no failures) loads this rung with the record's dropped lists.  For a
+    binary that cannot dump a layout; the hash is exact, so this is the old ``A6700_REBIND_QEMU``
+    declaration recorded once."""
+    rung_dir, run_dir = Path(rung_dir), Path(run_dir)
+    from tools.research import probe_fence
+    try:
+        probe_fence.refuse_probe(run_dir, "layout declare")
+    except probe_fence.ProbeFenceError as exc:
+        raise LayoutError(str(exc)) from None
+    rec = read_record(rung_dir)
+    if rec is None:
+        raise LayoutError(f"no {RECORD} in {rung_dir}; run bind first")
+    receipt, _sides, qbin, qsha = _run_machines(run_dir)
+    if receipt.get("start") != f"pair:{rec['tag']}":
+        raise LayoutError(f"{run_dir}: start {receipt.get('start')!r}, not a load of rung {rec['tag']}")
+    if not reason.strip():
+        raise LayoutError("declare needs a --reason")
+    if declared_entry(rec, qsha) is None:
+        rec.setdefault("declared_binaries", []).append(
+            {"qemu_sha256": qsha, "qbin": str(qbin), "run": str(run_dir), "reason": reason})
+    _write_record(rung_dir, rec, True)
+    return rec
+
+
+def stamp_identity(rung_dir, *, dump=dump_layout, qbin=None) -> dict:
+    """Add ``machine_identity`` to an existing record from its recorded layout (no QEMU), and, when
+    ``qbin`` is given, ``rung_machine_identity``: the identity of that binary (the rung's own) taken
+    with the record's dump arguments."""
+    rung_dir = Path(rung_dir)
+    rec = read_record(rung_dir)
+    if rec is None:
+        raise LayoutError(f"no {RECORD} in {rung_dir}")
+    rec["machine_identity"] = machine_identity(rec["layout"])
+    if qbin:
+        layouts = {side: dump(qbin, rec["dump_args"][side]) for side in ("ap", "cp")}
+        own = machine_identity(layouts)
+        own["qemu_sha256"] = sha256_file(qbin)
+        rec["rung_machine_identity"] = own
+    _write_record(rung_dir, rec, True)
     return rec
 
 
@@ -551,6 +743,43 @@ def check_build(qbin) -> int:
     return rc
 
 
+BIN_IDENTITY = "machine-identity.json"
+
+
+def record_bin(qbin, *, dump=None) -> dict:
+    """Write ``<dir of QBIN>/machine-identity.json`` (a frozen ``bins/<id>/``): the binary hash and, for
+    every pinned rung that has a record, the machine identity of QBIN taken with the record's dump
+    arguments (or the reason it could not be taken).  Written once; an existing file is kept."""
+    dump = dump or dump_layout
+    qbin = Path(qbin)
+    out_path = qbin.parent / BIN_IDENTITY
+    sha = sha256_file(qbin)
+    rungs: dict = {}
+    commit = None
+    for tag in [t for t in (os.environ.get(PINNED_ENV) or ",".join(DEFAULT_PINNED)).split(",") if t]:
+        rung = _find_rung(tag)
+        if rung is None:
+            rungs[tag] = {"error": f"no {RECORD} for pinned rung {tag}"}
+            continue
+        rec = read_record(rung)
+        try:
+            layouts = {side: dump(qbin, rec["dump_args"][side], qbin_sha=sha) for side in ("ap", "cp")}
+            mi = machine_identity(layouts)
+            commit = commit or mi["source"]["emulators_commit"]
+            rungs[tag] = {"machine_identity": mi["sha256"], "sides": mi["sides"],
+                          "equals_rung_record": mi["sha256"] == (rec.get("machine_identity") or {}).get("sha256")}
+        except (LayoutError, KeyError) as exc:
+            rungs[tag] = {"error": str(exc)[:300]}
+    doc = {"schema": "a6700-bin-machine-identity", "schema_version": 1, "qemu_sha256": sha,
+           "emulators_commit": commit, "pinned_rungs": rungs,
+           "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    if not out_path.exists():
+        tmp = out_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        tmp.replace(out_path)
+    return doc
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -562,11 +791,26 @@ def main(argv=None) -> int:
     b.add_argument("rung")
     b.add_argument("--run", required=True)
     b.add_argument("--force", action="store_true")
+    b.add_argument("--saved-by-run", action="store_true",
+                   help="RUN saved the rung (its own binary, no rebind delta) instead of loading it")
+    dc = sub.add_parser("declare", help="record that the binary of RUN (which loaded the rung) loads it "
+                                        "(a binary without a layout descriptor)")
+    dc.add_argument("rung")
+    dc.add_argument("--run", required=True)
+    dc.add_argument("--reason", required=True)
+    ident = sub.add_parser("identity", help="print the machine identity of a rung's record (and of QBIN)")
+    ident.add_argument("rung")
+    ident.add_argument("--qbin", default=None, help="also dump QBIN with the record's dump arguments")
+    ident.add_argument("--stamp", action="store_true",
+                       help="write machine_identity (and, with --qbin, rung_machine_identity) into the record")
     c = sub.add_parser("check", help="would QBIN load the rung through the layout identity?")
     c.add_argument("rung")
     c.add_argument("--qbin", default=os.environ.get("QBIN"))
+    c.add_argument("--strict-identity", action="store_true", help="only the exact rung binary loads")
     cb = sub.add_parser("check-build", help="check QBIN against the pinned rungs (build_qemu.sh)")
     cb.add_argument("qbin")
+    rb = sub.add_parser("record-bin", help="write machine-identity.json beside a frozen binary (build_qemu.sh)")
+    rb.add_argument("qbin")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "dump":
@@ -576,7 +820,7 @@ def main(argv=None) -> int:
             print(json.dumps(dump_layout(args.qbin, rec["dump_args"][args.side], cache=False), indent=1))
             return 0
         if args.cmd == "bind":
-            rec = bind(args.rung, args.run, force=args.force)
+            rec = bind(args.rung, args.run, force=args.force, saved_by=args.saved_by_run)
             print(f"wrote {Path(args.rung) / RECORD}: rung {rec['tag']} binary "
                   f"{rec['rung_qemu_sha256'][:16]}, verified by {rec['verified_by']['qemu_sha256'][:16]} "
                   f"({rec['verified_by']['run']}); dropped AP {len(rec['dropped_ap_opts'])} / CP "
@@ -586,9 +830,33 @@ def main(argv=None) -> int:
             rec = read_record(args.rung)
             if rec is None:
                 raise LayoutError(f"no {RECORD} in {args.rung}")
-            bound, reasons = rung_rebind(args.rung, rec["rung_qemu_sha256"], args.qbin)
-            print(bound.reason if bound else "REFUSED:\n  - " + "\n  - ".join(reasons))
+            bound, reasons = rung_rebind(args.rung, rec["rung_qemu_sha256"], args.qbin,
+                                         strict=True if args.strict_identity else None)
+            print(f"{bound.via}: {bound.reason}" if bound else "REFUSED:\n  - " + "\n  - ".join(reasons))
             return 0 if bound else 1
+        if args.cmd == "declare":
+            rec = declare_binary(args.rung, args.run, args.reason)
+            print(f"declared in {Path(args.rung) / RECORD}: {len(rec['declared_binaries'])} binary(ies)")
+            return 0
+        if args.cmd == "identity":
+            rec = stamp_identity(args.rung, qbin=args.qbin) if args.stamp else read_record(args.rung)
+            if rec is None:
+                raise LayoutError(f"no {RECORD} in {args.rung}")
+            out = {"rung": rec["tag"], "rung_qemu_sha256": rec["rung_qemu_sha256"],
+                   "verified_by_qemu_sha256": (rec.get("verified_by") or {}).get("qemu_sha256"),
+                   "machine_identity": machine_identity(rec["layout"]),
+                   "rung_machine_identity": rec.get("rung_machine_identity")}
+            if args.qbin and not args.stamp:
+                out["qbin_machine_identity"] = machine_identity(
+                    {side: dump_layout(args.qbin, rec["dump_args"][side]) for side in ("ap", "cp")})
+            print(json.dumps(out, indent=1))
+            return 0
+        if args.cmd == "record-bin":
+            doc = record_bin(args.qbin)
+            print(f"a6700-layout: {Path(args.qbin).parent / BIN_IDENTITY}: " + ", ".join(
+                f"{t}: {(r.get('machine_identity') or 'no (' + str(r.get('error'))[:60] + ')')[:16]}"
+                for t, r in doc["pinned_rungs"].items()))
+            return 0
         return check_build(args.qbin)
     except (LayoutError, OSError, KeyError, ValueError) as exc:
         print(f"a6700-layout: {exc}", file=sys.stderr)
