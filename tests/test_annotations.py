@@ -309,5 +309,15 @@ class RttiAnchorsTest(unittest.TestCase):
         json.dumps(a)
 
 
+class ProjectLockTest(unittest.TestCase):
+    def test_stale_lock_is_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "p.lock").write_text("x")
+            (d / "p.lock~").write_text("x")
+            self.assertFalse(an.project_locked(d))
+            self.assertEqual(list(d.iterdir()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

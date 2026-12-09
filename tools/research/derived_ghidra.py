@@ -188,7 +188,8 @@ def _clear_failed(project_dir: Path) -> None:
     """Remove an earlier failed build of the same key (our own derived output only)."""
     if not project_dir.exists():
         return
-    if any(project_dir.glob("*.lock")):
+    from tools.research import annotations
+    if annotations.project_locked(project_dir):
         raise SetupError(f"{project_dir} is locked: a build or server is using it")
     if (project_dir / "build.json").is_file():
         rec = json.loads((project_dir / "build.json").read_text(encoding="utf-8"))
@@ -432,7 +433,8 @@ def bsim_add(target: str, *, root: Path = PROJECT_ROOT, config: dict | None = No
     config = config or host_config()
     check_ghidra(config)
     rec = _target_record(root, target)
-    if any(Path(rec["project_dir"]).glob("*.lock")):
+    from tools.research import annotations
+    if annotations.project_locked(Path(rec["project_dir"])):
         raise SetupError(f"{rec['project_name']} is open (a server or build holds its lock); stop it "
                          f"(ghidra_mcp stop --port 8093) and re-run")
     tool = bsim_tool(config)

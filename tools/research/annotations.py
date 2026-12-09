@@ -1040,6 +1040,29 @@ def write_inputs(record: dict, exported: dict, base: dict | None = None) -> None
 LIVE_TIMEOUT = 300
 
 
+def project_locked(project_dir: Path) -> bool:
+    """True when a running Ghidra holds the derived project's lock. A lock file left by a
+    killed server is stale: it is removed (derived output only) and False returned. On
+    Windows removal fails while the owning JVM has the file open; on POSIX the JVM's fcntl
+    lock is tested first."""
+    for lock in Path(project_dir).glob("*.lock"):
+        companion = lock.with_name(lock.name + "~")
+        if os.name != "nt":
+            import fcntl
+            try:
+                with lock.open("a") as handle:
+                    fcntl.lockf(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fcntl.lockf(handle, fcntl.LOCK_UN)
+            except OSError:
+                return True
+        try:
+            lock.unlink()
+            companion.unlink(missing_ok=True)
+        except OSError:
+            return True
+    return False
+
+
 def _backend() -> str:
     from tools.research import ghidra_mcp
     return f"http://127.0.0.1:{ghidra_mcp.guard_backend_port(ghidra_mcp.DERIVED_PORT)}"
@@ -1111,7 +1134,7 @@ def apply_ledger(root: Path, program: str, config: dict, *, live: bool = True, l
         out = run_live(record, "apply", [record["ledger_json"], record["receipt"], record["applied_json"]], True)
         mode = "live"
     else:
-        if any(Path(record["project_dir"]).glob("*.lock")):
+        if project_locked(Path(record["project_dir"])):
             raise LedgerError(f"{record['project_dir']} is locked by a Ghidra that is not the derived "
                               f"server on {ghidra_mcp.DERIVED_PORT}; stop it and re-run")
         env = dict(os.environ)
