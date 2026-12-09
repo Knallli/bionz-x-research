@@ -304,6 +304,8 @@ records = [
   # E9642-E9645 (CP and AP, 2026-12-09): the kernel route of key 0x003E014D (E9642); the F29 wide questions with the three settled discrepancies and the unmodelled channel-2 counter (E9643); the fenced probes, sufficiency claims only (E9645) (claims C9262-C9284).
   "E9642",
   "E9643",
+  # E9644 (CP, 2026-12-09): the MTG VFC2 counter contract, the opt-in model cp-vph-pnl-frame and the finding run e9644-m2; correction of E9626 section 5 (claims C9285-C9294).
+  "E9644",
   "E9645",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
@@ -4948,11 +4950,11 @@ summary = "The physical monitor position (hinge or flip) is not identified as an
 
 [[frontier]]
 id = "F29"
-title = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk, which runs only while the CP firmware flag [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the unmodelled MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2), which the co-sim reads as 0. Next blocker: that counter model (E9643)."
-state = "open"
+title = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk, which runs only while the CP firmware flag [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the MTG channel-2 counter 0xF5411484 (VFC2, VPH_PNL frames). The counter model that E9643 named is now the opt-in model cp-vph-pnl-frame (E9644, default off); in run e9644-m2 the AP leaves AWAIT<1>. Resolved for that blocker only; the input-15 wiring stays open (F29-H5)."
+state = "done"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx", "qemu.a6700-adf", "qemu.a6700-cp-machine", "qemu.a6700-cp-mtg", "qemu.a6700-cp-vph", "qemu.a6700-cp-display", "qemu.a6700-appfw"]
-evidence = ["E9620", "E9621", "E9622", "E9623", "E9624", "E9625", "E9626", "E9627", "E9628", "E9629", "E9630", "E9631", "E9632", "E9633", "E9634", "E9635", "E9642", "E9643", "E9645", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
-next = "State at E9643 (2026-12-09): (1) the release walk is the tag-2 walk of DevPanelCmdOutv execute 0x1F8884, gated by [[fb+4]+0x30] == 0. The flag is zero only at epoch 32901 and is written only by 0x1F8922 (E9636). (2) The owner word it compares is the record word 0, filled from the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2); the co-sim reads 0 because the counter is unmodelled (C9273, C9274). (3) P2 walks VdfDisplay, not DevPanel (C9266); P3 and K = 3 never run (C9277). (4) Probes (E9645, sufficiency claims only): forcing the readiness word releases the entry but gives no reply (C9282, C9283); forcing the owner word too lets the AP leave its wait (C9284). Next blocker: the channel-2 counter model (period, enable, relation to router input 15), default off (C9275); the input-15 source is still unidentified (C9236)."
+evidence = ["E9620", "E9621", "E9622", "E9623", "E9624", "E9625", "E9626", "E9627", "E9628", "E9629", "E9630", "E9631", "E9632", "E9633", "E9634", "E9635", "E9642", "E9643", "E9644", "E9645", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
+next = "State at E9644 (2026-12-09): the counter model (C9285 to C9292) is opt-in and default off; the AP leaves AWAIT<1> in e9644-m2 (C9292). Open: VFC3 and input 16 unmodelled (C9293), SINK hits not checked (C9294), the input-15 wiring (F29-H5). State at E9643 (2026-12-09): (1) the release walk is the tag-2 walk of DevPanelCmdOutv execute 0x1F8884, gated by [[fb+4]+0x30] == 0. The flag is zero only at epoch 32901 and is written only by 0x1F8922 (E9636). (2) The owner word it compares is the record word 0, filled from the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2); the co-sim reads 0 because the counter is unmodelled (C9273, C9274). (3) P2 walks VdfDisplay, not DevPanel (C9266); P3 and K = 3 never run (C9277). (4) Probes (E9645, sufficiency claims only): forcing the readiness word releases the entry but gives no reply (C9282, C9283); forcing the owner word too lets the AP leave its wait (C9284). Next blocker: the channel-2 counter model (period, enable, relation to router input 15), default off (C9275); the input-15 source is still unidentified (C9236)."
 
 [[frontier]]
 id = "F30"
@@ -5723,3 +5725,73 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "inference"
 text = "E9645 [A, probe]: forcing the DevPanel readiness word to 0 at about epoch 32940 and the owner word to 1 at about epoch 32941 is sufficient for the AP to leave its wait (probe-e9643-own: 338 AP requests to epoch 40000, against 21 in probe-e9643-rdy2)."
 evidence = ["E9645"]
+
+[[claim]]
+id = "C9285"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9644 [O]: the MTG VFC block 0xF5411400..0xF5411663 holds the frame counters. VFC2 is SUB 0xF5411480, MAIN_L 0xF5411484 (24-bit) and MAIN_H 0xF5411488. The debug name table 0xE75174 names the registers MTG_REG_VFC*, and VFC2 is read only by 0x52CE54."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9286"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9644 [O]: boot init VTM_MtgInit (0x671C5E) resets the VFC counters and then enables VFC_EN bits 0, 9, 7, 2 and 3 through MTG_VfcSetEnable. The rung state of those bits is an inference (E9644 section 2)."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9287"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9644 [O]: the sys-event class table 0xD02AFC maps class 0 to VFC2, class 1 to VFC3, class 5 to VFC7 and class 7 to VFC9; class 8 skips the read. Sys-event 0 is class 0 and reads VFC2."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9288"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9644 [O]: MTG test command 0x1A25E0 case 0x24B reads VFC9 and VFC2 around a VPH_PNL configuration (enable 0xB8179C(1)). Case 0x24C reads VFC9 and VFC3 around a VPH_LINE configuration (enable 0xB818B2(1))."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9289"
+entities = ["qemu.a6700-cp-vph"]
+status = "inference"
+text = "E9644 [I]: VFC2 counts VPH_PNL frames, and unit-2 router input 15 (sys-event 0) is the VPH_PNL frame sync. VFC3 counts VPH_LINE, and input 16 (sys-event 1) is VPH_LINE. This corrects E9626 section 5 items a and b."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9290"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9644 [O, code]: emulators 29f2326 adds the opt-in option cp-vph-pnl-frame (default off, needs cp-vph-sync=on, refused with cp-evr-diag-pulse=15). On each VPH_PNL tick it adds 1 to VFC2 MAIN_L while VFC_EN bit 2 is set, and then raises unit-2 input 15."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9291"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9644 [O]: in run e9644-m2 (log-only, no probe, rung e9590, to epoch 40000) VFC2 MAIN_L counted 1 to 0xC8 over 212 ticks, VFC_EN stayed 0x28D, and each tick set unit-2 input 15 (channels 0x40, status 0x44)."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9292"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9644 [O]: in run e9644-m2 the AP leaves AWAIT<1> with the modelled counter. DevPanel replies with status 0 (DP_REPLY 3, r2 = 0), the AP UART reaches rep_shooting, and the AP sends 331 requests against 17 in e9643-sa."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9293"
+entities = ["qemu.a6700-cp-vph"]
+status = "open"
+text = "E9644 [U]: VPH_LINE -> VFC3 and unit-2 input 16 stays unmodelled. Nothing in run e9644-m2 needed it. Physical wiring of input 15 is not identified."
+evidence = ["E9644"]
+
+[[claim]]
+id = "C9294"
+entities = ["qemu.a6700-cp-vdf"]
+status = "open"
+text = "E9644 [U]: whether the four SINK hits on object 0x12016E0 are released is not checked. The never-ran check of the AWAIT<1> return addresses was stopped after more than 300 s, so the AWAIT<1> exit rests on the UART and request log."
+evidence = ["E9644"]

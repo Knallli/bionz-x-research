@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-142
+Next free id: F-148
 
 Entry format:
 
@@ -443,6 +443,48 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9644: VFC_EN, VPH_PNL/LINE and the unit-2 enable at rung e9590 were needed. `a6700_ram --rung` reads RAM only and does not run from Windows (the store is in WSL). The values were taken from a run-start log that the new model prints. Cost: one model log hook, about 3 turns.
 - Idea: an info-mtree/xp QMP read at rung load (`a6700_rung mmio --rung X --cp 0xF5411404`), allow-listed to registers that have no read side effects.
+
+### F-143 Map frontier states have no "resolved" value, so a frontier resolved for one blocker can only be marked "done"
+- Type: improvement
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: F29 is resolved for its named blocker (the counter model), but `knowledge_map` FRONTIER_STATES (open, in-progress, not-started, done, blocked-on-user-go) allows only `done`. The generated FINDINGS then reads "F29 (done)" while F29-H5 and F29-H10 stay open. Cost: one decision, and the title carries the qualifier.
+- Idea: add a `resolved` state, rendered with its `resolution` sentence, to the map and to `a6700_summaries`, so a part-closed frontier reads as such.
+
+### F-144 The AGENTS checkpoint is rendered from the map frontier item, not from the frontier table: one status change touches three files
+- Type: improvement
+- Category: docs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: a frontier change needed edits in `frontier/F29.toml` (status), the map frontier item (title, state, evidence) and `summary.toml` (the template, which hard-codes "F26 needs go-ahead"). The checkpoint line came within 2 bytes of the 12,288-byte cap; the title was shortened to fit. Cost: about 6 turns.
+- Idea: `a6700_summaries` reads the frontier title and state from the frontier table and fails when the map copy differs; move the F26 sentence into `summary.toml` as data.
+
+### F-145 Receipt lookup by id: `grep -rIl` over `artifacts/` runs past the 120 s tool limit and moves to the background
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: looking for the refused run `e9644-m1` and the id note's `docs/evidence/9644-*` took three searches; two ran past 120 s and went to the background. The receipt was not found, and the record says so. Cost: about 4 turns.
+- Steps (turn-sink only): search `artifacts/` and `docs/` for an E-id or run name, read the background output file, repeat with a second name, about 4 turns.
+- Tool sketch (turn-sink only): `a6700_find <id>` searches an index of run roots, receipts, gate files and notes by E-id or run name, one line per hit, and prints "not found" when nothing matches.
+- Idea: see the turn-sink note above; an index written by `a6700_summaries` would make it one call.
+
+### F-146 The E9644 id note says `docs/evidence/9644-*` already existed, and its m1 receipt is not under `artifacts/`
+- Type: bug
+- Category: handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: the contract note (its id note) names an existing evidence file for E9644, but `docs/evidence/` had no 9644 file, and the record was written as the first. The note also says the refused `e9644-m1` receipt is kept, but no file with that id is under `artifacts/`. Cost: about 3 turns of checking; the record states the gap.
+- Idea: a note names the path of each receipt it cites, and the coordinator checks that the path exists before a record cites the note.
+
+### F-147 An emulator commit message names a stand-in option the code does not accept (`cp-evr-diag-input` for `cp-evr-diag-pulse`)
+- Type: bug
+- Category: docs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9644: the commit message of emulators `29f2326` says the new option is refused together with `cp-evr-diag-input=15`. The code (`sony-a6700-cp.c`, the prerequisite check) and the note say `cp-evr-diag-pulse`. The record uses the code name. The commit message cannot be changed without rewriting shared history.
+- Idea: check that option names cited in records and commit messages exist in `a6700_options.json`.
 
 ## Proposals
 

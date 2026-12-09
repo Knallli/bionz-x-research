@@ -8,6 +8,8 @@ rows mechanically:
 
 - ids are unique and start with the frontier id (``F29-H3``);
 - status is one of ``open``, ``supported``, ``refuted``, ``superseded``;
+- an optional frontier ``status`` is ``open`` or ``resolved``; a resolved frontier names its
+  ``resolved_by`` references (they must resolve) and a ``resolution`` sentence;
 - every evidence reference resolves: ``E1234`` to ``docs/evidence/1234-*.md``,
   ``C1234`` to a ``[[claim]]`` id in ``docs/map/sources/*.toml``, and
   ``note:E1234`` (a git-ignored research note) to
@@ -42,6 +44,9 @@ SOURCES_DIR = ROOT / "docs" / "map" / "sources"
 NOTES_DIR = ROOT / "artifacts" / "a6700-boot" / "analysis" / "notes"
 
 STATUSES = ("open", "supported", "refuted", "superseded")
+# Optional [frontier] status: "resolved" means the blocker named in the statement is met
+# (resolved_by lists the evidence or claims that show it; resolution says for which blocker).
+FRONTIER_STATUSES = ("open", "resolved")
 DISCRIMINATOR_KINDS = ("static", "symbolic", "trace-query", "probe-run", "camera")
 REF_RE = re.compile(r"^(note:)?([EC])(\d{4})$")
 
@@ -111,6 +116,20 @@ def validate(table: dict, name: str, resolver: Resolver) -> list[str]:
         why = resolver.problem(ref)
         if why:
             fail(fid, why)
+    status = frontier.get("status")
+    if status is not None:
+        if status not in FRONTIER_STATUSES:
+            fail(fid, f"frontier status {status!r} not in {FRONTIER_STATUSES}")
+        elif status == "resolved":
+            by = _as_list(frontier.get("resolved_by"))
+            if not by:
+                fail(fid, "resolved frontier needs resolved_by (evidence or claim ids)")
+            for ref in by:
+                why = resolver.problem(ref)
+                if why:
+                    fail(fid, why)
+            if not frontier.get("resolution"):
+                fail(fid, "resolved frontier needs a resolution sentence naming the blocker it meets")
     rows = table.get("hypothesis")
     if not isinstance(rows, list) or not rows:
         fail(fid, "no [[hypothesis]] rows")

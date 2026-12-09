@@ -7611,7 +7611,9 @@
         "C9216",
         "C9226",
         "C9227",
-        "C9269"
+        "C9269",
+        "C9290",
+        "C9291"
       ],
       "inactive_claims": [
         "C49",
@@ -8704,7 +8706,9 @@
         "C9233",
         "C9236",
         "C9241",
-        "C9261"
+        "C9261",
+        "C9289",
+        "C9293"
       ],
       "inactive_claims": []
     },
@@ -8759,7 +8763,11 @@
         "C9271",
         "C9273",
         "C9274",
-        "C9275"
+        "C9275",
+        "C9285",
+        "C9286",
+        "C9287",
+        "C9288"
       ],
       "inactive_claims": [
         "C9211",
@@ -8837,7 +8845,9 @@
         "C9281",
         "C9282",
         "C9283",
-        "C9284"
+        "C9284",
+        "C9292",
+        "C9294"
       ],
       "inactive_claims": [
         "C9202",
@@ -55533,6 +55543,84 @@
         "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md"
       }
     ],
+    "E9644": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9285",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9286",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9287",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9288",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9289",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9290",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9291",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9292",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9293",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9294",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md"
+      }
+    ],
     "E9645": [
       {
         "area": "qemu-a6700",
@@ -64736,6 +64824,9 @@
       "qemu-a6700"
     ],
     "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md": [
+      "qemu-a6700"
+    ],
+    "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md": [
       "qemu-a6700"
     ],
     "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md": [

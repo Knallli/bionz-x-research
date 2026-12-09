@@ -11,7 +11,10 @@
 id = "F29"
 statement = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2), which the co-sim does not model and reads as constant 0. The AP waits in AWAIT<1>. Next blocker: the channel-2 counter model."
 updated = "2026-12-09"
-facts = ["C9237", "C9242", "C9246", "C9248", "C9249", "C9266", "C9269", "C9273", "C9274", "E9636", "E9641", "E9643"]
+facts = ["C9237", "C9242", "C9246", "C9248", "C9249", "C9266", "C9269", "C9273", "C9274", "C9289", "C9292", "E9636", "E9641", "E9643", "E9644"]
+status = "resolved"
+resolved_by = ["E9644", "C9292"]
+resolution = "The blocker named in the statement (the channel-2 counter model) is met by the opt-in model cp-vph-pnl-frame (E9644, default off, unverified): in run e9644-m2 the AP leaves AWAIT<1>. Resolved for that blocker only; F29-H5 (the input-15 wiring) and F29-H10 stay open."
 
 [[hypothesis]]
 id = "F29-H1"
@@ -30,14 +33,9 @@ text = "One recorded window: who-wrote on Z+0x5C for both accessors (0x1234F28, 
 id = "F29-H2"
 statement = "Owner mismatch: a DevPanel record whose word E+0 has nonzero low 24 bits (or a nonzero subsystem owner [S+4]) zeroes the flag through bne 0x1F8922. E+0 is the MTG channel-2 counter 0xF5411484[23:0] that the co-sim reads as constant 0."
 status = "supported"
-evidence_for = ["E9636", "E9643"]
+evidence_for = ["E9636", "E9643", "E9644"]
 evidence_against = ["E9639"]
-owner_note = "Supported as the release mechanism [I] (E9643 section 3). E+0 is written from the sys-event builder's 24-bit read of 0xF5411484 through 0x52CE54 (unit 2); the co-sim has no model for it, so E+0 = 0 in every compare (E9636, E9639). S+4 is the header latched from the previous record (vt+0x9C, 0x6CF10A, copy of 0x2C bytes). The same field gates SetPanelReverse 0x6C746A (defer when the request exceeds the owner, E9643). Counter meaning is [I]."
-
-[hypothesis.discriminator]
-kind = "trace-query"
-tool = "a6700-trace who-wrote (pending); channel-2 counter model (E9643 section 6)"
-text = "Model the channel-2 counter (period, enable, relation to router input 15) as a default-off option, then one no-stand-in window: a nonzero E+0 at one execute after 32931 should zero the flag through 0x1F8922 and release the entry. Sufficiency for the reply is shown only by a probe (E9645 C9284)."
+owner_note = "Supported as the release mechanism. E9643 section 3: E+0 is written from the sys-event builder's 24-bit read of 0xF5411484 through 0x52CE54 (unit 2); the co-sim had no model for it, so E+0 = 0 in every compare (E9636, E9639). S+4 is the header latched from the previous record (vt+0x9C, 0x6CF10A, copy of 0x2C bytes). The same field gates SetPanelReverse 0x6C746A (defer when the request exceeds the owner, E9643). E9644 (sections 2 and 4): the counter is VFC2 MAIN_L [O], it counts VPH_PNL frames [I], and with the opt-in model cp-vph-pnl-frame the AP leaves AWAIT<1> in run e9644-m2 with no probe and no stand-in (C9292)."
 
 [[hypothesis]]
 id = "F29-H3"
@@ -62,16 +60,16 @@ text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/
 
 [[hypothesis]]
 id = "F29-H5"
-statement = "Missing hardware model: the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) and the channel-2 counter it advances with are not modelled. The 0x0119 request parks at 32931 even without the cp-evr-diag-pulse=15 stand-in; the DevPanel Outv execute and its walks run only with the stand-in."
+statement = "Missing hardware model (restated, E9644): the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) is the VPH_PNL frame tick, and the channel-2 counter it advances with is VFC2 [I]. Neither was modelled before E9644; the 0x0119 request parks at 32931 even without the cp-evr-diag-pulse=15 stand-in, and the DevPanel Outv execute and its walks ran only with the stand-in."
 status = "open"
-evidence_for = ["C9214", "C9215", "C9236", "C9261", "C9269", "E9641", "E9643"]
+evidence_for = ["C9214", "C9215", "C9236", "C9261", "C9269", "C9289", "E9641", "E9643", "E9644"]
 evidence_against = ["E9634"]
-owner_note = "Restated (E9643 section 0 item 1, C9269): the request is a DevPanel record and parks without the stand-in; the earlier claim that it is not (E9641 item 7) is corrected. The missing model is the sys-event 0 source, which needs both the unit-2 router input 15 pulse and the MTG channel-2 counter advancing with it (C9275). The stand-in is a precondition, not a release: E9634 shows the pulse reaches the walker and does not release the entry."
+owner_note = "Restated (E9644 sections 2 and 6): input 15 is the VPH_PNL frame sync [I], and the counter is VFC2 (E9626 section 5b corrected; input 16 is VPH_LINE [I]). The model is the opt-in cp-vph-pnl-frame (E9644 section 3), default off and unverified. In run e9644-m2 it supplies both the counter and input 15 with no stand-in, and the AP leaves AWAIT<1> (C9292). Status stays open: the physical source of the VPH_PNL pulse is not identified [U] (C9293). E9634 shows the stand-in pulse reaches the walker and does not release the entry on its own (E9643 section 0 item 1, C9269)."
 
 [hypothesis.discriminator]
-kind = "trace-query"
-tool = "a6700-trace irqs --enabled-never-raised (pending); a6700_cp_waits"
-text = "Model the channel-2 counter (period, enable, edge, relation to input 15) as a default-off option, derived as E9550 and E9551 did for channel 7; then one no-stand-in window to check that the counter advances with the input-15 tick. The diagnostic stand-in alone is not a model."
+kind = "static"
+tool = "typed decode of the unit-2 input-15 wiring (no source found yet)"
+text = "Find a register or table that routes the VPH_PNL frame sync to unit-2 input 15, in the CP image or in the AP side. The counter and the input are already modelled (E9644); this row needs only the wiring source, and no run."
 
 [[hypothesis]]
 id = "F29-H6"
@@ -109,3 +107,16 @@ status = "refuted"
 evidence_for = ["C9280"]
 evidence_against = ["E9643"]
 owner_note = "Refuted as the cause [I] on the time scale (E9643 section 3, C9280): one increment per execute, about one per millisecond, gives about 50 days, while the flag is about 30 at the park. The a6700_symreach output is an [I] lead and is not evidence."
+
+[[hypothesis]]
+id = "F29-H10"
+priority = "low"
+statement = "VPH_LINE -> VFC3 and unit-2 input 16 (sys-event 1, DevPanel row 1) are unmodelled. VFC3 would count VPH_LINE frames, and input 16 would be raised by each VPH_LINE tick, as input 15 is by VPH_PNL (E9644 section 2, [I])."
+status = "open"
+evidence_for = ["E9644"]
+owner_note = "Not needed by run e9644-m2 (E9644 section 7, item 1; claim C9293). Same evidence class as H5 and the proposed follow-up of the cp-vph-pnl-frame model. Low priority: no row yet needs input 16."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700-trace irqs --enabled-never-raised (pending)"
+text = "In a window where the VPH_LINE enable (0xB818B2) runs, check whether unit-2 input 16 (sys-event 1) is raised, and whether DevPanel row 1 is reached. A run is needed only if a row starts to depend on input 16."

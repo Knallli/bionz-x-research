@@ -474,98 +474,98 @@ evidence = ["E9639"]
 addr = 0x52CFB4
 name = "MTG_VfcGetValue64"
 comment = "64-bit variant of MTG_VfcGetValue (debug command mtg_vfc_get_value64)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x52D114
 name = "MTG_VfcSetInt0Param"
 comment = "writes INT0 SUB/MAIN_L/MAIN_H and INT0_CONTROL[1:0] of VFC vfc; callers: debug/test tables only"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x52D300
 name = "MTG_VfcGetInt0Param"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB84900
 name = "MTG_VfcSetReset"
 comment = "VFC_RESET 0xF5411408 |= bit vfc"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB846E2
 name = "MTG_VfcCtrlSetBit0"
 comment = "VFC_CONTROL 0xF5411400 bit 0"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB84726
 name = "MTG_VfcCtrlSetBit4"
 comment = "VFC_CONTROL bit 4"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB8476A
 name = "MTG_VfcCtrlSetSel"
 comment = "VFC_CONTROL bits 10:8"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB847AE
 name = "MTG_VfcCtrlSetPerVfc"
 comment = "VFC_CONTROL bit 16+vfc (meaning unknown)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB8481C
 name = "MTG_VfcCtrlSetAllPerVfc"
 comment = "VFC_CONTROL bits 25:16 all set or clear"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB7F510
 name = "MTG_GetSyncStatusBit"
 comment = "returns bit n of MTG status 0xF5410800"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x671C5E
 name = "VTM_MtgInit"
 comment = "video-timing MTG init: RECV config 0xB7B8FE.., VFC_CONTROL clear, reset all, VFC_EN for counters 0, 9, 7, 2, 3"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x1A25E0
 name = "MTG_TestCommand"
 comment = "MTG test commands 0x1F5..0x24F; 0x24B samples VFC9 and VFC2 around VPH_PNL enable 0xB8179C(1); 0x24C samples VFC9 and VFC3 around VPH_LINE enable 0xB818B2(1)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x1A1C54
 name = "MTG_TestVfcGet"
 comment = "index 0..8 -> VFC {0,2,3,4,5,6,7,8,9} (table 0x1A1C94)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0x52CE54
 name = "MTG_VfcGetValue"
 prototype = "void MTG_VfcGetValue(u32 vfc, u32 * out)"
 comment = "out = {0, MAIN_L & 0xFFFFFF, SUB & 0xFFFF} of MTG VFC counter vfc (0..9) at 0xF5411410 + 0x38*(vfc&3) + 0x100*(vfc>>2); re-reads MAIN_L for consistency. [I] E9643 calls the argument unit: unit 2 (sys-event 0, table 0xD02AFC) reads the vfc 2 block 0xF5411480 (SUB), 0xF5411484 (MAIN_L, the channel-2 frame counter, 24 bits) and 0xF5411488, and returns {0, [0xF5411484] & 0xFFFFFF, ...}; in e9643-sa these read 0 (plain storage, no device model)"
-evidence = ["note:E9644", "E9643"]
+evidence = ["E9644", "E9643"]
 
 [[function]]
 addr = 0xB8485C
 name = "MTG_VfcSetEnable"
 prototype = "u32 MTG_VfcSetEnable(u32 vfc, u32 on)"
 comment = "VFC_EN 0xF5411404 bit vfc (mask table 0xE77A14)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 [[function]]
 addr = 0xB8493E
 name = "MTG_VfcResetAll"
 comment = "VFC_RESET 0xF5411408 = 0x3FF (all ten counters)"
-evidence = ["note:E9644"]
+evidence = ["E9644"]
 
 # ---------------------------------------------------------------- E9643 additions (DevPanel data object, sys-event counter)
 

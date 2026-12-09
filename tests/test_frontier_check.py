@@ -91,6 +91,20 @@ class FrontierCheckTest(unittest.TestCase):
         t["hypothesis"][0]["discriminator"]["tool"] = "a6700_symreach"
         self.assertEqual(self.run_check(t), [])
 
+    def test_frontier_status_resolved(self):
+        t = base_table()
+        t["frontier"]["status"] = "resolved"
+        self.assertTrue(any("resolved_by" in p for p in self.run_check(t)))
+        t["frontier"]["resolved_by"] = ["E0001", "C0002"]
+        self.assertTrue(any("resolution" in p for p in self.run_check(t)))
+        t["frontier"]["resolution"] = "the blocker is met"
+        self.assertEqual(self.run_check(t), [])
+        t["frontier"]["resolved_by"] = ["E0009"]
+        self.assertTrue(any("E0009" in p for p in self.run_check(t)))
+        t["frontier"]["resolved_by"] = ["E0001"]
+        t["frontier"]["status"] = "done"
+        self.assertTrue(any("frontier status" in p for p in self.run_check(t)))
+
     def test_check_dir_counts_rows(self):
         d = self.root / "fr"
         d.mkdir()
