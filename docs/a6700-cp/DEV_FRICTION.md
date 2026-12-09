@@ -134,7 +134,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-006 Xrefs show "no matches" for table-dispatched and tail-called functions
 - Category: tooling
-- Status: open
+- Status: proposed (P-002)
 - Occurrences:
   - 2026-12-09 E9627: `a6700_disasm xrefs` reported "no matches" for the MTG group handler 0xB73530
     and for the group-wrapper entry 0x6BB230; both are reached through pointer tables or as `b.w`
@@ -211,7 +211,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-012 Ghidra cross-check needs five to eight tool turns before the first result
 - Category: turn-sink
-- Status: open
+- Status: proposed (P-002)
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): `ghidra-cp` tools are deferred. Steps: `list_instances` (empty,
   - 2026-12-09 E9628: `ghidra-cp` tools deferred again; ToolSearch load, `list_open_programs` and `list_class_members` (0 members: no class namespaces in the project) before the first answer; about 3 turns.
@@ -228,7 +228,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-013 Caller chain and entry check need one call per question (offline disassembler)
 - Category: turn-sink
-- Status: open
+- Status: proposed (P-002)
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): to check one routine I ran `disasm` at the candidate entry, a
   - 2026-12-09 E9628: to find the callers of vtable slot 25 I first ran a whole-image search for `ldr rX,[rY,#0x64]` (about 300 hits, mostly stack loads), then one `disasm` per candidate movw site (11 sites); no caller narrowed. About 8 turns.
@@ -316,14 +316,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9629: `list_open_programs` for appFw.so reported an `executable_path` under another host's home directory. The image base (00100000) matched the brief, but the path cannot confirm that the open program is this host's file. One extra check call.
 - Idea: `list_open_programs` reports a SHA-256 of the executable; compare it with `artifacts/a6700-boot/analysis/usr_full/lib/appFw.so` before trusting the instance.
 
-### F-017 Epoch unit not documented
+### F-021 Epoch unit not documented
 - Category: docs/map
 - Status: open
 - Occurrences:
   - 2026-12-09 P-001: the draft tool divided guest_ns by 1e9; an epoch is 1 ms of guest time and is not stated in the harness or timebase docs. Cost a wrong mapping and a test that passed by accident.
 - Idea: one line in the harness docstring and docs/A6700_SESSION_SETUP.md section 3.
 
-### F-018 No a6700 QEMU build key in the host config
+### F-022 No a6700 QEMU build key in the host config
 - Category: tooling
 - Status: open
 - Occurrences:
@@ -349,3 +349,21 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Verification: hermetic unit tests for gate validation, run classification and the summary
   parser on constructed logs; one real run from rung e9590 that reproduces the E9627 g6 counts.
 - Expected saving: about 8-12 agent turns per gated run down to 1-2.
+
+### P-002 One-call static caller/entry query for CP and appFw (F-006, F-012, F-013; also F-008, F-015, F-016)
+- Status: proposed (3 occurrences each for F-006/F-012/F-013; auto-implement at 5)
+- Change: extend `tools.research.a6700_disasm` (or a new `a6700_callers`) with a single
+  command that, for an address in cpapp-b.bin or appFw.so:
+  1. snaps the address to the containing function entry and warns when it is mid-instruction
+     (F-008);
+  2. lists direct callers, tail-call (`b.w`) sources, and data words holding the Thumb/ARM
+     pointer, then groups those data words into vtable candidates with slot index and nearby
+     RTTI typeinfo names (F-006, F-015);
+  3. walks N levels up the same way and prints one compact tree;
+  4. offers `--vcall-offset 0x64 --class <vtable>` to narrow virtual-call sites by the
+     object-load pattern instead of raw `ldr [rX,#off]` hits (F-016);
+  5. works offline from the image (no Ghidra start-up, F-012), with optional Ghidra MCP
+     cross-check.
+- Verification: hermetic tests on a constructed Thumb blob; reproduce the E9627/E9628 chain
+  (`0xB818B2` <- `0x6CC5F8` <- `0x6BB1FC` <- three vtable methods with their RTTI names) in one call.
+- Expected saving: about 8-10 turns per caller-chain question down to 1.
