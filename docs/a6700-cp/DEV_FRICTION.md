@@ -745,21 +745,21 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-065 Co-sim not byte-identical under host load (experimental fold patch; synchronous path under test)
 - Type: bug
 - Category: runs/rungs
-- Status: in progress (implementer stress-testing the committed harness)
+- Status: done (a12f451c0: explicit link delivery barrier; 16/16 parallel stress runs byte-identical, gated and ungated)
 - Occurrences:
   - 2026-12-09 P-003A: run p003a-fold3 (uncommitted fold-sample patch) diverged by 4-8 CP instructions from epoch 33430 while a second run started next to it; suspected thin ordering margin for link frames released at a boundary.
 
 ### F-066 Concurrent run starts: CP QEMU ENOMEM reading inputs over /mnt/c, run marked hung only after 300 s
 - Type: bug
 - Category: runs/rungs
-- Status: in progress
+- Status: done (a12f451c0: early death -> crashed within ~15 s; ENOMEM = 9p p9_tag_alloc fragmentation on /mnt/c reads, one retry after 10 s recorded as start_attempts)
 - Occurrences:
   - 2026-12-09 P-003A: two runs started at the same moment; CP exited after 1 s with "Cannot allocate memory", gate_run waited for its 300 s watchdog.
 
 ### F-067 Rolling pair saves are not reachable from `a6700_gate_run`; a wrapper had to append the harness flags
 - Type: improvement
 - Category: runs/rungs (turn-sink)
-- Status: open
+- Status: done (a12f451c0: --save-tag/--save-from/--save-every/--save-keep)
 - Occurrences:
   - 2026-12-09 P-003 item 2: one ungated run from rung e9590 saved `p003-e35000` to `p003-e60000` with `--pair-save p003 --snapshot-at-epoch 35000 --pair-save-every 5000 --pair-keep 6`. `a6700_gate_run` builds the cosim argv itself (`--load-pair`, `--stop-at-epoch` only), so the run went through its `build_plan` and `run_plan` in a short wrapper (`artifacts/a6700-boot/analysis/notes/p003-rungs/launch_rolling.py`). `--pair-keep` defaults to 2 and silently drops older rungs, so the save flags must be passed together.
   - Idea: `a6700_gate_run --save-every N --save-tag TAG --save-from EPOCH --save-keep K`, printing the rung names written at the end.
@@ -783,7 +783,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-070 Harness verdict `error` hides the QEMU load failure behind it (same class as F-066)
 - Type: improvement
 - Category: runs/rungs
-- Status: open
+- Status: done (a12f451c0: qemu_cause in the verdict reason)
 - Occurrences:
   - 2026-12-09: in a batch of six parallel verification loads, five reached and the sixth plus the e9590 reference ended with `harness verdict: error (unexpected harness error ... ConnectionResetError)`. The cause is in `ap/run.out`: `rom: ... av-cam.bin: Cannot allocate memory` (15 GB host, other runs active). The harness receipt shows only the QMP traceback. Both passed when rerun one after the other.
   - Idea: on a QMP reset the harness appends the last error line of the QEMU runner output to the verdict reason; batch runners cap concurrency by free RAM.
@@ -807,7 +807,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-073 Gate-run launched from a WSL shell without a wait exits silently; the run directory and log were never created
 - Type: bug
 - Category: tooling
-- Status: open
+- Status: done (a12f451c0: --detach)
 - Occurrences:
   - 2026-12-09 E9635: `wsl -d Debian -e bash -lc '... nohup a6700_gate_run ... > log 2>&1 & echo launched'` printed "launched", but no log file and no run directory were created. The monitor armed on the expected verdict expired with no event. The same command with `sleep 30` after the `&` started the run and printed the option check.
   - Idea: `a6700_gate_run` (or the launcher) writes its first line to the log and creates the run directory before it detaches, and reports the child pid to the caller; the caller waits for that line before returning.
@@ -815,7 +815,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-074 Gated co-sim runs not repeatable under parallel host load (CP diverges at epochs 38046/44351, unmodified binary too)
 - Type: bug
 - Category: runs/rungs
-- Status: in progress (merged into the F-065 determinism investigation)
+- Status: done (a12f451c0: same root cause as F-065; gated runs 8/8 identical with the delivery barrier)
 - Occurrences:
   - 2026-12-09 P-003B: gm1-gm4 parallel, 2/4 diverged; barrier on 4/6 diverged; AP always identical.
 
@@ -836,7 +836,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-077 `wsl -e ... &` launches die when the call returns; needs setsid nohup
 - Type: bug
 - Category: tooling
-- Status: open (same class as F-073)
+- Status: done (a12f451c0: --detach starts its own session)
 - Occurrences:
   - 2026-12-09 P-003B.
 
