@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-116
+Next free id: F-117
 
 Entry format:
 
@@ -396,13 +396,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Tool sketch (turn-sink only): `a6700_gate_run ... --watch cp:ADDR+LEN:w` -> every store to the range with pc, value, icount and epoch (plugin memory callback, log-only), plus a last-writer table for the whole CP RAM at the end of the run
 - Idea: see the review `artifacts/a6700-boot/analysis/notes/perf/re_pipeline_review.md`, recommendation 1.
 
-### F-111 Research notes E9636 to E9641 have no evidence record, so tracked tables cannot cite them
-- Type: improvement
-- Category: workflow
+### F-116 Gate summary reports a refused run as clean (launcher_rc 0, no refusal, "13 of 13 never hit")
+- Type: bug
+- Category: runs/rungs
 - Status: open
 - Occurrences:
-  - 2026-12-09 Rec 5 (F29 hypothesis table): half the F29 evidence is in git-ignored notes only; the table cites them as `note:E96NN`, which `frontier_check` can resolve only on a host with the notes (format-only in CI). Cost: a third reference form in the checker.
-- Idea: publish a record per confirmed or refuted hypothesis row (review section (d) item 4), then replace the `note:` refs.
+  - 2026-12-09 E9639 (`e9639-g1`): `--machine-barrier` with the e9634 binary was refused at pair resume (harness verdict `error (exit 2)`, epoch 32900). The run's `gate.json` still says `launcher_rc: 0`, `refusal: []` and warns "13 of 13 label(s) never hit", which reads as a clean run with no hits. The verdict is only in the console and `harness.json`. Cost: one run, and a wrong "not reached" reading until the harness receipt was opened.
+- Idea: copy the harness verdict and exit code into `gate.json` and exit nonzero from `a6700_gate_run`; have `--machine-barrier` check the binary's barrier properties before launch (the dry run did not catch it, E9639).
 
 ## Proposals
 

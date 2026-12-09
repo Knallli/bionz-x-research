@@ -125,7 +125,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9635"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9636, E9639-E9641"
     },
     "qemu-a7c": {
       "title": "QEMU sony-a7c machine",
@@ -7824,9 +7824,13 @@
       "active_claims": [
         "C25",
         "C32",
-        "C33"
+        "C33",
+        "C9255",
+        "C9257"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C9254"
+      ]
     },
     "qemu.a6700-crypt-window": {
       "area": "qemu-a6700",
@@ -8033,12 +8037,14 @@
         "C9143",
         "C9144",
         "C9145",
-        "C9151"
+        "C9151",
+        "C9256"
       ],
       "inactive_claims": [
         "C44",
         "C45",
-        "C8656"
+        "C8656",
+        "C9254"
       ]
     },
     "qemu.a6700-pcie-ep": {
@@ -8589,7 +8595,10 @@
         "C9230",
         "C9234",
         "C9246",
-        "C9247"
+        "C9247",
+        "C9253",
+        "C9258",
+        "C9260"
       ],
       "inactive_claims": [
         "C69",
@@ -8621,7 +8630,8 @@
         "C1184",
         "C1185",
         "C8624",
-        "C8626"
+        "C8626",
+        "C9256"
       ],
       "inactive_claims": []
     },
@@ -8683,7 +8693,8 @@
         "C9217",
         "C9233",
         "C9236",
-        "C9241"
+        "C9241",
+        "C9261"
       ],
       "inactive_claims": []
     },
@@ -8723,14 +8734,23 @@
         "C9241",
         "C9242",
         "C9243",
-        "C9244",
         "C9245",
-        "C9247"
+        "C9247",
+        "C9248",
+        "C9249",
+        "C9250",
+        "C9251",
+        "C9252",
+        "C9258",
+        "C9259",
+        "C9260",
+        "C9261"
       ],
       "inactive_claims": [
         "C9211",
         "C9222",
-        "C9235"
+        "C9235",
+        "C9244"
       ]
     },
     "qemu.a6700-cp-vdf": {
@@ -8778,9 +8798,16 @@
         "C9241",
         "C9242",
         "C9243",
-        "C9244",
         "C9245",
-        "C9247"
+        "C9247",
+        "C9248",
+        "C9249",
+        "C9250",
+        "C9251",
+        "C9252",
+        "C9258",
+        "C9259",
+        "C9260"
       ],
       "inactive_claims": [
         "C9202",
@@ -8788,7 +8815,8 @@
         "C9211",
         "C9222",
         "C9228",
-        "C9235"
+        "C9235",
+        "C9244"
       ]
     },
     "qemu.a6700-cp-pages": {
@@ -55011,6 +55039,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9261",
+        "file": "9634-a6700-a-diagnostic-input-15-pulse-reaches-the-devpanel-walker-with-tag-0x25-and-does-not-release-the-parked-0x0119-entry.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9634-a6700-a-diagnostic-input-15-pulse-reaches-the-devpanel-walker-with-tag-0x25-and-does-not-release-the-parked-0x0119-entry.md"
@@ -55078,7 +55113,7 @@
         "kind": "claim",
         "id": "C9244",
         "file": "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -55103,9 +55138,171 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9248",
+        "file": "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9258",
+        "file": "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md"
+      }
+    ],
+    "E9636": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9248",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9249",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9250",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9251",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9252",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9260",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "open"
+      }
+    ],
+    "E9639": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9250",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9251",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9252",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9253",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9254",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9256",
+        "file": "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9640": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9254",
+        "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9255",
+        "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9256",
+        "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9257",
+        "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
+        "status": "open"
+      }
+    ],
+    "E9641": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9258",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9259",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9260",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9261",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -64264,6 +64461,18 @@
       "qemu-a6700"
     ],
     "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md": [
+      "qemu-a6700"
+    ],
+    "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md": [
+      "qemu-a6700"
+    ],
+    "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md": [
+      "qemu-a6700"
+    ],
+    "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md": [
+      "qemu-a6700"
+    ],
+    "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

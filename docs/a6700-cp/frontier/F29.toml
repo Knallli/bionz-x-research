@@ -10,14 +10,14 @@
 id = "F29"
 statement = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero; in the co-sim that flag is zero only at the two init executes (epoch 32901), before the park (32931). The AP waits in AWAIT<1>."
 updated = "2026-12-09"
-facts = ["C9237", "C9242", "C9246", "note:E9636", "note:E9641"]
+facts = ["C9237", "C9242", "C9246", "C9248", "C9249", "E9636", "E9641"]
 
 [[hypothesis]]
 id = "F29-H1"
 statement = "Readiness reset (H-restart): on a real camera the readiness word Z+0x5C returns to 0 after the park (one of the four stores 0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A, or a rebuilt accessor), so the next execute zeroes the flag and runs the tag-2 walk."
 status = "open"
-evidence_for = ["note:E9636", "note:E9639"]
-evidence_against = ["note:E9639"]
+evidence_for = ["E9636", "E9639"]
+evidence_against = ["E9639"]
 owner_note = "The four stores and their callers are [O-neg] in e9639-g2 (32900 to 60000); that is a fact about the window, not the firmware. Owning class of vtable 0xD32E50 has no constructor; VdfRawPinManager vt+0x14 has 483 sites."
 
 [hypothesis.discriminator]
@@ -29,8 +29,8 @@ text = "One recorded window: who-wrote on Z+0x5C for both accessors (0x1234F28, 
 id = "F29-H2"
 statement = "Owner mismatch: a DevPanel record whose word E+0 has nonzero low 24 bits (or a nonzero subsystem owner [S+4]) zeroes the flag through bne 0x1F8922."
 status = "open"
-evidence_for = ["note:E9636"]
-evidence_against = ["note:E9639"]
+evidence_for = ["E9636"]
+evidence_against = ["E9639"]
 owner_note = "E+0 and [S+4] are 0 in all 54,196 compares of e9636-dp1, so the branch never fires in the window. The producer of E+0 is not located."
 
 [hypothesis.discriminator]
@@ -42,8 +42,8 @@ text = "who-wrote on E+0 of the pooled record and on [S+4]: if the writer copies
 id = "F29-H3"
 statement = "P2 / route R1: a SystemCmdSysv record executed on the DevPanel subsystem runs the ungated tag-2 walk at 0x1F5980 and releases the entry."
 status = "open"
-evidence_for = ["C9223", "note:E9641"]
-evidence_against = ["note:E9641"]
+evidence_for = ["C9223", "C9259", "E9641"]
+evidence_against = ["C9259", "E9641"]
 owner_note = "In e9641-a and e9616-a1 the SysV execute 0x1F5910 runs only on subsystem 0x12059C0, never on the DevPanel (0x1239438). No sender of a DevPanel SysV is known. e9641-a had no input-15 stand-in."
 
 [hypothesis.discriminator]
@@ -55,8 +55,8 @@ text = "a6700_cp_waits: which task or queue would post a SysV record for the Dev
 id = "F29-H4"
 statement = "P3: a SystemCmdPinRequestDisconnect message (factory 0xFD15C4 slot 1043, ctor 0xC1244E, execute 0x5A542C) runs the ungated tag-2 walk at 0x5A5512 on the DevPanel subsystem."
 status = "open"
-evidence_for = ["note:E9641"]
-evidence_against = ["note:E9641"]
+evidence_for = ["E9641", "C9258"]
+evidence_against = ["E9641"]
 owner_note = "Entry, walk and ctor have 0 hits in e9641-a (without input-15 stand-in). The sender is unknown; if it is an AP ADF command the co-sim AP never sends, this is missing AP input."
 
 [hypothesis.discriminator]
@@ -68,7 +68,7 @@ text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/
 id = "F29-H5"
 statement = "Missing hardware model: the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) is not modelled. Without the cp-evr-diag-pulse=15 stand-in the DevPanel notify never runs and the 0x0119 request is not even a DevPanel record."
 status = "open"
-evidence_for = ["C9214", "C9215", "C9236", "note:E9641"]
+evidence_for = ["C9214", "C9215", "C9236", "C9261", "E9641"]
 evidence_against = ["E9634"]
 owner_note = "Precondition, not a release on its own: E9634 shows the stand-in pulse reaches the walker and does not release the entry. All P1 dynamics (E9635, E9636, E9639) come from stand-in runs, so they inherit this assumption."
 
@@ -106,6 +106,6 @@ text = "In the recorded window, who-wrote on the K byte of every DevPanel record
 id = "F29-H8"
 statement = "The 54 AP sends with qid 0x003E014D (DISP index 0x4D, same block as 0x0119) reach the CP and reset readiness or release the entry."
 status = "refuted"
-evidence_for = ["note:E9639"]
-evidence_against = ["note:E9640"]
+evidence_for = ["E9639"]
+evidence_against = ["E9640", "C9254"]
 owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. AP-local, not a CP input. Cost three tasks before refutation (review gap 9)."

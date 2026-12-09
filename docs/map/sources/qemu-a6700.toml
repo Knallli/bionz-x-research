@@ -27,7 +27,7 @@ map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run
 the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens
 the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only
 `0x90040193` pid `0x4037` imaging row."""
-evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9635"
+evidence_span = "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9636, E9639-E9641"
 reviewed = "2026-11-30"
 # deep_reviewed lists only records read IN FULL: E9205-E9244 (earlier rounds), E9259,
 # E9290-E9304 and E9308-E9314 (later registration rounds). E9245-E9258, E9260-E9289 and
@@ -298,6 +298,9 @@ records = [
   "E9626-E9633",
   # E9634-E9635 (CP side, 2026-12-09): the opt-in input-15 diagnostic stand-in (E9634: the pulse reaches the DevPanel walker with tag 0x25 and does not release the parked 0x0119 entry) and the literal walk tags of DevPanelCmdOutv with the CP firmware flag gate (E9635) (claims C9233-C9247; C9222 retracted by C9240).
   "E9634-E9635",
+  # E9636, E9639-E9641 (CP and AP side, 2026-12-09): the DevPanel flag zero writers (E9636), the readiness writers and the 0x003E014D id (E9639), the AP route of those sends (E9640), and the release-walk inventory with the stand-in-free run (E9641) (claims C9248-C9261; C9244 retracted by C9248; C9254 refuted).
+  "E9636",
+  "E9639-E9641",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5432,7 +5435,8 @@ evidence = ["E9635"]
 [[claim]]
 id = "C9244"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
-status = "open"
+status = "retracted"
+superseded_by = "C9248"
 text = "E9635 [U]: the writer of the zero value of [[fb+4]+0x30] is the path 0x1F8922 (movs r1,#0), which runs only at the start of the window. Its branch condition, and the decode of 0x1F88F0 (cmp r0,#4) with the vt+0xC4 result, are not determined. Next gate: 0x1F8922 and 0x1F88F0, log-only, from rung e9590, with an observer-free control before any stop claim (E9211)."
 evidence = ["E9635"]
 
@@ -5456,3 +5460,101 @@ entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
 status = "open"
 text = "E9635 [I, open]: the first unreached link for the 0x0119 release is a DevPanel Outv execute with [[fb+4]+0x30] equal to zero after epoch 32931. It is not reached in 27,099 DevPanel executes (g6). The frontier is on the CP side at the firmware state flag, with the AP blocked behind it. The hardware source of the trigger is not shown [U]."
 evidence = ["E9635", "E9634"]
+
+[[claim]]
+id = "C9248"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9636 [O, static decode of the DevPanel execute 0x1F8884 and of the SubsystemAccessor vtable 0xD06C04; [A] the runtime accessor uses that vtable]: the release flag [[fb+4]+0x30] is zeroed only at 0x1F8922, reached from two branches: readiness zero at 0x1F88BE (which first sets readiness to 1 at 0x1F8916) and owner mismatch at 0x1F88E4 (the masked [[fb+4]+4] against the masked record word 0). The status branch 0x1F88F0 never zeroes the flag; at each execute it adds 1, or 2 on the status-0x12 path. This answers the zero-writer question of C9244."
+evidence = ["E9636", "E9635"]
+
+[[claim]]
+id = "C9249"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9636 [O, gate run e9636-dp1 from rung e9590 with the input-15 stand-in, epochs 32901 to 59999]: the flag has two zero writes, both at epoch 32901 (the readiness initialisation of the two DevPanel accessors). The owner branch is taken 0 times in 54,196 compares (both masked words are 0). The status is 0 in all reads, so the flag climbs by one per execute, and the tag-2 release walk 0x1F8A16 runs only at epoch 32901 (2 hits)."
+evidence = ["E9636"]
+
+[[claim]]
+id = "C9250"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "inference"
+text = "E9636 [I]: after the park at epoch 32931 the release walk stays closed in the co-sim, because the flag climbs and neither zero path fires. It could open only through a direct store to readiness [[fb+8]+0x5C] or to the flag [[fb+4]+0x30] outside the vtable setters, or through a DevPanel record whose word 0 has nonzero low 24 bits under a zero owner. Neither was observed. The readiness stores were checked in E9639; the direct stores to the flag were not checked."
+evidence = ["E9636", "E9639"]
+
+[[claim]]
+id = "C9251"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9639 [O, query of the 904 writes to offset 0x5C filtered by base [rX+8], and gate run e9639-g2, epochs 32900 to 59999]: four stores write the readiness word through a base loaded from [obj+8] (0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A). In the window none of them, and none of their callers, executes: 11 of 13 gates are zero while the readiness gate and the control fire. The only confirmed writer of the DevPanel readiness word on an executed path is the setter vt+0x3EC at 0x1F8920, reached at the first execute only (E9636)."
+evidence = ["E9639", "E9636"]
+
+[[claim]]
+id = "C9252"
+entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
+status = "open"
+text = "E9639 [U]: the producer of the record word 0 (E+0) and of the subsystem owner word [S+4] is not located. In every DevPanel owner compare of e9636-dp1 both are 0, and the sampled AP payloads carry word 0 = 0. A nonzero owner, which would zero the flag through the owner branch, has not been observed in any run."
+evidence = ["E9639", "E9636"]
+
+[[claim]]
+id = "C9253"
+entities = ["qemu.a6700-adf"]
+status = "verified-offline"
+text = "E9639 [O, decode of the DISP dispatch table 0x1BC13A (116 cases) and gate run e9639-g3]: the table sends indexes 0x4D and 0x4F to block 0x1BC46A, which is also the block of the 0x0119 request (index 0x19) and of 0x0329 (index 0x29). In e9639-g3 the dispatch fires once in the window, at epoch 32931 with index 0x19, and none of the 54 sends with id 0x003E014D is dispatched. The static mapping stands; the reading that those sends reach it is refuted by C9254."
+evidence = ["E9639"]
+
+[[claim]]
+id = "C9254"
+entities = ["qemu.a6700-uipc", "qemu.a6700-cp-link"]
+status = "refuted"
+text = "The 54 AP sends with qid 0x003E014D reach the CP DISP block 0x4D (the low half of the id) and can reset DevPanel readiness or release the parked entry. Refuted by E9640 [O]: the sends take the AP-local ioctl route on the UIPC driver (bit 15 of the qid is clear), the queue transport is not reached (0 hits), and no link request carries that destination in the run to epoch 60000. This refutes the reading of E9639 sections 0 and 3."
+evidence = ["E9640", "E9639"]
+
+[[claim]]
+id = "C9255"
+entities = ["qemu.a6700-uipc"]
+status = "verified-offline"
+text = "E9640 [O, static decode of libosal_uipc.so and gate run gate-e9640-a, epochs 32900 to 60000]: the 56 OSAL sends enter the sync core __osal_snd_sync_msg (0x61E8). With bit 15 of the qid clear, the core tail-calls u_osal_snd_sync_msg (0x3A98), which issues ioctl (stub 0x2530) on the UIPC descriptor with the qid and message block. The queue transport call blr [queue+0x10] at 0x62F0 is not reached (0 hits)."
+evidence = ["E9640"]
+
+[[claim]]
+id = "C9256"
+entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9640 [O, link logs of gate-e9640-a and e9639-g3, epochs 32900 to 60000]: the AP publishes 41 numbered requests, none with destination 0x003E014D. The CP pulls the same 41 (E9640_PULL, 41 hits, epochs 32905 to 59056), and the link logs have no refusal, drop or local-route line. The 54 sends with qid 0x003E014D do not cross the link in the window."
+evidence = ["E9640", "E9639"]
+
+[[claim]]
+id = "C9257"
+entities = ["qemu.a6700-uipc"]
+status = "open"
+text = "E9640 [U]: the consumer of the AP-local qid 0x003E014D is not identified. The kernel routing of that qid is not gated and no kernel symbol is in the artifacts. Next boundary: a gate on the receive side (osal_rcv_msg_tmo at 0x6468) or on the ioctl call site, in one new gate run that is not yet authorised."
+evidence = ["E9640"]
+
+[[claim]]
+id = "C9258"
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
+status = "verified-offline"
+text = "E9641 [O, static walk inventory of the walker 0x6D138C through the vt+0x78 forwarder, read-only]: three release-capable tag-2 walk sites exist. P1 is the DevPanel execute 0x1F8884 (tag 2 at 0x1F8A1E, gated by [[fb+4]+0x30]). P2 is the SystemCmdSysv execute 0x1F5910 (tag 2 at 0x1F5980, ungated). P3 is the SystemCmdPinRequestDisconnect execute 0x5A542C (tag 2 at 0x5A5512, ungated). About 60 of 132 computed-tag vt+0x78 sites are not analysed."
+evidence = ["E9641", "E9635"]
+
+[[claim]]
+id = "C9259"
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9641 [O, gate run e9641-a without the input-15 stand-in, epochs 32900 to 60000]: the DevPanel walk and flag gates are 0 (0x1F8A06, 0x1F8A1E, 0x1F8922, 0x1F88E4), the P3 entry, walk and constructor are 0, and the SysV execute 0x1F5910 runs 813 times with r2 = 0x12059c0 in every hit, never on the DevPanel subsystem 0x1239438. P2 and P3 do not release the DevPanel entry in this window."
+evidence = ["E9641"]
+
+[[claim]]
+id = "C9260"
+entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
+status = "open"
+text = "E9641 [I, open]: the release routes left after this study are P1 with a readiness reset or an owner mismatch (both triggers unknown; C9248), P3 with a disconnect sender that is not identified (if it is an AP ADF command that the co-sim AP never sends, the missing input is on the AP), and P2 with a SysV record on the DevPanel subsystem (no sender known). None of them is shown on a live path."
+evidence = ["E9641", "E9636"]
+
+[[claim]]
+id = "C9261"
+entities = ["qemu.a6700-cp-vph", "qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9641 [O, gate run e9641-a]: without the unit-2 input-15 stand-in (cp-evr-diag-pulse=15), the DevPanel notify and its walks do not run in the co-sim. The sys-event control fires 813 times (the VdfDisplay ticks only), against 27,912 in the stand-in runs (E9636, E9639). The DevPanel release route of E9635 is therefore not exercised by the default co-sim; this is the missing hardware model of C9236."
+evidence = ["E9641", "E9634"]

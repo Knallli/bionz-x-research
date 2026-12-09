@@ -5,7 +5,7 @@
 [findings]
 # First record of the current batch. When a new batch starts, fold the rendered update block of
 # FINDINGS.md into a hand-written "Earlier update" paragraph above the region, then move this on.
-update_from = "E9634"
+update_from = "E9636"
 # Frontier items (map ids) shown in the FINDINGS update, the AGENTS checkpoint and CURRENT_STATE.
 frontiers = ["F29"]
 # Section (g) lists every ILCE-6700 record from this number on; earlier lines stay hand-written.
