@@ -173,14 +173,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9629: `disassemble_function` on appFw `run_i` returned 3085 instructions, over the reply limit; the reply was saved to a file as one JSON line. Counting its call instructions with a regex blew the time limit. Reading it with `json` in a short script took 2 calls.
 - Idea: a `max_lines` or `calls_only` option on `disassemble_function`, or a plain text dump of the listing beside the JSON.
 
-### F-028 "Standing" was used for a per-tick stack slot in E9633 and E9630, so a DevPanel "standing accessor" was sought that does not exist
-- Type: bug
-- Category: docs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9631: E9633 section 6 called the VdfDisplay accessor 0x2B73D74 "standing", and E9630 asked for a DevPanel "standing accessor" analogous to it. The gate log shows the accessor address is rebuilt by the executor (`0x6D102C`, LR `0x6D1031`) on each of 814 ticks at the same stack slot, so there is no standing object to find. The label cost one wrong search (the DevPanel analogue) and one static chase of the wrong structure. Fix: E9631 section 5 records the correction; E9630 and E9633 need a pointer to it.
-- Idea: a gate-log rule that a fixed address reused by a constructor counts as a per-call slot, not a standing object (check the constructor's LR against the hit count, one line in the gate summary).
-
 ### F-029 Vtable constructor search must use the group start (base - 8)
 - Type: improvement
 - Category: docs/map
@@ -264,18 +256,10 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9637: `cd && N=... && PY=... && nohup ... &` on one line, then `nohup ... "$N/..."` on the next lines: the first run started and the other two failed at once with `Permission denied` on an empty path. A `wsl ... ninja &` started in a short call was stopped ("interrupted by user", exit 2) when the call returned, and `nohup sh -c` with nested quotes wrote no log. What worked: a launch script file run with `bash`, under `run_in_background` for the whole call. `chmod +x` on a `/mnt/c` file in Git Bash did not give execute permission in WSL (exit 127); `bash script` works.
 - Idea: write launch scripts to files, run them with `bash`, and never put `&` after `&&`.
 
-### F-063 Vtable slot labels in E9631 and E9634 were wrong; `a6700_refs vtable` shows the real slot
-- Type: bug
-- Category: analysis
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9635: E9634 said the SysV handler `0x1F5910` is vt+0x40 of vtable `0xD047E0`. That vtable is `SystemCmdInit` (vt+0x14 is `0x1F57F8`). `a6700_refs vtable 0xD0480C` shows `SystemCmdSysv` with vt+0x14 = `0x1F5910`. E9631 also called `0x1F5910` the vt+8 handler; vt+8 of that vtable is `0x1F575C`.
-  - Action: the corrected slots are recorded in the E9635 notes; the old labels are not re-edited here.
-
 ### F-068 Rung identity digest changes with the saving checkout and with default-on options, so `select_rung` cannot pick the new rungs
 - Type: bug
 - Category: runs/rungs
-- Status: open (inferred from the manifests; a run from the main checkout not yet tested)
+- Status: open (major: identity digest over repo-relative paths and normalized default-on options changes rung identity semantics, so per the promotion rule it needs a proposal; 1 occurrence; loads work today through the recorded rebind)
 - Occurrences:
   - 2026-12-09: `identity_sha256` of e9590 is `5e569190...`; of the six p003 rungs `6673af85...`. Two causes in the manifest diff: the CP file paths of e9590 sit under `C:\Users\rahns\Dev\bionz-x-research\...`, those of p003 under the snapshot tree; and the AP `ap_args` of e9590 carry the explicit legacy option list (`cp-link-bell=on,...`), while p003 records the rebuilt binary's defaults. Loads still work through the recorded rebind (verified with preset e9590), but `select_rung` compares the digest only, so a run from another checkout reports "other identity" for every rung.
   - Idea: digest over repo-relative paths and file hashes; normalize default-on options in the identity; then `gate_run --rung auto --epoch E` can call `select_rung`.
@@ -324,13 +308,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9634/E9635 documentation brief.
 
-### F-082 `a6700_summaries --write` renders the AGENTS checkpoint by plain template join: a frontier title without a final period runs into the next sentence
-- Type: bug
-- Category: tooling
-- Status: open (fixed in this change by a period on the F29 title; the template should end the title sentence itself or validate the title)
-- Occurrences:
-  - 2026-12-09 E9634/E9635 documentation brief (AGENTS line read "...AWAIT<1> F26 needs go-ahead").
-
 ### F-083 Bare `python3` in Git Bash resolves to the Microsoft Store alias on this host; the venv interpreter must be used
 - Type: improvement
 - Category: tooling
@@ -341,7 +318,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-085 Canonical WSL base tree predates the E9613 core patches (plugin-gen.c, tcg-accel-ops-rr.c); build-tree guard warns on every HEAD build
 - Type: bug
 - Category: build
-- Status: open (refresh the canonical tree from the E9613 patch set; owner check)
+- Status: open (owner action: refresh the canonical WSL base tree from the E9613 patch set; touches the pinned rung base, so not done by an implementer; build_qemu.sh only warns)
 - Occurrences:
   - 2026-12-09 P-004 package B.
 
@@ -362,7 +339,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-088 Gate file header names appFw.so for a label whose signature is in libosal_uipc.so; the module behind an AP gate hit had to be found by a rootfs search
 - Type: bug
 - Category: gates
-- Status: partly done (local header fix; open: optional `mod=` key on rel gates, checked by gate_run against the rootfs; plugin side same VMA lookup as F-092)
+- Status: partly done (wrong headers corrected in the git-ignored gate files e9616_ap and e9636_dp_ap, F-115 name fixed); open: optional `mod=` key on `rel` gates checked by gate_run against the rootfs, and module names on AP hit lines (plugin VMA lookup, same as F-092); improvement, not started (1 occurrence)
 - Occurrences:
   - 2026-12-09 E9636: `artifacts/a6700-boot/gates/e9616_ap_gates.txt` is headed "appFw.so (SHA e65fd595...)", but `OSAL_SND_SYNC_6458 rel 6458` is `__osal_snd_sync_msg` in `libosal_uipc.so` at `+0x6458`; that is the only rootfs file with the 16-byte signature. The gate still matched (`sig_miss=0`) because the hit module was the OSAL library. The appFw.so bytes at `+0x6458` are a string, which is why the first decode attempts failed.
 - Idea: name the module on each `rel` gate (`mod=libosal_uipc.so`) and check its signature in that module at gate load; `--find` could print the module for an address.
@@ -374,30 +351,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
-
-### F-119 Disassembly export is partial and offset from Ghidra; jump-table targets have no Ghidra function
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9642: `appfw-work/gates17/dis/kmod/osal_uipc.ko.txt` has no lines around 0x0FD0 to 0x0FFF and its function headers sit 0x28 above Ghidra's `.text` addresses. The ioctl jump table at 0x1075F8 points at 0x100FF8, 0x1013E8, 0x100C98 and 0x1007A0, where Ghidra has no function. Cost: the receive route for table index 7 stays undetermined.
-- Idea: export the full listing per module with its `.text` offset stated, and create functions at jump-table targets during import.
-
-### F-120 Grep tool does not find the import name in a binary that a file-scoped search does find; whole-tree scans pass the 120 s foreground limit
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9642: a directory-scoped Grep over `usr_full/` returned "No files found" for `u_osal_reg_sync_msg_queue_cb`, while the same pattern on `lib/libosal_uipc.so` alone matched; a `grep -a` loop found the importers. The literal scan over 50,549 files ran into the 120 s limit and went to the background. Cost: about 4 turns and a background wait.
-- Idea: `a6700_refs` (or a small `binsearch` subcommand) that indexes import names and byte patterns of the module tree once, and reports importers per symbol.
-
-### F-121 A 32-bit qid literal is not a complete receiver search; split movz/movk immediates and table-built qids are missed
-- Type: improvement
-- Category: workflow
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9642: a literal scan for 0x003E014D over `usr_full/` found 0 files, so the AP-local receiver could not be located statically. The brief could not say whether the qid is built from halves (0x014D, 0x003E) or a dynamic id. Cost: one scan and an open [U] row.
-- Idea: a brief for an AP receiver question names the registration request codes (0x80000008 and its sub-flag) and the object key, and asks the call-site search for both halves of the qid.
 
 ## Proposals
 
@@ -424,24 +377,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-117 CP waits: OSAL queue senders have no constant id, and WSL tool runs need the WSL venv
 - Type: improvement
 - Category: tooling
-- Status: open
+- Status: partly done (WSL venv documented in docs/A6700_SESSION_SETUP.md section 2.13); open: `a6700_cp_waits --run` cannot name OSAL queue senders because no recorded trace logs the queue id at `osal_snd_msg` entry; needs a send-log in the window_trace plugin (emulators) or a gate with `regs=r0` on the send entry joined by queue id (a new join, major: P- proposal at 3 occurrences, now 1)
 - Occurrences:
   - 2026-12-09 Rec 2 implementer: `a6700_cp_waits` names the OSAL queue of 124 of 144 sleeping CP tasks at rung e9590, but none of the 1222 `osal_snd_msg`/`osal_snd_sync_direct` call sites passes a constant queue id, so "who signals this queue" stays empty statically; system `python3` on WSL had no capstone (the repo venv on WSL has it); cost about 3 turns
 - Idea: join the a6700_trace send log (queue id at the `osal_snd_msg` entry) into `--run`; document the WSL venv in host setup.
 
-### F-122 angr 10 API drift breaks code written from older angr examples
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 Gap 8 implementer: with `angr==10.0.8` (Python 3.14) `import claripy` fails (it is `angr.claripy`), AST objects have no `leaf_asts()`, and `state.inspect.<var>` is deprecated for `state.inspect.attrs.<var>`; `a6700_symreach` carries shims (`_claripy`, `_attrs`); cost about 3 turns
-- Idea: keep the angr pin in `requirements-tools.txt`; upgrade only together with the symreach fixture tests.
-
-### F-123 Symbolic runs need concrete message objects the rung does not name
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 Gap 8 validation: for 0x1F8884 the message argument r1 is not known at a rung, so it was made symbolic and the `MsgAccessor vt+8` call was replaced with `--skip-call 0x1F889A=0x1234E18` (E from the E9636 gate samples); symbolic-pointer loads then error 5 states and add `reg_r0 + 4 == 4` artefacts; cost about 2 turns
-- Steps (turn-sink only): look up a live argument value in a gate log, pass it as `--reg` or `--skip-call`, about 2 turns each time
-- Tool sketch (turn-sink only): `a6700_symreach --args-from RUN LABEL` -> take r0..r3 of the first hit of a gate label as `--reg` values

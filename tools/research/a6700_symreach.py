@@ -239,6 +239,50 @@ def parse_sym(spec: str) -> tuple[str, int]:
     return expr, length
 
 
+ARG_REGS = ("r0", "r1", "r2", "r3")
+
+
+def args_from_log(lines, label: str, hit: int = 1, regs: Sequence[str] = ARG_REGS) -> dict[str, int]:
+    """F-123: the concrete ``regs`` of hit ``hit`` of gate ``label`` from ``pc_gates.log`` lines
+    (``REGS name=LABEL hit=N r0=0x.. ...``). Registers the gate did not log are left out; a gate with no
+    such hit is an error naming what the log has."""
+    seen = 0
+    for raw in lines:
+        if not raw.startswith("REGS "):
+            continue
+        kv = dict(tok.split("=", 1) for tok in raw.split()[1:] if "=" in tok)
+        if kv.get("name") != label:
+            continue
+        seen += 1
+        if kv.get("hit") != str(hit):
+            continue
+        out = {}
+        for r in regs:
+            v = kv.get(r)
+            if v is not None and re.fullmatch(r"0[xX][0-9a-fA-F]+|[0-9]+", v):
+                out[r] = int(v, 0)
+        if not out:
+            raise SymreachError(f"--args-from: hit {hit} of {label} logged none of {', '.join(regs)} "
+                                "(add regs=r0,r1,r2,r3 to the gate)")
+        return out
+    raise SymreachError(f"--args-from: gate {label} has {seen} REGS line(s) and no hit={hit} "
+                        "(regs= missing on the gate, a wrong label, or fewer hits)")
+
+
+def args_from_run(run: str, label: str, hit: int = 1, regs: Sequence[str] = ARG_REGS) -> dict[str, int]:
+    """Resolve RUN (path, ``<prefix>-<name>`` or name under A6700_RUNS) and read its CP gate log."""
+    from tools.research import a6700_gate_hits, a6700_gate_run, log_store
+    try:
+        run_dir = a6700_gate_run.resolve_run(run)
+    except a6700_gate_run.GateRunError:
+        run_dir = Path(run)
+    try:
+        logs = a6700_gate_hits.find_logs(run_dir, "cp")
+    except a6700_gate_hits.HitsError as exc:
+        raise SymreachError(f"--args-from: {exc}") from None
+    return args_from_log(log_store.iter_log_lines(logs[0][1]), label, hit, regs)
+
+
 def parse_kv(spec: str, what: str, need_value: bool) -> tuple[str, Optional[int]]:
     k, sep, v = spec.partition("=")
     if need_value and not sep:
@@ -506,6 +550,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--image", type=Path, help="flat code image (default: cpapp-b.bin)")
     ap.add_argument("--base", type=_int, help="load address of --image")
     ap.add_argument("--reg", action="append", default=[], metavar="rN=VALUE")
+    ap.add_argument("--args-from", nargs=2, metavar=("RUN", "LABEL"),
+                    help="F-123: take r0..r3 of a CP gate hit as --reg values (explicit --reg wins)")
+    ap.add_argument("--args-hit", type=int, default=1, metavar="N", help="which hit of LABEL (default 1)")
     ap.add_argument("--sym-reg", action="append", default=[], metavar="rN")
     ap.add_argument("--sym", action="append", default=[], metavar="ADDR:LEN")
     ap.add_argument("--skip-call", action="append", default=[], metavar="SITE[=VALUE]")
@@ -540,7 +587,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             img_name = args.image.name
         else:
             code, base, img_name = _image()
-        regs = dict(parse_kv(s, "--reg", True) for s in args.reg)
+        regs = {}
+        if args.args_from:
+            regs.update(args_from_run(args.args_from[0], args.args_from[1], args.args_hit))
+            regs = {k: v for k, v in regs.items() if k not in {r.lower() for r in args.sym_reg}}
+            print("a6700_symreach: --args-from " + " ".join(f"{k}=0x{v:X}" for k, v in regs.items()),
+                  file=sys.stderr)
+        regs.update(dict(parse_kv(s, "--reg", True) for s in args.reg))
         req = Request(entry=args.entry, target=args.target, thumb=not args.arm, regs=regs,
                       sym_regs=[s.lower() for s in args.sym_reg], sym_mem=[parse_sym(s) for s in args.sym],
                       skip_calls={int(k, 0): v for k, v in (parse_kv(s, "--skip-call", False) for s in args.skip_call)},

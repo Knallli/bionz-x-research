@@ -861,7 +861,9 @@ python3 -m tools.research.a6700_cp_waits --rung e9590 --run RUN  # via tools.res
 `python3 -m tools.research.a6700_cp_waits --setup --rung <rung>` (callable as
 `a6700_cp_waits.ensure_ready(store, rung)`). It needs:
 - the repository requirements (`capstone` among them) in the interpreter you use:
-  `python3 -m pip install -r requirements.txt` in your venv (WSL/Linux included);
+  `python3 -m pip install -r requirements.txt` in your venv (WSL/Linux included). In WSL run the
+  tool with the checkout's WSL venv (`venv/bin/python`, activated or by path), not the system
+  `python3`, which has no Capstone (F-117);
   `--no-signals` runs without Capstone and without the signal sites;
 - `cpapp-b.bin` at the path `a6700_address_map` names (extracted from the ILCE-6700 firmware
   dump, section 2.7); the `a6700_refs` index is built from it on first use;
@@ -911,6 +913,14 @@ python3 -m tools.research.a6700_symreach --rung p003-e35000 --entry 0x1F8884 --t
   (via 0x1F8916 and 0x1F8922), owner mismatch (`E+0` low 24 bits nonzero while readiness != 0, via
   0x1F8922), and a new lead: flag `[[fb+4]+0x30] == 0xFFFFFFFF` with matching owner (the +1 at
   0x1F893A wraps to 0). The first two match E9636 by hand.
+- `--args-from RUN LABEL [--args-hit N]` (F-123) takes r0..r3 of hit N (default 1) of a CP gate from
+  the run's `cp/pc_gates.log` as `--reg` values (the gate needs `regs=r0,r1,r2,r3`; RUN is a path,
+  `<prefix>-<name>` or a name under `A6700_RUNS`). Registers named by `--sym-reg` stay symbolic and an
+  explicit `--reg` wins. The values used are printed to stderr.
+- angr 10 API (F-122): `claripy` is `angr.claripy`, AST objects have no `leaf_asts()`, and
+  `state.inspect.<var>` is `state.inspect.attrs.<var>`; the tool's `_claripy`/`_attrs` shims cover
+  this. Keep the pin in `requirements-tools.txt` and upgrade angr only together with
+  `tests/test_a6700_symreach.py`.
 - Python, not Rust: angr orchestration with no hot path of its own.
 
 **Inputs and setup.** `python -m tools.research.a6700_symreach --setup` (callable as
@@ -930,6 +940,32 @@ Each missing input stops the tool with the command that fixes it.
 back to `\\wsl.localhost\<distro>\home\...` (distro: `A6700_WSL_DISTRO`, `WSL_DISTRO_NAME`, else the default
 from `wsl.exe -l -q`). `a6700_gate_hits`, `a6700_trace`, `a6700_ram --store` and `a6700_symreach --store`
 use it.
+
+### 2.15 Whole-tree binary searches on the AP side (`a6700_binsearch`, F-120, F-121)
+
+The Grep tool misses names inside binaries and a whole-tree `grep -a` over `usr_full/` (about
+50,000 files) runs past the 120 s foreground limit. Use:
+
+```sh
+python -m tools.research.a6700_binsearch importers osal_reg_sync_msg_queue_cb   # dynsym importers/exporters, ~10 s
+python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]    # literal, movz/movk pairs, lone low half
+```
+
+- `qid` reports three kinds of sites per AArch64 ELF: the little-endian literal, a `movz`/`movk`
+  pair that builds the id in one register (low half `hw=0`, high half `hw=1`, within `--window`
+  instructions) and a lone low half (weak candidates). Ids built from tables, arithmetic or run-time
+  values are not found; a zero result is not proof that no receiver exists (F-121). A brief for an
+  AP receiver question names the registration request codes (`0x80000008` and its sub-flag) and the
+  object key, and asks for both halves of the qid.
+- Inputs and setup: the module tree `artifacts/a6700-boot/analysis/usr_full` (or `--root`) and
+  `pyelftools` from `requirements.txt`. A missing tree stops with a message naming it.
+
+**Disassembly exports (F-119).** Ad-hoc listings under `appfw-work/.../dis/` are not authoritative:
+they can be partial and their kernel-module addresses can sit at the ELF `.text` file offset instead
+of Ghidra's load address (0x28 apart for `osal_uipc.ko`). Read instructions from Ghidra
+(`disassemble_bytes` / `disassemble_function`) or `a6700_refs` instead. When a jump table points at
+code with no Ghidra function, add `[[program.<module>.function]]` entries for the targets to the
+annotation ledger (section 2.12) so the derived project gets them; the shared projects stay read-only.
 
 ## 3. Probe conventions
 

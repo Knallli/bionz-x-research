@@ -250,11 +250,17 @@ def render_index(ctx: Context) -> str:
     return "\n".join(rows)
 
 
+def _sentence(text: str) -> str:
+    """F-082: a frontier title joined into running text ends its own sentence."""
+    text = text.strip()
+    return text if not text or text[-1] in ".!?" else text + "."
+
+
 def render_checkpoint(ctx: Context) -> str:
     batch = ctx.batch()
     last = max(ctx.records)
     cfg = ctx.config["agents"]
-    frontier = " ".join(f"{item['id']}: {item['title']}" for item in ctx.frontiers())
+    frontier = " ".join(f"{item['id']}: {_sentence(item['title'])}" for item in ctx.frontiers())
     return cfg["template"].format(first=f"E{FIRST_A6700_RECORD}", last=f"E{last}",
                                   frontier=frontier, batch_first=batch[0].eid).strip()
 
@@ -262,7 +268,8 @@ def render_checkpoint(ctx: Context) -> str:
 def render_current(ctx: Context) -> str:
     batch = ctx.batch()
     dates = sorted(rec.date for rec in batch if rec.date)
-    frontier = " ".join(f"**{item['id']} ({item['state']}):** {item['title']}" for item in ctx.frontiers())
+    frontier = " ".join(f"**{item['id']} ({item['state']}):** {_sentence(item['title'])}"
+                        for item in ctx.frontiers())
     links = ", ".join(_link(rec, "evidence/") for rec in batch)
     withdrawn = _withdrawn_text(ctx)
     text = (f"**Latest ({batch[0].eid}-{batch[-1].eid}, {dates[-1] if dates else 'undated'}; rendered from the "

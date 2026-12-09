@@ -48,6 +48,26 @@ class ExpressionTests(unittest.TestCase):
         self.assertEqual(sr.parse_sym("[r2+8]+0x5C:4"), ("[r2+8]+0x5C", 4))
 
 
+class ArgsFromTests(unittest.TestCase):
+    LOG = ("HIT name=G hits=1 seq=0 vcpu=0 pc=0x1f8884 base=- icount=1 wall_ns=1\n"
+           "REGS name=G hit=1 r0=0x1705d04 r1=0x1234e18 r2=0x0 r3=unreadable aa32_cpsr=0x1f3\n"
+           "REGS name=G hit=2 r0=0x1 r1=0x2\n")
+
+    def test_from_log(self):
+        self.assertEqual(sr.args_from_log(self.LOG.splitlines(), "G"),
+                         {"r0": 0x1705D04, "r1": 0x1234E18, "r2": 0})
+        self.assertEqual(sr.args_from_log(self.LOG.splitlines(), "G", hit=2), {"r0": 1, "r1": 2})
+        with self.assertRaisesRegex(sr.SymreachError, "2 REGS line"):
+            sr.args_from_log(self.LOG.splitlines(), "G", hit=3)
+
+    def test_from_run_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            cp = Path(d) / "gate-x" / "cp"
+            cp.mkdir(parents=True)
+            (cp / "pc_gates.log").write_text(self.LOG, encoding="utf-8")
+            self.assertEqual(sr.args_from_run(str(cp.parent), "G")["r1"], 0x1234E18)
+
+
 class FenceTests(unittest.TestCase):
     def test_lead_receipts_are_refused_as_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
