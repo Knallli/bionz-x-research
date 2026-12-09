@@ -122,13 +122,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ## Entries
 
-### F-079 Concurrent implementers with uncommitted edits in shared harness and .c files; staging own hunks needed update-index
-- Type: improvement
-- Category: process
-- Status: open
-- Occurrences:
-  - 2026-12-09 P-003B and P-003 rungs (see F-069).
-
 ### F-085 Canonical WSL base tree predates the E9613 core patches (plugin-gen.c, tcg-accel-ops-rr.c); build-tree guard warns on every HEAD build
 - Type: bug
 - Category: build
@@ -139,7 +132,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-086 LTO and batched-flush speedups not measurable with 4-6 other QEMU runs on the host; needs one interleaved quiet-host A/B
 - Type: improvement
 - Category: perf
-- Status: in progress (owner approved 2026-12-09: one interleaved A/B pair on a quiet host, as a single exception to the no-verification-run rule; document the result, then close)
+- Status: deferred until the host is quiet (owner approved 2026-12-09: one interleaved A/B pair on a quiet host, as a single exception to the no-verification-run rule; document the result, then close). Also covers the batched flush in `pc_gate_trace` instead of the per-hit `fflush` (+11 % gated overhead; was P-003 item 5, moved here when P-003 closed).
 - Occurrences:
   - 2026-12-09 P-004 package B: normal 98.5/71.0/83.9 s vs LTO 62.8/107.7/100.5 s, identical output.
 
@@ -152,18 +145,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
 
 ## Proposals
-
-### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
-- Status: approved by the owner 2026-12-09; item 1 done (13125705c), item 4 not committed (no gain on a quiet host, one non-identical run), items 2/3 in progress
-- 1. Early stop: `a6700_gate_run --until-hit <labels>` stops once the gates of interest and a
-  positive control have hit (the run is a prefix of the same run, no fidelity impact). Small to
-  medium effort; e.g. 38 s instead of 145 s when the answer is in by epoch 40000.
-- 2. Denser rolling rungs (e.g. every 5000 epochs, about 11 GiB each): owner decides the storage
-  budget.
-- 3. Parallel width: 6-8 independent pairs fit the host (one pair = 1.65 cores, 0.7 GiB); this is
-  already allowed by the no-resource-tuning rule, only the default width is the owner's call.
-- 4. Fold the boundary sample into the cont round trip (estimated 10-20 %, medium effort).
-- 5. Batched flush in pc_gate_trace instead of per-hit fflush (+11 % gated overhead today).
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: proposed; owner decisions marked in the review
