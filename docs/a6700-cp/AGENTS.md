@@ -38,6 +38,11 @@ root file wins. For the full procedures, read
   (`docs/map/annotations/`), each with its evidence id. Prose alone is not enough.
 - E-ids: the coordinator allocates the next one, as highest + 1 across `docs/evidence`, the
   gates, the notes and `~/a6700-runs`.
+- A full evidence record is written when a hypothesis is decided (confirmed or refuted) or a new
+  blocker is found, not for every run. Runs in between go to the run notes.
+- The frontier work belongs to a strong model from the start: owning the hypothesis table,
+  choosing the next question and reading the C++ object model. Haiku takes the mechanical,
+  tool-checked steps, such as gate runs, counts and single decodes with a verifier.
 - When a hypothesis is confirmed or refuted, update its row in `frontier/F29.toml` and keep
   `frontier_check` passing.
 
