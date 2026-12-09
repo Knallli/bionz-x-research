@@ -28,6 +28,7 @@ AP_HW_ON = {
     "pciedma-irq-mask", "pciedma-strict", "cp-link-bell", "cp-link-pull", "cp-link-pull-defer",
     "cp-link-defer-all", "cp-link-bell-latch", "cp-link-bell-pulse", "cp-link-bell-ch1-pin",
     "cp-link-icdt-dma", "cp-link-serve-pull", "cp-link-serve-pull-split",
+    "gpio-key-idle-high",
 }
 # CP property name -> state field
 CP_HW_ON = {
