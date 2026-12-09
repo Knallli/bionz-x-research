@@ -107,6 +107,26 @@ class RamTest(unittest.TestCase):
             self.assertNotIn("indexed", info)
             self.assertEqual(again.ix.pages, self.ram.ix.pages)
 
+    def test_cp_regs_window_read(self) -> None:
+        # F-141: a cp-regs snap-blob section (instance = base >> 12) after the RAM pages
+        words = struct.pack("<4I", 1, 2, 0x55, 4)
+        sec = (bytes([ram.SEC_FULL]) + struct.pack(">I", 9) + ram.CP_REGS_SECTION
+               + struct.pack(">II", 0xF5411, 1) + struct.pack(">I", 3) + b"xyz"
+               + struct.pack(">II", 1, len(words)) + words + struct.pack(">I", 0))
+        blob = b"\0" * 100 + sec
+
+        class R:
+            size = len(blob)
+
+            def pread(self, pos, n):
+                return blob[pos:pos + n]
+
+        rr = ram.RungRam(R(), type("Ix", (), {"pages": {"b": {0: 10}}})(), "cp")
+        self.assertEqual(ram.cp_reg_windows(rr)[0][:2], (0xF5411000, 16))
+        self.assertEqual(ram.read_cp_regs(rr, 0xF5411008, 4), struct.pack("<I", 0x55))
+        with self.assertRaises(ram.RamError):
+            ram.read_cp_regs(rr, 0xF5411010, 4)
+
     def test_unknown_tag(self) -> None:
         with self.assertRaises(ram.RamError):
             ram.open_rung_ram(self.q, "nope", "cp", cache_dir=self.dir / "cache")

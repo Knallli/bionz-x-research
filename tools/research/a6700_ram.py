@@ -444,6 +444,48 @@ class RungRam:
         return bytes(out), absent
 
 
+#: F-141: plain-storage register windows of the CP machine (``cp_create_regs`` in the emulators'
+#: sony-a6700-cp.c): one ``cp-regs`` section per window, instance = base >> 12, an a6700-snap blob
+#: (be32 struct size, struct, be32 nbuf, be32 len, the register words little-endian, timers).
+CP_REGS_SECTION = b"\x07cp-regs"
+
+
+def cp_reg_windows(rr: "RungRam") -> list[tuple[int, int, int]]:
+    """(base, size, stream offset of the words) of every ``cp-regs`` window in the rung's stream.
+    The stored words are what the guest last wrote; a model that derives a value on read (for
+    example a status bit) is not applied here."""
+    reader = rr.r
+    start = max((loc for pages in rr.ix.pages.values() for loc in pages.values() if loc >= 0), default=0)
+    out = []
+    step, pos = 0x100000, start
+    seen = set()
+    while pos < reader.size:
+        chunk = reader.pread(pos, min(step + 64, reader.size - pos))
+        i = chunk.find(CP_REGS_SECTION)
+        while i >= 0:
+            at = pos + i
+            if at not in seen and at >= 5 and reader.pread(at - 5, 1)[0] == SEC_FULL:
+                seen.add(at)
+                inst, ver = struct.unpack(">II", reader.pread(at + len(CP_REGS_SECTION), 8))
+                p = at + len(CP_REGS_SECTION) + 8
+                ssize = struct.unpack(">I", reader.pread(p, 4))[0]
+                p += 4 + ssize
+                nbuf, blen = struct.unpack(">II", reader.pread(p, 8))
+                if ver == 1 and nbuf == 1 and blen:
+                    out.append((inst << 12, blen, p + 8))
+            i = chunk.find(CP_REGS_SECTION, i + 1)
+        pos += step
+    return sorted(out)
+
+
+def read_cp_regs(rr: "RungRam", addr: int, n: int) -> bytes:
+    for base, size, off in cp_reg_windows(rr):
+        if base <= addr and addr + n <= base + size:
+            return rr.r.pread(off + addr - base, n)
+    raise RamError(f"0x{addr:X}+0x{n:X} is not inside one saved cp-regs window (plain-storage register "
+                   "pages only; device models with their own state are not covered)")
+
+
 def _cache_key(path: Path, tag: str) -> str:
     st = path.stat()
     raw = f"{path.resolve()}|{tag}|{st.st_size}|{st.st_mtime_ns}"
@@ -575,6 +617,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     fmt = ap.add_mutually_exclusive_group()
     fmt.add_argument("--words", action="store_true")
     fmt.add_argument("--ptrs", action="store_true")
+    ap.add_argument("--mmio", action="store_true",
+                    help="F-141: with --cp ADDR, read the saved words of a CP plain-storage register window "
+                         "(cp-regs section; stored values, no read-side model derivation)")
     ap.add_argument("--blocks", action="store_true", help="list the stream's RAM blocks")
     ap.add_argument("--rebuild", action="store_true", help="re-walk the stream")
     ap.add_argument("--cache-dir", type=Path, help=argparse.SUPPRESS)
@@ -615,7 +660,12 @@ def _emit(args, ram: RungRam, info: dict, machine: str, addr: int, qcow2: Path) 
                 for b, d in res["blocks"].items():
                     print(f"  {b:<24} 0x{d['length']:X} bytes, {d['pages']} pages saved")
             return 0
-        data, absent = ram.read(addr, args.len)
+        if getattr(args, "mmio", False):
+            if machine != "cp":
+                raise RamError("--mmio is for --cp (the CP plain-storage register windows)")
+            data, absent = read_cp_regs(ram, addr, args.len), []
+        else:
+            data, absent = ram.read(addr, args.len)
     except (RamError, OSError) as exc:
         print(f"a6700_ram: {exc}", file=sys.stderr)
         return 2
