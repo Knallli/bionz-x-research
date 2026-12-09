@@ -6,7 +6,7 @@
 - **Related:** E9634 (the diagnostic pulse; corrected here), E9630 (the DevPanel park, routes R1 and R2), E9622 (the AWAIT<1> wait and the enum byte), E9631 (the per-tick class-3 accessor; the vt+8 correction of section 6), E9632 (the UpdYuvPin entry), E9620 (the parked entry).
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin`; gate binary `bins/e9634-12005d8-on-e9607eq` (sha256 `1e89fd69...`, as E9634), rung `e9590`. Diagnostic option `cp-evr-diag-pulse=15` with a 1 ms period (stand-in, not a hardware model); control is the same binary with no diagnostic option.
 - **Gate files:** `artifacts/a6700-boot/gates/e9635_tag_max_cp_gates.txt` (19 CP gates, `max=200000`, sha256 `f6b25b0e...`; used by `e9635-g6`); `artifacts/a6700-boot/gates/e9635_tag_cp_gates.txt` (the same set with `max=50000`, sha256 `22148c3d...`; used by `e9635-g5`). The AP gate set is the E9616 base.
-- **Working notes (untracked):** `notes/e9635/e9635_tag_and_devpanel_release.md` (repository root; the index is `notes/README.md`).
+- **Working notes (untracked):** `artifacts/a6700-boot/analysis/notes/e9635/e9635_tag_and_devpanel_release.md` (git-ignored; index in that folder's `README.md`).
 
 ## 0. Answer in short
 
