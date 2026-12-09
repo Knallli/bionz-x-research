@@ -181,15 +181,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 P-002: CP constructors load the vtable group start (base - 8), not the slot-0 address; searches for the vtable address itself report "no constructor" (vt_ctor_scan.py had this blind spot). a6700_refs `vtable` handles it.
 - Idea: one line in docs/A6700_SESSION_SETUP.md 2.11 and in briefs.
 
-### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
-- Type: improvement
-- Category: tooling
-- Status: partly done (c9953514b: grouping, object-source, --in-function/--obj/--narrow; static narrowing limited)
-- Occurrences:
-  - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
-  - 2026-12-09 E9641: `vcalls --offset 0x78` returned 132 sites with the object source but no tag argument (the tag is `movs r1,#imm` before the `blx`). The tag per site had to be extracted with an ad-hoc capstone helper in the session scratchpad (about 60 of 132 sites have a computed r1). About 4 turns, and the helper is not in the repository.
-- Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
-
 ### F-038 Ghidra has no function for a vtable-only method, so "no callers" is misleading
 - Type: improvement
 - Category: tooling

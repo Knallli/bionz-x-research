@@ -755,7 +755,9 @@ python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/
   `[X+0xI]` load, `ret(fn 0x...)`); narrow with `--in-function ADDR`, `--obj KIND|SUBSTRING` and,
   with `--class`, `--narrow` (object returned by a function that materializes the vtable, or
   `this` of a method of the class). Objects from arguments, globals or base-class fields cannot
-  be typed statically; the output says so. Gate the method entry instead.
+  be typed statically; the output says so. Gate the method entry instead. Each site also prints
+  `r1` at the `blx` (the tag argument; constant or its source); `--arg1 N` keeps the sites whose
+  `r1` is that constant.
 - "No references" means no direct, tail, constant or table reference; other register-indirect
   calls are not indexed. Confirm leads in Ghidra.
 

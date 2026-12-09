@@ -1178,7 +1178,7 @@ VCALL_LIMITS = ("static narrowing types a site's object only when it is the resu
 
 def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool, *,
                in_function: int | None = None, obj: str | None = None,
-               narrow: bool = False, all_conf: bool = False) -> dict:
+               narrow: bool = False, all_conf: bool = False, arg1: int | None = None) -> dict:
     sites = ix.vcalls(offset, all_conf=all_conf)
     total = len(sites)
     if in_function is not None:
@@ -1188,6 +1188,9 @@ def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool, *,
     for s in sites:
         s["obj_source"] = ix.obj_source(s["function"], s["vptr_ldr"], s["obj_reg"])
         s["obj_kind"] = obj_kind(s["obj_source"])
+        s["arg1"] = ix.obj_source(s["function"], s["blx"], 1)   # F-037: r1 (tag) at the blx
+    if arg1 is not None:
+        sites = [s for s in sites if s["arg1"] == f"0x{arg1:X}"]
     if obj:
         sites = [s for s in sites if obj == s["obj_kind"] or obj in s["obj_source"]]
     res: dict = {"offset": offset, "total_sites": total, "limits": VCALL_LIMITS}
@@ -2240,7 +2243,7 @@ def format_result(cmd: str, res: dict) -> str:
                                         ("*this-of-class-method", "this_of_class_method"))
                          if s.get(k)]
                 lines.append(f"    blx {_h(s['blx'])} obj r{s['obj_reg']} = {s['obj_source']}"
-                             f"{_conf(s)}{' ' + ' '.join(marks) if marks else ''}")
+                             f" r1 = {s.get('arg1', '?')}{_conf(s)}{' ' + ' '.join(marks) if marks else ''}")
         lines.append("  limits: " + res["limits"])
     elif cmd == "switch":
         for t in res["tables"]:
@@ -2425,6 +2428,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                    help="with --class: only sites whose object is statically of the class "
                         "(returned by a materializing function, or `this` of a class method)")
     p.add_argument("--in-function", type=_int, help="only sites in the function containing ADDR")
+    p.add_argument("--arg1", type=_int, help="only sites whose r1 at the blx is this constant (tag)")
     p.add_argument("--obj", help="object source: a kind (this/arg0, argument, global, "
                                  "call-result, other) or a substring such as 0x1A79BE0 or +0x1C]")
     p = sub.add_parser("switch", parents=[common],
@@ -2520,7 +2524,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 res = cmd_vcalls(ix, args.offset, args.cls, args.local,
                                  in_function=args.in_function, obj=args.obj,
-                                 narrow=args.narrow, all_conf=args.all_conf)
+                                 narrow=args.narrow, all_conf=args.all_conf, arg1=args.arg1)
             if info["built"]:
                 res["index_build"] = {k: info[k] for k in ("engine", "seconds")}
         res["query_seconds"] = round(time.perf_counter() - t0, 3)

@@ -247,6 +247,11 @@ class RefsTest(unittest.TestCase):
         self.assertEqual(site["obj_kind"], "global")
         res = refs.cmd_vcalls(self.ix, 0x8, None, False, in_function=BASE + FN_A)
         self.assertEqual(res["sites"], [])
+        self.assertIn("arg1", site)                                    # F-037
+        if site["arg1"].startswith("0x"):
+            self.assertEqual(len(refs.cmd_vcalls(self.ix, 0x8, None, False,
+                                                 arg1=int(site["arg1"], 16))["sites"]), 1)
+        self.assertEqual(refs.cmd_vcalls(self.ix, 0x8, None, False, arg1=0x7777)["sites"], [])
 
     def test_demangle(self) -> None:
         self.assertEqual(refs.demangle("N3VDF25DevCmdSetLineOutSequencerE"),
