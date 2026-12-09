@@ -1,0 +1,111 @@
+# Hypothesis table for frontier F29 (format: review recommendation 5; checker:
+# python -m tools.research.frontier_check). One row per candidate explanation; a refuted
+# or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
+# note:E1234 = git-ignored research note under artifacts/a6700-boot/analysis/notes/.
+# Discriminator kinds: static | trace-query | probe-run | camera (camera needs the
+# owner's go-ahead, AGENTS section 2). Tools named "pending" are being built (review
+# recommendations 1 to 4); until they land, the fallback is in the owner note.
+
+[frontier]
+id = "F29"
+statement = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero; in the co-sim that flag is zero only at the two init executes (epoch 32901), before the park (32931). The AP waits in AWAIT<1>."
+updated = "2026-12-09"
+facts = ["C9237", "C9242", "C9246", "note:E9636", "note:E9641"]
+
+[[hypothesis]]
+id = "F29-H1"
+statement = "Readiness reset (H-restart): on a real camera the readiness word Z+0x5C returns to 0 after the park (one of the four stores 0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A, or a rebuilt accessor), so the next execute zeroes the flag and runs the tag-2 walk."
+status = "open"
+evidence_for = ["note:E9636", "note:E9639"]
+evidence_against = ["note:E9639"]
+owner_note = "The four stores and their callers are [O-neg] in e9639-g2 (32900 to 60000); that is a fact about the window, not the firmware. Owning class of vtable 0xD32E50 has no constructor; VdfRawPinManager vt+0x14 has 483 sites."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700-trace who-wrote / never-ran; a6700_cp_waits (pending)"
+text = "One recorded window: who-wrote on Z+0x5C for both accessors (0x1234F28, 0x123D8B8), never-ran for the four store functions, and a6700_cp_waits for the task owning vtable 0xD32E50 (blocked, and on what). Sufficiency: probe-poke fork that writes Z+0x5C = 0 after epoch 32931 (owner yes per probe)."
+
+[[hypothesis]]
+id = "F29-H2"
+statement = "Owner mismatch: a DevPanel record whose word E+0 has nonzero low 24 bits (or a nonzero subsystem owner [S+4]) zeroes the flag through bne 0x1F8922."
+status = "open"
+evidence_for = ["note:E9636"]
+evidence_against = ["note:E9639"]
+owner_note = "E+0 and [S+4] are 0 in all 54,196 compares of e9636-dp1, so the branch never fires in the window. The producer of E+0 is not located."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700-trace who-wrote (pending)"
+text = "who-wrote on E+0 of the pooled record and on [S+4]: if the writer copies the sender's word 0 (AP payload word 0 = 0), the hypothesis needs a sender that is not in the window. Sufficiency: probe-poke fork that sets E+0 low bits nonzero at one execute after 32931."
+
+[[hypothesis]]
+id = "F29-H3"
+statement = "P2 / route R1: a SystemCmdSysv record executed on the DevPanel subsystem runs the ungated tag-2 walk at 0x1F5980 and releases the entry."
+status = "open"
+evidence_for = ["C9223", "note:E9641"]
+evidence_against = ["note:E9641"]
+owner_note = "In e9641-a and e9616-a1 the SysV execute 0x1F5910 runs only on subsystem 0x12059C0, never on the DevPanel (0x1239438). No sender of a DevPanel SysV is known. e9641-a had no input-15 stand-in."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700_cp_waits (pending); a6700-trace never-ran"
+text = "a6700_cp_waits: which task or queue would post a SysV record for the DevPanel subsystem, and what it waits on. In the recorded window: the subsystem argument of every 0x1F5910 execute."
+
+[[hypothesis]]
+id = "F29-H4"
+statement = "P3: a SystemCmdPinRequestDisconnect message (factory 0xFD15C4 slot 1043, ctor 0xC1244E, execute 0x5A542C) runs the ungated tag-2 walk at 0x5A5512 on the DevPanel subsystem."
+status = "open"
+evidence_for = ["note:E9641"]
+evidence_against = ["note:E9641"]
+owner_note = "Entry, walk and ctor have 0 hits in e9641-a (without input-15 stand-in). The sender is unknown; if it is an AP ADF command the co-sim AP never sends, this is missing AP input."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "typed Ghidra decompile + annotation ledger (strong model, not raw Thumb-2)"
+text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/cmd id, record it in the annotation ledger, then look up that command in the AP ADF tables. No run."
+
+[[hypothesis]]
+id = "F29-H5"
+statement = "Missing hardware model: the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) is not modelled. Without the cp-evr-diag-pulse=15 stand-in the DevPanel notify never runs and the 0x0119 request is not even a DevPanel record."
+status = "open"
+evidence_for = ["C9214", "C9215", "C9236", "note:E9641"]
+evidence_against = ["E9634"]
+owner_note = "Precondition, not a release on its own: E9634 shows the stand-in pulse reaches the walker and does not release the entry. All P1 dynamics (E9635, E9636, E9639) come from stand-in runs, so they inherit this assumption."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700-trace irqs --enabled-never-raised (pending); a6700_cp_waits"
+text = "List the CP interrupt and router inputs that are enabled and never raised in a default (no stand-in) window; if unit-2 input 15 is the only DevPanel-relevant one, the device behind it is the model to build. If static work cannot name the device, one read-only camera observation (owner go-ahead) is the fallback."
+
+[[hypothesis]]
+id = "F29-H6"
+statement = "Ordering difference before the park (H-order): on a real camera the 0x0119 request is already pending when the first DevPanel execute after a (re)start runs; in the co-sim the tag-2 walk ran at epoch 32901 and the park came at 32931, so the cause is earlier (AP boot timing, a stand-in or [A] overlay on the path, or what starts the DevPanel tick)."
+status = "open"
+evidence_for = ["C9242", "C9246"]
+owner_note = "New in the review (section 4). Not yet checked: whether 32901 is the first DevPanel execute since boot or only since the rung load (rung e9590 starts at 32900)."
+
+[hypothesis.discriminator]
+kind = "probe-run"
+tool = "a6700_gate_run --probe-poke (pending, owner yes per probe); a6700-trace"
+text = "First, no run: check the run that created rung e9590 for an earlier DevPanel execute. Then a probe-poke fork that delays the first DevPanel execute past the park (or clears readiness after it): release means ordering; no release closes this row. If H1 and H6 both survive, one camera observation of the AP/CP message order at boot splits them."
+
+[[hypothesis]]
+id = "F29-H7"
+statement = "Route R2: a K = 3 DevPanel record releases the entry."
+status = "open"
+evidence_for = ["C9223"]
+evidence_against = ["E9622"]
+owner_note = "E9622: the AP writes enum byte K = 0 in every panel mode, so the AP does not produce K = 3 on the 0x0119 path. A CP-side K = 3 producer is not excluded."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700-trace who-wrote (pending)"
+text = "In the recorded window, who-wrote on the K byte of every DevPanel record; no writer of 3 anywhere lets this row be refuted for the window and moved to static confirmation."
+
+[[hypothesis]]
+id = "F29-H8"
+statement = "The 54 AP sends with qid 0x003E014D (DISP index 0x4D, same block as 0x0119) reach the CP and reset readiness or release the entry."
+status = "refuted"
+evidence_for = ["note:E9639"]
+evidence_against = ["note:E9640"]
+owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. AP-local, not a CP input. Cost three tasks before refutation (review gap 9)."

@@ -1119,6 +1119,27 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   Minimal fixes (doc lines, messages, small flags) are done right away; major changes
   become a proposal at 3 occurrences and go to an implementer at 5 (see the promotion rule in that file).
 
+- **Briefs are posed against the frontier's hypothesis table** (`docs/a6700-cp/frontier/<F-id>.toml`,
+  checked by `python -m tools.research.frontier_check`; RE pipeline review recommendation 5). The
+  coordinator owns the table, picks the next task by cheapest discriminator first, and each brief
+  names the row ids it should support, refute or split. A record that confirms or refutes a row
+  updates its status and evidence in the same change; a refuted row keeps its line.
+- **Wide questions before backward chases.** A brief first asks what is waiting (`a6700_cp_waits`),
+  what never ran and which enabled interrupts never fired (`a6700-trace never-ran`,
+  `irqs --enabled-never-raised`), and answers writer questions from a recorded window
+  (`a6700-trace who-wrote`). A static writer chase (`a6700_refs writes`) only confirms a named
+  candidate. Sufficiency is tested in a fenced probe-poke fork (owner yes per probe), never by a
+  machine default.
+- **Model fit.** Reading raw Thumb-2 vtable or C++ object code goes to a strong model from the
+  start, or uses typed decompiler output and the annotation ledger; weaker models take mechanical,
+  tool-checked steps (running a gate set, counting hits).
+- **Census frozen.** The CP map census and its maturity percentage are not a goal; decode device
+  pages on demand, when a waits report or trace names them.
+- **Real camera: one justified question.** When the table shows that the open rows can only be
+  split by ground truth, the coordinator writes one request: what is read, through which verified
+  read-only path, and what each outcome means for which rows. The owner decides under AGENTS
+  section 2; no brief asks for camera access otherwise.
+
 
 **Naming (one number per task).** Name gate files, run names and notes after the task's own
 E-id: gate files `gates/eNNNN_{cp,ap}[_gK]_gates.txt`, runs `eNNNN-gK`, notes `notes/eNNNN/`.

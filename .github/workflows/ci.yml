@@ -109,6 +109,9 @@ jobs:
       - name: Check claim-coverage ledger
         run: python -m tools.research.claim_coverage --check
 
+      - name: Check frontier hypothesis tables
+        run: python -m tools.research.frontier_check
+
   emulator-suite:
     name: Emulator Suite (${{ matrix.os }})
     needs: [changes, select-runners]

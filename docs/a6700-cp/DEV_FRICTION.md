@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-111
+Next free id: F-112
 
 Entry format:
 
@@ -395,6 +395,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Steps (turn-sink only): static `writes --offset`, filter by base provenance, `check` each address, write a gate file, run, count hits, repeat for the next field; about 15 to 30 turns each time
 - Tool sketch (turn-sink only): `a6700_gate_run ... --watch cp:ADDR+LEN:w` -> every store to the range with pc, value, icount and epoch (plugin memory callback, log-only), plus a last-writer table for the whole CP RAM at the end of the run
 - Idea: see the review `artifacts/a6700-boot/analysis/notes/perf/re_pipeline_review.md`, recommendation 1.
+
+### F-111 Research notes E9636 to E9641 have no evidence record, so tracked tables cannot cite them
+- Type: improvement
+- Category: workflow
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 5 (F29 hypothesis table): half the F29 evidence is in git-ignored notes only; the table cites them as `note:E96NN`, which `frontier_check` can resolve only on a host with the notes (format-only in CI). Cost: a third reference form in the checker.
+- Idea: publish a record per confirmed or refuted hypothesis row (review section (d) item 4), then replace the `note:` refs.
 
 ## Proposals
 
