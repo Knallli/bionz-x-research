@@ -764,18 +764,58 @@ python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/
 The shared projects (8089-8092) stay read-only for agents. What the research establishes about
 a program (function names and entries, structs with typed fields, vtable slot names and
 prototypes, labels, comments) goes into a tracked text ledger, and a script applies it to a
-**fresh, separate, git-ignored derived project**. Nobody saves in a shared project.
+**separate, git-ignored derived project**. Nobody saves in a shared project.
 
-- Ledger: [docs/map/annotations/cp.toml](map/annotations/cp.toml) (CP image; the format is in
-  its header and in `tools/research/annotations.py`). Addresses are Ghidra addresses without
-  the Thumb bit. Every entry cites `E####` (record in `docs/evidence`), `C####` (active claim)
-  or `note:E####` (research note whose record is pending: a warning, an error with `--strict`).
-- Check (CI, about 0.3 s): `python -m tools.research.annotations check`. It validates the
-  schema, name collisions, struct layouts and type references, and the evidence ids. With the
-  image present it also checks every address with the `a6700_refs` index (function entry or
-  instruction start; labels not mid-instruction) and every vtable slot `impl` against the
-  word in the image and the RTTI class name.
-- `python -m tools.research.annotations export cp` prints the ledger as JSON for other tools.
+**The loop (Ghidra learns with the research).**
+
+1. Confirm a name, struct field or slot (with an evidence id).
+2. `python -m tools.research.annotations add cp function --addr 0x1F8884 --name NS::Cls::m --evidence E9641`
+   (kinds `function`, `label`, `comment`, `slot --vtable A --offset O`, `field --struct S --type T`;
+   target `ap:<program>` for the AP ledger; `--replace` renames the entry at `--addr`). It
+   inserts the entry, runs the full `check` (a rejected entry restores the file) and applies
+   the ledger.
+3. Apply: **live** when the derived server on 8093 serves the latest cp project. The 8093
+   port is a read-only guard (F-118), so agents cannot edit through it. The apply talks to its
+   127.0.0.1 backend, which alone runs scripts: `ApplyAnnotations.java apply` and then a save.
+   With no server it runs a **headless incremental apply** on the project. Neither re-imports
+   nor re-analyses. The apply is idempotent and removes what was deleted from the ledger:
+   function names fall back to `FUN_`, and labels, comments, structs and vtable structs are
+   removed.
+4. The next agent reads typed C on 8093. `annotations drift [cp]` lists every ledger name,
+   label, struct field, slot or comment that differs in the derived project (exit 1 on drift).
+   Agents do not commit; the coordinator commits the ledger.
+
+Only a change of the **base** triggers a full rebuild (`derived_ghidra ensure`, about 10 min):
+the image, the `a6700_refs` entries and RTTI anchors, `ApplyAnnotations.java` or the Ghidra
+version. A ledger change alone goes through step 3. Measured 2026-12-09 on cp:
+
+| Path | Time |
+| --- | --- |
+| live `annotations add` | 4.0 s end to end: 0.6 s validation, 0.8 s ledger planning, 0.3 to 0.4 s script apply, 0.03 s save, the rest server script dispatch |
+| live `annotations apply` | 3.9 to 5.3 s |
+| live `drift` | 0.17 s |
+| headless incremental apply | 13.0 s (script 1.1 s; JVM and project open dominate) |
+| headless `drift` | 10.7 s |
+| full rebuild | 1,185 s |
+
+- Ledgers: [cp.toml](map/annotations/cp.toml) (CP image, one program) and
+  [ap.toml](map/annotations/ap.toml) (AP side, **multi-program**: one `[program.<name>]` table
+  per binary, `libosal_uipc` and `osal_uipc`; names, structs and checks are per program;
+  addressed as `ap:<name>`). Addresses are Ghidra addresses without the Thumb bit; for the AP
+  ELF files Ghidra addresses at image base 0x100000 (the header of ap.toml gives the layout).
+  Every entry cites `E####`, `C####` (active claim) or `note:E####` (record pending: a warning,
+  an error with `--strict`).
+- Check (CI, under 1 s): `python -m tools.research.annotations check`. Schema, name
+  collisions, struct layouts, type references, evidence ids. With the image present: CP
+  addresses against the `a6700_refs` index and vtable slot words; ELF programs, every address
+  in an allocated section (functions in an executable one) and every function named like an
+  ELF symbol at that symbol's Ghidra address (`annotations.elf_layout`: ET_DYN = base + VA;
+  ET_REL = allocated sections placed in index order from the base, each aligned).
+- `annotations export cp` or `export ap` or `export ap:osal_uipc` prints JSON.
+- Ledger names in the tools (from the same export): `a6700_refs who|tree|check|chain`
+  (`0x1F8884 <VDF::DevPanelCmdOutv::execute>`), `a6700_gate_hits` (CP `pc`/`lr`; AP
+  `pc`/`x30` through their `<module>+0x<off>` mapping) and `a6700_trace` (CP code addresses;
+  `ledger_names` in `--json`). `--no-ledger-names` turns it off.
 
 **Inputs and setup.**
 
@@ -784,65 +824,93 @@ prototypes, labels, comments) goes into a tracked text ledger, and a script appl
 | Ghidra 12.x + JDK 21+ | `GHIDRA_HOME`, `JAVA_HOME` (or the host config written by `scripts/bootstrap.sh` / `.ps1`) | the command names the variable |
 | `cpapp-b.bin`, `appFw.so`, `usr_full/kmod/*.ko`, `vmlinux-kallsyms.elf` | paths and SHA-256 in `tools/research/derived_inputs.toml` (git-ignored firmware data: Syncthing, or extraction per section 0) | the command names the exact path and expected hash |
 
-One command, idempotent (skips every target whose key, a hash over the input hashes, the
-recipe, the scripts and the Ghidra version, is already built):
-
 ```sh
 python -m tools.research.derived_ghidra ensure            # cp, appfw, kmods, kallsyms + strmaps + refs index
 python -m tools.research.derived_ghidra ensure --targets cp --dry-run
 python -m tools.research.derived_ghidra status
+python -m tools.research.ghidra_mcp start --port 8093     # serves derived:cp (the latest build) by default
+python -m tools.research.annotations apply|drift [cp]     # apply: --headless to skip the server
 ```
 
-Callable: `tools.research.derived_ghidra.ensure_ready(targets, strmaps=True, dry_run=False)`
-raises `SetupError` with the exact fix. Steps per target, each a fresh project under
-`artifacts/ghidra-derived/<target>-<key>/` with `build.json` and a pointer
-`artifacts/ghidra-derived/<target>.latest.json`:
+`ensure` is idempotent: it skips each target whose key is already built. For `appfw`,
+`kmods` and `kallsyms` the key covers the input hashes, the generic recipe version
+(`GENERIC_RECIPE`) and the Ghidra version. For `cp` the key covers the base (above); with the
+same base and a changed ledger it runs the incremental apply. Callable:
+`tools.research.derived_ghidra.ensure_ready(targets, strmaps=True, dry_run=False)`; it raises
+`SetupError` with the exact fix. Each project lives under
+`artifacts/ghidra-derived/<target>-<key>/` with `build.json`, and the pointer is
+`artifacts/ghidra-derived/<target>.latest.json`.
 
-- `cp`: raw import at `0x108000` (`ARM:LE:32:v7`, compiler marked gcc). Before analysis the
-  pre-script seeds Thumb entries: the ledger functions, the ledger slot targets and about
-  51,000 `a6700_refs` entries (RTTI vtable slot targets and prologue-sweep entries, which
-  covers the vtable-only methods of F-038). Then auto-analysis, Ghidra's shipped
-  `RecoverClassesFromRTTIScript` (GCC/Itanium path), and the ledger post-script: structs in
-  `/annotations`, one `<Class>_vtbl` struct per ledger vtable applied at the vtable address,
-  slot functions named `<Class>::<slot>` with prototypes, functions, labels, comments.
-  Ledger names are set `USER_DEFINED` last, so they win over class-recovery names. The receipt
-  `apply-receipt.json` records the seed counts, the recovered class and vtable counts and any
-  failure. `annotations build cp [--run] [--no-rtti]` runs this target alone.
-- `appfw` (ELF, image base `0x100000`), `kmods` (all `.ko`, base `0x100000`), `kallsyms`:
-  import and auto-analysis. RTTI recovery on appFw is opt-in (`--appfw-rtti`): slow on
-  93,000 functions.
-- Strmaps of `/cpapp-b.bin`, `/appFw.so`, `/vmlinux-kallsyms.elf`: the derived project is
-  served on port 8093 only while `a6700_string_index build --port 8093` runs, then stopped;
-  output in `artifacts/ghidra-derived/strmap/`.
+- `cp`: raw import at `0x108000` (`ARM:LE:32:v7`, compiler marked gcc). Pre-script (input
+  `base.json`): about 51,000 Thumb entries from `a6700_refs` (RTTI vtable slot targets and
+  prologue-sweep entries, F-038), then the **RTTI pre-step**:
+  - It labels the three `__cxxabiv1` special vtables and their typeinfos, every class
+    typeinfo (`_ZTI`), its name string (`_ZTS`) and the primary vtable (`_ZTV`), with
+    mangled names demangled into class namespaces.
+  - It types the typeinfo words and the vtable headers.
+  - It splits the RTTI data ranges into non-executable blocks. Ranges merge only across gaps
+    without a code entry, and a range containing one is dropped. Ghidra's GCC recoverer skips
+    every typeinfo inside the execute set, and a raw import is one executable block. That was
+    why the first build recovered 0 classes.
+
+  Then auto-analysis, `RecoverClassesFromRTTIScript`, and the ledger `post` (ledger names are
+  set `USER_DEFINED` last and win over class-recovery names). The build runs from a script
+  snapshot in `<project>/scripts/`, because an edit of the tracked script during a build broke
+  the post phase. `apply-receipt.json` records seed, RTTI and apply counts.
+- `appfw` (ELF, image base `0x100000`), `kmods` (all `.ko` in folder `/kmod`, base
+  `0x100000`), `kallsyms` (headless heap 8 GB: the 2 GB default ran out of memory in constant
+  propagation): import and auto-analysis. RTTI recovery on appFw is opt-in (`--appfw-rtti`).
+- Strmaps of `/cpapp-b.bin`, `/appFw.so`, `/vmlinux-kallsyms.elf`: served on 8093 for the
+  duration of `a6700_string_index build`, output in `artifacts/ghidra-derived/strmap/`.
 - `a6700_refs` index of the CP image.
 
-**First build (2026-12-09, Windows host, Ghidra 12.2).** `cp`: 503 s in total (pre-script 104 s,
-51,071 seeded entries, 50,981 functions created; auto-analysis about 6 min; ledger post-script
-0.3 s, 0 failures), 69,777 functions against 48,731 in the shared CP program;
-`DevPanelCmdOutv::execute` at `0x1F8884` and the slot getters are named functions. The cp
-strmap took 32 s (39,183 strings). `RecoverClassesFromRTTIScript` ran but reported "No new
-classes recovered": on a raw import no analyzer types the Itanium typeinfo objects it starts
-from. Open: a pre-step that labels the `__cxxabiv1` typeinfo vtables and the 4,986 index vtables
-(the `a6700_refs` VTAB/RTTI table) so class recovery has its anchors. `appfw`, `kmods` and
-`kallsyms` were not built in this session (appFw analysis is about 30 min).
+**Builds (2026-12-09, Windows host, Ghidra 12.2, several builds in parallel).**
 
-**Serving a derived project to agents.** `python -m tools.research.ghidra_mcp start --port 8093
---project derived:cp --program cpapp-b.bin` (`derived:<target>` resolves the pointer file).
-`ghidra_mcp status --all` prints a `derived` line (built, current or STALE against the
-ledger) and the 8093 state. Point an MCP bridge at it with `GHIDRA_MCP_URL=http://127.0.0.1:8093`
-and `GHIDRA_MCP_PIN_URL=1`. The coordinator switches agents to a new derived build between
-sessions; agents stay read-only on it as well (it is rebuilt, never edited).
+| Target | Time | Result |
+| --- | --- | --- |
+| `cp` | 1,185 s (pre 202 s) | 69,781 functions; RTTI pre-step: 2,635 typeinfos, 2,205 vtables, 208 non-executable ranges; class recovery 2,621 classes, 2,035 vftables, 632 class data-type folders (the first build: 0); ledger apply 0 failures; strmap 39,202 strings |
+| `appfw` | 1,682 s | strmap built; `--appfw-rtti` not run |
+| `kmods` | 265 s | 120 modules |
+| `kallsyms` | 253 s (8 GB heap; 2 GB ran out of memory) | strmap 57,684 strings in 25 s |
 
-**Cross-binary matching (Gap 6), follow-up.** Not built yet. No sibling BIONZ XR CP image
-(ILCE-7M4, ILME-FX30, ILCE-7CM2) and no second ILCE-6700 firmware version is present in this
-checkout (only `ILCE-6700 2.00`; `artifacts/firmware/` holds only `a6700-2.00` and `a6700-complete`). The Sony GPL kernel source for this exact body and version is present under `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (archive `linux-kernel.tar.gz` beside it). It does not contain the AP-CP link driver: `osal_uipc.ko` is a proprietary module and exists only as a binary (`artifacts/a6700-boot/analysis/usr_full/kmod/osal_uipc.ko`, imported in Ghidra). Use the GPL tree for the char-device and ioctl plumbing, `drivers/udif`, mailbox and PCIe code (checked 2026-12-09). Once one is supplied,
-the cheap path is Ghidra BSim with the shipped H2 scripts on derived projects only:
-`CreateH2BSimDatabaseScript` once, `AddProgramToH2BSimDatabaseScript` per program (headless
-`-process` on the derived `cp` project and on a derived project of the sibling image), then
-`LocalBSimQueryScript` from the VDF/DevPanel functions; results are leads ([I]) until
-confirmed in the a6700 image (AGENTS section 5). FunctionID suits exact library matches and is
-of little use across firmware builds. The sibling input hashes belong in
-`derived_inputs.toml` (and later the `devices` repository).
+A rerun of `ensure` reports every target "up to date" in about 1 s.
+
+**Serving to agents.** `ghidra_mcp start --all` also starts 8093 on the latest derived cp;
+`ghidra_mcp start --port 8093` alone does the same (`--project derived:<target>` for
+appfw, kmods or kallsyms). `ghidra_mcp status --all` and `a6700_preflight` print the 8093
+state, and `STALE` with the refresh command (`ghidra_mcp stop --port 8093`, then `start
+--port 8093`) when a full rebuild produced a newer project. A live apply needs no restart.
+Point an MCP bridge at it with `GHIDRA_MCP_URL=http://127.0.0.1:8093` and `GHIDRA_MCP_PIN_URL=1`.
+
+**Cross-binary matching (Gap 6, BSim).** One H2 BSim database built from derived projects only
+(`artifacts/ghidra-derived/bsim/a6700.mv.db`, template `medium_nosize`, so ARM32 and AArch64
+programs share it):
+
+```sh
+python -m tools.research.derived_ghidra bsim add cp|appfw|kmods|kallsyms   # idempotent per build key
+python -m tools.research.derived_ghidra bsim query cp 0x1F8884 [--similarity 0.7] [--max 10] [--json]
+python -m tools.research.derived_ghidra bsim query kmods 0x103F40 --program kmod/osal_uipc.ko
+```
+
+`add` needs the project closed. Stop 8093 first when it serves that project; `query` runs live
+through 8093 when it serves the cp project, else headless read-only. Measured 2026-12-09:
+`bsim add` kmods 314 s (119 modules), appfw 237 s, cp 188 s (121 executables).
+`bsim query cp 0x1F8884` finds `VDF::DevPanelCmdOutv::execute` itself (similarity 0.993,
+significance 224), live in 2.8 s or headless in 13 s. `bsim query kmods 0x103F40 --program
+kmod/osal_uipc.ko` finds `__osal_snd_sync_msg` (1.0).
+With only ILCE-6700 2.00 present a query finds the function itself (similarity 1.0) and
+same-image near-duplicates. It returns cross-binary leads as soon as a sibling image (ILCE-7M4,
+ILME-FX30, ILCE-7CM2) or a second a6700 firmware version is added. Add the image's path and
+SHA-256 to `derived_inputs.toml` with a target, then run `ensure` and `bsim add`. Supplying the
+firmware is the owner's step. Matches are leads [I] until confirmed in the a6700 image (AGENTS
+section 5). FunctionID suits exact library matches, not matching across builds.
+
+**Sony GPL source and the link driver.** The GPL kernel for this body and version is at
+`artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (archive `linux-kernel.tar.gz` beside
+it). It contains **no osal_uipc source**: the AP-CP link module is proprietary and exists only
+as a binary (`artifacts/a6700-boot/analysis/usr_full/kmod/osal_uipc.ko`, in the derived `kmods`
+project and in `ap.toml`). The GPL tree covers `drivers/udif` and the char-device and ioctl
+plumbing (E9642 used `drivers/udif/cdev.c:94-100`), plus mailbox and PCIe code.
 
 ### 2.13 What the CP is waiting for (`a6700_cp_waits`, Rec 2)
 

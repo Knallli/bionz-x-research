@@ -355,10 +355,20 @@ def ensure_strmaps(root: Path, record: dict, programs, *, dry_run: bool, log=pri
     if dry_run:
         return wanted
     port = ghidra_mcp.DERIVED_PORT
-    if ghidra_mcp.instance_info(port) is not None:
+    info = ghidra_mcp.instance_info(port)
+    out.mkdir(parents=True, exist_ok=True)
+    if info is not None and info.get("project") == record["project_name"]:
+        # the derived server already serves this project: read through its guard, keep it running
+        for program in wanted:
+            argv = ["build", "--port", str(port), "--program", program, "--out", str(out)]
+            if not _program_open(port, program):
+                argv.append("--open")
+            if six.main(argv) != 0:
+                raise SetupError(f"strmap build failed for {program}")
+        return wanted
+    if info is not None:
         raise SetupError(f"port {port} is serving another project; stop it "
                          f"(ghidra_mcp stop --port {port}) and re-run")
-    out.mkdir(parents=True, exist_ok=True)
     args = argparse.Namespace(port=port, project=record["gpr"], program=wanted[0].lstrip("/"),
                               java="", jar="", bind=ghidra_mcp.DEFAULT_BIND, heap="6g", all=False)
     if ghidra_mcp.start(args) != 0:
