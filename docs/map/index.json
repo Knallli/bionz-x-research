@@ -8869,7 +8869,8 @@
         "C9314",
         "C9315",
         "C9316",
-        "C9311"
+        "C9311",
+        "C9317"
       ],
       "inactive_claims": [
         "C9202",
@@ -55864,6 +55865,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9661": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9317",
+        "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65074,6 +65084,9 @@
       "qemu-a6700"
     ],
     "9660-a6700-the-cp-boot-type-is-an-adf-classification-1-coldboot-4-hotboot-8-snapshotboot-and-the-display-task-osd-pin-gate-opens-on-hotboot-snapshotboot.md": [
+      "qemu-a6700"
+    ],
+    "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

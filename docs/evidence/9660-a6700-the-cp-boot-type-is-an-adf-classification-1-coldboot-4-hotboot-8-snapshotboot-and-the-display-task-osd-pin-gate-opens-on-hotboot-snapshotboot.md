@@ -54,6 +54,14 @@ Substituting the ADF classification: the gate opens when the boot type is
   unset would never start the OSD-pin sequence, matching the observed absence of composed
   content. The gate is a boot-mode discriminator, not a transport or rendering fault.
 
+> **Superseded in part (E9661, 2026-12-09).** The co-sim is not a cold boot with `ee_play`
+> unset: the coordinator's offline RAM read (rungs `f085-e81501`/`e9590`) shows `ee_play
+> 0x01FEB51F = 1` and `boot_fact_type 0x01FEB588 = 8` (SnapShotBoot), with the sequencer
+> control word `+0x10F8 = 2` (DONE). The gate is **open** and the OSD-pin sequence ran to
+> completion; the "cold-boot co-sim never starts the sequence" reading is refuted for this
+> co-sim. The boot-type classification (1/4/8) and the gate mechanism stand. The F31-H8 stall
+> is the unmodelled per-frame VDF output-change event (E9661), not the boot-mode gate.
+
 ## 4. What is NOT known / next boundary [U]
 
 - The **producer** of the boot-type message on queue `0x92A2482F` (who posts word[2]) is

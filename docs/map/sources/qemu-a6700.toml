@@ -323,6 +323,8 @@ records = [
   "E9658",
   "E9659",
   "E9660",
+  # E9661 (static + coordinator RAM, CP VDF/OSD-pin, 2026-12-09): the co-sim OSD-pin gate is open and the sequencer is done (corrects E9659/E9660's cold-boot reading); the F31-H8 stall is the unmodelled per-frame VDF output-change event (claim C9317).
+  "E9661",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5973,4 +5975,11 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9655 [O]: the CP-side input/event-source wiring surface exists in firmware: command table 0xE51508.. holds 16-byte records {cmd_id, name_ptr, type in {1,4}} for ids 0x82C..0x87F named ExtFlMLvlGpMLvlSelSet{1..4}{Sel,Set,SetValue,SetValue2}, ExtFlEvSfGpEvSftSelSet{0..4}{EvSftSel,Value,Value2} and ExtFlEvSftGpAllEvSftSelSet. FUN_00680B18 sends structured unit/field/len requests to queue 0x90BF0274 from pool _DAT_016E60C0 (selected via FUN_00BCCC92(0x133003C/D)); roots FUN_006806E8/FUN_0068083C have no direct callers (table-installed). Which command/slot maps to unit-2 input 15 stays [U]; F29-H5 stays open with the wiring surface located."
 evidence = ["E9655"]
+
+[[claim]]
+id = "C9317"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9661 [O]: coordinator offline RAM read (rungs f085-e81501/e9590, 2026-12-09): ee_play 0x01FEB51F=1, boot_fact_type 0x01FEB588=8 (SnapShotBoot), OSD-pin sequencer control +0x10F8=2 (DONE), hub 0x019CC1BC connected (+4=1), BEAppManager phase-2 gate 0x016D25CC=0. The co-sim step-5 gate is OPEN and the sequencer finished before epoch 32900, refuting E9659/E9660's 'gate stays closed on a cold-boot co-sim' reading (their decoded gate mechanism stands). Static (E9661): in DONE, step 5 (0x19C850) returns immediately and the 14-state handshake is terminal (0xD); the only construction site of queue 0x9080003B is the one-shot handshake 0x19D37C and the hub +0x80 pair fires only via that queue, so after connect NO CP software produces the per-update output-change event. The per-frame producer is the unmodelled VDF display-pipeline event: category 0x1000 / type 0x102 (kind 7 via decoder 0x566698) on the OsdPinIF endpoint 0x19CC278. Sole writers confirmed: 0x016D25CC only 0x16AEB0 (fbChange body), BEAppManager+0x44 only 0x16BB36. FOR COORDINATOR: the simulator must deliver the per-frame VDF output-change event; the exact VDF register/IRQ source is [U] (VdfOsdPinManager/PinMemMgr typeinfo 0xCB6F90/0xCB6653 have no code construction sites)."
+evidence = ["E9661"]
 

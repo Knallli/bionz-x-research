@@ -1015,3 +1015,13 @@ evidence = ["E9659"]
 addr = 0x199154
 text = "ADF boot-type classifier: receives queue 0x92A2482F and reads word[2] as the boot type: 1=ColdBoot, 4=HotBoot, 8=SnapShotBoot (log strings ADF ColdBoot/HotBoot/SnapShotBoot). Same word the display-task init FUN_0066EB18 reads as boot_fact_type (+0x1128); the OSD-pin gate (boot_fact_type in {4,8}) opens on HotBoot/SnapShotBoot. Caller FUN_00668E06. [E9660]"
 evidence = ["E9660"]
+
+[[comment]]
+addr = 0x566698
+text = "OsdPinIF pin-msg type decoder: param_3[0]=category (must be 0x1000), param_3[1]=type -> kind: 0->0,1->1,2->3,0x100->5,0x101->6,0x102->7,0x8100->2,0x8101->4; kind 7 -> HandleReceivePinMsg (output-change). [E9661]"
+evidence = ["E9661"]
+
+[[comment]]
+addr = 0xBD576C
+text = "OsdPinIF unit classifier: matches the received msg unit id (param_2) against the hub arrays +0x28 (unit 2), +0x68 (unit 1), +0x38 (unit 3/4); HandleReceivePinMsg routes unit 1 -> 0x56727C (output-change, fires hub +0x80 pair). [E9661]"
+evidence = ["E9661"]

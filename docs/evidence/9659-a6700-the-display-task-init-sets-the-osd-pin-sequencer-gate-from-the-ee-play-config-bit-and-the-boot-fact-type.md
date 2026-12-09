@@ -39,6 +39,8 @@ On a pass it runs the OSD-pin sub-steps (`0x19C9A4`, `0x19CCEC`, `0x19D37C`, `0x
 
 The OSD-pin sequencer — and therefore the chain OSD-pin handshake `0x19D37C` -> queue `0x9080003B` -> hub notifier `0x5686C8` -> `updateFrameBuffer` `0x16A3B8` -> displayed content (E9652) — starts **only when the `ee_play` config bit is set or `boot_fact_type` is 4 or 8**. In the co-sim, if neither condition holds at the display-task init, the OSD-pin sequence never starts and no content is composed: this is a concrete CP-internal gate for the F31-H8 content stall, distinct from the transport and osdTrans paths already cleared (F31-H1/H2).
 
+> **Superseded in part (E9661, 2026-12-09).** The conditional "if neither condition holds" did not occur in this co-sim: the coordinator's offline RAM read (rungs `f085-e81501`/`e9590`) shows `ee_play 0x01FEB51F = 1` and `boot_fact_type 0x01FEB588 = 8` (SnapShotBoot), and the sequencer control word `+0x10F8 = 2` (DONE) — the gate is **open** and the sequence **completed** before epoch 32900. The gate mechanism decoded here stands; only the "gate stays closed on a cold-boot co-sim" consequence is refuted. The F31-H8 stall is the unmodelled per-frame VDF output-change event (E9661), not this startup gate.
+
 ## 4. Remaining unknowns [U]
 
 - The config source of the `ee_play` bit is a **persistent settings/backup blob**, not a runtime value: `FUN_00bccc92` -> `FUN_00bcccd0` reads it via `FUN_00bcd466` (a two-level settings index: group = key bits 16+, entry = low bits, 6-byte entries; group `0x92` for key `0x0092001C`, descriptor tables `_DAT_019ca360`/`_DAT_019ca364`), `FUN_00bcd4fc` (size), `FUN_00bcd530` (data), guarded by a `backup_size_err` string. The exact settings-entry layout and runtime value stay [U].
