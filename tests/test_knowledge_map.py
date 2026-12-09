@@ -4,6 +4,7 @@ The whole-repository checks (sources valid, outputs current, every evidence file
 generated links resolve) are slow and depend on other agents' in-flight evidence files, so
 they run only as ``python -m tools.research.knowledge_map check`` in the guardrail job.
 """
+import json
 import shutil
 import tempfile
 import textwrap
@@ -638,6 +639,21 @@ class RecordPathLengthTest(unittest.TestCase):
         long = [p.relative_to(PROJECT_ROOT).as_posix() for p in (PROJECT_ROOT / "docs" / "evidence").rglob("*")
                 if len(p.relative_to(PROJECT_ROOT).as_posix()) > RECORD_PATH_MAX]
         self.assertEqual([], long)
+
+
+class AddressQueryTest(unittest.TestCase):   # F-043
+    def test_address_term_finds_cpmap_shard_record(self):
+        root = Path(tempfile.mkdtemp(prefix="kmap-"))
+        self.addCleanup(shutil.rmtree, root)
+        shards = root / "docs" / "a6700-cp" / "cp-map" / "shards"
+        shards.mkdir(parents=True)
+        (shards / "RES.json").write_text(json.dumps({"items": [
+            {"key": "task:0xce", "entry": "0x00bd74e6", "record": "0x00e90104"}]}), encoding="utf-8")
+        hits = km.address_hits(0xE90104, root)
+        self.assertEqual(len(hits), 1)
+        self.assertIn("task:0xce", hits[0])
+        self.assertIn("[cp-map RES]", hits[0])
+        self.assertEqual(km.address_hits(0x1234, root), [])
 
 
 if __name__ == "__main__":

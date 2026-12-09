@@ -1096,6 +1096,52 @@ def stale_outputs(root: Path = PROJECT_ROOT) -> list[Path]:
 
 # -------------------------------------------------------------------- query
 
+CPMAP_SHARDS_REL = Path("docs") / "a6700-cp" / "cp-map" / "shards"
+ADDR_FIELDS = ("entry", "record", "stack_addr", "addr", "address", "base", "key")
+
+
+def address_hits(value: int, root: Path = PROJECT_ROOT, limit: int = 20) -> list[str]:
+    """F-043: cp-map shard records and annotation ledger names that carry ``value`` (an
+    address term) in an address field (``entry``, ``record``, ``stack_addr``, ``key``, ...)."""
+    def as_int(text) -> int | None:
+        m = re.search(r"0x([0-9a-fA-F]+)$", str(text))
+        return int(m.group(1), 16) if m else None
+
+    lines: list[str] = []
+
+    def walk(node, shard: str) -> None:
+        if len(lines) >= limit:
+            return
+        if isinstance(node, dict):
+            fields = [k for k in ADDR_FIELDS if k in node and as_int(node[k]) == value]
+            if fields:
+                label = node.get("key") or node.get("id") or node.get("description", "")[:60]
+                lines.append(f"[cp-map {shard}] {label}: " + ", ".join(
+                    f"{k}={node[k]}" for k in ADDR_FIELDS if k in node))
+            for v in node.values():
+                if isinstance(v, (dict, list)):
+                    walk(v, shard)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, shard)
+
+    for path in sorted((root / CPMAP_SHARDS_REL).glob("*.json")):
+        try:
+            walk(json.loads(path.read_text(encoding="utf-8")), path.stem)
+        except (OSError, ValueError):
+            continue
+    try:
+        from tools.research import annotations
+        for program, names in annotations.ledger_names(root).items():
+            for addr in (value, value & ~1):
+                if addr in names:
+                    lines.append(f"[ledger {program}] {addr:#x} {names[addr]}")
+                    break
+    except Exception:   # a ledger error is reported by `annotations check`, not here
+        pass
+    return lines[:limit]
+
+
 def query(term: str, root: Path = PROJECT_ROOT, *, short: bool = False, limit: int | None = None) -> str:
     """Return a plain-text answer for an entity, alias, address, word, or E-ID.
 
@@ -1160,6 +1206,10 @@ def query(term: str, root: Path = PROJECT_ROOT, *, short: bool = False, limit: i
     if eid_match:
         files = catalog.get(f"E{eid_match.group(1)}", [])
         lines.append("Evidence files: " + (", ".join(files) if files else "none"))
+    if re.fullmatch(r"0x[0-9a-f]+", needle):
+        extra = address_hits(int(needle, 16), root)
+        if extra:
+            lines += extra + ["(details: python -m tools.research.cpmap_query; a6700_refs who <addr>)"]
     if not lines:
         return f"No map entry for {term!r}. Areas mapped: {', '.join(a.name for a in areas)}.\n"
     return "\n".join(lines).rstrip() + "\n"
