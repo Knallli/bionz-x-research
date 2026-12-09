@@ -1,30 +1,171 @@
-# Expected inputs of the derived Ghidra projects (Rec 3, tools.research.derived_ghidra).
-# The single place the setup reads input identity from. Paths are relative to the repository
-# root; the files themselves are proprietary, git-ignored and never committed.
-# Ownership: firmware input identity belongs in the `devices` repository (content-addressed
-# Sony firmware identity database); a follow-up cross-repo PR (devices -> prism-research)
-# should move these hashes there and this file should then read them from it.
-# A `tree_sha256` is the SHA-256 over the concatenated bytes of the directory's files sorted
-# by name (`cat <dir>/*.ko | sha256sum`).
+# ILCE-6700 input identities: the single manifest the a6700 tools read input identity from
+# (tools.research.a6700_inputs, tools.research.a6700_setup, tools.research.derived_ghidra).
+# Paths are relative to the repository root. The files themselves are proprietary or third-party,
+# git-ignored and never committed; only their names, sizes and SHA-256 are recorded here.
+# Reproduction guide: docs/REPRODUCE_A6700.md.
+#
+# Ownership: firmware identity belongs in the `devices` repository (content-addressed Sony
+# firmware identity database). The follow-up moves the [input.*] identities of group "A" there;
+# this file then reads them from the devices checkout and keeps only the repository paths.
+#
+# Groups: "A" = ILCE-6700 firmware 2.00 and the camera dump, plus files extracted from them;
+#         "B" = Sony GPL kernel source release for ILCE-6700 2.00.
+# kind:   "file" (size + sha256), "tree" (glob + count + tree_sha256: SHA-256 over the
+#         concatenated bytes of the matching files sorted by name, `cat <dir>/*.ko | sha256sum`),
+#         "dir" (presence only; a derived extraction whose parent input carries the identity).
+# bootstrap = true: tools/research/a6700_setup reports it as missing; false: optional input.
 
 schema = 1
 firmware = "ILCE-6700 2.00"
-how_to_get = "Git-ignored firmware-derived data: on a new host it arrives through Syncthing (docs/HOST_SWITCHING.md); otherwise extract it from the ILCE-6700 2.00 firmware as described in docs/A6700_SESSION_SETUP.md section 0 and docs/ADDING_A_BIONZX_CAMERA.md."
+how_to_get = "Place the inputs as listed in docs/REPRODUCE_A6700.md (sections A and B). On another of your own hosts they arrive through Syncthing (docs/HOST_SWITCHING.md); they are never committed."
+
+# ---- A: firmware 2.00 update package ----------------------------------------------------------
+
+[input.firmware_tar]
+group = "A"
+path = "artifacts/firmware/a6700-2.00/firmware.tar"
+size = 1018763264
+sha256 = "f38eaf5f7667261dedeec319e50c9cd22b78569c577f755b9391a879c05dbbdf"
+bootstrap = false
+origin = "ILCE-6700 firmware 2.00 update package, unpacked to its firmware tar"
+
+[input.fdat]
+group = "A"
+path = "artifacts/firmware/a6700-2.00/fdat.bin"
+size = 1020017152
+sha256 = "e48b05235ddba0d8098fa4d71dd88d85ffe4e5ab440581003c6c3b4d5a813373"
+bootstrap = false
+origin = "decrypted FDAT of the 2.00 update package"
+
+[input.bodydata]
+group = "A"
+path = "artifacts/firmware/a6700-2.00/BODYDATA.DAT"
+size = 1024017848
+sha256 = "d3c7db5b9b40c89b11ecf03addf0f6ff1d9b917acf9f55e46360462e86db847c"
+bootstrap = false
+origin = "BODYDATA.DAT of the 2.00 update package (also listed in artifacts/firmware/a6700-2.00/SHA256SUMS)"
+
+# ---- A: camera dump (docs/A6700_DUMPING_GUIDE.md) and the boot files taken from it -------------
+
+[input.emmc]
+group = "A"
+path = "artifacts/a6700-boot/emmc-full.img"
+size = 4294967296
+sha256 = "a35527844e76202507ba40e923e868a18f5e20bc343c027db98ccb14e0cdd36d"
+bootstrap = true
+origin = "full 4 GiB eMMC image of an ILCE-6700 on 2.00 (E9209, E9210); A6700_EMMC overrides"
+
+[input.emmc_live2]
+group = "A"
+path = "artifacts/a6700-boot/emmc-full-live2.img"
+size = 4294967296
+sha256 = "155f0afe2646ac35181f2268d7426c4f5a6b94e77afc3b7bdd1a51d07f7abea8"
+bootstrap = false
+origin = "second eMMC capture used from E9213 on"
+
+[input.kernel]
+group = "A"
+path = "artifacts/a6700-boot/vmlinux.bin"
+size = 6610952
+sha256 = "bf878384f09ac2fc7ca5cd673e7ededb803a214f3fb410e19102ce575d6b16da"
+bootstrap = true
+origin = "AP kernel image from the dump"
+
+[input.dtb]
+group = "A"
+path = "artifacts/a6700-boot/cxd90057.dtb"
+size = 16875
+sha256 = "c5735ad9c6da8c48fb24eeee0bb743d07c486a47d5db19bef13b5eaea24ad280"
+bootstrap = true
+origin = "AP device tree from the dump"
+
+[input.initrd]
+group = "A"
+path = "artifacts/a6700-boot/initrd.img"
+size = 5218304
+sha256 = "76e56da1585c60b3addede9e6180f8695a8aca7ab4077d3253300472df9a5a19"
+bootstrap = true
+origin = "AP initrd from the dump"
+
+[input.avcam]
+group = "A"
+path = "artifacts/a6700-boot/av-cam.bin"
+size = 13805416
+sha256 = "d31bdf03e736da47a1195170e8a72a00a3559ee594ac99799e070d5fa30080ad"
+bootstrap = true
+origin = "av-cam.bin from the dump"
+
+[input.kemco]
+group = "A"
+path = "artifacts/a6700-boot/kemco.txt"
+size = 1731
+sha256 = "1cdf25cf232a86f8a80298245d944e5913ade69dbd11f0bf870dabed57ef8772"
+bootstrap = true
+origin = "kemco.txt from the dump"
+
+[input.backup]
+group = "A"
+path = "artifacts/a6700-boot/run/fat/Backup.bin"
+size = 2351065
+sha256 = "63a1f044ff435c8cf8401233ec93828c19fd846676ec833b1a4c3215f8a25823"
+bootstrap = true
+origin = "Backup.bin from the dump; A6700_BACKUP overrides"
 
 [input.cpapp]
+group = "A"
 path = "artifacts/a6700-boot/cp-fw/cpapp-b.bin"
+size = 17892024
 sha256 = "61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559"
+bootstrap = true
+origin = "CP application image extracted from the dump (docs/A6700_SESSION_SETUP.md section 2.7)"
 
 [input.appfw]
+group = "A"
 path = "artifacts/a6700-boot/analysis/usr_full/lib/appFw.so"
+size = 89027992
 sha256 = "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+bootstrap = true
+origin = "appFw.so from the extracted usr partition"
 
 [input.kallsyms]
+group = "A"
 path = "artifacts/a6700-boot/analysis/vmlinux-kallsyms.elf"
+size = 8496097
 sha256 = "384631de6753a6dae5c2324852a4b9b9dd912a679f67c20add765ae406188b24"
+bootstrap = true
+origin = "kallsyms ELF made from vmlinux.bin (docs/A6700_SESSION_SETUP.md section 2.6)"
 
 [input.kmods]
+group = "A"
+kind = "tree"
 path = "artifacts/a6700-boot/analysis/usr_full/kmod"
 glob = "*.ko"
 count = 120
 tree_sha256 = "db223188a51c6ef06b42014671146c5201bb84111db043209de55c2d0de0a377"
+bootstrap = true
+origin = "kernel modules of the extracted usr partition"
+
+[input.usr_full]
+group = "A"
+kind = "dir"
+path = "artifacts/a6700-boot/analysis/usr_full"
+bootstrap = true
+origin = "the extracted AP usr partition (docs/A6700_SESSION_SETUP.md section 2.10); identity via appfw and kmods"
+
+# ---- B: Sony GPL source -------------------------------------------------------------------------
+
+[input.gpl_kernel_tar]
+group = "B"
+path = "artifacts/sony-gpl/ilce-6700-v200/linux-kernel.tar.gz"
+size = 109976756
+sha256 = "fb39a21e67d6728e716adce36505f2b38ef8b37a76e3560025059371f373ec90"
+bootstrap = true
+origin = "linux-kernel.tar.gz of Sony's open-source release for ILCE-6700 2.00 (oss.sony.net)"
+
+[input.gpl_kernel_src]
+group = "B"
+kind = "dir"
+path = "artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel"
+bootstrap = true
+derived_from = "gpl_kernel_tar"
+origin = "extracted by tools.research.a6700_setup from gpl_kernel_tar into artifacts/sony-gpl/ilce-6700-v200/src"

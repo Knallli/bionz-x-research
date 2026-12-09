@@ -8,16 +8,34 @@
 // (2026-12-02). The rules below are a whitelist: the first matching pattern wins,
 // "!" includes, and the final "*" leaves every other path to Git.
 
+// Narrowed 2026-12-09 (owner decision): Syncthing carries only data that cannot be rebuilt:
+// inputs (firmware 2.00, dumps, GPL source tarball), notes and receipts (run outputs cited by
+// evidence, pinned rungs). Everything derived (Ghidra projects, strmaps, indexes, caches, the
+// cp-map database, Rust targets, plugin builds, the extracted GPL tree) is rebuilt per device by
+// scripts/bootstrap (tools.research.a6700_setup). Input identities: tools/research/a6700_inputs.toml.
+
 // Device-local even inside the synced data roots
 artifacts/.host-state/
+artifacts/.cache/
 **/__pycache__/
 **/*.py[cod]
 **/.DS_Store
 **/Thumbs.db
 research/reference/README.md
 
-// Research data that Git ignores (see .gitignore): synced
-!/artifacts
+// Derived data inside synced roots: rebuilt by the bootstrap, never synced
+/artifacts/a6700-boot/plugins
+/artifacts/analysis/cpmap
+/artifacts/analysis/cpmap-speedpass
+/artifacts/sony-gpl/*/src
+
+// Inputs (groups A and B of docs/REPRODUCE_A6700.md), receipts and notes: synced
+!/artifacts/firmware
+!/artifacts/dumps
+!/artifacts/sony-gpl
+!/artifacts/a6700-boot
+!/artifacts/analysis
+!/artifacts/qemu-a6700
 !/research/reference
 !/firmware
 !/dumps
@@ -25,5 +43,6 @@ research/reference/README.md
 !/emulators/qemu-a6400/data
 !/apps/android/cinemahud/assets/user_luts
 
-// Everything else, including .git/, is moved by git push / git pull only
+// Everything else is moved by git push / git pull or rebuilt locally: .git/, and every other
+// artifacts/ folder (cache, ghidra-derived, tools, tests, tmp*, scratch*, hardware locks, ...)
 *

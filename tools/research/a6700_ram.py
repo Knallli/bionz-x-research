@@ -38,11 +38,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO, Sequence
 
-from project_paths import normalize_wsl_path
+from project_paths import a6700_store, normalize_wsl_path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = REPO_ROOT / "artifacts" / ".cache" / "a6700_ram"     # git-ignored (.cache/)
-DEFAULT_STORE = Path("~/a6700-store").expanduser()
+DEFAULT_STORE = a6700_store()   # A6700_STORE, host config key a6700_store, then ~/a6700-store
 PAGE = 4096
 QCOW_MAGIC = b"QFI\xfb"
 QEVM_MAGIC = 0x5145564D

@@ -34,6 +34,18 @@ echo "host    pinning paths to artifacts/.host-state/<platform>/hostconfig.json"
 echo "host    writing MCP client config (.mcp.json, .cursor/, .vscode/)"
 "$PY" -m tools.research.mcp_config write
 
+if [ -n "${BOOTSTRAP_SKIP_SETUP:-}" ]; then
+    echo "setup   skipped (BOOTSTRAP_SKIP_SETUP set)"
+else
+    # Every tool's ensure_ready() in dependency order: inputs, GPL source, Rust crates, plugins,
+    # rootfs code index, derived Ghidra projects + strmaps + refs index, knowledge map, cp-map.
+    # Missing inputs are named with their place and identity (docs/REPRODUCE_A6700.md).
+    echo "setup   building derived data (python -m tools.research.a6700_setup ${BOOTSTRAP_SETUP_ARGS:-})"
+    # shellcheck disable=SC2086
+    "$PY" -m tools.research.a6700_setup ${BOOTSTRAP_SETUP_ARGS:-} \
+        || echo "setup   incomplete; fix the inputs named above and re-run (re-runs rebuild only what is stale)"
+fi
+
 echo
 "$PY" -m tools.research.a6700_env || true
 echo

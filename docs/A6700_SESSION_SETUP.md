@@ -90,6 +90,13 @@ resolver and skip when only the frozen pre-split copy is available, so run this 
 workspace layout after an emulator change and before either pull request. Decompiled output and raw
 evidence never go to the emulators repository.
 
+**Reproducing from inputs.** Inputs, their identities and the one bootstrap command:
+[REPRODUCE_A6700.md](REPRODUCE_A6700.md). `scripts/bootstrap` ends with
+`python -m tools.research.a6700_setup` (flags: `--list`, `--only <steps>`, `--skip <steps>`,
+`--verify`; env `BOOTSTRAP_SKIP_SETUP`, `BOOTSTRAP_SETUP_ARGS`), which runs each tool's
+`ensure_ready()` in dependency order. `python -m tools.research.a6700_inputs [--verify]` checks the
+inputs against `tools/research/a6700_inputs.toml`.
+
 ## 1. Checklist
 
 Commands below use the macOS/Linux interpreter path `venv/bin/python`. On the Windows host use

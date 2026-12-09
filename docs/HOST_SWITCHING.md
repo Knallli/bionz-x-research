@@ -8,9 +8,12 @@ be mixed:
 1. **Source and history** — Git only. Everything Git tracks (source, docs, tests,
    evidence records) and `.git/` itself moves by `git push` / `git pull`, never by
    Syncthing.
-2. **Research data** — [Syncthing](https://syncthing.net/) moves only what Git ignores:
-   the multi-GB `artifacts/` inputs and run outputs and the other git-ignored data roots
-   listed in `.stignore`.
+2. **Research data** — [Syncthing](https://syncthing.net/) moves only git-ignored data that
+   cannot be rebuilt: the inputs (firmware 2.00, camera dumps, the GPL source tarball), notes
+   and receipts (run outputs cited by evidence, pinned rungs). The whitelist is `.stignore`.
+   Derived data (derived Ghidra projects, strmaps, indexes, caches, the cp-map database, Rust
+   and plugin builds, the extracted GPL tree) is **not** synced; `scripts/bootstrap` rebuilds it
+   on each device (owner decision of 2026-12-09).
 3. **Toolchains** — *not* synced. Virtual environments and QEMU/Ghidra builds are
    OS- and architecture-specific; every device reproduces them with one command
    (`scripts/bootstrap`), guided by `tools/toolchain.json` and `docs/TOOLCHAIN.md`.
@@ -31,7 +34,13 @@ bash scripts/bootstrap.sh          # macOS / Linux
 
 The bootstrap creates the repository `venv/`, installs `requirements-tools.txt`,
 pins the resolved host paths to `artifacts/.host-state/<platform>/hostconfig.json` (never
-synced) and prints the a6700 readiness table. It is safe to re-run.
+synced), then runs `python -m tools.research.a6700_setup`: every tool's `ensure_ready()` in
+dependency order (input check against `tools/research/a6700_inputs.toml`, GPL source
+extraction, Rust crates, TCG plugins on Linux/WSL, rootfs code index, derived Ghidra projects
+with strmaps and the CP reference index, angr check, knowledge-map check, cp-map database).
+A missing input is named with its path, size and SHA-256. Re-runs rebuild only what is stale.
+`BOOTSTRAP_SKIP_SETUP=1` skips the step; `BOOTSTRAP_SETUP_ARGS="--skip derived-ghidra"` passes
+options. Inputs and identities: [REPRODUCE_A6700.md](REPRODUCE_A6700.md).
 
 Then verify the whole a6700 toolchain and start the static work:
 
@@ -50,7 +59,10 @@ whether it is currently safe to hand the checkout to another machine.
 | --- | --- | --- |
 | `src/`, `tools/`, `docs/`, `tests/`, `mods/`, `emulators/` (Git-tracked) | **no** (Git) | commit and push; pull on the other device |
 | `.git/` | **no** (Git) | a synced index stages the other device's stale file versions |
-| `artifacts/` inputs and run outputs | yes | proprietary captures and results; too large for Git |
+| `artifacts/firmware/`, `artifacts/dumps/`, `artifacts/sony-gpl/*.tar.gz` (inputs) | yes | proprietary or third-party inputs; identities in `tools/research/a6700_inputs.toml` |
+| `artifacts/a6700-boot/`, `artifacts/analysis/`, `artifacts/qemu-a6700/` (boot inputs, receipts, notes) | yes | cited by evidence; cannot be rebuilt |
+| derived: `artifacts/ghidra-derived/`, `artifacts/cache/`, `artifacts/.cache/`, `artifacts/analysis/cpmap*/`, `artifacts/a6700-boot/plugins/`, `artifacts/sony-gpl/*/src/`, `artifacts/tools/`, `artifacts/tests/`, `tools/native/*/target/` | **no** | rebuilt by `scripts/bootstrap` (`tools.research.a6700_setup`) |
+| any other `artifacts/` folder | **no** | not whitelisted; add it to `.stignore` only if it holds inputs or receipts |
 | `research/reference/`, `firmware/`, `dumps/`, `backups/`, `emulators/qemu-a6400/data/` | yes | git-ignored data |
 | `artifacts/.host-state/` | **no** | per-host pids, sockets, run logs, host config (`.stignore`) |
 | `venv/`, `.venv*/` | **no** | OS/arch-specific; rebuild with `scripts/bootstrap` |

@@ -516,7 +516,8 @@ def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False) -> dict:
 # --- CLI ---------------------------------------------------------------------------------------
 
 def _pair_roots() -> list:
-    roots = [os.environ.get("A6700_PAIR_ROOT"), str(Path.home() / "a6700-store" / "cosim"),
+    from project_paths import a6700_store
+    roots = [os.environ.get("A6700_PAIR_ROOT"), str(a6700_store() / "cosim"),
              str(ROOT / "artifacts" / "a6700-boot" / "snapshots" / "cosim")]
     return [Path(r).expanduser() for r in roots if r]
 
