@@ -857,7 +857,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-080 Brief paths for E9634/E9635 notes did not match disk: the E9635 note is at `notes/e9635/` (repository root, untracked), not under `artifacts/a6700-boot/analysis/notes/`
 - Type: misleading doc
 - Category: process
-- Status: open (the brief named the wrong root; a quick `find` over the whole disk then ran into its 120 s timeout)
+- Status: done (coordinator moved notes/e9635 to artifacts/a6700-boot/analysis/notes/e9635 and fixed the record path, 0f4e36c5b)
 - Occurrences:
   - 2026-12-09 E9634/E9635 documentation brief.
 
