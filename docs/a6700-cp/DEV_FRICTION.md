@@ -60,6 +60,9 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
   (wall time, a refused run, a wrong lead).
 - English only. No machine-local absolute paths, user names, or proprietary data.
 - Agents append entries only. They do not edit or close other entries.
+- Numbering (F-023): just before writing, take the next number after the highest `### F-NNN` in the
+  file (`grep -o "^### F-[0-9]*" DEV_FRICTION.md | sort -V | tail -1`), and re-check after writing
+  that no other entry has the same number.
 
 Entry format:
 
@@ -373,6 +376,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9630 e9633-g1: a `sleep 60` poll was blocked by the harness ("use Monitor or run_in_background"). The run was still going after several minutes; it was checked by hand with `tail` on the harness log, about five polls.
 - Steps (turn-sink only): tail the launcher log and the harness log; check for `<run>.gate.json`; repeat.
 - Tool sketch (turn-sink only): the foreground `a6700_gate_run` already waits and prints the verdict; the cost came from starting it in the background. Run it in the foreground with a Bash timeout of 600000 ms when the run is expected to finish within 10 minutes.
+  - 2026-12-09 E9636: a `wsl ... a6700_gate_run ... &` launched from the Git Bash tool returned at once (`exit 0`) while the run went on in WSL. The verdict is only in `<runs>/<prefix>-<name>.out` and `.gate.json`; the launcher log was empty.
 
 ### F-026 `a6700_gate_run --summarize` shows only the last deref; the value distribution needs the raw log
 - Category: tooling
@@ -487,6 +491,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9632: `a6700_refs tree 0x6C3F56 --depth 8` gave a 4-level chain (`0x78F10A <- 0x78F73E <- 0x417C26 <- 0x6C3DE0`) and `0x569DD0 <- 0x6C3FF4`. Linear decode (`a6700_disasm`) and Ghidra refute the links: `bl 0x417CBC` is `ldrb.w` (the real BL is at `0x417CBA`); `bl 0x78F13A` and `bl 0x78F800` are not BLs; the real BL at `0x569EB8` targets `0xBD8170`, not `0x6C3FF4` (interior to Ghidra's FUN_006c3f56). Pointer words that the index calls "vtable-slot" (for `0x78F10A`, 21 words) were Thumb instruction bytes.
   - Cost: about 10 turns to decode and refute the chain link by link, before the real caller (the `0x6C3D98` method) was found.
 - Idea: a `who`/`tree` mode that only counts BL sites whose halfword pair decodes as a BL on a 2-aligned boundary, marks each caller with its linear-decode verification, and does not snap a `bl-target` into a function body that Ghidra defines.
+  - 2026-12-09 E9636 (before commit c9953514b was in this checkout's history): `a6700_refs who 0x1BC46A` snapped the DISP block to fn `0x1BBEAC`; the entry of the enclosing DISP receiver is `0x1BBDD8` (matches E9584). Caller `0x1CB7AC` was snapped to the wrong function too, until re-run on the fixed tool (`0x1C1550` in `0x1C0EF0`). Cross-checked by linear disassembly.
 
 ### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
 - Category: tooling
@@ -523,6 +528,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
 - Idea: state the expected wall time for each window in the setup doc, and show the epoch-progress rate in the run output.
+  - 2026-12-09 E9636: two gated runs from `e9590` to 60000 (`e9636-g1` and `e9636-g2`, launched 16:23 and 16:25 in parallel, receipts 16:30): about 7 minutes wall each, both `reached` with `0 of 10 checks failed`.
 
 ### F-041 Zero-hit CP gate runs need a positive control in the same run
 - Category: process
@@ -565,6 +571,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9636: `xrefs appFw.so 0x34bca4c --space vaddr` returned `bl` at `0x03493dec` (ELF). The strmap caller graph shows the same site as `0x3593dec` (Ghidra). Each conversion was done by hand (`+/- 0x100000`), and the first attempt used the Ghidra address for `--space vaddr`, which returned nothing.
 - Idea: print both `elf` and `ghidra` columns in `xrefs` for an appFw target; name the space in the output header.
+  - 2026-12-09 E9636 (same session, own error): the ADRP+ADD scan found no references for a string because I converted Ghidra `0x418c140` to ELF `0x318c140` (wrong digit; the correct ELF VA is `0x408c140`). About 3 extra calls. Helper `adrp_add_scan.py` takes ELF VAs; `gen_gates.py` converts in code.
 
 ### F-047 `a6700_strmap --program appFw.so` is refused as ambiguous; the full label is needed
 - Category: tooling
