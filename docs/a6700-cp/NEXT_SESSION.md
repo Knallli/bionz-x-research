@@ -98,7 +98,19 @@ The next emulator run made for any question also types `cat /proc/interrupts /pr
 
 ## Exact next steps (ranked, set 2026-12-03 after E9553)
 
-**Update 2026-12-09 (E9598-E9620), read first.** The current boundary is the CP release of the `0x0119` reply. Map claims C9179-C9204 (C9176 and C9178 retracted); frontiers F29 and F30; hazards H28 and H29.
+**Late update 2026-12-09 (E9621-E9626, research notes only; E-records not yet written), read first.** The notes are git-ignored, under `artifacts/a6700-boot/analysis/notes/e9621..e9626/`. The next session should turn them into E-records.
+
+- **E9622:** K = rec+0x24 is AP byte msg+0x0C. The AP always writes 0, so every panel mode parks. Panel mode 2 (F30) is therefore irrelevant to the hang. AWAIT<1> has no timeout.
+- **E9623:** the release walker is reached only through a SystemCmdSysv execute that the sys-event fan-out delivers. The E9620 and E9622 walker-site claims are corrected.
+- **E9624:** the fan-out sends to every key in one row of table `0x16E7294`, selected by event id through ROM `0xD02B98`. In the co-sim only event 5 (MTG RECV, INTID `0xFB`) fires, which feeds row 5.
+- **E9625:** event 3 maps to row 3, which is empty. The E9624 claim "event 3 → row 0" is refuted, and the INT_NO_ZPD names of E9519/E9550 are void. DevPanel `0x90590819`/`0x9059081A` sit in **row 0**, fed by **sys-event 0** [O]. A DPLMONCD (INTID `0xF6`) model was designed but is not needed for this path.
+- **Frontier (E9626, in progress, stopped at session end):** what raises sys-event 0.
+  - Event 0 has no INTID handler. Its stub is reached through RAM objects built by `0x6A7FE0` (object `0x16E7074`, table `0x16E6FC4`).
+  - Run `e9626-g1` reached epoch 60000. `e9626-g2` was stopped incomplete.
+  - Resume from the notes in `notes/e9626/` if present. Otherwise restart the brief: decode `0x6A7FE0`, find the stub's invokers, and gate them from rung `e9590`.
+- **Owner state at the live capture [A]:** monitor folded with the display facing out, no HDMI connected.
+
+**Update 2026-12-09 (E9598-E9620).** The current boundary is the CP release of the `0x0119` reply. Map claims C9179-C9204 (C9176 and C9178 retracted); frontiers F29 and F30; hazards H28 and H29.
 
 - **Frontier.** The AP waits in AWAIT<1> on the reply to command `0x0119` (E9617, E9582). The CP parks that reply in DevPanel pool entry `0x1239720` of subsystem `0x1239438` (E9620 section 2). Release needs the subsystem sweep `0x6D1504`, which runs only after the head walker has flagged the entry, which runs only when a second VDF message arrives on queue `0x90590819`. That message would be the VfxmixCb (VFXMIX object `+0x2C`) or the UpdYuv (`obj+0x88`) completion. Neither runs in any run, and their invoker is not located. **Research in progress as E9621 (not in this handoff).**
 - **What the 12-08 handoff got wrong.** The kind-3 wait for the `0xF02E` record (E9596, E9597) is not supported: the release is the sweep and walker chain (E9620 section 4, item 3). The `0x0329` request is class 2004, not UpdateYuv (E9616). The VPH sync INTIDs `0xC5`/`0xC6` are event-router callbacks, not GIC lines (E9598). The forwarded `0xF02E` kind is 1; the DevPanel handler writes kind 2 (E9615).
