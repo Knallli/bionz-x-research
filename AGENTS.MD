@@ -37,6 +37,7 @@ See [docs/INDEX.md](docs/INDEX.md) and [docs/CURRENT_STATE.md](docs/CURRENT_STAT
 - Original code owns application logic/rendering in fidelity experiments. A bounded instruction probe is not a booted kernel, timing model, complete machine, or proof of deployment safety.
 - Preserve firmware, backups, and captures; modify separate outputs or overlays. Never silently refresh hashes. Keep upstream checkouts and `venv/` in place; do not change their Git state incidentally.
 - Material evidence records need input/tool identities, exact command/policy, original instruction support, serviced operations, observation/stop, assumptions, failures, repeatability, and next boundary. Preserve failed receipts and mark superseded conclusions. Update `README.md`/roadmap when status changes; never publish proprietary inputs or secrets.
+- Probe runs (`--probe-poke`, setup 3.3) are hypothesis tests, never evidence, rungs or models.
 - Delivery claims for backlog outcomes are read from `docs/map/coverage.toml` and enforced by `python3 -m tools.research.claim_coverage --check`; "mapped" is not "delivered". Report the row's verdict and gap, not a shard percentage. Rules and a worked example: [docs/map/CLAIM_DISCIPLINE.md](docs/map/CLAIM_DISCIPLINE.md).
 
 ## 5. Implementation, verification, and research tooling
