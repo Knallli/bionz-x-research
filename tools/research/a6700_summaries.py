@@ -166,7 +166,18 @@ class Context:
         missing = [fid for fid in ids if fid not in self.frontier]
         if missing:
             raise KeyError(f"{CONFIG_REL}: frontier ids not in the map: {missing}")
-        return [self.frontier[fid] for fid in ids]
+        return [self._with_table(self.frontier[fid]) for fid in ids]
+
+    def _with_table(self, item: dict) -> dict:
+        """F-144: the hypothesis table is the source of a frontier's status (and title, when set),
+        so a status change touches only ``docs/a6700-cp/frontier/<id>.toml``."""
+        fr = (self.tables or {}).get(item["id"], {}).get("frontier", {})
+        out = dict(item)
+        if fr.get("status"):
+            out["state"] = fr["status"]
+        if fr.get("title"):
+            out["title"] = fr["title"]
+        return out
 
 
 def _link(rec: Record, prefix: str) -> str:

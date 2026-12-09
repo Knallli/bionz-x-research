@@ -7,7 +7,10 @@ recommendation 5, ``notes/perf/re_pipeline_review.md``). This tool checks the
 rows mechanically:
 
 - ids are unique and start with the frontier id (``F29-H3``);
-- status is one of ``open``, ``supported``, ``refuted``, ``superseded``;
+- status is one of ``open``, ``supported``, ``refuted``, ``superseded``, ``not-reached``
+  (the code was never reached in any run: needs a ``reason`` and ``evidence_against`` with the
+  zero-hit runs) or ``implausible`` (an inference [I] against the row, e.g. a time-scale
+  argument: needs a ``reason`` and ``evidence_against``) (F-132);
 - an optional frontier ``status`` is ``open`` or ``resolved``; a resolved frontier names its
   ``resolved_by`` references (they must resolve) and a ``resolution`` sentence;
 - every evidence reference resolves: ``E1234`` to ``docs/evidence/1234-*.md``,
@@ -43,7 +46,7 @@ EVIDENCE_DIR = ROOT / "docs" / "evidence"
 SOURCES_DIR = ROOT / "docs" / "map" / "sources"
 NOTES_DIR = ROOT / "artifacts" / "a6700-boot" / "analysis" / "notes"
 
-STATUSES = ("open", "supported", "refuted", "superseded")
+STATUSES = ("open", "supported", "refuted", "superseded", "not-reached", "implausible")
 # Optional [frontier] status: "resolved" means the blocker named in the statement is met
 # (resolved_by lists the evidence or claims that show it; resolution says for which blocker).
 FRONTIER_STATUSES = ("open", "resolved")
@@ -160,6 +163,11 @@ def validate(table: dict, name: str, resolver: Resolver) -> list[str]:
             fail(rid, "supported row needs evidence_for")
         if status == "refuted" and not refs_against:
             fail(rid, "refuted row needs evidence_against")
+        if status in ("not-reached", "implausible"):
+            if not refs_against:
+                fail(rid, f"{status} row needs evidence_against")
+            if not row.get("reason"):
+                fail(rid, f"{status} row needs a reason sentence")
         if status == "superseded":
             target = row.get("superseded_by")
             if target not in ids or target == rid:

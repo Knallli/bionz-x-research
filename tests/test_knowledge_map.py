@@ -4,8 +4,9 @@ The whole-repository checks (sources valid, outputs current, every evidence file
 generated links resolve) are slow and depend on other agents' in-flight evidence files, so
 they run only as ``python -m tools.research.knowledge_map check`` in the guardrail job.
 """
-import json
+import os
 import shutil
+import json
 import tempfile
 import textwrap
 import unittest
@@ -658,3 +659,32 @@ class AddressQueryTest(unittest.TestCase):   # F-043
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class IdPlacesTest(unittest.TestCase):
+    """F-135/F-145: next E-id covers records, gates, e-prefixed notes and runs; find by name."""
+
+    def test_used_eids_and_find(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "docs" / "evidence").mkdir(parents=True)
+            (root / "docs" / "evidence" / "9640-x.md").write_text("x", encoding="utf-8")
+            (root / km.GATES_DIR_REL).mkdir(parents=True)
+            (root / km.GATES_DIR_REL / "e9641_cp_gates.txt").write_text("", encoding="utf-8")
+            (root / km.NOTES_DIR_REL / "e9644").mkdir(parents=True)
+            runs = root / "runs"
+            (runs / "e9642-m1").mkdir(parents=True)
+            old = os.environ.get("A6700_RUNS")
+            os.environ["A6700_RUNS"] = str(runs)
+            try:
+                used = km.used_eids(root, 9)
+                self.assertEqual(max(n for v in used.values() for n in v), 9644)
+                hits = km.find_names("E9642", root)
+                self.assertTrue(any(h.startswith("[runs]") and h.endswith("e9642-m1") for h in hits))
+                self.assertFalse([h for h in km.find_names("e9999", root) if "not visible" not in h])
+            finally:
+                if old is None:
+                    os.environ.pop("A6700_RUNS", None)
+                else:
+                    os.environ["A6700_RUNS"] = old

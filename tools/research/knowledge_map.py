@@ -52,6 +52,8 @@ INACTIVE_STATUSES = ("refuted", "retracted")
 CLAIM_STATUSES = frozenset(ACTIVE_STATUSES + INACTIVE_STATUSES)
 FRONTIER_STATES = frozenset({
     "blocked-on-user-go", "open", "in-progress", "not-started", "done",
+    # F-143: resolved for the blocker named in the frontier, with other rows still open.
+    "resolved",
 })
 STATUS_LABEL = {
     "verified-physical": "PHYSICAL",
@@ -1583,6 +1585,71 @@ def debt_report(areas: list["Area"]) -> str:
     return "\n".join(lines) + "\n"
 
 
+# F-135/F-145: every place an E-id or run name is used. Names only, never file contents, so a
+# lookup stays fast. Runs live in WSL (``A6700_RUNS``, default ``~/a6700-runs``); a root that is
+# not visible from this host is reported, not guessed.
+NAME_EID_RE = re.compile(r"(?<![A-Za-z0-9])[eE](\d{4})(?!\d)")
+NOTES_DIR_REL = Path("artifacts") / "a6700-boot" / "analysis" / "notes"
+GATES_DIR_REL = Path("artifacts") / "a6700-boot" / "gates"
+
+
+def runs_root() -> Path:
+    return Path(os.path.expanduser(os.environ.get("A6700_RUNS") or "~/a6700-runs"))
+
+
+def id_places(root: Path = PROJECT_ROOT) -> dict[str, Path]:
+    return {"docs/evidence": root / EVIDENCE_DIR_REL, "gates": root / GATES_DIR_REL,
+            "notes": root / NOTES_DIR_REL, "runs": runs_root()}
+
+
+def used_eids(root: Path = PROJECT_ROOT, series: int = 9) -> dict[str, list[int]]:
+    """E-id numbers in ``series`` per place: record files, gate files, notes folders, run dirs."""
+    out: dict[str, list[int]] = {}
+    for label, base in id_places(root).items():
+        nums: list[int] = []
+        names = [f.name for f in base.iterdir()] if base.is_dir() else []
+        for name in names:
+            if label == "docs/evidence":
+                m = EVIDENCE_FILE_RE.match(name)
+                found = [m.group(1)] if m else []
+            else:
+                found = NAME_EID_RE.findall(name)
+            nums += [int(x) for x in found if int(x) // 1000 == series]
+        out[label if base.is_dir() else f"{label} (not visible here: set A6700_RUNS)"
+            if label == "runs" else label] = nums
+    return out
+
+
+def find_names(term: str, root: Path = PROJECT_ROOT, depth: int = 3) -> list[str]:
+    """Paths whose name contains ``term`` (an E-id like E9644 also matches 9644), names only."""
+    key = term.lower()
+    keys = {key, key[1:]} if re.fullmatch(r"e\d{4}", key) else {key}
+    places = dict(id_places(root))
+    places["artifacts/a6700-boot"] = root / "artifacts" / "a6700-boot"
+    hits: list[str] = []
+    seen: set[str] = set()
+    for label, base in places.items():
+        if not base.is_dir():
+            hits.append(f"[{label}] not visible on this host ({base.name})")
+            continue
+        stack = [(base, 0)]
+        while stack:
+            folder, level = stack.pop()
+            try:
+                entries = list(os.scandir(folder))
+            except OSError:
+                continue
+            for entry in entries:
+                if any(k in entry.name.lower() for k in keys):
+                    path = Path(entry.path).as_posix()
+                    if path not in seen:
+                        seen.add(path)
+                        hits.append(f"[{label}] {path}")
+                if entry.is_dir(follow_symlinks=False) and level + 1 < depth:
+                    stack.append((Path(entry.path), level + 1))
+    return hits
+
+
 def next_ids(area: str, series: int, root: Path = PROJECT_ROOT) -> str:
     """Next free evidence number in ``series`` (thousands block) and next claim in ``area``.
 
@@ -1590,15 +1657,16 @@ def next_ids(area: str, series: int, root: Path = PROJECT_ROOT) -> str:
     record counts.  It reserves nothing: two agents asking at once get the same answer,
     so the session owner still hands out ranges for parallel work.
     """
-    numbers = [int(m.group(1)) for f in (root / EVIDENCE_DIR_REL).iterdir()
-               if (m := EVIDENCE_FILE_RE.match(f.name)) and int(m.group(1)) // 1000 == series]
-    evidence = max(numbers, default=series * 1000 - 1) + 1
+    used = used_eids(root, series)
+    evidence = max((n for nums in used.values() for n in nums), default=series * 1000 - 1) + 1
     source = root / SOURCES_DIR_REL / f"{area}.toml"
     if not source.is_file():
         raise MapError([f"no map source {source.relative_to(root).as_posix()}"])
     claims = [int(n) for n in CLAIM_ID_RE.findall(source.read_text(encoding="utf-8"))]
     claim = f"C{max(claims) + 1}" if claims else "none yet (pick a range with the owner)"
-    return (f"next evidence: E{evidence:04d}  (series {series}xxx, docs/evidence)\n"
+    seen = "; ".join(f"{label} E{max(nums):04d}" if nums else f"{label} none"
+                     for label, nums in used.items())
+    return (f"next evidence: E{evidence:04d}  (series {series}xxx; highest per place: {seen})\n"
             f"next claim:    {claim}  (area {area})\n"
             "not a reservation: check again right before writing\n")
 
@@ -1623,6 +1691,10 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--area", default="qemu-a6700", help="map source area (default qemu-a6700)")
     n.add_argument("--series", type=int, default=9,
                    help="evidence thousands block (default 9: the a6700 E9xxx records)")
+    fd = sub.add_parser("find", help="paths whose name holds an E-id or run name (records, gates, "
+                        "notes, runs, a6700-boot artifacts; names only, fast) (F-145)")
+    fd.add_argument("term")
+    fd.add_argument("--depth", type=int, default=3, help="folder depth per place (default 3)")
     d = sub.add_parser("debt", help="measure cross-area claim-ID reuse against the frozen baseline")
     d.add_argument("--write", action="store_true",
                    help="rewrite SHARED_CLAIM_IDS in this module from the measured sources")
@@ -1654,6 +1726,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "next-ids":
             sys.stdout.write(next_ids(args.area, args.series))
             return 0
+        if args.command == "find":
+            hits = find_names(args.term, depth=args.depth)
+            real = [h for h in hits if "not visible" not in h]
+            print("\n".join(hits) if hits else "")
+            if not real:
+                print(f"not found: {args.term}")
+            return 0 if real else 1
         if args.command == "debt":
             areas = load_areas(PROJECT_ROOT / SOURCES_DIR_REL)
             if args.write:

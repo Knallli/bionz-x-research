@@ -111,6 +111,14 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("**Next:** Do this.", update)
         self.assertEqual(self.run_main("--write"), 0)
         self.assertEqual(self.run_main("--check"), 0)
+        # F-144: a status change in the table alone reaches every region.
+        path = tdir / "F1.toml"
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            'updated = "2026-12-09"', 'updated = "2026-12-09"\nstatus = "resolved"\ntitle = "Table title"'),
+            encoding="utf-8")
+        ctx = gen.build_context(self.root)
+        self.assertIn("**F1 (resolved):**", gen.render_update(ctx))
+        self.assertEqual(gen.render_checkpoint(ctx), "- line `E9201-E9302` F1: Table title.")
 
     def test_unknown_frontier_fails_closed(self):
         cfg = self.root / "docs" / "a6700-cp" / "summary.toml"

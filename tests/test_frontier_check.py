@@ -70,6 +70,12 @@ class FrontierCheckTest(unittest.TestCase):
         t = base_table()
         t["hypothesis"][0].update(status="supported", evidence_for=[])
         self.assertTrue(any("evidence_for" in p for p in self.run_check(t)))
+        for status in ("not-reached", "implausible"):          # F-132
+            t = base_table()
+            t["hypothesis"][1]["status"] = status
+            self.assertTrue(any("reason" in p for p in self.run_check(t)))
+            t["hypothesis"][1]["reason"] = "zero hits in every run"
+            self.assertEqual(self.run_check(t), [])
 
     def test_ids_and_camera_go_ahead(self):
         t = base_table()

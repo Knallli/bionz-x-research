@@ -181,14 +181,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 P-002: CP constructors load the vtable group start (base - 8), not the slot-0 address; searches for the vtable address itself report "no constructor" (vt_ctor_scan.py had this blind spot). a6700_refs `vtable` handles it.
 - Idea: one line in docs/A6700_SESSION_SETUP.md 2.11 and in briefs.
 
-### F-034 Full suite output has stray stderr lines that look like failures
-- Type: improvement
-- Category: tooling
-- Status: partly done (6c09fd692; 92d1e1b9a doc pins behind PRISM_DOC_TESTS=1)
-- Occurrences:
-  - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
-- Idea: silence or capture stderr in those tests.
-
 ### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
 - Type: improvement
 - Category: tooling
@@ -207,6 +199,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - The same gap hid `0x1FB2DC` (vt+0x2C handler, Ghidra caller count 0).
   - 2026-12-09 E9636: `get_functions` on `0x1F8884` (DevPanelCmdOutv execute, vt+0x14 of `0xD06060`) returned "Function not found" in `ghidra-cp` (8091) and `ghidra` (8089); the bytes are a valid Thumb prologue and `0x1F5910` in the same image is defined. Creating the function would change the shared program, so the decode used Capstone (`a6700_disasm --space ghidra`). Same gap as E9632 and F-044.
 - Idea: before writing "no static callers", check the vtable table of the callee's neighbour (`a6700_refs who` for the containing function) and whether the BL is in an undefined range (`disassemble_function` on the raw address).
+
+### F-043 knowledge_map query takes terms, not addresses; the address was found only in the cp-map shard and the task listing
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: `knowledge_map query 0xE90104`, `0x6C3F56` and `0xBD74E6` returned "No map entry" (the area list only). The same address was in `docs/a6700-cp/cp-map/shards/RES.json` (`task:0xce`, entry `0x00bd74e6`) and in the E9507 task listing. The task table at `0xE90000` was found only through that shard and a `grep` on the listing.
+- Idea: `knowledge_map query` should also search the cp-map shard keys and the entry fields (`entry`, `record`, `stack_addr`) when the term is an address.
 
 ### F-044 Ghidra CP has no function at the dispatch and factory addresses that the byte scan finds; the function name came from a string
 - Type: improvement
@@ -231,14 +231,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9636: 6 of 16 candidate entries (g1 and g2 specs) gave a 16-byte signature with count 2, 6, 950, 2892 or 7999 (zoom update_yuv, face-memory draw, face review end, auto-review trace entry, auto-review display_yc_proc). Those gates were dropped, and the entries are reached only through their callers.
 - Idea: `gen_gates` picks the signature from the first unique window within the first 64 bytes, or accepts a `call-site` gate (the `bl` into the function) when the entry is not unique.
-
-### F-058 Background launch in the shell: `&` after an `&&` chain backgrounds the whole chain
-- Type: improvement
-- Category: process / shell
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9637: `cd && N=... && PY=... && nohup ... &` on one line, then `nohup ... "$N/..."` on the next lines: the first run started and the other two failed at once with `Permission denied` on an empty path. A `wsl ... ninja &` started in a short call was stopped ("interrupted by user", exit 2) when the call returned, and `nohup sh -c` with nested quotes wrote no log. What worked: a launch script file run with `bash`, under `run_in_background` for the whole call. `chmod +x` on a `/mnt/c` file in Git Bash did not give execute permission in WSL (exit 127); `bash script` works.
-- Idea: write launch scripts to files, run them with `bash`, and never put `&` after `&&`.
 
 ### F-068 Rung identity digest changes with the saving checkout and with default-on options, so `select_rung` cannot pick the new rungs
 - Type: bug
@@ -285,20 +277,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-003B and P-003 rungs (see F-069).
 
-### F-081 Notes folder of E9634 holds E9637-prefixed gate receipts; run names do not match the record number
-- Type: improvement
-- Category: tooling
-- Status: open (the record explains the e9637 prefix; a note-folder index would avoid the lookup)
-- Occurrences:
-  - 2026-12-09 E9634/E9635 documentation brief.
-
-### F-083 Bare `python3` in Git Bash resolves to the Microsoft Store alias on this host; the venv interpreter must be used
-- Type: improvement
-- Category: tooling
-- Status: open (docs say `.\venv\Scripts\python.exe`; a Bash snippet with `python3` fails with exit 49)
-- Occurrences:
-  - 2026-12-09 E9634/E9635 documentation brief.
-
 ### F-085 Canonical WSL base tree predates the E9613 core patches (plugin-gen.c, tcg-accel-ops-rr.c); build-tree guard warns on every HEAD build
 - Type: bug
 - Category: build
@@ -328,41 +306,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9643: `who-wrote` takes one target, so a loop script (`ww.sh`) wrote 20+ calls; finding "who stored value 0x36 anywhere" needed `lastw_find.py` over the lastw table; reading register values at given PCs from the instruction trace needed `insn_dump.py`. All three under notes/e9643/scripts/. Cost about 5 turns.
 - Idea: `a6700_trace who-wrote ADDR...` (several targets, ranges), `a6700_trace lastw --value V [--pc LO..HI]`, `a6700_trace insn --pc PC [--limit N]`.
 
-### F-131 Probe fence is per file: a record that carries the probe stamp blocks every static claim that cites it
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: knowledge_map requires "forcing X is / is not sufficient for Y" for every claim citing a record that contains the probe stamp. The E9643 static settlements (SysV, 815 walks, RXALLOC, receiver) could not cite a record that also described the probe runs, so the probes moved to their own record (E9645).
-- Idea: stamp only the probe section, and let claims cite a section id; or check the sufficiency form per claim against the section the claim cites.
-
-### F-132 frontier_check has four statuses: "not reached" and "implausible" verdicts have no place
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643 F29 update: H1, H4 and H7 are not reached in any run (zero hits), and H9 is a time-scale refutation marked [I]. STATUSES is open, supported, refuted, superseded, so the not-reached rows stay open and the verdict lives in owner_note.
-- Idea: add a not-reached status that needs a reason and an evidence id, or a separate verdict field the checker reads.
-
-### F-135 Next-E-id scan missed the e-prefixed note folders; E9644 was already reserved
-- Type: bug
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: `ls artifacts/a6700-boot/analysis/notes | sort -V | tail` printed only the non-e folders, so the scan missed notes/e9644 (VFC2 contract note, cited as note:E9644 by 16 ledger entries). The probe record took E9644 first and was renumbered to E9645 (about 6 files edited, one check cycle).
-- Idea: one script that prints the highest E-id across docs/evidence, the gate files, every notes/eNNNN folder and ~/a6700-runs; the id rule should name it.
-
-### F-136 Turn sink: a stalled `cat` and a `python -` heredoc with `< /dev/null` on the Windows shell
-- Type: bug
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: `cat > file` with no heredoc waited on stdin until the 120 s timeout (the task then had to be stopped). A `python -` heredoc with `< /dev/null` opened the interactive REPL and printed a 64 MB traceback into the tool output.
-  - 2026-12-09 E9646: the same `python -` heredoc plus a bare `cat > file` hung for 120 s and had to be stopped. Scripts written with Write and run as files worked every time. Cost: about 2 min and 2 turns.
-- Steps (turn-sink only): launching an inline script on this host, about 2 turns each time.
-- Tool sketch (turn-sink only): write the script with the Write tool into the scratchpad, then `python <file> < /dev/null`.
-- Idea: brief the agents to write scripts to files; never use `python -` with a heredoc on the Windows shell.
-
 ### F-137 A new opt-in model option cannot load a rung through layout identity; the rebind lists had to be copied by hand
 - Type: improvement
 - Category: runs/rungs
@@ -370,17 +313,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9644: run e9644-m1 was refused on pair identity (CP args with `cp-vph-pnl-frame=on` are not waived). For e9644-m2 the agent copied `A6700_REBIND_QEMU`, 12 dropped AP options and the dropped CP args from layout-rebind.json into the environment by hand. Cost: 1 refused run and about 4 turns.
 - Idea: `a6700_gate_run --rung X --add-cp-opt NAME=on` checks that the option is inert by default and that struct hashes are unchanged, then writes the rebind environment itself.
-
-### F-139 Git Bash breaks `wsl.exe bash -lc` calls: variables come out empty and /mnt paths are rewritten
-- Type: bug
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: `$PY`, `$L` and `$r` inside `wsl.exe bash -lc '...'` came out empty ("-m: command not found"), both from Git Bash and from PowerShell. `wsl.exe bash /mnt/c/...script.sh` from Git Bash turned into `C:/Program Files/Git/mnt/c/...`. `a6700_gate_hits <run name>` resolved the name against the Windows checkout. Cost: about 5 turns.
-  - 2026-12-09 E9646: inline `wsl.exe bash -lc "..."` from PowerShell broke on quotes, and `head` does not exist there. Also, `$NAME` is preset in WSL (it holds the host name), so a launcher script that used `${NAME:-l1}` named the run `Desktop` (this was caught in the dry run). The F-139 recipe (scripts in the notes `scripts/` folder, run with `wsl.exe bash /mnt/c/...`) worked. Cost: about 3 turns.
-- Steps (turn-sink only): run a research tool in WSL on a run directory, about 2 to 3 turns each time.
-- Tool sketch (turn-sink only): write the script with Write into the scratchpad, run it with PowerShell `wsl.exe bash /mnt/c/.../script.sh`, and pass run directories as absolute WSL paths.
-- Idea: add this recipe to A6700_SESSION_SETUP, or provide a `tools/research/wsl_run` wrapper.
 
 ### F-140 `a6700_trace never-ran --side ap --module appFw.so` takes more than 300 s on a 7000-epoch window
 - Type: improvement
@@ -405,48 +337,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9646: e9646-l1 (rolling saves, no barrier) stopped at epoch 40703, and the retry e9646-l2 (`--machine-barrier`) stopped at 40715. Both ended with harness error "ap: 3880 outbound link bytes are queued in the machine at a boundary". The stop is deterministic, not host-timed. It comes at the first Icdt q=5 OSD transfer (`cp-link-icdt-dma`, about 207 x 3840-byte CP_DRAM WRITE frames in one epoch), after osdTrans 0x2001. The AP endpoint retries its backlog only from a QEMU_CLOCK_VIRTUAL timer (`a6700_link_txq_drain`), and that clock is stopped at the pause, so the backlog can never drain; `delivery_lag` then fails closed. It blocks the co-sim past epoch ~40715 for every run from e9590. Cost: two runs, and no rung was saved (the first save was due at 45000).
 - Idea: flush the machine outbound queue while paused before the boundary sample (a QMP/link-status hook that writes txq until empty while the bridge reads), or pace the eDMA list by link credit. Never drop or reorder frames. gate_run should report the verdict as `transport` with the epoch, not `crashed`.
-
-### F-143 Map frontier states have no "resolved" value, so a frontier resolved for one blocker can only be marked "done"
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: F29 is resolved for its named blocker (the counter model), but `knowledge_map` FRONTIER_STATES (open, in-progress, not-started, done, blocked-on-user-go) allows only `done`. The generated FINDINGS then reads "F29 (done)" while F29-H5 and F29-H10 stay open. Cost: one decision, and the title carries the qualifier.
-- Idea: add a `resolved` state, rendered with its `resolution` sentence, to the map and to `a6700_summaries`, so a part-closed frontier reads as such.
-
-### F-144 The AGENTS checkpoint is rendered from the map frontier item, not from the frontier table: one status change touches three files
-- Type: improvement
-- Category: docs/handoff
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: a frontier change needed edits in `frontier/F29.toml` (status), the map frontier item (title, state, evidence) and `summary.toml` (the template, which hard-codes "F26 needs go-ahead"). The checkpoint line came within 2 bytes of the 12,288-byte cap; the title was shortened to fit. Cost: about 6 turns.
-- Idea: `a6700_summaries` reads the frontier title and state from the frontier table and fails when the map copy differs; move the F26 sentence into `summary.toml` as data.
-
-### F-145 Receipt lookup by id: `grep -rIl` over `artifacts/` runs past the 120 s tool limit and moves to the background
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: looking for the refused run `e9644-m1` and the id note's `docs/evidence/9644-*` took three searches; two ran past 120 s and went to the background. The receipt was not found, and the record says so. Cost: about 4 turns.
-- Steps (turn-sink only): search `artifacts/` and `docs/` for an E-id or run name, read the background output file, repeat with a second name, about 4 turns.
-- Tool sketch (turn-sink only): `a6700_find <id>` searches an index of run roots, receipts, gate files and notes by E-id or run name, one line per hit, and prints "not found" when nothing matches.
-- Idea: see the turn-sink note above; an index written by `a6700_summaries` would make it one call.
-
-### F-146 The E9644 id note says `docs/evidence/9644-*` already existed, and its m1 receipt is not under `artifacts/`
-- Type: bug
-- Category: handoff
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: the contract note (its id note) names an existing evidence file for E9644, but `docs/evidence/` had no 9644 file, and the record was written as the first. The note also says the refused `e9644-m1` receipt is kept, but no file with that id is under `artifacts/`. Cost: about 3 turns of checking; the record states the gap.
-- Idea: a note names the path of each receipt it cites, and the coordinator checks that the path exists before a record cites the note.
-
-### F-147 An emulator commit message names a stand-in option the code does not accept (`cp-evr-diag-input` for `cp-evr-diag-pulse`)
-- Type: bug
-- Category: docs/handoff
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9644: the commit message of emulators `29f2326` says the new option is refused together with `cp-evr-diag-input=15`. The code (`sony-a6700-cp.c`, the prerequisite check) and the note say `cp-evr-diag-pulse`. The record uses the code name. The commit message cannot be changed without rewriting shared history.
-- Idea: check that option names cited in records and commit messages exist in `a6700_options.json`.
 
 ## Proposals
 

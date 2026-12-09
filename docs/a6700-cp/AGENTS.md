@@ -80,8 +80,37 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
 - Research agents do not commit; they write notes under
   `artifacts/a6700-boot/analysis/notes/eNNNN/`. Whoever commits stages only their own hunks,
   after `git pull --rebase --autostash`.
-- E-ids are allocated centrally (one session per round): the next number after the highest one used in
-  `docs/evidence`, the gates, the notes and `~/a6700-runs`.
+- E-ids are allocated centrally (one session per round): `knowledge_map next-ids` prints the next
+  number after the highest one used in `docs/evidence`, the gates, the `eNNNN` notes and the runs
+  (`A6700_RUNS`, default `~/a6700-runs`; run it in WSL or set it). `knowledge_map find <E-id|run>`
+  lists every receipt, gate file, note and run whose name holds the id (names only, seconds).
+- A note that cites a receipt names its path; check it with `knowledge_map find` before a record
+  cites the note. Option names in records and commit messages are the names the code accepts
+  (`a6700_options.json`); a wrong name in a pushed commit is corrected by a follow-up note, never
+  by rewriting history.
+- Probe runs get their own record (E9645 pattern): the probe stamp fences the whole file, so a
+  record with static claims must not also describe probes.
+- Hypothesis rows use `not-reached` (zero hits in every run) or `implausible` (an [I] argument
+  against) with a `reason` and `evidence_against`; a frontier's status and title come from its
+  table, so a status change edits only `frontier/F<n>.toml` (then `a6700_summaries --write`).
+
+## Host shell rules (Windows host)
+
+- Write every script with the Write tool into the scratchpad or the notes `scripts/` folder and
+  run it as a file. Never `python -` with a heredoc, never a bare `cat > file` (both hang or open
+  the REPL on this shell).
+- Use `.\venv\Scripts\python.exe` (Git Bash: `./venv/Scripts/python.exe`); bare `python3` is the
+  Microsoft Store alias (exit 49).
+- WSL: run `wsl.exe bash /mnt/c/.../script.sh` from PowerShell, not `wsl.exe bash -lc "..."`
+  (variables come out empty; Git Bash rewrites `/mnt` paths). Pass run directories as absolute
+  WSL paths; do not use `$NAME` in scripts (WSL presets it to the host name).
+- Background launches: put the launch in a script file, run it with `bash script`, and use
+  `run_in_background` for the whole call; never `&` after an `&&` chain, and `chmod +x` on
+  `/mnt/c` does not work.
+- Full-suite stderr noise (empty-fixture messages, temp run logs) is not a failure: read only the
+  final `Ran N tests` / `OK` / `FAILED` lines (`... 2>&1 | grep -E "^(Ran|OK|FAIL|ERROR)"`).
+- A notes folder may hold receipts of a later run name (E9634 holds `e9637-*`); find them with
+  `knowledge_map find`.
 
 ## Friction log
 
