@@ -392,10 +392,33 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-031 Full suite red for reasons unrelated to the change under test
 - Category: tooling
-- Status: partly done (3bc47a3ce: dashboard regenerated, cp-prc-ports window, long-path link check); open: status snapshot E9571 -> E9625 text refresh
+- Status: done (3bc47a3ce, 461173f09: dashboard regenerated, cp-prc-ports window, long-path link check); status snapshot refreshed in 461173f09 (suite green except unrelated new failures)
 - Occurrences:
   - 2026-12-09 P-002: 10 failures in the full suite: stale generated research-status dashboard (test_research_status_*), the F-003 path-length link, and cpmap_domains `cp-prc-ports 0xf35a1000 missing from MODEL_WINDOWS`. Agents cannot tell their own regressions apart.
 - Idea: regenerate the dashboard in the same change that edits the map, and fix the model-window table after the emulators split.
+
+### F-032 Reading a range of evidence records overflows the output
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 status refresh: bulk-reading E9572-E9625 (about 500 KB) overflowed and had to be re-read section by section; the largest cost of the task.
+- Steps: list records, read each header, corrections, result and next-boundary sections; about 10+ turns.
+- Tool sketch: `python -m tools.research.evidence_digest E9572..E9625 [--sections title,result,corrections,next]` printing one compact block per record.
+
+### F-033 Shell pitfalls on the Windows host (python3 stub, PowerShell commit -F -)
+- Category: other
+- Status: open
+- Occurrences:
+  - 2026-12-09 status refresh: `python3` is the Windows Store stub; every call needed `venv\Scripts\python.exe`.
+  - 2026-12-09 F-031 fix: in PowerShell, `git commit -F -` with a piped here-string is read as a file name; a temp file was needed.
+- Idea: a short "Windows host shell" box in docs/A6700_SESSION_SETUP.md 2.8 (also covers F-010).
+
+### F-034 Full suite output has stray stderr lines that look like failures
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
+- Idea: silence or capture stderr in those tests.
 
 ## Proposals
 
