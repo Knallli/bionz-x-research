@@ -148,6 +148,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: proposed; owner decisions marked in the review
+- 2026-12-09 done: P2 (run notes, RUN_NOTES.md, AGENTS wording) and P5 (`@doc_pin`, `python -m tools.research.a6700_tests`).
 - Typed run spec instead of env vars through a6700_cosim.sh, rebind recorded once in the rung
   manifest; a6700_refs as the single static-query entry point (fold in cp_image_index, F-030);
   add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
