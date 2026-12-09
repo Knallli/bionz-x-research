@@ -985,3 +985,23 @@ evidence = ["E9655"]
 addr = 0x1BDE14
 name = "IRQ_Capture::Int290"
 evidence = ["E9656"]
+
+[[function]]
+addr = 0x19F8E8
+name = "VDFDisp::LogoDisplayState"
+evidence = ["E9657"]
+
+[[function]]
+addr = 0x19E9D8
+name = "VDFDisp::LogoHdmiState"
+evidence = ["E9657"]
+
+[[function]]
+addr = 0x1A1050
+name = "VDFDisp::SoundState"
+evidence = ["E9657"]
+
+[[function]]
+addr = 0x19DC18
+name = "VDFDisp::EePlayState"
+evidence = ["E9657"]

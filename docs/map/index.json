@@ -8865,6 +8865,7 @@
         "C9308",
         "C9309",
         "C9310",
+        "C9313",
         "C9311"
       ],
       "inactive_claims": [
@@ -55824,6 +55825,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9657": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9313",
+        "file": "9657-a6700-the-display-task-0x6701b4-coordinates-five-parallel-sub-state-machines-on-queue-0x90bf0274.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65022,6 +65032,9 @@
       "qemu-a6700"
     ],
     "9656-a6700-cp-intid-290-handler-and-the-interrupt-capture-table-show-no-software-toggle-detection-the-ap-doorbell-is-consumed-as-discrete-events.md": [
+      "qemu-a6700"
+    ],
+    "9657-a6700-the-display-task-0x6701b4-coordinates-five-parallel-sub-state-machines-on-queue-0x90bf0274.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
