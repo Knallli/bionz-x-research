@@ -219,26 +219,48 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-06",
+    as_of="2026-12-09",
     latest=EvidenceRef(
-        evidence_id="E9571",
-        path="docs/evidence/9571-libmpr-m1c-handle-list-fileif-dispatch.md",
-        date="2026-12-06",
-        title="libmpr.so M1C handle list, MprFileIf dispatch, 22-slot forwarder table, and Tier 1 E0862-E0865 traces",
+        evidence_id="E9625",
+        path="docs/evidence/9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md",
+        date="2026-12-09",
+        title="ILCE-6700 CP: sys-event 3 feeds an empty row 3; DevPanel row 0 is fed by sys-event 0, whose raiser is not identified",
         demonstrated=(
-            "Tier 1 execution across four tracks (E0862-E0885, plus E9566-E9571): vcdcodec 7/7 anchors, 12/12 questions, 58/58 SABIN (BK4 0x00bd), 9,693/11,764 fns + 1,499/1,937 strings SPEC_READY (90.20%, E0862, E0868, E0873, E0877, E0879, E0881); "
-            "spica 65/67 SPEC_READY across P1A/P1B/P1C/P2A/P2B/P9R, live QEMU IRQ 74/75, 3-body YC_PIN (97.76%, F02 done, E0863, E0869, E0874, E0880); "
-            "dmm/idt 592/592 units (409 SPEC_READY, 213 DECOMPILED, 2 LOCATED, 0 UNMAPPED) via 4-body dmm.ko Unicorn budgets & 5-body consumers (86.11%, E0864, E0866, E0870-E0872, E0876, E0878, E0883, E0884); and "
-            "libmpr 100% ABI/exports/imports/TAGs, 37,576/37,576 fns mapped via object-replay ledger (85.33%, E0865, E0867, E0875, E0882, E0885)."
+            "ILCE-6700 CP side, offline co-sim from rung e9590 (E9620-E9625). The AP's 0x0119 request (vdf_set_panel_reverse) "
+            "is dispatched, forwarded and executed as far as the DevPanel subsystem, whose reply parks in its pool (E9620). "
+            "The AP writes enum byte 0 in every panel mode, so every mode parks the reply, and AWAIT<1> has no timeout (E9622). "
+            "The release walker runs only from a SystemCmdSysv execute on the MsgAccessor handle; no run to epoch 60000 delivers one to DevPanel (E9623). "
+            "The MTG tick fan-out selects row 5 only (E9624). Sys-event 3 maps to row 3, which is empty; DevPanel row 0 is fed by sys-event 0 (E9625). "
+            "Resume from a rung reproduces the uninterrupted run for the measured windows after the vCPU-index and round-robin fixes (E9613). "
+            "The GPIO 17.18 key line defaults to released in the model (E9619)."
         ),
         boundary=(
-            "Offline static disassembly and macOS QEMU traces; no camera, USB, SD, or /dev/mem access. Claim coverage is tracked fail-closed in "
-            "docs/map/coverage.toml (0 delivered, 14 partial, 0 untouched across 14 Tier 1 outcomes); ILCE-6700 AP UI still stalls in process_power_on (E9553)."
+            "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked "
+            "0x0119 reply is not reproduced, and the raiser of sys-event 0 is the open link (its research is not yet recorded). "
+            "No stand-in reply is added. Corrections: E9622 section 4, E9623 section 3.1 and E9625 section 0 (E9624's event-3 mapping); "
+            "E9620's kind-3 reading is not supported; map claim C9202 is retracted. The GPIO default is not shown from a rung run; a cold boot was not run."
         ),
-        tier="OFFLINE RE + PACKAGED QEMU (TECHNICAL CONTRACT)",
+        tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
     headline="ILCE-6700 kernel boot & partitions | ILCE-6400A SD boot & 10 mods | ILCE-6100 MLCR & Film Sims",
     cards=(
+        EvidenceRef(
+            evidence_id="E9571",
+            path="docs/evidence/9571-libmpr-m1c-handle-list-fileif-dispatch.md",
+            date="2026-12-06",
+            title="libmpr.so M1C handle list, MprFileIf dispatch, 22-slot forwarder table, and Tier 1 E0862-E0865 traces",
+            demonstrated=(
+                "Tier 1 execution across four tracks (E0862-E0885, plus E9566-E9571): vcdcodec 7/7 anchors, 12/12 questions, 58/58 SABIN (BK4 0x00bd), 9,693/11,764 fns + 1,499/1,937 strings SPEC_READY (90.20%, E0862, E0868, E0873, E0877, E0879, E0881); "
+                "spica 65/67 SPEC_READY across P1A/P1B/P1C/P2A/P2B/P9R, live QEMU IRQ 74/75, 3-body YC_PIN (97.76%, F02 done, E0863, E0869, E0874, E0880); "
+                "dmm/idt 592/592 units (409 SPEC_READY, 213 DECOMPILED, 2 LOCATED, 0 UNMAPPED) via 4-body dmm.ko Unicorn budgets & 5-body consumers (86.11%, E0864, E0866, E0870-E0872, E0876, E0878, E0883, E0884); and "
+                "libmpr 100% ABI/exports/imports/TAGs, 37,576/37,576 fns mapped via object-replay ledger (85.33%, E0865, E0867, E0875, E0882, E0885)."
+            ),
+            boundary=(
+                "Offline static disassembly and macOS QEMU traces; no camera, USB, SD, or /dev/mem access. Claim coverage is tracked fail-closed in "
+                "docs/map/coverage.toml (0 delivered, 14 partial, 0 untouched across 14 Tier 1 outcomes); ILCE-6700 AP UI still stalls in process_power_on (E9553)."
+            ),
+            tier="OFFLINE RE + PACKAGED QEMU (TECHNICAL CONTRACT)",
+        ),
         EvidenceRef(
             evidence_id="E9352",
             path="docs/evidence/9352-a6700-f12-vdf-set-timecode-sender-trace-and-opt-in.md",
