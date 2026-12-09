@@ -183,6 +183,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9627: the Bash tool runs Git Bash, so `cd /mnt/c/...` failed; the launcher and
+  - 2026-12-09 E9628: the first Bash call used `cd /mnt/c/...` and failed (Git Bash); the path had to be `/c/...`. About one wasted call.
     checks had to run through `wsl -d Debian`. A `$L` variable inside `wsl bash -lc '...'` expanded
     to empty, and `ls -la $L` silently listed the repository root, so the first gate-count check
     read zero hits from a wrong path. Cost: about 4 wasted calls and one wrong "0 hits" reading.
@@ -210,6 +211,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): `ghidra-cp` tools are deferred. Steps: `list_instances` (empty,
+  - 2026-12-09 E9628: `ghidra-cp` tools deferred again; ToolSearch load, `list_open_programs` and `list_class_members` (0 members: no class namespaces in the project) before the first answer; about 3 turns.
     then populated later), `search_tools` x2, `load_tool_group` x2 (xref, analysis), `ToolSearch`
     to fetch the schemas, then `get_xrefs_to` x2 to get the first answer. About 8 turns.
 - Steps: list instances, search the catalogue, load two groups, fetch schemas, call; then one
@@ -225,6 +227,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9630-g6 (E9627): to check one routine I ran `disasm` at the candidate entry, a
+  - 2026-12-09 E9628: to find the callers of vtable slot 25 I first ran a whole-image search for `ldr rX,[rY,#0x64]` (about 300 hits, mostly stack loads), then one `disasm` per candidate movw site (11 sites); no caller narrowed. About 8 turns.
     byte scan for its pointer word, `xrefs` (one target per call), a context disassembly at each
     caller, a vtable neighbourhood dump, and a backward scan for `push`. About 10 turns, and the
     first candidate address was wrong (F-008).
@@ -247,6 +250,36 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Tool sketch: `a6700_disasm mmio-map cpapp-b.bin --base 0x108000 --table 0xd4e3ec --units 3`
   printing one row per offset (read or write, site VA, function start) and flagging offsets with
   no decoded access.
+
+### F-015 No shared tool finds vtable bases, their RTTI names, or the code that installs a vptr
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9628: to locate the vtable runs around three E9627 slots and the code that installs them, I
+    wrote six one-off scanners over `cpapp-b.bin`: vtable run extent and index (`scripts/vt_scan.py`),
+    RTTI typeinfo name read (`scripts/vt_scan2.py`), movw/movt and ADR materialisation (`scripts/vt_ctor_scan.py`,
+    `scripts/vt_movw_loose.py`, `scripts/vt_a32_scan.py`), and literal-word search near each base
+    (`scripts/vt_lit_scan.py`); all under `artifacts/a6700-boot/analysis/notes/e9628/`. Inputs: image path,
+    slot or base addresses. Outputs: run extent, slot index, class name from RTTI, and site lists (none found
+    for the four vtables, so the constructor question stayed open). Cost: about 10 turns and a dead end on
+    Thumb-only search. Shared tools checked first: `a6700_disasm xrefs` (BL/B and ADRP+ADD only), Ghidra
+    `get_xrefs_to` (data refs only; E9627 found none).
+- Steps (turn-sink, same job): scan the image for a vtable run around a code-pointer slot, read the RTTI
+  record before the address point, search for code that builds the address point. About 10 turns each time.
+- Tool sketch: `python -m tools.research.a6700_vtable cpapp-b.bin --slot 0xd05110 --base 0x108000` printing
+  the run extent, slot index, typeinfo name and base class name, and every movw/movt, A32 movw/movt, ADR and
+  literal site that materialises the address point (or "none found; literal pools and ADR scanned").
+- Idea: a `vtable` mode in `a6700_disasm` (Thumb and A32 movw/movt, ADR, literal pools) with its RTTI name
+  read; the E9630 `mmio-map` idea (F-014) fits the same tool family.
+
+### F-016 Ghidra instruction search returns hundreds of stack-slot matches for an offset pattern
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9628: `search_instructions` with mnemonic `ldr` and operand `#0x64]` over `cpapp-b.bin` returned 300 matches (capped) out of about 831,000 scanned instructions, most of them `ldr r, [sp,#0x64]` stack loads. About 40 KB of output that did not narrow the virtual-call sites. Cost: one large turn; the route was dropped.
+- Steps (turn-sink, same job): find the call sites of vtable slot N by searching `ldr rX,[rY,#N*4]` followed by `blx`, then keep only sites whose base register holds an object of one class. About 3 to 5 turns each time, usually still unnarrowed.
+- Tool sketch: `a6700_disasm vcalls cpapp-b.bin --base 0x108000 --slot-offset 0x64` printing the `ldr rY,[rX,#off]; blx rY` sites (sp-based loads excluded) with the enclosing function and a count per function.
+- Idea: exclude `sp`-based loads and print a count line by default; add `--class-vtable` to tie a site to a known vtable.
 
 ## Proposals
 
