@@ -711,6 +711,9 @@ Sibling query tools (same conventions, `--json`):
 python3 -m tools.research.a6700_ram --rung e9590 --cp 0x1705D04 --len 0x20 --words   # WSL
 python -m tools.research.a6700_ram --store '\\wsl.localhost\Debian\home\<user>\a6700-xfs\store' \
     --rung e9590 --cp 0x1239438 --ptrs                    # Windows: the symlink target
+# F-141: CP MMIO words of a plain-storage register window (cp-regs section) at the rung, no run;
+# stored values only (a model that derives a bit on read is not applied)
+python3 -m tools.research.a6700_ram --rung e9590 --cp 0xF5411400 --len 0x10 --words --mmio
 python -m tools.research.evidence_digest E9572..E9625 [--sections title,result,corrections,next]
 python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/dumps/<state-3>
 ```
@@ -1255,6 +1258,30 @@ python -m tools.research.a6700_gate_run --summarize ~/a6700-runs/e9630-g6   # ta
 python -m tools.research.a6700_gate_run --list-presets
 ```
 
+Rules from the friction log:
+
+- **Deref base (F-004).** A `deref=` copied from another gate reads the register at *this* address;
+  check in the listing which register holds the object there before reusing it. The loader rules
+  are checked before launch, and a plugin load error is printed in the early-death reason.
+- **Loop heads (F-005).** A gate on a loop top sees only the iterations that run; gate each record at
+  a fixed offset from the base on the first iteration, and read a zero-hit WARN as "check the
+  address", not "not reached".
+- **Per-hit cap (F-072).** Per-hit `REGS` lines stop at `max=` (default 64); the summary prints
+  `WARN ... logged N of M hits` when the cap cut them, and `--values` sees only the logged hits.
+- **New opt-in model option (F-137).** `--preset e9590-head --cp-opt NAME=on` (or `--ap-opt`) loads a
+  rung through its layout identity: the declared tokens are waived there as with an env rebind; no
+  hand-copied rebind lists.
+- **Pinned tree (F-069).** While other agents edit the shared checkout, run from a pinned tree
+  (`git worktree add <dir> <rev>` or `git archive <rev>` with `artifacts/` linked), never from the
+  working tree with foreign uncommitted edits.
+- **A/B base (F-076).** Build an A/B base binary from the tree recorded for the base run
+  (`bins/<id>/tree.json` or the preset `tree`), not from emulators HEAD.
+- **Loop watch (F-075).** `--loop-watch [SPEC]` and `--loop-watch-plugin` are observer options and
+  are not part of the pair identity, so a rung loads with them.
+- **Other checkouts (F-068).** Runner paths compare checkout-relative (from `artifacts/`,
+  `qemu-a6700/` or `tools/`), file hashes stay strict, so `select_rung` finds rungs saved from another
+  checkout; default-on option drift is waived through the rung's `layout-rebind.json`.
+
 - `--gates-cp` and `--gates-ap` may each be given alone (F-100); the other side then runs without the
   gate plugin. Gate files are checked against the `pc_gate_trace` loader rules (8 tokens and 8 `regs=`
   per line, `deref=`/`deref2=` syntax and 1..64 byte lengths, `rel` signatures, `after=`
@@ -1283,7 +1310,9 @@ python -m tools.research.a6700_gate_run --list-presets
 - **`rel` gate line (F-104):** `--rel-gate LIB ELFVA NAME [--sig-len 16]` prints `NAME rel ELFVA SIG
   # LIB file offset 0x...` with the file bytes at ELFVA (PT_LOAD mapping), validated with the gate-file
   rules; it warns when the signature occurs more than once in LIB and refuses one that runs past the end of
-  the PT_LOAD segment holding ELFVA. Pipe the lines into `--new-gates`.
+  the PT_LOAD segment holding ELFVA. Pipe the lines into `--new-gates`. When the signature is not unique
+  even at `--sig-len 32` (shared prologues), gate a unique call site instead (the `bl` into the function,
+  from `a6700_disasm xrefs` or `a6700_strmap callers`) and record that the entry is gated through it (F-049).
 - **Module of a `rel` gate (F-088):** `mod=NAME` (a rootfs basename such as `libosal_uipc.so`, or a
   rootfs path) on a `rel` line makes `a6700_gate_run` check before launch that the signature is at ELFVA
   of that file in the AP rootfs (`artifacts/a6700-boot/analysis/usr_full`, or `A6700_ROOTFS`); a
@@ -1445,6 +1474,9 @@ python -m tools.research.a6700_gate_run --rung e9590 --preset e9590-head --machi
   --name w1 --prefix e9641 --trace cp [--watch cp:1705D04+8:rw] \
   [--trace-insn cp:1E396C+0x80 --window 32950..33050]     # combinable with --gates-cp/--gates-ap
 python -m tools.research.a6700_trace who-wrote 0x1705D04+8 --run e9641-w1 [--at EPOCH]   # one hop
+python -m tools.research.a6700_trace who-wrote 0x1705D04 0x1705D10+8 --run e9641-w1   # F-128: several targets
+python -m tools.research.a6700_trace who-wrote --value 36 [--pc 0x52C000-0x52D000] --run e9641-w1  # last value
+python -m tools.research.a6700_trace insn --pc 0x1E396C [--limit 20] --run e9641-w1   # raw --trace-insn records
 python -m tools.research.a6700_trace slice r0 --at 0x1E396C --run e9641-w1                # full chain
 python -m tools.research.a6700_trace callers 0x1E396C --run e9641-w1      # observed indirect edges
 python -m tools.research.a6700_trace never-ran 0x754CAA 0x75D890-0x75D900 [--file fns.txt] --run e9641-w1
