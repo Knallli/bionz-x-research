@@ -10,17 +10,17 @@
 
 [frontier]
 id = "F31"
-statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 runs to epoch 40715 with no firmware wait. At epoch 40706 the AP sends the av-cam osdTrans request 0x2001 (0x9281074E), the real CP answers it, and the AP starts the Icdt q=5 OSD transfer into CP DRAM (PA 0x3A6xxxxx, 3840-byte CP_DRAM WRITE frames from cp-link-icdt-dma). After about 207 frames (about 0.8 MB) in epoch 40715 the AP link socket refuses bytes. 3880 bytes stay in the AP machine's outbound queue at the boundary, and the harness ends the run (timebase delivery check). The stop is deterministic: it happened at the same point in e9646-l1 (no barrier, 40703) and e9646-l2 (machine barrier, 40715). Next blocker: link transport capacity for one large Icdt transfer (emulator and harness), not firmware."
+statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8)."
 updated = "2026-12-09"
-facts = ["E9552", "E9594", "E9644", "E9646"]
+facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649"]
 
 [[hypothesis]]
 id = "F31-H1"
 statement = "Transport limit, not firmware: the AP link endpoint queues a frame the socket refused and drains it only from a QEMU_CLOCK_VIRTUAL retry timer (A6700_LINK_TX_RETRY_NS). That clock stops at the boundary pause, so a backlog left at the end of the epoch can never drain. The delivery check in a6700_timebase.delivery_lag correctly fails closed. Any Icdt transfer larger than what the bridge drains within one epoch (about 0.8 MB here) ends the run."
-status = "open"
-evidence_for = ["E9646"]
+status = "supported"
+evidence_for = ["E9646", "note:E9649"]
 evidence_against = []
-owner_note = "[O] e9646-l1 and e9646-l2 both stop at the q=5 burst with txq_len 3880, with and without --machine-barrier. [I] The cause is in the drain design (code read: sony-a6700.c a6700_link_txq_drain, a6700_timebase.py delivery_lag). Logged as friction F-142 (bug). This is not a firmware or model-contract gap, and no fidelity guard should be relaxed for it. The fix is transport flow control: drain or flush the machine queue before the boundary is sampled, or pace the eDMA list by the link. It must not drop or reorder frames."
+owner_note = "[O] e9646-l1 and e9646-l2 both stop at the q=5 burst with txq_len 3880, with and without --machine-barrier. [I] The cause is in the drain design (code read: sony-a6700.c a6700_link_txq_drain, a6700_timebase.py delivery_lag). Logged as friction F-142 (bug). This is not a firmware or model-contract gap, and no fidelity guard should be relaxed for it. The fix is transport flow control: drain or flush the machine queue before the boundary is sampled, or pace the eDMA list by the link. It must not drop or reorder frames. RESOLVED by the fix commits emulators b879ffa ('drain the outbound backlog while paused; icdt-dma posts the whole list') and prism-research af1b95fa0 (F-142): run f142-r1 (from rung e9590, binary bins/f142-2c928aee, cp-vph-pnl-frame=on, --trace cp, --stop-at-epoch 80000) reached epoch 80000 with harness refusals 0, partial_frame_bytes_at_boundary_max 0 and unserved_reads 0 (note:E9649)."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -30,10 +30,10 @@ text = "Confirm where the drain stops. If the bridge keeps reading during the pa
 [[hypothesis]]
 id = "F31-H2"
 statement = "Once the transfer is carried, the next stop is on the OSD hand-off path: the CP side of osdTrans (the 0x2002 notify after the q=5 data, and the CP OSD/VFX consumer of the buffer), or the AP wait that follows. This is M9 (first content frame with real CP replies) and the M6 parity line for the osdTrans reply."
-status = "open"
+status = "refuted"
 evidence_for = ["E9646"]
-evidence_against = []
-owner_note = "[O] request #573 0x9281074E len 8 (cmd 0x2001, reply-wait per analysis/cp-9281074e-decode.md) at epoch 40706. The real CP answered: CP ring descriptors #810/#812 and AP pulls of CP 0x1E1E4C0 len 0x20/0x28. Then #574 0x9061003C (DMM/icdt) at 40711 and the q=5 list at 40715. E9647 (static): the CP consumer is task 0xD4 (entry 0xBD893A, rcv 0x9281074E) -> 0xBD8638 -> osdTrans::CmdProcessorApp 0x56D7D0 [O]. 0x2001 acquires a cpgrm::DoubleBufferManager slot (0xBD83AA, slot SemLock taken) and replies {0x7001, u32 handle @+8, u64 bus addr @+0x10, u32 size @+0x18}; it ran once at ~40709 in e9646-l2 [O]. 0x2002 translates the bus address through 0xCD0960 (a miss logs do_proc and dereferences NULL at 0x56D904), logs CPGRM_OSD_RCV, releases the slot (0xBD83DA) and calls CpApp::AppUpdateIf::updateOsdTrans 0x16A2EC -> {2,id} to 0x92900778 -> BEAppManager::processMsgMix case 2 (0x16B43E, this+0x11C = 1); none of it ran [O-neg]. [I] the slot stays locked until a 0x2002, so a second 0x2001 first can block task 0xD4. [U] the transfer length and the reader of the buffer behind this+0x11C (lockAndUpdateOsdTransData not located)."
+evidence_against = ["note:E9649"]
+owner_note = "[O] request #573 0x9281074E len 8 (cmd 0x2001, reply-wait per analysis/cp-9281074e-decode.md) at epoch 40706. The real CP answered: CP ring descriptors #810/#812 and AP pulls of CP 0x1E1E4C0 len 0x20/0x28. Then #574 0x9061003C (DMM/icdt) at 40711 and the q=5 list at 40715. E9647 (static): the CP consumer is task 0xD4 (entry 0xBD893A, rcv 0x9281074E) -> 0xBD8638 -> osdTrans::CmdProcessorApp 0x56D7D0 [O]. 0x2001 acquires a cpgrm::DoubleBufferManager slot (0xBD83AA, slot SemLock taken) and replies {0x7001, u32 handle @+8, u64 bus addr @+0x10, u32 size @+0x18}; it ran once at ~40709 in e9646-l2 [O]. 0x2002 translates the bus address through 0xCD0960 (a miss logs do_proc and dereferences NULL at 0x56D904), logs CPGRM_OSD_RCV, releases the slot (0xBD83DA) and calls CpApp::AppUpdateIf::updateOsdTrans 0x16A2EC -> {2,id} to 0x92900778 -> BEAppManager::processMsgMix case 2 (0x16B43E, this+0x11C = 1); none of it ran [O-neg]. [I] the slot stays locked until a 0x2002, so a second 0x2001 first can block task 0xD4. [U] the transfer length and the reader of the buffer behind this+0x11C (lockAndUpdateOsdTransData not located). REFUTED as the blocker (note:E9649, run f142-r1): on the fixed run the whole CP consumer path runs - dispatcher 0xBD8638 x22, process 0x56D7D0 x22, slot lock 0xBD83AA x11, unlock 0xBD83DA x11, updateOsdTrans 0x16A2EC x11, BEAppManager case 2 0x16B43E x11 (~40700..~75347); every 0x2002 takes the translation-hit path (0x56D8F0/0x56D950 x11, CPGRM_OSD_RCV 0x56DA40 x11) and do_proc 0x56D846 never ran, so the E9647 D3 NULL-deref at 0x56D904 never occurred (0x56D904 x11 is the shared continuation after the hit). Task 0xD4 sleeps on queue 0x74E between transfers, waiting for the next AP request. The 'AP wait after the hand-off' branch of this row survives as F31-H8."
 
 [hypothesis.discriminator]
 kind = "trace-query"
@@ -87,6 +87,19 @@ kind = "camera"
 needs_go_ahead = true
 tool = "tools/camera_debugger.py (owner, read-only)"
 text = "One owner read on an ILCE-6700 in shooting mode: read 0xF5411484 and 0xF54109A0 twice, 1 s apart (CP MMIO, read-only; per-address go-ahead under devmem_policy). About 30 MAIN_L increments per second with VPH_PNL bit 31 set would confirm the pairing and the rate. Without camera access, the remaining [A]/[U] items do not affect any run from the rung, and the coordinator decides the default-on flip."
+
+[[hypothesis]]
+id = "F31-H8"
+statement = "The OSD hand-off completes at the CP but dies downstream of BEAppManager case 2: updateOsdTrans posts {2,id} to 0x92900778, case 2 runs (x11), TransDataMgr reserve 0x16DBBC runs and this+0x11C = 1 is set, but nothing reads that flag or consumes the transferred OSD buffer (E9647 [U]: lockAndUpdateOsdTransData not located), so no completion or display step ever reaches the AP; the AP re-sends the same batch about every 5.6 s (epochs 40703, 46382, 52062, 57661, 63353..64469, 69662, 75341) and the periodic CP->AP pulls carry byte-identical status (sha256 5649e745..., descriptors #38/#39 at epochs 78350/79351). The system is progressing at machine level (CP VDF queues active to ~79999, INTID 290 acked to ~79352, transport clean) but parked at content level."
+status = "open"
+evidence_for = ["note:E9649"]
+evidence_against = []
+owner_note = "[O] run f142-r1 (note:E9649): 11 identical osdTrans cycles fully consumed by the CP, last activity ~75347; UART silent since 35.27 s; identical-payload pulls to 79351. [O-neg] no new content after ~75347. [I] the AP retry cadence (~5.6 s) is a wait-for-completion retry loop. [U] the AP side is not traced in this run, so the AP thread wait itself is inferred, not observed."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "xref/string search in cpapp-b.bin for readers of BEAppManager+0x11C and callers of 0x16DBBC (derived Ghidra 8093, a6700_refs/strings); identify unmodelled polling functions 0xBEF59A (reads 0xF4810180 x4701) and 0xBDE9FC (reads 0xF100F014/0xF1010014 x2355)"
+text = "If a located reader of this+0x11C is gated by a condition that never becomes true in the run (or by an unmodelled register poll such as 0xF4810180/0xF100F014), that register becomes the next device-model target. Fallback discriminator: one run with --trace ap to observe the AP's wait between retries."
 
 [[hypothesis]]
 id = "F31-H7"
