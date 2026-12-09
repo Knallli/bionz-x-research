@@ -330,6 +330,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 P-001: `project_paths.host_config["qemu_build"]` defaults to the a6400 build on WSL, so every a6700 tool hardcodes `~/qemu-a6700-build`.
 - Idea: add an `a6700_qemu_build` host key and use it in all a6700 tools.
 
+### F-023 Concurrent agents pick the same entry number
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9629: my F-017 and F-018 were already in HEAD when the implementer committed F-017 and F-018 (epoch unit, QEMU build key); HEAD then had two entries per number. The implementer renumbered theirs to F-021 and F-022 in an uncommitted working-tree edit; the commit that carries it was still pending at the time of this note. Cost: one check and a note to the coordinator.
+- Idea: take the next free number from `grep -o "^### F-[0-9]*" DEV_FRICTION.md | sort -V | tail -1` just before the append, and re-check after the commit.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
