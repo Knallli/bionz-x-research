@@ -5,6 +5,8 @@
 - **Related:** E9596 (the static senders and the gates of this run), E9589 (the forwarded request and the parked reply), E9590 (the rung), E9595 (the Icdt path, not on this chain), E9211 (observer rule).
 - **Data policy:** run directory `~/a6700-runs/e9597-r1` (WSL). Counts, icounts and register values only.
 
+- **Superseded by:** E9614 section 4.1 and E9620 section 4, item 4 ("no VPH sync ISR runs" is binary-dependent: on the `mtgst-e9607eq` build the sync ISR runs, and this record's binary `ch1-e9580-3387daa2` lacks the E9598 model); E9620 section 4, item 3 (the `0xF02E` record waits for a kind-3 event: not supported; the release is the sweep and walker chain); E9610 (the local-queue sends are not consumed by the callbacks). The observations of this record hold for its binary and rung.
+
 ## 1. Launch
 
 `artifacts/a6700-boot/analysis/notes/e9597/launch.sh`: `GATES=1`, AP gates `artifacts/a6700-boot/gates/e9582_ap_gates.txt`, CP gates `artifacts/a6700-boot/gates/e9596_cp_gates.txt`, then `cosim.sh r1 3000 --load-pair e9590 --stop-at-epoch 34500`. The binary and rebind are those of the rung (`bins/ch1-e9580-3387daa2`, flag-on AP opt-ins).

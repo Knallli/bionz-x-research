@@ -5,6 +5,8 @@
 - **Related:** E9589 (the forward and the parked reply), E9595 (the Icdt path, which does not reach this queue), E9597 (the gated run that tests the callbacks of this record), E9586 (label corrected here), E9584 and E9587 (the CP chain), E9522 and E9562 (the earlier VPH sync ISR refutation of `+0x38`), E9211 (observer rule).
 - **Output gates:** `artifacts/a6700-boot/gates/e9596_cp_gates.txt` = the `e9589_cp_gates.txt` prefix (byte-identical) plus 15 `E9596_` gates, `max=4000`. Each signature is 16 file bytes, checked `count=1` in `cpapp-b.bin`. Two anchors moved to unique offsets; the gate comments say which.
 
+- **Superseded by:** E9598 section 1 (the INTID `0xC5`/`0xC6` framing: the ISRs read and acknowledge no register, and the firmware registers them as event-router callbacks); E9610 (the consumer of local queue `0x008F013A` is a trace-ring writer, so the chain to the callbacks is not supported as written); E9612 section 6 and E9620 section 4, item 3 (the kind-3 wait of sections 4 and 6 is not supported for the `0x0119` record: the release is the sweep and walker chain).
+
 ## 0. Corrections to earlier notes
 
 1. **[O] E9586 label is wrong.** `E9586_CP_QTAB_LOOKUP` at `0x6B0A96` is not a queue-table lookup. Ghidra `FUN_006B0A96` posts a VDF event index `p`: if `DAT_010C26A0+p*0x10 == 1` and the event flag is set, it sets a timestamp and calls `FUN_006B0AEE`, which sends to the local queue `0x008F013A`. The same signature is `E9596_CP_FLAGPOST_0A96`.
