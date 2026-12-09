@@ -213,6 +213,20 @@ def rebind_qemu_sha() -> str | None:
     return value
 
 
+#: Log-only observer plugins (file names): they never write guest state, so a rebuild of one that comes
+#: with a rebound qemu binary is not an identity change (F-127).  ``probe_poke`` is not log-only.
+LOG_ONLY_PLUGINS = frozenset({"libpc_gate_trace.so", "libpc_gate_trace.dylib",
+                              "libwindow_trace.so", "libwindow_trace.dylib"})
+
+
+def log_only_plugin_rebuild(recorded: dict, current: dict) -> bool:
+    """True when both entries name the same log-only plugin (by file name), each with a SHA-256."""
+    rn = Path(str(recorded.get("path") or "")).name
+    cn = Path(str(current.get("path") or "")).name
+    return (rn == cn and cn in LOG_ONLY_PLUGINS and bool(recorded.get("sha256"))
+            and bool(current.get("sha256")))
+
+
 def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = True,
                      rebind=None) -> list[str]:
     """List of human-readable differences (empty = the snapshot matches the current run).
@@ -269,7 +283,15 @@ def compare_identity(recorded: dict, current: dict, *, plugin_strict: bool = Tru
     else:
         _entry_diff("qemu binary", recorded.get("qemu"), current.get("qemu"), out)
     if plugin_strict and recorded.get("plugin") and current.get("plugin"):
-        _entry_diff("plugin", recorded["plugin"], current["plugin"], out)
+        if (env_ok or layout_ok) and log_only_plugin_rebuild(recorded["plugin"], current["plugin"]):
+            # F-127: a rebound binary comes with its own build of the log-only gate plugin (E9516/E9517:
+            # gated and observer-free runs end byte-identical; the pair layer drops it already).  The
+            # plugin build stays pinned: same binary = same plugin, and the caller pins the new build.
+            print(f"a6700-snapshot: NOTICE: log-only plugin {Path(str(current['plugin'].get('path'))).name} "
+                  f"{str(recorded['plugin'].get('sha256'))[:16]}.. -> {str(current['plugin'].get('sha256'))[:16]}.. "
+                  "accepted with the rebound qemu binary (F-127)", file=sys.stderr)
+        else:
+            _entry_diff("plugin", recorded["plugin"], current["plugin"], out)
     _entry_diff("backing image", recorded.get("backing"), current.get("backing"), out)
     ri, ci = recorded.get("inputs", {}), current.get("inputs", {})
     for name in sorted(set(ri) | set(ci)):

@@ -336,22 +336,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-004 package B.
 
-### F-126 Probe runs with `--preset e9590-head` cannot find a QEMU tree
-- Type: bug
-- Category: runs/rungs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643: `--probe-poke` needs the plugin built against a QEMU tree; the e9590-head binary has no tree.json, so the probe refused until `A6700_QEMU_TREE` was set to the mb build tree by hand. Cost 2 turns.
-- Idea: record the tree in the preset (or in a tree.json next to the binary), and name the env var in the refusal.
-
-### F-127 AP gates under `--preset e9590-head` change the AP plugin identity and the rung load is refused
-- Type: bug
-- Category: runs/rungs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9643 probe-e9643-rdy: with `--gates-ap` the AP plugin sha differed from the one the rung was saved with, the harness guard refused the load (exit 40, 0 epochs). Relaunched without AP gates. Cost one refused run.
-- Idea: check the identity in `--dry-run` and name the option that changes it; or exclude the gate file from the AP identity as for the CP side.
-
 ### F-128 Trace queries one address at a time; no value search and no raw instruction-record dump
 - Type: improvement
 - Category: ad-hoc-tool

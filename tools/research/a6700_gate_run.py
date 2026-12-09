@@ -108,6 +108,8 @@ PRESETS: Dict[str, dict] = {
                    "rebind (the launch_g3/g5/g6 set)",
         "qemu": "bins/mtgst-e9607eq-fed95516/qemu-system-aarch64",
         "plugin": "plugins/mtgst-e9607/libpc_gate_trace.so",
+        "plugin_sha256": "dd8258a11b50d4cadfa4a2c52ce96d15b15ada027d7c16f9769a82122d1ee5b3",
+        "tree": "mtgst-e9607eq/qemu-11.1.4",
         "env": {
             "LEGACY_RUNG_QEMU": "3387daa2135eb4ffbb832f0d5b209ef8d9f71da81e6890b1f66eeebc02092fa9",
             "A6700_REBIND_DROPPED_OPTS": ("cp-link-bell=on,cp-link-pull=on,cp-link-pull-defer=on,"
@@ -132,6 +134,11 @@ PRESETS: Dict[str, dict] = {
                    "identity, no rebind env; supports --machine-barrier (opt-in)",
         "qemu": "bins/mb-03e91ef-1075b4b1/qemu-system-aarch64",
         "plugin": "plugins/mb-03e91ef/libpc_gate_trace.so",
+        # F-127: the rung recorded the mtgst-e9607 plugin; the AP layer accepts this build of the log-only
+        # gate plugin with the layout-rebound binary, and this pin keeps the plugin build fixed.
+        "plugin_sha256": "942dc39729b3688737c0b54dfdbfca5bef962b32101cc0a7977ebc30ecbfce13",
+        # F-126: the binary predates bins/<id>/tree.json; the tree it was built from (below A6700_QEMU_BUILD).
+        "tree": "mb-03e91ef/tree/qemu-11.1.4",
         "env": {},
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
@@ -857,6 +864,19 @@ def _signal(pid: int, sig: int) -> None:
         pass
 
 
+def check_plugin_pin(plugin: Path, preset: dict, environ: dict) -> None:
+    """F-127: the preset's gate plugin is pinned by SHA-256 (the AP snapshot layer accepts a rebuilt log-only
+    plugin only together with a rebound binary, so the build itself must stay fixed). An explicit
+    ``A6700_GATE_PLUGIN`` is the caller's choice and is not checked here."""
+    pin = preset.get("plugin_sha256")
+    if not pin or environ.get("A6700_GATE_PLUGIN"):
+        return
+    got = hashlib.sha256(Path(plugin).read_bytes()).hexdigest()
+    if got != pin:
+        raise GateRunError(f"gate plugin {plugin} has sha256 {got[:16]}.., the preset pins {pin[:16]}..; restore "
+                           "the pinned build or set A6700_GATE_PLUGIN to choose another one explicitly")
+
+
 # --- presets, paths and the plan ----------------------------------------------------------------------
 
 def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = None) -> dict:
@@ -1034,6 +1054,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     if gate_files:
         if not paths["plugin"].is_file():
             raise GateRunError(f"gate plugin not found: {paths['plugin']} (set A6700_GATE_PLUGIN)")
+        check_plugin_pin(paths["plugin"], preset, environ)
     name, notes = normalize_name(args.prefix, args.name)
     notes = notes_qbin + notes
     run_dir = paths["runs"] / f"{args.prefix}-{name}"
@@ -1046,7 +1067,8 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                                 probe=bool(getattr(args, "probe_poke", None)),
                                 extra_env={k: environ.get(k, "") for k in ("CP_MORE", "AP_MORE")})
         probe = probe_poke.setup(Path(args.probe_poke), gate_files, gate_plugin=paths["plugin"],
-                                 environ=environ, stem=stem) if getattr(args, "probe_poke", None) else None
+                                 environ=environ, stem=stem, qbin=paths["qbin"],
+                                 preset_tree=preset.get("tree")) if getattr(args, "probe_poke", None) else None
     except probe_poke.ProbeError as exc:
         raise GateRunError(str(exc)) from None
     probe_files = ([probe.marker, *probe.files.values(), *probe.logs.values()] if probe else [])

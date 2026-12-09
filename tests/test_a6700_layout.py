@@ -74,6 +74,37 @@ class DiagnosticWaiverTests(unittest.TestCase):
             self.assertTrue(snaps.compare_identity(dict(rec, machine_opts=["ldec=on", "display-scanout=on"]), rec))
 
 
+class LogOnlyPluginRebindTests(unittest.TestCase):
+    """F-127: a gated run under a rebound binary carries that binary's build of the log-only gate plugin."""
+
+    def _ids(self, plugin_name="libpc_gate_trace.so"):
+        rec = {"machine": "m", "machine_opts": [], "qemu": {"sha256": OLD},
+               "plugin": {"path": "p/old/libpc_gate_trace.so", "sha256": "d" * 64, "policy": "sha256"},
+               "gates_source": {"path": "g1.txt", "sha256": "1" * 64, "policy": "sha256"}}
+        cur = dict(rec, qemu={"sha256": NEW},
+                   plugin={"path": f"p/new/{plugin_name}", "sha256": "e" * 64, "policy": "sha256"},
+                   gates_source={"path": "g2.txt", "sha256": "2" * 64, "policy": "sha256"})
+        return rec, cur
+
+    def test_rebound_binary_accepts_its_log_only_plugin_build(self):
+        rec, cur = self._ids()
+        rebind = L.RungRebind(rung="r", rung_qemu_sha256=OLD, current_qemu_sha256=NEW, reason="t")
+        with mock.patch.object(L, "option_groups", return_value=GROUPS), \
+                mock.patch.dict(os.environ, {"A6700_REBIND_QEMU": ""}):
+            self.assertEqual(snaps.compare_identity(rec, cur, rebind=rebind), [])
+            # same binary: the plugin build stays pinned
+            same = dict(cur, qemu={"sha256": OLD})
+            self.assertTrue(any("plugin" in d for d in snaps.compare_identity(rec, same)))
+            # a plugin that is not log-only stays strict even with the rebind
+            _, probe = self._ids("libprobe_poke.so")
+            self.assertTrue(any("plugin" in d for d in snaps.compare_identity(rec, probe, rebind=rebind)))
+            # the pair digest ignores the gate file and the log-only plugin
+            self.assertEqual(cs.observer_free_identity(rec)["plugin"], None)
+            self.assertEqual(snaps.identity_digest(cs.observer_free_identity(rec)),
+                             snaps.identity_digest(cs.observer_free_identity(dict(rec, plugin=cur["plugin"],
+                                                                              gates_source=cur["gates_source"]))))
+
+
 class CompareLayoutTests(unittest.TestCase):
     def test_identical_and_allowed_additions(self):
         cur = _layout()

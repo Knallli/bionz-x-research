@@ -193,6 +193,33 @@ class EnsureReadyTests(unittest.TestCase):
             with self.assertRaisesRegex(pp.ProbeError, "names tree 'gone'"):
                 pp.find_tree({}, qbin)
 
+    def test_tree_from_preset_or_build_record_without_manifest(self):
+        """F-126: a binary frozen before tree.json resolves its tree from the preset or the build record,
+        only when that tree's build/qemu-system-aarch64 is the same binary."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            bindir = root / "bins" / "mb-0123abc-1075b4b1"
+            bindir.mkdir(parents=True)
+            qbin = bindir / "qemu-system-aarch64"
+            qbin.write_bytes(b"binary-A")
+
+            def mk(rel, content):
+                t = root / rel
+                (t / "include" / "plugins").mkdir(parents=True)
+                (t / "include" / "plugins" / "qemu-plugin.h").write_text("#define QEMU_PLUGIN_VERSION 7\n")
+                (t / "build").mkdir()
+                (t / "build" / "qemu-system-aarch64").write_bytes(content)
+                return t
+
+            other = mk("elsewhere/qemu-11.1.4", b"binary-B")
+            with self.assertRaisesRegex(pp.ProbeError, "no preset tree or build record"):
+                pp.find_tree({}, qbin, "elsewhere/qemu-11.1.4")
+            rec = mk("mb-0123abc/tree/qemu-11.1.4", b"binary-A")
+            self.assertEqual(pp.find_tree({}, qbin), rec.resolve())
+            self.assertEqual(pp.find_tree({}, qbin, "elsewhere/qemu-11.1.4"), rec.resolve())
+            (other / "build" / "qemu-system-aarch64").write_bytes(b"binary-A")
+            self.assertEqual(pp.find_tree({}, qbin, "elsewhere/qemu-11.1.4"), other.resolve())
+
     def test_env_plugin_wins(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / pp.PLUGIN_NAME

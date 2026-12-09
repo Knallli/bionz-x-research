@@ -219,7 +219,7 @@ def check_fences(*, run_dir_name: str, name: str, save_args: List[str], probe: b
 
 
 def setup(poke_path: Path, gate_files: dict, *, gate_plugin: Optional[Path], environ: Dict[str, str],
-          stem: Path) -> ProbeSetup:
+          stem: Path, qbin: Optional[Path] = None, preset_tree: Optional[str] = None) -> ProbeSetup:
     """Parse the poke file against the gate files and resolve the plugin. Writes nothing."""
     try:
         text = poke_path.read_text(encoding="utf-8")
@@ -229,7 +229,7 @@ def setup(poke_path: Path, gate_files: dict, *, gate_plugin: Optional[Path], env
     pokes, errors = parse_poke_text(text, gate_vas, str(poke_path))
     if errors:
         raise ProbeError("poke file rejected before launch:\n  " + "\n  ".join(errors))
-    plugin = resolve_plugin(environ, gate_plugin)
+    plugin = resolve_plugin(environ, gate_plugin, qbin=qbin, preset_tree=preset_tree)
     ps = ProbeSetup(source=str(poke_path), sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
                     pokes=pokes, plugin=plugin, plugin_sha256=_sha(plugin))
     for side in SIDES:
@@ -267,10 +267,48 @@ def tree_from_bin_manifest(qbin: Path, environ: Optional[Dict[str, str]] = None)
     return None
 
 
-def find_tree(environ: Dict[str, str], qbin: Optional[Path] = None) -> Path:
+def _is_tree(path: Path) -> bool:
+    return (path / "include" / "plugins" / "qemu-plugin.h").is_file()
+
+
+def _file_sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def tree_from_build_record(qbin: Path, preset_tree: Optional[str] = None) -> Optional[Path]:
+    """F-126 for binaries frozen before ``tree.json``: under ``<build root>/bins/<id>/``, the preset's
+    ``tree`` (relative to the build root), else a build record ``<build root>/<id without -sha8>/`` holding
+    ``tree/qemu-*/`` or ``qemu-*/``. A candidate counts only when its ``build/qemu-system-aarch64`` has the
+    same SHA-256 as ``qbin`` (the binary was built there), so a stale or rebuilt tree is never used."""
+    exe = Path(qbin).expanduser().resolve()
+    if exe.parent.parent.name != "bins" or not exe.is_file():
+        return None
+    root = exe.parent.parent.parent
+    cands: List[Path] = []
+    if preset_tree:
+        cands.append(root / preset_tree)
+    rec = root / re.sub(r"-[0-9a-f]{8}$", "", exe.parent.name)
+    if rec.is_dir():
+        cands += sorted(rec.glob("tree/qemu-*")) + sorted(rec.glob("qemu-*"))
+    want = None
+    for cand in cands:
+        built = cand / "build" / exe.name
+        if _is_tree(cand) and built.is_file():
+            want = want or _file_sha(exe)
+            if _file_sha(built) == want:
+                return cand.resolve()
+    return None
+
+
+def find_tree(environ: Dict[str, str], qbin: Optional[Path] = None, preset_tree: Optional[str] = None) -> Path:
     """The QEMU source tree the probe plugin is built against: ``A6700_QEMU_TREE``, else the tree named by
     the ``tree.json`` manifest beside ``qbin`` (F-113), else the tree that holds ``qbin``
-    (``<tree>/build/qemu-system-aarch64``). Named error otherwise."""
+    (``<tree>/build/qemu-system-aarch64``), else the preset's tree or the build record whose built binary
+    equals ``qbin`` (F-126). One named error otherwise."""
     if environ.get(TREE_ENV):
         tree = Path(environ[TREE_ENV]).expanduser()
         if not (tree / "include" / "plugins" / "qemu-plugin.h").is_file():
@@ -284,14 +322,20 @@ def find_tree(environ: Dict[str, str], qbin: Optional[Path] = None) -> Path:
         for cand in Path(qbin).expanduser().resolve().parents:
             if (cand / "include" / "plugins" / "qemu-plugin.h").is_file():
                 return cand
-    raise ProbeError(f"no QEMU source tree for the probe plugin: the run binary has no {BIN_MANIFEST} beside it "
-                     f"and is not inside a tree; refreeze it with A6700_BIN_ID=<id> sh "
+        tree = tree_from_build_record(Path(qbin), preset_tree)
+        if tree is not None:
+            return tree
+    raise ProbeError(f"no QEMU source tree for the probe plugin: the run binary {qbin} has no {BIN_MANIFEST} "
+                     "beside it, is not inside a tree, and no preset tree or build record holds a build of it; "
+                     f"write <build root>/bins/<id>/{BIN_MANIFEST} with {{\"schema\": \"a6700-bin-tree\", "
+                     "\"schema_version\": 1, \"tree\": \"<tree relative to the build root>\"}, refreeze it with A6700_BIN_ID=<id> sh "
                      "<emulators>/emulators/qemu-a6700/build_qemu.sh <qemu-11.1.x tree> <dir> (writes the "
                      f"manifest), or set {TREE_ENV} to the QEMU 11.1 tree the binary was built from")
 
 
 def ensure_ready(environ: Optional[Dict[str, str]] = None, *, qbin: Optional[Path] = None,
-                 pair_root: Optional[Path] = None, rung: Optional[str] = None, build=subprocess.run) -> Path:
+                 pair_root: Optional[Path] = None, rung: Optional[str] = None, build=subprocess.run,
+                 preset_tree: Optional[str] = None) -> Path:
     """Setup for probe runs (callable from a bootstrap): check the rung, build the probe plugin on first use
     with ``qemu-a6700/build_plugin.sh`` into ``artifacts/a6700-boot/plugins/probe-<tree id>/``, return its path.
     A missing input stops with a message naming the input and the command that creates it."""
@@ -305,7 +349,7 @@ def ensure_ready(environ: Optional[Dict[str, str]] = None, *, qbin: Optional[Pat
         if not plugin.is_file():
             raise ProbeError(f"{PLUGIN_ENV}={plugin} does not exist; unset it to build the plugin automatically")
         return plugin
-    tree = find_tree(environ, qbin)
+    tree = find_tree(environ, qbin, preset_tree)
     header = (tree / "include" / "plugins" / "qemu-plugin.h").read_bytes()
     out_dir = PLUGIN_STORE / f"probe-{hashlib.sha256(header).hexdigest()[:12]}"
     plugin = out_dir / PLUGIN_NAME
@@ -324,13 +368,14 @@ def ensure_ready(environ: Optional[Dict[str, str]] = None, *, qbin: Optional[Pat
 
 
 def resolve_plugin(environ: Dict[str, str], gate_plugin: Optional[Path] = None,
-                   qbin: Optional[Path] = None) -> Path:
+                   qbin: Optional[Path] = None, preset_tree: Optional[str] = None) -> Path:
     """``A6700_PROBE_PLUGIN``, else a probe plugin beside the gate plugin, else ``ensure_ready`` builds one."""
     if not environ.get(PLUGIN_ENV) and gate_plugin is not None:
         beside = Path(gate_plugin).with_name(PLUGIN_NAME)
         if beside.is_file():
             return beside
-    return ensure_ready(environ, qbin=qbin or (Path(environ["QBIN"]) if environ.get("QBIN") else None))
+    return ensure_ready(environ, qbin=qbin or (Path(environ["QBIN"]) if environ.get("QBIN") else None),
+                        preset_tree=preset_tree)
 
 
 def runner_tokens(ps: ProbeSetup, side: str, run_dir_name: str) -> str:
