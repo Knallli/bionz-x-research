@@ -115,7 +115,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-003 Long record paths exceed the Windows path limit
 - Category: docs/map
-- Status: open
+- Status: partly done (3bc47a3ce: link check is long-path safe); other path checks still affected
 - Occurrences:
   - 2026-12-09 E9625 records: `test_repository_render_links_all_resolve` fails on the E9553
     record, whose full path is exactly 260 characters.
@@ -392,7 +392,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-031 Full suite red for reasons unrelated to the change under test
 - Category: tooling
-- Status: open
+- Status: partly done (3bc47a3ce: dashboard regenerated, cp-prc-ports window, long-path link check); open: status snapshot E9571 -> E9625 text refresh
 - Occurrences:
   - 2026-12-09 P-002: 10 failures in the full suite: stale generated research-status dashboard (test_research_status_*), the F-003 path-length link, and cpmap_domains `cp-prc-ports 0xf35a1000 missing from MODEL_WINDOWS`. Agents cannot tell their own regressions apart.
 - Idea: regenerate the dashboard in the same change that edits the map, and fix the model-window table after the emulators split.
