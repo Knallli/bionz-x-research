@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-151
+Next free id: F-152
 
 Entry format:
 
@@ -166,6 +166,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9647: the E9646 ledger comment on 0x50FD98 said a read of 0 "logs the error and returns 0", and F31-H3 (then called F30-H3) was built on it. `a6700_trace never-ran` shows the error branch never ran; 0 matches the identity range. Cost: one wrong hypothesis row, corrected by E9647.
 - Idea: `annotations add --covered-by RUN --branch ADDR` (or a brief rule) so a comment that claims a branch is taken cites a never-ran/ran count.
+
+### F-151 Concurrent agents share one git index; commits pick up other agents' staged hunks
+- Type: improvement
+- Category: process
+- Status: open
+- Occurrences:
+  - 2026-12-09 friction-closure implementer: a commit took another agent's staged rename (derived_inputs.toml -> a6700_inputs.toml) and left main inconsistent until a follow-up commit; another agent's commit took this agent's staged DEV_FRICTION deletions, and the index was reset between `git add` and `git commit` twice. Cost: about 6 turns of repair.
+- Idea: each agent commits from its own worktree (`git worktree add`), or stages with a private index (`GIT_INDEX_FILE=... git add/commit`) built from HEAD plus its own hunks in one command.
 
 ## Proposals
 
