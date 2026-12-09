@@ -706,7 +706,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-060 Two QEMU source trees in WSL with different core files
 - Type: bug
 - Category: build
-- Status: done (canonical WSL base tree named in docs/A6700_SESSION_SETUP.md checklist step 5; hash check in build_qemu.sh not added)
+- Status: done (emulators ee2c117: build-tree guard in build_qemu.sh; warns today because the canonical tree predates the E9613 core patches)
 - Occurrences:
   - 2026-12-09 F-054 fix: `~/qemu-a6700-build/src/qemu-11.1.4` differs from the rung binary's tree `~/qemu-a6700-build/q11.1.4/qemu-11.1.4` in `accel/tcg/plugin-gen.c` and `tcg-accel-ops-rr.c`; a build from the wrong tree cannot be trusted to match the rung. Cost one rebuild.
 - Idea: name the canonical tree in docs/A6700_SESSION_SETUP.md and have build_qemu.sh check the core-file hashes against the rung binary's tree.
@@ -881,6 +881,34 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open (docs say `.\venv\Scripts\python.exe`; a Bash snippet with `python3` fails with exit 49)
 - Occurrences:
   - 2026-12-09 E9634/E9635 documentation brief.
+
+### F-084 Concurrent implementers on the same machine sources: a commit built from an older tree dropped two tbbarrier calls (fixed 27346d2); new header missing from install_machine.sh
+- Type: bug
+- Category: build
+- Status: done (27346d2; 03e91ef copies a6700-tbbarrier.h)
+- Occurrences:
+  - 2026-12-09 P-004 package B.
+
+### F-085 Canonical WSL base tree predates the E9613 core patches (plugin-gen.c, tcg-accel-ops-rr.c); build-tree guard warns on every HEAD build
+- Type: bug
+- Category: build
+- Status: open (refresh the canonical tree from the E9613 patch set; owner check)
+- Occurrences:
+  - 2026-12-09 P-004 package B.
+
+### F-086 LTO and batched-flush speedups not measurable with 4-6 other QEMU runs on the host; needs one interleaved quiet-host A/B
+- Type: improvement
+- Category: perf
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-004 package B: normal 98.5/71.0/83.9 s vs LTO 62.8/107.7/100.5 s, identical output.
+
+### F-087 a6700_gate_run requires --preset; layout-identity (no rebind env) runs had to use a6700_cosim.sh directly; layout_rebind only in stderr
+- Type: improvement
+- Category: tooling
+- Status: in progress (routed to the barrier implementer)
+- Occurrences:
+  - 2026-12-09 P-004 package B.
 
 ## Proposals
 
