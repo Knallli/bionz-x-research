@@ -307,6 +307,9 @@ records = [
   # E9644 (CP, 2026-12-09): the MTG VFC2 counter contract, the opt-in model cp-vph-pnl-frame and the finding run e9644-m2; correction of E9626 section 5 (claims C9285-C9294).
   "E9644",
   "E9645",
+  # E9646-E9647 (CP and link, 2026-12-09): F31 opening, the first large Icdt OSD transfer stops the co-sim on link transport capacity (E9646); the static pass on F31-H2, H3, H4 and H7 (E9647) (claims C9295-C9307).
+  "E9646",
+  "E9647",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -4964,6 +4967,14 @@ entities = ["qemu.a6700-panel", "qemu.a6700-adf"]
 evidence = ["E9618", "E9592", "E9603", "E9617", "E9622"]
 next = "Not on the hang path: E9622 shows the AP writes K = 0 for every panel mode, so the mode cannot change parking. Bracket the first epoch where this+0x2EC reads 2 with a cold co-sim, rolling rungs and log-only gates on the candidate stores (E9618 section 3), then one data watchpoint from the rung before it. The physical monitor input needs an owner go-ahead per run; the owner report of a closed monitor is an assumption."
 
+[[frontier]]
+id = "F31"
+title = "With cp-vph-pnl-frame=on the co-sim stops at the first large Icdt OSD transfer on link transport capacity (harness errors at epochs 40703 without a barrier and 40715 with one; E9646). The osdTrans hand-off (F31-H2) and the doorbell line contract (F31-H7) stay open (E9647). Notes and commits call this frontier F30; the map's F30 is the older panel-reverse item."
+state = "open"
+entities = ["qemu.a6700-cp-link-transport", "qemu.a6700-pciedma", "qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-cp-vph", "qemu.a6700-cp-vdf"]
+evidence = ["E9644", "E9646", "E9647"]
+next = "Transport flow control in the emulator and harness: drain or pace the link queue while paused, never drop or reorder frames (F31-H1, friction F-142). Then one finding run past epoch 40715 on the E9647 gates (F31-H2 discriminators D1 to D4). F31-H6 (rate conflict, C9307) and F31-H7 (hardware stage) stay open."
+
 [[hazard]]
 id = "H28"
 title = "Store GC removed the overlays of a live co-sim run"
@@ -5795,3 +5806,94 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "open"
 text = "E9644 [U]: whether the four SINK hits on object 0x12016E0 are released is not checked. The never-ran check of the AWAIT<1> return addresses was stopped after more than 300 s, so the AWAIT<1> exit rests on the UART and request log."
 evidence = ["E9644"]
+
+[[claim]]
+id = "C9295"
+entities = ["qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9646 [O]: with cp-vph-pnl-frame=on and no probe, the co-sim from rung e9590 stops with the harness error '3880 outbound link bytes are queued in the machine at a boundary': run e9646-l1 (no barrier) at epoch 40703 and e9646-l2 (machine barrier) at epoch 40715."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9296"
+entities = ["qemu.a6700-cp-link-transport"]
+status = "verified-offline"
+text = "E9646 [O]: the stop follows AP request 0x2001 (osdTrans, about epoch 40706), its real CP answer and the AP start of the Icdt q=5 list at epoch 40715. In e9646-l2 that list sends 206 CP_DRAM WRITE frames of 3840 bytes (about 0.8 MB) before the socket refuses bytes."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9297"
+entities = ["qemu.a6700-cp-link-transport"]
+status = "inference"
+text = "E9646 [I]: the stop is the AP link backlog. The endpoint retries queued bytes only from a QEMU_CLOCK_VIRTUAL timer that stops at the boundary pause, so the 3880 bytes cannot drain before delivery_lag checks them. It is an emulator and harness transport gap (friction F-142), not a firmware or hardware-contract gap."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9298"
+entities = ["qemu.a6700-cp-link-transport"]
+status = "open"
+text = "E9646 [U]: the drain rate per epoch and whether one large Icdt transfer finishes within an epoch after a transport fix. No run past epoch 40715 has been made."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9299"
+entities = ["qemu.a6700-cp-vph"]
+status = "inference"
+text = "E9646 [I]: the VFC2 counter model of cp-vph-pnl-frame is argued statically: the VPH_PNL period 0x800DBF23 is 900,900 clocks (27 MHz x 1001/30000), VFC2 has no per-counter source select, and MAIN_L[23:0] is the frame number of sync k. Open: the VFC2 to VPH_PNL pairing, the input-15 source, the counter-before-pulse order, the phase against input 24, and the SUB, VFC_RESET and reset-timing semantics."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9300"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9646 [O]: the only AP stand-in on the path is cp-stub=on (group stand-in, read-only observer, handshake pulses only). No cp-peer, cp-seq-probe or cp-osd-reply option is set. The CP payloads come from firmware: 334 serve-pull READ_RESP with status 0, and CP ring writes and descriptors from the real CP."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9301"
+entities = ["qemu.a6700-cp-vdf"]
+status = "inference"
+text = "E9646 [I]: the four SINK hits on 0x12016E0 are released by about epoch 35396 (four allocations and four frees on pool 0x12016E8). The three SINK hits on 0x12395D8 are each followed by DPEXEC and a DP_REPLY with status 0, and DP_DEFER is 0."
+evidence = ["E9646"]
+
+[[claim]]
+id = "C9302"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9647 [O]: 0xF48A1014 is Abb_DrvHbrwGetAccessPointerAddressNow, the access pointer of ABB HBRW channel 0 (+0x14). A read of 0 matches identity range entry 1 and returns 0 without a log. The error branch 0x50FDE2 never ran in e9646-l2; the match branch 0x50FDF0 ran 235 times. Neither register is on the osdTrans path."
+evidence = ["E9647"]
+
+[[claim]]
+id = "C9303"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9647 [I-strong, as rated by the note]: the producer of 0xF48A1014 is the ABB audio input DMA (hardware). Its value feeds only the ABB snapshot 0x19C0058, and no reader besides the two writers was found. F31-H3 is refuted as an F31 blocker."
+evidence = ["E9647"]
+
+[[claim]]
+id = "C9304"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9647 [O]: in e9646-l2 the CP doorbell routine 0xBD2380 ran 385 times, the CP P18.3 level changed 385 times (strictly alternating), and the AP logged 385 BELL ch 0 edges on P17.4. No latch re-raise, 200 ms drop or retry edge occurred. The 52 bell-pulse lines are a throttled count. The stub regenerates one edge per real CP toggle and adds none."
+evidence = ["E9647"]
+
+[[claim]]
+id = "C9305"
+entities = ["qemu.a6700-cp-link"]
+status = "verified-offline"
+text = "E9647 [O]: CP task 0xD4 receives 0x9281074E and calls osdTrans::CmdProcessorApp 0x56D7D0. Command 0x2001 ran once at about epoch 40709 and replies 0x7001 with the handle, bus address and size. Every 0x2002 site, the updateOsdTrans callback 0x16A2EC and the TransDataMgr reserve 0x16DBBC never ran in the window, so the slot stays locked."
+evidence = ["E9647"]
+
+[[claim]]
+id = "C9306"
+entities = ["qemu.a6700-cp-peer"]
+status = "inference"
+text = "E9647 [I]: the CP-to-AP doorbell is a level toggle, while the GPL drivers show that GPIO port 17 pin 4 (INTID 92) offers only rising-edge or level-high GIC triggers. No software setting turns a toggle into one interrupt per ring. A 1:1 ring needs a hardware stage that the firmware does not declare (F31-H7, open)."
+evidence = ["E9647"]
+
+[[claim]]
+id = "C9307"
+entities = ["qemu.a6700-cp-vph"]
+status = "open"
+text = "E9647 [U]: the Abb five-sequence (4004 samples per five ticks) implies 48 kHz samples per 59.94 Hz tick, but the co-sim tick runs at 29.97 Hz with cp-vph-pnl-frame (deltas of 1601 or 1602 would be errors). This bears on the 27 MHz reading in E9646. F31-H6 stays open."
+evidence = ["E9647"]

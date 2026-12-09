@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-153
+Next free id: F-154
 
 Entry format:
 
@@ -205,3 +205,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
 
+
+### F-153 Host shell traps: python3 is absent on this Windows host, and `wsl.exe -e ls ~/...` does not expand the tilde
+- Type: improvement
+- Category: tooling/host
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9646/E9647: a `python3 - <<EOF` text edit printed nothing useful (no python3 on the host), so the edit had to be redone with the Edit tool. `wsl.exe -e ls ~/a6700-runs` (no shell) returned empty output, which looked like no runs existed; `wsl.exe -e bash -c` with the same path worked. Cost: about 2 turns.
+- Idea: document in A6700_SESSION_SETUP that text edits on this host use Edit or the venv Python, and that WSL home paths need `wsl.exe -e bash -c`.

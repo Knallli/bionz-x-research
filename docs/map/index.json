@@ -7613,7 +7613,9 @@
         "C9227",
         "C9269",
         "C9290",
-        "C9291"
+        "C9291",
+        "C9302",
+        "C9303"
       ],
       "inactive_claims": [
         "C49",
@@ -8045,7 +8047,8 @@
         "C9145",
         "C9151",
         "C9256",
-        "C9264"
+        "C9264",
+        "C9305"
       ],
       "inactive_claims": [
         "C44",
@@ -8151,7 +8154,10 @@
         "C8548",
         "C8549",
         "C8610",
-        "C8681"
+        "C8681",
+        "C9300",
+        "C9304",
+        "C9306"
       ],
       "inactive_claims": [
         "C45",
@@ -8643,7 +8649,11 @@
         "C8626",
         "C9256",
         "C9263",
-        "C9268"
+        "C9268",
+        "C9295",
+        "C9296",
+        "C9297",
+        "C9298"
       ],
       "inactive_claims": []
     },
@@ -8708,7 +8718,9 @@
         "C9241",
         "C9261",
         "C9289",
-        "C9293"
+        "C9293",
+        "C9299",
+        "C9307"
       ],
       "inactive_claims": []
     },
@@ -8847,7 +8859,8 @@
         "C9283",
         "C9284",
         "C9292",
-        "C9294"
+        "C9294",
+        "C9301"
       ],
       "inactive_claims": [
         "C9202",
@@ -55619,6 +55632,12 @@
         "kind": "frontier",
         "id": "F29",
         "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md"
       }
     ],
     "E9645": [
@@ -55648,6 +55667,113 @@
         "kind": "frontier",
         "id": "F29",
         "file": "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md"
+      }
+    ],
+    "E9646": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9295",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9296",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9297",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9298",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9299",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9300",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9301",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md"
+      }
+    ],
+    "E9647": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9302",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9303",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9304",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9305",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9306",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9307",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md"
       }
     ],
     "README": [
@@ -64830,6 +64956,12 @@
       "qemu-a6700"
     ],
     "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md": [
+      "qemu-a6700"
+    ],
+    "9646-a6700-f31-opening-with-cp-vph-pnl-frame-the-cosim-stops-at-the-first-large-icdt-osd-transfer-on-link-transport-capacity.md": [
+      "qemu-a6700"
+    ],
+    "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
