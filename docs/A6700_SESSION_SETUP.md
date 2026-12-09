@@ -1649,9 +1649,8 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   (`a6700-trace who-wrote`). A static writer chase (`a6700_refs writes`) only confirms a named
   candidate. Sufficiency is tested in a fenced probe-poke fork (owner yes per probe), never by a
   machine default.
-- **Model fit.** Reading raw Thumb-2 vtable or C++ object code goes to a strong model from the
-  start, or uses typed decompiler output and the annotation ledger; weaker models take mechanical,
-  tool-checked steps (running a gate set, counting hits).
+- **Typed output.** Raw Thumb-2 vtable or C++ object code is read through typed decompiler
+  output and the annotation ledger.
 - **Census frozen.** The CP map census and its maturity percentage are not a goal; decode device
   pages on demand, when a waits report or trace names them.
 - **Real camera: one justified question.** When the table shows that the open rows can only be

@@ -6,26 +6,6 @@ conflict, the root file wins. Tool rules (repo split, Rust first, reproducible s
 [tools/AGENTS.md](../../tools/AGENTS.md). Full procedures are in
 [A6700_SESSION_SETUP.md](../A6700_SESSION_SETUP.md).
 
-## Roles
-
-- **Coordinator** (the main session). It works through the loop below and:
-  - allocates E-ids;
-  - briefs agents;
-  - commits records, map claims, frontier tables and ledger changes;
-  - sweeps every report for open items, so nothing stays open after a round.
-- **Frontier agent** (a strong model, e.g. Opus). It owns the open frontier table, picks the next
-  question, reads the C++ object model, and makes the finding runs and probes.
-- **Mechanical agent** (Haiku, high effort). It does tool-checked steps: gate runs, counts,
-  single decodes with a verifier, and evidence records from finished notes.
-- **Tool implementer** (Opus, low effort). It fixes friction and builds tools under the rules
-  in `tools/AGENTS.md`.
-  - Every new tool is Rust first.
-  - No benchmark campaigns: at most one before/after number, plus a check that the Rust and
-    fallback outputs are equal.
-- **Research agents do not commit.** They write notes under
-  `artifacts/a6700-boot/analysis/notes/eNNNN/`. Implementers commit their own files on main,
-  staging only their own hunks, after `git pull --rebase --autostash`.
-
 ## The loop
 
 1. **Orient.** Run `python -m tools.research.a6700_preflight`. Open the frontier table in
@@ -93,7 +73,10 @@ way in.
   no changes to the machines' RAM or CPU settings.
 - The shared Ghidra projects (ports 8089–8092) are read-only. Close anything you open there with
   `save=false`.
-- E-ids are allocated by the coordinator: the next number after the highest one used in
+- Research agents do not commit; they write notes under
+  `artifacts/a6700-boot/analysis/notes/eNNNN/`. Whoever commits stages only their own hunks,
+  after `git pull --rebase --autostash`.
+- E-ids are allocated centrally (one session per round): the next number after the highest one used in
   `docs/evidence`, the gates, the notes and `~/a6700-runs`.
 
 ## Friction log

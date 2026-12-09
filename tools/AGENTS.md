@@ -50,6 +50,8 @@ observed data flow goes to `a6700_trace` (`who-wrote`, `slice`).
 
 - Add tests only where real logic could regress. Tests are hermetic: they use constructed
   fixtures under `artifacts/tests/` or `tests/`, never real firmware.
+- No benchmark campaigns: at most one before/after number, plus a check that the Rust and
+  fallback outputs are equal.
 - Run only the test files you touched. Do not run the full suite unless it is necessary.
 - Never weaken a fidelity guard to make a tool pass. Stand-ins and diagnostics stay opt-in.
 
