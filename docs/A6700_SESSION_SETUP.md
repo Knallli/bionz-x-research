@@ -811,7 +811,7 @@ sessions; agents stay read-only on it as well (it is rebuilt, never edited).
 
 **Cross-binary matching (Gap 6), follow-up.** Not built yet. No sibling BIONZ XR CP image
 (ILCE-7M4, ILME-FX30, ILCE-7CM2) and no second ILCE-6700 firmware version is present in this
-checkout (only `ILCE-6700 2.00`; `artifacts/firmware/` holds only `a6700-2.00` and `a6700-complete`). A Sony open-source package for this model is present under `artifacts/sony-gpl/ilce-6700-v200`; whether it holds the kernel-side link driver is still unchecked (Gap 6). Once one is supplied,
+checkout (only `ILCE-6700 2.00`; `artifacts/firmware/` holds only `a6700-2.00` and `a6700-complete`). The Sony GPL kernel source for this exact body and version is present under `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (archive `linux-kernel.tar.gz` beside it). It does not contain the AP-CP link driver: `osal_uipc.ko` is a proprietary module and exists only as a binary (`artifacts/a6700-boot/analysis/usr_full/kmod/osal_uipc.ko`, imported in Ghidra). Use the GPL tree for the char-device and ioctl plumbing, `drivers/udif`, mailbox and PCIe code (checked 2026-12-09). Once one is supplied,
 the cheap path is Ghidra BSim with the shipped H2 scripts on derived projects only:
 `CreateH2BSimDatabaseScript` once, `AddProgramToH2BSimDatabaseScript` per program (headless
 `-process` on the derived `cp` project and on a derived project of the sibling image), then
