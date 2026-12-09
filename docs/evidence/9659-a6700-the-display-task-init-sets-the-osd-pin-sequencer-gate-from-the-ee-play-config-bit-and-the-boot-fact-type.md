@@ -41,10 +41,10 @@ The OSD-pin sequencer — and therefore the chain OSD-pin handshake `0x19D37C` -
 
 ## 4. Remaining unknowns [U]
 
-- The contents of the config blob `DAT_0092001c` (the source of the `ee_play` bit and the other four flags) are not decoded here; `FUN_00bccc92` is a generic config/parameter getter.
+- The config source of the `ee_play` bit is a **persistent settings/backup blob**, not a runtime value: `FUN_00bccc92` -> `FUN_00bcccd0` reads it via `FUN_00bcd466` (a two-level settings index: group = key bits 16+, entry = low bits, 6-byte entries; group `0x92` for key `0x0092001C`, descriptor tables `_DAT_019ca360`/`_DAT_019ca364`), `FUN_00bcd4fc` (size), `FUN_00bcd530` (data), guarded by a `backup_size_err` string. The exact settings-entry layout and runtime value stay [U].
 - Whether `+0x10BF` / `+0x1128` are rewritten after init (the init is the identified source; runtime modification is not traced).
 - The meaning of `boot_fact_type` values 4 and 8 (manufacturing/boot-mode classes) is not established.
 
 ## 5. Next boundary (static, no run)
 
-Decode `FUN_00bccc92` / the `DAT_0092001c` config blob to learn which camera setting feeds the `ee_play` bit, and enumerate any post-init writers of `+0x10BF` (`0x01FEB51F`) and `+0x1128` (`0x01FEB588`) via xrefs to `DAT_01fea460`. A confirming run (needs go-ahead) would gate `0x19C850` state-0 entry and the `+0x10BF`/`+0x1128` reads from rung `f142-e80000`.
+The settings/backup-blob source is decoded (group `0x92`, 6-byte entries). The remaining static steps are the exact settings-entry layout and enumerating any post-init writers of `+0x10BF` (`0x01FEB51F`) and `+0x1128` (`0x01FEB588`) via xrefs to `DAT_01fea460`. A confirming run (needs go-ahead) would gate `0x19C850` state-0 entry and the `+0x10BF`/`+0x1128` reads from rung `f142-e80000`.
