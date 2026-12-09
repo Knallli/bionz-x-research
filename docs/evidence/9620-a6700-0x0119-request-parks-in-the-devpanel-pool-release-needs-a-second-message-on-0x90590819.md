@@ -5,6 +5,7 @@
 - **Related:** E9612 (the arming negatives), E9615 (the kind correction), E9616 (superseded in part here), E9596 and E9597 (the kind-3 reading, not supported here), E9610 (the local-queue consumer), E9211.
 - **Note:** `artifacts/a6700-boot/analysis/notes/e9620/e9620_0119_stop.md`; launchers `e9620/launch*.sh`; gates `gates/e9620_cp_gates{,_a2,_a3}.txt` (the E9616 CP set plus E9620 lines), `gates/e9616_ap_gates.txt`.
 
+- **Superseded in part by (E9630, E9631 and E9632):** E9630 section 7, items 1 and 4 (the second message must be walker-bearing for R1 or K = 3 for R2; validate uses the accessor class `ref+0xC`, not the kind byte); E9631 (the class-3 accessor is per tick, not standing; section 2 of E9620's pool-entry wording stands). E9632 section 0 item 1 (the class-2 chain is reached from the UpdYuvPin `vt+0x14` method, which runs in no window).
 - **Superseded in part by:** E9621 (the VfxmixCb and UpdYuv callbacks are stored by their arming code and no window invokes them, so the second-message reading of sections 2 and 5 is not supported); E9622 (section 4, item 1: a second DevPanel message does not release the entry through the DevPanel's own execute); E9623 (sections 1 to 3: the walker and sweep run only from a SystemCmdSysv execute on the MsgAccessor handle, which corrects sections 2.2, 3.2 and 5 of this record); E9625 (section 0, item 2: the DevPanel row 0 is fed by sys-event 0). Section 3.1 (the kind-2 reply arm) stands. Map claims C9202 and C9203 are retracted (C9208 and C9210).
 
 ## 1. Inputs, tools and policy

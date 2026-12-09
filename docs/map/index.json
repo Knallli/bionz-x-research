@@ -125,7 +125,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9625"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9633"
     },
     "qemu-a7c": {
       "title": "QEMU sony-a7c machine",
@@ -7607,7 +7607,10 @@
         "C9177",
         "C9187",
         "C9196",
-        "C9212"
+        "C9212",
+        "C9216",
+        "C9226",
+        "C9227"
       ],
       "inactive_claims": [
         "C49",
@@ -7928,7 +7931,12 @@
         "C9139",
         "C9141",
         "C9168",
-        "C9169"
+        "C9169",
+        "C9219",
+        "C9220",
+        "C9221",
+        "C9230",
+        "C9231"
       ],
       "inactive_claims": [
         "C30",
@@ -8332,7 +8340,9 @@
         "C8601",
         "C8602",
         "C8603",
-        "C8604"
+        "C8604",
+        "C9218",
+        "C9219"
       ],
       "inactive_claims": [
         "C8552"
@@ -8573,7 +8583,10 @@
         "C9200",
         "C9205",
         "C9206",
-        "C9207"
+        "C9207",
+        "C9221",
+        "C9222",
+        "C9230"
       ],
       "inactive_claims": [
         "C69"
@@ -8658,7 +8671,11 @@
         "C9182",
         "C9183",
         "C9185",
-        "C9196"
+        "C9196",
+        "C9214",
+        "C9215",
+        "C9216",
+        "C9217"
       ],
       "inactive_claims": []
     },
@@ -8681,11 +8698,19 @@
         "C9208",
         "C9209",
         "C9210",
-        "C9211",
         "C9212",
-        "C9213"
+        "C9213",
+        "C9214",
+        "C9215",
+        "C9222",
+        "C9223",
+        "C9224",
+        "C9225",
+        "C9229"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C9211"
+      ]
     },
     "qemu.a6700-cp-vdf": {
       "area": "qemu-a6700",
@@ -8717,11 +8742,21 @@
         "C9208",
         "C9209",
         "C9210",
-        "C9211"
+        "C9218",
+        "C9222",
+        "C9223",
+        "C9224",
+        "C9225",
+        "C9226",
+        "C9227",
+        "C9229",
+        "C9232"
       ],
       "inactive_claims": [
         "C9202",
-        "C9203"
+        "C9203",
+        "C9211",
+        "C9228"
       ]
     },
     "qemu.a6700-cp-pages": {
@@ -8763,7 +8798,9 @@
       "active_claims": [
         "C9191",
         "C9200",
-        "C9206"
+        "C9206",
+        "C9220",
+        "C9231"
       ],
       "inactive_claims": []
     },
@@ -50301,6 +50338,13 @@
         "id": "C1996",
         "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9231",
+        "file": "9452-a6700-m0-input-gpe-spc-texture-wrap-main-menu-navigated-across-pages-menu-back-and-play-no-card-screen.md",
+        "status": "open"
       }
     ],
     "E9453": [
@@ -53426,6 +53470,13 @@
         "id": "C9151",
         "file": "9584-a6700-cp-0x0119-handler-decodes-to-dataflowinfra-0x9059000e-send-with-no-hardware-wait.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9229",
+        "file": "9584-a6700-cp-0x0119-handler-decodes-to-dataflowinfra-0x9059000e-send-with-no-hardware-wait.md",
+        "status": "verified-offline"
       }
     ],
     "E9585": [
@@ -53570,6 +53621,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9161",
+        "file": "9587-a6700-cp-queue-0x9059000e-consumer-is-the-vdf-loop-at-0x1ff234-and-the-0x0101-executor-exits-silently-static.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9229",
         "file": "9587-a6700-cp-queue-0x9059000e-consumer-is-the-vdf-loop-at-0x1ff234-and-the-0x0101-executor-exits-silently-static.md",
         "status": "verified-offline"
       }
@@ -54240,6 +54298,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9230",
+        "file": "9617-a6700-ap-update-yuv-sender-is-never-reached-in-32900-38000-its-callers-are-virtual.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9617-a6700-ap-update-yuv-sender-is-never-reached-in-32900-38000-its-callers-are-virtual.md"
@@ -54256,6 +54321,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9200",
+        "file": "9618-a6700-panel-reverse-mode-2-is-set-in-the-sequence-boot-object-before-rung-e9575-e32500.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9221",
         "file": "9618-a6700-panel-reverse-mode-2-is-set-in-the-sequence-boot-object-before-rung-e9575-e32500.md",
         "status": "verified-offline"
       },
@@ -54313,6 +54385,20 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9222",
+        "file": "9620-a6700-0x0119-request-parks-in-the-devpanel-pool-release-needs-a-second-message-on-0x90590819.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9223",
+        "file": "9620-a6700-0x0119-request-parks-in-the-devpanel-pool-release-needs-a-second-message-on-0x90590819.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9620-a6700-0x0119-request-parks-in-the-devpanel-pool-release-needs-a-second-message-on-0x90590819.md"
@@ -54364,6 +54450,20 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9221",
+        "file": "9622-a6700-k-is-the-ap-enum-byte-msg0c-that-every-mode-zeroes-and-await1-has-no-timeout.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9222",
+        "file": "9622-a6700-k-is-the-ap-enum-byte-msg0c-that-every-mode-zeroes-and-await1-has-no-timeout.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9622-a6700-k-is-the-ap-enum-byte-msg0c-that-every-mode-zeroes-and-await1-has-no-timeout.md"
@@ -54395,7 +54495,14 @@
         "kind": "claim",
         "id": "C9211",
         "file": "9623-a6700-release-walker-runs-only-from-a-sysv-execute-on-the-handle-not-from-the-devpanel-subsystem.md",
-        "status": "inference"
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9223",
+        "file": "9623-a6700-release-walker-runs-only-from-a-sysv-execute-on-the-handle-not-from-the-devpanel-subsystem.md",
+        "status": "verified-offline"
       },
       {
         "area": "qemu-a6700",
@@ -54421,6 +54528,13 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9224",
+        "file": "9624-a6700-tick-fanout-selects-row-5-and-devpanel-is-reached-by-the-device-mask-router-once.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9624-a6700-tick-fanout-selects-row-5-and-devpanel-is-reached-by-the-device-mask-router-once.md"
@@ -54439,7 +54553,7 @@
         "kind": "claim",
         "id": "C9211",
         "file": "9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md",
-        "status": "inference"
+        "status": "retracted"
       },
       {
         "area": "qemu-a6700",
@@ -54457,9 +54571,290 @@
       },
       {
         "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9214",
+        "file": "9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
         "kind": "frontier",
         "id": "F29",
         "file": "9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md"
+      }
+    ],
+    "E9626": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9214",
+        "file": "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9215",
+        "file": "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9216",
+        "file": "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9217",
+        "file": "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md"
+      }
+    ],
+    "E9627": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9216",
+        "file": "9627-a6700-vph-line-enable-is-reached-only-through-the-group-helper-at-0x6bb1fd-and-unit-2-status-is-read-only.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9217",
+        "file": "9627-a6700-vph-line-enable-is-reached-only-through-the-group-helper-at-0x6bb1fd-and-unit-2-status-is-read-only.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9218",
+        "file": "9627-a6700-vph-line-enable-is-reached-only-through-the-group-helper-at-0x6bb1fd-and-unit-2-status-is-read-only.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9627-a6700-vph-line-enable-is-reached-only-through-the-group-helper-at-0x6bb1fd-and-unit-2-status-is-read-only.md"
+      }
+    ],
+    "E9628": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9218",
+        "file": "9628-a6700-the-three-vph-line-methods-are-slots-of-line-out-sequencer-and-hdmi-output-vtables-with-rtti-names-and-no-installer-found.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9219",
+        "file": "9628-a6700-the-three-vph-line-methods-are-slots-of-line-out-sequencer-and-hdmi-output-vtables-with-rtti-names-and-no-installer-found.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9628-a6700-the-three-vph-line-methods-are-slots-of-line-out-sequencer-and-hdmi-output-vtables-with-rtti-names-and-no-installer-found.md"
+      }
+    ],
+    "E9629": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9215",
+        "file": "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9219",
+        "file": "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9220",
+        "file": "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9221",
+        "file": "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md"
+      }
+    ],
+    "E9630": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9222",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9223",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9224",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9225",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md"
+      }
+    ],
+    "E9631": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9224",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9225",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9226",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9227",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9232",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md"
+      }
+    ],
+    "E9632": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9225",
+        "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9226",
+        "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9227",
+        "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9228",
+        "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md"
+      }
+    ],
+    "E9633": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9229",
+        "file": "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9230",
+        "file": "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9231",
+        "file": "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9232",
+        "file": "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md"
       }
     ],
     "README": [
@@ -63588,6 +63983,30 @@
       "qemu-a6700"
     ],
     "9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md": [
+      "qemu-a6700"
+    ],
+    "9626-a6700-sys-event-0-is-unit-2-input-15-from-a-boot-table-and-input-15-never-pulses-in-the-window.md": [
+      "qemu-a6700"
+    ],
+    "9627-a6700-vph-line-enable-is-reached-only-through-the-group-helper-at-0x6bb1fd-and-unit-2-status-is-read-only.md": [
+      "qemu-a6700"
+    ],
+    "9628-a6700-the-three-vph-line-methods-are-slots-of-line-out-sequencer-and-hdmi-output-vtables-with-rtti-names-and-no-installer-found.md": [
+      "qemu-a6700"
+    ],
+    "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md": [
+      "qemu-a6700"
+    ],
+    "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md": [
+      "qemu-a6700"
+    ],
+    "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md": [
+      "qemu-a6700"
+    ],
+    "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md": [
+      "qemu-a6700"
+    ],
+    "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

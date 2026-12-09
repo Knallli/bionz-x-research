@@ -221,29 +221,50 @@ STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
     as_of="2026-12-09",
     latest=EvidenceRef(
-        evidence_id="E9625",
-        path="docs/evidence/9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md",
+        evidence_id="E9633",
+        path="docs/evidence/9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
         date="2026-12-09",
-        title="ILCE-6700 CP: sys-event 3 feeds an empty row 3; DevPanel row 0 is fed by sys-event 0, whose raiser is not identified",
+        title="ILCE-6700 CP: ADF 0x014F goes through DataflowInfra SendVDF_UpdateYuv (cmd 0x0300); its AP senders are playback, auto-review and capture sequences, none reached in the co-sim",
         demonstrated=(
-            "ILCE-6700 CP side, offline co-sim from rung e9590 (E9620-E9625). The AP's 0x0119 request (vdf_set_panel_reverse) "
-            "is dispatched, forwarded and executed as far as the DevPanel subsystem, whose reply parks in its pool (E9620). "
-            "The AP writes enum byte 0 in every panel mode, so every mode parks the reply, and AWAIT<1> has no timeout (E9622). "
-            "The release walker runs only from a SystemCmdSysv execute on the MsgAccessor handle; no run to epoch 60000 delivers one to DevPanel (E9623). "
-            "The MTG tick fan-out selects row 5 only (E9624). Sys-event 3 maps to row 3, which is empty; DevPanel row 0 is fed by sys-event 0 (E9625). "
-            "Resume from a rung reproduces the uninterrupted run for the measured windows after the vCPU-index and round-robin fixes (E9613). "
-            "The GPIO 17.18 key line defaults to released in the model (E9619)."
+            "ILCE-6700 CP side, offline co-sim from rung e9590 (E9626-E9633). Sys-event 0 is unit-2 router input 15, registered at boot into a table, with no co-sim source (E9626). "
+            "The VPH_LINE enable is reached only through the group helper FUN_006bb1fc, and no caller enters it in the window (E9627). "
+            "The VPH_LINE callers are slots of line-out and HDMI vtables with no installer found statically (E9628). "
+            "The owner dumps name no display or DevPanel activity (E9629). "
+            "The DevPanel park is a kind table that reads no device state; release needs a class-2 or K=3 record, and neither occurs (E9630). "
+            "The class-3 accessor is rebuilt on every MTG tick and is not standing (E9631). The class-2 poster is UpdYuvPin vt+0x14, which runs in no window (E9632). "
+            "Cmd 0x014F reaches the CP through SendVDF_UpdateYuv, and its AP senders are not on the boot path (E9633)."
         ),
         boundary=(
-            "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked "
-            "0x0119 reply is not reproduced, and the raiser of sys-event 0 is the open link (its research is not yet recorded). "
-            "No stand-in reply is added. Corrections: E9622 section 4, E9623 section 3.1 and E9625 section 0 (E9624's event-3 mapping); "
-            "E9620's kind-3 reading is not supported; map claim C9202 is retracted. The GPIO default is not shown from a rung run; a cold boot was not run."
+            "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked 0x0119 reply is not reproduced. "
+            "The source of unit-2 input 15, the invoker of UpdYuvPin vt+0x14 and the AP trigger of the 0x014F sequences are open. "
+            "No stand-in reply or pulse is added. Corrections: E9627 section 0 (the 0x6BB230 address), E9631 (the per-tick accessor is not standing), E9632 section 2 (refuted index chains) and E9633 section 1.1; map claim C9211 is retracted. A cold boot was not run."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
     headline="ILCE-6700 kernel boot & partitions | ILCE-6400A SD boot & 10 mods | ILCE-6100 MLCR & Film Sims",
     cards=(
+            EvidenceRef(
+            evidence_id="E9625",
+            path="docs/evidence/9625-a6700-sys-event-3-feeds-empty-row-3-and-devpanel-row-0-is-fed-by-sys-event-0.md",
+            date="2026-12-09",
+            title="ILCE-6700 CP: sys-event 3 feeds an empty row 3; DevPanel row 0 is fed by sys-event 0, whose raiser is not identified",
+            demonstrated=(
+                "ILCE-6700 CP side, offline co-sim from rung e9590 (E9620-E9625). The AP's 0x0119 request (vdf_set_panel_reverse) "
+                "is dispatched, forwarded and executed as far as the DevPanel subsystem, whose reply parks in its pool (E9620). "
+                "The AP writes enum byte 0 in every panel mode, so every mode parks the reply, and AWAIT<1> has no timeout (E9622). "
+                "The release walker runs only from a SystemCmdSysv execute on the MsgAccessor handle; no run to epoch 60000 delivers one to DevPanel (E9623). "
+                "The MTG tick fan-out selects row 5 only (E9624). Sys-event 3 maps to row 3, which is empty; DevPanel row 0 is fed by sys-event 0 (E9625). "
+                "Resume from a rung reproduces the uninterrupted run for the measured windows after the vCPU-index and round-robin fixes (E9613). "
+                "The GPIO 17.18 key line defaults to released in the model (E9619)."
+            ),
+            boundary=(
+                "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked "
+                "0x0119 reply is not reproduced, and the raiser of sys-event 0 is the open link (its research is not yet recorded). "
+                "No stand-in reply is added. Corrections: E9622 section 4, E9623 section 3.1 and E9625 section 0 (E9624's event-3 mapping); "
+                "E9620's kind-3 reading is not supported; map claim C9202 is retracted. The GPIO default is not shown from a rung run; a cold boot was not run."
+            ),
+            tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
+        ),
         EvidenceRef(
             evidence_id="E9571",
             path="docs/evidence/9571-libmpr-m1c-handle-list-fileif-dispatch.md",
