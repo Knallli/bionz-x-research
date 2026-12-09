@@ -1042,6 +1042,14 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts)
     notes += opt_notes
     environ.update(opt_env)
+    # Rec 1 / F-107: the log-only window_trace plugin (--trace, --watch, --trace-insn/--window)
+    from tools.research import a6700_trace
+    try:
+        trace_env, trace_notes = a6700_trace.gate_run_env(args, run_dir, environ)
+    except a6700_trace.TraceError as exc:
+        raise GateRunError(str(exc)) from None
+    environ.update(trace_env)
+    notes += trace_notes
     if probe:
         for side in probe.files:
             key = f"{side.upper()}_MORE"
@@ -1943,6 +1951,8 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "machine_barrier": "--machine-barrier" in plan.argv,
     })
     summary.update(harness_extract(plan.run_dir))
+    from tools.research import a6700_trace   # Rec 1: trace file sizes and hashes
+    summary.update(a6700_trace.summary_block(plan.run_dir))
     summary.update(probe_block(plan.run_dir))
     for c, g in plan.gate_files.items():
         if g.source_path:
@@ -2182,6 +2192,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="Rec 4: fenced what-if fork. Load the probe_poke plugin, which writes guest memory or a "
                          "register once at the Nth hit of a gate (FILE: side= at= hit= mem=|reg=). Needs --name "
                          "probe-*; refuses saves; the run is stamped PROBE and is never evidence")
+    ap.add_argument("--trace", nargs="?", const="cp", choices=["cp", "ap", "both"],
+                    help="Rec 1: load the log-only window_trace plugin (coverage, indirect edges, CP last-writer, "
+                         "read-before-write, MMIO, IRQ) into <run>/<side>/trace; query with "
+                         "python -m tools.research.a6700_trace (default side cp)")
+    ap.add_argument("--watch", action="append", default=[], metavar="SIDE:ADDR+LEN:r|w|rw",
+                    help="Rec 1: log every access to a range (repeatable; enables --trace on that side)")
+    ap.add_argument("--trace-insn", metavar="cp:LO-HI|cp:FUNC[+LEN]",
+                    help="Gap 7: bounded instruction trace (registers and memory effects) for "
+                         "a6700_trace slice; FUNC takes LEN bytes (default 0x400)")
+    ap.add_argument("--window", metavar="EPOCH_A..EPOCH_B", help="guest-time window of --trace-insn")
     ap.add_argument("--detach", action="store_true",
                     help="F-073: start the run in its own session (survives the calling shell), wait until "
                          "the run has started, print its pid and log, return; fails loudly if the start fails")

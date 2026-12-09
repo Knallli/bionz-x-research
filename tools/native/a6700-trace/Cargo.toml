@@ -1,0 +1,12 @@
+[package]
+name = "a6700-trace"
+version = "0.1.0"
+edition = "2021"
+description = "Queries the binary tables of the window_trace plugin (tools.research.a6700_trace)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

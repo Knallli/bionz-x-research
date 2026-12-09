@@ -88,6 +88,20 @@ def _sha256_file(path: Path) -> str:
     return snapshots.sha256_file(path)
 
 
+def drop_trace_plugin(args: list) -> list:
+    """Rec 1 / F-107: the log-only window_trace plugin (``--qemu-arg=-plugin --qemu-arg=...libwindow_trace...``)
+    never changes guest state, so it is not part of the pair identity (like pc_gate_trace, E9517)."""
+    out: list = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--qemu-arg=-plugin" and i + 1 < len(args) and "libwindow_trace" in args[i + 1]:
+            i += 2
+            continue
+        out.append(args[i])
+        i += 1
+    return out
+
+
 def runner_identity_args(cmd: Iterable[str]) -> list:
     """The guest-relevant part of a runner command: interpreter, module and rundir dropped, then
     every :data:`DROP_WITH_VALUE` option with its value and every :data:`DROP_FLAG`."""
@@ -95,6 +109,7 @@ def runner_identity_args(cmd: Iterable[str]) -> list:
     if "-m" in args:
         i = args.index("-m")
         args = args[i + 3:]          # skip "-m <module> <rundir>"
+    args = drop_trace_plugin(args)
     out: list = []
     skip = False
     for i, a in enumerate(args):

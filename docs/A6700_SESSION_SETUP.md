@@ -682,7 +682,8 @@ python -m tools.research.a6700_refs build                 # rebuild and print ro
 
 - `writes`/`reads` at offset 0 print which `[rN]` forms are indexed (F-096): immediate forms with
   offset 0, stm/ldm register 0 and post-indexed `[rN],#imm` (form `post`); register-offset and
-  helper stores (memset, setters) are not, so 0 sites is not a negative.
+  helper stores (memset, setters) are not, so 0 sites is not a negative. A recorded window answers
+  the dynamic side exactly: `a6700_trace who-wrote` (one hop) and `slice` (full chain), section 3.2.
 - `switch` takes the TBB/TBH address (any other address lists every table of its function);
   the index also records each case target as a `tbb-case`/`tbh-case` reference, so `who` on a
   case target names the table. `check` strips the Thumb bit and is the gate and note check of
@@ -980,7 +981,7 @@ guest t=15.44 s (20.2 s wall with no bytes, `e9343-stall-gate-01`). The same con
 the next blockage, and use as few as possible. Answer everything else from existing run data and
 static analysis, put all gates for a question into one run, and start from the nearest rung. A
 gate-plugin run without gdb is already observer-free (E9211). Reports list every run with the
-reason it was needed.
+reason it was needed. Use the window trace (`--trace`, below) before a writer chase.
 
 One command replaces the per-run launcher copy (`notes/e9626/launch_g*.sh`), the monitor loop and
 the hand count of gate hits. Run it on the WSL side from the repository root.
@@ -1164,6 +1165,78 @@ python -m tools.research.a6700_gate_run --rung e9590 --preset e9590-head --machi
   "forcing ... is (not) sufficient ...".
 - Opt-in only: no preset, spec default or runner default loads the plugin. A probe run may load a rung
   (the plugin acts after the load point; `runner_identity_args` drops only the probe plugin tokens).
+
+#### Window trace: record once, query offline (`--trace`, `a6700_trace`, Rec 1, gap 7, F-107)
+
+**Rule: use the trace before a writer chase.** For "who writes / reads this field", "who calls this
+vtable slot", "did X ever run" or "where did this value come from", start one `--trace` run (or query
+an existing one) instead of a static `writes --offset` search followed by PC gates per candidate.
+`who-wrote` is one hop; `slice` is the full chain.
+
+```bash
+python -m tools.research.a6700_gate_run --rung e9590 --preset e9590-head --machine-barrier --epoch 33100 \
+  --name w1 --prefix e9641 --trace cp [--watch cp:1705D04+8:rw] \
+  [--trace-insn cp:1E396C+0x80 --window 32950..33050]     # combinable with --gates-cp/--gates-ap
+python -m tools.research.a6700_trace who-wrote 0x1705D04+8 --run e9641-w1 [--at EPOCH]   # one hop
+python -m tools.research.a6700_trace slice r0 --at 0x1E396C --run e9641-w1                # full chain
+python -m tools.research.a6700_trace callers 0x1E396C --run e9641-w1      # observed indirect edges
+python -m tools.research.a6700_trace never-ran 0x754CAA 0x75D890-0x75D900 [--file fns.txt] --run e9641-w1
+python -m tools.research.a6700_trace read-never-written --top 50 --run e9641-w1
+python -m tools.research.a6700_trace irqs --enabled-never-raised --run e9641-w1
+python -m tools.research.a6700_trace watch --limit 100 --run e9641-w1
+python -m tools.research.a6700_trace mmio [--unmodelled] --run e9641-w1
+```
+
+- `--trace [cp|ap|both]` (default cp) loads the log-only `window_trace` plugin (emulators
+  `emulators/qemu-a6700/tools/window_trace.c`) through `CP_MORE`/`AP_MORE`; output in
+  `<run>/<side>/trace/` (`meta.json` plus binary tables), sizes and sha256 in the `.gate.json` `trace`
+  block. Recorded: coverage per translated block (count, first/last icount), indirect edges (`blx`/`bx
+  rM`, `mov pc`, `ldr pc`, `tbb/tbh`; AP `blr/br`), a last-writer table of CP DRAM `0x0..0x10000000`
+  per 4-byte word (last pc, value, size, icount; first pc and icount; store count), words read before
+  any store, every I/O address (counts, first/last pc, last values, device name), interrupt entries
+  (discontinuity callback), GICv2 acknowledges (`GICC_IAR` reads), EOIs and `GICD_IS/ICENABLER`
+  writes. AP: coverage and edges only (`mem=off`) unless a `--watch ap:...` needs memory callbacks;
+  AP addresses are virtual and shared between processes.
+- `--watch SIDE:ADDR+LEN:r|w|rw` (repeatable, LEN decimal or 0x-hex) logs every access with pc,
+  value, size and icount (cap 1,000,000 per range, drops counted in `meta.json`).
+- `--trace-insn cp:LO-HI|cp:FUNC[+LEN]` (LEN default 0x400) with `--window EPOCH_A..EPOCH_B`:
+  every executed instruction in the range and guest-time window with r0..r15 and CPSR before it and
+  its memory accesses (cap 200,000 records, 288 bytes each). `slice REG|ADDR --at PC|ic:N` walks
+  back through it: register def/use from Capstone (cached as `insn.decode.txt`), memory from the
+  recorded addresses, to an origin: `constant`, `device` (an I/O read), `memory-before-window` (no
+  traced store; the tool says whether the CPU stored the word elsewhere in the run, else it came from
+  rung RAM, DMA or a link frame), `untraced` (the value changed in code outside the range) or
+  `window-start`. Flags and coprocessor registers are not followed.
+- Icounts are the plugin's own counts, shown as `~epoch` (scaled onto `timebase-samples.jsonl` like
+  gate hits). `who-wrote --at EPOCH` says whether the table's last writer is before EPOCH; if the
+  word was also stored after it, watch the word or slice. A trace shows what ran in the simulator,
+  not what would run on a camera. `irqs --enabled-never-raised` sees only enables written in the
+  window; acknowledges stand in for "raised".
+- **Log-only (E9211):** the plugin never writes guest memory or registers and has no run control,
+  so a `--trace` run without gdb is observer-free and the plugin is dropped from the pair identity
+  (`a6700_cosim_snapshot.drop_trace_plugin`). Keep it that way: any write or run-control call would
+  make every traced run a probe. Acceptance (`e9641-trace-smoke-1`, rung e9590 to 33100 with
+  `--trace cp`, a watch and an instruction trace): `timebase-samples.jsonl` byte-identical to the
+  untraced `gate-mb-*` runs over the same 200 epochs.
+- **Overhead and size (one short measurement, no A/B):** 5.8 ms per epoch against 3.3 ms untraced
+  with `--machine-barrier` (`gate-mb-head2`), about 1.75x on a 200-epoch window that includes the
+  translation warm-up; 2.8 MB of tables for 200 epochs (lastw 1.9 MB for 35,095 words, coverage
+  0.4 MB, 25.5 MB plugin shadow memory). The last-writer and coverage tables grow with distinct
+  addresses, not with time; watch, IRQ and instruction records are capped.
+
+**Inputs and setup.** Needs: the emulators checkout (sibling clone or `ALPHAPRISM_EMULATORS`), a
+QEMU 11.1 tree from `emulators/qemu-a6700/build_qemu.sh` (for `qemu-plugin.h`; or
+`A6700_PLUGIN_INCLUDE`), the preset QEMU binary and a pair rung (`A6700_PAIR_ROOT`, see above),
+Rust (`cargo`, optional: pure-Python fallback) and Capstone in the venv (for `slice`). One command,
+on the WSL/Linux side, builds what is missing (`a6700_trace.ensure_ready()`): the Rust reader if
+missing or stale, and the plugin into `artifacts/a6700-boot/plugins/trace-<source sha12>/`
+(content-addressed, never overwrites another build; `A6700_TRACE_PLUGIN` overrides):
+
+```bash
+python -m tools.research.a6700_trace setup
+```
+
+`build_qemu.sh` also builds `libwindow_trace.so` next to every new `libpc_gate_trace.so`.
 
 ## 4. Where the current state lives
 

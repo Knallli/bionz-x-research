@@ -386,16 +386,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 RE pipeline review (reading E9640): the note says no kernel symbol is available in the artifacts and marks the kernel routing of qid 0x003E014D as undetermined. `usr_full/kmod/osal_uipc.ko` is one of the 120 imported and analysed modules, and `vmlinux-kallsyms.elf` carries 41,265 names (session setup 2.6). Cost: one open question carried forward, and a proposed further gate run for something a static read may answer.
 - Idea: the brief for an AP-side question names the kernel module that owns the device node; `a6700_refs` or the preflight prints the module list with the device nodes each one registers.
 
-### F-107 No memory-access gate: every "who writes this RAM field" question needs a static writer search plus PC gates on each candidate
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-09 RE pipeline review (reading E9635, E9636, E9639): the writers of `[S+0x30]`, `[Z+0x5C]` and `[E+0]` were sought with `a6700_refs writes --offset` (904 and about 320 candidate sites, filtered by hand; register-offset and helper stores are not indexed) and then PC gates on the survivors (11 gates at zero in `e9639-g2`). Cost: three tasks and four runs for one field family.
-- Steps (turn-sink only): static `writes --offset`, filter by base provenance, `check` each address, write a gate file, run, count hits, repeat for the next field; about 15 to 30 turns each time
-- Tool sketch (turn-sink only): `a6700_gate_run ... --watch cp:ADDR+LEN:w` -> every store to the range with pc, value, icount and epoch (plugin memory callback, log-only), plus a last-writer table for the whole CP RAM at the end of the run
-- Idea: see the review `artifacts/a6700-boot/analysis/notes/perf/re_pipeline_review.md`, recommendation 1.
-
 ### F-116 Gate summary reports a refused run as clean (launcher_rc 0, no refusal, "13 of 13 never hit")
 - Type: bug
 - Category: runs/rungs
