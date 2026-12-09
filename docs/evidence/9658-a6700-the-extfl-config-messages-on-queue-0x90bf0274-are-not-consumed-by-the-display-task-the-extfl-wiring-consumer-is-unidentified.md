@@ -28,10 +28,10 @@
 
 Plus the two known: display task `0x6701B4` (key `0x90BF0274`) and osdTrans task `0xBD893A` (key `0x9281074E`).
 
-**No caller other than the display task `0x6701B4` uses the literal key `0x90BF0274`.** The generic wrapper `0xada476` (5 callers `0xada1e8`/`0xada282`/`0xada34c`/`0xada42e`/`0xadaa58`, all in the `0xadaXXX` region) and the dynamic-key callers (`0x22f7cc`, `0xada476`) are the only paths that could still carry `0x90BF0274`; neither is confirmed as an ExtFl consumer.
+**No caller other than the display task `0x6701B4` uses the literal key `0x90BF0274`.** The generic wrapper `0xada476`'s five callers (`0xada1e8`/`0xada282`/`0xada34c`/`0xada42e`/`0xadaa58`, all in the `0xadaXXX` region) were decoded: each passes the dynamic per-object key `*(param_1 + 0xd4)`, not the fixed `0x90BF0274`, so none is a confirmed ExtFl consumer. The dynamic-key callers (`0x22f7cc` HDMI CEC, `0xada476`) are the only remaining unconfirmed paths.
 
 ## 3. Consequence [I]
 
 - The display task is the identified consumer of `0x90BF0274`, and its five sub-state-machines (E9657) filter on sentinels `0x1100`/`0x1300`/`0x1400`/`0x8041`/`0x8301`/`0x8201..0x8204`/`0x1305`/`0x130B` — none matches the ExtFl message shape (first word `2`). So the ExtFl config messages are **dropped by the display task**, not applied by it.
 - This weakens the E9655 reading that the ExtFl command family (`0x82C..0x87F`) is the runtime input-wiring path. Two readings remain: (a) the ExtFl family is a debug/diagnostic command set whose runtime effect is applied elsewhere, or (b) an unidentified subscriber of `0x90BF0274` (possibly via the `0xadaXXX` generic wrapper or a dynamic-key task) applies the router config.
-- F29-H5 stays open; the wiring source is still [U]. The next static step is to resolve the `0xadaXXX` generic-wrapper callers' keys and/or find the router-config applier.
+- F29-H5 stays open; the wiring source is still [U]. The `0xadaXXX` generic wrapper is resolved as dynamic per-object keys (not a fixed `0x90BF0274` consumer); the next static step is to find the router-config applier or a dynamically-keyed subscriber of `0x90BF0274`.
