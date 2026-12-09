@@ -183,13 +183,22 @@ class QmpClient:
             if remaining <= 0 or not self._recv_some(remaining):
                 raise TimebaseError(f"{self.name}: QMP read timed out")
 
+    #: Events that are only counted, never queued: one RESUME arrives per ``cont``.
+    COUNT_ONLY_EVENTS = frozenset({"RESUME"})
+
     def _absorb(self, msg: dict) -> bool:
         """Queue an event, or discard the reply of a fire-and-forget command.
 
         True when the message was consumed here; False when it is a reply the caller wants.
         """
         if "event" in msg:
-            self.events.append(msg)
+            if msg.get("event") in self.COUNT_ONLY_EVENTS:
+                # Nothing takes these; storing one per cont made every later scan of the queue
+                # grow with the run length (quadratic harness time, runtime analysis 2026-12-09).
+                name = msg["event"]
+                self.event_counts[name] = self.event_counts.get(name, 0) + 1
+            else:
+                self.events.append(msg)
             return True
         if self.pending_replies > 0 and ("return" in msg or "error" in msg):
             self.pending_replies -= 1
@@ -256,10 +265,11 @@ class QmpClient:
 
     def take_events(self, name: str) -> int:
         """Drop and count queued events called ``name``."""
-        hits = [e for e in self.events if e.get("event") == name]
-        self.event_counts[name] = self.event_counts.get(name, 0) + len(hits)
-        self.events = [e for e in self.events if e.get("event") != name]
-        return len(hits)
+        keep = [e for e in self.events if e.get("event") != name]
+        hits = len(self.events) - len(keep)
+        self.event_counts[name] = self.event_counts.get(name, 0) + hits
+        self.events = keep
+        return hits
 
     # Typed reads used by the skew record.
     def vclock_ns(self) -> int:
