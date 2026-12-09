@@ -170,7 +170,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-007 Brief paths for the emulators checkout are one folder off
 - Category: briefs/handoff
-- Status: open
+- Status: done (6c09fd692: setup 2.8 shell/paths box)
 - Occurrences:
   - 2026-12-09 E9626: the brief named `emulators/qemu-a6700/AGENTS.md` under the emulators
     checkout. The machine tree is `emulators/emulators/qemu-a6700/` (the repo keeps the
@@ -194,7 +194,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-009 Ghidra CP instance not running when the session started
 - Category: Ghidra
-- Status: open
+- Status: done (6c09fd692: checklist step 4)
 - Occurrences:
   - 2026-12-09 E9627: `ghidra-cp` `list_instances` returned no instances at the start; the
     static work fell back to the offline disassembler. The CP server (port 8091) came up later
@@ -204,7 +204,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-010 Git Bash shell here: WSL paths and `$VAR` inside `wsl bash -lc` fail silently
 - Category: tooling
-- Status: open
+- Status: done (6c09fd692: setup 2.8)
 - Occurrences:
   - 2026-12-09 E9627: the Bash tool runs Git Bash, so `cd /mnt/c/...` failed; the launcher and
   - 2026-12-09 E9628: the first Bash call used `cd /mnt/c/...` and failed (Git Bash); the path had to be `/c/...`. About one wasted call.
@@ -342,28 +342,28 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-021 Epoch unit not documented
 - Category: docs/map
-- Status: open
+- Status: done (6c09fd692)
 - Occurrences:
   - 2026-12-09 P-001: the draft tool divided guest_ns by 1e9; an epoch is 1 ms of guest time and is not stated in the harness or timebase docs. Cost a wrong mapping and a test that passed by accident.
 - Idea: one line in the harness docstring and docs/A6700_SESSION_SETUP.md section 3.
 
 ### F-022 No a6700 QEMU build key in the host config
 - Category: tooling
-- Status: open
+- Status: done (6c09fd692: a6700_qemu_build host key; preflight/address_map/runctl_run not yet switched)
 - Occurrences:
   - 2026-12-09 P-001: `project_paths.host_config["qemu_build"]` defaults to the a6400 build on WSL, so every a6700 tool hardcodes `~/qemu-a6700-build`.
 - Idea: add an `a6700_qemu_build` host key and use it in all a6700 tools.
 
 ### F-023 Concurrent agents pick the same entry number
 - Category: docs/map
-- Status: open
+- Status: done (rule in 'How to add an entry')
 - Occurrences:
   - 2026-12-09 E9629: my F-017 and F-018 were already in HEAD when the implementer committed F-017 and F-018 (epoch unit, QEMU build key); HEAD then had two entries per number. The implementer renumbered theirs to F-021 and F-022 in an uncommitted working-tree edit; the commit that carries it was still pending at the time of this note. Cost: one check and a note to the coordinator.
 - Idea: take the next free number from `grep -o "^### F-[0-9]*" DEV_FRICTION.md | sort -V | tail -1` just before the append, and re-check after the commit.
 
 ### F-024 `a6700_disasm` prints "stop: read budget exhausted" at the end of a normal --len range
 - Category: tooling
-- Status: open
+- Status: done (6c09fd692)
 - Occurrences:
   - 2026-12-09 E9630: the message appears at exactly start + `--len` (0x6D1090 + 0x60 printed `stop ... at 0x6d10f0`; 0x1FE8E0 + 0x90 printed `0x1fe970`), with no read limit reached. It reads as truncation, so about three decodes were repeated over other ranges. A pipe to `head` does not cause it (checked).
 - Idea: print "end of --len range at X (next instruction X)" and keep the budget wording for a real limit only.
@@ -380,7 +380,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-026 `a6700_gate_run --summarize` shows only the last deref; the value distribution needs the raw log
 - Category: tooling
-- Status: open
+- Status: done (6c09fd692: --summarize --values)
 - Occurrences:
   - 2026-12-09 E9630 e9633-g1: the summary's `last deref` column is the last hit only. To learn that the class word was 1 for all 1628 constructor hits and that the walker ran only on one subsystem, I grepped `/home/simon/a6700-xfs/runs/<run>/cp/pc_gates.log` (`REGS`/`DEREF` lines) by hand. About 3 turns.
 - Idea: `--summarize --values <label>` printing counts of each register or deref value per gate.
@@ -417,7 +417,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-033 Shell pitfalls on the Windows host (python3 stub, PowerShell commit -F -)
 - Category: other
-- Status: open
+- Status: done (6c09fd692: setup 2.8)
 - Occurrences:
   - 2026-12-09 status refresh: `python3` is the Windows Store stub; every call needed `venv\Scripts\python.exe`.
   - 2026-12-09 F-031 fix: in PowerShell, `git commit -F -` with a piped here-string is read as a file name; a temp file was needed.
@@ -425,7 +425,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 
 ### F-034 Full suite output has stray stderr lines that look like failures
 - Category: tooling
-- Status: open
+- Status: partly done (6c09fd692: disasm and log_store tests; ~500 lines of other noise remain)
 - Occurrences:
   - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
 - Idea: silence or capture stderr in those tests.

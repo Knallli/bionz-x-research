@@ -92,6 +92,10 @@ evidence never go to the emulators repository.
 
 ## 1. Checklist
 
+Commands below use the macOS/Linux interpreter path `venv/bin/python`. On the Windows host use
+`venv\Scripts\python.exe` (Git Bash: `venv/Scripts/python.exe`); WSL-side tools (QEMU runs,
+`a6700_gate_run`) use the WSL venv. See the Windows box in section 2.8.
+
 1. Run the read-only preflight from the repository root:
 
    ```sh
@@ -132,7 +136,9 @@ capstone 5.0.9, pyelftools); the preflight reports the interpreter it ran under.
 is needed by several disassembly helpers; a WARN for it is expected in any interpreter that
 lacks it. Bare Homebrew `python3` (3.15.2) lacks `unicorn`, `capstone` and `pyelftools`, so
 test modules that import them fail under it. Agents run focused modules only
-(`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`), never the full suite.
+(`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`) during work. Tool
+implementers that change shared tooling run the full suite once before committing (about 4 min
+on the Windows host).
 
 ## 2. Ghidra MCP
 
