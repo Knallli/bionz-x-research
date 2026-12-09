@@ -831,7 +831,7 @@ confirmed in the a6700 image (AGENTS section 5). FunctionID suits exact library 
 of little use across firmware builds. The sibling input hashes belong in
 `derived_inputs.toml` (and later the `devices` repository).
 
-### 2.12 What the CP is waiting for (`a6700_cp_waits`, Rec 2)
+### 2.13 What the CP is waiting for (`a6700_cp_waits`, Rec 2)
 
 Offline report from a pair rung (no QEMU run, nothing written): every CP RTOS task with its state
 and the object it waits on, the OSAL message queue a sleeping task waits in, the static signal
