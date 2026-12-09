@@ -297,5 +297,69 @@ class RefsTest(unittest.TestCase):
                 refs.ensure_index(self.image, BASE, "native", rebuild=True, cache_dir=cache)
 
 
+# Field-access fixture (F-027): one function with every store form at +0x5C.
+FLD = (
+    0xB510,            # 0x00 push {r4,lr}
+    0x6881,            # 0x02 ldr r1,[r0,#8]
+    0x2203,            # 0x04 movs r2,#3
+    0x65CA,            # 0x06 str r2,[r1,#0x5c]
+    0xF8A1, 0x305C,    # 0x08 strh.w r3,[r1,#0x5c]
+    0xF884, 0x305C,    # 0x0C strb.w r3,[r4,#0x5c]
+    0xE9C1, 0x2316,    # 0x10 strd r2,r3,[r1,#0x58]  (r3 at +0x5c)
+    0xF841, 0x2F5C,    # 0x14 str r2,[r1,#0x5c]!
+    0xF8D1, 0x505C,    # 0x18 ldr.w r5,[r1,#0x5c]
+    0xC11C,            # 0x1C stm r1!,{r2,r3,r4}  (r4 at +8)
+    0xBD10,            # 0x1E pop {r4,pc}
+)
+
+
+class FieldAccessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.data = struct.pack(f"<{len(FLD)}H", *FLD) + bytes(0x40)
+        cls.image = Path(cls.tmp.name) / "fld.bin"
+        cls.image.write_bytes(cls.data)
+        cls.blob = refs.build_index_python(cls.data, BASE)
+        cls.ix = refs.Index(cls.blob, cls.data)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.tmp.cleanup()
+
+    def test_native_matches_python(self) -> None:
+        binary = refs.native_binary()
+        if binary is None:
+            self.skipTest("native indexer not built")
+        out = Path(self.tmp.name) / "fld.idx"
+        refs.build_index_native(self.image, BASE, out, binary)
+        self.assertEqual(out.read_bytes(), self.blob)
+
+    def test_store_forms_and_widths(self) -> None:
+        res = refs.cmd_fields(self.ix, 0x5C, store=True)
+        got = [(s["site"] - BASE, s["family"], s["width"], s["rn"], s["rt"], s["writeback"])
+               for s in res["sites"]]
+        self.assertEqual(got, [(0x06, "str", 4, 1, 2, False), (0x08, "strh", 2, 1, 3, False),
+                               (0x0C, "strb", 1, 4, 3, False), (0x10, "strd", 4, 1, 3, False),
+                               (0x14, "str", 4, 1, 2, True)])
+        self.assertEqual([s["site"] - BASE for s in
+                          refs.cmd_fields(self.ix, 0x5C, store=True, width=2)["sites"]], [0x08])
+        self.assertEqual([s["site"] - BASE for s in
+                          refs.cmd_fields(self.ix, 0x5C, store=False)["sites"]], [0x18])
+        (stm,) = refs.cmd_fields(self.ix, 0x8, store=True)["sites"]
+        self.assertEqual((stm["site"] - BASE, stm["family"], stm["rt"], stm["size"]),
+                         (0x1C, "stm", 4, 2))
+
+    def test_base_provenance_and_value(self) -> None:
+        res = refs.cmd_fields(self.ix, 0x5C, store=True, base_from=True)
+        by = {s["site"] - BASE: s for s in res["sites"]}
+        self.assertEqual(by[0x06]["base_src"], "[arg r0+0x8]")
+        self.assertEqual(by[0x06]["value_src"], "0x3")
+        self.assertEqual(by[0x0C]["base_src"], "r4 at entry")
+        self.assertEqual(by[0x10]["value_src"], "arg r3")
+        only3 = refs.cmd_fields(self.ix, 0x5C, store=True, value=3)["sites"]
+        self.assertEqual([s["site"] - BASE for s in only3], [0x06, 0x14])
+
+
 if __name__ == "__main__":
     unittest.main()

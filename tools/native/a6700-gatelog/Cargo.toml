@@ -1,0 +1,12 @@
+[package]
+name = "a6700-gatelog"
+version = "0.1.0"
+edition = "2021"
+description = "Streams a pc_gate_trace log once and tabulates one label (tools.research.a6700_gate_hits)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

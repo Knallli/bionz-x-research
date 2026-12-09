@@ -17,7 +17,7 @@ use std::fs;
 use std::io::Write;
 use std::process::ExitCode;
 
-const MAGIC: &[u8; 8] = b"A6IDX003";
+const MAGIC: &[u8; 8] = b"A6IDX004";
 const MOVT_WINDOW: usize = 24; // bytes after a MOVW that may hold its MOVT
 const VCALL_WINDOW: usize = 16; // bytes searched backwards for each LDR of a virtual call
 const NAME_MAX: usize = 256;
@@ -77,6 +77,90 @@ impl<'a> Img<'a> {
             return None;
         }
         Some(self.word((a - b) as usize))
+    }
+}
+
+// Field accesses (FACC rows: offset, site, info, conf); see `field_rows` in a6700_refs.py.
+// info = family | rn << 4 | rt << 8 | width << 12 | writeback << 16 | form << 18.
+const FAM_WIDTH: [u32; 12] = [4, 1, 2, 4, 1, 2, 1, 2, 4, 4, 4, 4];
+
+fn facc(fam: u32, rn: u32, rt: u32, wb: u32, form: u32) -> u32 {
+    fam | rn << 4 | rt << 8 | FAM_WIDTH[fam as usize] << 12 | wb << 16 | form << 18
+}
+
+fn imm12_fam(top: u32) -> Option<u32> {
+    Some(match top {
+        0xF8C0 => 0, 0xF880 => 1, 0xF8A0 => 2, 0xF8D0 => 3, 0xF890 => 4, 0xF8B0 => 5,
+        0xF990 => 6, 0xF9B0 => 7,
+        _ => return None,
+    })
+}
+
+fn imm8_fam(top: u32) -> Option<u32> {
+    Some(match top {
+        0xF840 => 0, 0xF800 => 1, 0xF820 => 2, 0xF850 => 3, 0xF810 => 4, 0xF830 => 5,
+        0xF910 => 6, 0xF930 => 7,
+        _ => return None,
+    })
+}
+
+/// (offset, info) rows of one Thumb instruction; `h2` is used only when `ln == 4`.
+fn field_rows(h: u32, h2: u32, ln: usize, out: &mut Vec<(u32, u32)>) {
+    if ln == 2 {
+        let t = h >> 11;
+        let e = match t {
+            0x0C => Some((0, 4)), 0x0D => Some((3, 4)), 0x0E => Some((1, 1)),
+            0x0F => Some((4, 1)), 0x10 => Some((2, 2)), 0x11 => Some((5, 2)),
+            _ => None,
+        };
+        if let Some((fam, sc)) = e {
+            out.push((((h >> 6) & 31) * sc, facc(fam, (h >> 3) & 7, h & 7, 0, 0)));
+        } else if t == 0x18 || t == 0x19 {
+            let rn = (h >> 8) & 7;
+            let fam = if t == 0x18 { 10 } else { 11 };
+            let wb = if fam == 10 || (h >> rn) & 1 == 0 { 1 } else { 0 };
+            let mut i = 0;
+            for r in 0..8 {
+                if (h >> r) & 1 != 0 {
+                    out.push((4 * i, facc(fam, rn, r, wb, 4)));
+                    i += 1;
+                }
+            }
+        }
+        return;
+    }
+    let rn = h & 0xF;
+    if rn == 15 || rn == 13 {
+        return;
+    }
+    let top = h & 0xFFF0;
+    if let Some(fam) = imm12_fam(top) {
+        out.push((h2 & 0xFFF, facc(fam, rn, h2 >> 12, 0, 1)));
+        return;
+    }
+    if let Some(fam) = imm8_fam(top) {
+        if (h2 & 0x0E00) == 0x0E00 {
+            out.push((h2 & 0xFF, facc(fam, rn, h2 >> 12, (h2 >> 8) & 1, 2)));
+        }
+        return;
+    }
+    let m = h & 0xFFD0;
+    if m == 0xE9C0 || m == 0xE9D0 {
+        let fam = if m == 0xE9C0 { 8 } else { 9 };
+        let imm = (h2 & 0xFF) * 4;
+        let wb = (h >> 5) & 1;
+        out.push((imm, facc(fam, rn, h2 >> 12, wb, 3)));
+        out.push((imm + 4, facc(fam, rn, (h2 >> 8) & 0xF, wb, 3)));
+    } else if m == 0xE880 || m == 0xE890 {
+        let fam = if m == 0xE880 { 10 } else { 11 };
+        let wb = (h >> 5) & 1;
+        let mut i = 0;
+        for r in 0..16 {
+            if (h2 >> r) & 1 != 0 {
+                out.push((4 * i, facc(fam, rn, r, wb, 4)));
+                i += 1;
+            }
+        }
     }
 }
 
@@ -272,6 +356,8 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     let na = prologues.len();
     let mut next_a = if na > 0 { prologues[0] } else { n + 1 };
     let mut tables: Vec<(usize, usize, bool)> = Vec::new(); // instruction offset, cases, tbh
+    let mut faccs: Vec<[u32; 4]> = Vec::new(); // offset, site, info, conf
+    let mut frow: Vec<(u32, u32)> = Vec::new();
     while pos + 2 <= n {
         if pos >= next_a {
             while ai < na && prologues[ai] <= pos {
@@ -297,6 +383,16 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
         let ln = if (h >> 8) >= 0xE8 { 4 } else { 2 };
         if ln == 4 && pos + 4 > n {
             break;
+        }
+        let t5 = h >> 11;
+        if (0x0C..=0x11).contains(&t5) || t5 == 0x18 || t5 == 0x19
+            || (ln == 4 && ((h >> 9) == 0x74 || (h >> 9) == 0x7C))
+        {
+            frow.clear();
+            field_rows(h, if ln == 4 { img.hw(pos + 2) } else { 0 }, ln, &mut frow);
+            for &(fo, info) in &frow {
+                faccs.push([fo, img.va(pos), info, bnd[i] as u32]);
+            }
         }
         if (h & 0xF800) == 0x4800 {
             let a = ((pos + 4 + abase) & !3) - abase + ((h & 0xFF) * 4) as usize;
@@ -551,12 +647,13 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     words.sort_unstable();
     ldrs.sort_unstable();
     vcalls.sort_unstable();
+    faccs.sort_unstable();
 
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&base.to_le_bytes());
     out.extend_from_slice(&(n as u32).to_le_bytes());
-    out.extend_from_slice(&9u32.to_le_bytes());
+    out.extend_from_slice(&10u32.to_le_bytes());
     section(&mut out, b"EDGE", 4, &edges);
     section(&mut out, b"MOVW", 4, &movs);
     section(&mut out, b"WORD", 2, &words);
@@ -566,6 +663,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     section(&mut out, b"VTAB", 5, &vtables);
     section(&mut out, b"ENTR", 2, &merged);
     section(&mut out, b"DATA", 3, &ranges);
+    section(&mut out, b"FACC", 4, &faccs);
     out.extend_from_slice(b"NAME");
     out.extend_from_slice(&(names.len() as u32).to_le_bytes());
     out.extend_from_slice(&names);

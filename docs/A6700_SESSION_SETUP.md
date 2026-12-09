@@ -658,7 +658,10 @@ rebuild it after them.
 cargo build --release --manifest-path tools/native/a6700-index/Cargo.toml   # once per host
 python -m tools.research.a6700_refs who 0x6BB232          # snaps to fn 0x6BB1FC, warns mid-instruction
 python -m tools.research.a6700_refs tree 0xB818B2 --depth 4
-python -m tools.research.a6700_refs vtable 0xD050AC       # slots, RTTI class, constructors
+python -m tools.research.a6700_refs vtable 0xD050AC [--disasm 8]  # slots, entry records, code
+python -m tools.research.a6700_refs writes --offset 0x5C --base-from  # who stores into +0x5C
+python -m tools.research.a6700_refs writes --offset 0x5C --via-slot 0xB0 --value 3  # + setters
+python -m tools.research.a6700_refs reads --offset 0x5C [--in FUNC] [--width 2]
 python -m tools.research.a6700_refs vcalls --offset 0x64 --class DevCmdSetLineOut [--local]
 python -m tools.research.a6700_refs switch 0x1BC13A [--case 0x19]  # TBB/TBH: base = insn + 4
 python -m tools.research.a6700_refs strings 0x591F04      # strings of a function (LDR, MOVW/MOVT, ADR)
@@ -710,6 +713,17 @@ python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/
   records and from RTTI vtable slots, so snapping no longer lands on a misdecoded BL target or
   on a pointer run without RTTI (often instruction bytes). A literal pool crossed while snapping
   is reported as a note (the address may belong to a prologue-less function after it).
+- `writes`/`reads --offset OFF` (F-027) answer "who stores into / loads from field +OFF" from the
+  index's FACC rows (every immediate-offset `str/ldr` b/h/sb/sh, `.w`, `[rN,#imm]!`, both words
+  of `strd/ldrd`, register i of `stm/ldm ia` at 4*i; sp-based accesses are not indexed). Each
+  site passes a Capstone decode from its function entry. `--base-from` shows how the base and
+  the stored value were loaded within the basic block (`[r8+0x8]` = loaded from `[r8,#8]`,
+  `arg r0`, `rN` live into the block); `--value V` keeps stores of constant V; `--via-slot
+  SLOT` adds the `vcalls` setter sites through that vtable slot with their `r1`. About 0.2 s,
+  2.5 s with `--base-from` over the whole image.
+- `vtable --disasm N` replaces `notes/e9636/scripts/vt_slots.py`: each slot says whether the
+  index has a call or prologue record at the target, else `no function record` (vtable-only
+  method; Ghidra usually has no function there either, F-038), and lists N instructions.
 - `--json` and `--all` work before or after the subcommand. An address outside the image (CP RAM)
   is reported as such, with the pointer to a `deref=` gate run (section 3.2).
 - `vcalls` groups sites by function and describes each object pointer (`arg r0`, constant,
@@ -920,6 +934,13 @@ python -m tools.research.a6700_gate_run --list-presets
   and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
   of the full run (`p003a-until1`: 6771 sample rows byte-identical to the full runs). A zero-hit row of
   an answered run only covers epochs up to the stop.
+- **One label's hits (F-093, F-092):** `python -m tools.research.a6700_gate_hits RUN LABEL
+  [--comp ap|cp] [--deref] [--group-by REG] [--maps FILE]` prints the count, first/last icount and
+  ~epoch, an epoch histogram and the distinct values per register. The log (plain or `.gz`) is
+  streamed by the native `tools/native/a6700-gatelog` (build it like the index; about 8x faster
+  than the Python fallback on a 26 MB `.gz` CP log). AP `pc` is shown as `base+offset` of the
+  gate's module; `x30` is `unmapped` unless a `/proc/<pid>/maps` text is given (`--maps` or
+  `ap/maps.txt`), because the plugin logs only the gate module's base.
 - **Positive control (F-041):** every gated run gets the preset's control gate (e9590: CP
   `ctl_cp_sys_ev_notify abs 1e396c`; a CP file that already gates that address keeps its own label),
   written to `<runs>/<prefix>-<name>.cp_gates.txt`; the summary warns when the control has zero hits.
