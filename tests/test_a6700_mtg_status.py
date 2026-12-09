@@ -15,6 +15,7 @@ from pathlib import Path
 
 from tools.research import a6700_cp_run as cp
 
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 from project_paths import emulator_dir, emulators_location
 
 if emulators_location()[1] == "in-tree":
@@ -37,6 +38,7 @@ def _body(signature: str) -> str:
     return CP[start:CP.index("\n}\n", start)]
 
 
+@doc_pin
 class MtgStatusSourceTests(unittest.TestCase):
     def test_default_on_and_read_side_property(self):
         self.assertIn("bool mtg_status;", CP)

@@ -9,6 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.doc_pins import doc_pin  # doc/source-text pins run with PRISM_DOC_TESTS=1
 from project_paths import emulator_dir, emulators_location
 
 if emulators_location()[1] == "in-tree":
@@ -25,6 +26,7 @@ def _body(signature: str) -> str:
     return CP[start:CP.index("\n}\n", start)]
 
 
+@doc_pin
 class VphSyncTests(unittest.TestCase):
     def test_default_on_and_needs_the_vph_window(self):
         self.assertIn("bool vph_sync;", CP)

@@ -24,8 +24,13 @@ conflict, the root file wins. Tool rules (repo split, Rust first, reproducible s
 5. **Record.**
    - Confirmed names, structs and slots go in through `annotations add`.
    - Update the hypothesis row and keep `frontier_check` passing.
-   - Write a full evidence record only when a hypothesis is decided or a new blocker is found,
-     not for every run.
+   - Write a full evidence record only when a claim changes the map or a hypothesis is decided
+     or a new blocker is found.
+   - A run that only narrows a question gets a run note in [RUN_NOTES.md](RUN_NOTES.md): one
+     paragraph with run id, gate file sha256, verdict, receipt path and frontier row. A run note
+     is not a material record and cannot back a claim.
+   - Test code changes with `python -m tools.research.a6700_tests` (a6700 and CP behaviour
+     tests; doc and source-text pins skipped). Add `--with-pins` before a doc commit.
    - Regenerate FINDINGS, AGENTS and CURRENT_STATE with `a6700_summaries --write`.
 6. **Close the frontier.** When it is resolved, set `status = "resolved"` with `resolved_by`,
    and open `F<n+1>.toml` for the new blocker.

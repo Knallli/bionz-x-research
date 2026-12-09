@@ -1652,6 +1652,12 @@ Test loop: the default `python -m unittest discover -s tests -q` skips doc and s
 pin tests (`@doc_pin`, `tests/doc_pins.py`). Before committing doc changes, and in CI, run
 them with `PRISM_DOC_TESTS=1` (PowerShell: `$env:PRISM_DOC_TESTS = "1"`).
 
+a6700 behaviour subset: `python -m tools.research.a6700_tests` runs `tests/test_a6700_*.py`,
+`tests/test_cp_*.py` and `tests/test_frontier_check.py` with the pins skipped (`--with-pins`
+runs them too, `--list` prints the files). Only pins on emulator-source text are tagged in
+that subset; pins that protect a safety property (for example the loader source in
+`test_a6700_jiritsu_dump.py`) or a policy classification stay untagged and always run.
+
 Git-ignored (local only, under `artifacts/a6700-boot/analysis/`; the preflight lists the
 newest five):
 
