@@ -60,6 +60,19 @@ PINNED_ENV = "A6700_LAYOUT_PIN"
 DEFAULT_PINNED = ("e9590",)
 #: Option values that leave a new option inert (a new option must have one of these to be accepted).
 INERT_VALUES = frozenset({"false", "off", "0", "", "none", None})
+
+
+def _inert(value):
+    """True when *value* leaves a new option inert.  QEMU prints strings quoted (``'""'``) and
+    integers with their hex form (``'0 (0x0)'``); both are normalised before the check."""
+    if value is None:
+        return True
+    v = str(value).strip()
+    if " (0x" in v:
+        v = v.split(" (0x", 1)[0]
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        v = v[1:-1]
+    return v.lower() in INERT_VALUES
 CACHE_DIR = Path(os.environ.get("A6700_LAYOUT_CACHE") or Path.home() / ".cache" / "a6700-layout")
 
 
@@ -293,7 +306,7 @@ def compare_layout(recorded: dict, current: dict) -> list:
         if group == "diagnostic" and (r is None or r.get("group") == "diagnostic"):
             continue
         if r is None:
-            if c.get("value") not in INERT_VALUES:
+            if not _inert(c.get("value")):
                 out.append(f"option {name}: new, value {c.get('value')!r} is not inert")
         elif c is None:
             out.append(f"option {name}: removed")

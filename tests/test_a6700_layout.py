@@ -82,6 +82,12 @@ class CompareLayoutTests(unittest.TestCase):
                                            {"name": "cp-diag2", "value": "5", "group": "diagnostic"}]
         self.assertEqual(L.compare_layout(_layout(), cur), [])
 
+    def test_qemu_formatted_inert_values(self):
+        for v in ('""', "0 (0x0)", "off", "false", None):
+            self.assertTrue(L._inert(v), v)
+        for v in ('"listen:/tmp/x"', "1 (0x1)", "on"):
+            self.assertFalse(L._inert(v), v)
+
     def test_drift_is_refused(self):
         cases = {
             "blob size": {"blobs": [dict(_layout()["blobs"][0], size=76400)]},
