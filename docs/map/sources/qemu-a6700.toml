@@ -310,6 +310,9 @@ records = [
   # E9646-E9647 (CP and link, 2026-12-09): F31 opening, the first large Icdt OSD transfer stops the co-sim on link transport capacity (E9646); the static pass on F31-H2, H3, H4 and H7 (E9647) (claims C9295-C9307).
   "E9646",
   "E9647",
+  # E9653-E9654 (static, CP VDF): the OSD-pin sequencer driver task and queue 0x90BF0274 (E9653, C9308); factory slot 1043 is a method-table installer, not a create function (E9654, C9309).
+  "E9653",
+  "E9654",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5897,3 +5900,18 @@ entities = ["qemu.a6700-cp-vph"]
 status = "open"
 text = "E9647 [U]: the Abb five-sequence (4004 samples per five ticks) implies 48 kHz samples per 59.94 Hz tick, but the co-sim tick runs at 29.97 Hz with cp-vph-pnl-frame (deltas of 1601 or 1602 would be errors). This bears on the 27 MHz reading in E9646. F31-H6 stays open."
 evidence = ["E9647"]
+
+[[claim]]
+id = "C9308"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9653 [O]: the OSD-pin sequencer 0x19C850/0x19D37C is driven by a statically registered CP task (entry 0x6701B4, task-table word 0xE8E3A4, stack PA 0x02B22000) that blocks on its own event queue 0x90BF0274 and dispatches through FUN_0066E848 (five steps, last = 0x19C850). 0x19D37C is a 14-state handshake over queues 0x90590818/0x905A0048/0x928D0783/0x9080003B (state 0xD terminal; the state-1 completion check requires +0x1104 == 0xD). The queue is fed mostly by the module itself (FUN_00677ADA + FUN_00677966 at nine sites) plus external producers 0x4191C8, 0x6808B0/0x680B18 and root 0x8BFE1C. The first external wake producer stays [U]; the trigger is not an AP message, not an IRQ and not an unmodelled register."
+evidence = ["E9653"]
+
+[[claim]]
+id = "C9309"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9654 [O]: factory slot 1043 (0xFD2610) holds 0xC1244F; its target 0xC1244E is a static initializer that installs 25 method-table pointers (four-pointer groups in 0xE85888..0xE85CD4) into the array 0x19DA18C..0x19DA1F0 and registers 0x19DA1D8/0x19DBCE0. It carries no class/cmd id, so the F29-H4 discriminator premise fails; 0x5A542C is a generic virtual execute wrapper. The sender of SystemCmdPinRequestDisconnect must be found via vtable-installation or message-construction sites. F29-H4 stays open."
+evidence = ["E9654"]
+

@@ -51,12 +51,12 @@ statement = "P3: a SystemCmdPinRequestDisconnect message (factory 0xFD15C4 slot 
 status = "open"
 evidence_for = ["E9641", "C9258"]
 evidence_against = ["E9641", "E9643"]
-owner_note = "Verdict (E9643): not reached. The entry 0x5A542C, its walk 0x5A5512 and 0xC1244E never run in e9643-sa or e9643-na (C9277). 0xC1244E is a C++ static initializer, not a constructor; the singleton is returned by SystemFactory slot 3 (0xC12436), so its sender is a SystemFactory lookup that did not occur [I] (C9278, C9279). Status stays open."
+owner_note = "Verdict (E9643): not reached. The entry 0x5A542C, its walk 0x5A5512 and 0xC1244E never run in e9643-sa or e9643-na (C9277). 0xC1244E is a C++ static initializer, not a constructor; the singleton is returned by SystemFactory slot 3 (0xC12436), so its sender is a SystemFactory lookup that did not occur [I] (C9278, C9279). Status stays open. E9654 (static): the discriminator premise fails - slot 1043 (0xFD2610) holds 0xC1244F, whose target 0xC1244E installs 25 method-table pointers into the array 0x19DA18C..0x19DA1F0 (16-byte four-pointer groups in 0xE85888..0xE85CD4) and registers 0x19DA1D8/0x19DBCE0; it carries no class/cmd id, and 0x5A542C is a generic virtual execute wrapper with no command id. The sender must be found via the execute wrapper's vtable-installation sites or message-construction sites instead (E9654, C9309)."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "typed Ghidra decompile + annotation ledger (strong model, not raw Thumb-2)"
-text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/cmd id, record it in the annotation ledger, then look up that command in the AP ADF tables. No run."
+text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/cmd id, record it in the annotation ledger, then look up that command in the AP ADF tables. No run. Superseded in part by E9654: the slot target is a method-table installer without a cmd id; the remaining static route is the vtable-installation/message-construction sites of the 0x5A542C execute wrapper."
 
 [[hypothesis]]
 id = "F29-H5"

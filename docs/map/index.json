@@ -8860,7 +8860,9 @@
         "C9284",
         "C9292",
         "C9294",
-        "C9301"
+        "C9301",
+        "C9308",
+        "C9309"
       ],
       "inactive_claims": [
         "C9202",
@@ -55776,6 +55778,24 @@
         "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md"
       }
     ],
+    "E9653": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9308",
+        "file": "9653-a6700-the-osd-pin-sequencer-is-driven-by-a-statically-registered-cp-task-on-its-own-event-queue-0x90bf0274.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9654": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9309",
+        "file": "9654-a6700-factory-slot-1043-is-a-method-table-installer-not-a-create-function-and-0x5a542c-is-a-virtual-execute-wrapper.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -64962,6 +64982,12 @@
       "qemu-a6700"
     ],
     "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md": [
+      "qemu-a6700"
+    ],
+    "9653-a6700-the-osd-pin-sequencer-is-driven-by-a-statically-registered-cp-task-on-its-own-event-queue-0x90bf0274.md": [
+      "qemu-a6700"
+    ],
+    "9654-a6700-factory-slot-1043-is-a-method-table-installer-not-a-create-function-and-0x5a542c-is-a-virtual-execute-wrapper.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

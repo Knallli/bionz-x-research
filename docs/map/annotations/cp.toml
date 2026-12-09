@@ -903,3 +903,45 @@ evidence = ["note:E9652"]
 addr = 0xBD5698
 text = "strd setter for hub 0x019CC1BC+0x80: stores {carrier obj, trigger}; reached from FBM_API_Regist_Output_Change_Cb (0x565780 -> 0xBD4924 -> 0xBD5CBA)"
 evidence = ["note:E9652"]
+
+[[function]]
+addr = 0x6701B4
+name = "VDFDisp::TaskMainLoop"
+comment = "Static CP task entry (task table 0xE8E3A4, stack PA 0x02B22000): sends cmd 0x14F 'MainLoop Start' to subsystem object 0x1FEA460, then blocks on queue 0x90BF0274 and dispatches each message"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x66E848
+name = "VDFDisp::Dispatch5"
+comment = "Five-step dispatcher called per received message: 0x19F8E8, 0x19E9D8, 0x1A1050, 0x19DC18, 0x19C850 (last = OSD-pin dispatcher)"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x19C850
+name = "VDFDisp::OsdPinSeqStep"
+comment = "State word +0x10F8; runs sub-steps 0x19C9A4/0x19CCEC/0x19D37C/0x19D8C4/0x19DA4C; state-1 completion requires +0x10FC==7, +0x1100==0x11, +0x1104==0xD, +0x1108==3, +0x110C==3"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x19D37C
+name = "VDFDisp::OsdPinHandshake14"
+comment = "14-state handshake on +0x1104; posts 0x18-byte category-0x1000 messages via 0x19C1B4 to queues 0x90590818/0x905A0048/0x928D0783/0x9080003B (state 6 = OsdPinIF queue); state 0xD terminal"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x19C594
+name = "VDFDisp::EnvelopeValidate"
+comment = "Validates a received message envelope: sentinel +2 == -0x8000, error word +0x1C == 0, queue id match at +0x18/+0xC and category match; on mismatch fills error tuple 0x16E5A2C..0x16E5A34 and raises via 0x66EB58"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x66E798
+name = "VDFDisp::SendStrCmd"
+comment = "Message send with command id and string payload (buffer setup 0x66ED34, send 0x66EC12); task start uses cmd 0x14F 'MainLoop Start' on object 0x1FEA460"
+evidence = ["E9653"]
+
+[[function]]
+addr = 0x677ADA
+name = "VDFDisp::SetDstQueue"
+comment = "Stores the destination queue key at buf+0xC (message-slot reserve used by the 0x90BF0274 producers)"
+evidence = ["E9653"]
