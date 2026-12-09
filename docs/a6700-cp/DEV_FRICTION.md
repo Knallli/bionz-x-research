@@ -88,6 +88,10 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - **Bugs are fixed right away**, at any occurrence count, by the coordinator or an implementer.
   The only exception is a fix that would touch fidelity guards, firmware inputs or the camera;
   that goes to the owner.
+- **Tests only where they pay off.** Add a test only when real logic could regress and a wrong
+  result would be costly (a tool computing addresses, a cache, run classification, naming that
+  other tools parse). Message wording, labels, doc lines and small flags get a one-time manual
+  check instead, described in the report. Do not add a test per friction entry.
 - **Minimal changes are fixed right away**, at any occurrence count: a doc line, a brief or
   checklist note, a clearer message, a small flag or option, a test that silences noise. The
   coordinator does them or sends an implementer without waiting.

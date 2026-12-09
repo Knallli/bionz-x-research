@@ -138,7 +138,8 @@ lacks it. Bare Homebrew `python3` (3.15.2) lacks `unicorn`, `capstone` and `pyel
 test modules that import them fail under it. Agents run focused modules only
 (`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`) during work. Tool
 implementers that change shared tooling run the full suite once before committing (about 4 min
-on the Windows host).
+on the Windows host). New tests only where real logic could regress; wording, labels and
+doc changes get a manual check, not a test (keeps the suite lean).
 
 ## 2. Ghidra MCP
 
