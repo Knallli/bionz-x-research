@@ -735,6 +735,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9635: E9634 said the SysV handler `0x1F5910` is vt+0x40 of vtable `0xD047E0`. That vtable is `SystemCmdInit` (vt+0x14 is `0x1F57F8`). `a6700_refs vtable 0xD0480C` shows `SystemCmdSysv` with vt+0x14 = `0x1F5910`. E9631 also called `0x1F5910` the vt+8 handler; vt+8 of that vtable is `0x1F575C`.
   - Action: the corrected slots are recorded in the E9635 notes; the old labels are not re-edited here.
 
+### F-064 Lockstep harness time grew quadratically with run length
+- Type: bug
+- Category: slow-tool
+- Status: done (54a36de67: RESUME counted, not queued; 13100 epochs 122 s -> 70 s, timebase samples byte-identical)
+- Occurrences:
+  - 2026-12-09 runtime analysis: QmpClient kept one RESUME per cont and rescanned the queue every epoch; 5.6 ms/epoch rose to 23 ms/epoch, a 27100-epoch window took 330-510 s.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
@@ -772,3 +779,23 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Verification: hermetic tests on a constructed Thumb blob; reproduce the E9627/E9628 chain
   (`0xB818B2` <- `0x6CC5F8` <- `0x6BB1FC` <- three vtable methods with their RTTI names) in one call.
 - Expected saving: about 8-10 turns per caller-chain question down to 1.
+
+### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
+- Status: proposed; items 2 and 3 need owner decisions
+- 1. Early stop: `a6700_gate_run --until-hit <labels>` stops once the gates of interest and a
+  positive control have hit (the run is a prefix of the same run, no fidelity impact). Small to
+  medium effort; e.g. 38 s instead of 145 s when the answer is in by epoch 40000.
+- 2. Denser rolling rungs (e.g. every 5000 epochs, about 11 GiB each): owner decides the storage
+  budget.
+- 3. Parallel width: 6-8 independent pairs fit the host (one pair = 1.65 cores, 0.7 GiB); this is
+  already allowed by the no-resource-tuning rule, only the default width is the owner's call.
+- 4. Fold the boundary sample into the cont round trip (estimated 10-20 %, medium effort).
+- 5. Batched flush in pc_gate_trace instead of per-hit fflush (+11 % gated overhead today).
+
+### P-004 Architecture review (notes/perf/architecture_review.md)
+- Status: proposed; owner decisions marked in the review
+- Typed run spec instead of env vars through a6700_cosim.sh, rebind recorded once in the rung
+  manifest; a6700_refs as the single static-query entry point (fold in cp_image_index, F-030);
+  add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
+  records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
+  machine options into verified models, stand-ins and diagnostics.
