@@ -68,6 +68,7 @@ Entry format:
 
 ```
 ### F-NNN <short title>
+- Type: bug | improvement
 - Category: tooling | turn-sink | ad-hoc-tool | slow-tool | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
 - Status: open | proposed (P-NNN) | done (commit) | rejected (reason)
 - Occurrences:
@@ -81,10 +82,16 @@ Entry format:
 
 Count occurrences per entry (a bullet that names several runs or tasks counts each of them).
 
+- **Type.** Every entry is a `bug` (something is wrong: a wrong result, a crash, a misleading
+  message, a wrong path or doc statement, a broken test) or an `improvement` (it works but costs
+  time: missing tool, turn sink, slow tool, missing doc). The category says where it is.
+- **Bugs are fixed right away**, at any occurrence count, by the coordinator or an implementer.
+  The only exception is a fix that would touch fidelity guards, firmware inputs or the camera;
+  that goes to the owner.
 - **Minimal changes are fixed right away**, at any occurrence count: a doc line, a brief or
   checklist note, a clearer message, a small flag or option, a test that silences noise. The
   coordinator does them or sends an implementer without waiting.
-- **Major changes** (a new tool, a redesign, a new native component, anything that changes
+- **Major improvements** (a new tool, a redesign, a new native component, anything that changes
   run, gate or snapshot semantics) follow the counts below.
 - At **3 occurrences** the coordinator writes a proposal under "Proposals" below (the change,
   its scope: research vs. emulators repo, and how to verify it).
@@ -99,6 +106,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ## Entries
 
 ### F-001 Pair rungs refused after the checkout relocation
+- Type: bug
 - Category: runs/rungs
 - Status: done (a9aba8d48)
 - Occurrences:
@@ -110,6 +118,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: identity compares paths by real path, hashes stay strict (implemented).
 
 ### F-002 Agents wait on run monitors for runs that already ended or hung
+- Type: improvement
 - Category: runs/rungs
 - Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
@@ -122,6 +131,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   so agents do not wait on a silent monitor.
 
 ### F-003 Long record paths exceed the Windows path limit
+- Type: bug
 - Category: docs/map
 - Status: partly done (3bc47a3ce: link check is long-path safe); other path checks still affected
 - Occurrences:
@@ -130,6 +140,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: cap evidence record file names (length check in the record tooling or a test).
 
 ### F-004 Gate-file register or deref errors surface only as an opaque runner exit
+- Type: improvement
 - Category: tooling
 - Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
@@ -141,6 +152,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   launch, and print the plugin error in the harness verdict.
 
 ### F-005 A gate on a loop top only sees the iterations that run
+- Type: improvement
 - Category: briefs/handoff
 - Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
@@ -152,6 +164,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   each record at a fixed offset from the base on the first iteration.
 
 ### F-006 Xrefs show "no matches" for table-dispatched and tail-called functions
+- Type: improvement
 - Category: tooling
 - Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
@@ -169,6 +182,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   "no direct caller; table or indirect references not scanned" instead of "no matches".
 
 ### F-007 Brief paths for the emulators checkout are one folder off
+- Type: bug
 - Category: briefs/handoff
 - Status: done (6c09fd692: setup 2.8 shell/paths box)
 - Occurrences:
@@ -179,8 +193,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   section 0 next to the layout table.
   - 2026-12-09 P-001 implementer: brief named the plugin source under `emulators/qemu-a6700/tools/`; it is under the nested `emulators/emulators/qemu-a6700/tools/`. Cost one search turn.
 
-
 ### F-008 Addresses in notes and briefs are not checked against instruction boundaries
+- Type: improvement
 - Category: briefs/handoff
 - Status: open
 - Occurrences:
@@ -193,6 +207,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   that it starts a `push` or is a known boundary; print a warning otherwise.
 
 ### F-009 Ghidra CP instance not running when the session started
+- Type: improvement
 - Category: Ghidra
 - Status: done (6c09fd692: checklist step 4)
 - Occurrences:
@@ -203,6 +218,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   instance names, so a missing server is known before the static work starts.
 
 ### F-010 Git Bash shell here: WSL paths and `$VAR` inside `wsl bash -lc` fail silently
+- Type: improvement
 - Category: tooling
 - Status: done (6c09fd692: setup 2.8)
 - Occurrences:
@@ -216,6 +232,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   docs/A6700_SESSION_SETUP.md section 0.
 
 ### F-011 Gated run from a rung takes many manual steps
+- Type: improvement
 - Category: turn-sink
 - Status: done (5acc74d8d, a6700_gate_run)
 - Occurrences:
@@ -232,6 +249,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   first/last epoch per gate label plus the run verdict (reached, refused, crashed, hung).
 
 ### F-012 Ghidra cross-check needs five to eight tool turns before the first result
+- Type: improvement
 - Category: turn-sink
 - Status: done (c6c5ad30f, a6700_refs); partly: Ghidra start-up and writer/arg-setter search remain
 - Occurrences:
@@ -249,6 +267,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   each new session repeats it.
 
 ### F-013 Caller chain and entry check need one call per question (offline disassembler)
+- Type: improvement
 - Category: turn-sink
 - Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
@@ -267,6 +286,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   of the callee body (calls, tail jumps, offsets used).
 
 ### F-014 Unit register map needs a hand-written decoder over the table sites
+- Type: improvement
 - Category: turn-sink
 - Status: open
 - Occurrences:
@@ -280,6 +300,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   no decoded access.
 
 ### F-015 No shared tool finds vtable bases, their RTTI names, or the code that installs a vptr
+- Type: improvement
 - Category: ad-hoc-tool
 - Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
@@ -302,6 +323,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   read; the E9630 `mmio-map` idea (F-014) fits the same tool family.
 
 ### F-016 Ghidra instruction search returns hundreds of stack-slot matches for an offset pattern
+- Type: improvement
 - Category: tooling
 - Status: done (c6c5ad30f, a6700_refs)
 - Occurrences:
@@ -311,6 +333,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: exclude `sp`-based loads and print a count line by default; add `--class-vtable` to tie a site to a known vtable.
 
 ### F-017 Ghidra listings over the reply limit land in a one-line JSON file
+- Type: improvement
 - Category: tooling
 - Status: open
 - Occurrences:
@@ -318,6 +341,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a `max_lines` or `calls_only` option on `disassemble_function`, or a plain text dump of the listing beside the JSON.
 
 ### F-018 Owner dump inventory is not self-describing (boot type, user space, windows)
+- Type: improvement
 - Category: turn-sink
 - Status: open
 - Occurrences:
@@ -327,6 +351,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Helpers already written: `artifacts/a6700-boot/analysis/notes/e9629/scripts/thr_ticks.py` and `irq_delta.py` (see F-019).
 
 ### F-019 Ad-hoc helpers for dump thread ticks and IRQ deltas
+- Type: improvement
 - Category: ad-hoc-tool
 - Status: open
 - Occurrences:
@@ -334,6 +359,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: fold both into the `a6700_dump_summary` tool proposed in F-018.
 
 ### F-020 Ghidra program executable_path points to another host's checkout
+- Type: bug
 - Category: Ghidra
 - Status: open
 - Occurrences:
@@ -341,6 +367,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: `list_open_programs` reports a SHA-256 of the executable; compare it with `artifacts/a6700-boot/analysis/usr_full/lib/appFw.so` before trusting the instance.
 
 ### F-021 Epoch unit not documented
+- Type: improvement
 - Category: docs/map
 - Status: done (6c09fd692)
 - Occurrences:
@@ -348,6 +375,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: one line in the harness docstring and docs/A6700_SESSION_SETUP.md section 3.
 
 ### F-022 No a6700 QEMU build key in the host config
+- Type: improvement
 - Category: tooling
 - Status: done (6c09fd692: a6700_qemu_build host key; preflight/address_map/runctl_run not yet switched)
 - Occurrences:
@@ -355,6 +383,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: add an `a6700_qemu_build` host key and use it in all a6700 tools.
 
 ### F-023 Concurrent agents pick the same entry number
+- Type: improvement
 - Category: docs/map
 - Status: done (rule in 'How to add an entry')
 - Occurrences:
@@ -362,6 +391,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: take the next free number from `grep -o "^### F-[0-9]*" DEV_FRICTION.md | sort -V | tail -1` just before the append, and re-check after the commit.
 
 ### F-024 `a6700_disasm` prints "stop: read budget exhausted" at the end of a normal --len range
+- Type: bug
 - Category: tooling
 - Status: done (6c09fd692)
 - Occurrences:
@@ -370,6 +400,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9631: `a6700_disasm disasm --len 0x70` at 0x1F5930 ended at 0x1F59A0 with the "read budget exhausted" line again (exactly start + len). A start address inside a data run gave "no instruction decodes" with no hint about the next decodable address.
 
 ### F-025 No wait primitive for a background gated run (the harness blocks `sleep`)
+- Type: improvement
 - Category: turn-sink
 - Status: open
 - Occurrences:
@@ -379,6 +410,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: a `wsl ... a6700_gate_run ... &` launched from the Git Bash tool returned at once (`exit 0`) while the run went on in WSL. The verdict is only in `<runs>/<prefix>-<name>.out` and `.gate.json`; the launcher log was empty.
 
 ### F-026 `a6700_gate_run --summarize` shows only the last deref; the value distribution needs the raw log
+- Type: improvement
 - Category: tooling
 - Status: done (6c09fd692: --summarize --values)
 - Occurrences:
@@ -386,7 +418,26 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: `--summarize --values <label>` printing counts of each register or deref value per gate.
   - 2026-12-09 E9631 e9634-g1: the `last deref` column again showed one value per gate. The distribution of `r0`, `r1`, `r14` and the deref values came from grepping `pc_gates.log` (`REGS name=...`) with `sort | uniq -c`, about 4 turns. The summary needs `--values <label>` (see the proposal under F-026).
 
+### F-027 No shared tool to find who writes a field, passes an argument, or holds a function pointer
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: done (c6c5ad30f, a6700_refs); partly: Ghidra start-up and writer/arg-setter search remain
+- Occurrences:
+  - 2026-12-09 E9631: to find the origin of the class word at `ref+0xC` I needed four searches that no shared tool does: (a) MOVW/MOVT pairs and literal words for a vtable address (inline constructors), (b) pointer words and ARM BLX sites for a Thumb function, (c) Thumb `ldr.w [rN,#off]` sites followed by `blx` through the same register (virtual calls, with the argument register set before the call), (d) the decoded setter argument. `a6700_disasm xrefs` sees only Thumb BL/B and ADRP+ADD, so the class setter (vtable slot `+0x8C`, called as `vt+0x8C(ref, 3)`) and the promotion were invisible to it. About 12 turns; the class-3 source was found only after the setter route.
+  - Helpers written this session (saved under `notes/e9631/scripts/`): `find_imm_pairs.py`, `find_ctor_inline.py`, `find_ptr_and_blx.py`, `find_vslot_loads.py` (superseded by `find_vcall_setter.py`), `find_vcall_setter.py`.
+- Steps (turn-sink only): decode the candidate; search its vtable slot; search the slot's virtual calls; read the setter argument; repeat for the caller.
+- Tool sketch (promotion candidate, count 1 of the 3 needed): one `a6700_callers` command with `--field-writes OFF`, `--slot OFF`, `--ptr ADDR`, `--const VALUE`, each printing address, LR and the argument register setup. Promotion needs the second occurrence (proposal).
+
+### F-028 "Standing" was used for a per-tick stack slot in E9633 and E9630, so a DevPanel "standing accessor" was sought that does not exist
+- Type: bug
+- Category: docs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9631: E9633 section 6 called the VdfDisplay accessor 0x2B73D74 "standing", and E9630 asked for a DevPanel "standing accessor" analogous to it. The gate log shows the accessor address is rebuilt by the executor (`0x6D102C`, LR `0x6D1031`) on each of 814 ticks at the same stack slot, so there is no standing object to find. The label cost one wrong search (the DevPanel analogue) and one static chase of the wrong structure. Fix: E9631 section 5 records the correction; E9630 and E9633 need a pointer to it.
+- Idea: a gate-log rule that a fixed address reused by a constructor counts as a per-call slot, not a standing object (check the constructor's LR against the hit count, one line in the gate summary).
+
 ### F-029 Vtable constructor search must use the group start (base - 8)
+- Type: improvement
 - Category: docs/map
 - Status: open
 - Occurrences:
@@ -394,6 +445,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: one line in docs/A6700_SESSION_SETUP.md 2.11 and in briefs.
 
 ### F-030 Overlapping image tools (cp_image_index vs a6700_refs)
+- Type: improvement
 - Category: tooling
 - Status: open
 - Occurrences:
@@ -401,6 +453,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: point section 2.7 at a6700_refs and retire or wrap the overlap.
 
 ### F-031 Full suite red for reasons unrelated to the change under test
+- Type: bug
 - Category: tooling
 - Status: done (3bc47a3ce, 461173f09: dashboard regenerated, cp-prc-ports window, long-path link check); status snapshot refreshed in 461173f09 (suite green except unrelated new failures)
 - Occurrences:
@@ -408,6 +461,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: regenerate the dashboard in the same change that edits the map, and fix the model-window table after the emulators split.
 
 ### F-032 Reading a range of evidence records overflows the output
+- Type: improvement
 - Category: turn-sink
 - Status: open
 - Occurrences:
@@ -416,6 +470,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Tool sketch: `python -m tools.research.evidence_digest E9572..E9625 [--sections title,result,corrections,next]` printing one compact block per record.
 
 ### F-033 Shell pitfalls on the Windows host (python3 stub, PowerShell commit -F -)
+- Type: improvement
 - Category: other
 - Status: done (6c09fd692: setup 2.8)
 - Occurrences:
@@ -424,13 +479,164 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a short "Windows host shell" box in docs/A6700_SESSION_SETUP.md 2.8 (also covers F-010).
 
 ### F-034 Full suite output has stray stderr lines that look like failures
+- Type: improvement
 - Category: tooling
 - Status: partly done (6c09fd692: disasm and log_store tests; ~500 lines of other noise remain)
 - Occurrences:
   - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
 - Idea: silence or capture stderr in those tests.
 
+### F-035 a6700_refs reports misaligned BL sites and mis-snapped function entries, which built a false caller chain
+- Type: bug
+- Category: tooling
+- Status: done (c9953514b: instruction-boundary pass, Capstone re-check per caller)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_refs tree 0x6C3F56 --depth 8` gave a 4-level chain (`0x78F10A <- 0x78F73E <- 0x417C26 <- 0x6C3DE0`) and `0x569DD0 <- 0x6C3FF4`. Linear decode (`a6700_disasm`) and Ghidra refute the links: `bl 0x417CBC` is `ldrb.w` (the real BL is at `0x417CBA`); `bl 0x78F13A` and `bl 0x78F800` are not BLs; the real BL at `0x569EB8` targets `0xBD8170`, not `0x6C3FF4` (interior to Ghidra's FUN_006c3f56). Pointer words that the index calls "vtable-slot" (for `0x78F10A`, 21 words) were Thumb instruction bytes.
+  - Cost: about 10 turns to decode and refute the chain link by link, before the real caller (the `0x6C3D98` method) was found.
+- Idea: a `who`/`tree` mode that only counts BL sites whose halfword pair decodes as a BL on a 2-aligned boundary, marks each caller with its linear-decode verification, and does not snap a `bl-target` into a function body that Ghidra defines.
+  - 2026-12-09 E9636 (before commit c9953514b was in this checkout's history): `a6700_refs who 0x1BC46A` snapped the DISP block to fn `0x1BBEAC`; the entry of the enclosing DISP receiver is `0x1BBDD8` (matches E9584). Caller `0x1CB7AC` was snapped to the wrong function too, until re-run on the fixed tool (`0x1C1550` in `0x1C0EF0`). Cross-checked by linear disassembly.
+
+### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
+- Type: improvement
+- Category: tooling
+- Status: done (c9953514b: outside-image message points to deref gate)
+- Occurrences:
+  - 2026-12-09 E9632: `who 0x1A79BE0` and `who 0x1A79C08` (task wait objects of tasks 0xCE and 0xCF, RAM addresses) returned a false far entry `0x1217F8C +0x861C54` with "no references". The index scans the image only, so RAM references (movw/movt to RAM, object tables) cannot be answered. The wait-object identity (mailbox id, sender) stayed undetermined.
+- Idea: `who` should refuse RAM addresses with an explicit "not in image" message, and a RAM-aware query (for example, the CP mailbox table, or gate deref of the wait object) should be a documented path.
+
+### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
+- Type: improvement
+- Category: tooling
+- Status: partly done (c9953514b: grouping, object-source, --in-function/--obj/--narrow; static narrowing limited)
+- Occurrences:
+  - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
+- Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
+
+### F-038 Ghidra has no function for a vtable-only method, so "no callers" is misleading
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: Ghidra `get_functions` for `0x6C3D98` returned "Function not found" and `get_xrefs_to 0x6C3D98` returned 0 references, although the vtable word `0xD057F4` points there. Ghidra therefore reported `caller_count 0` for FUN_006c3f56, which is the claim E9631 and the brief relied on. The real caller is a direct `bl` at `0x6C3DE6` inside the undefined method.
+  - The same gap hid `0x1FB2DC` (vt+0x2C handler, Ghidra caller count 0).
+- Idea: before writing "no static callers", check the vtable table of the callee's neighbour (`a6700_refs who` for the containing function) and whether the BL is in an undefined range (`disassemble_function` on the raw address).
+
+### F-039 Ghidra MCP program name must be the file name, and an unlisted name fails only at call time
+- Type: improvement
+- Category: tooling
+- Status: done (use `cpapp-b.bin`)
+- Occurrences:
+  - 2026-12-09 E9632: the first `get_functions` used `program=ghidra-cp` (the MCP server name) and failed with "Program not found: ghidra-cp Available programs: cpapp-b.bin". Costs one turn.
+- Idea: name the program in the setup doc section 2.4 as the file name, not the server name.
+
+### F-040 Gate runs from rung e9590 to epoch 60000 took about 6 minutes of wall time, not about 60 seconds
+- Type: improvement
+- Category: slow tool
+- Status: open (measured)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
+- Idea: state the expected wall time for each window in the setup doc, and show the epoch-progress rate in the run output.
+  - 2026-12-09 E9636: two gated runs from `e9590` to 60000 (`e9636-g1` and `e9636-g2`, launched 16:23 and 16:25 in parallel, receipts 16:30): about 7 minutes wall each, both `reached` with `0 of 10 checks failed`.
+
+### F-041 Zero-hit CP gate runs need a positive control in the same run
+- Type: improvement
+- Category: process
+- Status: done for this run (controls added in g2; idea: make `a6700_gate_run` add them automatically)
+- Occurrences:
+  - 2026-12-09 E9632: g1 had 8 CP gates and all were zero, and the raw `pc_gates.log` showed `first_vcpu=-1` for every gate. Without a control, a zero could be a dead gate path. g2 added three E9634 control gates (`6d1154`, `6cede8`, `1f5910`), which hit 1627, 1628 and 813 times, so the zeros in g2 are valid. That cost one extra 6-minute run.
+- Idea: `a6700_gate_run` appends a control set (a known-hit address per preset) to every gate file and fails the verdict when the controls stay at zero.
+
+### F-042 `a6700_refs --json` is a global flag; placed after the subcommand it is rejected
+- Type: bug
+- Category: tooling
+- Status: done (c9953514b)
+- Occurrences:
+  - 2026-12-09 E9632: `a6700_refs who 0x6C3DE0 --json` failed with "unrecognized arguments: --json". The setup doc writes `who|tree|vtable|vcalls <addr> [--json]`, which suggests the flag follows the address.
+- Idea: write `a6700_refs --json who <addr>` in section 2.11, or accept the flag after the subcommand.
+
+### F-043 knowledge_map query takes terms, not addresses; the address was found only in the cp-map shard and the task listing
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9632: `knowledge_map query 0xE90104`, `0x6C3F56` and `0xBD74E6` returned "No map entry" (the area list only). The same address was in `docs/a6700-cp/cp-map/shards/RES.json` (`task:0xce`, entry `0x00bd74e6`) and in the E9507 task listing. The task table at `0xE90000` was found only through that shard and a `grep` on the listing.
+- Idea: `knowledge_map query` should also search the cp-map shard keys and the entry fields (`entry`, `record`, `stack_addr`) when the term is an address.
+
+### F-044 Ghidra CP has no function at the dispatch and factory addresses that the byte scan finds; the function name came from a string
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `mcp__ghidra-cp__force_decompile` on `0x1CB7AC` (SendVDF_UpdateYuv) and on `0x1C0EF0` / `0x1C1518` (the fid switch) returned "Function not found" (Ghidra function list lacks them). The name `InfraBB::Function::SendVDF_UpdateYuv` was read from the string that the code references with `adr` at `0x1CBA78`, by a byte read of the image (no Ghidra call). The image has 48,721 functions, so the list is incomplete for this region.
+- Idea: `a6700_refs` (or a new read-only tool) lists the strings a function references (`adr`/`ldr pc`), so the name is one call; the Ghidra "not found" error should say that the function is undefined and offer the byte-level listing.
+
+### F-045 No TBH table resolver; the table base is the TBH instruction plus 4, and the first attempt used the instruction address
+- Type: improvement
+- Category: tooling
+- Status: open (helper written: `notes/e9633/scripts/tbh_lookup.py`)
+- Occurrences:
+  - 2026-12-09 E9636: the note of E9584 gives "tbh at 0x1BC13A" and "tbh at 0x1C22EA". Using the instruction address as the base gave targets off by 0x6E (`0x1BC4D8` instead of `0x1BC46A` for cmd 0x0119). Using base + 4 (`0x1BC13E`, `0x1C22EE`) reproduced the E9584 targets (`0x1BC46A`, `0x1C26AA`). About 4 extra tool calls.
+- Idea: one call `tbh_lookup IMAGE INSTR_ADDR INDEX` that adds the 4-byte offset and checks against a known target, and writes the table base into the cp-map shard.
+
+### F-046 `a6700_disasm xrefs --space vaddr` prints ELF addresses for AP while Ghidra and strmap print Ghidra addresses
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `xrefs appFw.so 0x34bca4c --space vaddr` returned `bl` at `0x03493dec` (ELF). The strmap caller graph shows the same site as `0x3593dec` (Ghidra). Each conversion was done by hand (`+/- 0x100000`), and the first attempt used the Ghidra address for `--space vaddr`, which returned nothing.
+- Idea: print both `elf` and `ghidra` columns in `xrefs` for an appFw target; name the space in the output header.
+  - 2026-12-09 E9636 (same session, own error): the ADRP+ADD scan found no references for a string because I converted Ghidra `0x418c140` to ELF `0x318c140` (wrong digit; the correct ELF VA is `0x408c140`). About 3 extra calls. Helper `adrp_add_scan.py` takes ELF VAs; `gen_gates.py` converts in code.
+
+### F-047 `a6700_strmap --program appFw.so` is refused as ambiguous; the full label is needed
+- Type: improvement
+- Category: tooling
+- Status: open (minor)
+- Occurrences:
+  - 2026-12-09 E9636: two strmaps match `appFw.so` (`a6700-appfw-full:/appFw.so` and `legacy:lib/appFw.so`); the first call was refused and repeated with the full label.
+- Idea: prefer the `ghidra`/`a6700-appfw-full` strmap when the bare name matches two, or list the labels in the refusal (the refusal already does) and make the doc example use the full label.
+
+### F-048 `ghidra-appfw` call-graph and xref tools are not loaded by ToolSearch; the query returns only `list_open_programs`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `ToolSearch select:mcp__ghidra-appfw__get_xrefs_to,mcp__ghidra-appfw__get_function_call_graph,...` returned only `mcp__ghidra-appfw__list_open_programs`. A direct call to `mcp__ghidra-appfw__get_function_call_graph` then failed with "No such tool available". The strmap caller walk (`a6700_strmap callers --depth 3`) gave the same answer, so the Ghidra call was not needed.
+- Idea: the deferred tool list for the appFw server should match the advertised names; until then, use `a6700_strmap callers` and `a6700_disasm xrefs`.
+
+### F-049 Some entry signatures are not unique in appFw.so, so the 16-byte gate format cannot gate them
+- Type: improvement
+- Category: tooling
+- Status: open (helper written: `notes/e9633/scripts/gen_gates.py`, refuses non-unique signatures)
+- Occurrences:
+  - 2026-12-09 E9636: 6 of 16 candidate entries (g1 and g2 specs) gave a 16-byte signature with count 2, 6, 950, 2892 or 7999 (zoom update_yuv, face-memory draw, face review end, auto-review trace entry, auto-review display_yc_proc). Those gates were dropped, and the entries are reached only through their callers.
+- Idea: `gen_gates` picks the signature from the first unique window within the first 64 bytes, or accepts a `call-site` gate (the `bl` into the function) when the entry is not unique.
+
+### F-050 `a6700_refs build` wrote a v2 cache with the old magic; every later query failed with "bad magic"
+- Type: bug
+- Category: tooling (bug)
+- Status: done for this session (deleted my own cache file and rebuilt with `--engine python`, about 7 s); the bug is open
+- Occurrences:
+  - 2026-12-09 E9636: `a6700_refs build` (default engine on Windows, no native binary) produced `artifacts/.cache/a6700_refs/...-v2.idx` whose header is `A6IDX001`, while the reader expects `A6IDX002`. All queries then failed with "not an a6700 refs index (bad magic)", including `--engine python`. Deleting that one v2 file and running `--engine python build` gave `A6IDX002` and working queries.
+- Idea: the writer must write the reader's magic; the reader should name the file and the expected magic.
+
+### F-051 `a6700_gate_run --dry-run` prints "hung after 300 s without epoch progress" although nothing was launched
+- Type: bug
+- Category: tooling (output)
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: the dry run printed the gate counts, the command and the environment, then the line "hung after 300 s without epoch progress; wall limit 3600 s". The run was not started. A reader can take that line for a failure.
+- Idea: the dry run should print "dry run: nothing launched" as the last line and omit the hang rule.
+
+### F-052 `a6700_gate_run --prefix P --name N` gives the run directory `P-P-N`
+- Type: bug
+- Category: doc
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `--prefix e9636 --name e9636-g1` gave the dry-run directory `/home/simon/a6700-runs/e9636-e9636-g1`. The doc example (`--name my-run --prefix e9630` gives `e9630-my-run`) implies the prefix is added once. The launch used `--name g1 --prefix e9636` (directory `e9636-g1`).
+- Idea: state in section 3.2 that the run directory is `<prefix>-<name>`, and that the name should not repeat the prefix.
+
 ### F-053 Gate-set, run and record numbers diverge
+- Type: improvement
 - Category: briefs/handoff
 - Status: done (naming rule in docs/A6700_SESSION_SETUP.md 3.2)
 - Occurrences:
@@ -473,150 +679,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Verification: hermetic tests on a constructed Thumb blob; reproduce the E9627/E9628 chain
   (`0xB818B2` <- `0x6CC5F8` <- `0x6BB1FC` <- three vtable methods with their RTTI names) in one call.
 - Expected saving: about 8-10 turns per caller-chain question down to 1.
-
-### F-027 No shared tool to find who writes a field, passes an argument, or holds a function pointer
-- Category: ad-hoc-tool
-- Status: done (c6c5ad30f, a6700_refs); partly: Ghidra start-up and writer/arg-setter search remain
-- Occurrences:
-  - 2026-12-09 E9631: to find the origin of the class word at `ref+0xC` I needed four searches that no shared tool does: (a) MOVW/MOVT pairs and literal words for a vtable address (inline constructors), (b) pointer words and ARM BLX sites for a Thumb function, (c) Thumb `ldr.w [rN,#off]` sites followed by `blx` through the same register (virtual calls, with the argument register set before the call), (d) the decoded setter argument. `a6700_disasm xrefs` sees only Thumb BL/B and ADRP+ADD, so the class setter (vtable slot `+0x8C`, called as `vt+0x8C(ref, 3)`) and the promotion were invisible to it. About 12 turns; the class-3 source was found only after the setter route.
-  - Helpers written this session (saved under `notes/e9631/scripts/`): `find_imm_pairs.py`, `find_ctor_inline.py`, `find_ptr_and_blx.py`, `find_vslot_loads.py` (superseded by `find_vcall_setter.py`), `find_vcall_setter.py`.
-- Steps (turn-sink only): decode the candidate; search its vtable slot; search the slot's virtual calls; read the setter argument; repeat for the caller.
-- Tool sketch (promotion candidate, count 1 of the 3 needed): one `a6700_callers` command with `--field-writes OFF`, `--slot OFF`, `--ptr ADDR`, `--const VALUE`, each printing address, LR and the argument register setup. Promotion needs the second occurrence (proposal).
-
-### F-028 "Standing" was used for a per-tick stack slot in E9633 and E9630, so a DevPanel "standing accessor" was sought that does not exist
-- Category: docs
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9631: E9633 section 6 called the VdfDisplay accessor 0x2B73D74 "standing", and E9630 asked for a DevPanel "standing accessor" analogous to it. The gate log shows the accessor address is rebuilt by the executor (`0x6D102C`, LR `0x6D1031`) on each of 814 ticks at the same stack slot, so there is no standing object to find. The label cost one wrong search (the DevPanel analogue) and one static chase of the wrong structure. Fix: E9631 section 5 records the correction; E9630 and E9633 need a pointer to it.
-- Idea: a gate-log rule that a fixed address reused by a constructor counts as a per-call slot, not a standing object (check the constructor's LR against the hit count, one line in the gate summary).
-
-### F-035 a6700_refs reports misaligned BL sites and mis-snapped function entries, which built a false caller chain
-- Category: tooling
-- Status: done (c9953514b: instruction-boundary pass, Capstone re-check per caller)
-- Occurrences:
-  - 2026-12-09 E9632: `a6700_refs tree 0x6C3F56 --depth 8` gave a 4-level chain (`0x78F10A <- 0x78F73E <- 0x417C26 <- 0x6C3DE0`) and `0x569DD0 <- 0x6C3FF4`. Linear decode (`a6700_disasm`) and Ghidra refute the links: `bl 0x417CBC` is `ldrb.w` (the real BL is at `0x417CBA`); `bl 0x78F13A` and `bl 0x78F800` are not BLs; the real BL at `0x569EB8` targets `0xBD8170`, not `0x6C3FF4` (interior to Ghidra's FUN_006c3f56). Pointer words that the index calls "vtable-slot" (for `0x78F10A`, 21 words) were Thumb instruction bytes.
-  - Cost: about 10 turns to decode and refute the chain link by link, before the real caller (the `0x6C3D98` method) was found.
-- Idea: a `who`/`tree` mode that only counts BL sites whose halfword pair decodes as a BL on a 2-aligned boundary, marks each caller with its linear-decode verification, and does not snap a `bl-target` into a function body that Ghidra defines.
-  - 2026-12-09 E9636 (before commit c9953514b was in this checkout's history): `a6700_refs who 0x1BC46A` snapped the DISP block to fn `0x1BBEAC`; the entry of the enclosing DISP receiver is `0x1BBDD8` (matches E9584). Caller `0x1CB7AC` was snapped to the wrong function too, until re-run on the fixed tool (`0x1C1550` in `0x1C0EF0`). Cross-checked by linear disassembly.
-
-### F-036 a6700_refs cannot resolve CP RAM addresses; wait objects and task state need a RAM-aware read
-- Category: tooling
-- Status: done (c9953514b: outside-image message points to deref gate)
-- Occurrences:
-  - 2026-12-09 E9632: `who 0x1A79BE0` and `who 0x1A79C08` (task wait objects of tasks 0xCE and 0xCF, RAM addresses) returned a false far entry `0x1217F8C +0x861C54` with "no references". The index scans the image only, so RAM references (movw/movt to RAM, object tables) cannot be answered. The wait-object identity (mailbox id, sender) stayed undetermined.
-- Idea: `who` should refuse RAM addresses with an explicit "not in image" message, and a RAM-aware query (for example, the CP mailbox table, or gate deref of the wait object) should be a documented path.
-
-### F-037 `vcalls` with a generic slot offset cannot narrow the invoker of a vtable method
-- Category: tooling
-- Status: partly done (c9953514b: grouping, object-source, --in-function/--obj/--narrow; static narrowing limited)
-- Occurrences:
-  - 2026-12-09 E9632: `vcalls --offset 0x14 --class DevCmdUpdateYuvPin` returned 483 sites (the offset is shared by many classes; no object type is known). `--local` returned 0 because the invoker is outside the functions that materialize the vtable. `vcalls --offset 0x2C` returned 704 sites. Neither gave a usable candidate list; the trigger had to be read from the gate instead.
-- Idea: a gate-plan helper that takes a vtable method and returns the materialization sites plus a gate on the method entry (one hit per call, whatever the object), and reports "entry never hit" as the zero-invoker check.
-
-### F-038 Ghidra has no function for a vtable-only method, so "no callers" is misleading
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9632: Ghidra `get_functions` for `0x6C3D98` returned "Function not found" and `get_xrefs_to 0x6C3D98` returned 0 references, although the vtable word `0xD057F4` points there. Ghidra therefore reported `caller_count 0` for FUN_006c3f56, which is the claim E9631 and the brief relied on. The real caller is a direct `bl` at `0x6C3DE6` inside the undefined method.
-  - The same gap hid `0x1FB2DC` (vt+0x2C handler, Ghidra caller count 0).
-- Idea: before writing "no static callers", check the vtable table of the callee's neighbour (`a6700_refs who` for the containing function) and whether the BL is in an undefined range (`disassemble_function` on the raw address).
-
-### F-039 Ghidra MCP program name must be the file name, and an unlisted name fails only at call time
-- Category: tooling
-- Status: done (use `cpapp-b.bin`)
-- Occurrences:
-  - 2026-12-09 E9632: the first `get_functions` used `program=ghidra-cp` (the MCP server name) and failed with "Program not found: ghidra-cp Available programs: cpapp-b.bin". Costs one turn.
-- Idea: name the program in the setup doc section 2.4 as the file name, not the server name.
-
-### F-040 Gate runs from rung e9590 to epoch 60000 took about 6 minutes of wall time, not about 60 seconds
-- Category: slow tool
-- Status: open (measured)
-- Occurrences:
-  - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
-- Idea: state the expected wall time for each window in the setup doc, and show the epoch-progress rate in the run output.
-  - 2026-12-09 E9636: two gated runs from `e9590` to 60000 (`e9636-g1` and `e9636-g2`, launched 16:23 and 16:25 in parallel, receipts 16:30): about 7 minutes wall each, both `reached` with `0 of 10 checks failed`.
-
-### F-041 Zero-hit CP gate runs need a positive control in the same run
-- Category: process
-- Status: done for this run (controls added in g2; idea: make `a6700_gate_run` add them automatically)
-- Occurrences:
-  - 2026-12-09 E9632: g1 had 8 CP gates and all were zero, and the raw `pc_gates.log` showed `first_vcpu=-1` for every gate. Without a control, a zero could be a dead gate path. g2 added three E9634 control gates (`6d1154`, `6cede8`, `1f5910`), which hit 1627, 1628 and 813 times, so the zeros in g2 are valid. That cost one extra 6-minute run.
-- Idea: `a6700_gate_run` appends a control set (a known-hit address per preset) to every gate file and fails the verdict when the controls stay at zero.
-
-### F-042 `a6700_refs --json` is a global flag; placed after the subcommand it is rejected
-- Category: tooling
-- Status: done (c9953514b)
-- Occurrences:
-  - 2026-12-09 E9632: `a6700_refs who 0x6C3DE0 --json` failed with "unrecognized arguments: --json". The setup doc writes `who|tree|vtable|vcalls <addr> [--json]`, which suggests the flag follows the address.
-- Idea: write `a6700_refs --json who <addr>` in section 2.11, or accept the flag after the subcommand.
-
-### F-043 knowledge_map query takes terms, not addresses; the address was found only in the cp-map shard and the task listing
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9632: `knowledge_map query 0xE90104`, `0x6C3F56` and `0xBD74E6` returned "No map entry" (the area list only). The same address was in `docs/a6700-cp/cp-map/shards/RES.json` (`task:0xce`, entry `0x00bd74e6`) and in the E9507 task listing. The task table at `0xE90000` was found only through that shard and a `grep` on the listing.
-- Idea: `knowledge_map query` should also search the cp-map shard keys and the entry fields (`entry`, `record`, `stack_addr`) when the term is an address.
-
-### F-044 Ghidra CP has no function at the dispatch and factory addresses that the byte scan finds; the function name came from a string
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9636: `mcp__ghidra-cp__force_decompile` on `0x1CB7AC` (SendVDF_UpdateYuv) and on `0x1C0EF0` / `0x1C1518` (the fid switch) returned "Function not found" (Ghidra function list lacks them). The name `InfraBB::Function::SendVDF_UpdateYuv` was read from the string that the code references with `adr` at `0x1CBA78`, by a byte read of the image (no Ghidra call). The image has 48,721 functions, so the list is incomplete for this region.
-- Idea: `a6700_refs` (or a new read-only tool) lists the strings a function references (`adr`/`ldr pc`), so the name is one call; the Ghidra "not found" error should say that the function is undefined and offer the byte-level listing.
-
-### F-045 No TBH table resolver; the table base is the TBH instruction plus 4, and the first attempt used the instruction address
-- Category: tooling
-- Status: open (helper written: `notes/e9633/scripts/tbh_lookup.py`)
-- Occurrences:
-  - 2026-12-09 E9636: the note of E9584 gives "tbh at 0x1BC13A" and "tbh at 0x1C22EA". Using the instruction address as the base gave targets off by 0x6E (`0x1BC4D8` instead of `0x1BC46A` for cmd 0x0119). Using base + 4 (`0x1BC13E`, `0x1C22EE`) reproduced the E9584 targets (`0x1BC46A`, `0x1C26AA`). About 4 extra tool calls.
-- Idea: one call `tbh_lookup IMAGE INSTR_ADDR INDEX` that adds the 4-byte offset and checks against a known target, and writes the table base into the cp-map shard.
-
-### F-046 `a6700_disasm xrefs --space vaddr` prints ELF addresses for AP while Ghidra and strmap print Ghidra addresses
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9636: `xrefs appFw.so 0x34bca4c --space vaddr` returned `bl` at `0x03493dec` (ELF). The strmap caller graph shows the same site as `0x3593dec` (Ghidra). Each conversion was done by hand (`+/- 0x100000`), and the first attempt used the Ghidra address for `--space vaddr`, which returned nothing.
-- Idea: print both `elf` and `ghidra` columns in `xrefs` for an appFw target; name the space in the output header.
-  - 2026-12-09 E9636 (same session, own error): the ADRP+ADD scan found no references for a string because I converted Ghidra `0x418c140` to ELF `0x318c140` (wrong digit; the correct ELF VA is `0x408c140`). About 3 extra calls. Helper `adrp_add_scan.py` takes ELF VAs; `gen_gates.py` converts in code.
-
-### F-047 `a6700_strmap --program appFw.so` is refused as ambiguous; the full label is needed
-- Category: tooling
-- Status: open (minor)
-- Occurrences:
-  - 2026-12-09 E9636: two strmaps match `appFw.so` (`a6700-appfw-full:/appFw.so` and `legacy:lib/appFw.so`); the first call was refused and repeated with the full label.
-- Idea: prefer the `ghidra`/`a6700-appfw-full` strmap when the bare name matches two, or list the labels in the refusal (the refusal already does) and make the doc example use the full label.
-
-### F-048 `ghidra-appfw` call-graph and xref tools are not loaded by ToolSearch; the query returns only `list_open_programs`
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9636: `ToolSearch select:mcp__ghidra-appfw__get_xrefs_to,mcp__ghidra-appfw__get_function_call_graph,...` returned only `mcp__ghidra-appfw__list_open_programs`. A direct call to `mcp__ghidra-appfw__get_function_call_graph` then failed with "No such tool available". The strmap caller walk (`a6700_strmap callers --depth 3`) gave the same answer, so the Ghidra call was not needed.
-- Idea: the deferred tool list for the appFw server should match the advertised names; until then, use `a6700_strmap callers` and `a6700_disasm xrefs`.
-
-### F-049 Some entry signatures are not unique in appFw.so, so the 16-byte gate format cannot gate them
-- Category: tooling
-- Status: open (helper written: `notes/e9633/scripts/gen_gates.py`, refuses non-unique signatures)
-- Occurrences:
-  - 2026-12-09 E9636: 6 of 16 candidate entries (g1 and g2 specs) gave a 16-byte signature with count 2, 6, 950, 2892 or 7999 (zoom update_yuv, face-memory draw, face review end, auto-review trace entry, auto-review display_yc_proc). Those gates were dropped, and the entries are reached only through their callers.
-- Idea: `gen_gates` picks the signature from the first unique window within the first 64 bytes, or accepts a `call-site` gate (the `bl` into the function) when the entry is not unique.
-
-### F-050 `a6700_refs build` wrote a v2 cache with the old magic; every later query failed with "bad magic"
-- Category: tooling (bug)
-- Status: done for this session (deleted my own cache file and rebuilt with `--engine python`, about 7 s); the bug is open
-- Occurrences:
-  - 2026-12-09 E9636: `a6700_refs build` (default engine on Windows, no native binary) produced `artifacts/.cache/a6700_refs/...-v2.idx` whose header is `A6IDX001`, while the reader expects `A6IDX002`. All queries then failed with "not an a6700 refs index (bad magic)", including `--engine python`. Deleting that one v2 file and running `--engine python build` gave `A6IDX002` and working queries.
-- Idea: the writer must write the reader's magic; the reader should name the file and the expected magic.
-
-### F-051 `a6700_gate_run --dry-run` prints "hung after 300 s without epoch progress" although nothing was launched
-- Category: tooling (output)
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9636: the dry run printed the gate counts, the command and the environment, then the line "hung after 300 s without epoch progress; wall limit 3600 s". The run was not started. A reader can take that line for a failure.
-- Idea: the dry run should print "dry run: nothing launched" as the last line and omit the hang rule.
-
-### F-052 `a6700_gate_run --prefix P --name N` gives the run directory `P-P-N`
-- Category: doc
-- Status: open
-- Occurrences:
-  - 2026-12-09 E9636: `--prefix e9636 --name e9636-g1` gave the dry-run directory `/home/simon/a6700-runs/e9636-e9636-g1`. The doc example (`--name my-run --prefix e9630` gives `e9630-my-run`) implies the prefix is added once. The launch used `--name g1 --prefix e9636` (directory `e9636-g1`).
-- Idea: state in section 3.2 that the run directory is `<prefix>-<name>`, and that the name should not repeat the prefix.
