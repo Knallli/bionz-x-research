@@ -318,14 +318,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-085 Canonical WSL base tree predates the E9613 core patches (plugin-gen.c, tcg-accel-ops-rr.c); build-tree guard warns on every HEAD build
 - Type: bug
 - Category: build
-- Status: open (owner action: refresh the canonical WSL base tree from the E9613 patch set; touches the pinned rung base, so not done by an implementer; build_qemu.sh only warns)
+- Status: in progress (owner approved 2026-12-09: refresh the canonical WSL base tree to the E9613 patch set, build, save and pin a new rung from a deterministic boot; old rungs stay pinned with their old binaries). Scheduled after the closure round, on a quiet host.
 - Occurrences:
   - 2026-12-09 P-004 package B.
 
 ### F-086 LTO and batched-flush speedups not measurable with 4-6 other QEMU runs on the host; needs one interleaved quiet-host A/B
 - Type: improvement
 - Category: perf
-- Status: open
+- Status: in progress (owner approved 2026-12-09: one interleaved A/B pair on a quiet host, as a single exception to the no-verification-run rule; document the result, then close)
 - Occurrences:
   - 2026-12-09 P-004 package B: normal 98.5/71.0/83.9 s vs LTO 62.8/107.7/100.5 s, identical output.
 
