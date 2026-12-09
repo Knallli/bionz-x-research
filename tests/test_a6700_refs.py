@@ -11,7 +11,8 @@ import json
 import struct
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 from tools.research import a6700_refs as refs
@@ -201,6 +202,38 @@ class RefsTest(unittest.TestCase):
         res = json.loads(buf.getvalue())
         self.assertEqual(res["index_build"]["engine"], "python")
         self.assertEqual(len(res["refs"]["calls"]), 2)
+
+    def test_stale_cache_is_rebuilt_with_notice(self) -> None:
+        cache = self.dir / "stale-cache"
+        path = refs.index_path(self.image, BASE, cache)
+        path.write_bytes(b"A6IDX001" + self.blob[8:])
+        err = io.StringIO()
+        with redirect_stderr(err):
+            got, info = refs.ensure_index(self.image, BASE, "python", cache_dir=cache)
+        self.assertTrue(info["built"])
+        self.assertIn("magic", info["stale"])
+        self.assertIn("rebuilding", err.getvalue())
+        self.assertEqual(got.read_bytes(), self.blob)
+
+    def test_stale_native_binary_falls_back_to_python(self) -> None:
+        cache = self.dir / "native-stale"
+
+        def old_writer(image, base, out, binary=None):
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(b"A6IDX001" + self.blob[8:])
+
+        err = io.StringIO()
+        with mock.patch.object(refs, "native_binary", return_value=Path("x")), \
+                mock.patch.object(refs, "build_index_native", old_writer), \
+                redirect_stderr(err):
+            got, info = refs.ensure_index(self.image, BASE, "auto", cache_dir=cache)
+        self.assertEqual(info["engine"], "python")
+        self.assertIn("falling back", err.getvalue())
+        self.assertEqual(got.read_bytes(), self.blob)
+        with mock.patch.object(refs, "build_index_native", old_writer), \
+                redirect_stderr(io.StringIO()):
+            with self.assertRaises(refs.RefsError):
+                refs.ensure_index(self.image, BASE, "native", rebuild=True, cache_dir=cache)
 
 
 if __name__ == "__main__":

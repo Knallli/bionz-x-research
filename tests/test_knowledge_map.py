@@ -4,13 +4,13 @@ The whole-repository checks (sources valid, outputs current, every evidence file
 generated links resolve) are slow and depend on other agents' in-flight evidence files, so
 they run only as ``python -m tools.research.knowledge_map check`` in the guardrail job.
 """
-import os
 import shutil
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
 
+from project_paths import PROJECT_ROOT, RECORD_PATH_MAX, long_path
 from tools.research import knowledge_map as km
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -622,12 +622,17 @@ class RebaseNoteLinksTest(unittest.TestCase):
                     target = match.group(1)
                     if not target.startswith("../evidence/"):
                         continue
-                    path = os.path.abspath(page.parent / target.split("#")[0])
-                    if os.name == "nt":  # long-path safe (F-003): records may exceed MAX_PATH
-                        path = "\\\\?\\" + path
-                    if not os.path.exists(path):
+                    if not long_path(page.parent / target.split("#")[0]).exists():
                         missing.append(f"{page.name}:{number}: {target}")
         self.assertEqual([], missing)
+
+
+class RecordPathLengthTest(unittest.TestCase):
+    def test_evidence_record_paths_fit_windows_limit(self):
+        """F-003: a record path over RECORD_PATH_MAX from the repo root breaks Windows checkouts."""
+        long = [p.relative_to(PROJECT_ROOT).as_posix() for p in (PROJECT_ROOT / "docs" / "evidence").rglob("*")
+                if len(p.relative_to(PROJECT_ROOT).as_posix()) > RECORD_PATH_MAX]
+        self.assertEqual([], long)
 
 
 if __name__ == "__main__":

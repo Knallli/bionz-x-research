@@ -55,7 +55,7 @@ DEFAULT_OUT = PROJECT_ROOT / "artifacts" / "a6700-boot" / "analysis" / "strmap"
 SERVER_PROJECTS = {s.port: s.name for s in A6700_SERVERS if s.shared}
 GET_PATHS = frozenset({
     "/get_project_info", "/list_open_programs", "/get_change_token", "/list_strings",
-    "/find_functions", "/get_xrefs_to",
+    "/find_functions", "/get_xrefs_to", "/get_program_options",
 })
 POST_PATHS = frozenset({"/open_program", "/close_program"})
 GET_TIMEOUT = 120
@@ -169,6 +169,50 @@ def _open_entry(client: Client, program: str) -> dict | None:
         if item.get("path") == program:
             return item
     return None
+
+
+def ghidra_executable_sha256(client: Client, program: str) -> str | None:
+    """``Executable SHA256`` recorded by Ghidra at import (program option, read-only GET)."""
+    try:
+        reply = client.get("/get_program_options", program=program, group="Program Information")
+    except StrmapError:
+        return None
+    for option in reply.get("options", []):
+        if option.get("name") == "Executable SHA256" and option.get("value"):
+            return str(option["value"]).lower()
+    return None
+
+
+def executable_identity(ghidra_sha: str | None, exe_path: str | None, local: Path | None) -> dict:
+    """Compare the Ghidra program with a local file by SHA-256, never by path (F-020).
+
+    Ghidra projects are shared read-only across hosts, so ``executable_path`` often names
+    another host's checkout; the bytes decide whether the program is this host's file.
+    """
+    local_sha = sha256_file(local) if local is not None and local.is_file() else None
+    path_here = bool(exe_path) and Path(exe_path).is_file()
+    if ghidra_sha and local_sha:
+        if ghidra_sha == local_sha:
+            verdict = "same file" if path_here else "same file (sha matches) at another host's path"
+        else:
+            verdict = "different file (sha differs)"
+    elif local_sha is None:
+        verdict = "no local file to compare"
+    else:
+        verdict = "unverified: Ghidra reports no executable SHA-256"
+    return {"verdict": verdict, "ghidra_sha256": ghidra_sha, "local_path": str(local) if local else None,
+            "local_sha256": local_sha}
+
+
+def _local_copy(program: str, exe: str | None) -> Path | None:
+    if exe and Path(exe).is_file():
+        return Path(exe)
+    try:
+        from tools.research import a6700_address_map as amap
+        path = amap.resolve(Path(program).name).absolute_path()
+    except Exception:  # no address-map row for this program
+        return None
+    return path if path.is_file() else None
 
 
 def _token(client: Client, program: str) -> dict:
@@ -419,13 +463,17 @@ def _program_state(client: Client, program: str, *, open_if_closed: bool, analyz
     elif analyze:
         raise StrmapError(f"{program} is already open on the server; --analyze only runs on a copy this tool opened")
     exe = entry.get("executable_path")
-    sha = None
-    if exe and Path(exe).is_file():
-        sha = sha256_file(Path(exe))
+    ghidra_sha = ghidra_executable_sha256(client, program)
+    check = executable_identity(ghidra_sha, exe, _local_copy(program, exe))
+    if check["verdict"].startswith("different file"):
+        print(f"warning: {program}: {check['verdict']}: Ghidra {ghidra_sha}, "
+              f"local {check['local_path']} {check['local_sha256']}", file=sys.stderr)
+    sha = ghidra_sha or (check["local_sha256"] if exe and Path(exe).is_file() else None)
     identity = {"port": client.port, "project": SERVER_PROJECTS.get(client.port),
                 "program_path": program, "program_name": entry.get("name"),
                 "language": entry.get("language"), "image_base": entry.get("image_base"),
-                "executable_path": exe, "executable_sha256": sha}
+                "executable_path": exe, "executable_sha256": sha,
+                "executable_identity": check["verdict"]}
     analysis = {"analysis_state": _analysis_state(entry.get("function_count"), analyzed_here=analyzed_here),
                 "function_count_at_open": entry.get("function_count"),
                 "opened_by_tool": opened_here, "analysed_by_tool": analyzed_here}

@@ -520,13 +520,30 @@ def ensure_index(image: Path, base: int, engine: str = "auto", *, rebuild: bool 
     """Return the cached index path, building it first when missing or ``rebuild``."""
     path = index_path(image, base, cache_dir)
     info = {"index": str(path), "built": False}
+    size = image.stat().st_size
     if path.is_file() and not rebuild:
-        return path, info
+        problem = index_problem(path, base, size)
+        if problem is None:
+            return path, info
+        # F-050: a stale or incompatible cache heals itself instead of failing every query.
+        print(f"a6700_refs: notice: cached index {path.name} is unusable ({problem}); "
+              "rebuilding", file=sys.stderr)
+        info["stale"] = problem
     use_native = engine == "native" or (engine == "auto" and native_binary() is not None)
     start = time.perf_counter()
     if use_native:
         build_index_native(image, base, path)
-    else:
+        problem = index_problem(path, base, size)
+        if problem is not None:
+            if engine == "native":
+                raise RefsError(f"native indexer wrote an unusable index ({problem}); "
+                                f"rebuild it: {BUILD_HINT}")
+            # F-050: a native binary built before a format change writes the old magic.
+            print(f"a6700_refs: notice: native indexer output is unusable ({problem}); "
+                  f"falling back to the Python builder (rebuild the binary: {BUILD_HINT})",
+                  file=sys.stderr)
+            use_native = False
+    if not use_native:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_bytes(build_index_python(image.read_bytes(), base))
@@ -534,6 +551,23 @@ def ensure_index(image: Path, base: int, engine: str = "auto", *, rebuild: bool 
     info.update(built=True, engine="native" if use_native else "python",
                 seconds=round(time.perf_counter() - start, 3))
     return path, info
+
+
+def index_problem(path: Path, base: int, size: int) -> str | None:
+    """Return why the index file at ``path`` cannot serve ``base``/``size``, or None."""
+    try:
+        with path.open("rb") as fh:
+            head = fh.read(20)
+    except OSError as exc:
+        return f"unreadable: {exc}"
+    if len(head) < 20:
+        return "truncated header"
+    if head[:8] != MAGIC:
+        return f"magic {head[:8]!r}, expected {MAGIC!r}"
+    got_base, got_size, _n = struct.unpack_from("<III", head, 8)
+    if got_base != base or got_size != size:
+        return f"base/size 0x{got_base:x}/{got_size}, expected 0x{base:x}/{size}"
+    return None
 
 
 # ---- index reader ------------------------------------------------------------
@@ -554,7 +588,7 @@ class Table:
 class Index:
     def __init__(self, blob: bytes, data: bytes) -> None:
         if blob[:8] != MAGIC:
-            raise RefsError("not an a6700 refs index (bad magic)")
+            raise RefsError(f"not an a6700 refs index (magic {bytes(blob[:8])!r}, expected {MAGIC!r})")
         self.base, self.size, nsec = struct.unpack_from("<III", blob, 8)
         self.data = data
         if len(data) != self.size:

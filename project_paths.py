@@ -245,3 +245,24 @@ def a6400_dump_dir(root=PROJECT_ROOT):
 def legacy_output(filename):
     LEGACY_ARTIFACTS.mkdir(parents=True, exist_ok=True)
     return str(LEGACY_ARTIFACTS / filename)
+
+
+# Longest repository-relative path a new evidence record may have (F-003): the record
+# must stay openable from a checkout root of about 20 characters on Windows (MAX_PATH 260).
+RECORD_PATH_MAX = 240
+
+
+def long_path(path):
+    """Return ``path`` in a form Windows opens past MAX_PATH (260 characters) (F-003).
+
+    On Windows an absolute ``\\\\?\\`` path (``\\\\?\\UNC\\`` for shares) is returned; elsewhere
+    the path is returned unchanged. Use it for existence checks and opens of evidence records.
+    """
+    if os.name != "nt":
+        return Path(path)
+    text = os.path.abspath(os.fspath(path))
+    if text.startswith("\\\\?\\"):
+        return Path(text)
+    if text.startswith("\\\\"):
+        return Path("\\\\?\\UNC\\" + text[2:])
+    return Path("\\\\?\\" + text)

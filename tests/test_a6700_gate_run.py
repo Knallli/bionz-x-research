@@ -361,6 +361,18 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan.run_dir, self.runs / "gate-t1")
         self.assertTrue(plan.env["QBIN"].endswith("qemu-system-aarch64"))
 
+    def test_name_repeating_prefix_is_not_doubled(self):
+        args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="e9636-g1"))
+        plan = gr.build_plan(args, environ=self.env)
+        self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
+        self.assertEqual(plan.argv[2], "g1")
+        self.assertEqual(plan.env["RUNPFX"], "e9636")
+        self.assertTrue(plan.notes)
+        args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="g1"))
+        plan = gr.build_plan(args, environ=self.env)
+        self.assertEqual(plan.run_dir, self.runs / "e9636-g1")
+        self.assertEqual(plan.notes, [])
+
     def test_stale_rebind_from_caller_is_dropped(self):
         env = dict(self.env, A6700_REBIND_QEMU="deadbeef", A6700_REBIND_DROPPED_OPTS="stale")
         plan = gr.build_plan(self.args, environ=env)

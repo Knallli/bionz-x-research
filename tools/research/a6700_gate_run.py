@@ -771,6 +771,7 @@ class Plan:
     budget: int
     gate_files: Dict[str, GateFile]
     qbin: Path
+    notes: List[str] = field(default_factory=list)
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
@@ -796,7 +797,8 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         gate_files["ap"] = load_gate_file(Path(args.gates_ap), "AP")
         if not paths["plugin"].is_file():
             raise GateRunError(f"gate plugin not found: {paths['plugin']} (set A6700_GATE_PLUGIN)")
-    run_dir = paths["runs"] / f"{args.prefix}-{args.name}"
+    name, notes = normalize_name(args.prefix, args.name)
+    run_dir = paths["runs"] / f"{args.prefix}-{name}"
     for leftover in (run_dir, run_dir.with_name(run_dir.name + ".pids"),
                      run_dir.with_name(run_dir.name + ".out")):
         if leftover.exists():
@@ -814,13 +816,29 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
            if not (k.startswith("A6700_REBIND_") or k in MANAGED_ENV or k == "LEGACY_RUNG_QEMU")}
     env.update(preset["env"])
     env.update(managed)
-    argv = ["bash", str(COSIM), args.name, str(args.budget), "--load-pair", args.rung,
+    argv = ["bash", str(COSIM), name, str(args.budget), "--load-pair", args.rung,
             "--stop-at-epoch", str(args.epoch)]
     shown = dict(managed)
     shown.update({k: v for k, v in preset["env"].items()})
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
-                name=args.name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
-                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"])
+                name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
+                budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes)
+
+
+def normalize_name(prefix: str, name: str) -> Tuple[str, List[str]]:
+    """Return the run name without a repeated ``<prefix>-`` (F-052) and any notice.
+
+    The run directory is exactly ``<prefix>-<name>`` (the launcher builds ``$RUNPFX-$NAME``
+    once). A name that already starts with ``<prefix>-`` would give ``<prefix>-<prefix>-...``,
+    so the repeated prefix is dropped. Existing run directories are not renamed; ``--summarize``
+    takes a directory path and reads any of them unchanged.
+    """
+    lead = f"{prefix}-"
+    if name.startswith(lead) and len(name) > len(lead):
+        short = name[len(lead):]
+        return short, [f"--name {name!r} repeats --prefix {prefix!r}; using name {short!r} "
+                       f"(run directory {prefix}-{short})"]
+    return name, []
 
 
 def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 2.0) -> dict:
@@ -981,9 +999,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if missing:
             raise GateRunError("missing " + ", ".join(missing))
         plan = build_plan(args)
+        for note in plan.notes:
+            print(f"notice: {note}")
         if args.dry_run:
-            print("dry run: nothing launched")
-            print(f"run directory: {plan.run_dir} (launcher writes {plan.run_dir}.out and .pids)")
+            # F-051: validation and the resolved command only; no watchdog rules.
+            print(f"run directory: {plan.run_dir} (launcher would write {plan.run_dir}.out and .pids)")
             print("command: " + " ".join(plan.argv) + f"   (cwd {plan.cwd})")
             print("environment set by this tool:")
             for key in sorted(plan.managed):
@@ -992,7 +1012,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print(f"{comp} gates: {len(g.gates)} gate(s), sha256 {g.sha256[:16]}.. ({g.path})")
                 for w in g.warnings:
                     print(f"  warning: {w}")
-            print(f"hung after {args.hung_after:g} s without epoch progress; wall limit {args.max_wall:g} s")
+            print("dry run: nothing launched")
             return 0
         summary = run_plan(plan, hung_after=args.hung_after, max_wall=args.max_wall)
         print_report(summary)

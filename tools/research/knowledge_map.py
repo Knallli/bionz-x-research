@@ -34,7 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from project_paths import PROJECT_ROOT
+from project_paths import PROJECT_ROOT, long_path
 
 MAP_DIR_REL = Path("docs") / "map"
 SOURCES_DIR_REL = MAP_DIR_REL / "sources"
@@ -91,7 +91,7 @@ def evidence_catalog(evidence_dir: Path) -> dict[str, list[str]]:
         if match:
             catalog.setdefault(f"E{match.group(1)}", []).append(path.name)
     for path in sorted(evidence_dir.glob("*/**/*")):
-        if not path.is_file() or "__pycache__" in path.parts:
+        if "__pycache__" in path.parts or not long_path(path).is_file():
             continue
         rel = path.relative_to(evidence_dir).as_posix()
         catalog[f"doc:{rel}"] = [rel]
@@ -294,7 +294,7 @@ def expand_records(entries, files: list[str], catalog: dict[str, list[str]]) -> 
 
 
 def _read_text(path: Path) -> str:
-    raw = path.read_bytes()
+    raw = long_path(path).read_bytes()  # F-003: records may exceed MAX_PATH
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -696,7 +696,7 @@ def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list
 
     for item in _as_list(data.get("drift")):
         doc = item.get("doc", "")
-        if not doc or not (root / doc).is_file():
+        if not doc or not long_path(root / doc).is_file():
             problems.append(f"{where}: drift entry names missing document {doc!r}")
 
     evidence_dir = root / EVIDENCE_DIR_REL

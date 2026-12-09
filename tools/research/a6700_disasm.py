@@ -420,8 +420,13 @@ def _scan_ranges(binary: Binary) -> tuple[tuple[int, int], ...]:
 
 def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
                arch: str | None = None, base: int | None = None,
-               max_bytes: int | None = None, engine: str = "fast") -> dict:
+               max_bytes: int | None = None, engine: str = "fast",
+               print_space: str | None = None) -> dict:
     """Find direct branches and ADRP+ADD pairs that reach ``target``.
+
+    ``print_space`` (F-046) adds ``print_address`` to every match: the site in that space
+    (for example ``ghidra`` = ELF vaddr + 0x100000 for appFw.so). ``address`` keeps the
+    meaning it always had: the site in the search ``space``.
 
     ``max_bytes=None`` scans everything with the fast engine and 8 MiB with ``capstone``.
     """
@@ -474,16 +479,32 @@ def find_xrefs(path: str | Path, target: int, *, space: str | None = None,
             f"{binary.path}: xrefs scanned 0 bytes (file size {binary.size}, "
             f"{'ELF' if binary.elf else 'raw blob'}, space {space}, "
             f"{len(binary.exec_ranges)} executable ranges); nothing to scan")
+    if print_space and print_space != space:
+        if print_space not in SPACES:
+            raise DisasmError(f"unknown address space {print_space!r}")
+        for match in matches:
+            match["print_address"] = address_in(binary, print_space, match["file_offset"])
+    else:
+        print_space = space
     return {
         "file": str(binary.path),
         "arch": arch,
         "space": space,
+        "print_space": print_space,
         "target": target,
         "scanned_bytes": scanned,
         "max_bytes": max_bytes,
         "truncated": truncated,
         "matches": matches,
     }
+
+
+def address_in(binary: Binary, space: str, file_off: int) -> int | None:
+    """Address of file offset ``file_off`` in ``space``, or None when it is not mapped there."""
+    for region in regions(binary, space):
+        if region.file_start <= file_off < region.file_start + region.size:
+            return region.start + (file_off - region.file_start)
+    return None
 
 
 def _branch_match(insn: capstone.CsInsn, file_off: int) -> dict:
@@ -762,15 +783,24 @@ def format_disasm(result: dict) -> str:
 
 
 def format_xrefs(result: dict) -> str:
-    lines = [f"{result['file']}: xrefs to 0x{result['target']:x} (space {result['space']}, "
+    space, pspace = result["space"], result.get("print_space", result["space"])
+    lines = [f"{result['file']}: xrefs to 0x{result['target']:x} (space {space}, "
              f"arch {result['arch']}); scanned {result['scanned_bytes']} bytes"]
+    if pspace == space:
+        lines.append(f"site addresses and operands: space {space}")
+    else:
+        lines.append(f"columns: site in {pspace} | site in {space}; operands: space {space}")
     if result["truncated"]:
         lines.append(f"warning: scan stopped at --max-bytes {result['max_bytes']}; "
                      "absence of matches is not a complete result")
     if not result["matches"]:
         lines.append("no matches")
     for match in result["matches"]:
-        line = (f"0x{match['address']:08x}  {match['kind']:<8} "
+        lead = ""
+        if pspace != space:
+            pa = match.get("print_address")
+            lead = (f"{pspace} 0x{pa:08x}  " if pa is not None else f"{pspace} unmapped     ") + f"{space} "
+        line = (lead + f"0x{match['address']:08x}  {match['kind']:<8} "
                 f"{match['mnemonic']} {match['op_str']}").rstrip()
         if "adrp_address" in match:
             line += f"  (adrp at 0x{match['adrp_address']:08x})"
@@ -825,6 +855,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     xr.add_argument("--engine", choices=ENGINES, default="fast",
                     help="fast: candidate search confirmed by Capstone; capstone: original "
                          "linear sweep (identical results, much slower)")
+    xr.add_argument("--print-space", choices=SPACES,
+                    help="also print each site in this space (e.g. ghidra = ELF vaddr + "
+                         "0x100000 for appFw.so); default: the search space only")
     _add_common(xr)
 
     args = parser.parse_args(argv)
@@ -840,7 +873,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             result = find_xrefs(args.file, args.target, space=space, arch=args.arch,
                                 base=args.base, max_bytes=args.max_bytes,
-                                engine=args.engine)
+                                engine=args.engine, print_space=args.print_space)
             text = format_xrefs(result)
     except DisasmError as exc:
         print(f"error: {exc}", file=sys.stderr)

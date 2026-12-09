@@ -39,6 +39,8 @@ class FakeGhidra:
             self.token_reads += 1
             token = self.token if not self.moving_token else f"{self.token}:{self.token_reads}"
             return {"program": params["program"], "token": token, "unsaved_changes": self.unsaved}
+        if endpoint == "/get_program_options":
+            return {"group": params.get("group"), "options": []}
         if endpoint == "/list_strings":
             offset, limit = int(params.get("offset", 0)), int(params["limit"])
             page = self.strings[offset:offset + limit]
