@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-131
+Next free id: F-137
 
 Entry format:
 
@@ -359,6 +359,56 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9643: the AP request stream ("AP request #N published") has no epoch or icount, so comparing two runs' request timing (stand-in vs probe) was by request number only; placing the first new request after the probe needed a join through the CP gate epochs. Cost 2 turns.
 - Idea: prefix model.log lines with the epoch, as the CP gate lines have.
+
+### F-131 Probe fence is per file: a record that carries the probe stamp blocks every static claim that cites it
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: knowledge_map requires "forcing X is / is not sufficient for Y" for every claim citing a record that contains the probe stamp. The E9643 static settlements (SysV, 815 walks, RXALLOC, receiver) could not cite a record that also described the probe runs, so the probes moved to their own record (E9645).
+- Idea: stamp only the probe section, and let claims cite a section id; or check the sufficiency form per claim against the section the claim cites.
+
+### F-132 frontier_check has four statuses: "not reached" and "implausible" verdicts have no place
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643 F29 update: H1, H4 and H7 are not reached in any run (zero hits), and H9 is a time-scale refutation marked [I]. STATUSES is open, supported, refuted, superseded, so the not-reached rows stay open and the verdict lives in owner_note.
+- Idea: add a not-reached status that needs a reason and an evidence id, or a separate verdict field the checker reads.
+
+### F-133 annotations add applies live to a Ghidra project, which the brief forbids; the ledger was edited directly
+- Type: improvement
+- Category: Ghidra
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643 ledger: the brief says Ghidra read-only; the a6700-cp AGENTS.md says add is the only way in and applies on port 8093. cp.toml and ap.toml were edited directly and `annotations check` run (0 errors). The derived projects are not updated; a later `annotations apply` by the coordinator is needed.
+- Idea: a ledger-only mode for coordinator edits (add --no-apply documented next to the live path), so a read-only brief does not need a workaround.
+
+### F-134 Ledger name collision by address shows only at check time
+- Type: improvement
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: 0x52CE54 was already a function entry (MTG_VfcGetValue) and a new entry with another name failed `annotations check`. Merged into the existing entry by hand.
+- Idea: before adding a function, print the existing entries at that address (a grep of docs/map/annotations/*.toml for the addr), or make `add` print the current name.
+
+### F-135 Next-E-id scan missed the e-prefixed note folders; E9644 was already reserved
+- Type: bug
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: `ls artifacts/a6700-boot/analysis/notes | sort -V | tail` printed only the non-e folders, so the scan missed notes/e9644 (VFC2 contract note, cited as note:E9644 by 16 ledger entries). The probe record took E9644 first and was renumbered to E9645 (about 6 files edited, one check cycle).
+- Idea: one script that prints the highest E-id across docs/evidence, the gate files, every notes/eNNNN folder and ~/a6700-runs; the id rule should name it.
+
+### F-136 Turn sink: a stalled `cat` and a `python -` heredoc with `< /dev/null` on the Windows shell
+- Type: bug
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9643: `cat > file` with no heredoc waited on stdin until the 120 s timeout (the task then had to be stopped). A `python -` heredoc with `< /dev/null` opened the interactive REPL and printed a 64 MB traceback into the tool output.
+- Steps (turn-sink only): launching an inline script on this host, about 2 turns each time.
+- Tool sketch (turn-sink only): write the script with the Write tool into the scratchpad, then `python <file> < /dev/null`.
+- Idea: brief the agents to write scripts to files; never use `python -` with a heredoc on the Windows shell.
 
 ## Proposals
 

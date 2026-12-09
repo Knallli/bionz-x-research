@@ -1,64 +1,59 @@
 # Hypothesis table for frontier F29 (format: review recommendation 5; checker:
 # python -m tools.research.frontier_check). One row per candidate explanation; a refuted
-# or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
-# note:E1234 = git-ignored research note under artifacts/a6700-boot/analysis/notes/.
+# or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim.
 # Discriminator kinds: static | symbolic (a6700_symreach, [I] lead only) | trace-query |
-# probe-run | camera (camera needs the
-# owner's go-ahead, AGENTS section 2). Tools named "pending" are being built (review
-# recommendations 1 to 4); until they land, the fallback is in the owner note.
+# probe-run | camera (camera needs the owner's go-ahead, AGENTS section 2). Tools named
+# "pending" are being built (review recommendations 1 to 4); until they land, the fallback is
+# in the owner note. The checker has four statuses only (open, supported, refuted,
+# superseded): a row whose verdict is "not reached" stays open, with the verdict in its owner note.
 
 [frontier]
 id = "F29"
-statement = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero; in the co-sim that flag is zero only at the two init executes (epoch 32901), before the park (32931). The AP waits in AWAIT<1>."
+statement = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2), which the co-sim does not model and reads as constant 0. The AP waits in AWAIT<1>. Next blocker: the channel-2 counter model."
 updated = "2026-12-09"
-facts = ["C9237", "C9242", "C9246", "C9248", "C9249", "E9636", "E9641"]
+facts = ["C9237", "C9242", "C9246", "C9248", "C9249", "C9266", "C9269", "C9273", "C9274", "E9636", "E9641", "E9643"]
 
 [[hypothesis]]
 id = "F29-H1"
 statement = "Readiness reset (H-restart): on a real camera the readiness word Z+0x5C returns to 0 after the park (one of the four stores 0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A, or a rebuilt accessor), so the next execute zeroes the flag and runs the tag-2 walk."
 status = "open"
 evidence_for = ["E9636", "E9639"]
-evidence_against = ["E9639"]
-owner_note = "The four stores and their callers are [O-neg] in e9639-g2 (32900 to 60000); that is a fact about the window, not the firmware. Owning class of vtable 0xD32E50 has no constructor; VdfRawPinManager vt+0x14 has 483 sites."
+evidence_against = ["E9639", "E9643"]
+owner_note = "Verdict (E9643): not reached. None of the four stores runs in e9643-sa or e9643-na (32900 to 36000), and in the run without the stand-in the flag and readiness stay 0 throughout (C9270). A forced reset releases the entry (probe, sufficiency only, E9645 C9282), but it does not give a reply, so H1 is not needed if H2 holds. Status stays open: the checker has no not-reached status."
 
 [hypothesis.discriminator]
 kind = "trace-query"
 tool = "a6700-trace who-wrote / never-ran; a6700_cp_waits (pending)"
-text = "One recorded window: who-wrote on Z+0x5C for both accessors (0x1234F28, 0x123D8B8), never-ran for the four store functions, and a6700_cp_waits for the task owning vtable 0xD32E50 (blocked, and on what). Sufficiency: probe-poke fork that writes Z+0x5C = 0 after epoch 32931 (owner yes per probe)."
+text = "One recorded window: who-wrote on Z+0x5C for both accessors (0x1234F28, 0x123D8B8), never-ran for the four store functions, and a6700_cp_waits for the task owning vtable 0xD32E50 (blocked, and on what). Sufficiency is already shown by E9645 (C9282); a reset is needed only if a real store path is found."
 
 [[hypothesis]]
 id = "F29-H2"
-statement = "Owner mismatch: a DevPanel record whose word E+0 has nonzero low 24 bits (or a nonzero subsystem owner [S+4]) zeroes the flag through bne 0x1F8922."
-status = "open"
-evidence_for = ["E9636"]
+statement = "Owner mismatch: a DevPanel record whose word E+0 has nonzero low 24 bits (or a nonzero subsystem owner [S+4]) zeroes the flag through bne 0x1F8922. E+0 is the MTG channel-2 counter 0xF5411484[23:0] that the co-sim reads as constant 0."
+status = "supported"
+evidence_for = ["E9636", "E9643"]
 evidence_against = ["E9639"]
-owner_note = "E+0 and [S+4] are 0 in all 54,196 compares of e9636-dp1, so the branch never fires in the window. The producer of E+0 is not located."
+owner_note = "Supported as the release mechanism [I] (E9643 section 3). E+0 is written from the sys-event builder's 24-bit read of 0xF5411484 through 0x52CE54 (unit 2); the co-sim has no model for it, so E+0 = 0 in every compare (E9636, E9639). S+4 is the header latched from the previous record (vt+0x9C, 0x6CF10A, copy of 0x2C bytes). The same field gates SetPanelReverse 0x6C746A (defer when the request exceeds the owner, E9643). Counter meaning is [I]."
 
 [hypothesis.discriminator]
 kind = "trace-query"
-tool = "a6700-trace who-wrote (pending)"
-text = "who-wrote on E+0 of the pooled record and on [S+4]: if the writer copies the sender's word 0 (AP payload word 0 = 0), the hypothesis needs a sender that is not in the window. Sufficiency: probe-poke fork that sets E+0 low bits nonzero at one execute after 32931."
+tool = "a6700-trace who-wrote (pending); channel-2 counter model (E9643 section 6)"
+text = "Model the channel-2 counter (period, enable, relation to router input 15) as a default-off option, then one no-stand-in window: a nonzero E+0 at one execute after 32931 should zero the flag through 0x1F8922 and release the entry. Sufficiency for the reply is shown only by a probe (E9645 C9284)."
 
 [[hypothesis]]
 id = "F29-H3"
 statement = "P2 / route R1: a SystemCmdSysv record executed on the DevPanel subsystem runs the ungated tag-2 walk at 0x1F5980 and releases the entry."
-status = "open"
+status = "refuted"
 evidence_for = ["C9223", "C9259", "E9641"]
-evidence_against = ["C9259", "E9641"]
-owner_note = "In e9641-a and e9616-a1 the SysV execute 0x1F5910 runs only on subsystem 0x12059C0, never on the DevPanel (0x1239438). No sender of a DevPanel SysV is known. e9641-a had no input-15 stand-in."
-
-[hypothesis.discriminator]
-kind = "trace-query"
-tool = "a6700_cp_waits (pending); a6700-trace never-ran"
-text = "a6700_cp_waits: which task or queue would post a SysV record for the DevPanel subsystem, and what it waits on. In the recorded window: the subsystem argument of every 0x1F5910 execute."
+evidence_against = ["C9259", "E9641", "E9643", "C9266"]
+owner_note = "Refuted for the DevPanel subsystem (E9643 section 3, C9266): the 93 SysV walks in e9643-sa and the 813 in e9641-a run on the accessor 0x12059C0, which walks VdfDisplay 0x1201540. None runs on DevPanel 0x1239438. The earlier reading of r2 as the subsystem (E9641 section 3) is corrected."
 
 [[hypothesis]]
 id = "F29-H4"
-statement = "P3: a SystemCmdPinRequestDisconnect message (factory 0xFD15C4 slot 1043, ctor 0xC1244E, execute 0x5A542C) runs the ungated tag-2 walk at 0x5A5512 on the DevPanel subsystem."
+statement = "P3: a SystemCmdPinRequestDisconnect message (factory 0xFD15C4 slot 1043, static initializer 0xC1244E, execute 0x5A542C) runs the ungated tag-2 walk at 0x5A5512 on the DevPanel subsystem."
 status = "open"
 evidence_for = ["E9641", "C9258"]
-evidence_against = ["E9641"]
-owner_note = "Entry, walk and ctor have 0 hits in e9641-a (without input-15 stand-in). The sender is unknown; if it is an AP ADF command the co-sim AP never sends, this is missing AP input."
+evidence_against = ["E9641", "E9643"]
+owner_note = "Verdict (E9643): not reached. The entry 0x5A542C, its walk 0x5A5512 and 0xC1244E never run in e9643-sa or e9643-na (C9277). 0xC1244E is a C++ static initializer, not a constructor; the singleton is returned by SystemFactory slot 3 (0xC12436), so its sender is a SystemFactory lookup that did not occur [I] (C9278, C9279). Status stays open."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -67,36 +62,32 @@ text = "Decode the create function at factory slot 1043 (0xFD2610) to its class/
 
 [[hypothesis]]
 id = "F29-H5"
-statement = "Missing hardware model: the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) is not modelled. Without the cp-evr-diag-pulse=15 stand-in the DevPanel notify never runs and the 0x0119 request is not even a DevPanel record."
+statement = "Missing hardware model: the source of unit-2 router input 15 (sys-event 0, DevPanel row 0) and the channel-2 counter it advances with are not modelled. The 0x0119 request parks at 32931 even without the cp-evr-diag-pulse=15 stand-in; the DevPanel Outv execute and its walks run only with the stand-in."
 status = "open"
-evidence_for = ["C9214", "C9215", "C9236", "C9261", "E9641"]
+evidence_for = ["C9214", "C9215", "C9236", "C9261", "C9269", "E9641", "E9643"]
 evidence_against = ["E9634"]
-owner_note = "Precondition, not a release on its own: E9634 shows the stand-in pulse reaches the walker and does not release the entry. All P1 dynamics (E9635, E9636, E9639) come from stand-in runs, so they inherit this assumption."
+owner_note = "Restated (E9643 section 0 item 1, C9269): the request is a DevPanel record and parks without the stand-in; the earlier claim that it is not (E9641 item 7) is corrected. The missing model is the sys-event 0 source, which needs both the unit-2 router input 15 pulse and the MTG channel-2 counter advancing with it (C9275). The stand-in is a precondition, not a release: E9634 shows the pulse reaches the walker and does not release the entry."
 
 [hypothesis.discriminator]
 kind = "trace-query"
 tool = "a6700-trace irqs --enabled-never-raised (pending); a6700_cp_waits"
-text = "List the CP interrupt and router inputs that are enabled and never raised in a default (no stand-in) window; if unit-2 input 15 is the only DevPanel-relevant one, the device behind it is the model to build. If static work cannot name the device, one read-only camera observation (owner go-ahead) is the fallback."
+text = "Model the channel-2 counter (period, enable, edge, relation to input 15) as a default-off option, derived as E9550 and E9551 did for channel 7; then one no-stand-in window to check that the counter advances with the input-15 tick. The diagnostic stand-in alone is not a model."
 
 [[hypothesis]]
 id = "F29-H6"
 statement = "Ordering difference before the park (H-order): on a real camera the 0x0119 request is already pending when the first DevPanel execute after a (re)start runs; in the co-sim the tag-2 walk ran at epoch 32901 and the park came at 32931, so the cause is earlier (AP boot timing, a stand-in or [A] overlay on the path, or what starts the DevPanel tick)."
-status = "open"
+status = "refuted"
 evidence_for = ["C9242", "C9246"]
-owner_note = "New in the review (section 4). Not yet checked: whether 32901 is the first DevPanel execute since boot or only since the rung load (rung e9590 starts at 32900)."
-
-[hypothesis.discriminator]
-kind = "probe-run"
-tool = "a6700_gate_run --probe-poke (pending, owner yes per probe); a6700-trace"
-text = "First, no run: check the run that created rung e9590 for an earlier DevPanel execute. Then a probe-poke fork that delays the first DevPanel execute past the park (or clears readiness after it): release means ordering; no release closes this row. If H1 and H6 both survive, one camera observation of the AP/CP message order at boot splits them."
+evidence_against = ["E9643"]
+owner_note = "Refuted as the cause [I] (E9643 section 3, C9281): at rung e9590 the release object has flag 0, readiness 0 and a zero header copy, so the first DevPanel execute is 32901 and no earlier window was missed. Ordering is a consequence of the counter, not a cause."
 
 [[hypothesis]]
 id = "F29-H7"
 statement = "Route R2: a K = 3 DevPanel record releases the entry."
 status = "open"
 evidence_for = ["C9223"]
-evidence_against = ["E9622"]
-owner_note = "E9622: the AP writes enum byte K = 0 in every panel mode, so the AP does not produce K = 3 on the 0x0119 path. A CP-side K = 3 producer is not excluded."
+evidence_against = ["E9622", "E9643"]
+owner_note = "Not reached: the K = 3 path 0x6C7324 never runs in e9643-sa or e9643-na (C9277, O-neg). E9622: the AP writes enum byte K = 0 in every panel mode, so the AP does not produce K = 3 on the 0x0119 path. A CP-side K = 3 producer is not excluded. Status stays open."
 
 [hypothesis.discriminator]
 kind = "trace-query"
@@ -108,5 +99,13 @@ id = "F29-H8"
 statement = "The 54 AP sends with qid 0x003E014D (DISP index 0x4D, same block as 0x0119) reach the CP and reset readiness or release the entry."
 status = "refuted"
 evidence_for = ["E9639"]
-evidence_against = ["E9640", "C9254", "note:E9642"]
-owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. AP-local, not a CP input. Cost three tasks before refutation (review gap 9). E9642 (static, kernel side): ioctl request 0x80000005 -> kernel index 5 -> local queue object for key 0x014D (bit 31 and bit 15 clear), so the forwarder slot (pcie-if, nibbles 0x9..0xF only) is never taken; the kernel refuses bit-15-set qids. The AP-local receiver of 0x003E014D is not found statically."
+evidence_against = ["E9640", "C9254", "E9642", "E9643"]
+owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. E9642 (static, kernel side): request 0x80000005 goes to the local queue object for key 0x014D, and the forwarder slot is taken only for nibbles 0x9 to 0xF. E9643 section 3: the receiver of the key is a kernel callback in backup.ko (osal_reg_sync_msg_queue_cb), unrelated to DevPanel."
+
+[[hypothesis]]
+id = "F29-H9"
+statement = "Symreach wrap (symbolic lead): the release counter S+0x30 wraps from 0xFFFFFFFF to 0 after about 4.3e9 execute increments, so the park would be a late wrap of that counter."
+status = "refuted"
+evidence_for = ["C9280"]
+evidence_against = ["E9643"]
+owner_note = "Refuted as the cause [I] on the time scale (E9643 section 3, C9280): one increment per execute, about one per millisecond, gives about 50 days, while the flag is about 30 at the park. The a6700_symreach output is an [I] lead and is not evidence."

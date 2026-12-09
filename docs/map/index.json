@@ -7610,7 +7610,8 @@
         "C9212",
         "C9216",
         "C9226",
-        "C9227"
+        "C9227",
+        "C9269"
       ],
       "inactive_claims": [
         "C49",
@@ -7826,7 +7827,10 @@
         "C32",
         "C33",
         "C9255",
-        "C9257"
+        "C9257",
+        "C9262",
+        "C9263",
+        "C9265"
       ],
       "inactive_claims": [
         "C9254"
@@ -8038,7 +8042,8 @@
         "C9144",
         "C9145",
         "C9151",
-        "C9256"
+        "C9256",
+        "C9264"
       ],
       "inactive_claims": [
         "C44",
@@ -8598,7 +8603,10 @@
         "C9247",
         "C9253",
         "C9258",
-        "C9260"
+        "C9260",
+        "C9277",
+        "C9278",
+        "C9279"
       ],
       "inactive_claims": [
         "C69",
@@ -8631,7 +8639,9 @@
         "C1185",
         "C8624",
         "C8626",
-        "C9256"
+        "C9256",
+        "C9263",
+        "C9268"
       ],
       "inactive_claims": []
     },
@@ -8744,7 +8754,12 @@
         "C9258",
         "C9259",
         "C9260",
-        "C9261"
+        "C9261",
+        "C9270",
+        "C9271",
+        "C9273",
+        "C9274",
+        "C9275"
       ],
       "inactive_claims": [
         "C9211",
@@ -8807,7 +8822,22 @@
         "C9252",
         "C9258",
         "C9259",
-        "C9260"
+        "C9260",
+        "C9266",
+        "C9267",
+        "C9269",
+        "C9270",
+        "C9271",
+        "C9272",
+        "C9273",
+        "C9276",
+        "C9277",
+        "C9278",
+        "C9280",
+        "C9281",
+        "C9282",
+        "C9283",
+        "C9284"
       ],
       "inactive_claims": [
         "C9202",
@@ -55199,6 +55229,13 @@
         "id": "C9260",
         "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9273",
+        "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
+        "status": "inference"
       }
     ],
     "E9639": [
@@ -55273,6 +55310,13 @@
         "id": "C9257",
         "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9268",
+        "file": "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md",
+        "status": "verified-offline"
       }
     ],
     "E9641": [
@@ -55303,6 +55347,219 @@
         "id": "C9261",
         "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9266",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9267",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9269",
+        "file": "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9642": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9262",
+        "file": "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9263",
+        "file": "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9264",
+        "file": "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9265",
+        "file": "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md"
+      }
+    ],
+    "E9643": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9265",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9266",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9267",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9268",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9269",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9270",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9271",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9272",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9273",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9274",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9275",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9276",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9277",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9278",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9279",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9280",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9281",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md"
+      }
+    ],
+    "E9645": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9282",
+        "file": "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9283",
+        "file": "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9284",
+        "file": "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md"
       }
     ],
     "README": [
@@ -64473,6 +64730,15 @@
       "qemu-a6700"
     ],
     "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md": [
+      "qemu-a6700"
+    ],
+    "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md": [
+      "qemu-a6700"
+    ],
+    "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md": [
+      "qemu-a6700"
+    ],
+    "9645-a6700-fenced-probes-forcing-the-devpanel-readiness-word-is-sufficient-for-the-release-but-not-for-a-reply-and-the-owner-word-as-well-lets-the-ap-leave-its-wait.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

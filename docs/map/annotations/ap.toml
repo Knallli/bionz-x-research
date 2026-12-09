@@ -1,0 +1,263 @@
+# Annotation ledger: ILCE-6700 AP side (AArch64 Linux user space and kernel modules).
+#
+# Multi-program ledger: one [program.<name>] table per binary; names, structs and checks are
+# per program. Tools address a program as "ap:<name>" (`annotations export ap:osal_uipc`).
+# Addresses are Ghidra addresses at image base 0x100000 (the project convention, also used
+# by the derived `appfw` and `kmods` targets):
+#   * shared object (ET_DYN): Ghidra address = 0x100000 + ELF VA (VA = file offset here);
+#   * kernel module (ET_REL): Ghidra places the allocated sections in index order from
+#     0x100000, each aligned (`annotations.elf_layout`); for osal_uipc.ko .text starts at
+#     0x100028, so Ghidra address = 0x100028 + symbol value.
+# `annotations check` verifies that every address lies in an allocated section (functions in
+# an executable one) and that a function named like an ELF symbol sits at that symbol.
+# Every entry cites E#### (docs/evidence record), C#### (active claim) or note:E#### (an
+# untracked research note whose record is pending).
+# Names of static functions describe the observed behaviour; they are not Sony's names
+# unless a log string or an ELF symbol says so.
+
+schema = 1
+description = "ILCE-6700 2.00 AP side: libosal_uipc.so (user space) and osal_uipc.ko (kernel)"
+
+# ================================================================ libosal_uipc.so
+[program.libosal_uipc]
+image = "artifacts/a6700-boot/analysis/usr_full/lib/libosal_uipc.so"
+image_sha256 = "09ebf5980237fc473077dc844763dcb00cba423f431646e3be7c0ca49ea70ff3"
+base = 0x100000
+language = "AARCH64:LE:64:v8A"
+arch = "aarch64"
+description = "User-space OSAL UIPC library: sync sends, the /dev/uipc ioctl wrappers"
+
+[[program.libosal_uipc.function]]
+addr = 0x106458
+name = "osal_snd_sync_msg"
+comment = "Export (VA 0x6458): mov x3,#0; mov x2,#0; b 0x2790, a tail call into the self-import of __osal_snd_sync_msg."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.function]]
+addr = 0x1061E8
+name = "__osal_snd_sync_msg"
+comment = "Sync core (VA 0x61E8). (qid & 0x7FFF) == 0 fails; tbz w19,#15 at 0x6244: bit 15 clear tail-calls u_osal_snd_sync_msg through the PLT (0x2370); bit 15 set takes the queue-object transport blr [queue+0x10] at 0x62F0."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.function]]
+addr = 0x103A98
+name = "u_osal_snd_sync_msg"
+comment = "VA 0x3A98: builds a 0x20-byte block {qid, msg slot, msg, cb = 0, extra = 0} and calls ioctl(fd, 0x80000005, block) at 0x3AF4 (fd from GOT 0x19FC8); -1 retries."
+evidence = ["E9640", "E9642"]
+
+[[program.libosal_uipc.label]]
+addr = 0x106244
+name = "snd_sync_bit15_test"
+comment = "tbz w19,#15: qid bit 15 clear goes to the ioctl route (0x6390), set goes to the local queue-object transport."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.label]]
+addr = 0x1062F0
+name = "snd_sync_transport_call"
+comment = "blr [queue+0x10]: the bit-15 transport; 0 hits for qid 0x003E014D (gate E9640_TRANSPORT)."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.label]]
+addr = 0x102370
+name = "plt_u_osal_snd_sync_msg"
+comment = "PLT stub, GOT slot 0x1A048 (R_AARCH64_JUMP_SLOT u_osal_snd_sync_msg)."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.label]]
+addr = 0x102530
+name = "plt_ioctl"
+comment = "PLT stub of ioctl (GLIBC_2.17), GOT slot 0x1A128; called by u_osal_snd_sync_msg at 0x3AF4."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.label]]
+addr = 0x102790
+name = "plt___osal_snd_sync_msg"
+comment = "PLT stub, GOT slot 0x1A258 (self import of __osal_snd_sync_msg)."
+evidence = ["E9640"]
+
+[[program.libosal_uipc.label]]
+addr = 0x11A128
+name = "got_ioctl"
+data = true
+comment = "GOT slot of ioctl."
+evidence = ["E9640"]
+
+# ================================================================ osal_uipc.ko
+[program.osal_uipc]
+image = "artifacts/a6700-boot/analysis/usr_full/kmod/osal_uipc.ko"
+image_sha256 = "efae90e636878d50598146d84b40377ef6c01338e6ad2d08254ab672d8ce881b"
+base = 0x100000
+language = "AARCH64:LE:64:v8A"
+arch = "aarch64"
+description = "Kernel OSAL UIPC module behind /dev/uipc (proprietary, binary only; no GPL source)"
+
+[[program.osal_uipc.struct]]
+name = "uipc_qobj"
+comment = "Kernel queue object for a qid key (layout seen in the create function uipc_qobj_create)."
+evidence = ["E9642"]
+[[program.osal_uipc.struct.field]]
+offset = 0x0
+name = "flags"
+type = "u8"
+comment = "bit 0: qid in 0x4000..0x5FFF; bit 3: qid in 0x6000..0x7FFF (dynamic)"
+[[program.osal_uipc.struct.field]]
+offset = 0x10
+name = "msg_head"
+type = "void *"
+[[program.osal_uipc.struct.field]]
+offset = 0x18
+name = "msg_tail"
+type = "void *"
+[[program.osal_uipc.struct.field]]
+offset = 0x28
+name = "sync_recv"
+type = "void *"
+comment = "sync receiver record; 0 means no receiver (send returns 0xfffffc04)"
+[[program.osal_uipc.struct.field]]
+offset = 0x30
+name = "dyn_pool"
+type = "void *"
+comment = "dynamic pool pointer; 0 with flags bit 3 is 'Dynamic QID is not allocated'"
+
+[[program.osal_uipc.function]]
+addr = 0x1004FC
+name = "__k_uipc_dispatcher"
+comment = "udif cdev ioctl op (name from its log string at 0x1075E0). cmd = ictl+0, user pointer = ictl+8; copies 16 bytes {qid, ptr}; requires cmd & 0x7FFFFFFF <= 0x10, the mmap window (file+0x30) and the opening process; calls uipc_ioctl_table[cmd](qid, ptr, file)."
+evidence = ["E9642"]
+
+[[program.osal_uipc.label]]
+addr = 0x1075F8
+name = "uipc_ioctl_table"
+data = true
+comment = "17 handlers indexed by request & 0x7FFFFFFF: 0 stat_sem, 1 wai_sem_tmo, 2 sig_sem, 3 stat_msgq, 4 0x1013E8, 5 uipc_ioctl_snd_sync_msg, 6 0x1010F8, 7 0x100FF8 (rcv), 8 uipc_ioctl_reg_msg_queue_cb, 9 unregister, 10 0x100C98, 11 0x1007A0, 12 dynamic id, 13 0x1008B8, 14 broadcast mode, 15 log mode, 16 dynamic id."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1012B0
+name = "uipc_ioctl_snd_sync_msg"
+comment = "Index 5 (request 0x80000005): copies 0x18 bytes {msg, cb, extra}, requires msg inside the 2 MiB window, calls __osal_snd_sync_msg(qid, base + offset, filter 0x100170, &reply) or __osal_finish_sync_cb when a callback is given; copies 0x18 bytes back on a reply."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x103F40
+name = "__osal_snd_sync_msg"
+comment = "Kernel sync send. (q & 0x7FFF) == 0 or bit 15 set: 0xfffffc00. Bit 31 set with nibble 0x9..0xF: forwarder slot osal_public_forwarder + 8. Otherwise the local queue object for key q & 0xFFFF (direct table below 0x40, radix above), receiver at uipc_qobj.sync_recv or 0xfffffc04."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x102960
+name = "uipc_qobj_radix_lookup"
+comment = "Radix lookup of the queue object for a key >= 0x40: levels bits 9..14, 6..8, 3..5, 0..2."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x102F10
+name = "uipc_qobj_create"
+comment = "Creates an absent queue object (uipc_qobj layout)."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x100EB8
+name = "uipc_ioctl_reg_msg_queue_cb"
+comment = "Index 8 (request 0x80000008): builds a receiver record (handler +0x10 = 0x101618, flag 0x8); block word +0x18 selects reg_sync_msg_queue_cb (sets uipc_qobj.sync_recv if empty) or the message-list record."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x103BD0
+name = "osal_reg_public"
+comment = "Sets osal_public_forwarder; the first registration wins, else 0xfffffc06. Only pcie-if.ko imports it."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x103950
+name = "reg_sync_msg_queue_cb"
+comment = "Sets uipc_qobj.sync_recv only if empty; 0xfffffc01 for a missing object."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x102620
+name = "k_uipc_init"
+comment = "Module init: udif_cdev_register of /dev/uipc and /proc/osal/uipc."
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1041C0
+name = "osal_rcv_msg_tmo"
+comment = "Waits on the object list with schedule_timeout and dequeues from uipc_qobj.msg_head."
+evidence = ["E9642"]
+
+[[program.osal_uipc.label]]
+addr = 0x10CD18
+name = "osal_public_forwarder"
+data = true
+comment = "The single forwarder slot (registered by pcie-if.ko through osal_reg_public); +8 is its sync send."
+evidence = ["E9642"]
+
+[[program.osal_uipc.label]]
+addr = 0x10C8D0
+name = "uipc_qobj_direct"
+data = true
+comment = "Direct queue-object table for keys below 0x40."
+evidence = ["E9642"]
+
+# ---------------------------------------------------------------- E9642 additions (kernel and libosal names)
+
+[[program.libosal_uipc.function]]
+addr = 0x103C60
+name = "u_osal_rcv_msg_tmo"
+comment = "VA 0x3C60: receive with timeout; its ioctl request 7 is at 0x3C94 (E9642 section 1)"
+evidence = ["E9642"]
+
+[[program.libosal_uipc.function]]
+addr = 0x103E00
+name = "u_osal_unreg_msg_queue_cb"
+comment = "VA 0x3E00 (ELF symbol); ioctl request 9 (unregister a queue callback) is issued at 0x3E14 (E9642 section 1)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1010F8
+name = "uipc_ioctl_snd_sync_copyin"
+comment = "ops table index 6: copy-in, valloc, osal_snd_sync_msg, copy-out (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x101618
+name = "uipc_record_handler"
+comment = "record handler (record+0x10): flag bit 0 clear hands over through 0x101560 and returns 1; bit 0 set sleeps until the waiter word clears (E9642 section 6, control flow)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x100D98
+name = "uipc_ioctl_mmap"
+comment = "mmap handler: maps a 2 MiB window of the shared pool and stores the base at file+0x30 (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1014E0
+name = "uipc_ioctl_stat_sem"
+comment = "ops table index 0 (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1014C8
+name = "uipc_ioctl_wai_sem_tmo"
+comment = "ops table index 1 (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x1014B0
+name = "uipc_ioctl_sig_sem"
+comment = "ops table index 2 (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x101430
+name = "uipc_ioctl_stat_msgq"
+comment = "ops table index 3 (E9642 section 2)"
+evidence = ["E9642"]
+
+[[program.osal_uipc.function]]
+addr = 0x100EA0
+name = "uipc_ioctl_unreg_msg_queue_cb"
+comment = "ops table index 9: unregister (E9642 section 2)"
+evidence = ["E9642"]

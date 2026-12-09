@@ -54,7 +54,7 @@ evidence = ["C9237", "C9242", "E9636"]
 offset = 0x4
 name = "owner"
 type = "u32"
-comment = "vt+0xA0; low 24 bits compared with record word 0 (owner mismatch zeroes the flag). 0 in run e9636-dp1."
+comment = "vt+0xA0; low 24 bits compared with record word 0 (owner mismatch zeroes the flag). 0 in run e9636-dp1. Record word 0 is the 24-bit MTG channel-2 counter 0xF5411484 read by 0x52CE54 (E9643 section 3)."
 [[struct.field]]
 offset = 0x30
 name = "releaseFlag"
@@ -207,6 +207,18 @@ impl = 0x6CF124
 prototype = "u32 getOwner(VDF_SubsystemAccessor * this)"
 comment = "return [[fb+4]+4]"
 [[vtable.slot]]
+offset = 0x98
+name = "ownerFieldAddr"
+impl = 0x6CF104
+comment = "returns the address S+4, not the owner value; the owner value getter is vt+0xA0 (E9643 section 3, read of the body)"
+evidence = ["E9643"]
+[[vtable.slot]]
+offset = 0x9C
+name = "latchHeader"
+impl = 0x6CF10A
+comment = "copies 0x2C bytes of the record into S+4 (header latch of the owner word and status, E9643 section 3)"
+evidence = ["E9643"]
+[[vtable.slot]]
 offset = 0xAC
 name = "getReleaseFlag"
 impl = 0x6CF136
@@ -267,6 +279,32 @@ impl = 0x6CEE0A
 prototype = "VDF_MsgRecord * getRecord(VDF_MsgAccessor * this)"
 comment = "return [this+4]+0x20"
 [[vtable.slot]]
+offset = 0x30
+name = "getByteE"
+impl = 0x6CEE48
+evidence = ["E9643"]
+[[vtable.slot]]
+offset = 0x34
+name = "getSeq10"
+impl = 0x6CEE4E
+evidence = ["E9643"]
+[[vtable.slot]]
+offset = 0x3C
+name = "setByteE"
+impl = 0x6CEE5A
+evidence = ["E9643"]
+[[vtable.slot]]
+offset = 0x40
+name = "setSeq10"
+impl = 0x6CEE60
+evidence = ["E9643"]
+[[vtable.slot]]
+offset = 0x7C
+name = "markDeferred"
+impl = 0x6CEF36
+comment = "sets [inner+0xD] = 1 unless the class is 1 or 3 (E9643 section 3)"
+evidence = ["E9643"]
+[[vtable.slot]]
 offset = 0x78
 name = "forwardWalk"
 impl = 0x6CEF26
@@ -303,7 +341,7 @@ evidence = ["C9245", "E9641"]
 offset = 0x14
 name = "execute"
 impl = 0x1F5910
-comment = "P2: ungated tag-2 walk at 0x1F5980 on the SysV ref's subsystem (VdfDisplay 0x12059C0 in the co-sim)"
+comment = "P2: ungated tag-2 walk at 0x1F5980 on the walked subsystem [ref+0x10] = VdfDisplay 0x1201540; r2 = 0x12059C0 is the fb accessor, not the subsystem (E9643 section 3)"
 
 [[vtable]]
 addr = 0xE85B48
@@ -357,10 +395,10 @@ evidence = ["E9641"]
 
 [[function]]
 addr = 0xC1244E
-name = "NS_SCALAR_INFRA::SystemCmdPinRequestDisconnect::ctor"
+name = "NS_SCALAR_INFRA::SystemCmdPinRequestDisconnect::static_init"
 thumb = true
-comment = "constructor; factory slot 0xFD15C4 + 1043*4"
-evidence = ["E9641"]
+comment = "C++ static initializer, not a constructor: init list factory slot 0xFD15C4 entry 1043 (0xFD2610); writes the singleton vptr+8 to globals from 0x19DA18C (E9643 section 3)"
+evidence = ["E9641", "E9643"]
 
 [[function]]
 addr = 0x1FEA28
@@ -431,3 +469,158 @@ addr = 0x754E36
 text = "stores 0 to readiness-like +0x5C through [obj+8]; not reached in the co-sim (E9639)"
 kind = "eol"
 evidence = ["E9639"]
+
+[[function]]
+addr = 0x52CFB4
+name = "MTG_VfcGetValue64"
+comment = "64-bit variant of MTG_VfcGetValue (debug command mtg_vfc_get_value64)"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x52D114
+name = "MTG_VfcSetInt0Param"
+comment = "writes INT0 SUB/MAIN_L/MAIN_H and INT0_CONTROL[1:0] of VFC vfc; callers: debug/test tables only"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x52D300
+name = "MTG_VfcGetInt0Param"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB84900
+name = "MTG_VfcSetReset"
+comment = "VFC_RESET 0xF5411408 |= bit vfc"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB846E2
+name = "MTG_VfcCtrlSetBit0"
+comment = "VFC_CONTROL 0xF5411400 bit 0"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB84726
+name = "MTG_VfcCtrlSetBit4"
+comment = "VFC_CONTROL bit 4"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB8476A
+name = "MTG_VfcCtrlSetSel"
+comment = "VFC_CONTROL bits 10:8"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB847AE
+name = "MTG_VfcCtrlSetPerVfc"
+comment = "VFC_CONTROL bit 16+vfc (meaning unknown)"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB8481C
+name = "MTG_VfcCtrlSetAllPerVfc"
+comment = "VFC_CONTROL bits 25:16 all set or clear"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB7F510
+name = "MTG_GetSyncStatusBit"
+comment = "returns bit n of MTG status 0xF5410800"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x671C5E
+name = "VTM_MtgInit"
+comment = "video-timing MTG init: RECV config 0xB7B8FE.., VFC_CONTROL clear, reset all, VFC_EN for counters 0, 9, 7, 2, 3"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x1A25E0
+name = "MTG_TestCommand"
+comment = "MTG test commands 0x1F5..0x24F; 0x24B samples VFC9 and VFC2 around VPH_PNL enable 0xB8179C(1); 0x24C samples VFC9 and VFC3 around VPH_LINE enable 0xB818B2(1)"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x1A1C54
+name = "MTG_TestVfcGet"
+comment = "index 0..8 -> VFC {0,2,3,4,5,6,7,8,9} (table 0x1A1C94)"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0x52CE54
+name = "MTG_VfcGetValue"
+prototype = "void MTG_VfcGetValue(u32 vfc, u32 * out)"
+comment = "out = {0, MAIN_L & 0xFFFFFF, SUB & 0xFFFF} of MTG VFC counter vfc (0..9) at 0xF5411410 + 0x38*(vfc&3) + 0x100*(vfc>>2); re-reads MAIN_L for consistency. [I] E9643 calls the argument unit: unit 2 (sys-event 0, table 0xD02AFC) reads the vfc 2 block 0xF5411480 (SUB), 0xF5411484 (MAIN_L, the channel-2 frame counter, 24 bits) and 0xF5411488, and returns {0, [0xF5411484] & 0xFFFFFF, ...}; in e9643-sa these read 0 (plain storage, no device model)"
+evidence = ["note:E9644", "E9643"]
+
+[[function]]
+addr = 0xB8485C
+name = "MTG_VfcSetEnable"
+prototype = "u32 MTG_VfcSetEnable(u32 vfc, u32 on)"
+comment = "VFC_EN 0xF5411404 bit vfc (mask table 0xE77A14)"
+evidence = ["note:E9644"]
+
+[[function]]
+addr = 0xB8493E
+name = "MTG_VfcResetAll"
+comment = "VFC_RESET 0xF5411408 = 0x3FF (all ten counters)"
+evidence = ["note:E9644"]
+
+# ---------------------------------------------------------------- E9643 additions (DevPanel data object, sys-event counter)
+
+[[vtable]]
+addr = 0xD056A8
+class = "VDF::SubsystemDataDevPanel"
+comment = "DevPanel data object S = Z (+4..+0x2F header copy, +0x30 release counter, +0x34, +0x3C status, +0x5C readiness); slots not listed (E9643)"
+evidence = ["E9643"]
+
+[[vtable]]
+addr = 0xD05670
+class = "VDF::SubsystemDataDevEvf"
+comment = "DevEvf data object; same layout as the DevPanel object (E9643)"
+evidence = ["E9643"]
+
+[[function]]
+addr = 0x6C746A
+name = "VDF::SubsystemDataDevPanel::SetPanelReverse"
+create = true
+thumb = true
+comment = "DevPanel SetPanelReverse execute: compares request [inner+0x10] with owner S+4 (24 bit); defers (0x6C7624, no reply) when request > owner and the difference is at most 0x800000; otherwise the reply call is 0x6C73F6 at 0x6C7686 (E9643 section 3)"
+evidence = ["E9643"]
+
+[[label]]
+addr = 0x6C7624
+name = "VDF_SetPanelReverse_defer"
+comment = "defer branch: vt+0x7C sets [inner+0xD] = 1, no panel work, no reply (E9643)"
+evidence = ["E9643"]
+
+[[label]]
+addr = 0x6C7686
+name = "VDF_SetPanelReverse_reply"
+comment = "reply call bl 0x6C73F6 (E9643)"
+evidence = ["E9643"]
+
+[[label]]
+addr = 0x1E3BAA
+name = "VDF_SysEventBuild_storeWord0"
+comment = "stores word 0 of the sys-event record; 0 in every window of e9643-sa (3,099 stores). Its value is the sync counter of 0x52CE54 (E9643 section 3)"
+evidence = ["E9643"]
+
+[[label]]
+addr = 0x55F606
+name = "RX_alloc_first"
+comment = "first receive allocation (r3 = 0); runs once per pull (17 hits in e9643-sa, equal to the pull) (E9643 section 3)"
+evidence = ["E9643"]
+
+[[label]]
+addr = 0x55F702
+name = "RX_alloc_retry"
+comment = "retry allocation (r3 = 1), taken only after 0x55F606 returns 0xFFFFFC01 (bne 0x55F616 to 0x55F708); 0 hits in both wide runs (E9643 section 3). E9640 read its zero count as off-path; corrected"
+evidence = ["E9643", "E9640"]
+
+[[label]]
+addr = 0x2710E0
+name = "router_channel_read"
+comment = "router channel register read at [base + 0x20 + 4*ch] (E9643 section 8)"
+evidence = ["E9643"]
