@@ -131,7 +131,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-002 Agents wait on run monitors for runs that already ended or hung
 - Type: improvement
 - Category: runs/rungs
-- Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
+- Status: done (13125705c: --status/--wait)
 - Occurrences:
   - 2026-12-09 E9625: agent waited on the e9625-g2 monitor; the coordinator had to check the
     run state and tell it to continue.
@@ -413,7 +413,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-025 No wait primitive for a background gated run (the harness blocks `sleep`)
 - Type: improvement
 - Category: turn-sink
-- Status: open
+- Status: done (13125705c: --wait)
 - Occurrences:
   - 2026-12-09 E9630 e9633-g1: a `sleep 60` poll was blocked by the harness ("use Monitor or run_in_background"). The run was still going after several minutes; it was checked by hand with `tail` on the harness log, about five polls.
 - Steps (turn-sink only): tail the launcher log and the harness log; check for `<run>.gate.json`; repeat.
@@ -492,7 +492,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-034 Full suite output has stray stderr lines that look like failures
 - Type: improvement
 - Category: tooling
-- Status: partly done (6c09fd692: disasm and log_store tests; ~500 lines of other noise remain)
+- Status: partly done (6c09fd692; 92d1e1b9a doc pins behind PRISM_DOC_TESTS=1)
 - Occurrences:
   - 2026-12-09 F-031 fix: the 4-minute suite prints the a6700_disasm empty-fixture message and temp-dir run logs; agents cannot scan the output for real failures.
 - Idea: silence or capture stderr in those tests.
@@ -543,7 +543,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-040 Gate runs from rung e9590 to epoch 60000 took about 6 minutes of wall time, not about 60 seconds
 - Type: improvement
 - Category: slow tool
-- Status: open (measured)
+- Status: partly done (54a36de67 harness fix, 13125705c --until-hit early stop; emulator barrier pending)
 - Occurrences:
   - 2026-12-09 E9632: `a6700_gate_run ... --epoch 60000` took `real 6m0.758s` (g1) and `real 5m56.749s` (g2). The memory note "sim runs are cheap, about 60 s from a rung" applies to shorter windows. Each zero-hit verdict costs one full window. The dry run returned at once.
   - 2026-12-09 E9637: `wall_s` of the gated runs to epoch 60000 from rung e9590: 443 s, 511 s, 503 s (three in parallel); observer-free pair 380 s and 370 s (two in parallel). A rung-identity failure refuses in 4 s.
@@ -553,7 +553,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-041 Zero-hit CP gate runs need a positive control in the same run
 - Type: improvement
 - Category: process
-- Status: done for this run (controls added in g2; idea: make `a6700_gate_run` add them automatically)
+- Status: done (13125705c: automatic positive control gate)
 - Occurrences:
   - 2026-12-09 E9632: g1 had 8 CP gates and all were zero, and the raw `pc_gates.log` showed `first_vcpu=-1` for every gate. Without a control, a zero could be a dead gate path. g2 added three E9634 control gates (`6d1154`, `6cede8`, `1f5910`), which hit 1627, 1628 and 813 times, so the zeros in g2 are valid. That cost one extra 6-minute run.
 - Idea: `a6700_gate_run` appends a control set (a known-hit address per preset) to every gate file and fails the verdict when the controls stay at zero.
@@ -742,6 +742,20 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 runtime analysis: QmpClient kept one RESUME per cont and rescanned the queue every epoch; 5.6 ms/epoch rose to 23 ms/epoch, a 27100-epoch window took 330-510 s.
 
+### F-065 Co-sim not byte-identical under host load (experimental fold patch; synchronous path under test)
+- Type: bug
+- Category: runs/rungs
+- Status: in progress (implementer stress-testing the committed harness)
+- Occurrences:
+  - 2026-12-09 P-003A: run p003a-fold3 (uncommitted fold-sample patch) diverged by 4-8 CP instructions from epoch 33430 while a second run started next to it; suspected thin ordering margin for link frames released at a boundary.
+
+### F-066 Concurrent run starts: CP QEMU ENOMEM reading inputs over /mnt/c, run marked hung only after 300 s
+- Type: bug
+- Category: runs/rungs
+- Status: in progress
+- Occurrences:
+  - 2026-12-09 P-003A: two runs started at the same moment; CP exited after 1 s with "Cannot allocate memory", gate_run waited for its 300 s watchdog.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
@@ -781,7 +795,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Expected saving: about 8-10 turns per caller-chain question down to 1.
 
 ### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
-- Status: proposed; items 2 and 3 need owner decisions
+- Status: approved by the owner 2026-12-09; item 1 done (13125705c), item 4 not committed (no gain on a quiet host, one non-identical run), items 2/3 in progress
 - 1. Early stop: `a6700_gate_run --until-hit <labels>` stops once the gates of interest and a
   positive control have hit (the run is a prefix of the same run, no fidelity impact). Small to
   medium effort; e.g. 38 s instead of 145 s when the answer is in by epoch 40000.
