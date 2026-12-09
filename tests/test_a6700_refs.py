@@ -24,6 +24,9 @@ FN_E, FN_F = 0x200, 0x240      # BL pattern in a literal pool; BL pattern stradd
 POOL = 0x180
 TINFO, NAME, VTGROUP = 0x400, 0x420, 0x500
 VT = VTGROUP + 8                # address point (first slot)
+FN_G, FN_H, FN_I = 0x280, 0x2C0, 0x300   # TBB switch; string references; MMIO accessor
+STR1, STR2, STR3, H_POOL = 0x600, 0x610, 0x620, 0x2F0
+MMIO = 0xF5410000
 
 
 def _bl(src: int, dst: int, link: bool = True) -> bytes:
@@ -76,6 +79,24 @@ def make_blob() -> bytes:
     #    is a BL pattern to C that starts in the middle of the first instruction
     p1p2 = _bl(BASE + FN_F + 4, BASE + FN_C)
     put(FN_F, hw(0xB510, 0xF7FF) + p1p2 + hw(0xBF00, 0xBD10))
+    # G: push {r4,lr}; cmp r0,#2; bhi G+0x12; tbb [pc,r0]; table {2,3,2}+pad at G+0xA;
+    #    G+0xE: nop; G+0x10: movs r0,#1; G+0x12: pop {r4,pc}
+    put(FN_G, hw(0xB510, 0x2802, 0xD805, 0xE8DF, 0xF000) + bytes([2, 3, 2, 0])
+        + hw(0xBF00, 0x2001, 0xBD10))
+    # H: push {r4,lr}; adr r0,STR1; ldr r1,[pc,#lit] (= STR2); movw/movt r2 = STR3; pop {r4,pc}
+    adr_imm = (STR1 - ((FN_H + 2 + 4) & ~3)) // 4
+    lit_imm = (H_POOL - ((FN_H + 4 + 4) & ~3)) // 4
+    s3 = BASE + STR3
+    put(FN_H, hw(0xB510, 0xA000 | adr_imm, 0x4900 | lit_imm) + _mov16(False, 2, s3 & 0xFFFF)
+        + _mov16(True, 2, s3 >> 16) + hw(0xBD10))
+    put(H_POOL, struct.pack("<I", BASE + STR2))
+    put(STR1, b"hello\x00")
+    put(STR2, b"world\x00")
+    put(STR3, b"third one\x00")
+    # I: push {r4,lr}; movw/movt r3 = MMIO; ldr r0,[r3,#4]; str r0,[r3,#8]; adds r3,#0x10;
+    #    str r0,[r3,#4]; pop {r4,pc}
+    put(FN_I, hw(0xB510) + _mov16(False, 3, MMIO & 0xFFFF) + _mov16(True, 3, MMIO >> 16)
+        + hw(0x6858, 0x6098, 0x3310, 0x6058, 0xBD10))
     return bytes(b)
 
 
@@ -115,6 +136,46 @@ class RefsTest(unittest.TestCase):
         self.assertEqual((slots[0]["base"], slots[0]["slot"], slots[0]["class"]),
                          (BASE + VT, 1, "Foo::Bar"))
         self.assertEqual(len(r["words"]), 2)   # pool word and vtable slot
+
+    def test_switch_tbb_table_base_is_instruction_plus_4(self) -> None:
+        res = refs.cmd_switch(self.ix, BASE + FN_G + 6)
+        (t,) = res["tables"]
+        self.assertEqual((t["kind"], t["table"], t["count"], t["default"]),
+                         ("tbb", BASE + FN_G + 0xA, 3, BASE + FN_G + 0x12))
+        self.assertEqual([c["target"] for c in t["cases"]],
+                         [BASE + FN_G + 0xE, BASE + FN_G + 0x10, BASE + FN_G + 0xE])
+        # an address inside the function lists its tables too
+        self.assertEqual(refs.cmd_switch(self.ix, BASE + FN_G)["tables"][0]["insn"],
+                         BASE + FN_G + 6)
+        self.assertIn("cases 0x0, 0x2", refs.format_result("switch", res))
+
+    def test_switch_cases_are_index_edges(self) -> None:
+        r = self.ix.refs(BASE + FN_G + 0x10)
+        self.assertEqual([(c["kind"], c["site"]) for c in r["calls"]],
+                         [("tbb-case", BASE + FN_G + 6)])
+        # case targets are not function-entry candidates
+        self.assertEqual(self.ix.entry_flags(BASE + FN_G + 0x10), 0)
+
+    def test_strings_of_function(self) -> None:
+        res = refs.cmd_strings(self.ix, BASE + FN_H + 4)
+        got = [(x["kind"], x["string"]) for x in res["strings"]]
+        self.assertEqual(got, [("adr", "hello"), ("ldr-literal", "world"),
+                               ("movw/movt", "third one")])
+
+    def test_check_boundaries(self) -> None:
+        rows = refs.cmd_check(self.ix, [BASE + FN_C + 1, BASE + FN_C + 2, BASE + FN_C + 4,
+                                        BASE + FN_G + 0xA, 0x1000])["checks"]
+        self.assertEqual([r["status"] for r in rows],
+                         ["function-entry", "instruction-start", "mid-instruction",
+                          "in-data", "outside-image"])
+        self.assertTrue(rows[0]["thumb_bit"])
+        self.assertEqual(rows[2]["boundary"]["insn"], BASE + FN_C + 2)
+
+    def test_mmio_offsets_through_a_base(self) -> None:
+        res = refs.cmd_mmio(self.ix, MMIO)
+        self.assertFalse(res["table"])
+        got = {o["offset"]: (len(o["reads"]), len(o["writes"])) for o in res["offsets"]}
+        self.assertEqual(got, {4: (1, 0), 8: (0, 1), 0x14: (0, 1)})
 
     def test_mid_instruction_snaps_and_warns(self) -> None:
         res = refs.cmd_who(self.ix, BASE + FN_C + 4)

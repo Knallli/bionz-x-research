@@ -15,6 +15,12 @@ Usage, from the repository root:
     python -m tools.research.a6700_refs tree 0xB818B2 --depth 4
     python -m tools.research.a6700_refs vtable 0xD050AC
     python -m tools.research.a6700_refs vcalls --offset 0x64 --class DevCmdSetLineOut
+    python -m tools.research.a6700_refs switch 0x1BC13A [--case 0x19]   # TBB/TBH cases
+    python -m tools.research.a6700_refs strings 0x591F04  # strings a function references
+    python -m tools.research.a6700_refs check 0x6BB230 0x6CEF27         # entry / boundary
+    python -m tools.research.a6700_refs mmio 0xD4E3EC     # offsets through a base or table
+    python -m tools.research.a6700_refs mmio --census --prefix 0xF541 --pages
+    python -m tools.research.a6700_refs find 'dmm_module'  # strings by regex + references
     python -m tools.research.a6700_refs build            # (re)build and time the index
     ... --json, --image PATH --base 0x..., --engine auto|native|python
 
@@ -24,7 +30,8 @@ inline ADR strings and TBB/TBH tables; each code-site record carries its decode 
 (``conf``), only ``decoded`` records make entry candidates, and queries list only decoded calls
 that also pass a Capstone decode from their function entry (``--all`` shows the rest):
 
-* EDGE: Thumb-2 BL, BLX (to A32), B.W (T4, tail or long jump) and A32 BL/BLX immediates;
+* EDGE: Thumb-2 BL, BLX (to A32), B.W (T4, tail or long jump), A32 BL/BLX immediates, and the
+  case targets of TBB/TBH [pc, rm] tables (site = the TBB/TBH, table base = site + 4, F-045);
 * MOVW: MOVW+MOVT to the same register within 24 bytes whose value lies in the image;
 * WORD: aligned words whose value (Thumb bit cleared) lies in the image;
 * LDRL: LDR (literal) T1/T2 whose literal word lies in the image;
@@ -38,6 +45,9 @@ that also pass a Capstone decode from their function entry (``--all`` shows the 
 
 Not indexed: register-indirect calls other than the VCAL form, ADR, 16-bit B, B.cond, and
 pointers built arithmetically. "No callers" therefore means "no direct or table reference".
+``strings`` (per function, includes ADR), ``switch``, ``check`` and ``mmio`` decode with Capstone
+on demand; ``find`` and ``mmio --census`` reuse the raw scanner of ``cp_image_index`` (this is
+the one static-query entry point, F-030).
 """
 from __future__ import annotations
 
@@ -62,8 +72,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CRATE_DIR = REPO_ROOT / "tools" / "native" / "a6700-index"
 CACHE_DIR = REPO_ROOT / "artifacts" / ".cache" / "a6700_refs"   # git-ignored (.cache/)
 DEFAULT_PROGRAM = "cpapp-b.bin"
-FORMAT = "v2"
-MAGIC = b"A6IDX002"
+FORMAT = "v3"
+MAGIC = b"A6IDX003"
 MOVT_WINDOW = 24
 VCALL_WINDOW = 16
 NAME_MAX = 256
@@ -73,8 +83,9 @@ STRING_MAX = 256             # longest inline ADR string marked as data
 TBB_WINDOW = 16              # bytes searched backwards from TBB/TBH for `cmp rM,#imm8`
 BUILD_HINT = ("cargo build --release --manifest-path tools/native/a6700-index/Cargo.toml")
 
-K_BL, K_BLX, K_BW, K_A32_BL, K_A32_BLX = range(5)
-KIND_NAMES = {K_BL: "bl", K_BLX: "blx", K_BW: "b.w", K_A32_BL: "a32-bl", K_A32_BLX: "a32-blx"}
+K_BL, K_BLX, K_BW, K_A32_BL, K_A32_BLX, K_TBB, K_TBH = range(7)
+KIND_NAMES = {K_BL: "bl", K_BLX: "blx", K_BW: "b.w", K_A32_BL: "a32-bl", K_A32_BLX: "a32-blx",
+              K_TBB: "tbb-case", K_TBH: "tbh-case"}
 F_BL, F_BW, F_VSLOT, F_PROLOGUE, F_MOVW, F_VSLOT_ANON = 1, 2, 4, 8, 16, 64
 FLAG_NAMES = ((F_BL, "bl-target"), (F_BW, "b.w-target"), (F_VSLOT, "vtable-slot"),
               (F_PROLOGUE, "prologue"), (F_MOVW, "movw/movt"),
@@ -227,6 +238,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
     ai, na = 0, len(prologues)
     next_a = prologues[0] if na else n + 1
     abase = base & 3
+    tables: list[tuple] = []             # TBB/TBH offset, case count, is TBH
 
     def mark_string(pos: int, a: int) -> None:
         # ADR to a printable NUL-terminated string ahead: inline data up to the next word
@@ -295,6 +307,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
                         break
                     d += 2
                 if count:
+                    tables.append((pos, count, bool(h2 & 0x10)))
                     tlen = count * (2 if h2 & 0x10 else 1)
                     t = pos + 4
                     stop = min(n & ~1, t + ((tlen + 1) & ~1))
@@ -347,6 +360,22 @@ def build_index_python(data: bytes, base: int) -> bytes:
         q, _, robj = r2
         vcalls.append((voff, base + off, base + p, base + q, (robj << 8) | (rv << 4) | rf,
                        min(bnd[off >> 1], bnd[p >> 1], bnd[q >> 1])))
+
+    # TBB/TBH case targets: table base = instruction + 4 (F-045), target = base + 2 * entry.
+    for tpos, count, tbh in tables:
+        tb = tpos + 4
+        for k in range(count):
+            if tbh:
+                if tb + 2 * k + 2 > n:
+                    break
+                e = hw(tb + 2 * k)
+            else:
+                if tb + k + 1 > n:
+                    break
+                e = data[tb + k]
+            t = tb + 2 * e
+            if t < n:
+                edges.append((base + t, base + tpos, K_TBH if tbh else K_TBB, bnd[tpos >> 1]))
 
     words_arr = array("I")
     words_arr.frombytes(data[: n & ~3])
@@ -444,7 +473,7 @@ def build_index_python(data: bytes, base: int) -> bytes:
         ranges.append((base + 2 * i, base + 2 * j, k))
         i = j
 
-    edges.sort()
+    edges = sorted(set(edges))
     movs.sort()
     words.sort()
     ldrs.sort()
@@ -711,7 +740,7 @@ class Index:
             if not keep("calls", c):
                 continue
             fn = self._fn(src)
-            check = "unchecked"
+            check = None if kind in (K_TBB, K_TBH) else "unchecked"
             if kind in (K_BL, K_BLX, K_BW) and fn is not None:
                 # second, independent check: Capstone decode from the snapped entry
                 b = self.boundary(fn, src)
@@ -1105,6 +1134,492 @@ def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool, *,
     return res
 
 
+# ---- decoding helpers (switch, strings, check, mmio) --------------------------------
+
+STR_MIN = 2
+STR_SHOW = 120
+
+
+def _cs(detail: bool = True):
+    import capstone
+    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
+    md.detail = detail
+    return md
+
+
+def fn_end(ix: Index, entry: int) -> int:
+    """End of the function at ``entry``: the next strong entry candidate (at most FAR_ENTRY)."""
+    t = ix.t["ENTR"]
+    i = bisect.bisect_right(t.cols[0], entry)
+    while i < t.rows:
+        if t.cols[1][i] & STRONG:
+            return min(t.cols[0][i], entry + FAR_ENTRY, ix.base + ix.size)
+        i += 1
+    return min(entry + FAR_ENTRY, ix.base + ix.size)
+
+
+def decode(ix: Index, start: int, end: int):
+    """Capstone instructions in [start, end), jumping over the index's literal pools and
+    branch tables; stops at the first undecodable bytes."""
+    md = _cs()
+    d = ix.t["DATA"]
+    j = bisect.bisect_right(d.cols[1], start)
+    pos = start
+    while pos < end:
+        stop = end
+        nxt = None
+        if j < d.rows and d.cols[0][j] < end:
+            nxt = (max(d.cols[0][j], pos), d.cols[1][j])
+            stop = nxt[0]
+        last = pos
+        for ins in md.disasm(ix.data[pos - ix.base:stop - ix.base], pos):
+            yield ins
+            last = ins.address + ins.size
+        if nxt is None or last < nxt[0]:
+            return
+        pos = nxt[1]
+        j += 1
+
+
+def read_cstr(ix: Index, addr: int) -> str | None:
+    """Printable NUL-terminated string of at least STR_MIN characters at ``addr``."""
+    off = addr - ix.base
+    if off < 0 or off >= ix.size:
+        return None
+    end = ix.data.find(b"\0", off, off + 1024)
+    if end < 0 or end - off < STR_MIN:
+        return None
+    raw = ix.data[off:end]
+    if any(not (0x20 <= c < 0x7F or c in (9, 10, 13)) for c in raw):
+        return None
+    return raw.decode("ascii")
+
+
+def _sign(op) -> int:
+    disp = op.mem.disp
+    return -disp if getattr(op, "subtracted", False) and disp > 0 else disp
+
+
+def pc_values(ins) -> tuple[str, int, int | None] | None:
+    """(kind, value, literal address) for a PC-relative ADR/ADDW/SUBW/LDR literal."""
+    from capstone import arm
+    mn = ins.mnemonic.split(".")[0]
+    ops = ins.operands
+    pc4 = (ins.address + 4) & ~3
+    if mn == "adr" and len(ops) == 2 and ops[1].type == arm.ARM_OP_IMM:
+        return "adr", (pc4 + ops[1].imm) & 0xFFFFFFFF, None
+    if mn in ("addw", "subw", "add", "sub") and len(ops) == 3 \
+            and ops[1].type == arm.ARM_OP_REG and ops[1].reg == arm.ARM_REG_PC \
+            and ops[2].type == arm.ARM_OP_IMM:
+        v = pc4 + ops[2].imm if mn.startswith("add") else pc4 - ops[2].imm
+        return "adr", v & 0xFFFFFFFF, None
+    if mn == "ldr" and len(ops) == 2 and ops[1].type == arm.ARM_OP_MEM \
+            and ops[1].mem.base == arm.ARM_REG_PC and not ops[1].mem.index:
+        lit = pc4 + _sign(ops[1])
+        return "ldr-literal", None, lit
+    return None
+
+
+def cmd_strings(ix: Index, addr: int) -> dict:
+    """Strings a function references through LDR literals, MOVW/MOVT pairs and ADR."""
+    if not ix.in_image(addr & ~1):
+        return _outside(ix, addr)
+    q = addr & ~1
+    fn = ix.function_of(q, accept_self=True)
+    entry = fn["entry"] if fn else q
+    end = fn_end(ix, entry)
+    from capstone import arm
+    out = []
+    movw: dict[int, tuple[int, int]] = {}
+    count = 0
+    last = entry
+    for ins in decode(ix, entry, end):
+        count += 1
+        last = ins.address + ins.size
+        mn = ins.mnemonic.split(".")[0]
+        hit = None
+        site = ins.address
+        pv = pc_values(ins)
+        if pv:
+            kind, val, lit = pv
+            if lit is not None:
+                val = ix.word(lit)
+            if val is not None:
+                hit = (kind, val, lit)
+        elif mn == "movw" and len(ins.operands) == 2 and ins.operands[1].type == arm.ARM_OP_IMM:
+            movw[ins.operands[0].reg] = (ins.operands[1].imm & 0xFFFF, ins.address)
+        elif mn == "movt" and len(ins.operands) == 2 and ins.operands[0].reg in movw:
+            lo, site = movw.pop(ins.operands[0].reg)
+            hit = ("movw/movt", ((ins.operands[1].imm & 0xFFFF) << 16) | lo, None)
+        if hit is None:
+            continue
+        kind, val, lit = hit
+        s = read_cstr(ix, val)
+        via = None
+        if s is None:                    # one level of indirection: a pointer to a string
+            p = ix.word(val) if val % 4 == 0 else None
+            if p is not None:
+                s = read_cstr(ix, p)
+                via = p if s is not None else None
+        if s is None:
+            continue
+        rec = {"site": site, "kind": kind, "addr": val, "string": s}
+        if lit is not None:
+            rec["literal"] = lit
+        if via is not None:
+            rec["via_pointer"] = via
+        out.append(rec)
+    return {"query": addr, "function": fn, "entry": entry, "end": end, "decoded_to": last,
+            "instructions": count, "strings": out}
+
+
+def cmd_check(ix: Index, addrs: Sequence[int]) -> dict:
+    """Instruction-boundary check (F-008) for each address: function entry, instruction
+    start, mid-instruction (with the covering instruction), in data, or outside the image."""
+    rows = []
+    for a in addrs:
+        q = a & ~1
+        row: dict = {"query": a, "addr": q, "thumb_bit": bool(a & 1)}
+        if not ix.in_image(q):
+            row.update(status="outside-image")
+            rows.append(row)
+            continue
+        dr = ix.data_range(q)
+        if dr:
+            row.update(status="in-data", data={"start": dr[0], "end": dr[1],
+                       "kind": "literal pool" if dr[2] == DATA_POOL else "branch table"})
+            rows.append(row)
+            continue
+        flags = ix.entry_flags(q)
+        fn = ix.function_of(q, accept_self=True)
+        row["function"] = fn
+        if fn is None:
+            row.update(status="unknown", reason="no function-entry candidate before it")
+        elif fn["distance"] == 0:
+            row.update(status="function-entry", flags=flag_names(flags),
+                       weak=not flags & STRONG)
+        else:
+            b = ix.boundary(fn["entry"], q)
+            row["boundary"] = b
+            row["status"] = {"boundary": "instruction-start"}.get(b["status"], b["status"])
+        rows.append(row)
+    return {"checks": rows}
+
+
+def find_tbb(ix: Index, addr: int) -> dict | None:
+    """The TBB/TBH [pc, rm] at ``addr``: cases, targets, case count source, default."""
+    off = addr - ix.base
+    if off < 0 or off + 4 > ix.size:
+        return None
+    h1, h2 = struct.unpack_from("<HH", ix.data, off)
+    if h1 != 0xE8DF or (h2 & 0xFFE0) != 0xF000:
+        return None
+    tbh = bool(h2 & 0x10)
+    rm = h2 & 0xF
+    table = addr + 4
+    count, source, default = None, None, None
+    fn = ix.function_of(addr)
+    if fn and fn["entry"] < addr:
+        insns = list(decode(ix, fn["entry"], addr + 4))
+        from capstone import arm
+        regname = f"r{rm}" if rm < 13 else None
+        for k in range(len(insns) - 1, max(-1, len(insns) - 10), -1):
+            ins = insns[k]
+            mn = ins.mnemonic.split(".")[0]
+            ops = ins.operands
+            if mn.startswith("b") and len(mn) >= 3 and mn[1:] in ("hi", "hs", "cs", "gt", "ge") \
+                    and ops and ops[0].type == arm.ARM_OP_IMM and default is None:
+                default = ops[0].imm
+            if mn == "cmp" and len(ops) == 2 and ops[1].type == arm.ARM_OP_IMM \
+                    and ins.op_str.split(",")[0].strip() == regname:
+                count = ops[1].imm + 1
+                source = f"cmp {regname}, #0x{ops[1].imm:X} at 0x{ins.address:X}"
+                break
+    if count is None:
+        dr = ix.data_range(table)
+        if dr and dr[2] == DATA_TABLE and dr[0] == table:
+            count = (dr[1] - dr[0]) // (2 if tbh else 1)
+            source = "index branch-table range (upper bound; may include padding)"
+    return {"insn": addr, "kind": "tbh" if tbh else "tbb", "rm": rm, "table": table,
+            "count": count, "count_source": source, "default": default}
+
+
+def case_ranges(ks: Sequence[int]) -> str:
+    """[0x19, 0x1A, 0x1B, 0x38] -> '0x19-0x1B, 0x38'."""
+    out, i = [], 0
+    while i < len(ks):
+        j = i
+        while j + 1 < len(ks) and ks[j + 1] == ks[j] + 1:
+            j += 1
+        out.append(f"0x{ks[i]:X}" if i == j else f"0x{ks[i]:X}-0x{ks[j]:X}")
+        i = j + 1
+    return ", ".join(out)
+
+
+def cmd_switch(ix: Index, addr: int, count: int | None = None,
+               case: int | None = None) -> dict:
+    """Decode the TBB/TBH jump table at ``addr`` (table base = instruction + 4); for any other
+    address, every TBB/TBH in its function."""
+    if not ix.in_image(addr & ~1):
+        return _outside(ix, addr)
+    q = addr & ~1
+    sw = find_tbb(ix, q)
+    tables = []
+    if sw is None:
+        fn = ix.function_of(q, accept_self=True)
+        if fn is None:
+            raise RefsError(f"0x{q:x}: not a TBB/TBH and no function around it")
+        for ins in decode(ix, fn["entry"], fn_end(ix, fn["entry"])):
+            if ins.mnemonic in ("tbb", "tbh") and "[pc," in ins.op_str:
+                t = find_tbb(ix, ins.address)
+                if t:
+                    tables.append(t)
+        if not tables:
+            raise RefsError(f"0x{q:x}: no TBB/TBH [pc, rm] at the address or in fn "
+                            f"0x{fn['entry']:x}")
+    else:
+        tables.append(sw)
+    for t in tables:
+        n = count if count is not None and len(tables) == 1 else t["count"]
+        if n is None:
+            t["error"] = "case count unknown (no cmp rm,#imm before it); pass --count"
+            t["cases"] = []
+            continue
+        if count is not None:
+            t["count"], t["count_source"] = n, "--count"
+        cases = []
+        for k in range(n):
+            if t["kind"] == "tbh":
+                w = ix.data[t["table"] - ix.base + 2 * k:t["table"] - ix.base + 2 * k + 2]
+                if len(w) < 2:
+                    break
+                e = int.from_bytes(w, "little")
+            else:
+                if t["table"] - ix.base + k >= ix.size:
+                    break
+                e = ix.data[t["table"] - ix.base + k]
+            cases.append({"case": k, "entry": e, "target": t["table"] + 2 * e})
+        t["cases"] = cases
+    return {"query": addr, "case": case, "tables": tables}
+
+
+# MMIO access map (F-014) ------------------------------------------------------------
+
+_LOAD_SIZES = {"ldr": 4, "ldrb": 1, "ldrh": 2, "ldrsb": 1, "ldrsh": 2, "ldrd": 8, "ldrex": 4}
+_STORE_SIZES = {"str": 4, "strb": 1, "strh": 2, "strd": 8, "strex": 4}
+
+
+def _value_sites(ix: Index, value: int) -> list[dict]:
+    """MOVW/MOVT and LDR-literal sites that put ``value`` in a register (``rd`` known)."""
+    sites = []
+    if ix.in_image(value & ~1):
+        r = ix.refs(value, code=False)
+        for m in r["movw_movt"]:
+            sites.append({"site": m["site"], "kind": "movw/movt", "reg": m["rd"]})
+        for ld in r["ldr_literal"]:
+            sites.append({"site": ld["site"], "kind": "ldr-literal", "reg": ld["rt"]})
+    else:
+        from tools.research.cp_image_index import Image
+        img = getattr(ix, "_raw_image", None)
+        if img is None:
+            img = ix._raw_image = Image(ix.data, ix.base)
+        for ref in img.xrefs(value):
+            if ref.mode != "thumb" or ref.kind not in ("movw/movt", "ldr"):
+                continue
+            off = ref.addr - ix.base
+            h1, h2 = struct.unpack_from("<HH", ix.data + b"\0\0", off)
+            if ref.kind == "ldr":
+                reg = (h1 >> 8) & 7 if (h1 & 0xF800) == 0x4800 else h2 >> 12
+            else:
+                reg = (h2 >> 8) & 0xF
+            sites.append({"site": ref.addr, "kind": "movw/movt" if ref.kind != "ldr"
+                          else "ldr-literal", "reg": reg})
+    sites.sort(key=lambda s: s["site"])
+    return sites
+
+
+def trace_base(ix: Index, site: dict, value: int, table: bool, max_insns: int = 160) -> dict:
+    """Linear decode from a materializing site: accesses ``[rB, #off]`` through registers
+    that hold ``value`` (+ a constant), or, with ``table``, through registers loaded from it."""
+    from capstone import arm, CsError
+    fn = ix.function_of(site["site"])
+    end = fn_end(ix, fn["entry"]) if fn else site["site"] + 0x400
+    idreg = {getattr(arm, f"ARM_REG_R{k}"): k for k in range(9)}
+    idreg.update({arm.ARM_REG_SB: 9, arm.ARM_REG_SL: 10, arm.ARM_REG_FP: 11,
+                  arm.ARM_REG_IP: 12, arm.ARM_REG_LR: 14})
+    held: dict[int, tuple[str, int]] = {}     # reg -> ("base"|"unit", delta)
+    started = False
+    accesses, args = [], []
+    pending_movt = site["kind"] == "movw/movt"
+    lo = fn["entry"] if fn else site["site"]
+    for ins, followed in _follow(ix, site["site"], lo, end, max_insns):
+        mn = ins.mnemonic.split(".")[0]
+        ops = ins.operands
+        if not started:
+            if pending_movt:
+                if mn == "movt" and ops and idreg.get(ops[0].reg) == site["reg"]:
+                    held[site["reg"]] = ("base", 0)
+                    started = True
+                continue
+            held[site["reg"]] = ("base", 0)
+            started = True
+            continue
+        if mn in ("bl", "blx"):
+            for r in (0, 1, 2, 3):
+                if r in held and ops and ops[0].type == arm.ARM_OP_IMM:
+                    args.append({"site": ins.address, "reg": r, "fn": ops[0].imm & ~1,
+                                 "held": held[r][0], "delta": held[r][1]})
+            for r in (0, 1, 2, 3, 12, 14):
+                held.pop(r, None)
+            continue
+        size = _LOAD_SIZES.get(mn) or _STORE_SIZES.get(mn)
+        mem = next((o for o in ops if o.type == arm.ARM_OP_MEM), None)
+        if size and mem is not None and idreg.get(mem.mem.base) in held:
+            kind, delta = held[idreg[mem.mem.base]]
+            rec = {"site": ins.address, "dir": "read" if mn in _LOAD_SIZES else "write",
+                   "size": size, "via": kind, "text": f"{ins.mnemonic} {ins.op_str}"}
+            if mem.mem.index:
+                rec["offset"] = None
+                rec["index"] = f"r{idreg.get(mem.mem.index, '?')}"
+                rec["delta"] = delta
+            else:
+                rec["offset"] = delta + _sign(mem)
+            accesses.append(rec)
+            dst = idreg.get(ops[0].reg) if ops and ops[0].type == arm.ARM_OP_REG else None
+            if table and kind == "base" and mn == "ldr" and dst is not None:
+                held[dst] = ("unit", 0)
+                continue
+        try:
+            _r, w = ins.regs_access()
+        except CsError:
+            w = []
+        written = {idreg[x] for x in w if x in idreg}
+        if mn in ("add", "adds", "sub", "subs", "addw", "subw") and len(ops) in (2, 3) \
+                and ops[-1].type == arm.ARM_OP_IMM and ops[-2].type == arm.ARM_OP_REG \
+                and idreg.get(ops[-2].reg) in held and idreg.get(ops[0].reg) is not None:
+            kind, delta = held[idreg[ops[-2].reg]]
+            imm = ops[-1].imm if mn.startswith("add") else -ops[-1].imm
+            held[idreg[ops[0].reg]] = (kind, delta + imm)
+            continue
+        if mn in ("mov", "movs") and len(ops) == 2 and ops[1].type == arm.ARM_OP_REG \
+                and idreg.get(ops[1].reg) in held and idreg.get(ops[0].reg) is not None:
+            held[idreg[ops[0].reg]] = held[idreg[ops[1].reg]]
+            continue
+        for r in written:
+            held.pop(r, None)
+        if mn == "bx" or (mn == "b" and not followed):
+            break
+        if mn == "pop" and "pc" in ins.op_str:
+            break
+        if not held:
+            break
+    return {"site": site["site"], "kind": site["kind"], "reg": site["reg"],
+            "function": fn["entry"] if fn else None, "accesses": accesses, "args": args}
+
+
+def _follow(ix: Index, start: int, lo: int, hi: int, max_insns: int, max_jumps: int = 4):
+    """Linear decode from ``start`` that follows unconditional ``b`` to a target inside
+    [lo, hi) (at most ``max_jumps`` times, never into decoded code). Yields
+    ``(instruction, followed)``; ``followed`` is True for a ``b`` the walk continues at."""
+    from capstone import arm
+    pos, jumps, n, seen = start, 0, 0, set()
+    while True:
+        nxt = None
+        for ins in decode(ix, pos, hi):
+            n += 1
+            if n > max_insns or ins.address in seen:
+                return
+            seen.add(ins.address)
+            mn = ins.mnemonic.split(".")[0]
+            if mn == "b" and ins.operands and ins.operands[0].type == arm.ARM_OP_IMM:
+                t = ins.operands[0].imm
+                if jumps < max_jumps and lo <= t < hi and t not in seen:
+                    yield ins, True
+                    nxt = t
+                    break
+            yield ins, False
+        if nxt is None:
+            return
+        pos, jumps = nxt, jumps + 1
+
+
+def cmd_mmio(ix: Index, value: int, table: bool | None = None) -> dict:
+    """Offsets accessed through a base value (an MMIO base constant, or with ``table`` a table
+    of unit bases in the image), split into reads and writes."""
+    if table is None:
+        table = ix.in_image(value)
+    sites = _value_sites(ix, value)
+    traces = [trace_base(ix, s, value, table) for s in sites]
+    offs: dict = {}
+    indexed = []
+    args = []
+    for t in traces:
+        for a in t["accesses"]:
+            if table and a["via"] == "base":
+                continue                  # the table load itself
+            if a["offset"] is None:
+                indexed.append(dict(a, function=t["function"]))
+                continue
+            o = offs.setdefault(a["offset"], {"read": [], "write": []})
+            o[a["dir"]].append({"site": a["site"], "size": a["size"], "function": t["function"]})
+        for g in t["args"]:
+            args.append(dict(g, function=t["function"]))
+    rows = [{"offset": k, "reads": v["read"], "writes": v["write"]}
+            for k, v in sorted(offs.items())]
+    return {"value": value, "table": table, "sites": len(sites),
+            "sites_without_access": [t["site"] for t in traces if not t["accesses"]],
+            "offsets": rows, "indexed": indexed, "passed_as_argument": args,
+            "limits": MMIO_LIMITS}
+
+
+MMIO_LIMITS = ("linear decode from each site that materializes the value, within its function; "
+               "a register is followed through mov and add/sub #imm and dropped when written or "
+               "clobbered by a call. Accessors that take the base as an argument are listed under "
+               "'passed as argument' (their own accesses are not traced). Unconditional b is "
+               "followed up to 4 times; conditional branches are not.")
+
+
+def cmd_find(ix: Index, pattern: str, limit: int = 40) -> dict:
+    """Strings matching ``pattern`` and their references (MOVW/MOVT, LDR literal, pointer
+    words; ADR is found per function by ``strings``)."""
+    from tools.research.cp_image_index import Image
+    img = Image(ix.data, ix.base)
+    hits = img.strings(pattern)
+    out = []
+    for va, text in hits[:limit]:
+        r = ix.refs(va, code=False)
+        out.append({"addr": va, "string": text[:STR_SHOW], "refs": {
+            "movw_movt": [{"site": m["site"], "function": m["function"]} for m in r["movw_movt"]],
+            "ldr_literal": [{"site": x["site"], "function": x["function"]} for x in r["ldr_literal"]],
+            "words": [w["addr"] for w in r["words"]]}})
+    return {"pattern": pattern, "total": len(hits), "shown": len(out), "strings": out}
+
+
+def cmd_mmio_census(ix: Index, prefix: str | None, pages: bool) -> dict:
+    """MMIO constants (0xF0000000..0xF3FFFFFF or ``prefix``) referenced by Thumb code."""
+    from tools.research import cp_image_index as cpi
+    img = cpi.Image(ix.data, ix.base)
+    lo, hi = cpi.MMIO_LO, cpi.MMIO_HI
+    if prefix:
+        digits = len(prefix.lower().removeprefix("0x"))
+        lo = int(prefix, 16) << (32 - 4 * digits)
+        hi = lo | ((1 << (32 - 4 * digits)) - 1)
+    groups: dict[int, list] = {}
+    for v, rs in img.by_value().items():
+        if lo <= v <= hi:
+            rs = [r for r in rs if r.mode == "thumb"]
+            if rs:
+                groups.setdefault(v >> 12 << 12 if pages else v, []).extend(rs)
+    rows = []
+    for k in sorted(groups):
+        rs = sorted(groups[k])
+        fns = {ix._fn(r.addr) for r in rs}
+        rows.append({"key": k, "refs": len(rs), "functions": len(fns),
+                     "sites": [] if pages else [{"site": r.addr, "kind": r.kind,
+                                                 "function": ix._fn(r.addr)} for r in rs]})
+    return {"lo": lo, "hi": hi, "pages": pages, "rows": rows}
+
+
 # ---- text output -------------------------------------------------------------
 
 def _h(v) -> str:
@@ -1132,6 +1647,12 @@ def _fmt_refs(refs: dict, lines: list[str], indent: str = "  ") -> None:
     lines.append(f"{indent}b.w (tail call or long jump): {len(tails)}")
     for c in tails:
         lines.append(f"{indent}  {_h(c['site'])} b.w      in fn {_h(c['function'])}{_conf(c)}")
+    cases = [c for c in calls if c["kind"] in ("tbb-case", "tbh-case")]
+    if cases:
+        lines.append(f"{indent}switch cases (TBB/TBH table targets): {len(cases)}")
+        for c in cases:
+            lines.append(f"{indent}  {_h(c['site'])} {c['kind']:<8} in fn {_h(c['function'])}"
+                         f"{_conf(c)}  (`switch {_h(c['site'])}` for the case numbers)")
     lines.append(f"{indent}movw/movt: {len(refs['movw_movt'])}")
     for m in refs["movw_movt"]:
         lines.append(f"{indent}  {_h(m['site'])} r{m['rd']} = {_h(m['value'])} "
@@ -1262,6 +1783,96 @@ def format_result(cmd: str, res: dict) -> str:
                 lines.append(f"    blx {_h(s['blx'])} obj r{s['obj_reg']} = {s['obj_source']}"
                              f"{_conf(s)}{' ' + ' '.join(marks) if marks else ''}")
         lines.append("  limits: " + res["limits"])
+    elif cmd == "switch":
+        for t in res["tables"]:
+            lines.append(f"{t['kind']} [pc, r{t['rm']}] at {_h(t['insn'])}: table {_h(t['table'])} "
+                         f"(instruction + 4), {t['count'] if t['count'] is not None else '?'} "
+                         f"cases ({t['count_source'] or '-'})"
+                         + (f", default {_h(t['default'])}" if t.get("default") else ""))
+            if t.get("error"):
+                lines.append(f"  {t['error']}")
+            if res.get("case") is not None:
+                for c in t["cases"]:
+                    if c["case"] == res["case"]:
+                        lines.append(f"  case 0x{c['case']:X} ({c['case']}): {_h(c['target'])}")
+                continue
+            by_t: dict = {}
+            for c in t["cases"]:
+                by_t.setdefault(c["target"], []).append(c["case"])
+            for tgt, ks in sorted(by_t.items(), key=lambda kv: kv[1][0]):
+                lines.append(f"  {_h(tgt)}: case{'s' if len(ks) > 1 else ''} {case_ranges(ks)}")
+    elif cmd == "strings":
+        fn = res.get("function")
+        lines.append(f"strings of fn {_h(res['entry'])} (to {_h(res['end'])}, "
+                     f"{res['instructions']} instructions decoded to {_h(res['decoded_to'])})")
+        if fn and fn["distance"]:
+            lines.append("  " + _fmt_fn(fn))
+        for r in res["strings"]:
+            via = f" via *{_h(r['via_pointer'])}" if "via_pointer" in r else ""
+            lit = f" [{_h(r['literal'])}]" if "literal" in r else ""
+            text = r["string"] if len(r["string"]) <= STR_SHOW else r["string"][:STR_SHOW] + "..."
+            lines.append(f"  {_h(r['site'])} {r['kind']:<11}{lit} {_h(r['addr'])}{via} {text!r}")
+        if not res["strings"]:
+            lines.append("  no string references (LDR literal, MOVW/MOVT, ADR) in the decoded range")
+    elif cmd == "check":
+        for r in res["checks"]:
+            q = f"{_h(r['query'])}" + (" (Thumb bit stripped)" if r["thumb_bit"] else "")
+            st = r["status"]
+            if st == "function-entry":
+                d = f"function entry [{', '.join(r['flags']) or '-'}]" + \
+                    (" (weak: no decoded call, prologue or RTTI slot)" if r["weak"] else "")
+            elif st == "instruction-start":
+                d = (f"instruction start ({r['boundary']['text']}) in fn "
+                     f"{_h(r['function']['entry'])} +0x{r['function']['distance']:X}")
+            elif st == "mid-instruction":
+                b = r["boundary"]
+                d = (f"MID-INSTRUCTION: inside {_h(b['insn'])} ({b['text']}) in fn "
+                     f"{_h(r['function']['entry'])}")
+            elif st == "in-data":
+                d = (f"in a {r['data']['kind']} {_h(r['data']['start'])}..{_h(r['data']['end'])}, "
+                     "not code")
+            elif st == "outside-image":
+                d = "outside the image (RAM or MMIO; a6700_ram reads RAM at a rung)"
+            else:
+                d = f"{st}" + (f" from fn {_h(r['function']['entry'])}" if r.get("function") else "")
+            lines.append(f"{q}: {d}")
+    elif cmd == "mmio":
+        lines.append(f"mmio {_h(res['value'])} ({'table of unit bases' if res['table'] else 'base'}"
+                     f"): {res['sites']} materializing site(s), {len(res['offsets'])} offset(s)")
+        for o in res["offsets"]:
+            def _ls(xs):
+                return ", ".join(f"{_h(x['site'])}/{x['size']}" for x in xs[:6]) + \
+                    (f" +{len(xs) - 6}" if len(xs) > 6 else "")
+            lines.append(f"  +0x{o['offset'] & 0xFFFFFFFF:03X}  R {len(o['reads']):3} "
+                         f"{_ls(o['reads']):<40} W {len(o['writes']):3} {_ls(o['writes'])}")
+        for a in res["indexed"]:
+            lines.append(f"  indexed {a['dir']:<5} {_h(a['site'])} {a['text']} in fn "
+                         f"{_h(a['function'])}")
+        for g in res["passed_as_argument"]:
+            lines.append(f"  passed as r{g['reg']} ({g['held']}+0x{g['delta']:X}) to fn "
+                         f"{_h(g['fn'])} at {_h(g['site'])}")
+        if res["sites_without_access"]:
+            lines.append("  sites with no decoded access: " +
+                         ", ".join(_h(x) for x in res["sites_without_access"][:20]))
+        lines.append("  limits: " + res["limits"])
+    elif cmd == "find":
+        lines.append(f"find {res['pattern']!r}: {res['total']} string(s), {res['shown']} shown")
+        for s_ in res["strings"]:
+            r = s_["refs"]
+            lines.append(f"  {_h(s_['addr'])} {s_['string']!r}")
+            for m in r["movw_movt"]:
+                lines.append(f"    movw/movt {_h(m['site'])} in fn {_h(m['function'])}")
+            for m in r["ldr_literal"]:
+                lines.append(f"    ldr literal {_h(m['site'])} in fn {_h(m['function'])}")
+            for w in r["words"]:
+                lines.append(f"    pointer word {_h(w)}")
+        lines.append("  (ADR references are per function: `strings <fn>`)")
+    elif cmd == "census":
+        for r in res["rows"]:
+            label = f"page {_h(r['key'])}" if res["pages"] else _h(r["key"])
+            lines.append(f"{label}: {r['refs']} refs, {r['functions']} functions")
+            for x in r["sites"]:
+                lines.append(f"  {_h(x['site'])} {x['kind']:<9} in fn {_h(x['function'])}")
     elif cmd == "build":
         lines.append(json.dumps(res, indent=1))
     return "\n".join(lines)
@@ -1333,6 +1944,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--in-function", type=_int, help="only sites in the function containing ADDR")
     p.add_argument("--obj", help="object source: a kind (this/arg0, argument, global, "
                                  "call-result, other) or a substring such as 0x1A79BE0 or +0x1C]")
+    p = sub.add_parser("switch", parents=[common],
+                       help="TBB/TBH jump table at ADDR (or every table in its function)")
+    p.add_argument("addr", type=_int)
+    p.add_argument("--count", type=_int, help="case count when no cmp precedes the table")
+    p.add_argument("--case", type=_int, help="print only this case index")
+    p = sub.add_parser("strings", parents=[common],
+                       help="strings referenced by the function containing ADDR")
+    p.add_argument("addr", type=_int)
+    p = sub.add_parser("check", parents=[common],
+                       help="function entry / instruction start / mid-instruction per address")
+    p.add_argument("addrs", type=_int, nargs="+")
+    p = sub.add_parser("mmio", parents=[common],
+                       help="offsets read and written through a base (or a table of bases)")
+    p.add_argument("value", type=_int, nargs="?")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--table", dest="table", action="store_true", default=None,
+                   help="VALUE is a table of unit bases (default when VALUE is in the image)")
+    g.add_argument("--direct", dest="table", action="store_false",
+                   help="VALUE is the base itself (default when VALUE is outside the image)")
+    p.add_argument("--census", action="store_true",
+                   help="list MMIO constants referenced by code (cp_image_index mmio)")
+    p.add_argument("--prefix", help="with --census: hex prefix such as 0xF541")
+    p.add_argument("--pages", action="store_true", help="with --census: counts per 4 KiB page")
+    p = sub.add_parser("find", parents=[common],
+                       help="strings matching a regex and their references")
+    p.add_argument("pattern")
+    p.add_argument("--limit", type=int, default=40)
     sub.add_parser("build", parents=[common], help="(re)build the index and report timings")
     args = ap.parse_args(argv)
     try:
@@ -1354,6 +1992,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                 res = cmd_tree(ix, args.addr, args.depth, all_conf=args.all_conf)
             elif args.cmd == "vtable":
                 res = cmd_vtable(ix, args.addr)
+            elif args.cmd == "switch":
+                res = cmd_switch(ix, args.addr, args.count, args.case)
+            elif args.cmd == "strings":
+                res = cmd_strings(ix, args.addr)
+            elif args.cmd == "check":
+                res = cmd_check(ix, args.addrs)
+            elif args.cmd == "find":
+                res = cmd_find(ix, args.pattern, args.limit)
+            elif args.cmd == "mmio":
+                if args.census:
+                    res = cmd_mmio_census(ix, args.prefix, args.pages)
+                    args.cmd = "census"
+                elif args.value is None:
+                    raise RefsError("mmio needs VALUE, or --census")
+                else:
+                    res = cmd_mmio(ix, args.value, args.table)
             else:
                 res = cmd_vcalls(ix, args.offset, args.cls, args.local,
                                  in_function=args.in_function, obj=args.obj,

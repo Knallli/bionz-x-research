@@ -17,7 +17,7 @@ use std::fs;
 use std::io::Write;
 use std::process::ExitCode;
 
-const MAGIC: &[u8; 8] = b"A6IDX002";
+const MAGIC: &[u8; 8] = b"A6IDX003";
 const MOVT_WINDOW: usize = 24; // bytes after a MOVW that may hold its MOVT
 const VCALL_WINDOW: usize = 16; // bytes searched backwards for each LDR of a virtual call
 const NAME_MAX: usize = 256;
@@ -38,6 +38,8 @@ const K_BLX: u32 = 1;
 const K_BW: u32 = 2;
 const K_A32_BL: u32 = 3;
 const K_A32_BLX: u32 = 4;
+const K_TBB: u32 = 5; // case target of a TBB table (site = the TBB instruction)
+const K_TBH: u32 = 6; // case target of a TBH table
 
 // entry flags
 const F_BL: u32 = 1;
@@ -269,6 +271,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     let mut ai = 0usize;
     let na = prologues.len();
     let mut next_a = if na > 0 { prologues[0] } else { n + 1 };
+    let mut tables: Vec<(usize, usize, bool)> = Vec::new(); // instruction offset, cases, tbh
     while pos + 2 <= n {
         if pos >= next_a {
             while ai < na && prologues[ai] <= pos {
@@ -331,6 +334,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
                     d += 2;
                 }
                 if count > 0 {
+                    tables.push((pos, count, (h2 & 0x10) != 0));
                     let tlen = count * if (h2 & 0x10) != 0 { 2 } else { 1 };
                     let mut t = pos + 4;
                     let stop = (n & !1).min(t + ((tlen + 1) & !1));
@@ -385,6 +389,28 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
             if let Some((q, _, robj)) = back_ldr(p, &|rt, _rn, imm| rt == rv && imm == 0) {
                 let c = bnd[off >> 1].min(bnd[p >> 1]).min(bnd[q >> 1]) as u32;
                 vcalls.push([voff, img.va(off), img.va(p), img.va(q), (robj << 8) | (rv << 4) | rf, c]);
+            }
+        }
+    }
+
+    // TBB/TBH case targets: table base = instruction + 4, target = base + 2 * entry
+    for &(tpos, count, tbh) in &tables {
+        let tb = tpos + 4;
+        for k in 0..count {
+            let e = if tbh {
+                if tb + 2 * k + 2 > n {
+                    break;
+                }
+                img.hw(tb + 2 * k) as usize
+            } else {
+                if tb + k + 1 > n {
+                    break;
+                }
+                data[tb + k] as usize
+            };
+            let t = tb + 2 * e;
+            if t < n {
+                edges.push([img.va(t), img.va(tpos), if tbh { K_TBH } else { K_TBB }, bnd[tpos >> 1] as u32]);
             }
         }
     }
@@ -520,6 +546,7 @@ fn build(data: &[u8], base: u32) -> Vec<u8> {
     }
 
     edges.sort_unstable();
+    edges.dedup();
     movs.sort_unstable();
     words.sort_unstable();
     ldrs.sort_unstable();

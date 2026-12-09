@@ -1,5 +1,10 @@
 """Heuristic string / xref / MMIO-literal index for a flat ARM32 firmware image.
 
+For the a6700 CP image use ``python -m tools.research.a6700_refs`` instead (F-030): ``find``
+(strings by regex with references), ``who --data`` (xref), ``who`` (callers), ``mmio --census``
+(this module's mmio query) and ``strings``/``mmio``/``switch``/``check``. This module stays as
+the raw scanner behind ``find`` and ``mmio`` (it also scans A32 encodings) and for other images.
+
   python -m tools.research.cp_image_index <image> --base 0x108000 query strings <regex>
   python -m tools.research.cp_image_index <image> --base 0x108000 query xref <VA|regex>
   python -m tools.research.cp_image_index <image> --base 0x108000 query mmio [--prefix 0xF1] [--pages]
