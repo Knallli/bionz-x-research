@@ -450,7 +450,8 @@ def parse_gate_log(lines: Iterable[str]) -> dict:
         if not name:
             continue
         entry = labels.setdefault(name, {"gate": None, "printed_hits": 0, "first_icount": None,
-                                         "last_icount": None, "deref": None, "deref2": None})
+                                         "last_icount": None, "deref": None, "deref2": None,
+                                         "regs_lines": 0})
         if name not in order:
             order.append(name)
         if tag == "GATE":
@@ -467,6 +468,8 @@ def parse_gate_log(lines: Iterable[str]) -> dict:
                 entry["first_icount"] = ic
             if ic is not None:
                 entry["last_icount"] = ic
+        elif tag == "REGS":
+            entry["regs_lines"] += 1           # F-072: per-hit lines stop at the gate's max=
         elif tag in ("DEREF", "DEREF2"):
             key = "deref" if tag == "DEREF" else "deref2"
             entry[key] = {"hit": int(kv.get("hit", 0)), "addr": kv.get("addr"), "len": int(kv.get("len", 0)),
@@ -649,7 +652,7 @@ def summarize_run(run_dir: Path) -> dict:
             rows.append({"label": name, "hits": hits, "source": source,
                          "first_epoch": at(first_ic) if hits else None,
                          "last_epoch": at(last_ic) if hits else None,
-                         "last_deref": deref})
+                         "last_deref": deref, "logged": entry["regs_lines"]})
         out[comp] = {"exit": parsed["exit"], "rows": rows, "final": parsed["exit"] is not None,
                      "log": str(log)}
     return {"components": out, "missing_logs": missing}
@@ -742,7 +745,13 @@ def zero_hit_warnings(summary: dict) -> List[str]:
         if zero:
             warns.append(f"WARN {comp}: {len(zero)} of {len(data['rows'])} label(s) never hit. Before reading "
                          "that as 'not reached', check each address is an instruction start inside code that runs "
-                         "on this path (F-005: a mid-instruction or loop-head address can miss).")
+                         "on this path (F-005: a mid-instruction or loop-head address can miss; a loop-head "
+                         "gate sees only the iterations that run, so gate each record at a fixed offset).")
+        for r in data["rows"]:
+            # F-072: the per-hit REGS lines stop at max=, while the hit count covers every hit
+            if r.get("logged") and r["logged"] < r["hits"]:
+                warns.append(f"WARN {comp}: {r['label']}: logged {r['logged']} of {r['hits']} hits (per-hit "
+                             "lines capped by max=; --values sees only the logged hits)")
     return warns
 
 

@@ -215,8 +215,11 @@ class LogParseTests(unittest.TestCase):
             self.assertIsNone(rows["E9630_HELP"]["first_epoch"])
             self.assertEqual(rows["E9630_NOTIFY"]["source"], "exit")
             warns = gr.zero_hit_warnings(summary)
-            self.assertEqual(len(warns), 1)
+            self.assertEqual(len([w for w in warns if "never hit" in w]), 1)
             self.assertIn("F-005", warns[0])
+            # F-072: per-hit lines capped by max= are reported as "logged N of M"
+            logged = rows["E9630_NOTIFY"]["logged"]
+            self.assertEqual(any(f"logged {logged} of 813" in w for w in warns), 0 < logged < 813)
             lines = gr.format_table("CP", summary["components"]["cp"]["rows"])
             self.assertTrue(any("E9630_NOTIFY" in ln and "813" in ln for ln in lines))
             self.assertTrue(any(ln.strip().startswith("zero hits") and "E9630_HELP" in ln for ln in lines))
