@@ -714,7 +714,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-061 Gate-run dry-run does not show `CP_MORE`; a shell expansion error set it empty and a diagnostic run silently ran as a control
 - Type: bug
 - Category: tooling
-- Status: open
+- Status: done (b4644d6cc: --cp-opt/--ap-opt build CP_MORE/AP_STANDINS and rebind env, env listing flags empty keys, post-launch cmdline check exits 60; verified f061-pos1/f061-neg1)
 - Occurrences:
   - 2026-12-09 E9635: `export A6700_REBIND_CP_ARGS="$T" CP_MORE="$A6700_REBIND_CP_ARGS"` expanded the second value before the first assignment, so `CP_MORE` was empty. `a6700_gate_run` launched run `e9635-g3` with no pulse (no DIAGNOSTIC banner in any CP log) and only the notice "accepted for this load" from the rebind identity check. The `--dry-run` env listing does not print `CP_MORE` either, so the mistake was not visible before the run.
   - Idea: print every inherited env key that reaches `a6700_cosim.sh` (including `CP_MORE`, `AP_MORE`) in the dry run, and fail when a caller-set rebind token has no matching banner in the first CP log lines.
@@ -722,7 +722,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-062 Gate file overwritten: nothing protects an existing gate file name
 - Type: improvement
 - Category: process
-- Status: open
+- Status: done (b4644d6cc: --new-gates refuses overwrite; noclobber rule in setup 3.2)
 - Occurrences:
   - 2026-12-09 E9635: `artifacts/a6700-boot/gates/e9635_cp_gates.txt` already existed (an earlier E9635 pass, runs `e9635-g1`/`g2`). A `cat >` for a new gate set overwrote it before the check. The gitignore covers `artifacts/`, so git could not restore it. It was rebuilt from the `gates.effective.txt` saved in run `e9635-g1` (same content, byte identity not proven).
   - Idea: `a6700_gate_run` (or a helper) refuses to write a gate file whose name exists; the gate file copy used by a run is kept under the run directory (it already is, as `gates.effective.txt`).
