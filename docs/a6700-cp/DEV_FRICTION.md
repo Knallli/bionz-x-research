@@ -756,6 +756,62 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-003A: two runs started at the same moment; CP exited after 1 s with "Cannot allocate memory", gate_run waited for its 300 s watchdog.
 
+### F-067 Rolling pair saves are not reachable from `a6700_gate_run`; a wrapper had to append the harness flags
+- Type: improvement
+- Category: runs/rungs (turn-sink)
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-003 item 2: one ungated run from rung e9590 saved `p003-e35000` to `p003-e60000` with `--pair-save p003 --snapshot-at-epoch 35000 --pair-save-every 5000 --pair-keep 6`. `a6700_gate_run` builds the cosim argv itself (`--load-pair`, `--stop-at-epoch` only), so the run went through its `build_plan` and `run_plan` in a short wrapper (`artifacts/a6700-boot/analysis/notes/p003-rungs/launch_rolling.py`). `--pair-keep` defaults to 2 and silently drops older rungs, so the save flags must be passed together.
+  - Idea: `a6700_gate_run --save-every N --save-tag TAG --save-from EPOCH --save-keep K`, printing the rung names written at the end.
+
+### F-068 Rung identity digest changes with the saving checkout and with default-on options, so `select_rung` cannot pick the new rungs
+- Type: bug
+- Category: runs/rungs
+- Status: open (inferred from the manifests; a run from the main checkout not yet tested)
+- Occurrences:
+  - 2026-12-09: `identity_sha256` of e9590 is `5e569190...`; of the six p003 rungs `6673af85...`. Two causes in the manifest diff: the CP file paths of e9590 sit under `C:\Users\rahns\Dev\bionz-x-research\...`, those of p003 under the snapshot tree; and the AP `ap_args` of e9590 carry the explicit legacy option list (`cp-link-bell=on,...`), while p003 records the rebuilt binary's defaults. Loads still work through the recorded rebind (verified with preset e9590), but `select_rung` compares the digest only, so a run from another checkout reports "other identity" for every rung.
+  - Idea: digest over repo-relative paths and file hashes; normalize default-on options in the identity; then `gate_run --rung auto --epoch E` can call `select_rung`.
+
+### F-069 Edits in the shared checkout broke the gate tool during a rung run; the run used a `git archive HEAD` tree
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 17:40: `tools/research/a6700_gate_run.py`, `a6700_link_harness.py` and `a6700_cosim.sh` had uncommitted edits by another implementer (P-003 items 1 and 4). `build_plan` called an undefined `add_control` (NameError on `--dry-run`). The rung run and verification used `git archive HEAD` extracted to `/home/simon/a6700-work/p003/tree` with `artifacts/` symlinked; the uncommitted fold-sample change (default on in the working tree) would otherwise have run.
+  - Idea: a run or verification pins a git revision (`--tree <rev>`), so in-flight edits in the checkout cannot change it.
+
+### F-070 Harness verdict `error` hides the QEMU load failure behind it (same class as F-066)
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09: in a batch of six parallel verification loads, five reached and the sixth plus the e9590 reference ended with `harness verdict: error (unexpected harness error ... ConnectionResetError)`. The cause is in `ap/run.out`: `rom: ... av-cam.bin: Cannot allocate memory` (15 GB host, other runs active). The harness receipt shows only the QMP traceback. Both passed when rerun one after the other.
+  - Idea: on a QMP reset the harness appends the last error line of the QEMU runner output to the verdict reason; batch runners cap concurrency by free RAM.
+
+### F-071 Store GC dry run would delete the new rungs (not in PINNED; newest-per-family keep)
+- Type: improvement
+- Category: runs/rungs (storage)
+- Status: done (coordinator pinned p003-e35000..e60000 in the store PINNED file, 2026-12-09)
+- Occurrences:
+  - 2026-12-09: `a6700_store_gc --pair-root ~/a6700-store/cosim` (dry run, nothing applied) keeps e9590 as PINNED and "would delete" `p003-e35000`..`p003-e55000` (67.5 GB); `p003-e60000` survives only as the newest of family `p003`. PINNED was left unchanged, as the brief asked.
+  - Idea: a family pin in `PINNED` (for example `p003-e*`), or a rung-family option, plus a note in the runs doc that a rung family is pinned when it is created.
+
+### F-072 Gate-run per-hit logs stop at `max=` while the summary counts every hit
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9635: the gate file set `max=50000` on each label. The run summary reported 54,198 hits for `E9635_OUTV`, but the per-hit REGS lines stop at 50,000. The first reading of the flag predicate (logged only) could not show whether it stayed nonzero after the cap. A rerun with `max=200000` (`e9635-g6`) gave the full set.
+  - Idea: the summary prints "logged N of M hits" per label, and warns when the cap truncated the per-hit lines.
+
+### F-073 Gate-run launched from a WSL shell without a wait exits silently; the run directory and log were never created
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9635: `wsl -d Debian -e bash -lc '... nohup a6700_gate_run ... > log 2>&1 & echo launched'` printed "launched", but no log file and no run directory were created. The monitor armed on the expected verdict expired with no event. The same command with `sleep 30` after the `&` started the run and printed the option check.
+  - Idea: `a6700_gate_run` (or the launcher) writes its first line to the log and creates the run directory before it detaches, and reports the child pid to the caller; the caller waits for that line before returning.
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
