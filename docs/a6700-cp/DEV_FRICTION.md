@@ -812,6 +812,48 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9635: `wsl -d Debian -e bash -lc '... nohup a6700_gate_run ... > log 2>&1 & echo launched'` printed "launched", but no log file and no run directory were created. The monitor armed on the expected verdict expired with no event. The same command with `sleep 30` after the `&` started the run and printed the option check.
   - Idea: `a6700_gate_run` (or the launcher) writes its first line to the log and creates the run directory before it detaches, and reports the child pid to the caller; the caller waits for that line before returning.
 
+### F-074 Gated co-sim runs not repeatable under parallel host load (CP diverges at epochs 38046/44351, unmodified binary too)
+- Type: bug
+- Category: runs/rungs
+- Status: in progress (merged into the F-065 determinism investigation)
+- Occurrences:
+  - 2026-12-09 P-003B: gm1-gm4 parallel, 2/4 diverged; barrier on 4/6 diverged; AP always identical.
+
+### F-075 Pair identity rejects --loop-watch, so profiling from a rung needs a shim
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-003B: scripts/p003b_observer shim.
+
+### F-076 Emulators HEAD cannot serve as an A/B base (extra changes over the e9607eq tree); implementer built from a copy
+- Type: improvement
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-003B: binary p003b-9e8f0a43 from mtgst-e9607eq plus change.
+
+### F-077 `wsl -e ... &` launches die when the call returns; needs setsid nohup
+- Type: bug
+- Category: tooling
+- Status: open (same class as F-073)
+- Occurrences:
+  - 2026-12-09 P-003B.
+
+### F-078 Windows Python text-mode writes changed line endings of shared machine sources
+- Type: bug
+- Category: tooling
+- Status: open (fix: .gitattributes eol=lf for qemu-a6700 sources)
+- Occurrences:
+  - 2026-12-09 P-003B.
+
+### F-079 Concurrent implementers with uncommitted edits in shared harness and .c files; staging own hunks needed update-index
+- Type: improvement
+- Category: process
+- Status: open
+- Occurrences:
+  - 2026-12-09 P-003B and P-003 rungs (see F-069).
+
 ## Proposals
 
 ### P-001 One command for a gated run from a rung (F-011, F-004, F-002, F-005)
