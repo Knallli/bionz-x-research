@@ -43,6 +43,15 @@ At 5 occurrences the implementer turns the best of the collected scripts into a 
 tested tool in `tools/research/`, documents it in docs/A6700_SESSION_SETUP.md, and the
 coordinator points future briefs at it.
 
+## Slow tools: native rewrites
+
+Agents note tools whose run time costs real waiting (category `slow-tool`, with the measured
+wall time and the input size). Typical case: a scanner that re-reads and re-decodes the whole
+18 MB CP image on every call. The implementer then moves the hot path to a native component
+(Rust under `tools/native/`, with a Python CLI wrapper and a pure-Python fallback so tests stay
+hermetic), and prefers a build-once index plus millisecond queries over a faster full rescan.
+Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 0.3 s.
+
 ## How to add an entry
 
 - Before adding a new entry, check whether an existing entry already covers it. If one does,
@@ -56,7 +65,7 @@ Entry format:
 
 ```
 ### F-NNN <short title>
-- Category: tooling | turn-sink | ad-hoc-tool | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
+- Category: tooling | turn-sink | ad-hoc-tool | slow-tool | runs/rungs | Ghidra | docs/map | briefs/handoff | build | other
 - Status: open | proposed (P-NNN) | done (commit) | rejected (reason)
 - Occurrences:
   - 2026-12-09 E9626: <what happened>; cost <...>
@@ -386,8 +395,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   parser on constructed logs; one real run from rung e9590 that reproduces the E9627 g6 counts.
 - Expected saving: about 8-12 agent turns per gated run down to 1-2.
 
-### P-002 One-call static caller/entry query for CP and appFw (F-006, F-012, F-013; also F-008, F-015, F-016)
-- Status: proposed (3 occurrences each for F-006/F-012/F-013; auto-implement at 5)
+### P-002 One-call static caller/entry query (native index) for CP and appFw (F-006, F-012, F-013; also F-008, F-015, F-016)
+- Status: implementing (owner request 2026-12-09: native rewrite for speed)
 - Change: extend `tools.research.a6700_disasm` (or a new `a6700_callers`) with a single
   command that, for an address in cpapp-b.bin or appFw.so:
   1. snaps the address to the containing function entry and warns when it is mid-instruction
