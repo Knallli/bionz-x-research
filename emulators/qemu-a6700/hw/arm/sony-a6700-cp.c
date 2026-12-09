@@ -44,7 +44,6 @@
 #include "qemu/host-utils.h"
 #include "migration/blocker.h"
 #include "exec/address-spaces.h"
-#include "qemu/rcu.h"
 #include "hw/char/pl011.h"
 #include "hw/intc/arm_gic.h"
 #include "hw/sysbus.h"
@@ -628,10 +627,6 @@ typedef struct SonyA6700CpState {
     bool mmio_stop;
     bool mmio_trace;
     bool ospi_model;
-    bool gap_hs_latch;       /* E9599 cp-hs-latch */
-    bool gap_prc_ports;      /* E9599 cp-prc-ports */
-    bool gap_scu_cmd;        /* E9599 cp-scu-cmd */
-    bool gap_adc_irq;        /* E9599 cp-adc-irq */
     bool ospi_flash;
     char *ospi_flash_image;
     bool pc_sample;
@@ -644,8 +639,6 @@ typedef struct SonyA6700CpState {
     bool cp_link_peer_pull;  /* M6a: bank-B pull of an AP request body over READ_REQ AP_DRAM */
     bool cp_link_peer_pull_split; /* E9465: carry a 0xFF9..0x1000 pull as <= 0xFF8 READ_REQ chunks */
     bool cp_link_snap;       /* E9413: pair snapshots of a quiescent link (no blocker) */
-    bool cp_link_dram_write; /* E9594: accept AP WRITE space CP_DRAM into guest RAM */
-    uint32_t defon_explicit; /* E9605: CP_DEFON_* bits the command line set explicitly */
     bool dma330;             /* E9428: executing PL330 pair at 0xF1056000/0xF1057000 */
     bool cp_jpeg;            /* E9470: CP hardware JPEG codec, decode path (a6700-cpjpeg) */
     char *cp_gpe;            /* E9502: CP GPE blocks, "fifo" = FIFO accounting (a6700-cpgpe); NULL = off;
@@ -656,8 +649,6 @@ typedef struct SonyA6700CpState {
     uint32_t rr_slice_ns;    /* E9432: icount round-robin slice grid, 0 = off */
     bool mtg_recv_tick;      /* E9551: MTG RECV tick -> INTID 0xFB (derived from 0xF5410A30) */
     uint32_t mtg_recv_period_ns; /* E9551 PROBE [A]: fixed tick period, 0 = off */
-    bool vph_sync;           /* E9598: VPH sync via unit-2 event input + timers from MTG VPH_PNL 0xF54109A0 */
-    bool mtg_status;         /* E9607: MTG status bit 28 of 0xF5410800 reads 1 while RECV sync is enabled [A] */
     uint32_t cp_cores;
     A6700Timebase tb;        /* M1 lockstep time base, off by default */
     A6700Runctl rc;          /* run controller (plan P1), off by default */
@@ -2061,372 +2052,6 @@ static void cp_mtg_recv_create(CpRegs *pipe, DeviceState *gic, uint32_t probe_pe
 }
 
 /*
- * E9598 cp-vph-sync=on (opt-in, default off): the hardware behind the VPH vertical-sync callbacks
- * (analysis/notes/e9598/vph_sync_impl.md).  Contract derived from cpapp-b.bin only:
- *   [O] ISRs 0xBC72AA ("VPH_NTSCV") / 0xBC7370 ("VPH_PALV") read and acknowledge no register; the
- *       firmware never enables GIC INTIDs 0xC6/0xC5 (E9598 cold run: enable mask stays 0 for 10 s)
- *       but registers the same functions as event-router callbacks: 0xBC7572(mode) ->
- *       0x795736(slot 0x12, event 0x58 (NTSC) / 0x59 (PAL) / 0x57, flag 1, callback) [O, gate hit
- *       at icount 173,247,062 of the cold run].  Slot 0x12 = unit 2 (0xF4850000), channel 2, input
- *       event%32 = 24/25/23.
- *   [O] event-router unit (INT_NO_FRC0/1/2 = INTID 0x25/0x27/0x29; unit 2 = 0xF4850000):
- *       channel k: +0x40+4k = selected input (0x270E00), input i: +0x60+4i = 1 (0x270E94), enable
- *       bit k set in +0x10 and cleared in +0x0C (0x7955F0); ISR 0x7958BE reads status +0x04 (bit =
- *       channel), writes the same bits to +0x08 to clear, and calls the channel's callback with
- *       r0 = the word at +0x20+4k (0x2710E0, a latch; 0 here [A]).
- *   [O] one-shot timer (INT_NO_RTG0/1/2 = INTID 0x26/0x28/0x2A; unit 2): channel k (0..9) delay
- *       +0x114+8k, start/mode +0x110+8k (written last, 1 = one-shot; 0 = stop, 0x27126C), status
- *       +0xF4 (bit k), clear +0xFC, init writes +0xF8 = 0x3FF.  The sync ISR arms 0xBC7500 ->
- *       0x7957C4(slot 0x14 = unit 2 channel 0, delay 0x104A/0x1388 + r0, mode 1); 8 steps of
- *       0x104A = 33.36 ms = one 29.97 Hz frame, so the delay unit is 1 us [I].
- *   [O] MTG VPH_PNL (cp-pipe +0x9A0): bit 31 on/off (0xB8179C), bits 25:0 period (0xB817FC); the
- *       cold run writes 0x800DBF23 = 900,900 + 1 clocks = exactly one 29.97 Hz frame at 27 MHz.
- *   [A] the VPH_PNL generator is the source of the sync event: while bit 31 is set one pulse per
- *       ((reg & 0x3FFFFFF) + 1) clocks of 27 MHz drives event input 24 (NTSC family) or 25 (PAL,
- *       period within 1 Hz of 25/50 Hz) of unit 2; VPH_LINE (+0x9A8) is only logged.
- *   [A] the pulse sets the status bit of every channel of unit 2 whose input select equals the
- *       event, whose input control word (+0x60+4i) is non-zero and whose enable bit (+0x10) is set;
- *       the unit's line (INTID 0x29) is high while status & enable & ~mask is non-zero, the timer
- *       line (INTID 0x2A) while +0xF4 & +0xF8 is non-zero (level lines; no GIC edge change).
- * Nothing else is created: no status of any other register, no memory content, no reply.  The sync
- * ISR also writes the VPH +0x38 marker, so cp-vph-window=on is required.  Units 0 and 1 and the
- * event inputs other than 24/25 stay plain storage.  State: the register words (snapshot
- * section cp-regs) plus the blob "cp-vph-sync" that exists only with the option on.
- */
-#define CP_VPHS_PNL_OFF         0x9A0
-#define CP_VPHS_PNLWIN_OFF      0x9A4
-#define CP_VPHS_LINE_OFF        0x9A8
-#define CP_VPHS_LINEWIN_OFF     0x9AC
-#define CP_VPHS_CLK_HZ          27000000ULL /* [A] */
-#define CP_FRC2_BASE            0xF4850000ULL
-#define CP_FRC2_INTID           0x29        /* INT_NO_FRC2 */
-#define CP_RTG2_INTID           0x2A        /* INT_NO_RTG2 */
-#define CP_RTG_NCH              10
-#define CP_VPHS_IN_NTSC         24
-#define CP_VPHS_IN_PAL          25
-
-typedef struct CpVphSync {
-    uint32_t *pipe_r;           /* cp-pipe storage words (keep) */
-    uint32_t *u2;               /* cp-dev-f485 storage words (keep) */
-    qemu_irq irq_frc;           /* GIC input 41 - 32 (keep) */
-    qemu_irq irq_rtg;           /* GIC input 42 - 32 (keep) */
-    GICState *gic;              /* keep */
-    QEMUTimer *tick_timer;      /* MTG pulse (keep) */
-    QEMUTimer *rtg_timer;       /* one timer for the earliest of the 10 deadlines (keep) */
-    int64_t rtg_deadline[CP_RTG_NCH];
-    uint32_t ticks;
-    uint32_t rtg_fires;
-    uint32_t last_period_ns;
-    int64_t next_ns;            /* absolute deadline of the armed pulse */
-    uint32_t seen_enabled[3];   /* last logged GIC enable masks: INTID 0x29 / 0x2A / 0xA0 */
-} CpVphSync;
-
-static CpVphSync *cp_vphs;
-static CpRegs *cp_vph_sync_pending_pipe;
-
-static uint32_t cp_vphs_period_ns(const CpVphSync *m)
-{
-    uint64_t clocks = (uint64_t)(m->pipe_r[CP_VPHS_PNL_OFF >> 2] & 0x3FFFFFF) + 1;
-
-    return muldiv64(clocks, NANOSECONDS_PER_SECOND, CP_VPHS_CLK_HZ);
-}
-
-static bool cp_vphs_enabled(const CpVphSync *m)
-{
-    return m->pipe_r[CP_VPHS_PNL_OFF >> 2] & BIT(31);
-}
-
-static uint32_t cp_vphs_input(uint32_t period_ns)
-{
-    /* frequency in mHz from the period, compared with the 25 Hz / 50 Hz families [A] */
-    uint64_t mhz = period_ns ? 1000000000000ULL / period_ns : 0;
-
-    if ((mhz > 24000 && mhz < 26000) || (mhz > 49000 && mhz < 51000)) {
-        return CP_VPHS_IN_PAL;
-    }
-    return CP_VPHS_IN_NTSC;
-}
-
-static void cp_vphs_gic_view(const CpVphSync *m, uint32_t intid, char *buf, size_t n)
-{
-    const GICState *g = m->gic;
-    const gic_irq_state *st = &g->irq_state[intid];
-
-    snprintf(buf, n, "gic enabled=0x%x target=0x%x prio=0x%x pending=0x%x active=0x%x "
-             "level=0x%x edge=%d distctl=0x%x", st->enabled, g->irq_target[intid],
-             g->priority2[intid - 32], st->pending, st->active, st->level,
-             st->edge_trigger, g->ctlr);
-}
-
-/* Level lines of unit 2 from the register words. */
-static void cp_vphs_update_lines(CpVphSync *m)
-{
-    uint32_t frc = m->u2[0x04 >> 2] & m->u2[0x10 >> 2] & ~m->u2[0x0C >> 2] & 0xFF;
-    uint32_t rtg = m->u2[0xF4 >> 2] & m->u2[0xF8 >> 2] & 0x3FF;
-
-    qemu_set_irq(m->irq_frc, frc != 0);
-    qemu_set_irq(m->irq_rtg, rtg != 0);
-}
-
-static void cp_vphs_note_gic(CpVphSync *m, const char *why, int64_t now)
-{
-    uint32_t a = m->gic->irq_state[CP_FRC2_INTID].enabled;
-    uint32_t b = m->gic->irq_state[CP_RTG2_INTID].enabled;
-    uint32_t c = m->gic->irq_state[0xA0].enabled;
-
-    if (a != m->seen_enabled[0] || b != m->seen_enabled[1] || c != m->seen_enabled[2]) {
-        m->seen_enabled[0] = a;
-        m->seen_enabled[1] = b;
-        m->seen_enabled[2] = c;
-        error_printf("a6700-cp-vph-sync: GIC enable changed (%s, %" PRId64 " ns): INTID 0x29 "
-                     "(FRC2) enabled=0x%x, INTID 0x2A (RTG2) enabled=0x%x, INTID 0xA0 (VPH "
-                     "status) enabled=0x%x\n", why, now, a, b, c);
-    }
-}
-
-/* One sync pulse on event input @in of unit 2. */
-static void cp_vphs_event(CpVphSync *m, uint32_t in, int64_t now)
-{
-    uint32_t hit = 0;
-    int ch;
-
-    for (ch = 0; ch < 8; ch++) {
-        if ((m->u2[0x10 >> 2] & BIT(ch)) && m->u2[(0x40 >> 2) + ch] == in &&
-            m->u2[(0x60 >> 2) + in] != 0) {
-            hit |= BIT(ch);
-        }
-    }
-    m->u2[0x04 >> 2] |= hit;
-    cp_vphs_update_lines(m);
-    if (m->ticks <= 8 || m->ticks % 100 == 0) {
-        char gv[160];
-
-        cp_vphs_gic_view(m, CP_FRC2_INTID, gv, sizeof(gv));
-        error_printf("a6700-cp-vph-sync: pulse %u at %" PRId64 " ns, period %u ns (MTG reg "
-                     "0x%08x) -> unit 2 input %u: channels 0x%x set, status 0x%x enable 0x%x "
-                     "mask 0x%x; INTID 0x29 %s\n", m->ticks, now, m->last_period_ns,
-                     m->pipe_r[CP_VPHS_PNL_OFF >> 2], in, hit, m->u2[0x04 >> 2],
-                     m->u2[0x10 >> 2], m->u2[0x0C >> 2], gv);
-    }
-}
-
-static void cp_vphs_arm(CpVphSync *m, int64_t now)
-{
-    m->last_period_ns = cp_vphs_period_ns(m);
-    m->next_ns = now + m->last_period_ns;
-    timer_mod(m->tick_timer, m->next_ns);
-}
-
-static void cp_vphs_tick(void *opaque)
-{
-    CpVphSync *m = opaque;
-    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
-
-    if (!cp_vphs_enabled(m)) {
-        return;                 /* disabled between arm and expiry: no pulse, no re-arm */
-    }
-    m->last_period_ns = cp_vphs_period_ns(m);
-    m->ticks++;
-    cp_vphs_note_gic(m, "pulse", now);
-    cp_vphs_event(m, cp_vphs_input(m->last_period_ns), now);
-    m->next_ns += m->last_period_ns;
-    if (m->next_ns <= now) {
-        m->next_ns = now + m->last_period_ns;
-    }
-    timer_mod(m->tick_timer, m->next_ns);
-}
-
-static void cp_vphs_rtg_rearm(CpVphSync *m)
-{
-    int64_t next = 0;
-    int ch;
-
-    for (ch = 0; ch < CP_RTG_NCH; ch++) {
-        if (m->rtg_deadline[ch] && (!next || m->rtg_deadline[ch] < next)) {
-            next = m->rtg_deadline[ch];
-        }
-    }
-    if (next) {
-        timer_mod(m->rtg_timer, next);
-    } else {
-        timer_del(m->rtg_timer);
-    }
-}
-
-static void cp_vphs_rtg_fire(void *opaque)
-{
-    CpVphSync *m = opaque;
-    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
-    int ch;
-
-    for (ch = 0; ch < CP_RTG_NCH; ch++) {
-        if (!m->rtg_deadline[ch] || m->rtg_deadline[ch] > now) {
-            continue;
-        }
-        m->rtg_deadline[ch] = 0;
-        m->u2[0xF4 >> 2] |= BIT(ch);
-        m->rtg_fires++;
-        if (m->rtg_fires <= 12 || m->rtg_fires % 200 == 0) {
-            char gv[160];
-
-            cp_vphs_gic_view(m, CP_RTG2_INTID, gv, sizeof(gv));
-            error_printf("a6700-cp-vph-sync: unit 2 timer %d expired (#%u) at %" PRId64
-                         " ns, status 0x%x enable 0x%x; INTID 0x2A %s\n", ch, m->rtg_fires,
-                         now, m->u2[0xF4 >> 2], m->u2[0xF8 >> 2], gv);
-        }
-    }
-    cp_vphs_update_lines(m);
-    cp_vphs_note_gic(m, "timer", now);
-    cp_vphs_rtg_rearm(m);
-}
-
-/* cp-dev-f485 word written (called from cp_regs_write after the store). */
-static void cp_vphs_u2_written(CpVphSync *m, hwaddr word)
-{
-    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
-
-    if (word == 0x08) {                     /* FRC status clear, write 1 to clear */
-        m->u2[0x04 >> 2] &= ~m->u2[0x08 >> 2];
-        cp_vphs_update_lines(m);
-    } else if (word == 0x0C || word == 0x10) {
-        cp_vphs_update_lines(m);
-    } else if (word == 0xFC) {              /* timer status clear, write 1 to clear */
-        m->u2[0xF4 >> 2] &= ~m->u2[0xFC >> 2];
-        cp_vphs_update_lines(m);
-    } else if (word == 0xF8) {
-        cp_vphs_update_lines(m);
-    } else if (word >= 0x110 && word < 0x110 + 8 * CP_RTG_NCH && !((word - 0x110) & 7)) {
-        int ch = (word - 0x110) >> 3;
-        uint32_t mode = m->u2[word >> 2];
-        uint32_t delay_us = m->u2[(word + 4) >> 2];
-
-        if (mode) {
-            m->rtg_deadline[ch] = now + (int64_t)delay_us * 1000;
-            cp_vphs_rtg_rearm(m);
-            if (m->rtg_fires < 12) {
-                error_printf("a6700-cp-vph-sync: unit 2 timer %d started: mode %u, %u us\n",
-                             ch, mode, delay_us);
-            }
-        } else {
-            m->rtg_deadline[ch] = 0;
-            cp_vphs_rtg_rearm(m);
-        }
-    }
-}
-
-/* Called from cp_regs_write after the store (any CpRegs). */
-static void cp_vph_written(const CpRegs *r, hwaddr word)
-{
-    CpVphSync *m = cp_vphs;
-
-    if (!m) {
-        return;
-    }
-    if (r->base == CP_FRC2_BASE) {
-        cp_vphs_u2_written(m, word);
-        return;
-    }
-    if (r->base != CP_MTG_PIPE_BASE || word < CP_VPHS_PNL_OFF || word > CP_VPHS_LINEWIN_OFF) {
-        return;
-    }
-    {
-        static unsigned logged;
-
-        if (logged++ < 64) {
-            error_printf("a6700-cp-vph-sync: MTG write +0x%03x = 0x%08x (%s)\n", (unsigned)word,
-                         r->r[word >> 2],
-                         word == CP_VPHS_PNL_OFF ? "VPH_PNL period/enable" :
-                         word == CP_VPHS_PNLWIN_OFF ? "VPH_PNL window" :
-                         word == CP_VPHS_LINE_OFF ? "VPH_LINE period/enable, log only [A]" :
-                         "VPH_LINE window, log only [A]");
-        }
-    }
-    if (word != CP_VPHS_PNL_OFF) {
-        return;
-    }
-    if (cp_vphs_enabled(m)) {
-        if (!timer_pending(m->tick_timer)) {
-            cp_vphs_arm(m, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL));
-            error_printf("a6700-cp-vph-sync: VPH_PNL enabled (reg 0x%08x): pulse every %u ns "
-                         "from %" PRId64 " ns\n", m->pipe_r[CP_VPHS_PNL_OFF >> 2],
-                         m->last_period_ns, m->next_ns);
-        }
-    } else if (timer_pending(m->tick_timer)) {
-        timer_del(m->tick_timer);
-        error_printf("a6700-cp-vph-sync: VPH_PNL disabled: pulses stopped\n");
-    }
-}
-
-static void cp_vphs_vm_state(void *opaque, bool running, RunState state)
-{
-    CpVphSync *m = opaque;
-    static bool logged;
-
-    if (!running) {
-        return;
-    }
-    if (!logged) {
-        char gv[160];
-
-        logged = true;
-        cp_vphs_gic_view(m, CP_FRC2_INTID, gv, sizeof(gv));
-        error_printf("a6700-cp-vph-sync: run start: MTG +0x9A0=0x%08x +0x9A4=0x%08x "
-                     "+0x9A8=0x%08x +0x9AC=0x%08x; unit 2 status 0x%x enable 0x%x mask 0x%x "
-                     "timer status 0x%x; INTID 0x29 %s\n", m->pipe_r[CP_VPHS_PNL_OFF >> 2],
-                     m->pipe_r[CP_VPHS_PNLWIN_OFF >> 2], m->pipe_r[CP_VPHS_LINE_OFF >> 2],
-                     m->pipe_r[CP_VPHS_LINEWIN_OFF >> 2], m->u2[0x04 >> 2], m->u2[0x10 >> 2],
-                     m->u2[0x0C >> 2], m->u2[0xF4 >> 2], gv);
-        /*
-         * E9609: the restored timers are logged, because a resumed pulse train is silent for
-         * ticks 9..99 (only ticks <= 8 and multiples of 100 are logged).  A pending tick timer
-         * with ticks > 8 is a resumed train, not a dead one.
-         */
-        error_printf("a6700-cp-vph-sync: restored timers at %" PRId64 " ns: pulse timer %s "
-                     "(deadline %" PRId64 " ns, ticks %u), one-shot timer %s (deadline %" PRId64
-                     " ns)\n", qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL),
-                     timer_pending(m->tick_timer) ? "pending" : "not pending",
-                     (int64_t)timer_expire_time_ns(m->tick_timer), m->ticks,
-                     timer_pending(m->rtg_timer) ? "pending" : "not pending",
-                     (int64_t)timer_expire_time_ns(m->rtg_timer));
-    }
-    if (!timer_pending(m->tick_timer) && cp_vphs_enabled(m)) {
-        cp_vphs_arm(m, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL));
-        error_printf("a6700-cp-vph-sync: enable (bit 31) found set at run/resume start: pulse "
-                     "every %u ns from %" PRId64 " ns\n", m->last_period_ns, m->next_ns);
-    }
-    cp_vphs_update_lines(m);
-}
-
-static void cp_vph_sync_create(CpRegs *pipe, CpRegs *u2, DeviceState *gic)
-{
-    CpVphSync *m = g_new0(CpVphSync, 1);
-    A6700SnapBlob *b;
-
-    m->pipe_r = pipe->r;
-    m->u2 = u2->r;
-    m->irq_frc = qdev_get_gpio_in(gic, CP_FRC2_INTID - 32);
-    m->irq_rtg = qdev_get_gpio_in(gic, CP_RTG2_INTID - 32);
-    m->gic = ARM_GIC_COMMON(gic);
-    m->tick_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_vphs_tick, m);
-    m->rtg_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, cp_vphs_rtg_fire, m);
-    b = a6700_snap_register("cp-vph-sync", 0, m, sizeof(*m));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, pipe_r));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, u2));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, irq_frc));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, irq_rtg));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, gic));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, tick_timer));
-    a6700_snap_keep(b, A6700_SNAP_FIELD(CpVphSync, rtg_timer));
-    a6700_snap_timer(b, m->tick_timer);
-    a6700_snap_timer(b, m->rtg_timer);
-    cp_vphs = m;
-    qemu_add_vm_change_state_handler(cp_vphs_vm_state, m);
-    error_printf("sony-a6700-cp: cp-vph-sync=on (E9598): MTG VPH_PNL 0xF54109A0 (27 MHz [A]) -> "
-                 "unit-2 event input 24/25 [A] -> INTID 0x29; unit-2 one-shot timers (1 us "
-                 "[I]) -> INTID 0x2A; no other register or reply\n");
-}
-
-/*
  * [O] SCU PLL0..PLL7 range. The CP code (0xb589b2..0xb58a9c) reads a word here,
  * ORs bit 27 and writes it back, then polls bit 24; the main machine's av-cam
  * 0x12a2330 does the same at +0x0. Because the guest read-modify-writes these
@@ -2439,121 +2064,6 @@ static bool cp_is_scu_pll(hwaddr abs)
     return abs >= 0xF1388100 && abs < 0xF1388120;
 }
 
-/*
- * E9599 hardware-gap models (all opt-in, default off, set from the machine
- * properties; file-scope state only, so CpRegs and the snapshot layout are
- * unchanged). Behaviour is derived from the firmware's own register accesses
- * (docs/a6700-cp/cp-map/contracts, notes/e9599/cp_gaps.md); nothing here
- * replies for the firmware or invents data, and every unevidenced choice is [A].
- *
- *  cp-hs-latch: 0xF48081E0 (fn 0xA46F5A writes 1, then spins while the whole
- *    word reads 1, then reads the latched words +0x1E4/+0x1E8/+0x1EC). [A]
- *    The strobe self-clears immediately; the latched words stay plain storage.
- *  cp-prc-ports: map 0xF35A1000 (PRC0 AIC port page, fn 0x0079A0C8 stop wait)
- *    as plain storage; [A] bit 31 (busy) of the secondary words +0x204/+0x284
- *    reads 0 once bit 30 (stop request) was written; no engine sets it.
- *  cp-scu-cmd: SCU command block 0xF1388F40..F5F (fn 0xBEF642), which the
- *    16-byte SET/CLR rule mis-aliases. +0xF48 is a write-1-to-clear status
- *    [A]: after the write of 0x101 it reads 0, the "go" write (+0xF50 bit 0)
- *    completes at once and sets bit 0 (bit 8 stays clear), which is the exit
- *    value (v & 0x101) == 1 of the poll at 0xBEF680. Other words are plain.
- *  cp-adc-irq: ADC0/1 (0xF1040000/0xF1041000, INTID 452/453; halfword regs):
- *    +0x04 bit 0 = start, [A] completes at once: it self-clears and sets the
- *    status bit 0 of +0x0C (read-only); +0x0C bit 4 (write 1) clears the
- *    status (ISR 0xBD8EA0 reads bit 0, then 0xBD8BE0 sets bit 4); the GIC
- *    line is level = status bit 0 AND enable bit 8 of +0x0C. Result data
- *    registers (+0x14..) stay plain storage (no value is invented).
- */
-static bool cp_gap_hs_latch, cp_gap_prc_ports, cp_gap_scu_cmd, cp_gap_adc_irq;
-static qemu_irq cp_gap_adc_line[2];
-
-static void cp_gap_adc_update(CpRegs *s)
-{
-    unsigned ch = (s->base >> 12) & 1;
-    uint32_t c = s->r[0x0C >> 2];
-
-    if (cp_gap_adc_line[ch]) {
-        qemu_set_irq(cp_gap_adc_line[ch], (c & 1) && (c & BIT(8)));
-    }
-}
-
-/* Returns true when the word was stored here (the generic path must not store). */
-static bool cp_gap_write(CpRegs *s, hwaddr word, uint32_t v)
-{
-    hwaddr abs = s->base + word;
-
-    if (cp_gap_hs_latch && abs == 0xF48081E0) {
-        s->r[word >> 2] = v & ~1u;
-        return true;
-    }
-    if (cp_gap_prc_ports && s->base == 0xF35A1000 && (word == 0x204 || word == 0x284)) {
-        s->r[word >> 2] = (v & BIT(30)) ? (v & ~BIT(31)) : v;
-        return true;
-    }
-    if (cp_gap_scu_cmd && abs >= 0xF1388F40 && abs < 0xF1388F60) {
-        if (abs == 0xF1388F48) {
-            s->r[word >> 2] &= ~v;
-        } else {
-            s->r[word >> 2] = v;
-            if (abs == 0xF1388F50 && (v & 1)) {
-                s->r[(0xF48) >> 2] |= 1;
-            }
-        }
-        return true;
-    }
-    if (cp_gap_adc_irq && (s->base == 0xF1040000 || s->base == 0xF1041000) &&
-        (word == 0x04 || word == 0x0C)) {
-        uint32_t st = s->r[0x0C >> 2] & 1;
-
-        if (word == 0x04) {
-            if (v & 1) {
-                v &= ~1u;
-                st = 1;
-            }
-            s->r[0x04 >> 2] = v;
-        } else {
-            if (v & 0x10) {
-                st = 0;
-            }
-            v = (v & ~0x11u) | st;
-        }
-        if (word == 0x04) {
-            s->r[0x0C >> 2] = (s->r[0x0C >> 2] & ~1u) | st;
-        } else {
-            s->r[0x0C >> 2] = v;
-        }
-        cp_gap_adc_update(s);
-        return true;
-    }
-    return false;
-}
-
-/*
- * E9607 cp-mtg-status=on (default on, E9605 policy; =off is the flag-off control): MTG status
- * bit 28 of 0xF5410800.  [O, cpapp-b.bin] 0xB7F510(n) returns bit n of that word; the sync
- * notify routine 0x1E396C reads 0xB7F510(0x1C) for id 5 (table 0x1E3DB8, E9606), stores it as
- * S[8], and 0x6CC7AE(S) returns S[8] != 0 for class 5, which starts the VPH mode request.
- * The firmware never writes 0xF5410800 [O, E9606], so the model is a read-side derivation.
- * [A] the bit reads 1 while the MTG RECV sync is enabled, i.e. while bit 31 of 0xF5410A30 (the
- * RECV enable that 0xB82856 sets, E9550) is set.  The stored word is not changed, and while
- * the enable is clear the stored bit is returned unchanged.  Other bits stay plain storage.
- */
-#define CP_MTG_STATUS_OFF       0x800       /* MTG status word [I] */
-#define CP_MTG_STATUS_BIT       28          /* ref/sync enable, 0xB7F510(0x1C) [O] */
-
-static bool cp_mtg_status_on;               /* set from the cp-mtg-status property at init */
-
-static uint32_t cp_mtg_status_derive(const CpRegs *r, hwaddr word, uint32_t v)
-{
-    if (!cp_mtg_status_on || r->base != CP_MTG_PIPE_BASE || word != CP_MTG_STATUS_OFF) {
-        return v;
-    }
-    if (r->r[CP_MTG_PERIOD_OFF >> 2] & BIT(31)) {
-        v |= BIT(CP_MTG_STATUS_BIT);
-    }
-    return v;
-}
-
 static uint64_t cp_regs_read(void *opaque, hwaddr off, unsigned size)
 {
     CpRegs *s = opaque;
@@ -2562,7 +2072,6 @@ static uint64_t cp_regs_read(void *opaque, hwaddr off, unsigned size)
     if (cp_is_scu_pll(s->base + off) && (v & BIT(27))) {
         v |= BIT(24);
     }
-    v = cp_mtg_status_derive(s, off & ~3ULL, v);    /* E9607: no-op unless cp-mtg-status=on */
     return (v >> ((off & 3) * 8)) & MAKE_64BIT_MASK(0, size * 8);
 }
 
@@ -2578,13 +2087,9 @@ static void cp_regs_write(void *opaque, hwaddr off, uint64_t val, unsigned size)
 
         v = (s->r[word >> 2] & ~mask) | (((uint32_t)val << shift) & mask);
     }
-    if (cp_gap_write(s, word, v)) {     /* E9599: no-op unless a cp-hs-latch/-prc-ports/-scu-cmd/-adc-irq opt-in is on */
-        return;
-    }
     if (!s->setclr || cp_is_scu_pll(s->base + word)) {
         s->r[word >> 2] = v;
         cp_mtg_written(s, word);    /* E9551: no-op unless cp-mtg-recv-tick=on */
-        cp_vph_written(s, word);    /* E9598: no-op unless cp-vph-sync=on */
         return;
     }
     switch (word & 0xC) {
@@ -3512,7 +3017,6 @@ static CpDmac *cp_create_dmac_model(MemoryRegion *sysmem, qemu_irq irq)
 #define CP_LINK_SPACE_AP         1
 #define CP_LINK_SPACE_CP_POOL    2
 #define CP_LINK_SPACE_AP_DRAM    3           /* E9422 4: CP READ_REQ of an AP request body */
-#define CP_LINK_SPACE_CP_DRAM    4           /* E9594: AP icdt q=5 list data -> CP DRAM */
 
 #define CP_LINK_MAX_PARTS        4
 #define CP_LINK_PART_SIZE        16          /* {u64 pa, u32 len, u32 rsv} */
@@ -3757,84 +3261,6 @@ static const char *cp_link_cp_ring_off(uint64_t pa, uint32_t len,
 }
 
 /*
- * E9594 cp-link-dram-write=on (default off): an inbound WRITE of space CP_DRAM
- * is the data of an AP dw-edma bank-A queue-5 list (icdt.ko), which on silicon
- * lands in CP DRAM as posted PCIe writes.  The model writes exactly the bytes
- * of the frame at the frame's CP physical address and nothing else: no
- * register, interrupt, status or reply is touched (the CP is told only by the
- * AP guest's own doorbell, a BELL frame).  Accepted only when the property is
- * on, the frame has one part, the part lies in 0x1B800000..0x3FFFFFFF (the CP
- * memcfg2 window [I], E9249/E9552) and the whole span is RAM in the CP's own
- * address space (so cp-dram-window must back it); anything else fails the link
- * visibly with no byte written.  The state is file-scope, not in
- * CpLinkChardev, so no saved struct changes size.
- */
-#define CP_LINK_DRAM_LOW   0x1B800000ULL
-#define CP_LINK_DRAM_HIGH  0x40000000ULL
-static struct {
-    bool on;
-    unsigned frames;
-    uint64_t bytes;
-} cp_link_dram;
-
-static bool cp_link_apply_dram(CpLinkChardev *l, unsigned n, const uint64_t *pa,
-                               const uint32_t *len, const uint8_t *data)
-{
-    MemoryRegion *mr;
-    hwaddr xaddr, xlen = len[0];
-
-    if (!cp_link_dram.on) {
-        cp_link_fail(l, "WRITE space CP_DRAM while cp-link-dram-write is off");
-        return false;
-    }
-    if (n != 1) {
-        cp_link_fail(l, "WRITE space CP_DRAM must carry exactly one part");
-        return false;
-    }
-    if (pa[0] < CP_LINK_DRAM_LOW || pa[0] >= CP_LINK_DRAM_HIGH ||
-        len[0] > CP_LINK_DRAM_HIGH - pa[0]) {
-        cp_link_failf(l, "WRITE space CP_DRAM PA 0x%" PRIx64 " len %u is outside "
-                      "0x%llx..0x%llx", pa[0], len[0],
-                      (unsigned long long)CP_LINK_DRAM_LOW,
-                      (unsigned long long)(CP_LINK_DRAM_HIGH - 1));
-        return false;
-    }
-    {
-        RCU_READ_LOCK_GUARD();
-        mr = address_space_translate(&address_space_memory, pa[0], &xaddr,
-                                     &xlen, true, MEMTXATTRS_UNSPECIFIED);
-        if (!memory_region_is_ram(mr) || xlen < len[0]) {
-            cp_link_failf(l, "WRITE space CP_DRAM PA 0x%" PRIx64 " len %u is not "
-                          "backed by RAM in one region (cp-dram-window off?)",
-                          pa[0], len[0]);
-            return false;
-        }
-    }
-    if (address_space_write(&address_space_memory, pa[0],
-                            MEMTXATTRS_UNSPECIFIED, data, len[0]) != MEMTX_OK) {
-        cp_link_failf(l, "WRITE space CP_DRAM PA 0x%" PRIx64 " len %u: the "
-                      "memory write failed", pa[0], len[0]);
-        return false;
-    }
-    cp_link_dram.frames++;
-    cp_link_dram.bytes += len[0];
-    if (cp_link_dram.frames <= 16 || cp_link_dram.frames % 64 == 0) {
-        char hex[3 * 16 + 1];
-        unsigned j, shown = MIN(len[0], 16U);
-
-        for (j = 0; j < shown; j++) {
-            snprintf(hex + j * 3, 4, "%02x ", data[j]);
-        }
-        hex[shown * 3] = '\0';
-        error_printf("a6700-cp-link: DRAM-WRITE #%u [PA 0x%" PRIx64 " len %u] "
-                     "(%" PRIu64 " bytes in total) first %u bytes: %s\n",
-                     cp_link_dram.frames, pa[0], len[0], cp_link_dram.bytes,
-                     shown, hex);
-    }
-    return true;
-}
-
-/*
  * All-or-nothing application of an inbound WRITE: every part is validated
  * (space, bounds, protected words) before any byte is written.  CP_RING lands
  * in guest DRAM, AP lands in the model's peer shadow.
@@ -3882,9 +3308,6 @@ static bool cp_link_apply_write(CpLinkChardev *l, unsigned space,
     if (CP_LINK_WRITE_HDR + n * CP_LINK_PART_SIZE + data_len != plen) {
         cp_link_fail(l, "WRITE declares parts that do not match its body");
         return false;
-    }
-    if (space == CP_LINK_SPACE_CP_DRAM) {
-        return cp_link_apply_dram(l, n, pa, len, data);
     }
     if (space != CP_LINK_SPACE_CP_RING && space != CP_LINK_SPACE_AP) {
         cp_link_failf(l, "WRITE space %u is neither CP_RING nor the AP peer "
@@ -4907,57 +4330,7 @@ static GPtrArray *cp_parse_preloads(SonyA6700CpState *s)
     return out;
 }
 
-/*
- * E9605 owner decision (2026-12-08): pure hardware models are default ON and
- * switchable with =off; stand-ins, probes, debug and boot-mode alternatives stay
- * opt-in.  A defaulted option whose prerequisite is absent stays inert with one
- * visible line; an explicit =on without its prerequisite still refuses.
- */
-enum {
-    CP_DEFON_BELL_OUT = 1u << 0,
-    CP_DEFON_PEER_PULL = 1u << 1,
-    CP_DEFON_PEER_PULL_SPLIT = 1u << 2,
-    CP_DEFON_DRAM_WRITE = 1u << 3,
-    CP_DEFON_VPH_SYNC = 1u << 4,
-};
-
-static void cp_defon_resolve(SonyA6700CpState *s)
-{
-    bool link = s->cp_link && *s->cp_link;
-    GString *inert = g_string_new("");
-
-#define CP_DEFON_DROP(cond, flag, bit, name)                                 \
-    do {                                                                     \
-        if ((cond) && s->flag && !(s->defon_explicit & (bit))) {             \
-            s->flag = false;                                                 \
-            g_string_append(inert, " " name);                                \
-        }                                                                    \
-    } while (0)
-
-    CP_DEFON_DROP(!link, cp_link_bell_out, CP_DEFON_BELL_OUT, "cp-link-bell-out");
-    CP_DEFON_DROP(!link || !s->dmac_model, cp_link_peer_pull, CP_DEFON_PEER_PULL,
-                  "cp-link-peer-pull");
-    CP_DEFON_DROP(!s->cp_link_peer_pull, cp_link_peer_pull_split,
-                  CP_DEFON_PEER_PULL_SPLIT, "cp-link-peer-pull-split");
-    CP_DEFON_DROP(!link, cp_link_dram_write, CP_DEFON_DRAM_WRITE, "cp-link-dram-write");
-    CP_DEFON_DROP(!s->vph_window, vph_sync, CP_DEFON_VPH_SYNC, "cp-vph-sync");
-#undef CP_DEFON_DROP
-    if (inert->len) {
-        error_printf("sony-a6700-cp: default-on options inert (prerequisite absent, "
-                     "not set explicitly):%s\n", inert->str);
-    }
-    g_string_free(inert, true);
-}
-
-static void sony_a6700_cp_init_body(MachineState *machine);
-
 static void sony_a6700_cp_init(MachineState *machine)
-{
-    cp_defon_resolve(SONY_A6700_CP_MACHINE(machine));
-    sony_a6700_cp_init_body(machine);
-}
-
-static void sony_a6700_cp_init_body(MachineState *machine)
 {
     SonyA6700CpState *s = SONY_A6700_CP_MACHINE(machine);
     MemoryRegion *sysmem = get_system_memory();
@@ -5169,21 +4542,12 @@ static void sony_a6700_cp_init_body(MachineState *machine)
     {
         MemoryRegion *pipe_mr = cp_create_regs(sysmem, "cp-pipe", CP_MTG_PIPE_BASE, 0x2000, false);
 
-        cp_mtg_status_on = s->mtg_status;     /* E9607: read-side derivation of 0xF5410800 bit 28 */
         if (s->mtg_recv_period_ns && !s->mtg_recv_tick) {
             error_report("sony-a6700-cp: cp-mtg-recv-period-ns needs cp-mtg-recv-tick=on");
             exit(1);
         }
         if (s->mtg_recv_tick) {
             cp_mtg_recv_create(container_of(pipe_mr, CpRegs, mr), gic, s->mtg_recv_period_ns);
-        }
-        if (s->vph_sync) {
-            if (!s->vph_window) {
-                error_report("sony-a6700-cp: cp-vph-sync needs cp-vph-window=on (the sync ISRs "
-                             "write the +0x38 marker of the VPH block)");
-                exit(1);
-            }
-            cp_vph_sync_pending_pipe = container_of(pipe_mr, CpRegs, mr);
         }
     }
     /*
@@ -5312,20 +4676,6 @@ static void sony_a6700_cp_init_body(MachineState *machine)
                      "READ_RESP; anything else keeps the abort\n",
                      CP_LINK_SPACE_AP_DRAM);
     }
-    if (s->cp_link_dram_write) {
-        if (!s->cp_link_dev) {
-            error_report("sony-a6700-cp: cp-link-dram-write=on needs cp-link");
-            exit(1);
-        }
-        cp_link_dram.on = true;
-        error_printf("sony-a6700-cp: cp-link-dram-write=on (E9594): an AP WRITE "
-                     "of space CP_DRAM (%u), one part inside 0x%llx..0x%llx and "
-                     "backed by RAM, is written into guest memory as is; no "
-                     "register, interrupt or reply is raised\n",
-                     CP_LINK_SPACE_CP_DRAM,
-                     (unsigned long long)CP_LINK_DRAM_LOW,
-                     (unsigned long long)(CP_LINK_DRAM_HIGH - 1));
-    }
     if (s->cp_link_peer_pull_split) {
         if (!s->cp_link_peer_pull) {
             error_report("sony-a6700-cp: cp-link-peer-pull-split=on needs "
@@ -5386,27 +4736,9 @@ static void sony_a6700_cp_init_body(MachineState *machine)
      */
     cp_create_regs(sysmem, "cp-adc0", 0xF1040000, 0x1000, false);
     cp_create_regs(sysmem, "cp-adc1", 0xF1041000, 0x1000, false);
-    /* E9599 opt-ins (default off); see the comment above cp_gap_write() */
-    cp_gap_hs_latch = s->gap_hs_latch;
-    cp_gap_scu_cmd = s->gap_scu_cmd;
-    cp_gap_prc_ports = s->gap_prc_ports;
-    cp_gap_adc_irq = s->gap_adc_irq;
-    if (s->gap_prc_ports) {
-        cp_create_regs(sysmem, "cp-prc-ports", 0xF35A1000, 0x1000, false);
-    }
-    if (s->gap_adc_irq) {
-        cp_gap_adc_line[0] = qdev_get_gpio_in(gic, 452 - 32);
-        cp_gap_adc_line[1] = qdev_get_gpio_in(gic, 453 - 32);
-    }
     cp_create_regs(sysmem, "cp-dev-f483", 0xF4830000, 0x1000, false);
     cp_create_regs(sysmem, "cp-dev-f484", 0xF4840000, 0x1000, false);
-    {
-        MemoryRegion *u2_mr = cp_create_regs(sysmem, "cp-dev-f485", CP_FRC2_BASE, 0x1000, false);
-
-        if (s->vph_sync) {
-            cp_vph_sync_create(cp_vph_sync_pending_pipe, container_of(u2_mr, CpRegs, mr), gic);
-        }
-    }
+    cp_create_regs(sysmem, "cp-dev-f485", 0xF4850000, 0x1000, false);
     cp_create_regs(sysmem, "cp-dev-f493", 0xF4930000, 0x1000, false);
     /* [A] The same stream-link accessor library continues at +0x4200..+0x4500. */
     cp_create_regs(sysmem, "cp-hs", 0xF4800000, 0x10000, false);
@@ -6083,21 +5415,6 @@ static void cp_set_ospi_model(Object *obj, bool value, Error **errp)
     SONY_A6700_CP_MACHINE(obj)->ospi_model = value;
 }
 
-/* E9599 gap opt-ins */
-#define CP_GAP_PROP(field, name)                                              \
-    static bool cp_get_##field(Object *obj, Error **errp)                     \
-    {                                                                         \
-        return SONY_A6700_CP_MACHINE(obj)->field;                             \
-    }                                                                         \
-    static void cp_set_##field(Object *obj, bool value, Error **errp)         \
-    {                                                                         \
-        SONY_A6700_CP_MACHINE(obj)->field = value;                            \
-    }
-CP_GAP_PROP(gap_hs_latch, "cp-hs-latch")
-CP_GAP_PROP(gap_prc_ports, "cp-prc-ports")
-CP_GAP_PROP(gap_scu_cmd, "cp-scu-cmd")
-CP_GAP_PROP(gap_adc_irq, "cp-adc-irq")
-
 static bool cp_get_ospi_flash(Object *obj, Error **errp)
 {
     return SONY_A6700_CP_MACHINE(obj)->ospi_flash;
@@ -6195,7 +5512,6 @@ static bool cp_get_link_bell_out(Object *obj, Error **errp)
 
 static void cp_set_link_bell_out(Object *obj, bool value, Error **errp)
 {
-    SONY_A6700_CP_MACHINE(obj)->defon_explicit |= CP_DEFON_BELL_OUT;
     SONY_A6700_CP_MACHINE(obj)->cp_link_bell_out = value;
 }
 
@@ -6206,7 +5522,6 @@ static bool cp_get_link_peer_pull(Object *obj, Error **errp)
 
 static void cp_set_link_peer_pull(Object *obj, bool value, Error **errp)
 {
-    SONY_A6700_CP_MACHINE(obj)->defon_explicit |= CP_DEFON_PEER_PULL;
     SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull = value;
 }
 
@@ -6217,19 +5532,7 @@ static bool cp_get_link_peer_pull_split(Object *obj, Error **errp)
 
 static void cp_set_link_peer_pull_split(Object *obj, bool value, Error **errp)
 {
-    SONY_A6700_CP_MACHINE(obj)->defon_explicit |= CP_DEFON_PEER_PULL_SPLIT;
     SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull_split = value;
-}
-
-static bool cp_get_link_dram_write(Object *obj, Error **errp)
-{
-    return SONY_A6700_CP_MACHINE(obj)->cp_link_dram_write;
-}
-
-static void cp_set_link_dram_write(Object *obj, bool value, Error **errp)
-{
-    SONY_A6700_CP_MACHINE(obj)->defon_explicit |= CP_DEFON_DRAM_WRITE;
-    SONY_A6700_CP_MACHINE(obj)->cp_link_dram_write = value;
 }
 
 static bool cp_get_link_snap(Object *obj, Error **errp)
@@ -6357,18 +5660,6 @@ static void cp_set_adam_rdy_ns(Object *obj, Visitor *v, const char *name, void *
     SONY_A6700_CP_MACHINE(obj)->adam_stub_rdy_ns = n;
 }
 
-/* E9598 cp-vph-sync */
-static bool cp_get_vph_sync(Object *obj, Error **errp)
-{
-    return SONY_A6700_CP_MACHINE(obj)->vph_sync;
-}
-
-static void cp_set_vph_sync(Object *obj, bool value, Error **errp)
-{
-    SONY_A6700_CP_MACHINE(obj)->defon_explicit |= CP_DEFON_VPH_SYNC;
-    SONY_A6700_CP_MACHINE(obj)->vph_sync = value;
-}
-
 /* E9551 cp-mtg-recv-tick / cp-mtg-recv-period-ns */
 static bool cp_get_mtg_recv_tick(Object *obj, Error **errp)
 {
@@ -6378,17 +5669,6 @@ static bool cp_get_mtg_recv_tick(Object *obj, Error **errp)
 static void cp_set_mtg_recv_tick(Object *obj, bool value, Error **errp)
 {
     SONY_A6700_CP_MACHINE(obj)->mtg_recv_tick = value;
-}
-
-/* E9607 cp-mtg-status */
-static bool cp_get_mtg_status(Object *obj, Error **errp)
-{
-    return SONY_A6700_CP_MACHINE(obj)->mtg_status;
-}
-
-static void cp_set_mtg_status(Object *obj, bool value, Error **errp)
-{
-    SONY_A6700_CP_MACHINE(obj)->mtg_status = value;
 }
 
 static void cp_get_mtg_recv_period_ns(Object *obj, Visitor *v, const char *name,
@@ -6441,51 +5721,30 @@ static void sony_a6700_cp_instance_init(Object *obj)
     SONY_A6700_CP_MACHINE(obj)->loader = false;
     SONY_A6700_CP_MACHINE(obj)->loader_exec = false;
     SONY_A6700_CP_MACHINE(obj)->pcie_ep = false;
-    SONY_A6700_CP_MACHINE(obj)->timer_irq = true;
-    SONY_A6700_CP_MACHINE(obj)->dma_window = true;
-    SONY_A6700_CP_MACHINE(obj)->aif_window = true;
-    SONY_A6700_CP_MACHINE(obj)->aif_window2 = true;
-    SONY_A6700_CP_MACHINE(obj)->vph_window = true;
-    SONY_A6700_CP_MACHINE(obj)->aif_family = 9;
-    SONY_A6700_CP_MACHINE(obj)->f348_window = true;
-    SONY_A6700_CP_MACHINE(obj)->zpd_window = true;
-    SONY_A6700_CP_MACHINE(obj)->camtdl_window = true;
-    SONY_A6700_CP_MACHINE(obj)->tdlaif_ports = 3;
-    SONY_A6700_CP_MACHINE(obj)->camtdl_ports = 5;
+    SONY_A6700_CP_MACHINE(obj)->timer_irq = false;
+    SONY_A6700_CP_MACHINE(obj)->dma_window = false;
+    SONY_A6700_CP_MACHINE(obj)->aif_window = false;
+    SONY_A6700_CP_MACHINE(obj)->aif_window2 = false;
+    SONY_A6700_CP_MACHINE(obj)->vph_window = false;
+    SONY_A6700_CP_MACHINE(obj)->aif_family = 0;
+    SONY_A6700_CP_MACHINE(obj)->f348_window = false;
+    SONY_A6700_CP_MACHINE(obj)->zpd_window = false;
+    SONY_A6700_CP_MACHINE(obj)->camtdl_window = false;
+    SONY_A6700_CP_MACHINE(obj)->tdlaif_ports = 0;
+    SONY_A6700_CP_MACHINE(obj)->camtdl_ports = 0;
     SONY_A6700_CP_MACHINE(obj)->rdcl0_groups = 0;
-    SONY_A6700_CP_MACHINE(obj)->dmac_model = true;
+    SONY_A6700_CP_MACHINE(obj)->dmac_model = false;
     a6700_runctl_init_defaults(&SONY_A6700_CP_MACHINE(obj)->rc);
     SONY_A6700_CP_MACHINE(obj)->cp_link = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->mmio_stop = true;
     SONY_A6700_CP_MACHINE(obj)->mmio_trace = false;
-    SONY_A6700_CP_MACHINE(obj)->ospi_model = true;
-    SONY_A6700_CP_MACHINE(obj)->gap_hs_latch = true;
-    SONY_A6700_CP_MACHINE(obj)->gap_prc_ports = true;
-    SONY_A6700_CP_MACHINE(obj)->gap_scu_cmd = true;
-    SONY_A6700_CP_MACHINE(obj)->gap_adc_irq = true;
+    SONY_A6700_CP_MACHINE(obj)->ospi_model = false;
     SONY_A6700_CP_MACHINE(obj)->ospi_flash = false;
     SONY_A6700_CP_MACHINE(obj)->pc_sample = false;
-    SONY_A6700_CP_MACHINE(obj)->cp_dram_ext = true;
+    SONY_A6700_CP_MACHINE(obj)->cp_dram_ext = false;
     SONY_A6700_CP_MACHINE(obj)->pc_sample_probe = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->pc_sample_window = g_strdup("");
     SONY_A6700_CP_MACHINE(obj)->ospi_flash_image = g_strdup("");
-    /*
-     * E9605 owner decision 2026-12-08: pure hardware models default ON (=off for
-     * flag-off controls).  Kept off: cp-loader, cp-loader-exec (boot-mode
-     * alternative needing the loader preloads), cp-pcie-ep (host-made JUMP answer),
-     * cp-dma330 (alternative to cp-dma-window), adam-stub*, cp-ospi-flash (needs
-     * an image), cp-rdcl0-groups, cp-mtg-recv-period-ns (PROBE), cp-rr-slice-ns,
-     * cp-link-snap (harness-managed), mmio-stop (fail-closed guard), debug/trace.
-     */
-    SONY_A6700_CP_MACHINE(obj)->cp_jpeg = true;
-    SONY_A6700_CP_MACHINE(obj)->cp_gpe = g_strdup("sync");
-    SONY_A6700_CP_MACHINE(obj)->mtg_recv_tick = true;
-    SONY_A6700_CP_MACHINE(obj)->mtg_status = true;
-    SONY_A6700_CP_MACHINE(obj)->vph_sync = true;
-    SONY_A6700_CP_MACHINE(obj)->cp_link_bell_out = true;
-    SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull = true;
-    SONY_A6700_CP_MACHINE(obj)->cp_link_peer_pull_split = true;
-    SONY_A6700_CP_MACHINE(obj)->cp_link_dram_write = true;
 }
 
 A6700_TIMEBASE_DEFINE_PROPS(sony_a6700_cp, SonyA6700CpState)
@@ -6568,14 +5827,14 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "a6700-timer compare event on GIC INTIDs 413..416 "
                                           "(channels 0..3, the image's static INTNO table at "
                                           "0x00E8CB04) instead of plain storage with no "
-                                          "compare event (default: on (E9605), =off for a control)");
+                                          "compare event (default: off)");
     object_class_property_add_bool(oc, "cp-dma-window", cp_get_dma_window,
                                    cp_set_dma_window);
     object_class_property_set_description(oc, "cp-dma-window",
                                           "Map the two PL330/DMA330 controller pages "
                                           "0xF1056000/0xF1057000 (4 KiB each) as plain "
                                           "storage, reset 0 = idle, no command execution "
-                                          "and no completion IRQ (default: on (E9605), =off for a control, fail-closed)");
+                                          "and no completion IRQ (default: off, fail-closed)");
     object_class_property_add_bool(oc, "cp-aif-window", cp_get_aif_window,
                                    cp_set_aif_window);
     object_class_property_set_description(oc, "cp-aif-window",
@@ -6583,7 +5842,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "(4 KiB, port rows 6/16/30/32) as plain storage, "
                                           "reset 0, no status bit, no clock gate and no "
                                           "transfer; the other port pages stay unmapped "
-                                          "(default: on (E9605), =off for a control, fail-closed)");
+                                          "(default: off, fail-closed)");
     object_class_property_add_bool(oc, "cp-aif-window2", cp_get_aif_window2,
                                    cp_set_aif_window2);
     object_class_property_set_description(oc, "cp-aif-window2",
@@ -6592,14 +5851,14 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "the 0xF3411000 page) as plain storage, reset 0, "
                                           "no status bit, no clock gate and no transfer; "
                                           "independent from cp-aif-window, the other port "
-                                          "pages stay unmapped (default: on (E9605), =off for a control, fail-closed)");
+                                          "pages stay unmapped (default: off, fail-closed)");
     object_class_property_add_bool(oc, "cp-vph-window", cp_get_vph_window,
                                    cp_set_vph_window);
     object_class_property_set_description(oc, "cp-vph-window",
                                           "[A] Map the first VPH page 0xF42A0000 (4 KiB) as "
                                           "plain storage, reset 0, no status bit, no "
                                           "interrupt, no side effect; a placeholder, not a "
-                                          "hardware contract (default: on (E9605), =off for a control, fail-closed)");
+                                          "hardware contract (default: off, fail-closed)");
     object_class_property_add(oc, "cp-aif-family", "uint32", cp_get_aif_family,
                               cp_set_aif_family, NULL, NULL);
     object_class_property_set_description(oc, "cp-aif-family",
@@ -6611,7 +5870,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "(reset 0, no status bit, no clock gate, no "
                                           "transfer); only the pages up to N exist, no "
                                           "wide window, page N+1 stays fail-closed "
-                                          "(E9237 §8.2, E9245; default: 9 (E9605), 0 for a control)");
+                                          "(E9237 §8.2, E9245; default: 0)");
     object_class_property_add_bool(oc, "cp-f348-window", cp_get_f348_window,
                                    cp_set_f348_window);
     object_class_property_set_description(oc, "cp-f348-window",
@@ -6624,7 +5883,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "no transfer); 0xF3482000, "
                                           "0xF3484000 and everything above "
                                           "0xF3485FFF stay fail-closed "
-                                          "(E9247; default: on (E9605), =off for a control)");
+                                          "(E9247; default: off)");
     object_class_property_add_bool(oc, "cp-zpd-window", cp_get_zpd_window,
                                    cp_set_zpd_window);
     object_class_property_set_description(oc, "cp-zpd-window",
@@ -6635,7 +5894,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "and discards writes, and "
                                           "0xF5801000, 0xF5807000, "
                                           "0xF5808000..0xF580FFFF stay "
-                                          "fail-closed (default: on (E9605), =off for a control)");
+                                          "fail-closed (default: off)");
     object_class_property_add_bool(oc, "cp-camtdl-window", cp_get_camtdl_window,
                                    cp_set_camtdl_window);
     object_class_property_set_description(oc, "cp-camtdl-window",
@@ -6646,7 +5905,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "and no side effect; 0xF3401000, "
                                           "0xF3402000 and "
                                           "0xF3403000..0xF340FFFF stay "
-                                          "fail-closed (default: on (E9605), =off for a control)");
+                                          "fail-closed (default: off)");
     object_class_property_add(oc, "cp-tdlaif-ports", "uint32",
                               cp_get_tdlaif_ports, cp_set_tdlaif_ports,
                               NULL, NULL);
@@ -6665,7 +5924,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "section 5); the hardware status, "
                                           "descriptor producer, transfer, "
                                           "clock and interrupt stay out "
-                                          "(default: 3 (E9605), 0 for a control)");
+                                          "(default: 0/none)");
     object_class_property_add(oc, "cp-camtdl-ports", "uint32",
                               cp_get_camtdl_ports, cp_set_camtdl_ports,
                               NULL, NULL);
@@ -6681,7 +5940,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "status bits, the AIF pages "
                                           "0xF3A2E000/0xF3A2F000/0xF3A58000 "
                                           "and any alias region stay out "
-                                          "(default: 5 (E9605), 0 for a control)");
+                                          "(default: 0/none)");
     object_class_property_add(oc, "cp-rdcl0-groups", "uint32",
                               cp_get_rdcl0_groups, cp_set_rdcl0_groups,
                               NULL, NULL);
@@ -6695,28 +5954,13 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "effect; B+0x1000 (the AIF port page) "
                                           "is never mapped by this property "
                                           "(default: 0/none)");
-    object_class_property_add_bool(oc, "cp-hs-latch", cp_get_gap_hs_latch, cp_set_gap_hs_latch);
-    object_class_property_set_description(oc, "cp-hs-latch",
-        "E9599: HS page 0xF48081E0 latch strobe self-clears at once (fn 0xA46F5A spin); default: on (E9605), =off for a control");
-    object_class_property_add_bool(oc, "cp-prc-ports", cp_get_gap_prc_ports, cp_set_gap_prc_ports);
-    object_class_property_set_description(oc, "cp-prc-ports",
-        "E9599: map 0xF35A1000 (PRC0 AIC port page) as plain storage; busy bit 31 of +0x204/+0x284 "
-        "clears when the stop bit 30 is written; default: on (E9605), =off for a control");
-    object_class_property_add_bool(oc, "cp-scu-cmd", cp_get_gap_scu_cmd, cp_set_gap_scu_cmd);
-    object_class_property_set_description(oc, "cp-scu-cmd",
-        "E9599: SCU command block 0xF1388F40..F5F: +0xF48 write-1-to-clear status, completed by the "
-        "go write +0xF50 bit 0 (fn 0xBEF642); default: on (E9605), =off for a control");
-    object_class_property_add_bool(oc, "cp-adc-irq", cp_get_gap_adc_irq, cp_set_gap_adc_irq);
-    object_class_property_set_description(oc, "cp-adc-irq",
-        "E9599: ADC0/1 start (+0x04 bit 0) completes at once, status +0x0C bit 0, clear bit 4, "
-        "enable bit 8, level IRQ INTID 452/453; default: on (E9605), =off for a control");
     object_class_property_add_bool(oc, "cp-ospi-model", cp_get_ospi_model,
                                    cp_set_ospi_model);
     object_class_property_set_description(oc, "cp-ospi-model",
                                           "Model the OctalSPI controller at 0xF1054000: "
                                           "CONFIG bit 31 idle reads 1, the read-back "
                                           "verified words are plain storage, other offsets "
-                                          "stay fail-closed; default: on (E9605), =off for a control)");
+                                          "stay fail-closed; default: off)");
     object_class_property_add_bool(oc, "cp-dma330", cp_get_dma330, cp_set_dma330);
     object_class_property_set_description(oc, "cp-dma330",
                                           "E9428: QEMU pl330 pair at 0xF1056000/0xF1057000 "
@@ -6726,7 +5970,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
     object_class_property_set_description(oc, "cp-jpeg",
                                           "E9470: CP hardware JPEG codec, decode path (units "
                                           "0xF55A0000 + n*0x10000, INTID 0x8E + n, enable page "
-                                          "0xF300B000); fail-closed; default: on (E9605), =off for a control");
+                                          "0xF300B000); fail-closed; default: off");
     object_class_property_add_str(oc, "cp-gpe", cp_get_gpe, cp_set_gpe);
     object_class_property_set_description(oc, "cp-gpe",
                                           "E9502: CP GPE units 0xF5500000/0xF5510000: fifo = "
@@ -6734,7 +5978,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "commands NOT executed, no status/IRQ); E9503: sync "
                                           "= fifo + PE-unit/SP sync completion, status "
                                           "+0x14/+0x108, W1C +0x10/+0x104, INTID 0x7B..0x7E; "
-                                          "default: sync (E9605); cp-gpe=off for a control");
+                                          "default: off");
     object_class_property_add_bool(oc, "adam-stub", cp_get_adam_stub, cp_set_adam_stub);
     object_class_property_set_description(oc, "adam-stub",
                                           "E9428/E9423 s5: fail-closed Adam contract (GPIO "
@@ -6760,22 +6004,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "one edge pulse per ((reg & 0x3FFFFF) + 1) clocks of "
                                           "27 MHz [A] and 0xF54115BC[23:0] += 1 per tick; the "
                                           "GIC input is set to edge [A]; no other register or "
-                                          "reply (default: on (E9605), =off for a control)");
-    object_class_property_add_bool(oc, "cp-mtg-status", cp_get_mtg_status, cp_set_mtg_status);
-    object_class_property_set_description(oc, "cp-mtg-status",
-                                          "E9607 [A]: MTG status bit 28 of 0xF5410800 (read by "
-                                          "0xB7F510(0x1C) in the class-5 sync notify, E9606) reads "
-                                          "1 while the MTG RECV sync is enabled (bit 31 of "
-                                          "0xF5410A30); read side only, no other bit changed "
-                                          "(default: on (E9605 policy), =off for a control)");
-    object_class_property_add_bool(oc, "cp-vph-sync", cp_get_vph_sync, cp_set_vph_sync);
-    object_class_property_set_description(oc, "cp-vph-sync",
-                                          "E9598: VPH vertical sync: while bit 31 of MTG VPH_PNL "
-                                          "0xF54109A0 is set, one pulse per ((reg & 0x3FFFFFF) + 1) "
-                                          "clocks of 27 MHz [A] on event input 24/25 [A] of the "
-                                          "unit-2 event router 0xF4850000 (INTID 0x29) plus the "
-                                          "unit-2 one-shot timers (INTID 0x2A); needs "
-                                          "cp-vph-window=on (default: on (E9605), =off for a control)");
+                                          "reply (default: off)");
     object_class_property_add(oc, "cp-mtg-recv-period-ns", "uint32", cp_get_mtg_recv_period_ns,
                               cp_set_mtg_recv_period_ns, NULL, NULL);
     object_class_property_set_description(oc, "cp-mtg-recv-period-ns",
@@ -6808,7 +6037,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
     object_class_property_add_bool(oc, "cp-dram-window", cp_get_dram_ext, cp_set_dram_ext);
     object_class_property_set_description(oc, "cp-dram-window",
                                           "E9358 opt-in: back PA [0x10000000, 0x80000000) as RAM "
-                                          "(window table row 1); default: on (E9605), =off for a control");
+                                          "(window table row 1); default: off");
     object_class_property_add_bool(oc, "cp-pc-sample", cp_get_pc_sample, cp_set_pc_sample);
     object_class_property_set_description(oc, "cp-pc-sample",
                                           "E9358 log only: print the PC, LR, SP and the 16 bytes at PC "
@@ -6829,7 +6058,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "peer shadow separate from guest "
                                           "DRAM, INTID 403 completions, "
                                           "unmodelled words logged once and "
-                                          "fail-closed (default: on (E9605), =off for a control, plain "
+                                          "fail-closed (default: off, plain "
                                           "storage)");
     object_class_property_add_bool(oc, "cp-link-bell-out",
                                    cp_get_link_bell_out, cp_set_link_bell_out);
@@ -6837,7 +6066,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "M5c: every level change of the CP "
                                           "doorbell latch P18.3 (ch 0) / P18.2 "
                                           "(ch 1) sends one BELL frame to the AP; "
-                                          "needs cp-link (default: on (E9605), =off for a control)");
+                                          "needs cp-link (default: off)");
     object_class_property_add_bool(oc, "cp-link-peer-pull",
                                    cp_get_link_peer_pull, cp_set_link_peer_pull);
     object_class_property_set_description(oc, "cp-link-peer-pull",
@@ -6847,7 +6076,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "is served by READ_REQ space AP_DRAM; "
                                           "done bit and INTID 403 wait for the "
                                           "READ_RESP; needs cp-link and "
-                                          "cp-dmac-model (default: on (E9605), =off for a control)");
+                                          "cp-dmac-model (default: off)");
     object_class_property_add_bool(oc, "cp-link-peer-pull-split",
                                    cp_get_link_peer_pull_split,
                                    cp_set_link_peer_pull_split);
@@ -6858,17 +6087,7 @@ static void sony_a6700_cp_class_init(ObjectClass *oc, A6700_CLASS_DATA *data)
                                           "pulled as READ_REQ chunks of at most "
                                           "0xFF8 bytes (the READ_RESP frame "
                                           "bound); done bit and INTID 403 after "
-                                          "the last chunk (default: on (E9605), =off for a control)");
-    object_class_property_add_bool(oc, "cp-link-dram-write",
-                                   cp_get_link_dram_write, cp_set_link_dram_write);
-    object_class_property_set_description(oc, "cp-link-dram-write",
-                                          "E9594: with cp-link, an AP WRITE of space "
-                                          "CP_DRAM (the data of an AP icdt bank-A queue-5 "
-                                          "list), one part inside 0x1B800000..0x3FFFFFFF and "
-                                          "backed by RAM (cp-dram-window), is written into "
-                                          "guest memory as is; no register, interrupt or "
-                                          "reply is raised; anything else fails the link "
-                                          "(default: on (E9605), =off for a control)");
+                                          "the last chunk (default: off)");
     object_class_property_add_bool(oc, "cp-link-snap", cp_get_link_snap, cp_set_link_snap);
     object_class_property_set_description(oc, "cp-link-snap",
                                           "E9413: with cp-link, the link endpoint is in "

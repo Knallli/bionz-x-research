@@ -17,7 +17,11 @@ from unittest import mock
 from tools.research import a6700_cosim_snapshot as cs
 from tools.research import a6700_snapshot as snaps
 
-from project_paths import emulator_dir
+from project_paths import emulator_dir, emulators_location
+
+if emulators_location()[1] == "in-tree":
+    # The pre-split emulators/ copy in this repository is frozen; this module checks the current sources.
+    raise unittest.SkipTest("needs a checkout of AlphaPrism-dev/emulators (docs/A6700_SESSION_SETUP.md section 0)")
 
 ROOT = Path(__file__).resolve().parents[1]
 AP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700.c").read_text(encoding="utf-8")

@@ -80,9 +80,15 @@ record) is two commits and two linked pull requests. Merge order: `emulators` fi
 unchanged: a run is a receipt for the QEMU binary it names, and `qemu binary vs sources` in the
 preflight compares that binary with the sources of the copy in use.
 
-**Tests.** The hermetic `tests/test_a6700_*` stay here and read the emulator sources through the
-resolver, so run the suite from this checkout after an emulator change and before either pull
-request. Decompiled output and raw evidence never go to the emulators repository.
+**Tests.** A test that needs only the emulator directory (patch scripts on synthetic QEMU files,
+source-contract checks, the panel) lives in the emulators repository under
+`emulators/qemu-a6700/tests/` (`python -m unittest discover -s emulators/qemu-a6700/tests`). A test
+that needs the research tools stays in `tests/` here. The few that compare research tables or
+runners with the machine sources (`test_a6700_default_on`, `test_a6700_mtg_status`,
+`test_a6700_vph_sync`, the window-coverage case of `test_cpmap_domains`) read them through the
+resolver and skip when only the frozen pre-split copy is available, so run this suite in the
+workspace layout after an emulator change and before either pull request. Decompiled output and raw
+evidence never go to the emulators repository.
 
 ## 1. Checklist
 
