@@ -127,6 +127,13 @@ Commands below use the macOS/Linux interpreter path `venv/bin/python`. On the Wi
    QBIN=~/qemu-a6700-build/<id>/qemu-11.1.4/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
    ```
 
+   **WSL host (2026-12-09, F-060):** the base tree whose QEMU core matches the pinned rungs
+   (e9590, binary `mtgst-e9607eq-fed95516`) is `~/qemu-a6700-build/q11.1.4/qemu-11.1.4`. Clone
+   from that one. `~/qemu-a6700-build/src/qemu-11.1.4` has different core files
+   (`accel/tcg/plugin-gen.c`, `tcg-accel-ops-rr.c`), and builds from it do not match the rungs.
+   A HEAD build that loads rung e9590 is `~/qemu-a6700-build/bins/f054-afed0b08`
+   (emulators `00051f4`, run `e9638-f054-load`).
+
    The first call clones the source tree (copy-on-write on APFS, no `build/`), installs the
    repository's machine sources into the clone and builds it; later calls rebuild
    incrementally. The script prints the `QBIN` to use.

@@ -701,7 +701,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-060 Two QEMU source trees in WSL with different core files
 - Type: bug
 - Category: build
-- Status: open
+- Status: done (canonical WSL base tree named in docs/A6700_SESSION_SETUP.md checklist step 5; hash check in build_qemu.sh not added)
 - Occurrences:
   - 2026-12-09 F-054 fix: `~/qemu-a6700-build/src/qemu-11.1.4` differs from the rung binary's tree `~/qemu-a6700-build/q11.1.4/qemu-11.1.4` in `accel/tcg/plugin-gen.c` and `tcg-accel-ops-rr.c`; a build from the wrong tree cannot be trusted to match the rung. Cost one rebuild.
 - Idea: name the canonical tree in docs/A6700_SESSION_SETUP.md and have build_qemu.sh check the core-file hashes against the rung binary's tree.
