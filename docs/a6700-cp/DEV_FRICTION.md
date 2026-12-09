@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-152
+Next free id: F-153
 
 Entry format:
 
@@ -174,6 +174,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 friction-closure implementer: a commit took another agent's staged rename (derived_inputs.toml -> a6700_inputs.toml) and left main inconsistent until a follow-up commit; another agent's commit took this agent's staged DEV_FRICTION deletions, and the index was reset between `git add` and `git commit` twice. Cost: about 6 turns of repair.
 - Idea: each agent commits from its own worktree (`git worktree add`), or stages with a private index (`GIT_INDEX_FILE=... git add/commit`) built from HEAD plus its own hunks in one command.
+
+### F-152 `--machine-barrier` gives different timebase samples than a run without it
+- Type: bug
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 F-142 fix: e9646-l1 (no barrier) and e9646-l2 (`--machine-barrier`) from the same rung differ on 7403 epochs from 33301 on; the help text says the barrier does not change samples. `a6700_gate_run` also refuses the barrier together with saves; cost: an A/B that is not an A/B.
+- Idea: make the barrier sample-neutral or correct the help text, and state in the run summary which mode ran.
 
 ## Proposals
 
