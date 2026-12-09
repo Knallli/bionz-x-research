@@ -52,6 +52,11 @@ wall time and the input size). Typical case: a scanner that re-reads and re-deco
 hermetic), and prefers a build-once index plus millisecond queries over a faster full rescan.
 Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 0.3 s.
 
+**New tools are Rust by default (owner 2026-12-09).** Any new tool with a hot path (image scans,
+index queries, gate-log or trace parsing, run-data mining) is written as a Rust component under
+`tools/native/` with a thin Python CLI and a pure-Python fallback. Plain Python is only for
+orchestration, QMP/harness code and small glue where the run time is negligible.
+
 ## How to add an entry
 
 - Before adding a new entry, check whether an existing entry already covers it. If one does,
