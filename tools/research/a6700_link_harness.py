@@ -1825,6 +1825,12 @@ class BridgeSession:
                 return False
         return True
 
+    def link_expect(self) -> dict:
+        """Per machine, the link counters it must report once delivery is complete: ``rx_seq`` =
+        frames the bridge wrote to it, ``tx_seq`` = frames the bridge read from it."""
+        return {"ap": {"rx_seq": self.ap.next_send_sequence, "tx_seq": self.ap.next_recv_sequence},
+                "cp": {"rx_seq": self.cp.next_send_sequence, "tx_seq": self.cp.next_recv_sequence}}
+
     def _held(self) -> int:
         return sum(d.held for d in self.deferred.values()) if self.deferred else 0
 
@@ -2670,6 +2676,10 @@ def run_harness(plan: HarnessPlan) -> dict:
                 bridge = BridgeSession(ap_sock, cp_sock, end_deadline, log, clock, cross,
                                        stop_epoch=pair.get("stop_epoch"),
                                        stop_request=plan.stop_request)
+                if clock is not None and clock.lockstep:
+                    # Delivery barrier (2026-12-09): a boundary ends only when both machines'
+                    # link counters acknowledge every released frame (see delivery_lag).
+                    clock.delivery = bridge.link_expect
                 after_resume = None
                 if pair.get("save"):
                     sv = pair["save"]
@@ -2766,6 +2776,12 @@ def run_harness(plan: HarnessPlan) -> dict:
         if plan.runctl is not None and not plan.dry_run:
             try:
                 receipt["run_verdict"] = harness_verdict(plan, receipt, clock, cross)
+                cause = qemu_failure_cause(plan.sides)
+                if cause and receipt["run_verdict"].get("name") not in ("reached", "pass"):
+                    # F-070: the QMP traceback alone hides why a machine went away.
+                    receipt["run_verdict"]["qemu_cause"] = cause
+                    receipt["run_verdict"]["reason"] = (f"{receipt['run_verdict'].get('reason')}; "
+                                                        "QEMU: " + " | ".join(cause))
                 log(f"harness verdict: {receipt['run_verdict']['name']} "
                     f"({receipt['run_verdict']['reason']})")
             except Exception:   # a verdict bug must not lose the receipt
@@ -2776,6 +2792,28 @@ def run_harness(plan: HarnessPlan) -> dict:
         receipt["wall_seconds"] = round(receipt["finished_epoch"] - t0_wall, 1)
         write_receipt(plan.receipt_path, receipt)
     return receipt
+
+
+#: F-070: QEMU stderr lines that explain a machine exit (load failures, fatal errors).
+QEMU_CAUSE_RE = re.compile(r"^(qemu-system-\S+:|rom: )|Cannot allocate memory|could not load|"
+                           r"Failed to read|cannot read", re.IGNORECASE)
+
+
+def qemu_failure_cause(sides, files=("stderr.log", "run.out", "stdout.log"), keep: int = 2) -> list:
+    """The last QEMU error lines per side (``SIDE: line``), read from its runner output files."""
+    out = []
+    for side in sides:
+        for name in files:
+            path = Path(side.rundir) / name
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            hits = [ln.strip() for ln in lines if QEMU_CAUSE_RE.search(ln)]
+            if hits:
+                out += [f"{side.name.upper()}: {ln[:300]}" for ln in hits[-keep:]]
+                break
+    return out
 
 
 def _flag_values(cmd: list, flag: str) -> list:

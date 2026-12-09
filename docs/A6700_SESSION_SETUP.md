@@ -930,6 +930,24 @@ python -m tools.research.a6700_gate_run --list-presets
   Start the run itself with `run_in_background`, then use these instead of `sleep` or tail loops.
 - **Epoch rate:** the summary and `.gate.json` (`epoch_rate_ms`) give ms per epoch at the start,
   middle and end (about 5 to 6 ms on an idle host; a rising end value is a harness regression).
+- **Early death (2026-12-09):** a started QEMU, runner or harness that dies while the launcher still runs
+  (and no verdict was written) is `crashed` within about 15 s, with the runner exit status and the last
+  stderr lines; the `--hung-after` watchdog no longer has to expire. A start that failed with ENOMEM
+  (9p `/mnt/c` reads under memory fragmentation, dmesg `p9_tag_alloc`) is retried once after 10 s before
+  any epoch ran; the failed attempt is kept as `*.start1` and listed in `start_attempts`. The harness
+  verdict reason names the QEMU load error (`qemu_cause`, F-070).
+- **Detached start (F-073):** `--detach` starts the run in its own session, waits until the launcher pid
+  is recorded, prints pid and console path and returns (exit 2 with the console tail if the start
+  fails). Use it from a `wsl ... bash -lc` that returns at once; follow with `--status`/`--wait`.
+- **Rolling saves (F-067):** `--save-tag TAG --save-from EPOCH [--save-every N --save-keep K]` map onto
+  the harness `--pair-save`, `--snapshot-at-epoch`, `--pair-save-every`, `--pair-keep` (`--save-every`
+  needs `--save-keep`).
+- **Delivery barrier (2026-12-09):** at every lockstep boundary the harness reads both machines'
+  `cp-link-status` with the boundary sample and sends `cont` only when each machine has applied every
+  frame the bridge wrote to it (`rx_seq`, no partial frame) and the bridge has read every frame it sent
+  (`tx_seq`); bytes left in a machine's own outbound queue end the run. The old sync (two `query-status`
+  round trips) was not a delivery proof and diverged under parallel load. `harness.json`
+  `timebase.barrier_polls` counts boundaries by polls needed.
 - **Run spec (P-004):** `--spec run.toml` with `rung`, `preset`, `qbin`, `[gates] cp/ap` (relative to
   the spec), `cp_opts`, `ap_opts`, `epoch`, `until_hit`, `until_control`, `control`, `name`, `prefix`,
   `budget`; command-line flags win. The launcher gets its whole configuration from one generated

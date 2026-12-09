@@ -247,3 +247,67 @@ class PlanTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeliveryBarrierTests(unittest.TestCase):
+    """2026-12-09: no ``cont`` before every released frame is acknowledged by its receiver."""
+
+    @staticmethod
+    def _st(rx, tx, **kw):
+        return dict({"link": True, "failed": False, "rx_seq": rx, "tx_seq": tx, "rx_len": 0,
+                     "txq_len": 0}, **kw)
+
+    def test_lag_reasons(self):
+        exp = {"ap": {"rx_seq": 5, "tx_seq": 3}, "cp": {"rx_seq": 2, "tx_seq": 2}}
+        self.assertEqual(tb.delivery_lag({"ap": self._st(5, 3), "cp": self._st(2, 2)}, exp), [])
+        lag = tb.delivery_lag({"ap": self._st(4, 3), "cp": self._st(2, 3)}, exp)
+        self.assertEqual(len(lag), 2)
+        self.assertTrue(tb.delivery_lag({"ap": self._st(5, 3, rx_len=16), "cp": self._st(2, 2)}, exp))
+        with self.assertRaises(tb.TimebaseError):
+            tb.delivery_lag({"ap": self._st(5, 3, txq_len=8), "cp": self._st(2, 2)}, exp)
+        with self.assertRaises(tb.TimebaseError):
+            tb.delivery_lag({"ap": self._st(5, 3, failed=True), "cp": self._st(2, 2)}, exp)
+
+    def test_cont_only_after_ack(self):
+        log = []
+
+        class Client:
+            def __init__(self, name):
+                self.name = name
+
+            def send_requests(self, cmds, expect_reply=True):
+                log.extend((self.name, c[0]) for c in cmds)
+
+        clock = tb.LockstepClock(Client("ap"), Client("cp"), 1000)
+        sent = {"cp": 0}
+        applied = {"cp": 0}
+        clock.delivery = lambda: {"ap": {"rx_seq": 0, "tx_seq": 0},
+                                  "cp": {"rx_seq": sent["cp"], "tx_seq": 0}}
+        pending = [1]                      # one frame held at this boundary
+
+        def drain():
+            return pending[0]
+
+        def flush():
+            sent["cp"] += pending[0]
+            pending[0] = 0
+            return 1
+
+        sample = {"ap": [{"status": "paused"}, 1000, {"icount": 1}],
+                  "cp": [{"status": "paused"}, 1000, {"icount": 1}]}
+
+        def read_boundary():
+            log.append(("both", "status"))
+            st = {"ap": self._st(0, 0), "cp": self._st(applied["cp"], 0)}
+            if len([x for x in log if x == ("both", "status")]) >= 3:
+                applied["cp"] = sent["cp"]      # the receiver applies it on the 3rd poll
+            return {k: list(v) for k, v in sample.items()}, st
+
+        clock._read_boundary = read_boundary
+        self.assertFalse(clock.advance(drain, flush))
+        polls = [i for i, x in enumerate(log) if x == ("both", "status")]
+        conts = [i for i, x in enumerate(log) if x[1] == "cont"]
+        self.assertEqual(len(polls), 4)        # lag, lag, lag (applied after), clean
+        self.assertTrue(conts and min(conts) > max(polls))
+        self.assertEqual(clock.barrier_polls, {4: 1})
+        self.assertEqual(clock.epochs, 1)

@@ -678,5 +678,89 @@ class SpecTests(unittest.TestCase):
         self.assertEqual(seen["spec_info"]["path"], str(path.resolve()))
 
 
+class EarlyDeathTests(unittest.TestCase):
+    """A started member that dies is classified at once (bug 2), not by the hung watchdog."""
+
+    def test_roles(self):
+        self.assertEqual(gr.process_role(["/b/qemu-system-aarch64", "-M", "sony-a6700-cp,cp-cores=4"]), "cp-qemu")
+        self.assertEqual(gr.process_role(["/b/qemu-system-aarch64", "-M", "sony-a6700,ldec=on"]), "ap-qemu")
+        self.assertEqual(gr.process_role(["py", "-m", "tools.research.a6700_link_harness", "rd"]), "harness")
+        self.assertEqual(gr.process_role(["py", "-m", "tools.research.a6700_cp_run", "rd/cp"]), "cp-runner")
+        self.assertEqual(gr.process_role(["py", "-m", "tools.research.a6700_run", "rd/ap"]), "ap-runner")
+        self.assertIsNone(gr.process_role(["bash", "a6700_cosim.sh"]))
+
+    def test_grace_and_orderly_end(self):
+        gone = {11: ("cp-qemu", 100.0), 12: ("cp-runner", 100.5)}
+        self.assertEqual(gr.early_death(gone, 101.0, orderly_end=False, grace_s=15.0), [])
+        self.assertEqual(gr.early_death(gone, 115.2, orderly_end=False, grace_s=15.0), [(11, "cp-qemu")])
+        self.assertEqual(gr.early_death(gone, 200.0, orderly_end=False, grace_s=15.0),
+                         [(11, "cp-qemu"), (12, "cp-runner")])
+        self.assertEqual(gr.early_death(gone, 200.0, orderly_end=True, grace_s=15.0), [])
+        self.assertEqual(gr.early_death({}, 200.0, orderly_end=False), [])
+
+    def test_death_report_enomem_is_transient(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rd = Path(tmp) / "gate-det-x"
+            (rd / "cp").mkdir(parents=True)
+            (rd / "cp" / "summary.json").write_text(json.dumps(
+                {"exit_status": "error at 1.0 s wall: QEMU exited with status 1 without a runctl verdict"}))
+            (rd / "cp" / "stderr.log").write_text(
+                "line a\nqemu-system-aarch64: cannot read backup.bin: Failed to read from file: "
+                "Cannot allocate memory\n")
+            reason, transient = gr.death_report(rd, [(7, "cp-qemu")])
+            self.assertTrue(transient)
+            self.assertIn("cp-qemu pid 7", reason)
+            self.assertIn("QEMU exited with status 1", reason)
+            self.assertIn("Cannot allocate memory", reason)
+            (rd / "cp" / "stderr.log").write_text("qemu-system-aarch64: guest abort\n")
+            self.assertFalse(gr.death_report(rd, [(7, "cp-qemu")])[1])
+
+    def test_orderly_end_signals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rd = Path(tmp) / "gate-det-y"
+            rd.mkdir()
+            plan = SimpleNamespace(epoch=46000, stop_file=Path(tmp) / "gate-det-y.stop", run_dir=rd)
+            paths = (Path(tmp) / "gate-det-y.out", rd / "harness.log")
+            self.assertFalse(gr._orderly_end(plan, paths, 33000))
+            self.assertTrue(gr._orderly_end(plan, paths, 46000))
+            (rd / "harness.log").write_text("x\nharness verdict: reached (stop epoch)\n")
+            self.assertTrue(gr._orderly_end(plan, paths, 33000))
+
+    def test_set_aside_keeps_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rd = Path(tmp) / "gate-det-z"
+            (rd / "cp").mkdir(parents=True)
+            Path(tmp, "gate-det-z.out").write_text("o")
+            moved = gr._set_aside(SimpleNamespace(run_dir=rd), 1)
+            self.assertFalse(rd.exists())
+            self.assertTrue(Path(tmp, "gate-det-z.start1", "cp").is_dir())
+            self.assertTrue(Path(tmp, "gate-det-z.out.start1").is_file())
+            self.assertEqual(len(moved), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class SaveArgsTests(unittest.TestCase):
+    """F-067: rolling pair-save flags map onto the harness flags, incomplete sets are refused."""
+
+    def _a(self, **kw):
+        base = dict(save_tag=None, save_from=None, save_every=None, save_keep=None, epoch=60000)
+        base.update(kw)
+        return SimpleNamespace(**base)
+
+    def test_mapping(self):
+        self.assertEqual(gr.save_args(self._a()), [])
+        self.assertEqual(gr.save_args(self._a(save_tag="p3", save_from=35000, save_every=5000, save_keep=6)),
+                         ["--pair-save", "p3", "--snapshot-at-epoch", "35000", "--pair-save-every", "5000",
+                          "--pair-keep", "6"])
+        self.assertEqual(gr.save_args(self._a(save_tag="p3", save_from=35000)),
+                         ["--pair-save", "p3", "--snapshot-at-epoch", "35000"])
+
+    def test_refusals(self):
+        for kw in (dict(save_from=35000), dict(save_tag="p3"),
+                   dict(save_tag="p3", save_from=35000, save_every=5000),
+                   dict(save_tag="p3", save_from=70000), dict(save_tag="a b", save_from=1)):
+            with self.assertRaises(gr.GateRunError):
+                gr.save_args(self._a(**kw))

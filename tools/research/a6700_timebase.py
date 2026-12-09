@@ -31,7 +31,7 @@ import json
 import select
 import socket
 import time
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 __all__ = [
     "ICOUNT_SPEC", "MODES", "DEFAULT_QUANTUM_NS", "MAX_BOUNDARY_ROUNDS",
@@ -53,6 +53,14 @@ DEFAULT_QUANTUM_NS = 1_000_000
 #: A boundary re-delivers held frames until none is left (a READ_REQ released at a boundary
 #: is answered while the machines are paused).  Bound so a ping-pong cannot hang the run.
 MAX_BOUNDARY_ROUNDS = 64
+
+#: Delivery barrier (``LockstepClock.delivery``): how many link-status polls one boundary may take
+#: before the harness gives up.  Each poll is one QMP round trip that ends on the machines' replies;
+#: the bound only stops a machine that never applies a frame it was sent.
+MAX_BARRIER_POLLS = 1000
+
+#: The link endpoint counters of a machine (``hw/arm/sony-a6700*.c`` ``*_link_status_json``).
+LINK_STATUS_CMD = ("qom-get", {"path": "/machine", "property": "cp-link-status"})
 
 #: Upper bound for one QMP reply wait.  A reply is waited for with select() on the socket
 #: (it wakes on the reply, not on a timer); this only bounds a machine that hangs.
@@ -380,6 +388,38 @@ class SkewRecorder:
         }
 
 
+def delivery_lag(status: dict, expected: dict) -> list:
+    """Why a boundary is not delivered yet ([] = delivered), from both machines' ``cp-link-status``.
+
+    ``expected`` is the bridge's view per machine: ``rx_seq`` = frames the bridge has written to
+    that machine (its next send sequence), ``tx_seq`` = frames the bridge has read from it (its
+    next receive sequence).  Delivered means: the machine has applied every frame it was sent
+    (``rx_seq`` equal, no partial frame in its receive buffer) and the bridge has read every frame
+    the machine sent (``tx_seq`` equal).  A failed endpoint or bytes parked in the machine's own
+    outbound queue raise: that queue retries on the virtual clock, which does not run while the
+    machines are paused, so waiting cannot settle it and going on would deliver it at a
+    host-timed epoch.
+    """
+    lag = []
+    for name, exp in expected.items():
+        st = status.get(name)
+        if not isinstance(st, dict) or not st.get("link"):
+            raise TimebaseError(f"{name}: no link endpoint status at a boundary: {st!r}")
+        if st.get("failed"):
+            raise TimebaseError(f"{name}: link endpoint failed: {st}")
+        if st.get("txq_len"):
+            raise TimebaseError(
+                f"{name}: {st['txq_len']} outbound link bytes are queued in the machine at a "
+                "boundary (the socket refused them during the epoch); their delivery epoch "
+                "would depend on host timing")
+        if st.get("rx_seq") != exp["rx_seq"] or st.get("rx_len"):
+            lag.append(f"{name} applied {st.get('rx_seq')} of {exp['rx_seq']} frames "
+                       f"({st.get('rx_len')} bytes buffered)")
+        if st.get("tx_seq") != exp["tx_seq"]:
+            lag.append(f"{name} sent {st.get('tx_seq')} frames, bridge read {exp['tx_seq']}")
+    return lag
+
+
 class LockstepClock:
     """Boundary driver for two QMP-attached machines (lockstep) or a sampler (icount)."""
 
@@ -412,6 +452,12 @@ class LockstepClock:
         self.verdicts: dict = {}        # machine -> last parsed runctl-verdict (final ones only)
         self.terminal: Optional[dict] = None   # first terminal verdict of the co-sim
         self.mid_quantum_stops = 0      # terminal stops that were not an epoch boundary
+        #: Delivery barrier: a callable giving the bridge's expected link counters per machine
+        #: (see :func:`delivery_lag`).  Set by the link harness; None keeps the old sync (two
+        #: ``query-status`` round trips after a release), which is not a delivery proof.
+        self.delivery: Optional[Callable[[], dict]] = None
+        #: boundaries by the number of link-status polls they needed (1 = delivered at once)
+        self.barrier_polls: dict = {}
 
     def _note_stop(self, name: str, count: int) -> None:
         if count:
@@ -553,16 +599,33 @@ class LockstepClock:
             client.send_requests(cmds)
         return {name: client.gather(len(cmds)) for name, client in self.clients.items()}
 
+    SAMPLE_CMDS = [("query-status", None),
+                   ("qom-get", {"path": "/machine", "property": "vclock-ns"}),
+                   ("query-replay", None)]
+
     def sample(self, epoch: Optional[int] = None) -> dict:
         """Read both clocks and the run state in one pipelined round trip.
 
         The machines are paused in lockstep; a machine that is not paused here is an error
         (a boundary is only valid while both are stopped).
         """
-        cmds = [("query-status", None),
-                ("qom-get", {"path": "/machine", "property": "vclock-ns"}),
-                ("query-replay", None)]
-        got = self._both(cmds)
+        return self._add_sample(self._both(self.SAMPLE_CMDS), epoch)
+
+    def _read_boundary(self) -> Tuple[dict, dict]:
+        """One round trip: the sample commands plus ``cp-link-status`` of both machines."""
+        got = self._both(self.SAMPLE_CMDS + [LINK_STATUS_CMD])
+        status = {}
+        for name, replies in got.items():
+            raw = replies.pop()
+            if isinstance(raw, TimebaseError):
+                raise raw
+            try:
+                status[name] = json.loads(raw) if isinstance(raw, str) else raw
+            except ValueError as exc:
+                raise TimebaseError(f"{name}: cp-link-status is not JSON: {raw!r}") from exc
+        return got, status
+
+    def _add_sample(self, got: dict, epoch: Optional[int]) -> dict:
         values = {}
         for name, replies in got.items():
             status, clock, replay = replies
@@ -652,28 +715,50 @@ class LockstepClock:
         if self._t_cont is not None:
             self.wall["run"] += t0 - self._t_cont
         rounds = 0
+        polls = 0
+        got = None
         while True:
             t = pc()
             held = drain()
             self.wall["drain"] += pc() - t
-            if not held:
+            if held:
+                rounds += 1
+                if rounds > MAX_BOUNDARY_ROUNDS:
+                    raise TimebaseError(
+                        f"boundary {self.epochs + 1}: link traffic did not settle in "
+                        f"{MAX_BOUNDARY_ROUNDS} rounds")
+                t = pc()
+                flush()
+                self.wall["flush"] += pc() - t
+            if self.delivery is None:
+                if not held:
+                    break
+                t = pc()
+                for _ in range(2):  # legacy sync: two main-loop turns, not a delivery proof
+                    self._both([("query-status", None)])
+                self.wall["sync"] += pc() - t
+                continue
+            # Delivery barrier: read both endpoints' link counters (with the boundary sample,
+            # one round trip).  The boundary is done only when this pass released nothing and
+            # every frame released so far is applied by its receiver and every frame a machine
+            # sent is in the bridge; otherwise drain and poll again.  Nothing here waits on time.
+            t = pc()
+            got, status = self._read_boundary()
+            lag = delivery_lag(status, self.delivery())
+            self.wall["sync" if (held or lag) else "sample"] += pc() - t
+            polls += 1
+            if not held and not lag:
                 break
-            rounds += 1
-            if rounds > MAX_BOUNDARY_ROUNDS:
-                raise TimebaseError(
-                    f"boundary {self.epochs + 1}: link traffic did not settle in "
-                    f"{MAX_BOUNDARY_ROUNDS} rounds")
-            t = pc()
-            flush()
-            self.wall["flush"] += pc() - t
-            t = pc()
-            for _ in range(2):  # main loop has consumed what we wrote (poll + dispatch)
-                self._both([("query-status", None)])
-            self.wall["sync"] += pc() - t
+            got = None
+            if polls > MAX_BARRIER_POLLS:
+                raise TimebaseError(f"boundary {self.epochs + 1}: link delivery not acknowledged "
+                                    f"after {MAX_BARRIER_POLLS} polls: {lag}")
         self.rounds_max = max(self.rounds_max, rounds)
+        if polls:
+            self.barrier_polls[polls] = self.barrier_polls.get(polls, 0) + 1
         self.epochs += 1
         t = pc()
-        row = self.sample(self.epochs)
+        row = self._add_sample(got, self.epochs) if got is not None else self.sample(self.epochs)
         self.wall["sample"] += pc() - t
         if row["skew_ns"] != 0:
             self.errors.append(f"epoch {self.epochs}: skew {row['skew_ns']} ns (expected 0)")
@@ -700,6 +785,8 @@ class LockstepClock:
             "quantum_ns": self.quantum_ns if self.lockstep else None,
             "epochs": self.epochs,
             "boundary_rounds_max": self.rounds_max,
+            "delivery_barrier": self.delivery is not None,
+            "barrier_polls": {str(k): v for k, v in sorted(self.barrier_polls.items())},
             "errors": list(self.errors) + [
                 f"{n}: deferred QMP error {e}" for n, c in self.clients.items()
                 for e in c.deferred_errors],

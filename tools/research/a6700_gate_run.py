@@ -882,6 +882,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     shown.update(run_env)
     if until:
         argv += ["--stop-request", str(stop_file)]
+    argv += save_args(args)
     argv[2:2] = ["--env-file", str(env_file)]
     return Plan(argv=argv, cwd=str(ROOT), env=env, managed=shown, run_dir=run_dir, runs=paths["runs"],
                 name=name, prefix=args.prefix, rung=args.rung, preset=args.preset, epoch=args.epoch,
@@ -889,6 +890,36 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                 run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
                 stop_file=stop_file if until else None, env_file=env_file,
                 spec=getattr(args, "spec_info", None))
+
+
+def save_args(args) -> List[str]:
+    """F-067: rolling pair saves -> the harness flags (--pair-save, --snapshot-at-epoch, --pair-save-every,
+    --pair-keep).  The save flags go together; ``--save-keep`` is required with ``--save-every`` because the
+    harness default (2) silently drops older rungs."""
+    tag, start = getattr(args, "save_tag", None), getattr(args, "save_from", None)
+    every, keep = getattr(args, "save_every", None), getattr(args, "save_keep", None)
+    if tag is None:
+        if any(v is not None for v in (start, every, keep)):
+            raise GateRunError("--save-from/--save-every/--save-keep need --save-tag")
+        return []
+    if not NAME_RE.fullmatch(tag):
+        raise GateRunError("--save-tag: letters, digits and _ . - only")
+    if start is None:
+        raise GateRunError("--save-tag needs --save-from EPOCH (after the loaded rung)")
+    if start >= args.epoch:
+        raise GateRunError(f"--save-from {start} must lie before --epoch {args.epoch}")
+    out = ["--pair-save", tag, "--snapshot-at-epoch", str(start)]
+    if every is not None:
+        if every <= 0:
+            raise GateRunError("--save-every must be positive")
+        if keep is None:
+            raise GateRunError("--save-every needs --save-keep K (the harness default keeps only 2 rungs)")
+        out += ["--pair-save-every", str(every)]
+    if keep is not None:
+        if keep <= 0:
+            raise GateRunError("--save-keep must be positive")
+        out += ["--pair-keep", str(keep)]
+    return out
 
 
 # --- positive control (F-041) and early stop (P-003) ---------------------------------------------------
@@ -1398,38 +1429,135 @@ def write_launch_files(plan: Plan) -> None:
                 fh.write(gf.text)
 
 
-def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 2.0) -> dict:
-    """Launch the cosim launcher, wait, kill on a hang, classify. Returns the summary dict."""
-    if not Path("/proc/self/stat").is_file():
-        raise GateRunError("this tool needs Linux /proc: run it on the WSL side")
+#: A started QEMU, runner or harness that is gone while the launcher still runs is an early death
+#: (classified ``crashed`` at once, not after ``--hung-after``) unless the harness already wrote its
+#: verdict, the stop epoch was seen or a stop was requested (an orderly end quits the machines first and
+#: writes the verdict within ``QUIT_WAIT_S`` = 10 s).  The grace covers that orderly window.
+EARLY_DEATH_GRACE_S = 15.0
+#: Start failures that are a host resource problem, not a run result.  Seen on 2026-12-09 when two runs
+#: started together: QEMU's read of an input over /mnt/c (9p drvfs, msize 65536) failed with ENOMEM because
+#: the 9p client's per-request buffer is a high-order kmalloc (dmesg: ``p9_tag_alloc`` -> ``warn_alloc``)
+#: that fails while memory is fragmented.  Such a start is retried once after a short delay, before any
+#: epoch ran; the failed attempt's files are kept beside the run (``.start<N>`` suffix) and listed in the
+#: summary (``start_attempts``).
+TRANSIENT_START_RE = re.compile(r"Cannot allocate memory")
+START_RETRIES = 1
+START_RETRY_DELAY_S = 10.0
+#: Per side, the files whose last lines explain an early death (runner receipt first).
+SIDE_LOGS = {"cp": ("stderr.log", "stdout.log"), "ap": ("run.out", "stderr.log")}
+
+
+def process_role(argv: List[str]) -> Optional[str]:
+    """Role of a process the launcher started: ``cp-qemu``/``ap-qemu``, ``harness``, ``cp-runner``, ``ap-runner``."""
+    side = qemu_side(argv)
+    if side:
+        return f"{side}-qemu"
+    for module, role in (("tools.research.a6700_link_harness", "harness"),
+                         ("tools.research.a6700_cp_run", "cp-runner"),
+                         ("tools.research.a6700_run", "ap-runner")):
+        if module in argv:
+            return role
+    return None
+
+
+def early_death(gone_since: Dict[int, Tuple[str, float]], now: float, *, orderly_end: bool,
+                grace_s: float = EARLY_DEATH_GRACE_S) -> List[Tuple[int, str]]:
+    """Members (pid, role) that died at least ``grace_s`` ago while the run had not begun an orderly end.
+
+    ``gone_since`` maps a dead member's pid to (role, monotonic time its death was first seen).  An empty
+    list means: nothing to classify yet."""
+    if orderly_end:
+        return []
+    return [(pid, role) for pid, (role, t) in sorted(gone_since.items(), key=lambda kv: kv[1][1])
+            if now - t >= grace_s]
+
+
+def _tail(path: Path, n: int = 3) -> List[str]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    return [ln.strip() for ln in lines if ln.strip()][-n:]
+
+
+def death_report(run_dir: Path, dead: List[Tuple[int, str]]) -> Tuple[str, bool]:
+    """Reason text for an early death (runner exit status, last stderr lines) and whether it looks
+    like a transient host start failure (:data:`TRANSIENT_START_RE`)."""
+    parts, transient = [], False
+    sides = []
+    for _pid, role in dead:
+        side = role.split("-")[0]
+        if side in COMPONENTS and side not in sides:
+            sides.append(side)
+    if not sides:
+        sides = list(COMPONENTS)
+    for side in sides:
+        status = None
+        try:
+            status = json.loads((run_dir / side / "summary.json").read_text(encoding="utf-8")).get("exit_status")
+        except (OSError, ValueError, AttributeError):
+            pass
+        tail: List[str] = []
+        for name in SIDE_LOGS[side]:
+            tail = _tail(run_dir / side / name)
+            if tail:
+                break
+        transient = transient or any(TRANSIENT_START_RE.search(t) for t in tail)
+        parts.append(f"{side.upper()}: {status or 'no runner receipt'}; last stderr: " + " | ".join(tail))
+    who = ", ".join(f"{role} pid {pid}" for pid, role in dead)
+    return f"early death of {who}: " + " || ".join(parts)[:900], transient
+
+
+def _orderly_end(plan: Plan, texts_paths: Tuple[Path, ...], last_epoch: Optional[int]) -> bool:
+    if last_epoch is not None and last_epoch >= plan.epoch:
+        return True
+    if plan.stop_file is not None and plan.stop_file.exists():
+        return True
+    for path in texts_paths:
+        try:
+            if re.search(r"(harness|run) verdict: ", path.read_text(encoding="utf-8", errors="replace")):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def _set_aside(plan: Plan, attempt: int) -> List[str]:
+    """Keep a failed start's files beside the run under a ``.start<N>`` suffix (nothing is deleted)."""
+    moved = []
+    stem = plan.run_dir
+    for path in (stem, stem.with_name(stem.name + ".out"), stem.with_name(stem.name + ".pids"),
+                 stem.with_name(stem.name + ".launcher.log")):
+        if path.exists():
+            dest = path.with_name(path.name + f".start{attempt}")
+            path.rename(dest)
+            moved.append(str(dest))
+    return moved
+
+
+def _launch_once(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float,
+                 watcher: Optional["HitWatcher"], started: float) -> dict:
+    """One launch of the cosim launcher, polled until it ends, hangs or loses a member early."""
     runs = plan.runs
-    runs.mkdir(parents=True, exist_ok=True)
-    if plan.env_file is not None and not plan.env_file.exists():
-        write_launch_files(plan)
-    watcher = HitWatcher(plan.run_dir, plan.until) if plan.until else None
-    early: Optional[dict] = None
-    if watcher is not None:
-        poll_s = min(poll_s, 0.25)   # the stop lands at the next boundary after the request
     me = _proc_stat(os.getpid())
     head = {"launcher_pid": None, "gate_run_pid": os.getpid(), "gate_run_start": me[2] if me else None,
             "started_unix": time.time(), "epoch": plan.epoch, "until": plan.until}
     launcher_log = runs / f"{plan.run_dir.name}.launcher.log"
     pids_file = runs / f"{plan.run_dir.name}.gate.pids"
     timebase = plan.run_dir / TIMEBASE
+    verdict_paths = (plan.run_dir.with_name(plan.run_dir.name + ".out"), plan.run_dir / "harness.log")
     sp = subprocess
-    started = time.monotonic()
-    tracked: Dict[int, str] = {}
-    last_epoch: Optional[int] = None
-    last_progress = started
-    hung_reason: Optional[str] = None
-    killed: List[int] = []
-    left: List[int] = []
+    st = {"tracked": {}, "roles": {}, "last_epoch": None, "hung_reason": None, "killed": [], "left": [],
+          "checked": {}, "opt_error": None, "early": None, "death": None, "transient": False}
+    tracked: Dict[int, str] = st["tracked"]
+    roles: Dict[int, str] = st["roles"]
+    gone_since: Dict[int, Tuple[str, float]] = {}
     want = {"cp": plan.cp_opts, "ap": plan.ap_opts}
-    checked: Dict[str, dict] = {}
-    opt_error: Optional[str] = None
+    last_progress = time.monotonic()
     with open(launcher_log, "w", encoding="utf-8") as logf:
         proc = sp.Popen(plan.argv, cwd=plan.cwd, env=plan.env, stdin=sp.DEVNULL, stdout=logf,
                         stderr=sp.STDOUT, start_new_session=True)
+        st["proc"] = proc
         try:
             head["launcher_pid"] = proc.pid
             with open(pids_file, "w", encoding="utf-8") as pf:
@@ -1437,58 +1565,110 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
                 pf.flush()
                 while True:
                     track(tracked, proc.pid)
-                    opt_error = opt_error or check_started(tracked, want, checked)
-                    if opt_error:
-                        print(f"a6700_gate_run: {opt_error}; killing the processes this tool started",
+                    for pid in tracked:
+                        if pid not in roles:
+                            role = process_role(_cmdline(pid))
+                            if role:
+                                roles[pid] = role
+                    st["opt_error"] = st["opt_error"] or check_started(tracked, want, st["checked"])
+                    if st["opt_error"]:
+                        print(f"a6700_gate_run: {st['opt_error']}; killing the processes this tool started",
                               file=sys.stderr, flush=True)
-                        killed, left = kill_tracked(tracked)
+                        st["killed"], st["left"] = kill_tracked(tracked)
                         proc.wait()
                         break
                     epoch = read_epoch(timebase)
                     now = time.monotonic()
-                    if epoch is not None and (last_epoch is None or epoch > last_epoch):
-                        last_epoch, last_progress = epoch, now
-                    if watcher is not None and early is None and watcher.poll(epoch):
+                    if epoch is not None and (st["last_epoch"] is None or epoch > st["last_epoch"]):
+                        st["last_epoch"], last_progress = epoch, now
+                    if watcher is not None and st["early"] is None and watcher.poll(epoch):
                         reason = request_stop(plan.stop_file, watcher, plan.control)
-                        early = {"requested_at_epoch_seen": epoch, "reason": reason,
-                                 "hits_seen": dict(watcher.seen)}
+                        st["early"] = {"requested_at_epoch_seen": epoch, "reason": reason,
+                                       "hits_seen": dict(watcher.seen)}
                         print(f"until-hit: all of {plan.until} hit (epoch about {epoch}); stop requested "
                               "at the next boundary", flush=True)
                     if proc.poll() is not None:
                         break
+                    for pid, role in roles.items():
+                        if pid not in gone_since and not _alive(pid, tracked[pid]):
+                            gone_since[pid] = (role, now)
+                    dead = early_death(gone_since, now, orderly_end=bool(gone_since) and _orderly_end(
+                        plan, verdict_paths, st["last_epoch"]))
+                    if dead:
+                        st["death"], st["transient"] = death_report(plan.run_dir, dead)
+                        print(f"a6700_gate_run: {st['death']}; killing the processes this tool started",
+                              file=sys.stderr, flush=True)
+                        st["killed"], st["left"] = kill_tracked(tracked)
+                        proc.wait()
+                        break
                     if now - last_progress > hung_after:
-                        hung_reason = (f"no epoch progress for {hung_after:g} s wall (last epoch "
-                                       f"{last_epoch if last_epoch is not None else 'none'})")
+                        st["hung_reason"] = (f"no epoch progress for {hung_after:g} s wall (last epoch "
+                                             f"{st['last_epoch'] if st['last_epoch'] is not None else 'none'})")
                     elif now - started > max_wall:
-                        hung_reason = f"wall limit {max_wall:g} s reached"
-                    if hung_reason:
-                        killed, left = kill_tracked(tracked)
+                        st["hung_reason"] = f"wall limit {max_wall:g} s reached"
+                    if st["hung_reason"]:
+                        st["killed"], st["left"] = kill_tracked(tracked)
                         proc.wait()
                         break
                     pf.seek(0)
                     pf.truncate()
                     pf.write(json.dumps(dict(head, tracked=tracked)) + "\n")
                     pf.flush()
-                    time.sleep(poll_s)
+                    time.sleep(min(poll_s, 1.0) if roles else poll_s)
                 proc.wait()
                 # processes this tool started that outlived the launcher (QEMU left behind) are ours to end
                 straggling = [p for p in tracked if _alive(p, tracked[p])]
                 if straggling:
-                    more_killed, left = kill_tracked({p: tracked[p] for p in straggling})
-                    killed += more_killed
+                    more_killed, st["left"] = kill_tracked({p: tracked[p] for p in straggling})
+                    st["killed"] += more_killed
                 pf.seek(0)
                 pf.truncate()
-                pf.write(json.dumps(dict(head, tracked=tracked, killed=killed, left=left)) + "\n")
+                pf.write(json.dumps(dict(head, tracked=tracked, killed=st["killed"], left=st["left"])) + "\n")
         except KeyboardInterrupt:
             kill_tracked(tracked)
             raise
+    return st
+
+
+def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 2.0) -> dict:
+    """Launch the cosim launcher, wait, kill on a hang or an early death, classify. Returns the summary dict."""
+    if not Path("/proc/self/stat").is_file():
+        raise GateRunError("this tool needs Linux /proc: run it on the WSL side")
+    runs = plan.runs
+    runs.mkdir(parents=True, exist_ok=True)
+    if plan.env_file is not None and not plan.env_file.exists():
+        write_launch_files(plan)
+    watcher = HitWatcher(plan.run_dir, plan.until) if plan.until else None
+    if watcher is not None:
+        poll_s = min(poll_s, 0.25)   # the stop lands at the next boundary after the request
+    started = time.monotonic()
+    attempts: List[dict] = []
+    while True:
+        st = _launch_once(plan, hung_after=hung_after, max_wall=max_wall, poll_s=poll_s, watcher=watcher,
+                          started=started)
+        if (st["death"] and st["transient"] and st["last_epoch"] is None and len(attempts) < START_RETRIES):
+            moved = _set_aside(plan, len(attempts) + 1)
+            attempts.append({"attempt": len(attempts) + 1, "outcome": "crashed", "reason": st["death"],
+                             "kept_as": moved, "retry_delay_s": START_RETRY_DELAY_S})
+            print(f"a6700_gate_run: transient start failure (attempt {len(attempts)}); files kept as "
+                  f"{moved}; retrying once in {START_RETRY_DELAY_S:g} s", file=sys.stderr, flush=True)
+            time.sleep(START_RETRY_DELAY_S)
+            continue
+        break
+    proc = st["proc"]
+    killed, left, checked = st["killed"], st["left"], st["checked"]
+    last_epoch, early, opt_error = st["last_epoch"], st["early"], st["opt_error"]
     rc = _launcher_rc(runs / f"{plan.run_dir.name}.pids")
     if rc is None and proc.returncode not in (0, None):
         rc = proc.returncode
     if opt_error:
         result = {"outcome": "option-missing", "reason": opt_error, "refusal": []}
+    elif st["death"]:
+        result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=None)
+        if result["outcome"] != "refused":
+            result = {"outcome": "crashed", "refusal": [], "reason": st["death"]}
     else:
-        result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=hung_reason)
+        result = classify_run(plan.run_dir, launcher_rc=rc, hung_reason=st["hung_reason"])
     if early is not None:
         early.update(answered_stop(plan.run_dir))
         if result["outcome"] == "reached" and early.get("stop_epoch") is not None:
@@ -1509,7 +1689,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "qbin": str(plan.qbin), "managed_env": plan.managed, "rebind_env": plan.rebind,
         "machine_opt_check": checked, "control": plan.control, "until": plan.until, "early_stop": early,
         "env_file": str(plan.env_file) if plan.env_file else None, "spec": plan.spec,
-        "epoch_rate_ms": run_rates(plan.run_dir),
+        "epoch_rate_ms": run_rates(plan.run_dir), "start_attempts": attempts,
     })
     for c, g in plan.gate_files.items():
         if g.source_path:
@@ -1524,6 +1704,47 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
     out.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     summary["summary_json"] = str(out)
     return summary
+
+
+#: F-073: how long ``--detach`` waits for the detached run to show that it started.
+DETACH_START_S = 60.0
+
+
+def detach(plan: Plan, argv: List[str], start_s: float = DETACH_START_S) -> int:
+    """F-073: run this tool again without ``--detach`` in a new session (``setsid``; stdin closed, output to
+    ``<runs>/<prefix>-<name>.console``), so it survives the calling shell (a WSL ``bash -lc`` ending kills its
+    session).  Returns once the launcher pid is recorded in ``.gate.pids``; exit 2 with the console tail
+    when the child ends or does not get there in ``start_s``."""
+    plan.runs.mkdir(parents=True, exist_ok=True)
+    console = plan.runs / f"{plan.run_dir.name}.console"
+    pids = plan.runs / f"{plan.run_dir.name}.gate.pids"
+    child_argv = [sys.executable, "-m", "tools.research.a6700_gate_run"] + [a for a in argv if a != "--detach"]
+    with open(console, "w", encoding="utf-8") as out:
+        out.write(f"detached a6700_gate_run: {' '.join(child_argv)}\n")
+        out.flush()
+        child = subprocess.Popen(child_argv, cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=out,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+    end = time.monotonic() + start_s
+    while time.monotonic() < end:
+        try:
+            head = json.loads(pids.read_text(encoding="utf-8").splitlines()[0])
+        except (OSError, ValueError, IndexError):
+            head = {}
+        if head.get("gate_run_pid") == child.pid and head.get("launcher_pid"):
+            print(f"detached run {plan.run_dir.name}: gate_run pid {child.pid}, launcher pid "
+                  f"{head['launcher_pid']}; console {console}; follow with --status/--wait {plan.run_dir.name}",
+                  flush=True)
+            return 0
+        if child.poll() is not None:
+            break
+        time.sleep(0.2)
+    rc = child.poll()
+    if rc is None:
+        child.terminate()
+    tail = _tail(console, 8)
+    print(f"a6700_gate_run: error: detached run did not start (child exit {rc}); console {console}:\n  "
+          + "\n  ".join(tail), file=sys.stderr, flush=True)
+    return EXIT_CODES["setup"]
 
 
 def answered_stop(run_dir: Path) -> dict:
@@ -1680,6 +1901,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--spec", metavar="FILE.toml",
                     help="typed run spec (rung, preset, qbin, gates = {cp, ap}, cp_opts, ap_opts, epoch, "
                          "until_hit, until_control, control, name, prefix, budget); command-line flags win")
+    ap.add_argument("--save-tag", metavar="TAG", help="F-067: save pair rungs TAG (harness --pair-save)")
+    ap.add_argument("--save-from", type=int, metavar="EPOCH",
+                    help="first save boundary (harness --snapshot-at-epoch)")
+    ap.add_argument("--save-every", type=int, metavar="N",
+                    help="rolling saves every N epochs as TAG-e<epoch> (harness --pair-save-every)")
+    ap.add_argument("--save-keep", type=int, metavar="K", help="keep the newest K saves (harness --pair-keep)")
+    ap.add_argument("--detach", action="store_true",
+                    help="F-073: start the run in its own session (survives the calling shell), wait until "
+                         "the run has started, print its pid and log, return; fails loudly if the start fails")
     args = ap.parse_args(argv)
     try:
         if args.spec:
@@ -1747,6 +1977,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     print(f"  warning: {w}")
             print("dry run: nothing launched")
             return 0
+        if args.detach:
+            return detach(plan, list(sys.argv[1:] if argv is None else argv))
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
         print("\n".join(env_lines(plan)))
         print("\n".join(rebind_lines(plan.rebind, PRESETS[plan.preset]["env"])), flush=True)
