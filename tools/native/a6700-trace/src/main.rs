@@ -11,8 +11,20 @@
 //!   a6700-trace slice     DIR DECODE TARGET IDX   backward slice over insn.bin (TARGET reg:N | mem:ADDR,
 //!                                                 IDX = record index; DECODE = insn.decode.txt written
 //!                                                 by the Python CLI with Capstone)
+//!   a6700-trace diff      DIR_A DIR_B LIMIT IGNORE_PROC   coverage, edge and last-writer differences
+//!                                                 (LIMIT rows per list, 0 = all; IGNORE_PROC 1 merges
+//!                                                 the AP process keys)
+//!   a6700-trace sends     DIR ID LIMIT            send-log groups per (entry, r0) with callers; ID -1 =
+//!                                                 all, else r0 == ID or r0 & 0xFFFF == ID (OSAL qid)
+//! An argument `proc=N` (anywhere after DIR) keeps only records of process key N (cov, edges, watch;
+//! AP user addresses carry TTBR0 & ~ASID, kernel and CP records 0).
 //! Numbers are decimal or 0x-hex. The JSON on stdout is the contract shared with the pure-Python
 //! fallback (`tools/research/a6700_trace.py`, class `PyEngine`); both must give the same objects.
+//!
+//! Format versions 1 and 2 are read (2: cov 64 bytes with proc and code, edges and watch 48 with
+//! proc); any other version is refused. A periodic dump directory (`<trace>/dumps/eEPOCH/`) holds
+//! the sorted tables; its irq/watch/insn streams are the top directory's files, read up to the
+//! counts in its `streams.txt`.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -21,6 +33,22 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const MAGIC: &[u8; 8] = b"A6700TR1";
+/// Record size per kind and format version (index 0: version 1, 1: version 2).
+fn rec_size(kind: &str, version: u32) -> Option<usize> {
+    let v2 = match version { 1 => false, 2 => true, _ => return None };
+    Some(match kind {
+        "cov" => if v2 { 64 } else { 40 },
+        "edges" | "watch" => if v2 { 48 } else { 40 },
+        "lastw" => 56,
+        "rbw" => 32,
+        "mmio" => 88,
+        "irq" => 40,
+        "insn" => 288,
+        "sends" if v2 => 48,
+        _ => return None,
+    })
+}
+const STREAMS: [&str; 4] = ["irq", "watch", "insn", "sends"];
 /// Largest translated block the plugin can record (TCG caps a block at 512 instructions).
 const MAX_TB_BYTES: u64 = 4096;
 
@@ -28,11 +56,32 @@ struct Table {
     data: Vec<u8>,
     rec: usize,
     n: usize,
+    version: u32,
+}
+
+/// Stream record count of a dump directory (its streams.txt), None outside a dump.
+fn dump_stream_cap(dir: &Path, kind: &str) -> Option<usize> {
+    let text = fs::read_to_string(dir.join("streams.txt")).ok()?;
+    text.lines().find_map(|l| {
+        let (k, v) = l.split_once(' ')?;
+        if k == kind { v.trim().parse().ok() } else { None }
+    })
 }
 
 impl Table {
-    fn load(dir: &Path, name: &str, rec: usize) -> Result<Option<Table>, String> {
-        let p: PathBuf = dir.join(name);
+    /// `kind` is the table name without `.bin` (cov, edges, ...).
+    fn load(dir: &Path, kind: &str) -> Result<Option<Table>, String> {
+        let mut p: PathBuf = dir.join(format!("{}.bin", kind));
+        let mut cap = None;
+        if !p.is_file() && STREAMS.contains(&kind) {
+            if let Some(c) = dump_stream_cap(dir, kind) {
+                // dumps/eEPOCH -> the run's trace directory holds the stream
+                if let Some(top) = dir.parent().and_then(|d| d.parent()) {
+                    p = top.join(format!("{}.bin", kind));
+                    cap = Some(c);
+                }
+            }
+        }
         let data = match fs::read(&p) {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -41,14 +90,24 @@ impl Table {
         if data.len() < 32 || &data[..8] != MAGIC {
             return Err(format!("{}: not an a6700-trace table", p.display()));
         }
+        let version = u32::from_le_bytes(data[16..20].try_into().unwrap());
+        let rec = rec_size(kind, version)
+            .ok_or_else(|| format!("{}: format version {} not supported (1 or 2)", p.display(), version))?;
         let rs = u32::from_le_bytes(data[20..24].try_into().unwrap()) as usize;
         if rs != rec {
-            return Err(format!("{}: record size {} (expected {})", p.display(), rs, rec));
+            return Err(format!("{}: record size {} (expected {} for version {})", p.display(), rs, rec, version));
         }
         let count = u64::from_le_bytes(data[24..32].try_into().unwrap());
         let avail = (data.len() - 32) / rec;
-        let n = if count == u64::MAX { avail } else { (count as usize).min(avail) };
-        Ok(Some(Table { data, rec, n }))
+        let mut n = if count == u64::MAX { avail } else { (count as usize).min(avail) };
+        if let Some(c) = cap {
+            n = n.min(c);
+        }
+        Ok(Some(Table { data, rec, n, version }))
+    }
+    /// Process key of record i (0 in version 1 tables).
+    fn proc_at(&self, i: usize, off: usize) -> u64 {
+        if self.version >= 2 { self.u64(i, off) } else { 0 }
     }
     fn u64(&self, i: usize, off: usize) -> u64 {
         let p = 32 + i * self.rec + off;
@@ -102,12 +161,16 @@ fn lastw_row(t: &Table, i: usize) -> String {
 
 fn watch_row(t: &Table, i: usize) -> String {
     obj(&[("range", t.u32(i, 0)), ("flags", t.u32(i, 4)), ("addr", t.u64(i, 8)), ("pc", t.u64(i, 16)),
-          ("value", t.u64(i, 24)), ("ic", t.u64(i, 32))])
+          ("value", t.u64(i, 24)), ("ic", t.u64(i, 32)), ("proc", t.proc_at(i, 40))])
 }
 
-fn who_wrote(dir: &Path, lo: u64, hi: u64, before: Option<u64>) -> Result<String, String> {
+fn keep(proc: Option<u64>, p: u64) -> bool {
+    proc.map_or(true, |q| q == p)
+}
+
+fn who_wrote(dir: &Path, lo: u64, hi: u64, before: Option<u64>, proc: Option<u64>) -> Result<String, String> {
     let mut rows = Vec::new();
-    if let Some(t) = Table::load(dir, "lastw.bin", 56)? {
+    if let Some(t) = Table::load(dir, "lastw")? {
         let mut i = t.lower_bound(0, lo & !3);
         while i < t.n && t.u64(i, 0) < hi {
             rows.push(lastw_row(&t, i));
@@ -115,11 +178,12 @@ fn who_wrote(dir: &Path, lo: u64, hi: u64, before: Option<u64>) -> Result<String
         }
     }
     let mut watched = Vec::new();
-    if let Some(t) = Table::load(dir, "watch.bin", 40)? {
+    if let Some(t) = Table::load(dir, "watch")? {
         for i in 0..t.n {
             let (a, f) = (t.u64(i, 8), t.u32(i, 4));
             let size = (f >> 8) & 0xFF;
-            if f & 1 == 1 && a < hi && a + size.max(1) > lo && before.map_or(true, |b| t.u64(i, 32) <= b) {
+            if f & 1 == 1 && a < hi && a + size.max(1) > lo && before.map_or(true, |b| t.u64(i, 32) <= b)
+                && keep(proc, t.proc_at(i, 40)) {
                 watched.push(watch_row(&t, i));
             }
         }
@@ -127,28 +191,29 @@ fn who_wrote(dir: &Path, lo: u64, hi: u64, before: Option<u64>) -> Result<String
     Ok(format!("{{\"lastw\":{},\"watch\":{}}}", arr(&rows), arr(&watched)))
 }
 
-fn callers(dir: &Path, lo: u64, hi: u64) -> Result<String, String> {
-    let t = need(Table::load(dir, "edges.bin", 40), "edges.bin")?;
+fn callers(dir: &Path, lo: u64, hi: u64, proc: Option<u64>) -> Result<String, String> {
+    let t = need(Table::load(dir, "edges"), "edges.bin")?;
     let mut rows = Vec::new();
     for i in 0..t.n {
         let tg = t.u64(i, 8);
-        if tg >= lo && tg < hi {
+        if tg >= lo && tg < hi && keep(proc, t.proc_at(i, 40)) {
             rows.push(obj(&[("site", t.u64(i, 0)), ("target", tg), ("kind", t.u32(i, 16)),
-                            ("site_size", t.u32(i, 20)), ("count", t.u64(i, 24)), ("first_ic", t.u64(i, 32))]));
+                            ("site_size", t.u32(i, 20)), ("count", t.u64(i, 24)), ("first_ic", t.u64(i, 32)),
+                            ("proc", t.proc_at(i, 40))]));
         }
     }
     Ok(format!("{{\"edges\":{}}}", arr(&rows)))
 }
 
-fn ran(dir: &Path, ranges: &[(u64, u64)]) -> Result<String, String> {
-    let t = need(Table::load(dir, "cov.bin", 40), "cov.bin")?;
+fn ran(dir: &Path, ranges: &[(u64, u64)], proc: Option<u64>) -> Result<String, String> {
+    let t = need(Table::load(dir, "cov"), "cov.bin")?;
     let mut out = Vec::new();
     for &(lo, hi) in ranges {
         let mut i = t.lower_bound(0, lo.saturating_sub(MAX_TB_BYTES));
         let (mut tbs, mut count, mut first, mut last) = (0u64, 0u64, u64::MAX, 0u64);
         while i < t.n && t.u64(i, 0) < hi {
             let (va, size) = (t.u64(i, 0), t.u32(i, 8));
-            if va + size > lo {
+            if va + size > lo && keep(proc, t.proc_at(i, 40)) {
                 tbs += 1;
                 count += t.u64(i, 16);
                 first = first.min(t.u64(i, 24));
@@ -167,7 +232,7 @@ fn ran(dir: &Path, ranges: &[(u64, u64)]) -> Result<String, String> {
 }
 
 fn rnw(dir: &Path, top: usize) -> Result<String, String> {
-    let t = need(Table::load(dir, "rbw.bin", 32), "rbw.bin")?;
+    let t = need(Table::load(dir, "rbw"), "rbw.bin")?;
     let mut idx: Vec<usize> = (0..t.n).filter(|&i| t.u32(i, 28) & 1 == 0).collect();
     let total = idx.len() as u64;
     idx.sort_by(|&a, &b| t.u32(b, 24).cmp(&t.u32(a, 24)).then(t.u64(a, 0).cmp(&t.u64(b, 0))));
@@ -179,7 +244,7 @@ fn rnw(dir: &Path, top: usize) -> Result<String, String> {
 }
 
 fn irqs(dir: &Path) -> Result<String, String> {
-    let t = need(Table::load(dir, "irq.bin", 40), "irq.bin")?;
+    let t = need(Table::load(dir, "irq"), "irq.bin")?;
     // intid -> [acks, eois, enables, disables, first_ack_ic, last_ack_ic]
     let mut per: BTreeMap<u64, [u64; 6]> = BTreeMap::new();
     let mut entries = 0u64;
@@ -213,12 +278,12 @@ fn irqs(dir: &Path) -> Result<String, String> {
     Ok(format!("{{\"entries\":{},\"intids\":{}}}", entries, arr(&rows)))
 }
 
-fn watch(dir: &Path, range: i64, limit: usize) -> Result<String, String> {
-    let t = need(Table::load(dir, "watch.bin", 40), "watch.bin")?;
+fn watch(dir: &Path, range: i64, limit: usize, proc: Option<u64>) -> Result<String, String> {
+    let t = need(Table::load(dir, "watch"), "watch.bin")?;
     let mut rows = Vec::new();
     let mut total = 0u64;
     for i in 0..t.n {
-        if range >= 0 && t.u32(i, 0) != range as u64 {
+        if (range >= 0 && t.u32(i, 0) != range as u64) || !keep(proc, t.proc_at(i, 40)) {
             continue;
         }
         total += 1;
@@ -230,7 +295,7 @@ fn watch(dir: &Path, range: i64, limit: usize) -> Result<String, String> {
 }
 
 fn mmio(dir: &Path) -> Result<String, String> {
-    let t = need(Table::load(dir, "mmio.bin", 88), "mmio.bin")?;
+    let t = need(Table::load(dir, "mmio"), "mmio.bin")?;
     let rows: Vec<String> = (0..t.n).map(|i| {
         obj(&[("addr", t.u64(i, 0)), ("phys", t.u64(i, 8)), ("reads", t.u64(i, 16)), ("writes", t.u64(i, 24)),
               ("first_pc", t.u64(i, 32)), ("last_pc", t.u64(i, 40)), ("last_rval", t.u64(i, 48)),
@@ -264,7 +329,7 @@ fn esc(s: &str) -> String {
 }
 
 fn load_insns(dir: &Path) -> Result<Vec<Insn>, String> {
-    let t = need(Table::load(dir, "insn.bin", 288), "insn.bin")?;
+    let t = need(Table::load(dir, "insn"), "insn.bin")?;
     let mut v = Vec::with_capacity(t.n);
     for i in 0..t.n {
         let mut regs = [0u32; 16];
@@ -375,7 +440,136 @@ fn slice(dir: &Path, decode: &Path, target: &str, at: usize) -> Result<String, S
                arr(&steps), arr(&origins), !stack.is_empty()))
 }
 
+// ---- send log (F-117) ------------------------------------------------------------------------
+
+fn sends(dir: &Path, id: i64, limit: usize) -> Result<String, String> {
+    let t = need(Table::load(dir, "sends"), "sends.bin")?;
+    // (entry, r0) -> [count, first_ic, last_ic, first_ns, last_ns, last_r1], callers lr -> count
+    let mut g: BTreeMap<(u64, u64), ([u64; 6], BTreeMap<u64, u64>)> = BTreeMap::new();
+    let mut total = 0u64;
+    for i in 0..t.n {
+        let (entry, lr, r0, r1, ic, ns) = (t.u64(i, 0), t.u64(i, 8), t.u64(i, 16), t.u64(i, 24), t.u64(i, 32), t.u64(i, 40));
+        if id >= 0 && r0 != id as u64 && (r0 & 0xFFFF) != id as u64 {
+            continue;
+        }
+        total += 1;
+        let e = g.entry((entry, r0)).or_insert(([0, u64::MAX, 0, u64::MAX, 0, 0], BTreeMap::new()));
+        e.0[0] += 1;
+        e.0[1] = e.0[1].min(ic);
+        e.0[2] = e.0[2].max(ic);
+        if ns != u64::MAX {
+            e.0[3] = e.0[3].min(ns);
+            e.0[4] = e.0[4].max(ns);
+        }
+        e.0[5] = r1;
+        *e.1.entry(lr).or_insert(0) += 1;
+    }
+    let mut rows = Vec::new();
+    for ((entry, r0), (v, callers)) in &g {
+        if limit != 0 && rows.len() >= limit {
+            break;
+        }
+        let cl: Vec<String> = callers.iter().map(|(lr, c)| obj(&[("lr", *lr), ("count", *c)])).collect();
+        let head = obj(&[("entry", *entry), ("id", *r0), ("count", v[0]), ("first_ic", v[1]), ("last_ic", v[2]),
+                         ("first_ns", v[3]), ("last_ns", v[4]), ("last_r1", v[5])]);
+        rows.push(format!("{},\"callers\":{}}}", &head[..head.len() - 1], arr(&cl)));
+    }
+    Ok(format!("{{\"total\":{},\"groups\":{}}}", total, arr(&rows)))
+}
+
+// ---- diff of two runs (coverage, edges, last writer) -----------------------------------------
+
+/// Rows of the "only in" lists: key -> (fields). Keys sort like the Python fallback (tuples).
+type Rows = BTreeMap<Vec<u64>, Vec<(&'static str, u64)>>;
+
+fn cov_rows(dir: &Path, ignore_proc: bool) -> Result<Rows, String> {
+    let t = need(Table::load(dir, "cov"), "cov.bin")?;
+    let mut m: Rows = BTreeMap::new();
+    for i in 0..t.n {
+        let proc = if ignore_proc { 0 } else { t.proc_at(i, 40) };
+        let e = m.entry(vec![t.u64(i, 0), proc]).or_insert_with(|| {
+            vec![("vaddr", t.u64(i, 0)), ("proc", proc), ("size", 0), ("count", 0)]
+        });
+        e[2].1 = e[2].1.max(t.u32(i, 8));
+        e[3].1 += t.u64(i, 16);
+    }
+    Ok(m)
+}
+
+fn edge_rows(dir: &Path, ignore_proc: bool) -> Result<Rows, String> {
+    let t = need(Table::load(dir, "edges"), "edges.bin")?;
+    let mut m: Rows = BTreeMap::new();
+    for i in 0..t.n {
+        let proc = if ignore_proc { 0 } else { t.proc_at(i, 40) };
+        let e = m.entry(vec![t.u64(i, 0), t.u64(i, 8), proc]).or_insert_with(|| {
+            vec![("site", t.u64(i, 0)), ("target", t.u64(i, 8)), ("proc", proc), ("kind", t.u32(i, 16)), ("count", 0)]
+        });
+        e[4].1 += t.u64(i, 24);
+    }
+    Ok(m)
+}
+
+fn lastw_rows(dir: &Path) -> Result<Rows, String> {
+    let t = need(Table::load(dir, "lastw"), "lastw.bin")?;
+    let mut m: Rows = BTreeMap::new();
+    for i in 0..t.n {
+        m.insert(vec![t.u64(i, 0)], vec![("addr", t.u64(i, 0)), ("last_pc", t.u64(i, 8)),
+                                         ("last_val", t.u64(i, 16)), ("count", t.u32(i, 48))]);
+    }
+    Ok(m)
+}
+
+fn only(a: &Rows, b: &Rows, limit: usize) -> (u64, Vec<String>) {
+    let mut n = 0u64;
+    let mut rows = Vec::new();
+    for (k, v) in a {
+        if !b.contains_key(k) {
+            n += 1;
+            if limit == 0 || rows.len() < limit {
+                rows.push(obj(v));
+            }
+        }
+    }
+    (n, rows)
+}
+
+fn diff(a: &Path, b: &Path, limit: usize, ignore_proc: bool) -> Result<String, String> {
+    let mut parts = Vec::new();
+    for (name, ra, rb) in [("cov", cov_rows(a, ignore_proc)?, cov_rows(b, ignore_proc)?),
+                           ("edges", edge_rows(a, ignore_proc)?, edge_rows(b, ignore_proc)?)] {
+        let (na, la) = only(&ra, &rb, limit);
+        let (nb, lb) = only(&rb, &ra, limit);
+        parts.push(format!("\"{}\":{{\"only_a\":{},\"only_b\":{},\"a\":{},\"b\":{}}}", name, na, nb, arr(&la), arr(&lb)));
+    }
+    let (wa, wb) = (lastw_rows(a)?, lastw_rows(b)?);
+    let (na, la) = only(&wa, &wb, limit);
+    let (nb, lb) = only(&wb, &wa, limit);
+    let mut nc = 0u64;
+    let mut lc = Vec::new();
+    for (k, va) in &wa {
+        if let Some(vb) = wb.get(k) {
+            if va[1].1 != vb[1].1 || va[2].1 != vb[2].1 {
+                nc += 1;
+                if limit == 0 || lc.len() < limit {
+                    lc.push(obj(&[("addr", va[0].1), ("a_last_pc", va[1].1), ("a_last_val", va[2].1),
+                                  ("a_count", va[3].1), ("b_last_pc", vb[1].1), ("b_last_val", vb[2].1),
+                                  ("b_count", vb[3].1)]));
+                }
+            }
+        }
+    }
+    parts.push(format!("\"lastw\":{{\"only_a\":{},\"only_b\":{},\"changed\":{},\"a\":{},\"b\":{},\"changed_rows\":{}}}",
+                       na, nb, nc, arr(&la), arr(&lb), arr(&lc)));
+    Ok(format!("{{{}}}", parts.join(",")))
+}
+
 fn run(args: &[String]) -> Result<String, String> {
+    let mut proc = None;
+    let mut args: Vec<String> = args.to_vec();
+    if let Some(i) = args.iter().position(|a| a.starts_with("proc=")) {
+        proc = Some(num(&args[i][5..])?);
+        args.remove(i);
+    }
     if args.len() < 2 {
         return Err("usage: a6700-trace CMD DIR ...".into());
     }
@@ -384,22 +578,27 @@ fn run(args: &[String]) -> Result<String, String> {
     match args[0].as_str() {
         "who-wrote" if rest.len() == 2 || rest.len() == 3 => {
             let before = if rest.len() == 3 { Some(num(&rest[2])?) } else { None };
-            who_wrote(dir, num(&rest[0])?, num(&rest[1])?, before)
+            who_wrote(dir, num(&rest[0])?, num(&rest[1])?, before, proc)
         }
-        "callers" if rest.len() == 2 => callers(dir, num(&rest[0])?, num(&rest[1])?),
+        "callers" if rest.len() == 2 => callers(dir, num(&rest[0])?, num(&rest[1])?, proc),
         "ran" if !rest.is_empty() && rest.len() % 2 == 0 => {
             let mut r = Vec::new();
             for p in rest.chunks(2) {
                 r.push((num(&p[0])?, num(&p[1])?));
             }
-            ran(dir, &r)
+            ran(dir, &r, proc)
         }
         "rnw" if rest.len() == 1 => rnw(dir, num(&rest[0])? as usize),
         "irqs" if rest.is_empty() => irqs(dir),
         "watch" if rest.len() == 2 => {
             let range: i64 = rest[0].parse().map_err(|_| format!("bad range {}", rest[0]))?;
-            watch(dir, range, num(&rest[1])? as usize)
+            watch(dir, range, num(&rest[1])? as usize, proc)
         }
+        "sends" if rest.len() == 2 => {
+            let id: i64 = rest[0].parse().or_else(|_| num(&rest[0]).map(|v| v as i64))?;
+            sends(dir, id, num(&rest[1])? as usize)
+        }
+        "diff" if rest.len() == 3 => diff(dir, Path::new(&rest[0]), num(&rest[1])? as usize, num(&rest[2])? == 1),
         "mmio" if rest.is_empty() => mmio(dir),
         "slice" if rest.len() == 3 => slice(dir, Path::new(&rest[0]), &rest[1], num(&rest[2])? as usize),
         _ => Err(format!("bad command or arguments: {}", args.join(" "))),

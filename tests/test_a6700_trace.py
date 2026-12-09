@@ -6,6 +6,7 @@ give the same objects as the pure-Python engine.
 """
 from __future__ import annotations
 
+import argparse
 import shutil
 import struct
 import unittest
@@ -17,8 +18,8 @@ FIX = Path(__file__).resolve().parents[1] / "artifacts" / "tests" / "a6700_trace
 UMAX = 2 ** 64 - 1
 
 
-def table(path: Path, kind: str, rec: int, rows: list, count=None) -> None:
-    hdr = b"A6700TR1" + kind.encode().ljust(8, b"\0") + struct.pack("<IIQ", 1, rec, len(rows) if count is None
+def table(path: Path, kind: str, rec: int, rows: list, count=None, version: int = 1) -> None:
+    hdr = b"A6700TR1" + kind.encode().ljust(8, b"\0") + struct.pack("<IIQ", version, rec, len(rows) if count is None
                                                                       else count)
     body = b"".join(rows)
     assert all(len(r) == rec for r in rows)
@@ -151,10 +152,184 @@ class TraceFixture(unittest.TestCase):
         cmd = ["py", "-m", "mod", "rd", "--backup", "b", "--qemu-arg=-plugin",
                "--qemu-arg=/x/trace-1/libwindow_trace.so,out=/r/cp/trace,side=cp"]
         self.assertEqual(cs.runner_identity_args(cmd), ["--backup", "b"])
+        tok = tr.runner_tokens(Path("/x/libwindow_trace.so"), ["out=/r/ap/trace", "side=ap"], "ap")
+        self.assertEqual(tok, "--trace-plugin=/x/libwindow_trace.so,out=/r/ap/trace,side=ap")
+        self.assertEqual(cs.runner_identity_args(["py", "-m", "mod", "rd", "--backup", "b", tok]), ["--backup", "b"])
+        from tools.research import a6700_run
+        with self.assertRaises(SystemExit):
+            a6700_run.check_trace_plugin("/x/libprobe_poke.so,out=/r")
 
     def test_killed_run_reads_to_eof(self):
         t = tr.Table(FIX, "irq")
         self.assertEqual(t.n, 5)
+
+
+V2 = FIX.parent / "a6700_trace_v2"
+BIAS = 0x7F00000000
+P1, P2 = 0x4000, 0x8000
+
+
+def cov2(va, size, cnt, proc, code=b""):
+    return struct.pack("<QIIQQQQ", va, size, 4, cnt, 1, 2, proc) + code[:16].ljust(16, b"\0")
+
+
+def edge2(site, target, cnt, proc):
+    return struct.pack("<QQIIQQQ", site, target, 1, 4, cnt, 3, proc)
+
+
+def watch2(addr, pc, proc, store=True, ic=5):
+    return struct.pack("<IIQQQQQ", 0, (1 if store else 0) | 4 << 8, addr, pc, 9, ic, proc)
+
+
+def lastw(addr, pc, val):
+    return struct.pack("<QQQQQQIBBH", addr, pc, val, 4, pc, 4, 1, 4, 0, 0)
+
+
+def elf64(code_at: int, code: bytes) -> bytes:
+    """Minimal ELF64 LE with one R+X PT_LOAD covering the whole file at vaddr 0."""
+    size = code_at + len(code)
+    eh = b"\x7fELF" + bytes([2, 1, 1]) + b"\0" * 9 + struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56,
+                                                                     1, 0, 0, 0)
+    ph = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, size, size, 0x1000)
+    body = eh + ph
+    return body + b"\0" * (code_at - len(body)) + code
+
+
+CODE = bytes(range(0x40, 0x80))      # 64 distinctive bytes at file offset 0x200
+
+
+def build_v2(d: Path) -> Path:
+    """An AP-style v2 window (two processes) whose plugin was killed after two periodic dumps."""
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    (d / "meta.json").write_text('{"complete": false, "watch": [], "devices": []}')
+    # streams in the top directory, read up to the counts of the dump
+    table(d / "watch.bin", "watch", 48, [watch2(0x10, BIAS + 0x200, P1), watch2(0x10, BIAS + 0x210, P2),
+                                         watch2(0x10, BIAS + 0x220, P1)], count=UMAX, version=2)
+    snd = lambda e, lr, r0, ic: struct.pack("<QQQQQQ", e, lr, r0, 0, ic, ic * 1000)
+    table(d / "sends.bin", "sends", 48, [snd(0x558AC4, 0x1001, 0x1003E, 5), snd(0x558AC4, 0x1001, 0x2003E, 6),
+                                         snd(0x5DD6B4, 0x2001, 0x4D, 7), snd(0x558AC4, 0x3001, 0x1003E, 8),
+                                         snd(0x558AC4, 0x3001, 0x55, 9)], count=UMAX, version=2)
+    for epoch in (100, 200):
+        e = d / "dumps" / f"e{epoch:06d}"
+        e.mkdir(parents=True)
+        (e / "meta.json").write_text('{"complete": false, "dump": {"this": {"epoch": %d}}}' % epoch)
+        (e / "streams.txt").write_text("irq 0\nwatch 2\ninsn 0\nsends 4\n")
+        table(e / "cov.bin", "cov", 64, [cov2(BIAS + 0x200, 16, 3, P1, CODE[0:16]),
+                                         cov2(BIAS + 0x210, 16, 1, P1, CODE[16:32]),
+                                         cov2(BIAS + 0x210, 16, 2, P2, CODE[16:32]),
+                                         cov2(0x9000, 16, 1, P1, b"\xAA" * 16)], version=2)
+        table(e / "edges.bin", "edges", 48, [edge2(BIAS + 0x20C, BIAS + 0x210, 4, P1),
+                                             edge2(BIAS + 0x20C, BIAS + 0x210, 1, P2)], version=2)
+        table(e / "lastw.bin", "lastw", 56, [lastw(0x100, 0x1, 7), lastw(0x104, 0x2, 8)])
+    (d / "dumps" / "e000300.tmp").mkdir()            # an unfinished dump is ignored
+    return d
+
+
+class TraceV2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.top = build_v2(V2)
+        cls.d, cls.note = tr.select_tables(cls.top)
+        cls.py = tr.PyEngine(cls.d)
+        binary = tr.native_binary()
+        cls.native = tr.NativeEngine(cls.d, binary) if binary.is_file() else None
+
+    def both(self, fn):
+        got = fn(self.py)
+        if self.native is not None:
+            self.assertEqual(fn(self.native), got, "native and Python engines differ")
+        return got
+
+    def test_newest_complete_dump(self):
+        self.assertEqual(self.d.name, "e000200")
+        self.assertIn("e000200", self.note)
+        self.assertEqual([p.name for p in tr.complete_dumps(self.top)], ["e000100", "e000200"])
+        self.assertEqual(tr.Table(self.d, "watch").n, 2)            # capped by streams.txt
+
+    def test_proc_filters(self):
+        self.assertEqual(self.both(lambda e: e.ran([(BIAS + 0x210, BIAS + 0x212)], P2))["ranges"][0]["count"], 2)
+        self.assertEqual(self.both(lambda e: e.ran([(BIAS + 0x200, BIAS + 0x202)], P2))["ranges"][0]["tbs"], 0)
+        self.assertEqual([x["proc"] for x in self.both(lambda e: e.callers(BIAS + 0x210, BIAS + 0x211, P1))["edges"]],
+                         [P1])
+        self.assertEqual(self.both(lambda e: e.watch(-1, 0, P2))["total"], 1)
+
+    def test_diff(self):
+        b = V2.parent / "a6700_trace_v2b"
+        if b.exists():
+            shutil.rmtree(b)
+        b.mkdir()
+        (b / "meta.json").write_text('{"complete": true}')
+        table(b / "cov.bin", "cov", 64, [cov2(BIAS + 0x200, 16, 1, P1, CODE[0:16])], version=2)
+        table(b / "edges.bin", "edges", 48, [edge2(BIAS + 0x20C, BIAS + 0x210, 9, P1)], version=2)
+        table(b / "lastw.bin", "lastw", 56, [lastw(0x100, 0x1, 7), lastw(0x104, 0x3, 8), lastw(0x108, 0x4, 1)])
+        r = self.both(lambda e: e.diff(b, 0, False))
+        self.assertEqual((r["cov"]["only_a"], r["cov"]["only_b"]), (3, 0))
+        self.assertEqual(r["edges"]["only_a"], 1)
+        self.assertEqual((r["lastw"]["only_b"], r["lastw"]["changed"]), (1, 1))
+        self.assertEqual(r["lastw"]["changed_rows"][0]["b_last_pc"], 3)
+        r = self.both(lambda e: e.diff(b, 1, True))
+        self.assertEqual((r["cov"]["only_a"], len(r["cov"]["a"])), (2, 1))   # P1/P2 copies merged
+        self.assertEqual(r["edges"]["only_a"], 0)
+
+    def test_modules_and_maps(self):
+        root = V2.parent / "a6700_rootfs"
+        if root.exists():
+            shutil.rmtree(root)
+        (root / "lib").mkdir(parents=True)
+        (root / "lib" / "libdemo.so").write_bytes(elf64(0x200, CODE))
+        (root / "lib" / "README").write_text("not an elf")
+        fs = tr.Rootfs(root)
+        t = tr.Table(self.d, "cov")
+        blocks = [(*t.unpack("<QI", i), t.proc(i), t.code(i)) for i in range(t.n)]
+        mods = {"procs": tr.resolve_modules(blocks, fs)}
+        p1 = mods["procs"][f"0x{P1:x}"]
+        self.assertEqual([(m["path"], m["bias"], m["tbs"]) for m in p1["modules"]], [("lib/libdemo.so", BIAS, 2)])
+        self.assertEqual(p1["unmatched"], 1)
+        self.assertEqual(sorted(p for p, _b, _lo, _hi in tr.module_ranges(mods, "libdemo.so")), [P1, P2])
+        text, conflicts = tr.maps_text(mods)
+        self.assertEqual(conflicts, [])
+        from tools.research import a6700_gate_hits as gh
+        maps = root / "maps.txt"
+        maps.write_text(text)
+        self.assertEqual(gh.map_addr(gh.read_maps(maps), BIAS + 0x210), "libdemo.so+0x210")
+
+    def test_enabled_never_raised_joins_rung(self):
+        irq = {"entries": 0, "intids": [{"intid": 40, "acks": 0, "eois": 0, "enables": 1, "disables": 0},
+                                        {"intid": 41, "acks": 2, "eois": 2, "enables": 0, "disables": 0}]}
+        gic = {40: (0, 0, 0, 0), 41: (1, 0, 0, 0), 42: (1, 1, 0, 1), 43: (0, 0, 0, 0)}
+        rows = tr.enabled_never_raised(irq, gic)
+        self.assertEqual([(r["intid"], r["enabled_at_start"]) for r in rows], [(40, False), (42, True)])
+        self.assertEqual(rows[1]["start_pending"], 1)
+        self.assertEqual([r["intid"] for r in tr.enabled_never_raised(irq, None)], [40])
+
+    def test_sends_and_cp_waits_join(self):
+        r = self.both(lambda e: e.sends(0x3E, 0))
+        self.assertEqual(r["total"], 3)                      # 0x1003E twice, 0x2003E; the 5th record is past the dump
+        g = r["groups"][0]
+        self.assertEqual((g["id"], g["count"], [c["lr"] for c in g["callers"]]), (0x1003E, 2, [0x1001, 0x3001]))
+        self.assertEqual(self.both(lambda e: e.sends(-1, 1))["groups"][0]["entry"], 0x558AC4)
+        from tools.research import a6700_cp_waits as cw
+        cov = {"sends": self.py.sends()["groups"]}
+        q = cw.traced_senders(cov, [0x558AC4, 0x558F38], 0x3E, 0xFFFF)
+        self.assertEqual(sum(t["count"] for t in q), 3)
+        self.assertEqual(cw.traced_senders(cov, [0x5DD6B4], 0x4D)[0]["count"], 1)
+        self.assertEqual(cw.traced_senders(cov, [0x5DD6B4], 0x4E), [])
+        self.assertIsNone(cw.traced_senders({"sends": None}, [0x5DD6B4], 0x4D))
+        self.assertEqual(tr.send_entries()[:2], [0x558AC4, 0x558F38])
+
+    def test_dump_every_and_versions(self):
+        ns = argparse.Namespace
+        self.assertEqual(tr.trace_dump_every(ns()), tr.DUMP_EVERY_DEFAULT)
+        self.assertEqual(tr.trace_dump_every(ns(save_every=250)), 250)
+        self.assertEqual(tr.trace_dump_every(ns(trace_dump_every=0, save_every=250)), 0)
+        self.assertIn("dump_every=50", tr.plugin_args("ap", Path("/r/ap/trace"), dump_every=50))
+        bad = V2.parent / "a6700_trace_v9"
+        bad.mkdir(exist_ok=True)
+        table(bad / "cov.bin", "cov", 64, [], version=9)
+        with self.assertRaises(tr.TraceError):
+            tr.Table(bad, "cov")
 
 
 if __name__ == "__main__":

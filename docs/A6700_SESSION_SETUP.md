@@ -879,7 +879,9 @@ Every missing input stops the tool with a message naming it and where it goes.
 - Signal sites are calls of the releasing service with a constant `r0` (Thumb callers only);
   OSAL senders compute the queue id, so OSAL queues usually show none; use a trace for those.
 - The GIC bits (enabled, pending, active, level) are the state at the rung, read from the
-  snapshot's `arm_gic` section; "never raised" needs a joined trace.
+  snapshot's `arm_gic` section; "never raised" needs a joined trace: `--run RUN` joins
+  `a6700_trace.coverage(RUN)` (blocks that ran, INTIDs acknowledged), and
+  `a6700_trace irqs --enabled-never-raised --run RUN` reads this same GIC state of the run's rung.
 - Stack return candidates are a heuristic [I].
 
 ### 2.14 Symbolic reachability for one function (`a6700_symreach`, Gap 8)
@@ -1173,6 +1175,15 @@ python -m tools.research.a6700_gate_run --list-presets
   # LIB file offset 0x...` with the file bytes at ELFVA (PT_LOAD mapping), validated with the gate-file
   rules; it warns when the signature occurs more than once in LIB and refuses one that runs past the end of
   the PT_LOAD segment holding ELFVA. Pipe the lines into `--new-gates`.
+- **Module of a `rel` gate (F-088):** `mod=NAME` (a rootfs basename such as `libosal_uipc.so`, or a
+  rootfs path) on a `rel` line makes `a6700_gate_run` check before launch that the signature is at ELFVA
+  of that file in the AP rootfs (`artifacts/a6700-boot/analysis/usr_full`, or `A6700_ROOTFS`); a
+  mismatch or an ambiguous name refuses the run. A `pc_gate_trace` build that knows the key (marker
+  `a6700-pc-gate-mod-key-v1`, emulators after the F-088 change) gets the file unchanged and ends that
+  gate's `HIT` and `GATE` lines with `mod=NAME`; an older build, which AP rungs may pin, gets
+  `<run>.ap_gates.txt` (or `.cp_gates.txt`) without the key, and the summary keeps the caller's file and
+  hash. Return addresses (`x30`) are named by `a6700_gate_hits` through `<run>/ap/maps.txt`, written by
+  `a6700_trace modules --write-maps` from a `--trace ap` run (see the window trace below).
 - **Early stop (P-003):** `--until-hit L1,L2 [--until-control LABEL]` ends the run at the next epoch
   boundary once every label and the positive control have hit: verdict `answered` (exit 0), stop epoch
   and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
@@ -1329,9 +1340,13 @@ python -m tools.research.a6700_trace slice r0 --at 0x1E396C --run e9641-w1      
 python -m tools.research.a6700_trace callers 0x1E396C --run e9641-w1      # observed indirect edges
 python -m tools.research.a6700_trace never-ran 0x754CAA 0x75D890-0x75D900 [--file fns.txt] --run e9641-w1
 python -m tools.research.a6700_trace read-never-written --top 50 --run e9641-w1
-python -m tools.research.a6700_trace irqs --enabled-never-raised --run e9641-w1
+python -m tools.research.a6700_trace irqs --enabled-never-raised --run e9641-w1 [--rung R] [--window-only]
 python -m tools.research.a6700_trace watch --limit 100 --run e9641-w1
 python -m tools.research.a6700_trace mmio [--unmodelled] --run e9641-w1
+python -m tools.research.a6700_trace diff e9641-w1 e9641-w2 [--limit 50] [--ignore-proc]   # two runs
+python -m tools.research.a6700_trace modules --side ap --run e9650-a1 [--write-maps]       # AP processes
+python -m tools.research.a6700_trace never-ran --side ap --module appFw.so 0x6458 --run e9650-a1
+python -m tools.research.a6700_trace sends [--queue 3E] --run e9641-w1                    # F-117
 ```
 
 - `--trace [cp|ap|both]` (default cp) loads the log-only `window_trace` plugin (emulators
@@ -1357,8 +1372,48 @@ python -m tools.research.a6700_trace mmio [--unmodelled] --run e9641-w1
 - Icounts are the plugin's own counts, shown as `~epoch` (scaled onto `timebase-samples.jsonl` like
   gate hits). `who-wrote --at EPOCH` says whether the table's last writer is before EPOCH; if the
   word was also stored after it, watch the word or slice. A trace shows what ran in the simulator,
-  not what would run on a camera. `irqs --enabled-never-raised` sees only enables written in the
-  window; acknowledges stand in for "raised".
+  not what would run on a camera. **`--at` limitation:** the table keeps only the first and the
+  last store per word, so `--at` cannot name the writer of a word that was stored both before and
+  after EPOCH, and EPOCH maps to an icount only approximately (block granular, scaled), so a store
+  within about one epoch of EPOCH can land on either side. Acknowledges stand in for "raised".
+- **`irqs --enabled-never-raised`** lists every INTID enabled at the window start or by a
+  `GICD_ISENABLER` write in the window that has no acknowledge in the window. The window-start state is
+  the GIC distributor of the run's rung (`rung` in its `.gate.json`, or `--rung`), read through
+  `a6700_cp_waits.read_gic` (its `ensure_ready` checks the store and rung; `--store` as there). Without
+  the rung the query refuses; `--window-only` gives the window enables alone.
+- **Periodic dumps (killed runs):** `--trace-dump-every N` (default: `--save-every` when given, else
+  100 epochs; 0 = only at exit) makes the plugin also write the sorted tables every N epochs of guest
+  time to `<trace>/dumps/eEPOCH/` (written as `eEPOCH.tmp/`, renamed when complete; the newest two kept;
+  `streams.txt` holds the irq/watch/insn stream counts at the dump, the streams stay in the top
+  directory). Every table file is written to `NAME.tmp` and renamed. A reader of a run whose plugin did
+  not exit takes the newest complete dump and says so. Dumps need the a6700 icount patch
+  (`qemu_plugin_icount_slice`); without it `meta.json` `dump.state` says they are off.
+- **`diff RUN_A RUN_B`** (native and Python engines, same JSON): blocks, indirect edges and last-written
+  words only in one run, and words whose last writer pc or value differs, for example with and without
+  `--cp-opt cp-evr-diag-pulse=15`. AP process keys can differ between runs for processes created in
+  the window: `--ignore-proc` merges them.
+- **AP processes (format version 2):** every AP record of a user address carries `proc`, the process
+  key (TTBR0_EL1 without ASID and CnP bits). The plugin reads the source register of every
+  `msr TTBR0_EL1/TTBR1_EL1/CONTEXTIDR_EL1` and TTBR0_EL1 at every exception taken from user code (read
+  only); `meta.json` `procs` lists the keys with their ASIDs and CONTEXTIDR values; kernel records have
+  proc 0, user records before the first switch proc 1. `modules` maps each process's executed blocks to
+  rootfs files by their first 16 code bytes (page-aligned load bias; cached in `<trace>/modules.json`),
+  and `--write-maps` writes `<run>/ap/maps.txt`, which `a6700_gate_hits` reads to name `x30` (F-092; run
+  the gate run with `--trace ap`). Queries take `--proc KEY` and `--module NAME` (never-ran and callers
+  targets are then ELF VAs in NAME, per process that maps it). Readers also read version 1 tables
+  (proc 0) and refuse any other version. The AP runner loads the plugin only through
+  `a6700_run.py --trace-plugin LIB,ARGS` (window_trace only; dropped from the pair identity).
+- **Send log (F-117):** on the CP the plugin logs every call of the signal entries in
+  `a6700_cp_rtos.toml` (`[osal] snd`: `osal_snd_msg`, `osal_snd_sync_direct`; `set_flg`, the state
+  0x2A signal; `wup_tsk`/`iwup_tsk`, the state 0x0A signals) with r0 (queue, flag or task id), r1, the
+  return address, icount and guest time (`sends.bin`, 48 bytes, cap 2,000,000). `sends [--queue ID]`
+  groups them per entry and id with their callers (ID matches r0 or r0 & 0xFFFF). `a6700_cp_waits
+  --run RUN` joins them: each waiting OSAL queue, object and sleeping task gets a `traced` line naming
+  the callers that signalled it in the window (or "no call with this id").
+- **Smoke run `e9643-trace-smoke-v3`** (rung e9590 to 33100, `--trace both --trace-dump-every 50`,
+  `--machine-barrier`): reached; `timebase-samples.jsonl` byte-identical over the 200 epochs to
+  `gate-mb-head2`; 3 dumps written, 2 kept per side; 1238 CP send records; 5.97 ms per epoch with both
+  sides traced.
 - **Log-only (E9211):** the plugin never writes guest memory or registers and has no run control,
   so a `--trace` run without gdb is observer-free and the plugin is dropped from the pair identity
   (`a6700_cosim_snapshot.drop_trace_plugin`). Keep it that way: any write or run-control call would

@@ -862,3 +862,47 @@ class RelGateLineTests(unittest.TestCase):
                 gr.rel_gate_line(lib, "6038", "G_TAIL")
             line, _ = gr.rel_gate_line(lib, "6030", "G_FIT")
             self.assertIn(bytes(range(0x30, 0x40)).hex(), line)
+
+
+class ModuleKeyTests(unittest.TestCase):
+    """F-088: mod= on rel gates is checked against the rootfs and stripped for the plugin."""
+
+    def test_mod_checked_and_stripped(self):
+        payload = bytes(range(0x20, 0x60))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "rootfs"
+            (root / "lib").mkdir(parents=True)
+            (root / "lib" / "libosal_uipc.so").write_bytes(_elf64(payload, 0x6400))
+            gates = Path(tmp) / "g.txt"
+            sig = bytes(range(0x38, 0x48)).hex()                     # ELF VA 0x6418
+            gates.write_text(f"SND rel 6418 {sig} mod=libosal_uipc.so regs=x0  # keep\n", encoding="utf-8")
+            gf = {"ap": gr.load_gate_file(gates, "AP")}
+            self.assertEqual(gf["ap"].gates[0].module, "libosal_uipc.so")
+            stem = Path(tmp) / "e1-x"
+            env = {"A6700_ROOTFS": str(root)}
+            notes = gr.check_modules(gf, stem, env)
+            self.assertEqual(len(notes), 1)
+            self.assertNotIn("mod=", gf["ap"].text)
+            self.assertIn("# keep", gf["ap"].text)
+            self.assertEqual(gf["ap"].source_path, str(gates.resolve()))
+            self.assertTrue(gf["ap"].path.endswith("e1-x.ap_gates.txt"))
+            gates.write_text(f"SND rel 6420 {sig} mod=libosal_uipc.so\n", encoding="utf-8")
+            with self.assertRaisesRegex(gr.GateRunError, "not at ELF VA 0x6420"):
+                gr.check_modules({"ap": gr.load_gate_file(gates, "AP")}, stem, env)
+            gates.write_text(f"SND abs 6420 mod=libosal_uipc.so\n", encoding="utf-8")
+            with self.assertRaisesRegex(gr.GateRunError, "abs gates have none"):
+                gr.load_gate_file(gates, "AP")
+
+    def test_mod_kept_for_a_plugin_that_knows_it(self):
+        payload = bytes(range(0x20, 0x60))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "rootfs"
+            (root / "lib").mkdir(parents=True)
+            (root / "lib" / "liba.so").write_bytes(_elf64(payload, 0x6400))
+            gates = Path(tmp) / "g.txt"
+            gates.write_text(f"G rel 6418 {bytes(range(0x38, 0x48)).hex()} mod=liba.so\n", encoding="utf-8")
+            plugin = Path(tmp) / "libpc_gate_trace.so"
+            plugin.write_bytes(b"\0ELF..." + gr.MOD_KEY_MARKER + b"\0")
+            gf = {"ap": gr.load_gate_file(gates, "AP")}
+            gr.check_modules(gf, Path(tmp) / "e1-y", {"A6700_ROOTFS": str(root)}, plugin)
+            self.assertIsNone(gf["ap"].text)                      # passed through unchanged

@@ -97,6 +97,12 @@ def drop_trace_plugin(args: list) -> list:
         if args[i] == "--qemu-arg=-plugin" and i + 1 < len(args) and "libwindow_trace" in args[i + 1]:
             i += 2
             continue
+        if args[i].startswith("--trace-plugin=") and "libwindow_trace" in args[i]:      # AP runner form
+            i += 1
+            continue
+        if args[i] == "--trace-plugin" and i + 1 < len(args) and "libwindow_trace" in args[i + 1]:
+            i += 2
+            continue
         out.append(args[i])
         i += 1
     return out

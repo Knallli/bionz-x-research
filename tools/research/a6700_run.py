@@ -291,13 +291,25 @@ def set_rtc_base(base: str | None) -> None:
         os.environ["A6700_RTC_BASE"] = base
 
 
+def check_trace_plugin(value: str | None) -> str | None:
+    """``--trace-plugin`` accepts only the log-only window_trace plugin (no other -plugin goes in
+    this way: a plugin that writes guest state belongs to the fenced probe tooling)."""
+    if not value:
+        return None
+    lib = value.split(",", 1)[0]
+    if Path(lib).name != "libwindow_trace.so" or not Path(lib).is_file():
+        raise SystemExit(f"--trace-plugin: {lib} is not an existing libwindow_trace.so")
+    return value
+
+
 def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
                    load_tag: str | None = None,
                    cp_link: str | None = None,
                    qmp: str | None = None,
                    pc_gates: tuple[Path, Path] | None = None,
                    runctl_opts: str = "", start_paused: bool = False,
-                   loop_watch: tuple[Path, list[str]] | None = None) -> list[str]:
+                   loop_watch: tuple[Path, list[str]] | None = None,
+                   trace_plugin: str | None = None) -> list[str]:
     if Path(drive).resolve() == EMMC_BASE.resolve() or Path(drive).suffix != ".qcow2":
         raise ValueError(f"refusing to boot the raw base image or a non-overlay drive: {drive}")
     machine = f"sony-a6700,{opts}{runctl_opts}"
@@ -331,6 +343,8 @@ def build_qemu_cmd(rundir: Path, drive: Path, opts: str, unimp: bool, hmp: bool,
         cmd += ["-plugin", pc_gate_plugin_arg(*pc_gates, rundir / "pc_gates.log")]
     if loop_watch:  # E9501: opt-in spin detector (a second -plugin next to the gate plugin)
         cmd += ["-plugin", rcr.loop_watch_plugin_arg(loop_watch[0], loop_watch[1], rundir / "loop_watch.log")]
+    if trace_plugin:  # Rec 1: the log-only window_trace plugin (a6700_gate_run --trace ap), checked in main
+        cmd += ["-plugin", trace_plugin]
     if unimp:
         # A6700_QEMU_TRACE=ev1,ev2: extra QEMU trace events in the same log (diagnostic, E9453)
         extra = "".join(f",trace:{ev}" for ev in os.environ.get("A6700_QEMU_TRACE", "").split(",")
@@ -804,7 +818,7 @@ def run(args: argparse.Namespace) -> dict:
                          load_tag=args.load_snapshot, cp_link=args.cp_link,
                          qmp=qmp_path,
                          pc_gates=pc_gates, runctl_opts=runctl_opts, start_paused=snap_load,
-                         loop_watch=loop_watch)
+                         loop_watch=loop_watch, trace_plugin=check_trace_plugin(getattr(args, "trace_plugin", None)))
     qsha = hashlib.sha256(QBIN.read_bytes()).hexdigest()
     t0 = time.time()
     snap: dict = {}
@@ -907,6 +921,8 @@ def run(args: argparse.Namespace) -> dict:
                             "gates": parse_pc_gates(rundir / "pc_gates.log")}
     if loop_watch:
         info["loop_watch"] = rcr.loop_watch_summary(loop_watch[0], loop_watch[1], rundir / "loop_watch.log")
+    if getattr(args, "trace_plugin", None):
+        info["trace_plugin"] = args.trace_plugin
     if args.scanout:
         from tools.research import a6700_scanout
         info["scanout"] = a6700_scanout.summarize(scanout_dir)
@@ -1084,6 +1100,9 @@ def main(argv=None) -> int:
                          "skiplog=all|N) skips verified spin iterations exactly; off by default")
     ap.add_argument("--loop-watch-plugin", dest="loop_watch_plugin", metavar="PATH", type=Path, default=None,
                     help="plugin library for --loop-watch (default: plugins/<build-id>/ next to QBIN)")
+    ap.add_argument("--trace-plugin", dest="trace_plugin", metavar="LIB,ARGS", default=None,
+                    help="Rec 1: load the log-only window_trace plugin (LIB must be libwindow_trace.so; "
+                         "a6700_gate_run --trace ap passes it). Not part of the snapshot or pair identity")
     ap.add_argument("--keep-big-logs", action="store_true")
     ap.add_argument("--no-compress-logs", action="store_true",
                     help="keep large logs uncompressed (default: gzip logs >= 8 MiB after the run, "

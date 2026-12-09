@@ -169,6 +169,8 @@ class Gate:
     regs: List[str] = field(default_factory=list)
     deref: Optional[str] = None
     deref2: Optional[str] = None
+    #: F-088: rootfs module of a rel gate (``mod=NAME``); checked by this tool, stripped for the plugin
+    module: Optional[str] = None
 
 
 @dataclass
@@ -305,9 +307,15 @@ def _parse_gate(tokens: List[str], lineno: int) -> Tuple[Optional[Gate], List[st
             gate.deref = value
         elif key == "deref2":
             gate.deref2 = value
+        elif key == "mod":
+            if kind != "rel":
+                errs.append(f"gate {name}: mod= names the module of a rel gate (abs gates have none)")
+            elif not re.fullmatch(r"[A-Za-z0-9_.+/-]+", value) or ".." in value:
+                errs.append(f"gate {name}: mod={value!r} is not a rootfs file name or path")
+            gate.module = value
         else:
             errs.append(f"gate {name}: unknown option {tok!r} (stop=, tkey, skip=, after=, max=, regs=, "
-                        "deref=, deref2=)")
+                        "deref=, deref2=, mod=)")
     if gate.deref is not None:
         errs.extend(f"gate {name}: {e}" for e in _check_deref(gate.deref, kind))
     if gate.deref2 is not None:
@@ -1044,9 +1052,10 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     probe_files = ([probe.marker, *probe.files.values(), *probe.logs.values()] if probe else [])
     for leftover in (*probe_files, run_dir, run_dir.with_name(run_dir.name + ".pids"),
                      run_dir.with_name(run_dir.name + ".out"), stop_file, env_file,
-                     stem.with_name(stem.name + ".cp_gates.txt")):
+                     stem.with_name(stem.name + ".cp_gates.txt"), stem.with_name(stem.name + ".ap_gates.txt")):
         if leftover.exists():
             raise GateRunError(f"run name already used: {leftover} exists (pick another --name)")
+    notes += check_modules(gate_files, stem, environ, paths["plugin"] if gate_files else None)
     control: Optional[str] = None
     if gate_files and not getattr(args, "no_control", False):
         control, note = add_control(gate_files, preset, stem.with_name(stem.name + ".cp_gates.txt"))
@@ -1140,6 +1149,91 @@ def save_args(args) -> List[str]:
     return out
 
 
+# --- module check of rel gates (F-088) ------------------------------------------------------------------
+
+MOD_TOKEN = re.compile(r"(?<=\s)mod=\S+")
+
+
+def module_file(rootfs: Path, name: str) -> Path:
+    """A rootfs file by path (``lib/x.so``) or by unique basename."""
+    if "/" in name:
+        p = rootfs / name
+        if not p.is_file():
+            raise GateRunError(f"mod={name}: {p} not found in the rootfs")
+        return p
+    hits = sorted(p for p in rootfs.rglob(name) if p.is_file())
+    if len(hits) != 1:
+        raise GateRunError(f"mod={name}: {len(hits)} rootfs files have that name"
+                           + (f" ({', '.join(str(h.relative_to(rootfs)) for h in hits[:4])}); give the path"
+                              if hits else ""))
+    return hits[0]
+
+
+MOD_KEY_MARKER = b"a6700-pc-gate-mod-key-v1"
+
+
+def plugin_knows_mod(plugin: Optional[Path]) -> bool:
+    """A pc_gate_trace build that logs ``mod=`` (emulators pc_gate_trace.c ``mod_key_marker``)."""
+    try:
+        return plugin is not None and MOD_KEY_MARKER in Path(plugin).read_bytes()
+    except OSError:
+        return False
+
+
+def check_modules(gate_files: Dict[str, GateFile], stem: Path, environ=None,
+                  plugin: Optional[Path] = None) -> List[str]:
+    """F-088: every rel gate with ``mod=NAME`` must have its signature at its ELF VA in that rootfs
+    module. A plugin build that knows the key gets the file unchanged and prints ``mod=`` on the
+    gate's HIT/GATE lines; an older build (rungs pin the build) gets ``<stem>.<side>_gates.txt``
+    without the key (the summary keeps the caller's file and hash)."""
+    notes: List[str] = []
+    for side, gf in list(gate_files.items()):
+        named = [g for g in gf.gates if g.module]
+        if not named:
+            continue
+        from tools.research import a6700_trace
+        try:
+            rootfs = a6700_trace.rootfs_dir(environ)
+        except a6700_trace.TraceError as exc:
+            raise GateRunError(f"mod= on {side.upper()} gates: {exc}") from None
+        for g in named:
+            path = module_file(rootfs, g.module)
+            data = path.read_bytes()
+            loads = a6700_trace.elf_loads(data)
+            if not loads:
+                raise GateRunError(f"gate {g.name}: mod={g.module} ({path.name}) is not an ELF file")
+            sig = bytes.fromhex(g.sig or "")
+            got = b""
+            for va, off, fsz, _msz, _fl in loads:
+                if va <= g.va < va + fsz:
+                    got = data[off + g.va - va: off + g.va - va + len(sig)]
+                    break
+            if got != sig:
+                raise GateRunError(f"gate {g.name}: the signature is not at ELF VA 0x{g.va:x} of mod={g.module} "
+                                   f"({path.relative_to(rootfs)}: {got.hex() or 'outside every PT_LOAD'})")
+        if plugin_knows_mod(plugin):
+            notes.append(f"mod=: {len(named)} {side.upper()} rel gates checked against the rootfs; the plugin "
+                         "logs mod= on their lines")
+            continue
+        text = Path(gf.path).read_text(encoding="utf-8", errors="replace")
+        lines = []
+        for line in text.splitlines():
+            code, hash_, comment = line.partition("#")
+            lines.append(MOD_TOKEN.sub("", code).rstrip() + (" " + hash_ + comment if hash_ else ""))
+        text = "\n".join(lines) + "\n"
+        out_path = stem.with_name(f"{stem.name}.{side}_gates.txt")
+        gates, errs, warns = validate_gate_text(text, str(out_path))
+        if errs:
+            raise GateRunError(f"{side.upper()} gate file without mod= rejected:\n  " + "\n  ".join(errs))
+        for g, src in zip(gates, gf.gates):
+            g.module = src.module
+        gate_files[side] = GateFile(path=str(out_path), sha256=hashlib.sha256(text.encode()).hexdigest(),
+                                    gates=gates, warnings=gf.warnings, source_path=gf.source_path or gf.path,
+                                    source_sha256=gf.source_sha256 or gf.sha256, text=text)
+        notes.append(f"mod=: {len(named)} {side.upper()} rel gates checked against the rootfs; plugin file {out_path}")
+    return notes
+
+
 # --- positive control (F-041) and early stop (P-003) ---------------------------------------------------
 
 def add_control(gate_files: Dict[str, GateFile], preset: dict, out_path: Path) -> Tuple[Optional[str], str]:
@@ -1162,15 +1256,15 @@ def add_control(gate_files: Dict[str, GateFile], preset: dict, out_path: Path) -
                                           f"0x{ctl_gate.va:x}; it is the positive control")
     if ctl_gate.name in {g.name for g in src.gates}:
         raise GateRunError(f"CP gate file uses the control label {ctl_gate.name} for another address")
-    text = Path(src.path).read_text(encoding="utf-8", errors="replace")
+    text = src.text if src.text is not None else Path(src.path).read_text(encoding="utf-8", errors="replace")
     text = (text if text.endswith("\n") or not text else text + "\n") + \
         "# a6700_gate_run positive control (F-041; --no-control leaves it out)\n" + line + "\n"
     gates, errs, warns = validate_gate_text(text, str(out_path))
     if errs:
         raise GateRunError("CP gate file with the control gate rejected:\n  " + "\n  ".join(errs))
     gate_files["cp"] = GateFile(path=str(out_path), sha256=hashlib.sha256(text.encode()).hexdigest(),
-                                gates=gates, warnings=warns, source_path=src.path,
-                                source_sha256=src.sha256, text=text)
+                                gates=gates, warnings=warns, source_path=src.source_path or src.path,
+                                source_sha256=src.source_sha256 or src.sha256, text=text)
     return ctl_gate.name, f"control: CP gate {ctl_gate.name} added ({line}); CP gates file {out_path}"
 
 
@@ -2240,6 +2334,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="Gap 7: bounded instruction trace (registers and memory effects) for "
                          "a6700_trace slice; FUNC takes LEN bytes (default 0x400)")
     ap.add_argument("--window", metavar="EPOCH_A..EPOCH_B", help="guest-time window of --trace-insn")
+    ap.add_argument("--trace-dump-every", type=int, metavar="N",
+                    help="window_trace also writes its tables every N epochs (dumps/eEPOCH, newest 2 kept) so a "
+                         "killed run keeps them; 0 = only at exit. Default: --save-every when given, else "
+                         "100")
     ap.add_argument("--detach", action="store_true",
                     help="F-073: start the run in its own session (survives the calling shell), wait until "
                          "the run has started, print its pid and log, return; fails loudly if the start fails")

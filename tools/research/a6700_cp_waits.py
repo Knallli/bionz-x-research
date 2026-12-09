@@ -433,7 +433,22 @@ def load_coverage(run: str | None, path: Path | None) -> dict | None:
         return None
     return {"functions": {int(x, 0) if isinstance(x, str) else int(x) for x in d.get("functions", [])},
             "irqs": {int(x, 0) if isinstance(x, str) else int(x) for x in d.get("irqs", [])},
-            "source": str(path or run)}
+            "sends": d.get("sends"), "source": str(path or run)}
+
+
+def traced_senders(coverage: dict | None, services: Iterable[int], oid: int, mask: int = 0xFFFFFFFF,
+                   fn_of=None) -> list[dict] | None:
+    """F-117: calls of the signal services with r0 & mask == oid in the joined trace's send log
+    (``a6700_trace sends``): service, count and callers. None when the trace has no send log."""
+    if coverage is None or coverage.get("sends") is None:
+        return None
+    svc = {s & ~1 for s in services}
+    out = []
+    for g in coverage["sends"]:
+        if g["entry"] in svc and g["id"] & mask == oid:
+            out.append({"service": g["entry"], "count": g["count"],
+                        "callers": [f"{_label(fn_of, c['lr'] & ~1)} x{c['count']}" for c in g["callers"]]})
+    return out
 
 
 # ---- report -----------------------------------------------------------------------------------
@@ -500,7 +515,8 @@ def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | N
         sig = mark(signals.for_object(svcs, o.id)) if signals else {"const": [], "dynamic": 0}
         objrows.append({"kind": o.kind, "id": o.id, "cb": o.cb, "info": o.info,
                         "waiters": o.waiters, "signal_sites": sig["const"],
-                        "dynamic_sites": sig["dynamic"]})
+                        "dynamic_sites": sig["dynamic"],
+                        "traced": traced_senders(coverage, svcs, o.id, fn_of=fn_of)})
     sleepers = [t.id for t in tasks if t.kind == "slp" and t.id not in tid_q]
     wup = {}
     if signals is not None and sleepers:
@@ -508,6 +524,8 @@ def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | N
             s = signals.for_object(spec["states"][0x0A]["signal"], tid)
             if s["const"]:
                 wup[tid] = [_label(fn_of, x["site"]) for x in s["const"]]
+    wup_traced = {tid: traced_senders(coverage, spec["states"][0x0A]["signal"], tid, fn_of=fn_of)
+                  for tid in sleepers} if coverage is not None and coverage.get("sends") is not None else {}
     qrows = []
     for qid, q in queues.items():
         if not q["waiters"] and not include_all:
@@ -516,7 +534,8 @@ def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | N
                else {"const": [], "dynamic": 0})
         qrows.append({"qid": qid, "q": q["q"], "waiters": q["waiters"], "pending": q["pending"],
                       "sync": q["sync"], "signal_sites": sig["const"],
-                      "dynamic_sites": sig["dynamic"]})
+                      "dynamic_sites": sig["dynamic"],
+                      "traced": traced_senders(coverage, spec["osal"]["snd"], qid, 0xFFFF, fn_of)})
     irq = None
     if gic is not None:
         handlers = intno_table(mem, spec)
@@ -533,7 +552,7 @@ def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | N
     return {"tasks_total": len(tasks), "state_histogram": hist,
             "running_tcbs": running, "tasks": rows, "objects": objrows,
             "osal_queues": qrows, "osal_queue_count": len(queues), "osal_error": osal_err,
-            "sleep_wakers": wup, "irqs": irq,
+            "sleep_wakers": wup, "sleep_wakers_traced": wup_traced, "irqs": irq,
             "signals_error": signals.err if signals else "disabled",
             "coverage": None if coverage is None else
             ({"error": coverage["error"]} if "error" in coverage else {"source": coverage["source"]})}
@@ -560,6 +579,9 @@ def format_report(rep: dict, head: str) -> list[str]:
             wk = rep["sleep_wakers"].get(r["id"]) if w["kind"] == "slp" else None
             if wk:
                 ws += " (wup_tsk sites " + ", ".join(wk) + ")"
+            tw = rep.get("sleep_wakers_traced", {}).get(r["id"]) if w["kind"] == "slp" else None
+            if tw:
+                ws += " (traced: " + "; ".join(f"0x{t['service']:X} from " + ", ".join(t["callers"]) for t in tw) + ")"
         else:
             ws = f"{w['kind']} {('0x%X' % w['id']) if w['id'] else '?'} cb 0x{w['cb']:08X}"
             if w["kind"] == "flg":
@@ -586,6 +608,7 @@ def format_report(rep: dict, head: str) -> list[str]:
             L.append(f"    signal 0x{s['service']:X} at {s['label']}{ran}")
         if not o["signal_sites"]:
             L.append(f"    no constant-id signal site ({o['dynamic_sites']} sites with a computed id)")
+        L += _traced_lines(o.get("traced"))
     L += ["", f"== OSAL message queues with waiters ({rep['osal_queue_count']} queues exist; "
           "signal = osal_snd_msg / osal_snd_sync_direct with r0 & 0xFFFF = qid) =="]
     if rep.get("osal_error"):
@@ -599,6 +622,7 @@ def format_report(rep: dict, head: str) -> list[str]:
             L.append(f"    send 0x{s['service']:X} at {s['label']}{ran}")
         if not q["signal_sites"]:
             L.append(f"    no constant-id send site ({q['dynamic_sites']} send sites with a computed id)")
+        L += _traced_lines(q.get("traced"))
     if rep["irqs"] is not None:
         L += ["", "== enabled interrupts (GIC distributor at the rung) ==",
               "intid cpus pend act lvl raised handlers"]
@@ -609,6 +633,14 @@ def format_report(rep: dict, head: str) -> list[str]:
                      f"{', '.join(i['handlers']) or '(no INTNO row)'} {i['name']}")
         L.append("note: pend/act/lvl are the state at the rung only; 'NEVER' needs a joined trace.")
     return L
+
+
+def _traced_lines(traced: list | None) -> list[str]:
+    if traced is None:
+        return []
+    if not traced:
+        return ["    traced: no call with this id in the joined window (F-117)"]
+    return [f"    traced 0x{t['service']:X} x{t['count']} from " + ", ".join(t["callers"]) for t in traced]
 
 
 class SetupError(RuntimeError):

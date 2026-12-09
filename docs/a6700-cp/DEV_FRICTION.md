@@ -336,24 +336,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 P-004 package B.
 
-### F-088 Gate file header names appFw.so for a label whose signature is in libosal_uipc.so; the module behind an AP gate hit had to be found by a rootfs search
-- Type: bug
-- Category: gates
-- Status: partly done (wrong headers corrected in the git-ignored gate files e9616_ap and e9636_dp_ap, F-115 name fixed); open: optional `mod=` key on `rel` gates checked by gate_run against the rootfs, and module names on AP hit lines (plugin VMA lookup, same as F-092); improvement, not started (1 occurrence)
-- Occurrences:
-  - 2026-12-09 E9636: `artifacts/a6700-boot/gates/e9616_ap_gates.txt` is headed "appFw.so (SHA e65fd595...)", but `OSAL_SND_SYNC_6458 rel 6458` is `__osal_snd_sync_msg` in `libosal_uipc.so` at `+0x6458`; that is the only rootfs file with the 16-byte signature. The gate still matched (`sig_miss=0`) because the hit module was the OSAL library. The appFw.so bytes at `+0x6458` are a string, which is why the first decode attempts failed.
-- Idea: name the module on each `rel` gate (`mod=libosal_uipc.so`) and check its signature in that module at gate load; `--find` could print the module for an address.
-
-### F-092 AP `pc_gates.log` hit lines carry no module name or base, so return addresses (`x30`) cannot be assigned to a file
-- Type: improvement
-- Category: tooling
-- Status: partly done (09fc57e67 a6700_gate_hits maps pc; x30 unmapped: AP runs record no module list; needs plugin VMA logging, and the AP rung pins the plugin build)
-- Occurrences:
-  - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
-- Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
-
-## Proposals
-
 ### P-003 Faster answers per question (runtime analysis 2026-12-09, notes/perf/runtime_analysis.md)
 - Status: approved by the owner 2026-12-09; item 1 done (13125705c), item 4 not committed (no gain on a quiet host, one non-identical run), items 2/3 in progress
 - 1. Early stop: `a6700_gate_run --until-hit <labels>` stops once the gates of interest and a
@@ -373,12 +355,4 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
-
-### F-117 CP waits: OSAL queue senders have no constant id, and WSL tool runs need the WSL venv
-- Type: improvement
-- Category: tooling
-- Status: partly done (WSL venv documented in docs/A6700_SESSION_SETUP.md section 2.13); open: `a6700_cp_waits --run` cannot name OSAL queue senders because no recorded trace logs the queue id at `osal_snd_msg` entry; needs a send-log in the window_trace plugin (emulators) or a gate with `regs=r0` on the send entry joined by queue id (a new join, major: P- proposal at 3 occurrences, now 1)
-- Occurrences:
-  - 2026-12-09 Rec 2 implementer: `a6700_cp_waits` names the OSAL queue of 124 of 144 sleeping CP tasks at rung e9590, but none of the 1222 `osal_snd_msg`/`osal_snd_sync_direct` call sites passes a constant queue id, so "who signals this queue" stays empty statically; system `python3` on WSL had no capstone (the repo venv on WSL has it); cost about 3 turns
-- Idea: join the a6700_trace send log (queue id at the `osal_snd_msg` entry) into `--run`; document the WSL venv in host setup.
 
