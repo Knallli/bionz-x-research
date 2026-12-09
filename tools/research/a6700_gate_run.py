@@ -55,6 +55,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from project_paths import host_config, repo_python  # noqa: E402
 from tools.research import log_store  # noqa: E402
+from tools.research import a6700_probe_poke as probe_poke  # noqa: E402
 
 COSIM = ROOT / "tools" / "research" / "a6700_cosim.sh"
 BOOT_ART = ROOT / "artifacts" / "a6700-boot"
@@ -575,6 +576,18 @@ def harness_extract(run_dir: Path) -> dict:
             "machine_barrier_stats": (receipt.get("timebase") or {}).get("machine_barrier")}
 
 
+def probe_block(run_dir: Path) -> dict:
+    """Rec 4: the probe stamp and poke receipt of a probe run (empty for any other run); also copies the
+    marker into the run directory."""
+    run_dir = Path(run_dir)
+    rec = probe_poke.receipt(run_dir, run_dir,
+                             lambda side, ic, total: epoch_index(run_dir, side, total)(ic))
+    if rec is None:
+        return {}
+    probe_poke.mark_run_dir(run_dir, run_dir.with_name(run_dir.name + ".PROBE"))
+    return {"probe": True, "probe_stamp": rec["stamp"], "probe_receipt": rec}
+
+
 def summarize_run(run_dir: Path) -> dict:
     """Per-component label table for a run directory (works on finished and on partial runs)."""
     run_dir = Path(run_dir)
@@ -942,6 +955,7 @@ class Plan:
     stop_file: Optional[Path] = None          # the harness --stop-request file
     env_file: Optional[Path] = None           # the launcher's whole configuration (P-004)
     spec: Optional[dict] = None               # --spec path and sha256
+    probe: Optional["probe_poke.ProbeSetup"] = None   # Rec 4 --probe-poke (fenced what-if fork)
 
 
 def build_plan(args, environ: Optional[dict] = None) -> Plan:
@@ -974,7 +988,8 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         notes_qbin = []
     manifest = paths["pair_root"] / args.rung / "pair.manifest.json"
     if not manifest.is_file():
-        raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest} (check A6700_PAIR_ROOT)")
+        raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest}; set A6700_PAIR_ROOT to the rung "
+                           "store (A6700_SESSION_SETUP 3.2), or create it with --save-tag on a non-probe run")
     gate_files: Dict[str, GateFile] = {}
     # F-100: either side may be given alone; the other side then runs without the gate plugin.
     if args.gates_cp:
@@ -990,7 +1005,17 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     stem = paths["runs"] / f"{args.prefix}-{name}"
     stop_file = stem.with_name(stem.name + ".stop")
     env_file = stem.with_name(stem.name + ".env")
-    for leftover in (run_dir, run_dir.with_name(run_dir.name + ".pids"),
+    # Rec 4: probe fences (probe-* name, no saves, probe plugin only through --probe-poke).
+    try:
+        probe_poke.check_fences(run_dir_name=run_dir.name, name=args.name, save_args=save_args(args),
+                                probe=bool(getattr(args, "probe_poke", None)),
+                                extra_env={k: environ.get(k, "") for k in ("CP_MORE", "AP_MORE")})
+        probe = probe_poke.setup(Path(args.probe_poke), gate_files, gate_plugin=paths["plugin"],
+                                 environ=environ, stem=stem) if getattr(args, "probe_poke", None) else None
+    except probe_poke.ProbeError as exc:
+        raise GateRunError(str(exc)) from None
+    probe_files = ([probe.marker, *probe.files.values(), *probe.logs.values()] if probe else [])
+    for leftover in (*probe_files, run_dir, run_dir.with_name(run_dir.name + ".pids"),
                      run_dir.with_name(run_dir.name + ".out"), stop_file, env_file,
                      stem.with_name(stem.name + ".cp_gates.txt")):
         if leftover.exists():
@@ -1017,6 +1042,11 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts)
     notes += opt_notes
     environ.update(opt_env)
+    if probe:
+        for side in probe.files:
+            key = f"{side.upper()}_MORE"
+            toks = probe_poke.runner_tokens(probe, side, run_dir.name)
+            environ[key] = f"{environ[key]} {toks}" if (environ.get(key) or "").strip() else toks
     rebind = rebind_env(preset["env"], environ)
     run_env = {k: environ[k] for k in RUN_ENV if k in environ}
     # P-004: the launcher reads its configuration only from the generated env file (env_file_text);
@@ -1042,7 +1072,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                 budget=args.budget, gate_files=gate_files, qbin=paths["qbin"], notes=notes, rebind=rebind,
                 run_env=run_env, cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
                 stop_file=stop_file if until else None, env_file=env_file,
-                spec=getattr(args, "spec_info", None))
+                spec=getattr(args, "spec_info", None), probe=probe)
 
 
 def save_args(args) -> List[str]:
@@ -1645,6 +1675,8 @@ def write_launch_files(plan: Plan) -> None:
         if gf.text is not None:
             with open(gf.path, "x", encoding="utf-8") as fh:
                 fh.write(gf.text)
+    if plan.probe is not None:
+        probe_poke.write_files(plan.probe, plan.run_dir)
 
 
 #: A started QEMU, runner or harness that is gone while the launcher still runs is an early death
@@ -1911,6 +1943,7 @@ def run_plan(plan: Plan, *, hung_after: float, max_wall: float, poll_s: float = 
         "machine_barrier": "--machine-barrier" in plan.argv,
     })
     summary.update(harness_extract(plan.run_dir))
+    summary.update(probe_block(plan.run_dir))
     for c, g in plan.gate_files.items():
         if g.source_path:
             summary["gate_files"][c].update(source_path=g.source_path, source_sha256=g.source_sha256)
@@ -2051,6 +2084,8 @@ def print_report(summary: dict, out=sys.stdout) -> None:
             print(line, file=out)
     for w in summary.get("warnings", []):
         print(w, file=out)
+    for line in probe_poke.report_lines(summary.get("probe_receipt")):
+        print(line, file=out)
     if summary.get("control"):
         print(f"positive control: {summary['control']}", file=out)
     early = summary.get("early_stop")
@@ -2143,6 +2178,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="P-003b opt-in: boundaries without link frames resume inside the machines (harness "
                          "--machine-barrier; needs a QEMU with timebase-barrier, emulators 60d1eab; refused with "
                          "--save-tag). Same samples as without it, about 1.7x faster")
+    ap.add_argument("--probe-poke", metavar="FILE",
+                    help="Rec 4: fenced what-if fork. Load the probe_poke plugin, which writes guest memory or a "
+                         "register once at the Nth hit of a gate (FILE: side= at= hit= mem=|reg=). Needs --name "
+                         "probe-*; refuses saves; the run is stamped PROBE and is never evidence")
     ap.add_argument("--detach", action="store_true",
                     help="F-073: start the run in its own session (survives the calling shell), wait until "
                          "the run has started, print its pid and log, return; fails loudly if the start fails")
@@ -2199,6 +2238,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             summary["outcome"] = "summary"
             summary["reason"] = "read-only summary of an existing run"
             summary["warnings"] = zero_hit_warnings(summary)
+            summary.update(probe_block(run_dir))
             print_report(summary)
             return 0
         missing = [flag for flag, value in (("--rung", args.rung), ("--preset", args.preset),
@@ -2224,6 +2264,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print(f"{comp} gates: {len(g.gates)} gate(s), sha256 {g.sha256[:16]}.. ({g.path})")
                 for w in g.warnings:
                     print(f"  warning: {w}")
+            if plan.probe is not None:
+                print(f"PROBE RUN ({len(plan.probe.pokes)} poke(s), plugin {plan.probe.plugin}): hypothesis "
+                      "test only; no saves; the run directory gets a PROBE marker")
+                for p in plan.probe.pokes:
+                    print(f"  {p.side}: {p.plugin_line()}")
             print("dry run: nothing launched")
             return 0
         if args.detach:

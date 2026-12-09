@@ -932,6 +932,12 @@ def resolve_legacy(args: argparse.Namespace, ap: argparse.ArgumentParser) -> boo
     flags keeps the v1 behaviour unless ``--runctl`` forces runctl.  The v1-only stall flags are
     refused in runctl mode.
     """
+    from tools.research import probe_fence  # Rec 4: the probe plugin only in probe-* run directories
+    qargs = getattr(args, "qemu_arg", None)
+    if isinstance(qargs, (list, tuple)) and probe_fence.argv_is_probe(qargs) \
+            and not probe_fence.is_probe_name(Path(str(args.rundir)).resolve().as_posix()):
+        ap.error("FENCE: the probe_poke plugin is loaded only in a probe run directory "
+                 "(name probe-* or *-probe-*; use a6700_gate_run --probe-poke)")
     if args.legacy and args.runctl:
         ap.error("--legacy and --runctl exclude each other")
     if getattr(args, "qmp_external", False) is True:

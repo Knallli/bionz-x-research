@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT, long_path
+from tools.research import probe_fence
 
 MAP_DIR_REL = Path("docs") / "map"
 SOURCES_DIR_REL = MAP_DIR_REL / "sources"
@@ -602,6 +603,26 @@ def _as_list(value) -> list:
     return list(value) if isinstance(value, list) else []
 
 
+_PROBE_CACHE: dict[str, bool] = {}
+
+
+def probe_record(ref: str, catalog: dict[str, list[str]], root: Path) -> bool:
+    """Rec 4: whether an evidence reference resolves to a record stamped as a probe run."""
+    try:
+        rel = resolve_evidence(ref, catalog)
+    except LookupError:
+        return False
+    path = root / EVIDENCE_DIR_REL / rel
+    key = str(path)
+    if key not in _PROBE_CACHE:
+        try:
+            _PROBE_CACHE[key] = probe_fence.text_is_probe(
+                long_path(path).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            _PROBE_CACHE[key] = False
+    return _PROBE_CACHE[key]
+
+
 def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list[str]:
     problems: list[str] = []
     where = area.source.name
@@ -659,6 +680,11 @@ def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list
             problems.append(f"{where}: claim {cid} names no entity")
         check_entities(f"claim {cid}", claim.get("entities"))
         check_evidence(f"claim {cid}", claim.get("evidence"))
+        for ref in _as_list(claim.get("evidence")):
+            if probe_record(ref, catalog, root) and not probe_fence.claim_allowed(claim.get("text") or ""):
+                problems.append(
+                    f"{where}: claim {cid} cites {ref}, a probe-run record ({probe_fence.PROBE_STAMP}); a "
+                    "probe may back only 'forcing X is / is not sufficient for Y' (Rec 4)")
         successor = claim.get("superseded_by")
         if successor:
             if status in ACTIVE_STATUSES:

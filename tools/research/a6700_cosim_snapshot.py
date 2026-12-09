@@ -97,9 +97,14 @@ def runner_identity_args(cmd: Iterable[str]) -> list:
         args = args[i + 3:]          # skip "-m <module> <rundir>"
     out: list = []
     skip = False
-    for a in args:
+    for i, a in enumerate(args):
         if skip:
             skip = False
+            continue
+        # Rec 4: the probe_poke plugin pokes only after the load point, so a probe run may load a
+        # rung; it can never save one (the harness refuses --pair-save on a probe run).
+        if a == "--qemu-arg=-plugin" and i + 1 < len(args) and "probe_poke" in args[i + 1]:
+            skip = True
             continue
         key = a.split("=", 1)[0]
         if key in DROP_WITH_VALUE or key in OBSERVER_WITH_VALUE:
@@ -545,6 +550,12 @@ def finalize_rung(*, record: dict, root: Path, ap_overlay: Path, cp_drive: Path,
                   now: Optional[datetime] = None) -> Path:
     """Write the rung after both QEMUs exited: clones, the AP manifest, the pair manifest."""
     tag = record["tag"]
+    from tools.research import probe_fence
+    for src in (ap_overlay, cp_drive):
+        try:
+            probe_fence.refuse_probe(src, "pair rung save")
+        except probe_fence.ProbeFenceError as exc:
+            raise PairSnapshotError(str(exc)) from None
     rung = rung_dir(root, tag)
     if rung.exists():
         raise PairSnapshotError(f"{rung} exists; refusing to overwrite a pair rung")

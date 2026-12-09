@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-112
+Next free id: F-114
 
 Entry format:
 
@@ -425,3 +425,20 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   add TBH resolver, rung RAM reader, evidence digest; generate FINDINGS/AGENTS checkpoint from
   records and the map; tag doc/source-text pin tests out of the default loop; group the ~115
   machine options into verified models, stand-ins and diagnostics.
+
+### F-112 Brief named a build script that does not exist (`lnk-5b5f827/build.sh`)
+- Type: improvement
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 4 implementer: the private build dir holds only `build.log`, `plugins/`, `src/`, `tree/`; the plugin compile line had to be read out of `build_qemu.sh`; cost about 3 turns
+- Idea: `emulators/qemu-a6700/build_plugin.sh TREE NAME OUT` (added with Rec 4) builds one plugin without QEMU; briefs should cite it.
+
+### F-113 Bins under `bins/` do not record the QEMU source tree they came from
+- Type: improvement
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-09 Rec 4 implementer: building a plugin for the `e9590-head` binary needs the matching plugin API tree, but `bins/mb-03e91ef-*` does not name it; `A6700_QEMU_TREE` must be set by hand
+- Idea: `install` step writes `<bin dir>/tree.txt` (tree path and `qemu-plugin.h` SHA-256); `a6700_probe_poke.find_tree` reads it.
+

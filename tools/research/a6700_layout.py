@@ -457,6 +457,11 @@ def _run_rebind_env(run_dir: Path) -> dict:
 def bind(rung_dir, run_dir, *, dump=dump_layout, force: bool = False) -> dict:
     """Write ``<rung>/layout-rebind.json`` from a run that loaded the rung (reached, no failures)."""
     rung_dir, run_dir = Path(rung_dir), Path(run_dir)
+    from tools.research import probe_fence
+    try:
+        probe_fence.refuse_probe(run_dir, "layout bind")
+    except probe_fence.ProbeFenceError as exc:
+        raise LayoutError(str(exc)) from None
     pair = json.loads((rung_dir / "pair.manifest.json").read_text(encoding="utf-8"))
     tag = pair["tag"]
     rung_sha = pair["identity"]["qemu_sha256"]

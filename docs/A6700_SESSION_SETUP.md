@@ -1029,6 +1029,67 @@ cp = "../artifacts/a6700-boot/gates/e9637_cp_gates.txt"
 ap = "../artifacts/a6700-boot/gates/e9637_ap_gates.txt"
 ```
 
+### 3.3 Fenced what-if forks (`a6700_gate_run --probe-poke`, RE pipeline review Recommendation 4)
+
+**Purpose.** A probe tests whether a hypothesis is *sufficient* and shows the next blocker. Example: "if
+`[[fb+4]+0x30]` is 0 at the next execute, is the parked `0x0119` request released, and what blocks next?".
+The run writes guest state, so **a probe result is never a fidelity result, never a model, never a rung
+and never evidence of firmware behaviour.** The only claim it can back is "forcing X is / is not
+sufficient for Y". A record that reports a probe result carries this sentence (`probe_fence.RECORD_SENTENCE`):
+
+> A6700-PROBE-RUN: [A] probe diagnostic. The run forced guest state with the probe_poke plugin; it shows
+> only whether the forcing is sufficient and what blocks next. It is not a hardware model, not a fidelity
+> result and not evidence of firmware behaviour.
+
+**Inputs and setup.**
+
+| Input | Where it comes from | When it is missing |
+|---|---|---|
+| plugin source | emulators `emulators/qemu-a6700/tools/probe_poke.c`, found through `project_paths.emulators_location()` (sibling clone or `ALPHAPRISM_EMULATORS`) | named error: clone the emulators repo or set `ALPHAPRISM_EMULATORS` |
+| QEMU 11.1 source tree (plugin API 7, write calls) | `A6700_QEMU_TREE`, else the tree that holds `QBIN` (`<tree>/build/...`); binaries under `bins/` need `A6700_QEMU_TREE` | named error with the `build_qemu.sh` command |
+| plugin binary | built on first use by `bash emulators/qemu-a6700/build_plugin.sh TREE probe_poke OUT` into `artifacts/a6700-boot/plugins/probe-<tree id>/` (`build_qemu.sh` also builds it with every tree); `A6700_PROBE_PLUGIN` overrides | build failure is printed with the exact command |
+| pair rung | `A6700_PAIR_ROOT` as for every gated run | named error |
+
+`a6700_probe_poke.ensure_ready(environ, qbin=, pair_root=, rung=)` does these checks and the build and
+returns the plugin path; a bootstrap can call it alone.
+
+**Poke file** (one poke per line, `#` comment):
+
+```
+side=cp at=LABEL|0xVA hit=N mem=ADDR:LEN=HEX [ptr=4|8] [name=NAME]
+side=ap at=LABEL|0xVA hit=N reg=REGNAME=HEXVALUE        [name=NAME]
+```
+
+`at=LABEL` is an `abs` gate of that side's gate file; `hit=N` acts at the Nth execution of that PC, once.
+`ADDR` is `0xVA` or `REG[+-OFF]` plus pointer steps `@[+-]OFF` (`ptr=` bytes each), e.g.
+`mem=r4+0x4@+0x30:4=00000000 ptr=4` writes 4 zero bytes at `[[r4+4]+0x30]`. HEX is little-endian. The CP
+AArch32 register view is read-only (`patch_gdb_aa32_view.py`), so `reg=` pokes on the CP log `ok=0`; use
+`mem=`.
+
+```bash
+python -m tools.research.a6700_gate_run --rung e9590 --preset e9590-head --machine-barrier \
+  --gates-cp my_gates.txt --probe-poke my_pokes.txt --epoch 33100 --name probe-ready-clear
+```
+
+**Fences (enforced in code, tests in `tests/test_a6700_probe_poke.py`):**
+
+- `--name` must start with `probe-`; the plugin itself refuses to load unless `run=` is a probe run name
+  and `out=` lies in that run (QEMU then does not start).
+- `--save-tag/--save-from/--save-every/--save-keep` are refused; the harness refuses `--pair-save` when a
+  runner loads the probe plugin, and `a6700_cosim_snapshot.finalize_rung` refuses a probe run directory.
+- The probe plugin is loaded only through `--probe-poke`: a `CP_MORE`/`AP_MORE` naming it without
+  `--probe-poke` is refused, and `a6700_run`/`a6700_cp_run` refuse it outside a `probe-*` run directory.
+- Receipts: `<run>.PROBE` beside and `<run>/PROBE` inside the run directory, the per-side
+  `<run>.{cp,ap}.pokes.log` (`POKE ... pc icount old new readback ok`), and `.gate.json` with
+  `"probe": true`, the poke file SHA-256, the plugin SHA-256 and every poke with its approximate epoch.
+  Runner `summary.json` gets `"probe": true` (`a6700_verdict.summary_v2`).
+- Refusals downstream: `a6700_verdict.same_result`, `a6700_layout bind`, pair rung saves;
+  `claim_coverage --check` rule R10 refuses a coverage row whose evidence record carries the
+  `A6700-PROBE-RUN` stamp; `knowledge_map check` flags a claim citing such a record unless the claim reads
+  "forcing ... is (not) sufficient ...".
+- Opt-in only: no preset, spec default or runner default loads the plugin. A probe run may load a rung
+  (the plugin acts after the load point; `runner_identity_args` drops only the probe plugin tokens).
+
 ## 4. Where the current state lives
 
 Tracked:

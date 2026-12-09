@@ -834,6 +834,12 @@ class _HmpSampleAction(argparse.BooleanOptionalAction):
 
 def resolve_legacy(args: argparse.Namespace, ap: argparse.ArgumentParser) -> bool:
     """Mode selection: runctl by default, ``--legacy`` for v1 (same rules as a6700_run)."""
+    from tools.research import probe_fence  # Rec 4: the probe plugin only in probe-* run directories
+    qargs = getattr(args, "qemu_arg", None)
+    if isinstance(qargs, (list, tuple)) and probe_fence.argv_is_probe(qargs) \
+            and not probe_fence.is_probe_name(Path(str(args.rundir)).resolve().as_posix()):
+        ap.error("FENCE: the probe_poke plugin is loaded only in a probe run directory "
+                 "(name probe-* or *-probe-*; use a6700_gate_run --probe-poke)")
     if args.legacy and args.runctl:
         ap.error("--legacy and --runctl exclude each other")
     external = getattr(args, "qmp_external", False) is True

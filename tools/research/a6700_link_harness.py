@@ -508,6 +508,10 @@ def build_plan(harness_dir, side: str = "ap", peer_mode: str = "fake",
         raise HarnessError("--pair-save with --load-pair needs --snapshot-at-epoch after the "
                            f"loaded rung epoch {pair_load['epoch']}")
     if pair_save is not None:
+        from tools.research import probe_fence
+        if probe_fence.argv_is_probe(tuple(cp_extra) + tuple(ap_extra)):
+            raise HarnessError("FENCE (Rec 4): --pair-save on a probe run (probe_poke plugin) is refused; "
+                               "a probe run never makes a rung")
         if pair_save.get("at_epoch") is None and pair_save.get("on_event") is None:
             raise HarnessError("--pair-save needs --snapshot-at-epoch N or --snapshot-on EVENT")
         if pair_save.get("on_event") is not None and pair_save["on_event"] not in CROSS_EVENTS:

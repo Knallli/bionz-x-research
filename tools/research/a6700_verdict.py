@@ -201,6 +201,12 @@ def summary_v2(summary: dict, verdict: dict, runctl: dict | None = None) -> dict
         "end_icount": verdict.get("end_icount"), "wait_pcs": verdict.get("wait_pcs", []),
         "hot_pcs": verdict.get("hot_pcs", []),
     }
+    from tools.research import probe_fence
+    if probe_fence.summary_is_probe(summary):
+        # Rec 4: a probe run (probe_poke plugin) is a hypothesis test; same_result refuses it.
+        out["probe"] = True
+        out["run_verdict"]["probe"] = True
+        out["probe_stamp"] = probe_fence.PROBE_STAMP
     if runctl is not None:
         out["runctl"] = {"events": runctl.get("events", []), "windows": runctl.get("windows", []),
                          "truncated": runctl.get("truncated", False)}
@@ -209,7 +215,13 @@ def summary_v2(summary: dict, verdict: dict, runctl: dict | None = None) -> dict
 
 def same_result(a: dict, b: dict, fields: Iterable[str] = ("name", "event_name", "guest_ns",
                                                            "icount")) -> bool:
-    """Repeatability check of two ``run_verdict`` blocks (plan section 2 acceptance)."""
+    """Repeatability check of two ``run_verdict`` blocks (plan section 2 acceptance).
+
+    A probe block (``"probe": true``, Rec 4) is refused: a forced run is not a repeatability result."""
+    if (a or {}).get("probe") or (b or {}).get("probe"):
+        from tools.research import probe_fence
+        raise probe_fence.ProbeFenceError("same_result: a probe run verdict is never a repeatability or "
+                                          "fidelity result (Rec 4)")
 
     def key(v: dict) -> tuple:
         ev = v.get("event") or {}
