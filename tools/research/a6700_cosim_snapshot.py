@@ -192,14 +192,46 @@ def _without_tokens(tokens: list, dropped: list) -> list:
     return out
 
 
+def _real_token(tok):
+    """``tok`` with an existing absolute path (plain or the value of ``ADDR=path``) replaced by its
+    real path, so a checkout reached through a symlink or junction (the 2026-12-09 relocation)
+    compares equal to its target.  Tokens that do not name an existing file are unchanged."""
+    if not isinstance(tok, str) or "/" not in tok:
+        return tok
+    head, sep, tail = tok.partition("=") if not tok.startswith("/") else ("", "", tok)
+    cand = tail if (sep or not head) else tok
+    if not cand.startswith("/") or not os.path.exists(cand):
+        return tok
+    real = os.path.realpath(cand)
+    return f"{head}{sep}{real}" if sep else real
+
+
+def _real_paths(identity: dict) -> dict:
+    """Identity with every existing path in the runner args and file tables canonicalised by
+    :func:`_real_token`.  File hashes are kept and still compared, so only the spelling of a path
+    is waived, never its content."""
+    out = dict(identity)
+    for key in ("ap_args", "cp_args"):
+        if isinstance(out.get(key), list):
+            out[key] = [_real_token(t) for t in out[key]]
+    for key in ("ap_files", "cp_files"):
+        if isinstance(out.get(key), dict):
+            out[key] = dict(sorted((_real_token(k), v) for k, v in out[key].items()))
+    return out
+
+
 def identity_diff(recorded: dict, current: dict) -> list:
     """Differences between a rung identity and the current run.  With the E9551 recorded rebind
     (``A6700_REBIND_QEMU`` = the rung's binary hash) the binary hash, the AP identity digest that
     contains it and the declared added CP runner tokens (``A6700_REBIND_CP_ARGS``) are waived;
     every other key stays strict."""
-    import os
     import shlex
     ignore: set = set()
+    canon_rec, canon_cur = _real_paths(recorded), _real_paths(current)
+    if canon_rec != recorded or canon_cur != current:
+        print("a6700-cosim-snapshot: NOTICE: runner paths compared by real path (symlinked or "
+              "relocated checkout); file hashes stay strict", file=sys.stderr)
+    recorded, current = canon_rec, canon_cur
     cur = dict(current)
     waive = snapshots.rebind_qemu_sha()
     if waive and recorded.get("qemu_sha256") == waive:

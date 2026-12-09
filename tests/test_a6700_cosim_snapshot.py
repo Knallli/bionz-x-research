@@ -5,6 +5,7 @@ Pure tests: no QEMU, no sockets to a machine.  QMP clients, qemu-img and clones 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -91,6 +92,23 @@ class RebindTests(unittest.TestCase):
         rec, cur = self._ids(added=self.ADD)
         env = {"A6700_REBIND_QEMU": "", "A6700_REBIND_CP_ARGS": ""}
         self.assertTrue(any(d.startswith("qemu_sha256") for d in self._diff(env, rec, cur)))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink paths (the WSL runner)")
+    def test_relocated_checkout_compares_by_real_path_with_strict_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"
+            real.mkdir()
+            (real / "cp.bin").write_bytes(b"cp")
+            link_dir = Path(tmp) / "old"
+            link_dir.symlink_to(real, target_is_directory=True)
+            old, new = str(link_dir / "cp.bin"), str((real / "cp.bin").resolve())
+            rec = {"cp_args": ["--image", old, "--preload", f"0x10={old}"], "cp_files": {old: "a" * 64}}
+            cur = {"cp_args": ["--image", new, "--preload", f"0x10={new}"], "cp_files": {new: "a" * 64}}
+            self.assertEqual(ps.identity_diff(rec, cur), [])
+            # the content hash stays strict, and a path that does not exist is not rewritten
+            self.assertTrue(ps.identity_diff(rec, dict(cur, cp_files={new: "b" * 64})))
+            gone = dict(rec, cp_args=["--image", str(link_dir / "missing.bin")])
+            self.assertTrue(ps.identity_diff(gone, cur))
 
     def test_rebind_waives_only_the_named_binary_and_added_tokens(self):
         rec, cur = self._ids(added=self.ADD)
