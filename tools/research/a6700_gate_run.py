@@ -143,6 +143,32 @@ PRESETS: Dict[str, dict] = {
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
     },
+    # F-085: the first binary built from the refreshed canonical base tree (core files identical to
+    # the E9613 trees f142/e9644); emulators 083356d (link drain b879ffa, 54 MHz MTG clock ce9b5f2,
+    # doorbell counters). Rungs it saved (f085-e*) load with it exactly.
+    "f085-head": {
+        "summary": "rungs saved by the f085-head-a87ceb01 binary (emulators 083356d, canonical base tree "
+                   "refreshed to the E9613 core patches, F-085)",
+        "qemu": "bins/f085-head-a87ceb01/qemu-system-aarch64",
+        "plugin": "plugins/f085-head-a87ceb01/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f085/qemu-11.1.4",
+        "env": {},
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+    },
+    # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
+    "f142-on-f085": {
+        "summary": "rung f142-e80000/f142-e79000 (binary f142-2c928aee) under f085-head-a87ceb01 through "
+                   "the recorded rebind A6700_REBIND_QEMU (F-085)",
+        "qemu": "bins/f085-head-a87ceb01/qemu-system-aarch64",
+        "plugin": "plugins/f085-head-a87ceb01/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f085/qemu-11.1.4",
+        "env": {"A6700_REBIND_QEMU": "2c928aeeb65c53875be4de8343e04825791c9a89252d8cc9019a61537dcbe760"},
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+    },
 }
 
 #: Variables this tool sets. Caller ``A6700_REBIND_*`` and ``LEGACY_RUNG_QEMU`` pass through on top of the
@@ -1129,7 +1155,7 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             managed[f"{comp.upper()}_GATES"] = gate_files[comp].path
     cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
-    opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts)
+    opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts, recorded=_recorded_identity(manifest))
     notes += opt_notes
     environ.update(opt_env)
     # Rec 1 / F-107: the log-only window_trace plugin (--trace, --watch, --trace-insn/--window)
@@ -1655,15 +1681,29 @@ def cp_opt_tokens(opts: List[str]) -> List[str]:
     return [t for o in opts for t in ("--qemu-arg=-machine", f"--qemu-arg={o}")]
 
 
-def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[str]
-                    ) -> Tuple[Dict[str, str], List[str]]:
+def _recorded_identity(manifest: Path) -> dict:
+    """The rung's recorded pair identity (``{}`` when unreadable; the snapshot layer refuses then)."""
+    try:
+        return dict(json.loads(manifest.read_text(encoding="utf-8")).get("identity") or {})
+    except (OSError, ValueError):
+        return {}
+
+
+def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[str],
+                    recorded: Optional[dict] = None) -> Tuple[Dict[str, str], List[str]]:
     """Env for ``--cp-opt`` / ``--ap-opt``: the runner variables and the matching recorded-rebind declaration.
 
     CP: tokens appended to ``CP_MORE`` and declared in ``A6700_REBIND_CP_ARGS`` (one contiguous run after a
     caller declaration). AP: options appended to ``AP_STANDINS`` (the launcher adds them to the harness base
     ``--machine-opts``; ``AP_MORE`` cannot, a second ``--machine-opts`` would replace the base list) and
     declared in ``A6700_REBIND_AP_OPTS``. The snapshot tools still compare every other identity key strictly.
+    An option the rung already recorded (``recorded`` = the rung's pair identity) is passed to the runner but
+    not declared: a declared token is removed from the current side, which would then differ from the rung
+    that holds it (F-085: rung f142-e80000 records cp-vph-pnl-frame=on).
     """
+    recorded = recorded or {}
+    rec_cp = [str(x) for x in (recorded.get("cp_args") or [])]
+    rec_ap = ",".join(str(x) for x in (recorded.get("ap_args") or [])).split(",")
     out: Dict[str, str] = {}
     notes: List[str] = []
 
@@ -1673,7 +1713,13 @@ def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[s
     if cp_opts:
         toks = " ".join(cp_opt_tokens(cp_opts))
         out["CP_MORE"] = join(environ.get("CP_MORE"), toks, " ")
-        out["A6700_REBIND_CP_ARGS"] = join(environ.get("A6700_REBIND_CP_ARGS"), toks, " ")
+        new_cp = [o for o in cp_opts if f"--qemu-arg={o}" not in rec_cp]
+        if new_cp != cp_opts:
+            notes.append(f"CP option(s) {[o for o in cp_opts if o not in new_cp]} already in the rung's recorded "
+                         "identity: passed to the runner, not declared as a rebind")
+        if new_cp:
+            out["A6700_REBIND_CP_ARGS"] = join(environ.get("A6700_REBIND_CP_ARGS"),
+                                               " ".join(cp_opt_tokens(new_cp)), " ")
         if (environ.get("CP_MORE") or "").strip():
             notes.append(f"caller CP_MORE merged with --cp-opt: CP_MORE={out['CP_MORE']}")
         if (environ.get("A6700_REBIND_CP_ARGS") or "").strip():
@@ -1681,7 +1727,12 @@ def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[s
     if ap_opts:
         opts = ",".join(ap_opts)
         out["AP_STANDINS"] = join(environ.get("AP_STANDINS"), opts, ",")
-        out["A6700_REBIND_AP_OPTS"] = join(environ.get("A6700_REBIND_AP_OPTS"), opts, ",")
+        new_ap = [o for o in ap_opts if o not in rec_ap]
+        if new_ap != ap_opts:
+            notes.append(f"AP option(s) {[o for o in ap_opts if o not in new_ap]} already in the rung's recorded "
+                         "identity: passed to the runner, not declared as a rebind")
+        if new_ap:
+            out["A6700_REBIND_AP_OPTS"] = join(environ.get("A6700_REBIND_AP_OPTS"), ",".join(new_ap), ",")
         if (environ.get("AP_STANDINS") or "").strip():
             notes.append(f"caller AP_STANDINS merged with --ap-opt: AP_STANDINS={out['AP_STANDINS']}")
         if (environ.get("A6700_REBIND_AP_OPTS") or "").strip():

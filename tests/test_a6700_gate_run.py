@@ -515,6 +515,18 @@ class MachineOptTests(unittest.TestCase):
         self.assertEqual(env["A6700_REBIND_CP_ARGS"], "--foo --qemu-arg=-machine --qemu-arg=a=1")
         self.assertTrue(any("CP_MORE merged" in n for n in notes))
 
+    def test_option_recorded_in_the_rung_is_passed_but_not_declared(self):
+        rec = {"cp_args": ["--cores", "4", "--qemu-arg=-machine", "--qemu-arg=a=1"],
+               "ap_args": ["--machine-opts", "x=on,z=1"]}
+        env, notes = gr.machine_opt_env({}, ["a=1", "b=2"], ["x=on", "y=2"], recorded=rec)
+        self.assertEqual(env["CP_MORE"], "--qemu-arg=-machine --qemu-arg=a=1 --qemu-arg=-machine --qemu-arg=b=2")
+        self.assertEqual(env["A6700_REBIND_CP_ARGS"], "--qemu-arg=-machine --qemu-arg=b=2")
+        self.assertEqual(env["AP_STANDINS"], "x=on,y=2")
+        self.assertEqual(env["A6700_REBIND_AP_OPTS"], "y=2")
+        self.assertEqual(len(notes), 2)
+        env, _ = gr.machine_opt_env({}, ["a=1"], [], recorded=rec)
+        self.assertNotIn("A6700_REBIND_CP_ARGS", env)
+
     def test_ap_opts_go_to_standins_and_rebind(self):
         env, _ = gr.machine_opt_env({"AP_STANDINS": "cp-front-key=on"}, [], ["x=on", "y=2"])
         self.assertEqual(env["AP_STANDINS"], "cp-front-key=on,x=on,y=2")
