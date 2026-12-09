@@ -653,7 +653,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-054 A HEAD build cannot load rung e9590: the AP `A6700CpStub` size changed through default-off opt-ins
 - Type: improvement
 - Category: rung identity (snapshot)
-- Status: open
+- Status: done (emulators 00051f4: opt-in stub fields moved to option-gated blob a6700-cp-stub-opt; HEAD loads rung e9590, run e9638-f054-load)
 - Occurrences:
   - 2026-12-09 E9637: `a6700-snap blob: struct size 76376 in the stream, 76400 here (different QEMU binary); refusing the load` for `a6700-cp-stub` on the AP, with emulators commit `12005d8` (HEAD). The binary waiver (`A6700_REBIND_QEMU`) passed and the identity check passed, so the refusal is at the snapshot layer only. Cause: opt-in ADF/IMG fields added to `sony-a6700.c` after the rung's base (`68477fb`, `34bf542`, `a9b6025`) grew `A6700CpStub` by 24 bytes. Three failed receipts (`e9637-a1ms`, `e9637-a16ms`, `e9637-ctl`) kept.
 - Idea: record the saved blob sizes in the rung identity, or pin the base commit of each rung in its manifest. Keep default-off state in its own blob (E9634 does this with `cp-evr-diag`), not in an existing blob.
@@ -661,7 +661,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-055 `build_qemu.sh` cannot build an older rung base
 - Type: improvement
 - Category: build
-- Status: open
+- Status: done (emulators 00051f4: A6700_NO_INSTALL=1 build_qemu.sh)
 - Occurrences:
   - 2026-12-09 E9637: a rung's base (the `mtgst-e9607eq` sources) plus one CP diff needs a tree that `build_qemu.sh` does not build: its `install_machine.sh` copies the checkout's machine sources (HEAD) over the tree. Configure was run by hand from line 39 of the script. Timings from log timestamps [O]: HEAD build about 3 min (16:39 to 16:42, 16 cores); base rebuild about 6 min including configure (16:46 to 16:53).
 - Idea: a `--no-install` mode in `build_qemu.sh`, and a documented base-tree recipe.
@@ -697,6 +697,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9637: the AP await addresses (`E9574_AWAIT1_ENTRY`, `E9582_CHILD_AWAIT1`, `E9574_RET_AWAIT1`) and the CP chain addresses (from `e9626_cp_gates.txt`) took about 12 grep calls across `gates/` and the notes.
 - Idea: a label table per experiment (label, address, meaning) next to its gate file.
+
+### F-060 Two QEMU source trees in WSL with different core files
+- Type: bug
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-09 F-054 fix: `~/qemu-a6700-build/src/qemu-11.1.4` differs from the rung binary's tree `~/qemu-a6700-build/q11.1.4/qemu-11.1.4` in `accel/tcg/plugin-gen.c` and `tcg-accel-ops-rr.c`; a build from the wrong tree cannot be trusted to match the rung. Cost one rebuild.
+- Idea: name the canonical tree in docs/A6700_SESSION_SETUP.md and have build_qemu.sh check the core-file hashes against the rung binary's tree.
 
 ## Proposals
 
