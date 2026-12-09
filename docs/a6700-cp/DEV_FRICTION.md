@@ -116,6 +116,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: tooling
 - Status: partly done (5acc74d8d: a6700_gate_run covers gated runs)
 - Occurrences:
+  - 2026-12-09 E9630 e9633-g1: the K gate copied the E9620 deref (`r5+0:4`) but in the dispatch `r5` is `fb`, not the payload. The run was "reached" with no error and the gate logged the fb vptr instead of K. Nothing flagged it; only the raw log showed the wrong value.
   - 2026-12-09 E9628: a 9-register gate (`regs=`) made the gate plugin reject the file at load
     (`bad regs=/deref=/deref2= on gate ...`, MAX_REGS 8). The run exited at 0.0 s as "CP runner
     exited (rc 2)" with a legacy-monitor notice. Cost: one relaunch under a new run name.
@@ -136,6 +137,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: tooling
 - Status: proposed (P-002)
 - Occurrences:
+  - 2026-12-09 E9630: the walker caller `0x1F5910` and the accessor slot `vt+0x78` have no direct xref (reached through vtable slots); the chain from the constructor to the classifier (validate, accessor `vt+0xC`, accessor `vt+0x90`, a small table) was followed by hand over six `disasm` calls. About 15 min.
   - 2026-12-09 E9627: `a6700_disasm xrefs` reported "no matches" for the MTG group handler 0xB73530
     and for the group-wrapper entry 0x6BB230; both are reached through pointer tables or as `b.w`
     tails (the wrapper 0x6CC5F8 showed only a `b.w`). "No matches" reads as "no caller". Cost: a
@@ -164,6 +166,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: briefs/handoff
 - Status: open
 - Occurrences:
+  - 2026-12-09 E9630: vtable slots carry the Thumb bit (raw `0x006cef27` is code `0x6CEF26`). A gate or note written from the raw slot value is one byte off. `notes/e9630/scripts/vt_slots.py` strips the bit. No run was lost.
   - 2026-12-09 E9627: the note and brief named the group routine `0x6BB230`, which lies inside the
     4-byte `movt` at `0x6BB22E`; the real entry is `0x6BB1FC`. Every "entry" gate or xref built on
     the wrong address would have recorded nothing. Cost: one wrong chain (about 20 min) and a
@@ -198,6 +201,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: turn-sink
 - Status: done (5acc74d8d, a6700_gate_run)
 - Occurrences:
+  - 2026-12-09 E9630 e9633-g1: one `--dry-run`, then one run with `--gates-cp` and `--gates-ap`. The runner refuses either file alone, so the 229-gate AP set was loaded for a CP-only question. No launcher copy and no hand count; the tool did what P-001 intended.
   - 2026-12-09 E9626 g1-g3, E9627 g4-g5, E9627 g6: each gated run copied a launcher, wrote a
     gate file, launched, waited on a monitor, then grepped and counted gate hits by hand.
   - 2026-12-09 E9630-g6 (E9627 follow-up): about 12 turns: launcher copy with sed, gate file,
@@ -230,6 +234,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: turn-sink
 - Status: proposed (P-002)
 - Occurrences:
+  - 2026-12-09 E9630: "what is r2 at each call site of the accessor constructor" needed 12 `disasm` windows, one per site. `notes/e9630/scripts/callsite_args.py` prints every site with its setup in one call. Its setter filter is noisy (it also lists `mov r0`) and should keep only the argument registers.
   - 2026-12-09 E9630-g6 (E9627): to check one routine I ran `disasm` at the candidate entry, a
   - 2026-12-09 E9628: to find the callers of vtable slot 25 I first ran a whole-image search for `ldr rX,[rY,#0x64]` (about 300 hits, mostly stack loads), then one `disasm` per candidate movw site (11 sites); no caller narrowed. About 8 turns.
     byte scan for its pointer word, `xrefs` (one target per call), a context disassembly at each
@@ -260,6 +265,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: ad-hoc-tool
 - Status: open
 - Occurrences:
+  - 2026-12-09 E9630: the DevPanel and accessor vtables were read by hand arithmetic (the constructor stores base+8; slots carry the Thumb bit). `notes/e9630/scripts/vt_slots.py` (ad hoc) prints raw and code address per slot. About 8 turns.
   - 2026-12-09 E9628: to locate the vtable runs around three E9627 slots and the code that installs them, I
     wrote six one-off scanners over `cpapp-b.bin`: vtable run extent and index (`scripts/vt_scan.py`),
     RTTI typeinfo name read (`scripts/vt_scan2.py`), movw/movt and ADR materialisation (`scripts/vt_ctor_scan.py`,
@@ -336,6 +342,29 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9629: my F-017 and F-018 were already in HEAD when the implementer committed F-017 and F-018 (epoch unit, QEMU build key); HEAD then had two entries per number. The implementer renumbered theirs to F-021 and F-022 in an uncommitted working-tree edit; the commit that carries it was still pending at the time of this note. Cost: one check and a note to the coordinator.
 - Idea: take the next free number from `grep -o "^### F-[0-9]*" DEV_FRICTION.md | sort -V | tail -1` just before the append, and re-check after the commit.
+
+### F-024 `a6700_disasm` prints "stop: read budget exhausted" at the end of a normal --len range
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630: the message appears at exactly start + `--len` (0x6D1090 + 0x60 printed `stop ... at 0x6d10f0`; 0x1FE8E0 + 0x90 printed `0x1fe970`), with no read limit reached. It reads as truncation, so about three decodes were repeated over other ranges. A pipe to `head` does not cause it (checked).
+- Idea: print "end of --len range at X (next instruction X)" and keep the budget wording for a real limit only.
+
+### F-025 No wait primitive for a background gated run (the harness blocks `sleep`)
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630 e9633-g1: a `sleep 60` poll was blocked by the harness ("use Monitor or run_in_background"). The run was still going after several minutes; it was checked by hand with `tail` on the harness log, about five polls.
+- Steps (turn-sink only): tail the launcher log and the harness log; check for `<run>.gate.json`; repeat.
+- Tool sketch (turn-sink only): the foreground `a6700_gate_run` already waits and prints the verdict; the cost came from starting it in the background. Run it in the foreground with a Bash timeout of 600000 ms when the run is expected to finish within 10 minutes.
+
+### F-026 `a6700_gate_run --summarize` shows only the last deref; the value distribution needs the raw log
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9630 e9633-g1: the summary's `last deref` column is the last hit only. To learn that the class word was 1 for all 1628 constructor hits and that the walker ran only on one subsystem, I grepped `/home/simon/a6700-xfs/runs/<run>/cp/pc_gates.log` (`REGS`/`DEREF` lines) by hand. About 3 turns.
+- Idea: `--summarize --values <label>` printing counts of each register or deref value per gate.
+
 
 ## Proposals
 
