@@ -436,6 +436,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9631: to find the origin of the class word at `ref+0xC` I needed four searches that no shared tool does: (a) MOVW/MOVT pairs and literal words for a vtable address (inline constructors), (b) pointer words and ARM BLX sites for a Thumb function, (c) Thumb `ldr.w [rN,#off]` sites followed by `blx` through the same register (virtual calls, with the argument register set before the call), (d) the decoded setter argument. `a6700_disasm xrefs` sees only Thumb BL/B and ADRP+ADD, so the class setter (vtable slot `+0x8C`, called as `vt+0x8C(ref, 3)`) and the promotion were invisible to it. About 12 turns; the class-3 source was found only after the setter route.
   - Helpers written this session (saved under `notes/e9631/scripts/`): `find_imm_pairs.py`, `find_ctor_inline.py`, `find_ptr_and_blx.py`, `find_vslot_loads.py` (superseded by `find_vcall_setter.py`), `find_vcall_setter.py`.
+  - 2026-12-09 E9636: the question "who writes `+0x30`, `+0x3C`, `+0x5C` on the accessor object" had no shared answer. `a6700_refs vcalls --offset` lists writers through the vtable slot only (65 sites for slot `+0xB0`), not direct `str` stores into the object. A small decoder (`notes/e9636/scripts/vt_slots.py`) read the slot targets; direct stores were left unknown.
 - Steps (turn-sink only): decode the candidate; search its vtable slot; search the slot's virtual calls; read the setter argument; repeat for the caller.
 - Tool sketch (promotion candidate, count 1 of the 3 needed): one `a6700_callers` command with `--field-writes OFF`, `--slot OFF`, `--ptr ADDR`, `--const VALUE`, each printing address, LR and the argument register setup. Promotion needs the second occurrence (proposal).
 
@@ -530,6 +531,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9632: Ghidra `get_functions` for `0x6C3D98` returned "Function not found" and `get_xrefs_to 0x6C3D98` returned 0 references, although the vtable word `0xD057F4` points there. Ghidra therefore reported `caller_count 0` for FUN_006c3f56, which is the claim E9631 and the brief relied on. The real caller is a direct `bl` at `0x6C3DE6` inside the undefined method.
   - The same gap hid `0x1FB2DC` (vt+0x2C handler, Ghidra caller count 0).
+  - 2026-12-09 E9636: `get_functions` on `0x1F8884` (DevPanelCmdOutv execute, vt+0x14 of `0xD06060`) returned "Function not found" in `ghidra-cp` (8091) and `ghidra` (8089); the bytes are a valid Thumb prologue and `0x1F5910` in the same image is defined. Creating the function would change the shared program, so the decode used Capstone (`a6700_disasm --space ghidra`). Same gap as E9632 and F-044.
 - Idea: before writing "no static callers", check the vtable table of the callee's neighbour (`a6700_refs who` for the containing function) and whether the BL is in an undefined range (`disassemble_function` on the raw address).
 
 ### F-039 Ghidra MCP program name must be the file name, and an unlisted name fails only at call time
@@ -909,6 +911,53 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: in progress (routed to the barrier implementer)
 - Occurrences:
   - 2026-12-09 P-004 package B.
+
+### F-088 Gate file header names appFw.so for a label whose signature is in libosal_uipc.so; the module behind an AP gate hit had to be found by a rootfs search
+- Type: bug
+- Category: gates
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `artifacts/a6700-boot/gates/e9616_ap_gates.txt` is headed "appFw.so (SHA e65fd595...)", but `OSAL_SND_SYNC_6458 rel 6458` is `__osal_snd_sync_msg` in `libosal_uipc.so` at `+0x6458`; that is the only rootfs file with the 16-byte signature. The gate still matched (`sig_miss=0`) because the hit module was the OSAL library. The appFw.so bytes at `+0x6458` are a string, which is why the first decode attempts failed.
+- Idea: name the module on each `rel` gate (`mod=libosal_uipc.so`) and check its signature in that module at gate load; `--find` could print the module for an address.
+
+### F-089 `--new-gates` refused a name another agent had already used for a different question; one E-id served two tasks
+- Type: improvement
+- Category: process
+- Status: done (section 3.2 naming rule: coordinator allocates the E-id from all four places; implementer runs use their own prefixes)
+- Occurrences:
+  - 2026-12-09 E9636: `artifacts/a6700-boot/gates/e9636_cp_gates.txt` and `e9636_cp_g2_gates.txt` (16:23 and 16:24) were written by another agent for the UpdYuv / 0x014F question. This session's sets are `e9636_dp_*` and the run is `e9636-dp1`; no run directory collided. The refusal was clear, but the id is shared and the two records cannot be told apart by name alone.
+- Idea: `--new-gates` lists the existing files with the same E-id before refusing, and the coordinator checks the E-id at task start (section 5 naming rule).
+
+### F-090 The `e9590` preset names `mtgst-e9607eq`, but the E9635 g6 runs used `e9634-12005d8-on-e9607eq` through QBIN; a run without `--qbin` silently uses the other binary
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `--list-presets` describes `e9590` as the `mtgst-e9607eq-fed95516` binary "(the launch_g3/g5/g6 set)". The g6 env file sets `QBIN=/home/simon/qemu-a6700-build/bins/e9634-12005d8-on-e9607eq/qemu-system-aarch64`. The mismatch was visible only by comparing `e9635-g6.env` with the dry-run. This session passed `--qbin` explicitly to match g6.
+- Idea: show the binary in the preset row and warn when it differs from the `QBIN` of the run the record cites (for example `--like e9635-g6` to copy its binary and options).
+
+### F-091 `a6700_gate_run --wait` outlived the shell's default 120 s timeout; the wait moved to the background and `sleep` in a chained command was blocked
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `a6700_gate_run --wait e9636-dp1 --timeout 540` in Bash ran past 120 s and was backgrounded. A chained `sleep 45` was refused. Waiting then needed a Monitor loop on `<run>.gate.json`.
+- Idea: section 3.2 should give the Bash `timeout` next to the `--wait` example, and `--wait` should print a progress line each minute so an agent sees it is alive.
+
+### F-092 AP `pc_gates.log` hit lines carry no module name or base, so return addresses (`x30`) cannot be assigned to a file
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
+- Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
+
+### F-093 Ad-hoc helpers for E9636: vtable-slot decoder and per-label hit tabulator (ad-hoc-tool)
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9636: `notes/e9636/scripts/vt_slots.py` (reads vtable slot pointers from `cpapp-b.bin` and disassembles each target through `a6700_disasm`) and `notes/e9636/scripts/osal_hits.py` (tabulates `HIT`/`REGS` pairs of one label in a `pc_gates.log` with caller offsets). Both are candidates for shared tools: `a6700_refs slot <vtable> <offset>` and `a6700_gate_run --hits LABEL`.
 
 ## Proposals
 

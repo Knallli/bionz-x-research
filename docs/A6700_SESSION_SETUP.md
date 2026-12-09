@@ -1059,6 +1059,10 @@ that exists only in a git-ignored file does not survive a fresh checkout.
 E-id: gate files `gates/eNNNN_{cp,ap}[_gK]_gates.txt`, runs `eNNNN-gK`, notes `notes/eNNNN/`.
 Do not start a separate counter for gate sets or runs; mismatched numbers (run `e9633-g1`
 belonging to record E9630) made cross-reading error-prone.
+The coordinator allocates the E-id before the brief: take the highest id used anywhere
+(`docs/evidence/`, `artifacts/a6700-boot/gates/`, `artifacts/a6700-boot/analysis/notes/` and the WSL
+run directory `~/a6700-runs/`) plus 1. Implementer and test runs use their own prefixes
+(`det-*`, `mb-*`, `lay-*`, `p003*`), never a bare E-id (F-089).
 
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
 
