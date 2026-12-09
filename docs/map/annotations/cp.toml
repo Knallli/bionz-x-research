@@ -624,3 +624,39 @@ addr = 0x2710E0
 name = "router_channel_read"
 comment = "router channel register read at [base + 0x20 + 4*ch] (E9643 section 8)"
 evidence = ["E9643"]
+
+[[function]]
+addr = 0x6D24B2
+name = "CpMsgPool_Alloc"
+comment = "free ring +0x3D44/+0x3D46 (49 slots at +0x3D48), used list tail +0x3D40, links +0x134/+0x138; returns 5 when empty"
+evidence = ["note:E9646"]
+
+[[function]]
+addr = 0x6D2540
+name = "CpMsgPool_Free"
+comment = "unlinks the entry from the used list and returns it to the free ring (+0x3D46)"
+evidence = ["note:E9646"]
+
+[[function]]
+addr = 0x6D2416
+name = "CpMsgPool_ParkReply"
+comment = "copies the 0x1C-byte reply header + payload into a CpMsgPool_Alloc entry of pool (this+8); on exhaustion logs 0xFEFEE001 and calls 0x6D2ED2"
+evidence = ["note:E9646"]
+
+[[function]]
+addr = 0x50FD98
+name = "Abb_DrvHbrwGetAccessPointerAddress"
+comment = "reads 0xF48A1014 + 0x400*ch (& 0x3FFFFFFF), maps it through 4 ranges at 0xCD0B60; a value outside all ranges (0 in the co-sim, unmodelled) logs the error and returns 0"
+evidence = ["note:E9646"]
+
+[[function]]
+addr = 0xB7A2BE
+name = "MTG_DbgVfcSetSyncSelInputv"
+comment = "debug command mtg_vfc_set_sync_sel_inputv (table 0x119D540): MTG_VfcCtrlSetBit4 = inputv sync select"
+evidence = ["note:E9646"]
+
+[[function]]
+addr = 0xB7A350
+name = "MTG_DbgVfcSetSyncSelRefv"
+comment = "debug command mtg_vfc_set_sync_sel_refv: MTG_VfcCtrlSetSel (VFC_CONTROL bits 10:8) = refv sync select"
+evidence = ["note:E9646"]

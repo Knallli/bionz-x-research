@@ -398,6 +398,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9643: `cat > file` with no heredoc waited on stdin until the 120 s timeout (the task then had to be stopped). A `python -` heredoc with `< /dev/null` opened the interactive REPL and printed a 64 MB traceback into the tool output.
+  - 2026-12-09 E9646: the same `python -` heredoc plus a bare `cat > file` hung for 120 s and had to be stopped. Scripts written with Write and run as files worked every time. Cost: about 2 min and 2 turns.
 - Steps (turn-sink only): launching an inline script on this host, about 2 turns each time.
 - Tool sketch (turn-sink only): write the script with the Write tool into the scratchpad, then `python <file> < /dev/null`.
 - Idea: brief the agents to write scripts to files; never use `python -` with a heredoc on the Windows shell.
@@ -424,6 +425,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-09 E9644: `$PY`, `$L` and `$r` inside `wsl.exe bash -lc '...'` came out empty ("-m: command not found"), both from Git Bash and from PowerShell. `wsl.exe bash /mnt/c/...script.sh` from Git Bash turned into `C:/Program Files/Git/mnt/c/...`. `a6700_gate_hits <run name>` resolved the name against the Windows checkout. Cost: about 5 turns.
+  - 2026-12-09 E9646: inline `wsl.exe bash -lc "..."` from PowerShell broke on quotes, and `head` does not exist there. Also, `$NAME` is preset in WSL (it holds the host name), so a launcher script that used `${NAME:-l1}` named the run `Desktop` (this was caught in the dry run). The F-139 recipe (scripts in the notes `scripts/` folder, run with `wsl.exe bash /mnt/c/...`) worked. Cost: about 3 turns.
 - Steps (turn-sink only): run a research tool in WSL on a run directory, about 2 to 3 turns each time.
 - Tool sketch (turn-sink only): write the script with Write into the scratchpad, run it with PowerShell `wsl.exe bash /mnt/c/.../script.sh`, and pass run directories as absolute WSL paths.
 - Idea: add this recipe to A6700_SESSION_SETUP, or provide a `tools/research/wsl_run` wrapper.
@@ -443,6 +445,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9644: VFC_EN, VPH_PNL/LINE and the unit-2 enable at rung e9590 were needed. `a6700_ram --rung` reads RAM only and does not run from Windows (the store is in WSL). The values were taken from a run-start log that the new model prints. Cost: one model log hook, about 3 turns.
 - Idea: an info-mtree/xp QMP read at rung load (`a6700_rung mmio --rung X --cp 0xF5411404`), allow-listed to registers that have no read side effects.
+
+### F-142 A large Icdt transfer ends every co-sim run: the AP link backlog cannot drain across a boundary
+- Type: bug
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9646: e9646-l1 (rolling saves, no barrier) stopped at epoch 40703, and the retry e9646-l2 (`--machine-barrier`) stopped at 40715. Both ended with harness error "ap: 3880 outbound link bytes are queued in the machine at a boundary". The stop is deterministic, not host-timed. It comes at the first Icdt q=5 OSD transfer (`cp-link-icdt-dma`, about 207 x 3840-byte CP_DRAM WRITE frames in one epoch), after osdTrans 0x2001. The AP endpoint retries its backlog only from a QEMU_CLOCK_VIRTUAL timer (`a6700_link_txq_drain`), and that clock is stopped at the pause, so the backlog can never drain; `delivery_lag` then fails closed. It blocks the co-sim past epoch ~40715 for every run from e9590. Cost: two runs, and no rung was saved (the first save was due at 45000).
+- Idea: flush the machine outbound queue while paused before the boundary sample (a QMP/link-status hook that writes txq until empty while the bridge reads), or pace the eDMA list by link credit. Never drop or reorder frames. gate_run should report the verdict as `transport` with the epoch, not `crashed`.
 
 ### F-143 Map frontier states have no "resolved" value, so a frontier resolved for one blocker can only be marked "done"
 - Type: improvement
