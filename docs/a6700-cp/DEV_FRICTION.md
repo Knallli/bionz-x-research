@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-156
+Next free id: F-159
 
 Entry format:
 
@@ -230,3 +230,26 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9646/E9647: a `python3 - <<EOF` text edit printed nothing useful (no python3 on the host), so the edit had to be redone with the Edit tool. `wsl.exe -e ls ~/a6700-runs` (no shell) returned empty output, which looked like no runs existed; `wsl.exe -e bash -c` with the same path worked. Cost: about 2 turns.
 - Idea: document in A6700_SESSION_SETUP that text edits on this host use Edit or the venv Python, and that WSL home paths need `wsl.exe -e bash -c`.
+
+### F-156 `a6700_disasm disasm` on a raw CP blob decodes Ghidra VAs as file offsets unless `--space ghidra`/`--cp` is given
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9650: `a6700_disasm disasm cpapp-b.bin --base 0x108000 --arch thumb --addr 0x16DBBC` treated the VA as a file offset ("file offset 0x16dbbc") and produced a misdecoded tail (implausible `bl #0x68e19a`); the correct call is `--cp` (or `--space ghidra --addr <VA>`). E9649's note documents the `--base` + file-offset convention, which reads as if `--addr` takes the VA. Cost: 1 wasted dump + 1 redo.
+- Idea: when `--base` is given for a raw blob, either reject a `--addr` that maps outside the file under the file-space reading, or print the resolved file offset prominently (it does print it, but only after decoding garbage).
+
+### F-157 `wsl.exe` from a Git-Bash agent shell rewrites `/mnt/c/...` paths
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9650: `wsl.exe bash /mnt/c/.../q_e9650.sh` from the agent bash became `C:/Program Files/Git/mnt/c/...` (MSYS path conversion) and failed; `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' wsl.exe bash /mnt/c/...` worked. The host rule says to run from PowerShell, which an agent shell here cannot always do.
+- Idea: document the `MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'` prefix as the agent-shell equivalent of the PowerShell rule.
+
+### F-158 ad-hoc CP offset/accessor scanners (E9650)
+- Type: ad-hoc-tool
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9650: `artifacts/a6700-boot/analysis/notes/e9650/scripts/scan_0x11c.py` (linear Thumb sweep of cpapp-b.bin collecting every memory access with a given immediate, e.g. a struct offset — 1497 hits for 0x11c), `peek_data.py` (words at a VA), `peek_strings.py` (NUL-terminated string at a CP VA). Inputs: binary path + offset/VA list; outputs: hit list / decoded words / strings. A shared `a6700_disasm scan-offset --imm 0x11c` or `a6700_refs strings-at` would replace them.
