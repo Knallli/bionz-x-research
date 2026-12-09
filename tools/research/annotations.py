@@ -682,12 +682,12 @@ def status_lines(root: Path) -> list[str]:
         if rec is None:
             lines.append(f"derived {program}: none built (annotations build {program} --run)")
             continue
-        data = load_ledger(ledger_path(root, program))
-        entries = len(index_entry_points(resolve_image_path(root, data), data["base"])) \
-            if rec.get("index_entries") and resolve_image_path(root, data).is_file() else 0
         try:
-            current = ledger_hash(export(data, index_entries=entries), rec["image_sha256"])
-        except (LedgerError, KeyError):
+            from project_paths import host_config
+            current = plan_build_any(root, program, host_config(),
+                                     index_entries=bool(rec.get("index_entries")),
+                                     rtti=rec.get("rtti_recovery", True))[2]["ledger_hash"]
+        except (LedgerError, ValueError, OSError):
             current = "?"
         fresh = "current" if current == rec["ledger_hash"] else f"STALE (ledger now {current})"
         lines.append(f"derived {program}: {rec['project_name']} built {rec.get('built_utc')} "

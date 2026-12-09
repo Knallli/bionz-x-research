@@ -803,6 +803,16 @@ raises `SetupError` with the exact fix. Steps per target, each a fresh project u
   output in `artifacts/ghidra-derived/strmap/`.
 - `a6700_refs` index of the CP image.
 
+**First build (2026-12-09, Windows host, Ghidra 12.2).** `cp`: 503 s in total (pre-script 104 s,
+51,071 seeded entries, 50,981 functions created; auto-analysis about 6 min; ledger post-script
+0.3 s, 0 failures), 69,777 functions against 48,731 in the shared CP program;
+`DevPanelCmdOutv::execute` at `0x1F8884` and the slot getters are named functions. The cp
+strmap took 32 s (39,183 strings). `RecoverClassesFromRTTIScript` ran but reported "No new
+classes recovered": on a raw import no analyzer types the Itanium typeinfo objects it starts
+from. Open: a pre-step that labels the `__cxxabiv1` typeinfo vtables and the 4,986 index vtables
+(the `a6700_refs` VTAB/RTTI table) so class recovery has its anchors. `appfw`, `kmods` and
+`kallsyms` were not built in this session (appFw analysis is about 30 min).
+
 **Serving a derived project to agents.** `python -m tools.research.ghidra_mcp start --port 8093
 --project derived:cp --program cpapp-b.bin` (`derived:<target>` resolves the pointer file).
 `ghidra_mcp status --all` prints a `derived` line (built, current or STALE against the
