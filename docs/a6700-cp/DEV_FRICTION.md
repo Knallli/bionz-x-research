@@ -139,7 +139,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-003 Long record paths exceed the Windows path limit
 - Type: bug
 - Category: docs/map
-- Status: partly done (3bc47a3ce: link check is long-path safe); other path checks still affected
+- Status: done (e13a62294: project_paths.long_path, 240-char guard)
 - Occurrences:
   - 2026-12-09 E9625 records: `test_repository_render_links_all_resolve` fails on the E9553
     record, whose full path is exactly 260 characters.
@@ -367,7 +367,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-020 Ghidra program executable_path points to another host's checkout
 - Type: bug
 - Category: Ghidra
-- Status: open
+- Status: done (e13a62294: compare by Executable SHA256 program option)
 - Occurrences:
   - 2026-12-09 E9629: `list_open_programs` for appFw.so reported an `executable_path` under another host's home directory. The image base (00100000) matched the brief, but the path cannot confirm that the open program is this host's file. One extra check call.
 - Idea: `list_open_programs` reports a SHA-256 of the executable; compare it with `artifacts/a6700-boot/analysis/usr_full/lib/appFw.so` before trusting the instance.
@@ -587,7 +587,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-046 `a6700_disasm xrefs --space vaddr` prints ELF addresses for AP while Ghidra and strmap print Ghidra addresses
 - Type: bug
 - Category: tooling
-- Status: open
+- Status: done (e13a62294: space header, --print-space ghidra)
 - Occurrences:
   - 2026-12-09 E9636: `xrefs appFw.so 0x34bca4c --space vaddr` returned `bl` at `0x03493dec` (ELF). The strmap caller graph shows the same site as `0x3593dec` (Ghidra). Each conversion was done by hand (`+/- 0x100000`), and the first attempt used the Ghidra address for `--space vaddr`, which returned nothing.
 - Idea: print both `elf` and `ghidra` columns in `xrefs` for an appFw target; name the space in the output header.
@@ -620,7 +620,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-050 `a6700_refs build` wrote a v2 cache with the old magic; every later query failed with "bad magic"
 - Type: bug
 - Category: tooling (bug)
-- Status: done for this session (deleted my own cache file and rebuilt with `--engine python`, about 7 s); the bug is open
+- Status: done (e13a62294: self-healing cache)
 - Occurrences:
   - 2026-12-09 E9636: `a6700_refs build` (default engine on Windows, no native binary) produced `artifacts/.cache/a6700_refs/...-v2.idx` whose header is `A6IDX001`, while the reader expects `A6IDX002`. All queries then failed with "not an a6700 refs index (bad magic)", including `--engine python`. Deleting that one v2 file and running `--engine python build` gave `A6IDX002` and working queries.
 - Idea: the writer must write the reader's magic; the reader should name the file and the expected magic.
@@ -628,7 +628,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-051 `a6700_gate_run --dry-run` prints "hung after 300 s without epoch progress" although nothing was launched
 - Type: bug
 - Category: tooling (output)
-- Status: open
+- Status: done (e13a62294)
 - Occurrences:
   - 2026-12-09 E9636: the dry run printed the gate counts, the command and the environment, then the line "hung after 300 s without epoch progress; wall limit 3600 s". The run was not started. A reader can take that line for a failure.
 - Idea: the dry run should print "dry run: nothing launched" as the last line and omit the hang rule.
@@ -636,7 +636,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-052 `a6700_gate_run --prefix P --name N` gives the run directory `P-P-N`
 - Type: bug
 - Category: doc
-- Status: open
+- Status: done (e13a62294)
 - Occurrences:
   - 2026-12-09 E9636: `--prefix e9636 --name e9636-g1` gave the dry-run directory `/home/simon/a6700-runs/e9636-e9636-g1`. The doc example (`--name my-run --prefix e9630` gives `e9630-my-run`) implies the prefix is added once. The launch used `--name g1 --prefix e9636` (directory `e9636-g1`).
 - Idea: state in section 3.2 that the run directory is `<prefix>-<name>`, and that the name should not repeat the prefix.
