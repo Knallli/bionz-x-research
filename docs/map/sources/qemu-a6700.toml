@@ -314,11 +314,13 @@ records = [
   # E9655 (static, CP event wiring): SendGlobalMsg broadcast to 0x90BF0274 via the LiroSeq steps; the ExtFl/GP event-source-selection command family 0x82C..0x87F is the CP input-wiring surface (E9655, C9310/C9311).
   # E9656 (static, CP interrupts): the INTID->handler capture table 0xCF5DA8; INTID 290 handler 0x1BDE14 does no software toggle detection (E9656, C9312).
   # E9657 (static, CP VDF): the display task 0x6701B4 coordinates five parallel sub-state-machines on queue 0x90BF0274 (E9657, C9313).
+  # E9658 (static, CP VDF): the ExtFl config messages on 0x90BF0274 are dropped by the display task; the ExtFl wiring consumer is unidentified (E9658, C9314).
   "E9653",
   "E9654",
   "E9655",
   "E9656",
   "E9657",
+  "E9658",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5941,6 +5943,13 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9657 [O]: the display task 0x6701B4 (queue 0x90BF0274) coordinates five parallel sub-state-machines via dispatcher FUN_0066E848: step 1 0x19F8E8 (state +0x10D4, sentinels 0x1100/0x1327, logo/display), step 2 0x19E9D8 (state +0x10DC/+0x10E0/+0x10E4, sentinels 0x1300/0x1400/0x8301/0x8041, logo/HDMI), step 3 0x1A1050 (state +0x10E8/+0x10EC, sentinels 0x8041/0x8201..0x8204, sound, 7 sub-states), step 4 0x19DC18 (state +0x10F0/+0x10F4, sentinels 0x1305/0x130B, EE-playback/HDMI), step 5 0x19C850 (OSD-pin sequencer, E9653). Each step filters the incoming message by its sentinel and advances its own state word. The OSD-pin sequencer is one of five, not the whole task. None of the five steps filters on the ExtFl wiring message shape, so the consumer of the ExtFl router config is [U] (next F29-H5 step)."
 evidence = ["E9657"]
+
+[[claim]]
+id = "C9314"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9658 [O]: queue 0x90BF0274 has exactly one literal-key consumer, the display task 0x6701B4; among the 12 FUN_001A35D8 callers none other uses key 0x90BF0274 (the others use 0x90580465/0x909a015a/0x905601b2/0x905a0048/0x91670464 etc.). The display task's five sub-state-machines filter on sentinels 0x1100/0x1300/0x1400/0x8041/0x8301/0x8201..0x8204/0x1305/0x130B, none matching the ExtFl message shape (first word 2), so the ExtFl config messages are dropped by the display task. The generic wrapper 0xada476 (5 callers in 0xadaXXX) and dynamic-key callers are the only unconfirmed paths. The ExtFl family is therefore either a debug/diagnostic set or consumed by an unidentified subscriber; the runtime wiring applier stays [U]. F29-H5 stays open."
+evidence = ["E9658"]
 
 [[claim]]
 id = "C9311"

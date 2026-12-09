@@ -8866,6 +8866,7 @@
         "C9309",
         "C9310",
         "C9313",
+        "C9314",
         "C9311"
       ],
       "inactive_claims": [
@@ -55834,6 +55835,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9658": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9314",
+        "file": "9658-a6700-the-extfl-config-messages-on-queue-0x90bf0274-are-not-consumed-by-the-display-task-the-extfl-wiring-consumer-is-unidentified.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65035,6 +65045,9 @@
       "qemu-a6700"
     ],
     "9657-a6700-the-display-task-0x6701b4-coordinates-five-parallel-sub-state-machines-on-queue-0x90bf0274.md": [
+      "qemu-a6700"
+    ],
+    "9658-a6700-the-extfl-config-messages-on-queue-0x90bf0274-are-not-consumed-by-the-display-task-the-extfl-wiring-consumer-is-unidentified.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
