@@ -11,7 +11,7 @@
 
 1. [O] The release owner counter 0xF5411484 is MAIN_L of VFC2, a frame counter in the MTG VFC block. Its register layout, readers and writers are known (section 1). Boot init enables VFC2 (section 2).
 2. [I] VFC2 counts VPH_PNL frames, and unit-2 router input 15 (sys-event 0) is the VPH_PNL frame sync. VFC3 counts VPH_LINE, and input 16 is VPH_LINE. This replaces the open source of input 15 in E9626 with an inference (section 6).
-3. [O] The opt-in model `cp-vph-pnl-frame` (default off) advances VFC2 and raises input 15 on every VPH_PNL tick. In run `e9644-m2`, with no probe, the AP leaves AWAIT<1>: DevPanel replies with status 0, 331 AP requests (17 in `e9643-sa`), and the UART reaches `rep_shooting`.
+3. [O] The opt-in model `cp-vph-pnl-frame` (default off) advances VFC2 and raises input 15 on every VPH_PNL tick. In run `e9644-m2`, with no probe, the AP leaves AWAIT<1> [I, from the observations that follow]: DevPanel replies with status 0, 331 AP requests (17 in `e9643-sa`), and the UART reaches `rep_shooting`.
 4. [I] F29's named blocker, the channel-2 counter model, is met by the opt-in model. The block moves to the known M0 lookahead state (FINDINGS M0, E9440). The next work item is the CP replies that stand-ins still answer (the M6 line of FINDINGS), not a new wait (section 8).
 
 ## 1. The VFC block is the MTG frame-counter block [O]
@@ -75,7 +75,7 @@ Not in the model: VPH_LINE -> VFC3 and input 16 (same evidence class, sys-event 
 - [O] DevPanel path: DISP_DP 3; DPEXEC 3 (pc 0x6C746A, the owner gate passed); DP_REPLY 3 with r2 = 0 (status 0); DP_DEFER 0. SINK 7: two objects, 0x12016E0 (4 hits) and 0x12395D8 (3 hits), the last hit at about epoch 35396.
 - [O] AP traffic: 331 requests by epoch 40000, against 17 in `e9643-sa`. The destination mix matches `probe-e9643-own` (338 requests, E9645).
 - [O] The AP UART reaches `scr0039_boot -> rep_boot -> rep_shooting`, `dlg_etc019`, `scr0132_0001`, then the login table and `BSA_trace ... BTM_SetTraceLevel`. This is the sequence of `probe-e9643-own`. Runs `e9643-sa` and `e9643-na` print nothing after the snapshot.
-- [O] The AP therefore leaves AWAIT<1> with the modelled counter and no probe or diagnostic stand-in. The direct check (`a6700_trace never-ran` on the AWAIT<1> return addresses) ran for more than 300 s and was stopped. The UART sequence and the request count are the evidence instead (section 7, item 3).
+- [I] The AP therefore leaves AWAIT<1> with the modelled counter and no probe or diagnostic stand-in. The direct check (`a6700_trace never-ran` on the AWAIT<1> return addresses) ran for more than 300 s and was stopped. The UART sequence and the request count are the evidence instead (section 7, item 3).
 - [O] No stop in the window. The AP keeps issuing requests to the end bound, and the link is healthy at the end: the last request is #571 (`0x92b4086f`, len 0x5E0), served with READ_RESP status 0. Most of the late traffic is periodic `0x92a208fc` (len 0x60, ack-only row) and `0x92b4086f` (1504-byte notify, the existing drop-ack row).
 
 ## 5. Refused attempt `e9644-m1`

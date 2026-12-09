@@ -55598,7 +55598,7 @@
         "kind": "claim",
         "id": "C9292",
         "file": "9644-a6700-mtg-vfc2-counter-contract-and-the-opt-in-vph-pnl-frame-model-moves-the-ap-past-await1-in-run-e9644-m2.md",
-        "status": "verified-offline"
+        "status": "inference"
       },
       {
         "area": "qemu-a6700",

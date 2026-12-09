@@ -5778,8 +5778,8 @@ evidence = ["E9644"]
 [[claim]]
 id = "C9292"
 entities = ["qemu.a6700-cp-vdf"]
-status = "verified-offline"
-text = "E9644 [O]: in run e9644-m2 the AP leaves AWAIT<1> with the modelled counter. DevPanel replies with status 0 (DP_REPLY 3, r2 = 0), the AP UART reaches rep_shooting, and the AP sends 331 requests against 17 in e9643-sa."
+status = "inference"
+text = "E9644: in run e9644-m2 the DevPanel replies with status 0 (DP_REPLY 3, r2 = 0) [O], the AP UART reaches rep_shooting [O], and the AP sends 331 requests against 17 in e9643-sa [O]; from these the AP leaves AWAIT<1> with the modelled counter [I] (the direct never-ran check of the AWAIT<1> return addresses was not completed)."
 evidence = ["E9644"]
 
 [[claim]]
