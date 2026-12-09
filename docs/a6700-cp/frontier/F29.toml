@@ -2,7 +2,8 @@
 # python -m tools.research.frontier_check). One row per candidate explanation; a refuted
 # or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
 # note:E1234 = git-ignored research note under artifacts/a6700-boot/analysis/notes/.
-# Discriminator kinds: static | trace-query | probe-run | camera (camera needs the
+# Discriminator kinds: static | symbolic (a6700_symreach, [I] lead only) | trace-query |
+# probe-run | camera (camera needs the
 # owner's go-ahead, AGENTS section 2). Tools named "pending" are being built (review
 # recommendations 1 to 4); until they land, the fallback is in the owner note.
 
@@ -107,5 +108,5 @@ id = "F29-H8"
 statement = "The 54 AP sends with qid 0x003E014D (DISP index 0x4D, same block as 0x0119) reach the CP and reset readiness or release the entry."
 status = "refuted"
 evidence_for = ["E9639"]
-evidence_against = ["E9640", "C9254"]
-owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. AP-local, not a CP input. Cost three tasks before refutation (review gap 9)."
+evidence_against = ["E9640", "C9254", "note:E9642"]
+owner_note = "E9640: bit 15 of the qid is clear, so the sends go through ioctl on /dev/uipc; the queue transport is never reached and no link frame has that dst. AP-local, not a CP input. Cost three tasks before refutation (review gap 9). E9642 (static, kernel side): ioctl request 0x80000005 -> kernel index 5 -> local queue object for key 0x014D (bit 31 and bit 15 clear), so the forwarder slot (pcie-if, nibbles 0x9..0xF only) is never taken; the kernel refuses bit-15-set qids. The AP-local receiver of 0x003E014D is not found statically."

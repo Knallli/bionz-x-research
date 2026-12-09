@@ -71,7 +71,7 @@ orchestration, QMP/harness code and small glue where the run time is negligible.
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-118
+Next free id: F-122
 
 Entry format:
 
@@ -378,14 +378,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-09 E9636: the 56 `OSAL_SND_SYNC_6458` hits return to `x30=0x7FAAD22AE4`. The log gives the base of the callee's module (`pc - offset`) but nothing for the caller's module, and the caller's module was not identified. The address is outside `libosal_uipc.so`.
 - Idea: the AP plugin logs the module path and base for both `pc` and `x30` at each hit, or the gate tool maps them through the run's module list.
 
-### F-106 E9640 left the kernel `/dev/uipc` route undetermined for lack of kernel symbols, although `osal_uipc.ko` and the kallsyms ELF are in the shared Ghidra project
-- Type: improvement
-- Category: briefs/handoff
-- Status: open
-- Occurrences:
-  - 2026-12-09 RE pipeline review (reading E9640): the note says no kernel symbol is available in the artifacts and marks the kernel routing of qid 0x003E014D as undetermined. `usr_full/kmod/osal_uipc.ko` is one of the 120 imported and analysed modules, and `vmlinux-kallsyms.elf` carries 41,265 names (session setup 2.6). Cost: one open question carried forward, and a proposed further gate run for something a static read may answer.
-- Idea: the brief for an AP-side question names the kernel module that owns the device node; `a6700_refs` or the preflight prints the module list with the device nodes each one registers.
-
 ### F-116 Gate summary reports a refused run as clean (launcher_rc 0, no refusal, "13 of 13 never hit")
 - Type: bug
 - Category: runs/rungs
@@ -393,6 +385,38 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 E9639 (`e9639-g1`): `--machine-barrier` with the e9634 binary was refused at pair resume (harness verdict `error (exit 2)`, epoch 32900). The run's `gate.json` still says `launcher_rc: 0`, `refusal: []` and warns "13 of 13 label(s) never hit", which reads as a clean run with no hits. The verdict is only in the console and `harness.json`. Cost: one run, and a wrong "not reached" reading until the harness receipt was opened.
 - Idea: copy the harness verdict and exit code into `gate.json` and exit nonzero from `a6700_gate_run`; have `--machine-barrier` check the binary's barrier properties before launch (the dry run did not catch it, E9639).
+
+### F-118 Headless Ghidra server: no open program, no `get_xrefs_to`, and `open_program` opens read-write
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9642: the brief named "ghidra or ghidra-appfw"; the module `osal_uipc.ko` was not open on the headless server (no open program), so it had to be opened (`open_program` reported `read_only: false`), and that server's tool list has no `get_xrefs_to`, so callers came from `get_functions fields=callers`. Cost: about 6 turns and one unsafe-looking open.
+- Idea: `ghidra_mcp status --all` names which server holds each module and whether it is open; `open_program` on a shared server defaults to read-only.
+
+### F-119 Disassembly export is partial and offset from Ghidra; jump-table targets have no Ghidra function
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9642: `appfw-work/gates17/dis/kmod/osal_uipc.ko.txt` has no lines around 0x0FD0 to 0x0FFF and its function headers sit 0x28 above Ghidra's `.text` addresses. The ioctl jump table at 0x1075F8 points at 0x100FF8, 0x1013E8, 0x100C98 and 0x1007A0, where Ghidra has no function. Cost: the receive route for table index 7 stays undetermined.
+- Idea: export the full listing per module with its `.text` offset stated, and create functions at jump-table targets during import.
+
+### F-120 Grep tool does not find the import name in a binary that a file-scoped search does find; whole-tree scans pass the 120 s foreground limit
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9642: a directory-scoped Grep over `usr_full/` returned "No files found" for `u_osal_reg_sync_msg_queue_cb`, while the same pattern on `lib/libosal_uipc.so` alone matched; a `grep -a` loop found the importers. The literal scan over 50,549 files ran into the 120 s limit and went to the background. Cost: about 4 turns and a background wait.
+- Idea: `a6700_refs` (or a small `binsearch` subcommand) that indexes import names and byte patterns of the module tree once, and reports importers per symbol.
+
+### F-121 A 32-bit qid literal is not a complete receiver search; split movz/movk immediates and table-built qids are missed
+- Type: improvement
+- Category: workflow
+- Status: open
+- Occurrences:
+  - 2026-12-09 E9642: a literal scan for 0x003E014D over `usr_full/` found 0 files, so the AP-local receiver could not be located statically. The brief could not say whether the qid is built from halves (0x014D, 0x003E) or a dynamic id. Cost: one scan and an open [U] row.
+- Idea: a brief for an AP receiver question names the registration request codes (0x80000008 and its sub-flag) and the object key, and asks the call-site search for both halves of the qid.
 
 ## Proposals
 
