@@ -807,6 +807,12 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   read-only queries.
 - Each agent reports its run directories, pids it started and stopped, and new reports, so
   the owner can update the tracked docs.
+- **Friction log (self-learning workflow).** Whenever something in the workflow costs time
+  that better tooling or process would have saved (a refused run, a missing helper, a
+  misleading doc, a brief that lacked context, repeated manual steps), the agent adds an
+  occurrence to [a6700-cp/DEV_FRICTION.md](a6700-cp/DEV_FRICTION.md) and lists it in its
+  report. Entries that recur (3 occurrences) become proposals for tooling or process
+  changes; see the promotion rule in that file.
 
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)
 
