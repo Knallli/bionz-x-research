@@ -136,9 +136,9 @@ capstone 5.0.9, pyelftools); the preflight reports the interpreter it ran under.
 is needed by several disassembly helpers; a WARN for it is expected in any interpreter that
 lacks it. Bare Homebrew `python3` (3.15.2) lacks `unicorn`, `capstone` and `pyelftools`, so
 test modules that import them fail under it. Agents run focused modules only
-(`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`) during work. Tool
-implementers that change shared tooling run the full suite once before committing (about 4 min
-on the Windows host). New tests only where real logic could regress; wording, labels and
+(`venv/bin/python -m unittest discover -s tests -p 'test_a6700_*.py' -q`) during work. Nobody
+runs the full suite (about 4 min) unless it is absolutely necessary, for example a change to
+shared infrastructure that many modules import; then say why in the report. New tests only where real logic could regress; wording, labels and
 doc changes get a manual check, not a test (keeps the suite lean).
 
 ## 2. Ghidra MCP
@@ -214,6 +214,19 @@ have loaded them; `check_tools` tells you whether a tool is callable now.
 Convert before comparing with `objdump`, gdb, guest `/proc/<pid>/maps` or report addresses,
 and state which convention an address uses in every record. The canonical table, per-program
 slides and drift check are in [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md).
+
+**Tool defaults differ (F-046):** Ghidra, the strmaps and `a6700_refs` print Ghidra addresses;
+`a6700_disasm` prints addresses in its `--space` (default `vaddr` = ELF VA for an ELF, so
+appFw.so sites are Ghidra - `0x100000`). The `xrefs` header names the space; add
+`--print-space ghidra` to get a Ghidra column per site (for example `xrefs appFw.so 0x34bca4c
+--space vaddr --print-space ghidra` prints `ghidra 0x03593dec  vaddr 0x03493dec`).
+
+**Program identity (F-020):** the shared Ghidra projects were imported on another host, so
+`executable_path` names that host's checkout. Never fix it in Ghidra (projects are read-only).
+Compare by SHA-256 instead: the program option `Program Information` / `Executable SHA256`
+(read-only `get_program_options`) against the local file. `a6700_string_index build` does this
+and records `executable_identity` in the strmap meta: `same file`, `same file (sha matches) at
+another host's path`, or `different file (sha differs)` (also printed as a warning).
 
 ### 2.4 Programs and analysis state (2026-11-29)
 
@@ -856,6 +869,11 @@ python -m tools.research.a6700_gate_run --list-presets
 - The tool waits and prints the verdict: `reached` (exit 0), `refused` (30, identity diff
   printed), `crashed` (20), `unreached` (50) or `hung` (40: no epoch progress for
   `--hung-after` s, default 300; only the processes it started are killed).
+- The run directory is exactly `<prefix>-<name>` (the launcher builds `$RUNPFX-$NAME` once). A
+  `--name` that already starts with `<prefix>-` has the repeated prefix dropped with a notice
+  (F-052: `--prefix e9636 --name e9636-g1` gives `e9636-g1`). `--summarize` takes any existing
+  directory path, including older `P-P-N` ones. `--dry-run` prints only validation, the run
+  directory, command and environment, and ends with `dry run: nothing launched` (F-051).
 - Per gate label: hits, approximate first/last epoch (plugin icount scaled onto the timebase),
   last `deref` bytes; zero-hit labels are folded into one line plus an F-005 warning. The
   full summary is written to `<runs>/<prefix>-<name>.gate.json`.

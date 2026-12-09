@@ -92,6 +92,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   result would be costly (a tool computing addresses, a cache, run classification, naming that
   other tools parse). Message wording, labels, doc lines and small flags get a one-time manual
   check instead, described in the report. Do not add a test per friction entry.
+  Run only the focused test modules of the touched files; never the full suite unless
+  absolutely necessary.
 - **Minimal changes are fixed right away**, at any occurrence count: a doc line, a brief or
   checklist note, a clearer message, a small flag or option, a test that silences noise. The
   coordinator does them or sends an implementer without waiting.
