@@ -138,12 +138,17 @@ tree and runs past the tool timeout (F-109).
    QBIN=~/qemu-a6700-build/<id>/qemu-11.1.4/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
    ```
 
-   **WSL host (2026-12-09, F-060):** the base tree whose QEMU core matches the pinned rungs
-   (e9590, binary `mtgst-e9607eq-fed95516`) is `~/qemu-a6700-build/q11.1.4/qemu-11.1.4`. Clone
-   from that one. `~/qemu-a6700-build/src/qemu-11.1.4` has different core files
-   (`accel/tcg/plugin-gen.c`, `tcg-accel-ops-rr.c`), and builds from it do not match the rungs.
-   A HEAD build that loads rung e9590 is `~/qemu-a6700-build/bins/f054-afed0b08`
-   (emulators `00051f4`, run `e9638-f054-load`).
+   **WSL host (2026-12-09, F-060, F-085):** the canonical base tree is
+   `~/qemu-a6700-build/q11.1.4/qemu-11.1.4`. Since F-085 it holds the E9613 core patches
+   (`patch_rr_cursor.py`, `patch_plugin_vcpu_index.py`: `accel/tcg/plugin-gen.c`,
+   `tcg-accel-ops-rr.c`), so its core files equal the `f142` and `e9644` trees and the build-tree guard
+   is quiet for HEAD builds; the two original files are kept in `~/qemu-a6700-build/q11.1.4-core-backup-f085`.
+   Clone from that tree. `~/qemu-a6700-build/src/qemu-11.1.4` has different core files and builds from it do
+   not match. Old rungs stay pinned with their old binaries (e9590: `mtgst-e9607eq-fed95516`, f142:
+   `f142-2c928aee`); a rung saved by an older binary loads under a newer one through the layout identity
+   or the recorded `A6700_REBIND_QEMU`. The HEAD binary of 2026-12-09 is
+   `bins/f085-head-a87ceb01` (emulators `083356d`, tree `f085/qemu-11.1.4`); presets `f085-head` (its own
+   rungs, `f085-e*`) and `f142-on-f085` (rungs f142-e80000/e79000).
 
    The first call clones the source tree (copy-on-write on APFS, no `build/`), installs the
    repository's machine sources into the clone and builds it; later calls rebuild
