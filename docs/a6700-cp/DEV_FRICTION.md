@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-163
+Next free id: F-168
 
 Entry format:
 

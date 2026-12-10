@@ -17,12 +17,17 @@ within ``--window`` instructions), and a lone ``movz``/``movk`` of the low half 
 weaker candidates). Ids built from tables or at run time are not found; the report says so.
 
 ``consts`` finds the code that builds a constant (F-129): AArch64 ``movz``/``movk`` chains (every non-zero
-16-bit half in one register within ``--window`` instructions), Thumb-2 and A32 ``movw``/``movt`` pairs (low
-half by ``movw``, high half by ``movt`` of the same register), and the little-endian literal. ELF files are
-scanned in their executable sections (AArch64: movz/movk; ARM: Thumb and A32); a raw image needs ``--arch``
-and ``--base`` (``--cp`` is ``cpapp-b.bin``, ARM and Thumb, base ``0x108000``). Thumb is decoded at every halfword,
-so a hit may sit inside another instruction; confirm it with ``a6700_disasm``. An anchor without its other
-half is listed under ``partial``.
+16-bit half in one register within ``--window`` instructions), Thumb-2 and A32 pairs (low half by ``movw``,
+Thumb ``movs rd,#imm8``, Thumb ``mov.w rd,#modified-imm`` or A32 ``mov rd,#rotated-imm8``; high half by
+``movt`` of the same register; F-163, F-167), and the little-endian literal. ELF files are scanned in their
+executable sections (AArch64: movz/movk; ARM: Thumb and A32); a raw image needs ``--arch`` and ``--base``
+(``--cp`` is ``cpapp-b.bin``, ARM and Thumb, base ``0x108000``). The scan reads the raw encodings at every
+halfword (Thumb) or word (A32), never a linear sweep, so data blocks cannot hide a site; for the same
+reason a hit may sit inside another instruction: confirm it with ``a6700_disasm``. An anchor without its
+other half is listed under ``partial``: a low half without the MOVT, and a MOVT of the high half whose low
+half is not built by a move in the window (marked ``(MOVT)``; its ``implied`` value is the constant it
+forms with the nearest low half). That MOVT-only list is the census to use when the low half is loaded
+or computed. A sweep-based census (Capstone over the image) silently misses sites after a data block.
 
 Engines: the Rust crate ``tools/native/a6700-binsearch`` (built on first use, ``--engine auto``) and the
 pure-Python functions here (``--engine python``), which give the same JSON.
@@ -54,6 +59,7 @@ CRATE_DIR = PROJECT_ROOT / "tools" / "native" / "a6700-binsearch"
 BIN_ENV = "A6700_BINSEARCH_BIN"
 CP_BASE = 0x108000
 ENGINES = ("auto", "native", "python")
+PARTIAL_LINES = 25   # partial rows printed per file in text mode; --json has all of them
 
 
 class BinsearchError(Exception):
@@ -261,22 +267,64 @@ def const_ranges(data: bytes) -> List[tuple]:
         return []
 
 
-def _thumb_mov(h1: int, h2: int):
+def _ror32(v: int, n: int) -> int:
+    n &= 31
+    return ((v >> n) | (v << (32 - n))) & 0xFFFFFFFF if n else v
+
+
+def _thumb_expand(imm12: int) -> int:
+    imm8 = imm12 & 0xFF
+    if imm12 >> 10 == 0:
+        return [imm8, (imm8 << 16) | imm8, (imm8 << 24) | (imm8 << 8), imm8 * 0x01010101][(imm12 >> 8) & 3]
+    return _ror32(0x80 | (imm8 & 0x7F), (imm12 >> 7) & 0x1F)
+
+
+def _thumb_dec(h1: int, h2: Optional[int]):
+    """(is_movt, value, rd) of what a Thumb halfword starts: MOVT (value = imm16) or a low-half builder
+    (value = the register it sets): MOVW T3, ``movs rd,#imm8`` T1, ``mov.w rd,#modified-imm`` T2 (F-163)."""
+    if h1 & 0xF800 == 0x2000:
+        return False, h1 & 0xFF, (h1 >> 8) & 7
+    if h2 is None or h2 & 0x8000:
+        return None
+    rd = (h2 >> 8) & 0xF
+    if h1 & 0xFBEF == 0xF04F:
+        return False, _thumb_expand((((h1 >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF)), rd
     k = h1 & 0xFBF0
-    if k not in (0xF240, 0xF2C0) or h2 & 0x8000:
+    if k not in (0xF240, 0xF2C0):
         return None
     imm = ((h1 & 0xF) << 12) | (((h1 >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF)
-    return k == 0xF2C0, imm, (h2 >> 8) & 0xF
+    return k == 0xF2C0, imm, rd
 
 
-def _arm_mov(w: int):
-    if w >> 28 == 0xF or (w & 0x0FF00000) not in (0x03000000, 0x03400000):
+def _arm_dec(w: int):
+    """A32 MOVT, MOVW and ``mov rd,#rotated-imm8`` as (is_movt, value, rd) (F-163)."""
+    if w >> 28 == 0xF:
         return None
-    return (w & 0x0FF00000) == 0x03400000, (((w >> 16) & 0xF) << 12) | (w & 0xFFF), (w >> 12) & 0xF
+    rd = (w >> 12) & 0xF
+    if w & 0x0FEF0000 == 0x03A00000:
+        return False, _ror32(w & 0xFF, 2 * ((w >> 8) & 0xF)), rd
+    k = w & 0x0FF00000
+    if k not in (0x03000000, 0x03400000):
+        return None
+    return k == 0x03400000, (((w >> 16) & 0xF) << 12) | (w & 0xFFF), rd
+
+
+def _thumb_anchor_halfwords(lo: int, hi: int) -> set:
+    """Every halfword that can start a low-half builder of ``lo`` or the MOVT of ``hi``: a fast filter
+    so the Python fallback decodes only candidates."""
+    def mov16(op, imm):
+        return op | ((imm >> 12) & 0xF) | (((imm >> 11) & 1) << 10)
+    out = {mov16(0xF240, lo)}
+    if hi:
+        out.add(mov16(0xF2C0, hi))
+    if lo < 256:
+        out |= {0x2000 | (rd << 8) | lo for rd in range(8)}
+    out |= {0xF04F | (i << 10) | (s << 4) for i in (0, 1) for s in (0, 1)}
+    return out
 
 
 def scan_consts(data: bytes, value: int, window: int, ranges: Sequence[tuple]) -> dict:
-    """``matches`` (every part found) and ``partial`` (anchor only) of one file; see the module doc."""
+    """``matches`` (every part found) and ``partial`` (one anchor only) of one file; see the module doc."""
     full, partial = [], []
 
     def site(va, parts, rd, arch, sec):
@@ -313,47 +361,65 @@ def scan_consts(data: bytes, value: int, window: int, ranges: Sequence[tuple]) -
         elif arch in ("thumb", "arm"):
             lo, hi = value & 0xFFFF, (value >> 16) & 0xFFFF
             if arch == "thumb":
-                hws = array("H", code[:len(code) // 2 * 2])
-                if sys.byteorder != "little":
-                    hws.byteswap()
-                n, step = len(hws), 2
-
-                def dec(k):
-                    return _thumb_mov(hws[k], hws[k + 1]) if k + 1 < n else None
+                units = array("H", code[:len(code) // 2 * 2])
+                step = 2
             else:
-                ws = array("I", code[:len(code) // 4 * 4])
-                if sys.byteorder != "little":
-                    ws.byteswap()
-                n, step = len(ws), 4
+                units = array("I", code[:len(code) // 4 * 4])
+                step = 4
+            if sys.byteorder != "little":
+                units.byteswap()
+            n = len(units)
 
-                def dec(k):
-                    return _arm_mov(ws[k])
+            def dec(k):
+                if arch == "thumb":
+                    return _thumb_dec(units[k], units[k + 1] if k + 1 < n else None)
+                return _arm_dec(units[k])
             span = window * (4 // step)
+
+            def near(i):
+                return range(max(0, i - span), min(n, i + span + 1))
+
+            def low_ok(v):
+                return v & 0xFFFF == lo and (hi != 0 or v == lo)
             if arch == "thumb":
-                # C-speed pre-filter: only halfwords that can start a MOVW are decoded
-                cand = (m.start() // 2 for m in re.finditer(rb"[\x40-\x4f][\xf2\xf6]", code) if m.start() % 2 == 0)
+                anchors = _thumb_anchor_halfwords(lo, hi)
+                cand = (k for k, h in enumerate(units) if h in anchors)
             else:
-                cand = range(n)
+                cand = (k for k, w in enumerate(units) if w >> 28 != 0xF and (w >> 20) & 0xFF in (0x30, 0x34, 0x3A, 0x3B))
             for i in cand:
                 d = dec(i)
-                if not d or d[0] or d[1] != lo:
+                if not d:
                     continue
-                rd, va = d[2], addr + i * step
-                if not hi:
-                    full.append(site(va, [], rd, arch, sec))
-                    continue
-                hit = next((j for j in range(max(0, i - span), min(n, i + span + 1))
-                            if j != i and (e := dec(j)) and e[0] and e[1] == hi and e[2] == rd), None)
-                if hit is None:
-                    # F-159: the nearest MOVT on the same register names the address this half builds.
-                    other = next(((j, e[1]) for j in range(max(0, i - span), min(n, i + span + 1))
-                                  if j != i and (e := dec(j)) and e[0] and e[2] == rd), None)
+                is_movt, v, rd = d
+                va = addr + i * step
+                if not is_movt and low_ok(v):
+                    if not hi:
+                        full.append(site(va, [], rd, arch, sec))
+                        continue
+                    hit = next((j for j in near(i)
+                                if j != i and (e := dec(j)) and e[0] and e[1] == hi and e[2] == rd), None)
+                    if hit is None:
+                        # F-159: the nearest MOVT on the same register names the address this half builds.
+                        other = next(((j, e[1]) for j in near(i)
+                                      if j != i and (e := dec(j)) and e[0] and e[2] == rd), None)
+                        row = short(va, rd, arch, sec)
+                        row["companion"] = f"0x{addr + other[0] * step:X}" if other else None
+                        row["implied"] = f"0x{(other[1] << 16) | lo:X}" if other else None
+                        partial.append(row)
+                    else:
+                        full.append(site(va, [addr + hit * step], rd, arch, sec))
+                elif is_movt and hi and v == hi:
+                    # F-163: a MOVT of the high half whose low half no movw/movs/mov builds in the window.
+                    if any(j != i and (e := dec(j)) and not e[0] and e[2] == rd and e[1] & 0xFFFF == lo
+                           for j in near(i)):
+                        continue
+                    other = next(((j, e[1] & 0xFFFF) for j in near(i)
+                                  if j != i and (e := dec(j)) and not e[0] and e[2] == rd), None)
                     row = short(va, rd, arch, sec)
                     row["companion"] = f"0x{addr + other[0] * step:X}" if other else None
-                    row["implied"] = f"0x{(other[1] << 16) | lo:X}" if other else None
+                    row["implied"] = f"0x{(hi << 16) | other[1]:X}" if other else None
+                    row["anchor"] = "high"
                     partial.append(row)
-                else:
-                    full.append(site(va, [addr + hit * step], rd, arch, sec))
     return {"matches": full, "partial": partial}
 
 
@@ -362,6 +428,9 @@ def _partial_note(p: dict, value: int) -> str:
     if "implied" not in p:
         return "one half found (companion not decoded for this arch)"
     if p["implied"] is None:
+        if p.get("anchor") == "high":
+            return ("MOVT only: no movw/movs/mov low half on this register in the window "
+                    "(loaded, computed or a different constant)")
         return "no MOVT on this register in the window; half of a different value"
     same = int(p["implied"], 16) == value
     return (f"companion {p['companion']} implies {p['implied']}"
@@ -459,8 +528,11 @@ def main(argv=None) -> int:
                     if r["partial"]:
                         print(f"{r['file']}: {len(r['partial'])} partial (one half only; none builds "
                               f"0x{args.value:X}):")
-                        for p in r["partial"]:
-                            print(f"  {p['va']} r{p['reg']}: {_partial_note(p, args.value)}")
+                        for p in r["partial"][:PARTIAL_LINES]:
+                            half = " (MOVT)" if p.get("anchor") == "high" else ""
+                            print(f"  {p['va']} r{p['reg']}{half}: {_partial_note(p, args.value)}")
+                        if len(r["partial"]) > PARTIAL_LINES:
+                            print(f"  ... {len(r['partial']) - PARTIAL_LINES} more (--json lists all)")
                 print(f"{len(rows)} file(s), {sum(len(r['matches']) for r in rows)} construction site(s) of "
                       f"0x{args.value:X}. Not searched: adrp/add, literal pools of other widths, arithmetic.")
             return 0

@@ -649,3 +649,53 @@ class PltStubTests(unittest.TestCase):
         self.assertEqual(dis.a64_plt_stubs(nop * 4 + stub, plt_va - 16, {got_slot: "uipc_send"}),
                          {plt_va: "uipc_send"})
         self.assertEqual(dis.a64_plt_stubs(stub, plt_va, {}), {})
+
+
+class ResyncAndCpModeTests(unittest.TestCase):
+    """F-164, F-165, F-166: --resync keeps a listing going past data; strings-at --addrs; data-block warning."""
+
+    @classmethod
+    def setUpClass(cls):
+        FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+        # A32: mov r0,#1 ; <word no A32 decoder accepts> ; mov r0,#2 ; bx lr
+        cls.mixed = FIXTURE_DIR / "fixture_resync_arm.bin"
+        cls.mixed.write_bytes(struct.pack("<4I", 0xE3A00001, 0xF7F0A000, 0xE3A00002, 0xE12FFF1E) + b"ab\0\0")
+
+    def test_default_sweep_stops_at_data(self):
+        res = d.disassemble(self.mixed, 0, arch="arm", count=8, base=0, space="file")
+        self.assertEqual(len(res["instructions"]), 1)
+        self.assertIn("undecodable", res["stop"])
+        self.assertNotIn("data_rows", res)
+
+    def test_resync_shows_data_rows_and_goes_on(self):
+        res = d.disassemble(self.mixed, 0, arch="arm", length=16, base=0, space="file", resync=True)
+        self.assertEqual([r["mnemonic"] for r in res["instructions"]], ["mov", ".data", "mov", "bx"])
+        self.assertEqual(res["instructions"][1]["op_str"], "0xf7f0a000")
+        self.assertEqual(res["data_rows"], 1)
+        self.assertIn("resync: 1 undecodable unit", d.format_disasm(res))
+
+    def test_no_instruction_error_names_the_other_mode(self):
+        blob = FIXTURE_DIR / "fixture_resync_data.bin"
+        blob.write_bytes(struct.pack("<4I", 0xF7F0A000, 0xF7F0A000, 0xF7F0A000, 0xF7F0A000))
+        with self.assertRaises(d.DisasmError) as ctx:
+            d.disassemble(blob, 0, arch="arm", count=2, base=0, space="file", resync=True)
+        self.assertIn("--arch thumb", str(ctx.exception))
+
+    def test_strings_at_accepts_addrs_option(self):
+        fields = FIXTURE_DIR / "fixture_strings_opt.bin"
+        fields.write_bytes(b"hi\0\0" + b"yo\0\0")
+        for argv in (["strings-at", str(fields), "0", "4"], ["strings-at", str(fields), "--addrs", "0", "4"],
+                     ["strings-at", str(fields), "0", "--addr", "4"]):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(d.main(argv), 0)
+            self.assertIn("'hi'", out.getvalue())
+            self.assertIn("'yo'", out.getvalue())
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            d.main(["strings-at", str(fields)])
+
+    def test_block_coverage_scores_data_low(self):
+        thumb = struct.pack("<4H", 0xB510, 0x2001, 0xBD10, 0x4770) * 128
+        junk = struct.pack("<I", 0xB004FAD8) * 256
+        self.assertGreaterEqual(d.block_coverage(thumb, 0, "thumb"), d.DATA_COVERAGE)
+        self.assertLess(d.block_coverage(junk, 0, "thumb"), d.DATA_COVERAGE)

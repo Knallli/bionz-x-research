@@ -1050,14 +1050,18 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   AP receiver question names the registration request codes (`0x80000008` and its sub-flag) and the
   object key, and asks for both halves of the qid.
 - `consts VALUE` finds the code that builds a constant (F-129): AArch64 `movz`/`movk` chains (every
-  non-zero half in one register within `--window` instructions), Thumb-2 and A32 `movw`/`movt` pairs,
-  and the literal. `--file X` scans one ELF or raw image (`--base`, `--arch a64|thumb|arm|arm+thumb`);
+  non-zero half in one register within `--window` instructions), Thumb-2 and A32 pairs (low half by
+  `movw`, Thumb `movs #imm8`, Thumb `mov.w #modified-imm` or A32 `mov #rotated-imm8`; high half by
+  `movt`; F-163), and the literal. `--file X` scans one ELF or raw image (`--base`, `--arch a64|thumb|arm|arm+thumb`);
   `--cp` is `cpapp-b.bin` at `0x108000`, ARM and Thumb. Results list `matches` (all halves) and
   `partial` (one half). Thumb is decoded at every halfword, so confirm a hit with `a6700_disasm`.
   For Thumb and A32 every partial carries `companion` (the nearest `movt` on the same register in the
   window) and `implied` (the full constant that pair builds); the text output prints
   `companion 0x... implies 0x01A61BC0 != queried 0x019C1BC0 (cannot form it)`, or "no MOVT on this
-  register in the window" (F-159). A64 partials have no `implied` key.
+  register in the window" (F-159). A64 partials have no `implied` key. A MOVT of the high half whose
+  low half no move builds in the window is also a partial (`"anchor": "high"`, text `(MOVT)`): the
+  census to use when the low half is loaded or computed. The scan reads raw encodings, so data blocks
+  cannot hide a site (a Capstone sweep census can); text mode prints 25 partials per file, `--json` all.
   Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
 - Engines: the Rust crate `tools/native/a6700-binsearch` (built on first use; `--engine auto`, the
   default) and the pure-Python reference (`--engine python`), which give the same JSON
@@ -1092,8 +1096,12 @@ is trusted. `scan-offset FILE --imm 0x11c [--cp] [--arch ...] [--no-names] [--js
 over the executable ranges listing every load or store whose memory operand has that displacement
 (struct field offset), with `fn 0x... <ledger name>` from the `a6700_refs` index and the annotation
 ledger when known; PC-relative literal loads are skipped and counted; a Thumb/A32 mixed blob is swept
-in one mode (`--arch`). `strings-at FILE ADDR... [--words N] [--max-len N]` prints the NUL-terminated
-string and optional 32-bit words at addresses of the chosen space. They replace the E9650
+in one mode (`--arch`). `strings-at FILE ADDR... [--words N] [--max-len N]` (the addresses may also
+follow `--addrs`) prints the NUL-terminated string and optional 32-bit words at addresses of the
+chosen space. `disasm --resync` (F-165, F-166) shows each undecodable unit as a `.data` row and goes on instead
+of stopping (data blocks, literal pools; `data_rows` in the JSON); a region that mixes A32 and Thumb
+still needs one call per `--arch`. With `--cp` the mode note is followed by a warning when under 60 % of
+the block decodes in the picked mode (data, literal pool or the other mode). They replace the E9650
 `scan_0x11c.py`, `peek_data.py` and `peek_strings.py` scripts.
 
 **Rootfs code index (`a6700_rootfs_index`).** `a6700_trace modules` matched executed AP blocks

@@ -189,31 +189,60 @@ pub fn qid_search(qid: u32, root: &Path, window: usize) -> Result<String, String
 
 // ---- consts: movz/movk (AArch64) and movw/movt (Thumb-2, A32) ----------------------------------
 
-/// MOVW (`wide` false) / MOVT (true) T3/T1 at halfword offset: (is_movt, imm16, rd).
-fn thumb_mov(h1: u16, h2: u16) -> Option<(bool, u32, u32)> {
+/// ThumbExpandImm of a 12-bit modified immediate (i:imm3:imm8).
+fn thumb_expand(imm12: u32) -> u32 {
+    let imm8 = imm12 & 0xFF;
+    if imm12 >> 10 == 0 {
+        return match (imm12 >> 8) & 3 {
+            0 => imm8,
+            1 => (imm8 << 16) | imm8,
+            2 => (imm8 << 24) | (imm8 << 8),
+            _ => imm8 * 0x0101_0101,
+        };
+    }
+    (0x80 | (imm8 & 0x7F)).rotate_right((imm12 >> 7) & 0x1F)
+}
+
+/// What a Thumb halfword at an aligned offset can start, as (is_movt, value, rd): a MOVT (value is its
+/// imm16), or a low-half builder (value is the whole register it sets): MOVW T3, `movs rd,#imm8` T1 and
+/// `mov.w rd,#modified-immediate` T2 (F-163). `h2` is the next halfword when there is one.
+fn thumb_dec(h1: u16, h2: Option<u16>) -> Option<(bool, u32, u32)> {
+    if h1 & 0xF800 == 0x2000 {
+        return Some((false, (h1 & 0xFF) as u32, ((h1 >> 8) & 7) as u32));
+    }
+    let h2 = h2?;
+    if h2 & 0x8000 != 0 {
+        return None;
+    }
+    let (a, b) = (h1 as u32, h2 as u32);
+    let rd = (b >> 8) & 0xF;
+    if h1 & 0xFBEF == 0xF04F {
+        return Some((false, thumb_expand((((a >> 10) & 1) << 11) | (((b >> 12) & 7) << 8) | (b & 0xFF)), rd));
+    }
     let movt = match h1 & 0xFBF0 {
         0xF240 => false,
         0xF2C0 => true,
         _ => return None,
     };
-    if h2 & 0x8000 != 0 {
-        return None;
-    }
-    let (h1, h2) = (h1 as u32, h2 as u32);
-    let imm = ((h1 & 0xF) << 12) | (((h1 >> 10) & 1) << 11) | (((h2 >> 12) & 7) << 8) | (h2 & 0xFF);
-    Some((movt, imm, (h2 >> 8) & 0xF))
+    let imm = ((a & 0xF) << 12) | (((a >> 10) & 1) << 11) | (((b >> 12) & 7) << 8) | (b & 0xFF);
+    Some((movt, imm, rd))
 }
 
-fn arm_mov(w: u32) -> Option<(bool, u32, u32)> {
+/// A32 MOVT, MOVW and `mov rd,#rotated-imm8` (F-163): (is_movt, value, rd).
+fn arm_dec(w: u32) -> Option<(bool, u32, u32)> {
     if w >> 28 == 0xF {
         return None;
+    }
+    let rd = (w >> 12) & 0xF;
+    if w & 0x0FEF_0000 == 0x03A0_0000 {
+        return Some((false, (w & 0xFF).rotate_right(2 * ((w >> 8) & 0xF)), rd));
     }
     let movt = match w & 0x0FF0_0000 {
         0x0300_0000 => false,
         0x0340_0000 => true,
         _ => return None,
     };
-    Some((movt, (((w >> 16) & 0xF) << 12) | (w & 0xFFF), (w >> 12) & 0xF))
+    Some((movt, (((w >> 16) & 0xF) << 12) | (w & 0xFFF), rd))
 }
 
 /// One construction site: (va, [other part vas], reg) or a partial (va, reg).
@@ -239,6 +268,17 @@ fn partial_site(va: u64, rd: u32, r: &Range, companion: Option<(u64, u32)>) -> S
     };
     json::obj(&[("va", json::hex(va)), ("reg", rd.to_string()), ("arch", json::s(r.arch)),
                 ("section", json::s(&r.section)), ("companion", cva), ("implied", implied)])
+}
+
+/// A partial anchored on a MOVT of the high half whose low half is not built in the window (F-163).
+fn partial_high(va: u64, rd: u32, r: &Range, companion: Option<(u64, u32)>) -> String {
+    let (cva, implied) = match companion {
+        Some((c, v)) => (json::hex(c), json::hex(v as u64)),
+        None => ("null".to_string(), "null".to_string()),
+    };
+    json::obj(&[("va", json::hex(va)), ("reg", rd.to_string()), ("arch", json::s(r.arch)),
+                ("section", json::s(&r.section)), ("companion", cva), ("implied", implied),
+                ("anchor", json::s("high"))])
 }
 
 pub fn scan_consts(data: &[u8], value: u64, window: usize, ranges: &[Range], out: &mut ConstHits) {
@@ -278,40 +318,61 @@ pub fn scan_consts(data: &[u8], value: u64, window: usize, ranges: &[Range], out
                 let dec = |k: usize| -> Option<(bool, u32, u32)> {
                     if r.arch == "thumb" {
                         let o = k * 2;
-                        if o + 4 > code.len() { return None; }
-                        thumb_mov(elf::u16_at(code, o)?, elf::u16_at(code, o + 2)?)
+                        let h1 = elf::u16_at(code, o)?;
+                        thumb_dec(h1, elf::u16_at(code, o + 2))
                     } else {
-                        arm_mov(elf::u32_at(code, k * 4)?)
+                        arm_dec(elf::u32_at(code, k * 4)?)
                     }
                 };
                 // a 4-byte instruction is `per` slots wide; the window counts instructions
                 let per = 4 / step;
+                let span = window * per;
+                let near = |i: usize| i.saturating_sub(span)..(i + span + 1).min(n);
+                // a low-half builder: its low 16 bits are `lo`; with no high half it must be the whole value
+                let low_ok = |v: u32| v & 0xFFFF == lo && (hi != 0 || v == lo);
                 for i in 0..n {
-                    let Some((false, imm, rd)) = dec(i) else { continue };
-                    if imm != lo {
-                        continue;
-                    }
-                    let va = r.addr + (i * step) as u64;
-                    if hi == 0 {
-                        out.full.push(site(va, &[], rd, r));
-                        continue;
-                    }
-                    let span = window * per;
-                    let hit = (i.saturating_sub(span)..(i + span + 1).min(n))
-                        .find(|&j| j != i && matches!(dec(j), Some((true, im, r2)) if im == hi && r2 == rd));
-                    match hit {
-                        Some(j) => out.full.push(site(va, &[r.addr + (j * step) as u64], rd, r)),
-                        None => {
-                            // F-159: the nearest MOVT on the same register names the address this
-                            // half really builds; absent means no companion in the window.
-                            let other = (i.saturating_sub(span)..(i + span + 1).min(n)).filter(|&j| j != i).find_map(|j| {
-                                match dec(j) { Some((true, im, r2)) if r2 == rd => Some((j, im)), _ => None }
+                    match dec(i) {
+                        Some((false, v, rd)) if low_ok(v) => {
+                            let va = r.addr + (i * step) as u64;
+                            if hi == 0 {
+                                out.full.push(site(va, &[], rd, r));
+                                continue;
+                            }
+                            let hit = near(i)
+                                .find(|&j| j != i && matches!(dec(j), Some((true, im, r2)) if im == hi && r2 == rd));
+                            match hit {
+                                Some(j) => out.full.push(site(va, &[r.addr + (j * step) as u64], rd, r)),
+                                None => {
+                                    // F-159: the nearest MOVT on the same register names the address this
+                                    // half really builds; absent means no companion in the window.
+                                    let other = near(i).filter(|&j| j != i).find_map(|j| {
+                                        match dec(j) { Some((true, im, r2)) if r2 == rd => Some((j, im)), _ => None }
+                                    });
+                                    out.partial.push(match other {
+                                        Some((j, im)) => partial_site(va, rd, r, Some((r.addr + (j * step) as u64, (im << 16) | lo))),
+                                        None => partial_site(va, rd, r, None),
+                                    });
+                                }
+                            }
+                        }
+                        Some((true, v, rd)) if hi != 0 && v == hi => {
+                            // F-163: a MOVT of the high half whose low half is not built by a
+                            // movw/movs/mov in the window (loaded, computed or a different constant).
+                            let paired = near(i).any(|j| j != i
+                                && matches!(dec(j), Some((false, v2, r2)) if r2 == rd && v2 & 0xFFFF == lo));
+                            if paired {
+                                continue;
+                            }
+                            let other = near(i).filter(|&j| j != i).find_map(|j| {
+                                match dec(j) { Some((false, v2, r2)) if r2 == rd => Some((j, v2 & 0xFFFF)), _ => None }
                             });
+                            let va = r.addr + (i * step) as u64;
                             out.partial.push(match other {
-                                Some((j, im)) => partial_site(va, rd, r, Some((r.addr + (j * step) as u64, (im << 16) | lo))),
-                                None => partial_site(va, rd, r, None),
+                                Some((j, l2)) => partial_high(va, rd, r, Some((r.addr + (j * step) as u64, (hi << 16) | l2))),
+                                None => partial_high(va, rd, r, None),
                             });
                         }
+                        _ => {}
                     }
                 }
             }

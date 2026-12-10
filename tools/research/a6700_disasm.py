@@ -458,8 +458,14 @@ def _read(path: Path, offset: int, length: int) -> bytes:
 
 def disassemble(path: str | Path, addr: int, *, space: str | None = None,
                 count: int | None = None, length: int | None = None,
-                arch: str | None = None, base: int | None = None) -> dict:
-    """Disassemble from ``addr``; stops at ``count`` instructions or ``length`` bytes."""
+                arch: str | None = None, base: int | None = None, resync: bool = False) -> dict:
+    """Disassemble from ``addr``; stops at ``count`` instructions or ``length`` bytes.
+
+    Without ``resync`` the sweep stops at the first undecodable unit (the default: a stop is never
+    hidden). With ``resync`` (F-165, F-166) each undecodable unit becomes a ``.data`` row and the sweep goes on,
+    so a data block or literal pool inside code does not end the listing; ``data_rows`` counts them.
+    The rows after a data block are only as good as the mode: a region that mixes A32 and Thumb needs
+    one call per mode."""
     binary = load_binary(path, base)
     arch = _arch_for(binary, arch)
     explicit_space = space is not None
@@ -483,13 +489,23 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
 
     md = _capstone(arch)
     rows = []
+    data_rows = 0
     stop = f"read budget exhausted at 0x{addr + budget:x}"
     for insn_addr, insn in _iter_insns(md, data, addr, step):
-        if insn is None:
-            stop = f"undecodable bytes at 0x{insn_addr:x}"
-            break
         if count is not None and len(rows) == count:
             stop = "count reached"
+            break
+        if insn is None and resync:
+            raw = data[insn_addr - addr:insn_addr - addr + step]
+            if len(raw) < step:
+                break
+            rows.append({"address": insn_addr, "file_offset": off + (insn_addr - addr), "bytes": raw.hex(" "),
+                         "mnemonic": ".data", "op_str": f"0x{int.from_bytes(raw, 'little'):0{2 * step}x}",
+                         "target": None, "symbol": None, "data": True})
+            data_rows += 1
+            continue
+        if insn is None:
+            stop = f"undecodable bytes at 0x{insn_addr:x}"
             break
         target = _branch_target(insn)
         symbol = symbol_for(binary, vaddr_of(binary, space, target)) if target is not None else None
@@ -517,8 +533,9 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
         # F-024: the --len range ended normally; this is not a truncated read.
         nxt = rows[-1]["address"] + len(bytes.fromhex(rows[-1]["bytes"])) if rows else addr
         stop = f"end of --len range at 0x{addr + length:x} (next instruction 0x{nxt:x})"
-    if not rows:
-        raise _fail(binary, space, addr, f"no instruction decodes ({stop})")
+    if not rows or all(r.get("data") for r in rows):
+        raise _fail(binary, space, addr, f"no instruction decodes ({stop}); the address may be data, "
+                                         f"mid-instruction, or the other mode ({'--arch arm' if arch == 'thumb' else '--arch thumb'})")
     return {
         "file": str(binary.path),
         "arch": arch,
@@ -527,6 +544,7 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
         "file_offset": off,
         "stop": stop,
         "instructions": rows,
+        **({"data_rows": data_rows} if resync else {}),
         **({"warnings": warnings} if warnings else {}),
     }
 
@@ -1029,6 +1047,9 @@ def format_disasm(result: dict) -> str:
         lines.append(line)
     if result.get("filter"):
         lines.append(f"filter: {result['filter']}")
+    if "data_rows" in result:
+        lines.append(f"resync: {result['data_rows']} undecodable unit(s) shown as .data of "
+                     f"{len(result['instructions'])} row(s)")
     lines.append(f"stop: {result['stop']}")
     return "\n".join(lines)
 
@@ -1129,6 +1150,21 @@ def region_arch(data: bytes, offset: int) -> tuple[str, float]:
     return ("arm" if ratio >= A32_AL_RATIO else "thumb"), round(ratio, 2)
 
 
+def block_coverage(data: bytes, offset: int, arch: str) -> float:
+    """Share of the aligned 1 KiB block holding ``offset`` that Capstone decodes in ``arch`` before
+    the first undecodable unit of each run (F-165): a data block scores low in both modes."""
+    lo = max(0, (offset // REGION_BLOCK) * REGION_BLOCK)
+    block = data[lo:lo + REGION_BLOCK]
+    if not block:
+        return 0.0
+    md = _capstone(arch)
+    good = sum(insn.size for _a, insn in _iter_insns(md, block, 0, _CS_MODES[arch][2]) if insn is not None)
+    return round(good / len(block), 2)
+
+
+DATA_COVERAGE = 0.6   # below this share of decodable bytes in the picked mode the block reads as data
+
+
 def apply_cp_alias(args) -> None:
     """F-129: ``cp`` (file) or ``--cp`` fills the CP image and its options that are not given.
     The CP image mixes Thumb (most of it) and A32 regions: ``disasm`` without ``--arch`` picks
@@ -1145,6 +1181,11 @@ def apply_cp_alias(args) -> None:
         args.arch, ratio = region_arch(Path(args.file).read_bytes(), offset)
         print(f"note: cp mode {args.arch} at {args.addr:#x} (A32 condition ratio {ratio} in its "
               f"{REGION_BLOCK} B block; --arch overrides)", file=sys.stderr)
+        cover = block_coverage(Path(args.file).read_bytes(), offset, args.arch)
+        if cover < DATA_COVERAGE:
+            print(f"warning: only {cover:.0%} of that block decodes as {args.arch}: it holds data, a literal "
+                  f"pool or the other mode; try --arch {'arm' if args.arch == 'thumb' else 'thumb'} or --resync",
+                  file=sys.stderr)
     args.arch = args.arch or CP_ALIAS["arch"]
 
 
@@ -1164,6 +1205,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                      help="maximum instructions (default 16 when --len is absent)")
     dis.add_argument("--len", dest="length", type=_parse_int,
                      help="maximum bytes to decode")
+    dis.add_argument("--resync", action="store_true",
+                     help="show each undecodable unit as a .data row and go on instead of stopping "
+                          "(data blocks, literal pools; one --arch per mode in mixed regions) (F-166)")
     dis.add_argument("--calls", action="store_true",
                      help="print only call instructions (bl, blx, blr) of the range (F-017)")
     _add_common(dis)
@@ -1192,12 +1236,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sa = sub.add_parser("strings-at", help="NUL-terminated string (and words) at addresses (F-158)")
     sa.add_argument("file")
-    sa.add_argument("addrs", nargs="+", type=_parse_int, help="addresses in the chosen space")
+    sa.add_argument("addrs", nargs="*", type=_parse_int, help="addresses in the chosen space")
+    sa.add_argument("--addr", "--addrs", dest="addr_opt", nargs="+", type=_parse_int, default=[],
+                    metavar="ADDR", help="the same addresses as an option (F-164)")
     sa.add_argument("--max-len", type=_parse_int, default=120)
     sa.add_argument("--words", type=_parse_int, default=0, help="also print N 32-bit words")
     _add_common(sa)
 
     args = parser.parse_args(argv)
+    if args.command == "strings-at":
+        args.addrs = [*args.addrs, *args.addr_opt]
+        if not args.addrs:
+            parser.error("strings-at needs at least one address: strings-at FILE ADDR [ADDR ...]")
     if args.command in ("scan-offset", "strings-at"):
         args.addr = 0
     apply_cp_alias(args)
@@ -1208,7 +1258,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "disasm":
             result = disassemble(args.file, args.addr, space=space, count=args.count,
-                                 length=args.length, arch=args.arch, base=args.base)
+                                 length=args.length, arch=args.arch, base=args.base, resync=args.resync)
             if args.calls:
                 result = calls_only(result)
             text = format_disasm(result)
