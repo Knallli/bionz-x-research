@@ -1100,3 +1100,33 @@ evidence = ["E9663", "E9667"]
 addr = 0x6C7A56
 name = "VDF::PinMemMgrCmdOsdNotifyOutputInfo::vslot_0xC"
 evidence = ["E9663", "E9667"]
+
+[[function]]
+addr = 0x6CB24C
+name = "VDF::PinMemMgrCmdPinSend::execute"
+evidence = ["E9737"]
+
+[[function]]
+addr = 0x6C7ADE
+name = "VDF::PinMemMgrCmdOsdNotifyTimeInfo::execute"
+evidence = ["E9737"]
+
+[[function]]
+addr = 0x1FBFD0
+name = "VDF::VdfOsdPinManager::PinSend"
+evidence = ["E9737"]
+
+[[function]]
+addr = 0x1FC1E4
+name = "VDF::OsdForwardAccumulate"
+evidence = ["E9737"]
+
+[[function]]
+addr = 0x1FC424
+name = "VDF::PinManagerSelect"
+evidence = ["E9737"]
+
+[[function]]
+addr = 0x6E9764
+name = "VEF::PathManager::DispatchProcess"
+evidence = ["E9737"]

@@ -8890,7 +8890,12 @@
         "C9335",
         "C9336",
         "C9337",
-        "C9338"
+        "C9338",
+        "C9339",
+        "C9340",
+        "C9341",
+        "C9342",
+        "C9343"
       ],
       "inactive_claims": [
         "C9202",
@@ -56122,6 +56127,13 @@
         "id": "C9330",
         "file": "9668-a6700-the-vef-setpath-leg-is-idle-by-construction-pump-kind-2-flag-3-and-no-kind-1-rearm-or-f004-chain-in-the-15-s-window.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9342",
+        "file": "9668-a6700-the-vef-setpath-leg-is-idle-by-construction-pump-kind-2-flag-3-and-no-kind-1-rearm-or-f004-chain-in-the-15-s-window.md",
+        "status": "verified-offline"
       }
     ],
     "E9669": [
@@ -56183,6 +56195,43 @@
         "kind": "claim",
         "id": "C9338",
         "file": "9671-a6700-kind-7-ring-push-needs-infonum-and-a-pin-handle-and-pins-0x8410-0x8411-hold-zero-after-the-boot-initialize-burst.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9737": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9339",
+        "file": "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9340",
+        "file": "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9341",
+        "file": "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9342",
+        "file": "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9343",
+        "file": "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md",
         "status": "verified-offline"
       }
     ],
@@ -65426,6 +65475,9 @@
       "qemu-a6700"
     ],
     "9671-a6700-kind-7-ring-push-needs-infonum-and-a-pin-handle-and-pins-0x8410-0x8411-hold-zero-after-the-boot-initialize-burst.md": [
+      "qemu-a6700"
+    ],
+    "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

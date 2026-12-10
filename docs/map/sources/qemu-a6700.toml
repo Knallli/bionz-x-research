@@ -343,6 +343,8 @@ records = [
   "E9670",
   # E9671 (static, 2026-12-10): the ring push needs InfoNum and a nonzero per-pin handle; pins 0x8410/0x8411 hold zero after the boot Initialize burst (claims C9336-C9338).
   "E9671",
+  # E9737 (static + run e9732-g4, 2026-12-10): no PinSend reaches PinMemMgr at f085-e81501; OSD pin forward chain and VEF NoMem path (claims C9339-C9343).
+  "E9737",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6150,3 +6152,38 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9671 [O from the working notes, rungs e9718-e5000 / e10000 / e30000, byte-identical]: entry+0x34 word / entry+0x3C halfword are pin 0x8410 = 1 / 0, 0x8411 = 0 / 0, 0x8412 = 1 / 1, 0x8413 = 1 / 2. Since the word is tested first, a notify for 0x8410 takes the 'Initialize PIN Duplicate' skip and one for 0x8411 the 'InfoNum = 0' skip (corrects the notes' pairing of both pins with Duplicate); the only late notify (epoch ~29995) was for 0x8410; the drop is a static prediction from stored values, no log line was read. [I] the two pushes of the cold run correspond to 0x8412 and 0x8413. [U] why 0x8410/0x8411 get no handle: the instruction that wrote the nonzero values in epochs ~348..10000 is not identified (generic copy path, e9722 on it)."
 evidence = ["E9671", "E9667", "E9666"]
+
+[[claim]]
+id = "C9339"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9737 [O]: VDF::PinMemMgrCmdPinSend (vtable 0xD06750, RTTI N3VDF19PinMemMgrCmdPinSendE, slot 3 serializer 0x6CB22A, slot 5 execute 0x6CB24C) reads the pin type from [cmd+0x10] (ldr r1,[r4,#0x10] 0x6CB266), rejects type > 8 (cmp r1,#8 / bhi 0x6CB268..0x6CB26A) and dispatches only types with (1<<type) & 0x153 (movw r3,#0x153 / tst 0x6CB26E..0x6CB274), i.e. types 0, 1, 4, 6, 8, through selector 0x1FC424 (bl-target, 5 callers per the gate comment). [I] the selector table maps type 1 to VDF::VdfOsdPinManager 0x010B2160 (E9730 note, tbb table at 0x1FC42C not re-decoded here)."
+evidence = ["E9737"]
+
+[[claim]]
+id = "C9340"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9737 [O]: VDF::VdfOsdPinManager (vtable 0xD06598, RTTI N3VDF16VdfOsdPinManagerE) slot 5 0x6CA06E calls 0x1FBFD0 (bl at 0x6CA164, its only direct reference); VDF::PinMemMgrCmdOsdNotifyTimeInfo ({0x2001,0xF01E}, vtable 0xD062E0, RTTI N3VDF29PinMemMgrCmdOsdNotifyTimeInfoE, serializer 0x6C7ABC, execute 0x6C7ADE) feeds the accumulator 0x1FC1E4, whose route-8 send is movs r1,#8 at 0x1FC3E8 and bl 0x6C8338 at 0x1FC3EA. [O from the notes, not re-decoded] 0x1FBFD0 reserves a pending slot via 0x6CA45E (slots mgr+0x50, stride 0x28, x4, expected mask +0x6C, ring index byte +0x171) and sends {0x2001,0xF01A} and {0x2001,0xF01C} to 0x90590818; the accumulator sends route 8 when the collected mask equals +0x6C."
+evidence = ["E9737"]
+
+[[claim]]
+id = "C9341"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9737 [O-neg]: run e9732-g4 (rung f085-e81501, preset f085-head, cp-vph-pnl-frame=on, log-only CP gates, epochs 81501..84000, verdict reached, harness failures 0, gate file sha256 46d3df0d8467a8b7c1615779d67998cf6731a2a5c570ed619bcd67aa1bddcb10): PinSend execute 0x6CB24C, selector 0x1FC424, OsdPin 0x1FBFD0, F01E execute 0x6C7ADE, accumulator 0x1FC1E4 and F01D execute 0x6C7A78 all have 0 hits; control ctl_cp_sys_ev_notify 299 hits (81502..83988). [I] no PinSend of any type reaches PinMemMgr in the window, so the VDF pin dataflow is idle as a whole. [A] the window is representative; arming before epoch 81501 is invisible."
+evidence = ["E9737"]
+
+[[claim]]
+id = "C9342"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9737 [O from the notes, rung read at f085-e81501]: the VEF SetPath item 0x01254808 has header {0x2002,0x0001,len 0x14,1} at +0x20 and the process index 1 at +0x28; PathManager slot 8 0x6E9764 (entry and the leading wrapper vcall re-read) indexes the process table 0x10C581C with *(u16*)(item+0x28) via MsgAccessor slot 2 0x6E8924, where 1 = VEF::PathProcessNoMem (0x16E9C88, vptr 0xD07DBC) and 5 = VEF::PathProcessMap (0x124E1C0, vptr 0xD07C24). All four VdfOsdPinManager pending slots from 0x010B21B0 hold id 0xFFFFFFFF and mask 0, ring index byte +0x171 = 0. [I] the index is a per-item process kind. [U] the producer that writes index 1 versus 5 (no scalar store to item+0x28 in CP code, E9734)."
+evidence = ["E9737", "E9668"]
+
+[[claim]]
+id = "C9343"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9737 [O from the notes]: the PinSend builders found by the mov.w #0x1000 + mov.w #0x102 pair scan (0x1918EA, 0x191BB0, 0x192CEC, 0x20ACBE, 0x20AFF0, 0x20B634, 0x699EC4, 0x699FDE, 0x6D7346, 0x6E219A, 0x6E9F02, 0x6ED3D6, 0xC0D4C6, 0xC10DA0) set data[+0x10] to 0 (x5), 2, 3 (x2) or 8; none sets 1. [U] builders that take cat/sub/type as arguments or copy a prebuilt template are not covered by the scan, so a type-1 sender may exist. [O-neg, e9736] the eye/panel GPIO results stored by 0x1A043C (fields +0x0E..+0x15 of a stack object at sp+0xC8 in VDFDisp::LogoDisplayState helper 0x19FC8C) are not read at +0x11..+0x15 in that function and no path to a {0x2002,...} send was found; the eye/panel hypothesis for the SetPath index stays [I]."
+evidence = ["E9737"]
