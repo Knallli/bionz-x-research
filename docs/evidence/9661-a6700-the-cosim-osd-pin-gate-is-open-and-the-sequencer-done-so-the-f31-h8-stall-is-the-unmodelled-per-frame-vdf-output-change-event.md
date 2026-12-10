@@ -28,6 +28,8 @@ Event shape (coordinator): category `0x1000`, type `0x102`, event/kind 7, on dat
 
 Decoder `FUN_00566698` (OsdPinIF event kind): reads `param_3[0]` = category (must be `0x1000`), `param_3[1]` = type; maps type → kind: `0→0, 1→1, 2→3, 0x100→5, 0x101→6, **0x102→7**, 0x8100→2, 0x8101→4`. Kind 7 → post-connect dispatcher `0x566784` case 7 → `HandleReceivePinMsg` `0x566B08` → unit classifier `FUN_00bd576c` → `0x56727C` → fires hub `+0x80` pair → trigger `0xBD4933` → `[0x016AE0E4]` → `updateFrameBuffer` `0x16A3B8` → id-3 message → fbChange `+0x44` → `0x016D25CC = 1` → BEAppManager phase 2 consumes `+0x11C`.
 
+> **Corrected in part (E9663, 2026-12-10).** The bullets below that call the handshake `0x19D37C` the only construction site of queue `0x9080003B` and place a category-`0x1000` post to that queue in its case 6 are wrong: the qid is also built at `0x565A62` (OsdPinIF constructor), `0x5667E8` (GetPin reply) and `0x5686DE` (task `0x5686C8`), and every message of the handshake goes through helper `0x19C1B4` to the module's own queue `0x90BF0274`. The per-frame event has no static CP sender, but the producer class is now named: `VDF::PinMemMgrCmdOsdNotifyOutputInfo` (E9663 section 3, issue path [U]). The RAM reads (section 1) and the open-gate finding stand.
+
 ## 4. Who produces the per-update event [O] / [I]
 
 - The **only** construction site of queue constant `0x9080003B` in `cpapp-b.bin` is the one-shot handshake `0x19D37C` (case 6) (`a6700_binsearch consts 0x9080003B --cp` → 1 site). [O]

@@ -5,6 +5,8 @@
 - **Labels:** [O] observed (a disassembly, a decode, a byte scan); [I] inference; [U] unknown.
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` (Ghidra address = file offset + `0x108000`). All addresses below are Ghidra addresses.
 
+> **Corrected in part (E9663, 2026-12-10).** The table at `0xCF5DA8` has 123 entries (not 44) with ids `0x100..0x501`, and it is the functional id-dispatch table of task `0x1BBDD8` (queue `0x92840747`, walker `0x68755E`), not only a capture table; this record decoded the first 44 entries. The handler-shape finding stands, but "no software toggle detection" is established for the handler layer only: the layer that produces the `{id, payload}` messages is not in the application image, so F31-H7 stays open (claim C9319 retracts C9312).
+
 ## 1. The interrupt handler table at `0xCF5DA8` [O]
 
 A 44-entry table at `0xCF5DA8 .. 0xCF5F08` of `{intid u32, handler thumb u32}` pairs, INTIDs `0x100 .. 0x168`:

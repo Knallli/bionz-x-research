@@ -325,6 +325,8 @@ records = [
   "E9660",
   # E9661 (static + coordinator RAM, CP VDF/OSD-pin, 2026-12-09): the co-sim OSD-pin gate is open and the sequencer is done (corrects E9659/E9660's cold-boot reading); the F31-H8 stall is the unmodelled per-frame VDF output-change event (claim C9317).
   "E9661",
+  # E9663 (static re-check of the E9662 notes, 2026-12-10): the per-frame output-change producer class VDF::PinMemMgrCmdOsdNotifyOutputInfo (issue path [U]), the AP exclusion only partial, the CP interrupt id-dispatch table 0xCF5DA8, and the ExtFl 0x82C..0x87F family is external-flash menu plumbing (corrects E9655; claims C9318-C9321; C9311 and C9312 retracted).
+  "E9663",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -5937,7 +5939,8 @@ evidence = ["E9655"]
 [[claim]]
 id = "C9312"
 entities = ["qemu.a6700-cp-peer"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "C9319"
 text = "E9656 [O]: the CP interrupt handler table at 0xCF5DA8..0xCF5F08 holds 44 {intid, handler} pairs for INTIDs 0x100..0x168; INTID 0x122 (290) maps to handler 0x1BDE14. Every handler has the same shape: read the interrupt-context payload byte(s) from r0+8.., snapshot them into per-interrupt capture registers of the MMIO block 0x01FF2298 (INTID 290 -> +0x2FC = 0x01FF2594), and post a category-0x284 event message to queue/pool 0x8F013A via FUN_0069A4CE/FUN_0069A4EA. The INTID 290 handler performs no GPIO pin-level read and no comparison against a stored previous level: the CP does not reconstruct a level from toggles in software. The edge-per-toggle hardware stage (E9580 rule) is the consistent reading [I]. Remaining [U]: hardware-stage location, the functional consumer of the capture register / 0x284 messages, and whether the table is the functional GIC vector table or a diagnostic capture table."
 evidence = ["E9656"]
 
@@ -5972,7 +5975,8 @@ evidence = ["E9660"]
 [[claim]]
 id = "C9311"
 entities = ["qemu.a6700-cp-vdf"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "C9320"
 text = "E9655 [O]: the CP-side input/event-source wiring surface exists in firmware: command table 0xE51508.. holds 16-byte records {cmd_id, name_ptr, type in {1,4}} for ids 0x82C..0x87F named ExtFlMLvlGpMLvlSelSet{1..4}{Sel,Set,SetValue,SetValue2}, ExtFlEvSfGpEvSftSelSet{0..4}{EvSftSel,Value,Value2} and ExtFlEvSftGpAllEvSftSelSet. FUN_00680B18 sends structured unit/field/len requests to queue 0x90BF0274 from pool _DAT_016E60C0 (selected via FUN_00BCCC92(0x133003C/D)); roots FUN_006806E8/FUN_0068083C have no direct callers (table-installed). Which command/slot maps to unit-2 input 15 stays [U]; F29-H5 stays open with the wiring surface located."
 evidence = ["E9655"]
 
@@ -5983,3 +5987,31 @@ status = "verified-offline"
 text = "E9661 [O]: coordinator offline RAM read (rungs f085-e81501/e9590, 2026-12-09): ee_play 0x01FEB51F=1, boot_fact_type 0x01FEB588=8 (SnapShotBoot), OSD-pin sequencer control +0x10F8=2 (DONE), hub 0x019CC1BC connected (+4=1), BEAppManager phase-2 gate 0x016D25CC=0. The co-sim step-5 gate is OPEN and the sequencer finished before epoch 32900, refuting E9659/E9660's 'gate stays closed on a cold-boot co-sim' reading (their decoded gate mechanism stands). Static (E9661): in DONE, step 5 (0x19C850) returns immediately and the 14-state handshake is terminal (0xD); the only construction site of queue 0x9080003B is the one-shot handshake 0x19D37C and the hub +0x80 pair fires only via that queue, so after connect NO CP software produces the per-update output-change event. The per-frame producer is the unmodelled VDF display-pipeline event: category 0x1000 / type 0x102 (kind 7 via decoder 0x566698) on the OsdPinIF endpoint 0x19CC278. Sole writers confirmed: 0x016D25CC only 0x16AEB0 (fbChange body), BEAppManager+0x44 only 0x16BB36. FOR COORDINATOR: the simulator must deliver the per-frame VDF output-change event; the exact VDF register/IRQ source is [U] (VdfOsdPinManager/PinMemMgr typeinfo 0xCB6F90/0xCB6653 have no code construction sites)."
 evidence = ["E9661"]
 
+
+[[claim]]
+id = "C9318"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9663 [O]: the CP command class VDF::PinMemMgrCmdOsdNotifyOutputInfo (typeinfo 0xCB6D80, vtable methods 0xD062B4..0xD062C8, Execute slot 0x6C7A78 -> pool 0x6C9B28 -> pin-slot fill 0x6CA2C8) is the producer class nearest to the per-frame OsdPinIF output-change event; queue objects resolve at run time by the low 16 bits of the qid (0x559334 -> 0xBCF53A, 64-slot table 0x11DF7C0), so a sender needs no qid constant. [I] its association with 37C_DataflowInfra_Entry_OsdNotifyOutput and type 0x102 (kind 7, receive log 'Receive Output Change Notify') is by name only: the fill keys a pin slot on 0x100, which is also the decoder type of kind 5 (dropped post-connect). [U] who enqueues the command and whether its message type is 0x102. AP side: appFw.so builds 0x9080003B only in the one-shot registration function 0x1898C58 (entry 0x145B64E0, no per-entry static reader) and the two queue-name tables 0x356D558/0x356D980; set_remote_status_pin_topology 0x356E590 is a VDF-to-SCALAR reconnect client. Not excluded: libObj.so (constructor 0xE3FC4, requester builders 0xE2F6C/0xE3090 with the {0x1000, type 0, 0x18} request and {0x1000, 0x8000, 0x20} reply headers) and AdjChkConfig.so (0x93EC, 0x9E30, compare at 0xDDB4) also build the qid; no AP sender of type 0x102 was found [O-neg, bounded]. Corrects the AP-exclusion reading of the E9662 notes."
+evidence = ["E9663"]
+
+[[claim]]
+id = "C9319"
+entities = ["qemu.a6700-cp-peer"]
+status = "verified-offline"
+text = "E9663 [O]: the CP table at 0xCF5DA8 is the functional id dispatch table of task 0x1BBDD8 (blocks on queue 0x92840747, calls 0x68755E at 0x1BBF92; 0x1C2204 calls it at 0x1C221A): 0x68755E compares the halfword [msg+2] with an 8-byte-stride table of at most 0x7B = 123 entries (ids 0x100..0x173 x54, 0x300..0x322 x35, 0x400..0x42A x32, 0x500/0x501 x2, all distinct) and calls the handler word at +4; id 0x122 (INTID 290) -> 0x1BDE15. [I] the 'irq' names hold for id 0x122 only. [U] the producer of the messages on 0x92840747 is below the application image (GIC strings ARM_GICD/ARM_GICC at 0x601720..0x601CF0 not decoded). F31-H7 [I]: the handler layer does no pin-level read or previous-level compare and the dispatcher is a plain id lookup, so no software toggle detection exists at that layer; the E9580 pure line model is the consistent reading, not proven (the ISR layer and the GIC trigger configuration of INTID 290 are not seen); the row stays open. Supersedes C9312 (44 entries, 0x100..0x168: the first 44 entries only)."
+evidence = ["E9663", "E9656"]
+
+[[claim]]
+id = "C9320"
+entities = ["qemu.a6700-cp-vdf"]
+status = "inference"
+text = "E9663 [I]: the CP command table 0xE51508 (16-byte records {cmd_id, name_ptr, type, 0}, 32 records 0x82C..0x87F then {0x880, 'dummy'}, plus 0xE51C98 0x858..0x87C) is external-flash menu command plumbing, not event-source selection or CP input wiring: ExtFl = external flash, MLvl = manual level, EvSft/EvSf = EV shift, Gp = group; corroborated by CheckSetExtFlashManualLevelSetting 0x35AA84, CheckSetExtFlashEvShiftValue 0x35AD08, CheckSetExtFlashEvShiftGpAllValue 0x35AE64 and ExtFlRetReqId 0xF8FF20; ids 0x867/0x868/0x869 repeat over the slot sets 0..4. F29-H5 loses this lead; the CP VPH wiring vocabulary is the PBL_AIC_PORT_G13_VPH_R* names (0xFA53CC..) and PBL_DCD_IP_VPH_R* names (0xFA7948..); the input-15 mapping stays [U]. Supersedes C9311 (the decode stands, the wiring reading does not)."
+evidence = ["E9663", "E9655"]
+
+[[claim]]
+id = "C9321"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9663 [O]: cpapp-b.bin builds qid 0x9080003B at four functional sites, not one: handshake 0x19D37C (0x19D3A2/0x19D3B4, register sl), OsdPinIF constructor 0x565A62/0x565A6C (hub+0xB0), HandlePinEventGetPin 0x5667E8/0x5667EA (reply {0x1000, 0x8000, 0x20, 2} via 0x677ADA/0x677A8C) and task 0x5686C8 at 0x5686DE/0x5686EC (receive on 0x1A35D8(0x019CC40C, qid, 0x19CC278, -1)); 0x569374/0x569588 build a different qid 0x90800911. The handshake does not post to 0x9080003B: every message goes through helper 0x19C1B4 to the module queue 0x90BF0274 and sl is overwritten (0x19D464, 0x19D5D6). The only CP sender found to 0x9080003B is the GetPin reply; the per-frame type-0x102 event has no static CP sender. Decoder 0x566698 (type -> kind: 0 0, 1 1, 2 3, 0x100 5, 0x101 6, 0x102 7, 0x8100 2, 0x8101 4); post-connect dispatcher 0x566784 handles kinds 0, 3, 4, 6, 7 (7 -> HandleReceivePinMsg 0x566B08); pre-connect dispatcher 0x566BD4 handles kinds 0, 1, 2, 5, 7 (5 -> 0x566DDC, 7 -> 0x566E84). Corrects the E9661 construction-site statement (C9317 text); the RAM reads of C9317 stand."
+evidence = ["E9663", "E9661"]

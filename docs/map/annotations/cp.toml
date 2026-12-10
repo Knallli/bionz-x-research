@@ -1025,3 +1025,33 @@ evidence = ["E9661"]
 addr = 0xBD576C
 text = "OsdPinIF unit classifier: matches the received msg unit id (param_2) against the hub arrays +0x28 (unit 2), +0x68 (unit 1), +0x38 (unit 3/4); HandleReceivePinMsg routes unit 1 -> 0x56727C (output-change, fires hub +0x80 pair). [E9661]"
 evidence = ["E9661"]
+
+[[function]]
+addr = 0x5667C8
+name = "cpgrm::fbm::osdpinif::OsdPinIF::HandlePinEventGetPin"
+evidence = ["E9663"]
+
+[[function]]
+addr = 0x68755E
+name = "CP_irq_table_dispatch"
+evidence = ["E9663"]
+
+[[function]]
+addr = 0x1BBDD8
+name = "CP_irq_demux_task_9284_0747"
+evidence = ["E9663"]
+
+[[function]]
+addr = 0x6CA2C8
+name = "VDF_PinMemMgrCmdOsdNotifyOutputInfo_fill"
+evidence = ["E9663"]
+
+[[function]]
+addr = 0x566BD4
+name = "cpgrm::fbm::osdpinif::OsdPinIF::PreConnectPinMsgDispatch"
+evidence = ["E9663"]
+
+[[function]]
+addr = 0x566784
+name = "cpgrm::fbm::osdpinif::OsdPinIF::PostConnectPinMsgDispatch"
+evidence = ["E9663"]

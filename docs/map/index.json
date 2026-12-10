@@ -8158,11 +8158,12 @@
         "C9300",
         "C9304",
         "C9306",
-        "C9312"
+        "C9319"
       ],
       "inactive_claims": [
         "C45",
-        "C8656"
+        "C8656",
+        "C9312"
       ]
     },
     "qemu.a6700-fbdump": {
@@ -8869,8 +8870,10 @@
         "C9314",
         "C9315",
         "C9316",
-        "C9311",
-        "C9317"
+        "C9317",
+        "C9318",
+        "C9320",
+        "C9321"
       ],
       "inactive_claims": [
         "C9202",
@@ -8879,7 +8882,8 @@
         "C9222",
         "C9228",
         "C9235",
-        "C9244"
+        "C9244",
+        "C9311"
       ]
     },
     "qemu.a6700-cp-pages": {
@@ -55817,7 +55821,14 @@
         "kind": "claim",
         "id": "C9311",
         "file": "9655-a6700-sendglobalmsg-broadcasts-to-queue-0x90bf0274-and-the-extfl-gp-event-source-selection-family-is-the-cp-input-wiring-mechanism.md",
-        "status": "verified-offline"
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9320",
+        "file": "9655-a6700-sendglobalmsg-broadcasts-to-queue-0x90bf0274-and-the-extfl-gp-event-source-selection-family-is-the-cp-input-wiring-mechanism.md",
+        "status": "inference"
       }
     ],
     "E9656": [
@@ -55825,6 +55836,13 @@
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9312",
+        "file": "9656-a6700-cp-intid-290-handler-and-the-interrupt-capture-table-show-no-software-toggle-detection-the-ap-doorbell-is-consumed-as-discrete-events.md",
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9319",
         "file": "9656-a6700-cp-intid-290-handler-and-the-interrupt-capture-table-show-no-software-toggle-detection-the-ap-doorbell-is-consumed-as-discrete-events.md",
         "status": "verified-offline"
       }
@@ -55871,6 +55889,43 @@
         "kind": "claim",
         "id": "C9317",
         "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9321",
+        "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9663": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9318",
+        "file": "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9319",
+        "file": "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9320",
+        "file": "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9321",
+        "file": "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md",
         "status": "verified-offline"
       }
     ],
@@ -65087,6 +65142,9 @@
       "qemu-a6700"
     ],
     "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md": [
+      "qemu-a6700"
+    ],
+    "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
