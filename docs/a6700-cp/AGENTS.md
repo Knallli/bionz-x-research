@@ -43,6 +43,12 @@ conflict, the root file wins. Tool rules (repo split, Rust first, reproducible s
    - Every value comes from a contract with evidence.
    - The option is opt-in until it is verified. Verified models are default-on; stand-ins stay
      opt-in.
+   - **Low bar for opt-in models (owner decision 2026-12-10, early-development phase).** An
+     opt-in hardware model may be implemented as soon as one firmware-derived contract names its
+     registers and values. It does not need repeated proof or extra verification runs first.
+     Record what is decoded and what is still assumed in the record. The bar for default-on
+     (verified) is unchanged, and so are the rules on stand-ins and host-written replies.
+     Raise this bar again once the emulator matures.
 
 ## Which tool answers which question
 
