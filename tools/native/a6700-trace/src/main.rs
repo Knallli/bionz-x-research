@@ -17,6 +17,10 @@
 //!   a6700-trace sends     DIR ID LIMIT            send-log groups per (entry, r0) with callers; ID -1 =
 //!                                                 all, else r0 == ID or r0 & 0xFFFF == ID (OSAL qid)
 //! An argument `proc=N` (anywhere after DIR) keeps only records of process key N (cov, edges, watch;
+//!   a6700-trace writers   DIR LO HI [BEFORE_IC]    every distinct (pc, size, address) store in [LO, HI) from watch.bin with counts (text; F-208)
+//!   a6700-trace cov-modules DIR MAPS               blocks, bytes, executions per module (text; MAPS = /proc maps style file,
+//!                                                 e.g. from `a6700-ap-tasks --modules --write-maps`)
+//!   a6700-trace cov-diff DIR_A DIR_B MAPS [LIMIT]   blocks only in A / only in B grouped by module; needs cov.bin only (text)
 //! AP user addresses carry TTBR0 & ~ASID, kernel and CP records 0).
 //! Numbers are decimal or 0x-hex. The JSON on stdout is the contract shared with the pure-Python
 //! fallback (`tools/research/a6700_trace.py`, class `PyEngine`); both must give the same objects.
@@ -25,6 +29,9 @@
 //! proc); any other version is refused. A periodic dump directory (`<trace>/dumps/eEPOCH/`) holds
 //! the sorted tables; its irq/watch/insn streams are the top directory's files, read up to the
 //! counts in its `streams.txt`.
+
+mod covmod;
+mod writers;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -563,6 +570,11 @@ fn diff(a: &Path, b: &Path, limit: usize, ignore_proc: bool) -> Result<String, S
     Ok(format!("{{{}}}", parts.join(",")))
 }
 
+fn cov_blocks(dir: &Path, proc: Option<u64>) -> Result<Vec<covmod::Block>, String> {
+    let t = need(Table::load(dir, "cov"), "cov.bin")?;
+    Ok((0..t.n).filter(|&i| keep(proc, t.proc_at(i, 40))).map(|i| (t.u64(i, 0), t.u32(i, 8) as u32, t.u64(i, 16))).collect())
+}
+
 fn run(args: &[String]) -> Result<String, String> {
     let mut proc = None;
     let mut args: Vec<String> = args.to_vec();
@@ -599,6 +611,39 @@ fn run(args: &[String]) -> Result<String, String> {
             sends(dir, id, num(&rest[1])? as usize)
         }
         "diff" if rest.len() == 3 => diff(dir, Path::new(&rest[0]), num(&rest[1])? as usize, num(&rest[2])? == 1),
+        "writers" if rest.len() == 2 || rest.len() == 3 => {
+            let (lo, hi) = (num(&rest[0])?, num(&rest[1])?);
+            let before = if rest.len() == 3 { Some(num(&rest[2])?) } else { None };
+            let mut words = Vec::new();
+            if let Some(t) = Table::load(dir, "lastw")? {
+                let mut i = t.lower_bound(0, lo & !3);
+                while i < t.n && t.u64(i, 0) < hi {
+                    words.push(writers::Word { addr: t.u64(i, 0), last_pc: t.u64(i, 8), last_val: t.u64(i, 16), first_pc: t.u64(i, 32),
+                                               count: t.u32(i, 48), last_size: t.u8(i, 52), last_off: t.u8(i, 53) });
+                    i += 1;
+                }
+            }
+            let mut stores = Vec::new();
+            let wt = Table::load(dir, "watch")?;
+            if let Some(t) = &wt {
+                for i in 0..t.n {
+                    let f = t.u32(i, 4);
+                    if f & 1 == 1 && before.map_or(true, |b| t.u64(i, 32) <= b) && keep(proc, t.proc_at(i, 40)) {
+                        stores.push(writers::Store { addr: t.u64(i, 8), size: (f >> 8) & 0xFF, pc: t.u64(i, 16), value: t.u64(i, 24), ic: t.u64(i, 32) });
+                    }
+                }
+            }
+            Ok(writers::text(&words, &stores, lo, hi, wt.is_some()).trim_end().to_string())
+        }
+        "cov-modules" if rest.len() == 1 => {
+            let maps = covmod::parse_maps(&fs::read_to_string(&rest[0]).map_err(|e| format!("{}: {e}", rest[0]))?);
+            Ok(covmod::modules_text(&cov_blocks(dir, proc)?, &maps).trim_end().to_string())
+        }
+        "cov-diff" if rest.len() == 2 || rest.len() == 3 => {
+            let maps = covmod::parse_maps(&fs::read_to_string(&rest[1]).map_err(|e| format!("{}: {e}", rest[1]))?);
+            let limit = if rest.len() == 3 { num(&rest[2])? as usize } else { 20 };
+            Ok(covmod::diff_text(&cov_blocks(dir, proc)?, &cov_blocks(Path::new(&rest[0]), proc)?, &maps, limit).trim_end().to_string())
+        }
         "mmio" if rest.is_empty() => mmio(dir),
         "slice" if rest.len() == 3 => slice(dir, Path::new(&rest[0]), &rest[1], num(&rest[2])? as usize),
         _ => Err(format!("bad command or arguments: {}", args.join(" "))),

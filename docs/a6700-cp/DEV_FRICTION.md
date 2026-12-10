@@ -384,13 +384,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
 - Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.
 
-### F-204 AP window trace answers no question about kernel modules or `av-cam.bin`, and `diff` / `sends` need files the AP side does not write
+### F-204 AP window trace: `lastw.bin` and `sends.bin` are not written on the AP side (plugin change open)
 - Type: improvement
 - Category: tool-gap
-- Status: open
+- Status: open (reader side done)
 - Occurrences:
-  - 2026-12-10 E9771: `a6700_trace diff RUN_A RUN_B --side ap` stopped with `lastw.bin missing`, `sends --side ap` with `sends.bin missing`; `modules --side ap` lists user-space libraries only, while the code that mattered ran in `av-cam.bin` and `osal_uipc.ko`. The AP comparison of two runs was done with notes scripts (`notes/e9771/scripts/seqdiff.sh`, `probe_cmp2.sh`, `cmp.sh`).
-- Tool sketch: `a6700_trace modules --side ap` also attributes blocks to kernel modules and `av-cam.bin`; `a6700_trace diff --side ap` works from `cov.bin` alone (blocks only in A / only in B, grouped by module).
+  - 2026-12-10 E9771: `a6700_trace diff RUN_A RUN_B --side ap` stopped with `lastw.bin missing`, `sends --side ap` with `sends.bin missing`; `modules --side ap` lists user-space libraries only. The AP comparison of two runs was done with notes scripts.
+- Done (prism-research, Rust): `a6700-trace cov-modules` and `cov-diff` attribute `cov.bin` blocks to kernel modules and `av-cam.bin` (maps from `a6700-ap-tasks --modules --write-maps`) and need `cov.bin` only. [I]: not run on a real AP trace; if the plugin does not translate-record kernel code on the AP, the module rows stay empty and `(unmapped)` shows it.
+- Open (emulators repo, `qemu-a6700/tools/window_trace.c`, not changed here): (1) side=ap writes no `lastw.bin` (its `lastw=` range is a CP DRAM range); it needs a physical-address keyed range for AP RAM (qemu_plugin_hwaddr) so kernel and `av-cam.bin` stores are recorded; (2) `sends.bin` needs `send=ADDR` set; the plugin already takes absolute kernel VAs, which `a6700-ap-tasks --modules --gate FILE.ko SYMBOL` now prints, so `a6700_gate_run` has to pass them as `send=` for side=ap (a6700_gate_run is Python, not changed here).
 
 ### F-205 Notes scripts written for E9771 that a shared Rust tool should replace
 - Type: improvement
@@ -416,10 +417,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand, each as three calls (`a6700_disasm`, `a6700_ram`, `a6700_trace who-wrote`) plus a script file per WSL call (`notes/e9771/scripts/h17_*.sh`, 14 files).
 - Tool sketch (Rust, `tools/native/a6700-chain`): `a6700_chain ADDR --rung R --run RUN [--depth N]` prints per hop the content, the first/last writer pc with its function, whether the writer is a copy routine (then the copy source and length from the call site), and the getter that returns the object; it stops at MMIO, at a Backup read (`0xBCCE8C` / `Backup_nread`, with the id) or at a message receive.
 
-### F-208 `a6700_trace who-wrote` is word-granular and keeps only the first and last pc
+### F-208 `lastw.bin` keeps only the first and the last pc per word
 - Type: improvement
 - Category: tool-gap
-- Status: open
+- Status: open (reader side done)
 - Occurrences:
   - 2026-12-10 E9772: the response half (+6) of a word shared with the request half (+4) could not be told apart; a separate run with `--watch` was needed to see that a third pc wrote a new value between the copy and the write-back.
-- Tool sketch: keep per word a small set of distinct (pc, size, byte offset) writers with counts in `lastw.bin` (cap 8), and print them with `--all-writers`.
+- Done (Rust): `a6700-trace writers DIR LO HI [BEFORE_IC]` groups every `watch.bin` store of the range by (pc, size, address) with counts and first/last value and prints the `lastw` row beside it; it says when `watch.bin` is missing.
+- Open (emulators repo, not changed here): `window_trace.c` should keep per word a set of at most 8 distinct writers (pc, size, byte offset, count) in `lastw.bin` version 3 (record 56 bytes today: addr, last pc/val/ic, first pc/ic, count, last size/off), so no watch range is needed. The reader (`a6700-trace`, Rust) must then learn version 3; versions 1 and 2 stay readable. [A] per-word cap 8 from the original sketch.

@@ -1520,6 +1520,13 @@ Rules from the friction log:
   `a6700_runspec.BACKUPS`; the default since the owner decision of 2026-12-10, so `ms` rungs e9768k-*, e9770r-*
   and e9771r-* need their preset or `--cp-backup ms`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
+- **AP trace by kernel module and `av-cam.bin` (Rust, F-204, F-208).** `a6700-trace cov-modules <run>/ap/trace maps.txt`
+  prints blocks, bytes and executions per module; `a6700-trace cov-diff <run_a>/ap/trace <run_b>/ap/trace maps.txt [LIMIT]`
+  lists the blocks only in one run, grouped by module, from `cov.bin` alone (no `lastw.bin` / `sends.bin`). `maps.txt` is the file
+  `a6700-ap-tasks --modules --write-maps` writes. Blocks in no listed range are counted as `(unmapped)`, so an AP trace that
+  did not record kernel code shows empty module rows instead of a wrong attribution. `a6700-trace writers DIR LO HI [BEFORE_IC]`
+  groups every watched store in the range by (pc, size, address) with counts and first/last value, next to the `lastw` row.
+  [I] until run on a real AP trace: tested on constructed tables only.
 - **Kernel module gates without hand work (Rust, F-203).** In WSL from the repository root:
   `a6700-ap-tasks --rung R --modules --gate path/osal_uipc.ko osal_snd_msg --gate path/osal_uipc.ko osal_rcv_msg_tmo+0x10
   --write-maps RUN/ap/maps.txt --avcam artifacts/a6700-boot/av-cam.bin` prints the loaded modules (name, core base, size; the
