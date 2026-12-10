@@ -80,7 +80,8 @@ the scanout draw count, not the ring head.
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>
   --watch cp:0x194FD10+0x10:w` (preset `e9772-head` = binary `bins/lensdet-1521a1ee`, Backup `ms-lg`; rungs
   `e9772c-e34002`, `e9772c-e36004`). The `e9771r-*` rungs belong to the Backup `ms` and do not fit this lineage.
-  The default Backup is still `ms` (owner decision); making `ms-lg` the default is an open owner question.
+  `ms-lg` is the default Backup (owner decision 2026-12-10); `ms` rungs (e9768k, e9770r, e9771r) need their
+  preset or `--cp-backup ms`.
 
 Earlier state (E9767):
 

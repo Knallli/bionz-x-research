@@ -141,8 +141,8 @@ def step_cp_map(root: Path) -> str:
 
 
 def step_cp_backup(root: Path) -> str:
-    """The default co-sim CP Backup overlay (``ms``, owner decision 2026-12-10): present and pinned, or rebuilt
-    from the pinned ``6cB`` overlay with ``make-mapb`` (E9768). The proprietary bytes are never committed."""
+    """The default co-sim CP Backup overlay (``ms-lg``, owner decision 2026-12-10): present and pinned, or
+    rebuilt from the pinned ``6cB`` overlay with ``make-mapb`` (E9768, E9772). The proprietary bytes are never committed."""
     from tools.research import a6700_cp_backup_overlay as ov
     from tools.research import a6700_runspec as rs
     rec = rs.BACKUPS[rs.DEFAULT_BACKUP]
@@ -156,7 +156,7 @@ def step_cp_backup(root: Path) -> str:
     if not base.is_file():
         raise Blocked(f"{out.name} is missing and its base {base.name} is absent too; rebuild the chain: "
                       f"{rs.BACKUPS['6cB']['rebuild']}, then {rec['rebuild']}")
-    code = ov.main(["make-mapb", "--base", str(base), "--ids", ",".join(f"{i:x}" for i in ov.CAPCON_MODE_SEQ_IDS),
+    code = ov.main(["make-mapb", "--base", str(base), "--ids", rec.get("ids") or ",".join(f"{i:x}" for i in ov.CAPCON_MODE_SEQ_IDS),
                     "--grow-block0", "--out", str(out)])
     if code not in (0, None):
         raise RuntimeError(f"make-mapb exited {code}")
@@ -176,7 +176,7 @@ STEPS: tuple[Step, ...] = (
          "derived Ghidra projects, strmaps and the CP reference index (needs Ghidra)"),
     Step("symreach", ("cpapp",), step_symreach, "check angr + CP image for a6700_symreach"),
     Step("knowledge-map", (), step_knowledge_map, "check docs/map and warm its cache"),
-    Step("cp-backup", (), step_cp_backup, "default co-sim CP Backup overlay `ms` (pinned; rebuilt with make-mapb)"),
+    Step("cp-backup", (), step_cp_backup, "default co-sim CP Backup overlay `ms-lg` (pinned; rebuilt with make-mapb)"),
     Step("cp-map", ("cpapp",), step_cp_map, "CP census database (cpmap_indexer --index-only)",
          ("derived-ghidra",)),
 )

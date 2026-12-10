@@ -77,8 +77,9 @@ class SpecError(Exception):
 
 
 #: The CP Backup inputs a co-sim run can declare, pinned by SHA-256 (owner decision 2026-12-10, E9768).
-#: ``ms`` is the DEFAULT (the map-B values of the six mode-sequencer items added to map A, [A] input);
-#: ``6cB`` is the previous default, kept for the old rungs (e9590, f085-*), which were saved with it and do
+#: ``ms-lg`` is the DEFAULT (owner decision 2026-12-10, E9772): ``ms`` plus the camera's own lens GPIO items.
+#: ``ms`` (the map-B values of the six mode-sequencer items added to map A, [A] input) was the default
+#: before it and is kept for its rungs (e9768k-*, e9770r-*, e9771r-*). ``6cB`` is the default before that, kept for the old rungs (e9590, f085-*), which were saved with it and do
 #: not fit ``ms`` (the mode-sequencer table is built from the Backup at about epoch 5316).
 BACKUP_DIR = "a6700-boot/analysis/caminit-overlay"
 BACKUPS = {
@@ -87,9 +88,11 @@ BACKUPS = {
            "rebuild": "python -m tools.research.a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> "
                       "--ids 300a5,300a6,300a7,300a8,30101,3015e --grow-block0 (E9768; the base is the 6cB file "
                       "made by repin-mapb, E9513)"},
-    # E9772: ms plus the camera's own lens GPIO items (map B) 0xF90AA0, 0xF90AA3..0xF90AAF. Not the default:
-    # the Backup is read at boot, so it needs its own cold lineage (rungs e9772c-*).
+    # E9772: ms plus the camera's own lens GPIO items (map B) 0xF90AA0, 0xF90AA3..0xF90AAF. The default.
+    # The Backup is read at boot, so it has its own cold lineage (rungs e9772c-*).
     "ms-lg": {"file": "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms-lg.bin",
+              "ids": "300a5,300a6,300a7,300a8,30101,3015e,f90aa0,f90aa3,f90aa4,f90aa5,f90aa6,f90aa7,f90aa8,"
+                     "f90aa9,f90aaa,f90aab,f90aac,f90aad,f90aae,f90aaf",
               "sha256": "942a3723b2c36d4d2a62c881b4643f67860e63bb39ba87cdda55d0a10da7712b",
               "rebuild": "python -m tools.research.a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> "
                          "--ids 300a5,300a6,300a7,300a8,30101,3015e,f90aa0,f90aa3,f90aa4,f90aa5,f90aa6,"
@@ -99,9 +102,11 @@ BACKUPS = {
             "sha256": "a8736fb2bf47d847371db95742e47d877b78179a9e01583374e71eb92d301056",
             "rebuild": "python -m tools.research.a6700_cp_backup_overlay repin-mapb --base <...-l5-ld.bin> (E9513)"},
 }
-DEFAULT_BACKUP = "ms"
+DEFAULT_BACKUP = "ms-lg"
 #: Rung name prefixes saved with the previous Backup (``6cB``); with ``ms`` they are refused by name.
 OLD_BACKUP_RUNG_PREFIXES = ("e9590", "f085-", "f142-", "e9768-e")
+#: Rung name prefixes saved with the Backup ``ms``; with another Backup they are refused by name.
+MS_BACKUP_RUNG_PREFIXES = ("e9768k-", "e9770r-", "e9771r-")
 
 
 def backup_path(name: str, repo: Path = ROOT) -> Path:

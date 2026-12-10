@@ -1293,7 +1293,7 @@ DEPRECATED_CALLER_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "LEGACY_RUNG_QEMU"
 def select_backup(args, preset: dict, caller: dict) -> Tuple[Optional[str], List[str]]:
     """The CP Backup input of the run (owner decision 2026-12-10, F-197). Order: the deprecated ``CP_BACKUP``
     variable (kept for one release, run spec default then applies its value), ``--cp-backup NAME|FILE``,
-    the preset's ``cp_backup``, the default ``ms``. A pinned name is verified against its SHA-256 (the file
+    the preset's ``cp_backup``, the default ``ms-lg``. A pinned name is verified against its SHA-256 (the file
     must exist and match); a file path is recorded as given. Old rungs saved with ``6cB`` are refused with
     the default, by name, unless ``--cp-backup 6cB`` is given."""
     notes: List[str] = []
@@ -1316,9 +1316,13 @@ def select_backup(args, preset: dict, caller: dict) -> Tuple[Optional[str], List
     if label != "6cB" and rung.startswith(runspec.OLD_BACKUP_RUNG_PREFIXES):
         raise GateRunError(
             f"rung {rung!r} was saved with the CP Backup 6cB (the mode-sequencer table is built from the Backup "
-            f"at about epoch 5316, before every rung), but this run uses {label!r} (the default since 2026-12-10, "
-            "E9768): use `--cp-backup 6cB` to load it as history, or the current lineage "
-            "(`--preset e9768k-head --rung e9768k-e34002`)")
+            f"at about epoch 5316, before every rung), but this run uses {label!r}: use `--cp-backup 6cB` to load it as history, or the current lineage "
+            "(`--preset e9772-head --rung e9772c-e36004`)")
+    if label != "ms" and rung.startswith(runspec.MS_BACKUP_RUNG_PREFIXES):
+        raise GateRunError(
+            f"rung {rung!r} was saved with the CP Backup ms, but this run uses {label!r} (ms-lg is the default "
+            "since E9772; the Backup is read at boot, before every rung): use `--cp-backup ms` or its preset "
+            "(`e9768k-head`, `e9771-head`), or the current lineage (`--preset e9772-head --rung e9772c-e36004`)")
     return path, notes
 
 

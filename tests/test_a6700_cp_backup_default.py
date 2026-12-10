@@ -10,9 +10,11 @@ from tools.research import a6700_runspec as rs
 
 
 class BackupDefaultTest(unittest.TestCase):
-    def test_default_is_ms_and_old_stays_selectable(self):
-        self.assertEqual(rs.DEFAULT_BACKUP, "ms")
-        self.assertTrue(rs.default_inputs(Path("/r"))["cp_backup"].endswith("-6cB-ms.bin"))
+    def test_default_is_ms_lg_and_old_stays_selectable(self):
+        self.assertEqual(rs.DEFAULT_BACKUP, "ms-lg")
+        self.assertTrue(rs.default_inputs(Path("/r"))["cp_backup"].endswith("-6cB-ms-lg.bin"))
+        self.assertTrue(str(rs.backup_path("ms", Path("/r"))).endswith("-6cB-ms.bin"))
+        self.assertEqual(rs.BACKUPS["ms-lg"]["sha256"][:8], "942a3723")
         self.assertTrue(str(rs.backup_path("6cB", Path("/r"))).endswith("-ld-6cB.bin"))
         self.assertEqual(rs.BACKUPS["ms"]["sha256"][:8], "e6229f49")
         self.assertEqual(rs.BACKUPS["6cB"]["sha256"][:8], "a8736fb2")
@@ -61,6 +63,12 @@ class BackupDefaultTest(unittest.TestCase):
         path, _ = gr.select_backup(SimpleNamespace(cp_backup=None, rung="e9768k-e34002"),
                                    gr.PRESETS["e9768k-head"], {})
         self.assertTrue(path.endswith("-6cB-ms.bin"))
+
+    def test_ms_rung_refused_without_its_backup(self):
+        # hermetic: the refusal is by rung name; require=False does not hash a missing file
+        with self.assertRaisesRegex(gr.GateRunError, "--cp-backup ms"):
+            gr.select_backup(SimpleNamespace(cp_backup=None, rung="e9771r-e37000"), {}, {})
+        self.assertEqual(gr.PRESETS["e9772-head"]["cp_backup"], rs.DEFAULT_BACKUP)
 
 
 if __name__ == "__main__":
