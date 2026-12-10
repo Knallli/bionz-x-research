@@ -357,6 +357,8 @@ records = [
   "E9768",
   # E9769 (static + stored run e9768-k1, 2026-12-10): ImagingMain waits for an MTG clock change that is never scheduled; the MTG task waits for SYS_EVENT class 7 = INTID 0xCA / 0xCD, which nothing raises (claims C9373-C9375).
   "E9769",
+  # E9770 (static + runs e9770-r1 and fenced probe e9770-probe-st2, 2026-12-10): MTG reference block REF_HD / REF_24 and its half-frame class-7 period; opt-in cp-mtg-ref-tick; class 7 runs, the MTG mailbox stays gated by the SYS_EVENT state byte (claims C9376-C9377).
+  "E9770",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6423,3 +6425,17 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9769 [O; U where marked]: mailbox 0xC001BD is subscribed at SYS_EVENT class 7 (0x16E7458). The dispatcher 0x1E3494 sends class-7 events to 0xC001BD (and 0x90C00857) only while byte 0x1A16D46 is 2 or 3 (set by op 3 / op 4 messages); the byte has no store in the run. This corrects E9550, which read the byte as a log selector only. Class 7 comes from event ids 7 / 8 = ISR stubs 0x6A7A4E / 0x6A7A9A = INTID 0xCA (REF_HD_X2) / 0xCD (REF_24_X2) (INTNO rows 0xE8B768 / 0xE8B74C); neither ran [O-neg]. The REFHD generator registers (+0x840..+0x854 [I by name order]) are never accessed and the enable accessor 0xB7F5AA has only debug-command callers [O]. [U] the hardware source and period of INTID 0xCA / 0xCD and the sender of op 3 / op 4. No model exists."
 evidence = ["E9769"]
+
+[[claim]]
+id = "C9376"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9770 [O static; I / A where marked]: the MTG reference block is MTG_REG_REF_DET +0x004, REF_HD +0x008, REF_24 +0x00C (names from the firmware debug printers, 282 pairs). The retail init 0xB7B5FA writes REF_HD = 1,801,799 / 1,799,999 / 2,159,999 and REF_24 = 2,252,249 / 2,249,999: the frame periods of 29.97 / 30 / 25 Hz and 23.976 / 24 Hz in 54 MHz clocks, minus 1. The SYS_EVENT ISR 0x1E396C expects class 7 every 16,666 / 20,000 / 20,833 us (table 0xD02BE8), half of each frame period (the X2 of INT_NO_MTG_REF_HD_X2 0xCA / REF_24_X2 0xCD), and VFC counter 9 (0xF541164C) to advance by 1 per event. [I] contract of the opt-in model cp-mtg-ref-tick (emulators d27de0c, default off): INTID 0xCA / 0xCD every ((reg & 0x3FFFFFF) + 1) / 2 clocks of 54 MHz, VFC9 += 1 while VFC_EN bit 9. [A] free-running while the period is set, VFC9 source by VFC_CONTROL bits 10:8, edge pulse. This corrects E9769 / C9375: +0x840 is SYN_REFHD_PERIOD (debug only), not the block the firmware needs."
+evidence = ["E9770"]
+
+[[claim]]
+id = "C9377"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9770 [O, run e9770-r1 from rung e9768k-e34002, epochs 34002..37000, cp-mtg-ref-tick=on; U where marked]: both reference ISR stubs run (0x6A7A4E x179, 0x6A7A9A x143; the firmware had enabled both INTIDs), class 7 is dispatched and reaches genlock 0x2283F0 and MTG::FinishChangeClock x179. [O-neg] the MTG mailbox 0xC001BD is not served: the state-byte test 0x1E3728 is reached x179 with no send, byte 0x1A16D46 has no store, dispatcher ops 3 / 4 and the time-stamp sender 0x6A7EC4 never run, and module 1 still answers 0x100. The byte belongs to a time-stamp exchange: op 3 = start (0 -> 1), ISR then sends time stamps to the remote queue 0x80C2019F, op 4 = acknowledge (-> 2). [O-neg static] no retail CP or AP code sends op 3 / 4 by a constant queue id. [U] the first sender of op 3 (F31-H16). A fenced probe (never evidence) with the byte at 2 schedules the clock change and receives one op 4 from the AP."
+evidence = ["E9770"]

@@ -13,7 +13,7 @@ and maps. Edit emulator code only there, and split spanning work into two linked
 Strategy: two-process AP+CP co-sim with the critical path M0..M9 (FINDINGS section (c)). Progress metric: the M0 gate list and
 the scanout draw count, not the ring head.
 
-## F31 live-view path (E9768/E9769, 2026-12-10): current stop and next step
+## F31 live-view path (E9768..E9770, 2026-12-10): current stop and next step
 
 - F31-H14 is decided (E9768): the capcon request 0x3003 got no reply because the CP mode-sequencer table had no
   configuration rows; six Backup items (`0x300A5..0x300A8`, `0x30101`, `0x3015E`) are absent from map A. With the map-B
@@ -32,9 +32,22 @@ the scanout draw count, not the ring head.
   change, which is requested at ~33432 and never scheduled: the MTG task `0x1A19B0` blocks on mailbox `0xC001BD`, which
   gets SYS_EVENT class 7 only; class 7 comes from INTID `0xCA` / `0xCD` (`REF_HD_X2` / `REF_24_X2`), which nothing raises,
   and its delivery also needs SYS_EVENT op 3 / op 4 (state byte `0x1A16D46`), which nothing sends.
-- Next step: the hardware source of INTID 0xCA / 0xCD is [U] (the retail firmware never enables the REFHD generator
-  `+0x840`; only debug commands do). This needs the owner question in row F31-H15 or a static find of the op 3 / op 4
-  sender and of the reference input wiring. No model was written: a free-running tick would be a stand-in.
+- E9770 (static route; the owner declined a camera read for F31-H15): the interrupt source is the MTG reference
+  block `MTG_REG_REF_HD +0x008` / `REF_24 +0x00C`, which the retail init `0xB7B5FA` programs with the frame period in
+  54 MHz clocks; the ISR expects class 7 every half frame period. Opt-in model `cp-mtg-ref-tick` (emulators
+  `d27de0c`, binary `bins/mtgref-d9570cc1`, default off, contract and labels in E9770 section 4). The reading of
+  `+0x840` in E9769 was wrong (that is the debug-only `SYN_REFHD_PERIOD`).
+- Current stop (run `e9770-r1`, row F31-H16): with the model on, class 7 is dispatched and reaches genlock and
+  `MTG::FinishChangeClock`, but the MTG mailbox `0xC001BD` is still not served because the SYS_EVENT state byte
+  `0x1A16D46` stays 0. The byte belongs to a time-stamp exchange with the remote queue `0x80C2019F`: op 3 starts it,
+  op 4 acknowledges. No op 3 arrives and its sender is not found (no constant-id sender on the CP or the AP).
+- Next step: find the first sender of op 3 (three candidates and their discriminating steps in row F31-H16). Run
+  from the pinned rung `e9770r-e35000` (saved by `e9770-r1` with `cp-mtg-ref-tick=on`):
+  `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9770r-e35000 --qbin
+  <bins/mtgref-d9570cc1> --cp-opt cp-mtg-ref-tick=on --gates-cp artifacts/a6700-boot/gates/e9770_cp_gates.txt ...`.
+- Probe lead only (row F31-H17, `e9770-probe-st2`, never evidence): with the byte forced to 2 the clock change is
+  scheduled, the AP answers one op 4, the mode sequencer advances three steps and then waits on module index 2
+  (response 0x320, request 0x323).
 
 Earlier state (E9767):
 

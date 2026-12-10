@@ -7625,7 +7625,9 @@
         "C9372",
         "C9373",
         "C9374",
-        "C9375"
+        "C9375",
+        "C9376",
+        "C9377"
       ],
       "inactive_claims": [
         "C49",
@@ -56503,6 +56505,22 @@
         "status": "open"
       }
     ],
+    "E9770": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9376",
+        "file": "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9377",
+        "file": "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md",
+        "status": "open"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65764,6 +65782,9 @@
       "qemu-a6700"
     ],
     "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md": [
+      "qemu-a6700"
+    ],
+    "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

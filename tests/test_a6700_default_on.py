@@ -80,6 +80,7 @@ CP_OPT_IN = {
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed",
     "cp-vph-pnl-frame": "unverified-model",   # E9644: [model] tag, default on once verified
     "cp-camv-sync": "unverified-model",       # E9767: [model] tag, default on once verified
+    "cp-mtg-ref-tick": "unverified-model",    # E9770: [model] tag, default on once verified
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
 AP_MODEL_DEFAULT_OFF_MUST_STAY = {"cp-stub", "cp-peer", "cp-front-key", "gpe-draw-spc", "ap-send-trace",

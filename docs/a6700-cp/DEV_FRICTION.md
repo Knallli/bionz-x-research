@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-200
+Next free id: F-202
 
 Entry format:
 
@@ -277,6 +277,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: proposed
 - Occurrences:
   - 2026-12-10 E9767: `mmio --range` wants one integer and `who-wrote` rejects `LO-HI`; the whole MMIO list was dumped to a file and searched by hand for the three event units; about 4 turns.
+  - 2026-12-10 E9770: same refusal for the MTG page; `--top 5000` to a notes file and a filter script; 2 turns.
 - Idea: accept `LO-HI` (or `ADDR --len N`) in both subcommands.
 
 ### F-191 `a6700_trace never-ran` on an address inside a block reports the block count
@@ -302,6 +303,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: partly done (emulators 0724702: the rules file notes the `q11.1.4/` location); open: the script does not find the tree itself
 - Occurrences:
   - 2026-12-10 E9767: the documented base tree is not present on the WSL host (the pristine tree sits one directory deeper, under `q11.1.4/`); the first build failed with exit 2; one turn plus a search.
+  - 2026-12-10 E9770: two failed starts: the script is not under the research checkout's `emulators/` (frozen copy hidden by the sparse checkout), and the documented base path again; 3 turns. The notes script `notes/e9770/scripts/build.sh` holds the working call.
 - Idea: let `build_qemu.sh` find the base tree itself (or print the candidates it sees) instead of a path in the rules file.
 
 ### F-194 `a6700_gate_run --rel-gate` needs a real library path and appends a comment that hides `regs=`
@@ -364,3 +366,19 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   E9417) and the two option mirrors in `A6700Regs` cannot move without breaking the pinned rungs; move them
   only together with the next intentional rung break.
 
+### F-200 Typed C from the derived Ghidra project needs an ad-hoc HTTP helper
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9770: the shared ghidra-cp server has no function at several addresses (SYS_EVENT ISR, MTG accessors); a notes script (`notes/e9770/scripts/dc.py`) fetched `force_decompile` over HTTP from the derived project for about 60 functions; about 5 turns to find the working endpoint.
+- Tool sketch: `a6700_disasm --c ADDR... --out DIR` that picks the server that has the function and saves one file per function.
+
+### F-201 No lookup from a message-queue id to its owner across CP and AP
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9770: finding who owns queue index 0x19F / 0x786 and who sends to it took separate passes (`a6700_binsearch consts --cp`, `qid` on the AP tree, hand-written AArch64 movz/movk scans, a symbol-at-address script, the wait list of a rung); about 15 turns, and the remote / local rule of `osal_snd_msg` (ids with bit 31 and bits 30..28 not 1 go to the peer) had to be re-derived from the decompile.
+- Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
+- Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.

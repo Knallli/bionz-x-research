@@ -1704,3 +1704,73 @@ evidence = ["E9769"]
 addr = 0xB7F5AA
 name = "MTG_Reg::SetRefHdEnable"
 evidence = ["E9769"]
+
+[[function]]
+addr = 0x1E3494
+name = "VDF_SysEventDispatch"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0x6A7EC4
+name = "VDF_SysEventSendTimeStamp"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0x6A7920
+name = "VDF_SysEventTask2"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0x673D84
+name = "MTG::OnSysEventClass7"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7B534
+name = "MTG_Reg::Init"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7B568
+name = "MTG_Reg::InitSel"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7B5FA
+name = "MTG_Reg::InitRefBlock"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7EEC2
+name = "MTG_Reg::SetRefDet"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7EFFC
+name = "MTG_Reg::SetRefPeriod"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0x52CD58
+name = "MTG_GetRateCode"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0x55E924
+name = "UIPC_RemoteSend"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB7B864
+name = "Dbg_IntVfxmixNotify"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB6E20A
+name = "Dbg_MtgRefSetSyncParam"
+evidence = ["E9770"]
+
+[[function]]
+addr = 0xB76B8C
+name = "Dbg_MtgRefHdOnOffTest"
+evidence = ["E9770"]
