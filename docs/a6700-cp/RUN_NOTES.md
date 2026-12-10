@@ -44,6 +44,26 @@ Question: does the AP answer through libosal_uipc user space (F31-H16). Gate fil
 source set or register call with either queue id in 34002..34400 while the AP request to `0x928C0786` appears in
 the link log; positive control: fired. Receipt: `~/a6700-runs/e9771-probe-34k.gate.json`. Next: gate the kernel side.
 
+### RN-2026-12-10-e9773-f1
+Question: does the CA-notify path (queue `0x928708A9` handler `0x3FD4C8`, flag `0x1A64467`, gate `0x4001B4`,
+sub-state store `0x3FEA96`, pin handlers `0xBF3C4A`/`0xBF3B9A`) run in the ms-lg lineage (F31-H18). Gate file:
+`artifacts/a6700-boot/gates/e9773_cp_gates.txt` (sha256 `69fbf55404be56e8`), rung `e9772c-e34002`, binary
+`lensdet-1521a1ee`. Verdict: zero hits [O-neg] of all 11 gates in 34002..34800 (9.2 s, control `ctl_cp_sys_ev_notify`
+141 hits — fired); the LIF machine is fully parked by 34002 and the decisive window is earlier (e9772-c1 lastw:
+state/sub-state parked ~22007, retry cap exhausted ~22116). Positive control: fired. Receipt:
+`~/a6700-runs/e9773-f1.gate.json`. Next: bounded cold run e9773-c1 over the 21900..22500 window.
+
+### RN-2026-12-10-e9773-c1
+Question: how the LIF detach retries ran and who drives the LIF state machine (F31-H18). Gate file:
+`artifacts/a6700-boot/gates/e9773_cold_gates.txt` (sha256 per run spec), cold (reason: the decisive
+window precedes all pinned rungs; e9773-f1 showed the park), binary `lensdet-1521a1ee`, CP Backup
+`ms-lg`, epochs 1..22500, `--trace cp`. Verdict: hit — detach at 22038 (event 1), then **event 2 ×101**
+(r14 `0x50408F`, the SYS_EVENT dispatcher `FUN_00504018`, a third caller Ghidra missed) drove `0x3FE3C0`
+102 times; 100 retries to the cap by 22138, timeout, no re-post; notify path (`0x928708A9` handler,
+`0xBF3C4A`/`0xBF3B9A`) zero hits in the whole run; mailbox `0x11E1300` never written. Positive control:
+fired (3987). Receipt: `~/a6700-runs/e9773-c1.gate.json`. Next: name the SYS_EVENT producer of code 2
+for the LIF handler (gate the post path `0x1E396C` with registers).
+
 ### RN-2026-12-10-e9771-probe-ap
 Question: AP coverage difference with the state byte forced (F31-H16). Gate file:
 `artifacts/a6700-boot/gates/e9771_ap_gates.txt` (sha256 `e5953881de3e40c8`), rung `e9770r-e35000`, binary

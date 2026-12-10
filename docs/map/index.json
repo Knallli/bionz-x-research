@@ -7705,7 +7705,8 @@
         "C9377",
         "C9380",
         "C9381",
-        "C9382"
+        "C9382",
+        "C9383"
       ],
       "inactive_claims": [
         "C49",
@@ -57213,6 +57214,22 @@
         "status": "open"
       }
     ],
+    "E9773": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9382",
+        "file": "9773-a6700-lif-sub-state-writer-decoded-the-retry-driver-is-sys-event-code-2-through-the-indirect-dispatcher-0x504018-and-the-0xb-to-8-step-waits-for-the-ca-notify-flag-that-never-fires-in-cosim.md",
+        "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9383",
+        "file": "9773-a6700-lif-sub-state-writer-decoded-the-retry-driver-is-sys-event-code-2-through-the-indirect-dispatcher-0x504018-and-the-0xb-to-8-step-waits-for-the-ca-notify-flag-that-never-fires-in-cosim.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66671,6 +66688,9 @@
       "qemu-a6700"
     ],
     "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md": [
+      "qemu-a6700"
+    ],
+    "9773-a6700-lif-sub-state-writer-decoded-the-retry-driver-is-sys-event-code-2-through-the-indirect-dispatcher-0x504018-and-the-0xb-to-8-step-waits-for-the-ca-notify-flag-that-never-fires-in-cosim.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -431,3 +431,23 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-10 F-203/F-204 implementer: `a6700-ap-tasks --modules --gate FILE.ko SYMBOL` prints `LABEL abs 0xADDR` lines that still have to be pasted into the AP gate file by hand, and `a6700_gate_run` (Python) has no option that passes absolute AP addresses to the plugin's `send=ADDR` (needed for `sends.bin` on the AP side). Needs a Rust gate-file generator or a `--send ADDR` option in the launcher; not done here because the launcher is Python and the plugin side is in the emulators repo.
+
+### F-212 `a6700_refs writes` drops the `val rX=` annotation in `--json`, and a whole-root `binsearch consts` scan exceeds the foreground limit
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9773: `writes --offset 8 --width 4 --value 8 --json` returns 18 sites but every site record has only
+    `site/function/insn/rn/rt/family/form/conf` — no value field, so the constant-8 store had to be picked out by hand
+    from the plain-text rendering (about 4 turns). Ad-hoc helper `notes/e9773/scripts/scan_stores_off8.py` (track
+    `movw`/`movt` register values, flag `[reg,#off]` with a base in a window) was written first; v1 missed the split
+    `movw #0xfd10`/`movt #0x194` form and returned 0 hits, and v2 ended superseded by `refs writes --value`.
+    Also: `a6700_binsearch consts <c> --root usr_full` (the whole AP user space) runs past 300 s foreground and needs
+    `bash_bg` (measured >300 s wall on ~1 GB of images).
+  - 2026-12-10 E9773 (second occurrence, same hour): scanning a raw file costs `consts <value> --file <path> --arch
+    arm+thumb` — a positional file argument fails with `unrecognized arguments`, and a raw file without `--arch` fails
+    with `a raw file needs --arch a64|thumb|arm|arm+thumb`; both errors are only visible after the loop already ran
+    (three wasted invocations recorded in the receipt).
+- Idea: carry the decoded `val rX=...` string (or a structured `value` field) in the `writes` JSON site records; add a
+  progress/`--jobs` note for whole-root scans or document the background-run expectation in the tool help; in the
+  binsearch error text, suggest the `--file`/`--arch` spelling when a positional path or a missing arch is detected.

@@ -82,6 +82,25 @@ the scanout draw count, not the ring head.
   `e9772c-e34002`, `e9772c-e36004`). The `e9771r-*` rungs belong to the Backup `ms` and do not fit this lineage.
   `ms-lg` is the default Backup (owner decision 2026-12-10); `ms` rungs (e9768k, e9770r, e9771r) need their
   preset or `--cp-backup ms`.
+- **E9773 (F31-H18 decided):** the writer of `0x194FD18` is `0x3FE3C0` only (single call site `0x3FDE22`);
+  its 0xB→8 step (store `0x3FEA96`) needs `FUN_004001B4(0)` = 1, which with `0x194FD49 = 1` needs the notify
+  flag `0x1A64467` set by handler `0x3FD4C8` on CP queue `0x928708A9` — the only CP sender is `FUN_00BF3C4A`
+  (static handler table at `0xE82450`, a pin/CA-state monitor) and it never runs in the co-sim lineage (flag never
+  set in the whole cold run). The retry driver is **SYS_EVENT code 2 through the indirect dispatcher
+  `FUN_00504018`** (`SYS_EVENT START`, `blx r3` at `0x50408C`): event 2 ×101 in epochs 22038..22139 drove the
+  100-cap retry to the `TIME OUT` log `0xF61E74`, after which nothing re-posts. Event 1 in state 0x13 with
+  sub-state ≠ 8 is a dead end (mask `0x90001`; mailbox `0x11E1300` written once by boot init only).
+  **Lesson:** the static caller census of a SYS_EVENT-registered handler is incomplete — `0x3FD7BC` has a third
+  caller that only the run registers reveal (r14 `0x50408F`). Runs: `e9773-f1` (rung `e9772c-e34002`, all gates
+  zero — the machine is parked from 34002), `e9773-c1` (bounded cold to 22500, `--trace cp`, 248 s).
+- **Current stop (row F31-H19, no probe):** the producer of the LIF SYS_EVENT codes (2, 8, 9, 10) and of the
+  pin/CA-state message is unknown; no re-drive exists after the timeout. **Next step:** find the registration
+  call that subscribes `0x3FD7BC` to codes 1/2/8/9/10 (static: xrefs of the dispatcher's registration function /
+  the handler-table writer around the SYS_EVENT infrastructure at `0x1E396C`), then one bounded cold run through
+  22038..22200 with `regs=r0,r1,r14` on the post path `0x1E396C` to name the posting task. The window precedes
+  every pinned rung, so a cold bounded run is required (reason recorded in the run note). One line, adapted from
+  `notes/e9773/scripts/e9773_cold_run.sh` (WSL; put the new gate file with `0x1E396C regs=r0,r1,r14` in place):
+  `$PY -m tools.research.a6700_gate_run --cold "E9773-H19: name the SYS_EVENT code-2 producer for the LIF handler; window 22038..22139" --preset e9772-head --qbin "$HOME/qemu-a6700-build/bins/lensdet-1521a1ee/qemu-system-aarch64" --cp-backup ms-lg --gates-cp artifacts/a6700-boot/gates/e9773_h19_gates.txt --watch cp:0x194FD10+0x10:w --trace cp --epoch 22200 --prefix e9773 --name h19`
 
 Earlier state (E9767):
 

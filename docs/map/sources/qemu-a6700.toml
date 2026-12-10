@@ -364,6 +364,8 @@ records = [
   # E9771 (static on av-cam.bin + finding runs e9771-r1 / -r2, 2026-12-10): SYS_EVENT op 3 is sent by av-cam's camera V interrupt handler (INTID 32, SYSV +0x000 bit 8); model sysv-camv-irq; the time-stamp exchange runs; next stop mode sequencer module index 2 (claims C9378-C9380).
   "E9771",
   "E9772",
+  # E9773 (static + runs e9773-f1 / e9773-c1, 2026-12-10): LIF sub-state writer decoded (0x3FE3C0 owns 0x194FD18; 0xB->8 waits for the CA-notify flag from queue 0x928708A9, never fires in co-sim); the retry driver is SYS_EVENT code 2 via the indirect dispatcher 0x504018; next stop the SYS_EVENT producer (claims C9383, F31-H19).
+  "E9773",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6477,5 +6479,12 @@ evidence = ["E9772"]
 id = "C9382"
 entities = ["qemu.a6700-cp-machine"]
 status = "open"
-text = "E9772 [O, cold run e9772-c1, epochs 1..38000, no probe; binary lensdet-1521a1ee, emulators e072020]: with the CP Backup overlay ms-lg ([A] input: the 14 map-B lens GPIO items 0xF90AA0, 0xF90AA3..0xF90AAF added to map A) and the model cp-lens-detect-open (P17.21 reads 1 from reset: empty mount [A], default on) the GPIO pairs are loaded and LIF takes the detach branch, but it parks in state 0x13 instead of 0xF1 and module 3 still answers 0x320 to 0x323 (rung e9772c-e36004, sequencer step index 0x18). [U] what moves the LIF sub-state word 0x194FD18 from 0xB to 8, the condition of states 0x13 / 0xF1 in 0x3FD7BC (F31-H18). Rungs e9772c-e34002 / -e36004 are pinned; preset e9772-head."
-evidence = ["E9772"]
+text = "E9772 [O, cold run e9772-c1, epochs 1..38000, no probe; binary lensdet-1521a1ee, emulators e072020]: with the CP Backup overlay ms-lg ([A] input: the 14 map-B lens GPIO items 0xF90AA0, 0xF90AA3..0xF90AAF added to map A) and the model cp-lens-detect-open (P17.21 reads 1 from reset: empty mount [A], default on) the GPIO pairs are loaded and LIF takes the detach branch, but it parks in state 0x13 instead of 0xF1 and module 3 still answers 0x320 to 0x323 (rung e9772c-e36004, sequencer step index 0x18). [U] what moves the LIF sub-state word 0x194FD18 from 0xB to 8, the condition of states 0x13 / 0xF1 in 0x3FD7BC (F31-H18). Rungs e9772c-e34002 / -e36004 are pinned; preset e9772-head. Resolved by E9773 / C9383: the writer is 0x3FE3C0 (0xB->8 store 0x3FEA96, gated by FUN_004001B4 and the notify flag 0x1A64467 from queue 0x928708A9, which never fires in co-sim); the retry driver is SYS_EVENT code 2 via the indirect dispatcher 0x504018, not event 1."
+evidence = ["E9772", "E9773"]
+
+[[claim]]
+id = "C9383"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9773 [O static + runs e9773-f1 / e9773-c1, no probe; binary lensdet-1521a1ee]: the LIF sub-state word 0x194FD18 is written only by 0x3FE3C0 (single call site 0x3FDE22); in the detach cases its 0xB->8 step (store 0x3FEA96) needs FUN_004001B4(0)==1, which with 0x194FD49=1 needs the flag 0x1A64467 set by handler 0x3FD4C8 on CP queue 0x928708A9; the only CP sender is FUN_00BF3C4A (static handler table 0xE82450, pin/CA-state monitor) and it never runs in the co-sim lineage (flag never set in cold run e9772-c1). The detach retries are driven by SYS_EVENT code 2 through the indirect dispatcher FUN_00504018 (r14 0x50408F; event 2 x101 in 22038..22139, retry cap 100, timeout log 0xF61E74, no reset); event 1 in state 0x13 with sub-state != 8 is a dead end (mask 0x90001; mailbox 0x11E1300 written once by boot init only). Lesson: the static caller census of a SYS_EVENT-registered handler is incomplete (Ghidra listed 2 callers of 0x3FD7BC; the dispatcher is a third). [U] producer of the LIF SYS_EVENT codes and of the pin/CA-state message (F31-H19)."
+evidence = ["E9773"]

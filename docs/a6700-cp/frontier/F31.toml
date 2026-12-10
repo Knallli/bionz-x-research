@@ -238,12 +238,25 @@ text = "Decode which module is index 2 and what its response for command 0x23 wa
 [[hypothesis]]
 id = "F31-H18"
 statement = "Current stop (cold run e9772-c1, no probe): with the lens GPIO Backup items (overlay ms-lg) and the lens-detect line reading 'no lens' (cp-lens-detect-open) the LIF state machine 0x3FD7BC leaves 0xF1 but parks in state 0x13 (detach detected). In states 0x13 and 0xF1 it moves on only when the sub-state word 0x194FD18 is 8 (and byte 0x194FD49 is 1); the word holds 0xB in every rung. So capture status byte 2 stays 0 and module 3 keeps answering 0x320 to command 0x323."
-status = "open"
-evidence_for = ["E9772", "C9382"]
+status = "supported"
+evidence_for = ["E9772", "C9382", "E9773", "C9383"]
 evidence_against = []
-owner_note = "[O] rung e9772c-e36004: 0x194FD10 = 0x13, 0x194FD18 = 0xB, 0x194FD49 = 1, 0x167C372 = 0; sequencer step index 0x18, module 3 request 0x323 / response 0x320 (module 12: 0xC01 / 0xC00). [O static] 0x3FD7BC event 1, cases 0x13 / 0x17 / 0xF1: bVar = (0x194FD18 == 8) and 0x194FD49 == 1; then 0x3FE3C0 must return 2 and the state becomes 0 (or 0xF2 after a forced detach). [U] what moves 0x194FD18 from 0xB to 8. Continue with --preset e9772-head --rung e9772c-e34002 (or -e36004)."
+owner_note = "DECIDED by E9773: 0x194FD18 is written only by 0x3FE3C0 (single call site 0x3FDE22); its 0xB->8 step (store 0x3FEA96) needs FUN_004001B4(0) == 1, which with FD49=1 needs the notify flag 0x1A64467 from a message on CP queue 0x928708A9 (handler 0x3FD4C8); the only CP sender is FUN_00BF3C4A (static handler table at 0xE82450, a pin/CA-state monitor) and it never runs in co-sim (flag never set in the whole cold run e9772-c1). The retry loop is driven by SYS_EVENT code 2 through the indirect dispatcher FUN_00504018 (r14 0x50408F; event 2 x101 in 22038..22139, retries to the 100 cap, timeout log 0xF61E74, no reset); event 1 in state 0x13 with sub-state != 8 is a dead end (mask 0x90001, mailbox 0x11E1300 never written). E9772's event-1 wording is corrected. Runs e9773-f1 (rung e9772c-e34002, all gates zero 34002..34800) and e9773-c1 (cold, bounded 22500). Continue with F31-H19."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "a6700_binsearch consts 0x194FD10 (the LIF block base; sites 0x3FD4E8..0x400748 and 0xA7885E..0xA78ED4), a6700_disasm scan of stores to [base, #8], typed C of the writers; then one finding run from e9772c-e34002 with gates on them and --watch cp:0x194FD10+0x10:w"
 text = "Decode the second LIF machine that owns 0x194FD18 (values 8 and 0xB) and what its step from 0xB waits for (a device register, a timer or a message). A device that is missing becomes a model; no value is forced."
+
+[[hypothesis]]
+id = "F31-H19"
+statement = "Current stop (cold run e9773-c1, no probe): the LIF detach retries run on SYS_EVENT code 2 delivered through the indirect dispatcher FUN_00504018 (a registered-handler call the static caller census misses); after the 100-retry TIME OUT at ~22138 nothing re-posts and the machine parks in state 0x13 with sub-state 0xB for the rest of the run. The CA-notify producer (queue 0x928708A9 sender FUN_00BF3C4A, pin/CA-state monitor) and any post-timeout re-drive do not exist in the co-sim lineage."
+status = "open"
+evidence_for = ["E9773"]
+evidence_against = []
+owner_note = "[O] e9773-c1: SM_ENTRY events 1/2/8/9/10 with r14 0xA7A9A3 (tick) and 0x50408F (SYS_EVENT dispatcher 0x504018, string 'SYS_EVENT START' at 0x504090); event 2 x101 drove 0x3FE3C0 x102 with 0x4001B4 x101; notify handlers zero hits; mailbox 0x11E1300 written once (boot init) in e9772-c1. [U] who posts SYS_EVENT code 2 (and 8/9/10) for the LIF handler, and what re-drives LIF after the timeout on real hardware (AP link message or lens/user action). AP user-space literal search for the three queue ids found nothing, but appFw.so is AArch64 and not decoded by the consts scan."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "static: find the register call that subscribes 0x3FD7BC to SYS_EVENT codes 1/2/8/9/10 (the handler table of the dispatcher 0x504018) and the senders of those codes; then one cold bounded finding run through 22038..22200 with the gate at the SYS_EVENT post path 0x1E396C and regs=r0,r1,r14"
+text = "Name the posting task(s) of the LIF SYS_EVENT codes and the producer of the pin/CA-state message. A missing producer becomes a model or a frontier row on the AP side; no value is forced."

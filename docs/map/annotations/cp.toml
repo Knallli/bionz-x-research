@@ -1833,3 +1833,15 @@ evidence = ["E9772"]
 addr = 0x3FD7BC
 text = "E9772: LIF state word 0x194FD10, sub-state 0x194FD18. Event 1 in states 0x13/0x17/0xF1 moves on only when 0x194FD18 == 8 and 0x194FD49 == 1 (then 0x3FE3C0 == 2 gives state 0 or 0xF2). [U] writer of 0x194FD18 (F31-H18)."
 evidence = ["E9772"]
+
+[[function]]
+addr = 0x3FE3C0
+name = "LIF_SubState_Machine"
+comment = "LIF sub-state machine (owner of 0x194FD18); single call site 0x3FDE22 (caseD_2 of LIF::StateMachine). Detach: sub 0 -> teardown -> 0xB; sub 0xB -> FUN_004001B4(0) (CA power request via queue 0x92870849, notify flag 0x1A64467 from queue 0x928708A9); on 1: FDA4=0, FD18=8; else retry cap 100 -> TIME OUT log 0xF61E74."
+evidence = ["E9773"]
+
+[[function]]
+addr = 0x504018
+name = "SYS_EVENT_Dispatcher_Task"
+comment = "SYS_EVENT dispatcher task ('SYS_EVENT START' 0x504090): receives events via FUN_005E15D0(queue,buf,-1) and calls the registered handler indirectly (blx r3 at 0x50408C). Indirect call site of LIF::StateMachine for codes 1/2/8/9/10 arg 0xFF - invisible to the static caller census."
+evidence = ["E9773"]
