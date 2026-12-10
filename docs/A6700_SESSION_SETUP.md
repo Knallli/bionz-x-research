@@ -1071,6 +1071,11 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   census to use when the low half is loaded or computed. The scan reads raw encodings, so data blocks
   cannot hide a site (a Capstone sweep census can); text mode prints 25 partials per file, `--json` all.
   Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
+- **Raw image helpers (Rust only, F-205).** Build: `cargo build --release --manifest-path
+  tools/native/a6700-binsearch/Cargo.toml`; run the binary directly (no Python wrapper):
+  `a6700-binsearch ptr FILE VALUE... [--base B] [--json]` lists every little-endian 64-bit
+  occurrence (any alignment) with file offset and VA; `a6700-binsearch table FILE --off O --size S
+  --count N [--base B] [--json]` dumps fixed-size records as 32-bit words.
 - Engines: the Rust crate `tools/native/a6700-binsearch` (built on first use; `--engine auto`, the
   default) and the pure-Python reference (`--engine python`), which give the same JSON
   (`tests/test_a6700_rootfs_index.py` compares them).
@@ -1381,6 +1386,10 @@ Rules from the friction log:
   hint (futex address) and kernel frames; `--pid` adds that process's VMA table. It reads through
   `a6700_ram --ap --serve` (no second snapshot reader) and stops with exit 2 when an offset check fails;
   offset derivation in the crate README.
+- **Gate hit sequences (Rust only, F-205).** `a6700-gatelog diff RUN_A RUN_B [--side ap|cp]
+  [--regs x0,x30] [--context N]` compares the HIT sequence (label plus the chosen registers) of two
+  runs and prints the first divergence; `a6700-gatelog any-reg RUN VALUE [--side ap|cp]` lists every
+  hit, of any label, whose logged registers hold VALUE. RUN is a run directory or a log file.
 - **One label's hits (F-093, F-092):** `python -m tools.research.a6700_gate_hits RUN LABEL
   [--comp ap|cp] [--deref] [--group-by REG] [--maps FILE]` prints the count, first/last icount and
   ~epoch, an epoch histogram and the distinct values per register. The log (plain or `.gz`) is

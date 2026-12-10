@@ -79,6 +79,9 @@ All commands are `python -m tools.research.<tool>`.
 | Importer, qid or constant search across binaries | `a6700_binsearch importers/qid/consts` |
 | Similar functions in another binary | `derived_ghidra bsim query` |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
+| First difference between two runs' gate hit sequences | `a6700-gatelog diff RUN_A RUN_B --side ap --regs x0,x30` (Rust) |
+| Which gate hit has VALUE in a logged register | `a6700-gatelog any-reg RUN VALUE --side ap` (Rust) |
+| 64-bit pointer search / table of records in a raw image | `a6700-binsearch ptr FILE VALUE... --base B`, `a6700-binsearch table FILE --off O --size S --count N` (Rust) |
 
 Example of the ledger write path (setup section 2.12):
 `python -m tools.research.annotations add cp function --addr 0x... --name NS::Cls::m --evidence E####`.

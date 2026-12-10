@@ -406,11 +406,8 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Category: ad-hoc-tool
 - Status: open
 - Occurrences:
-  - 2026-12-10 E9771 `notes/e9771/scripts/seqdiff.sh`: gate hit sequence of two runs as `name x0 x30`, first divergence. Sketch: `a6700-gatelog diff RUN_A RUN_B --side ap|cp [--regs x0,x30]`.
   - 2026-12-10 E9771 `notes/e9771/scripts/probe_cmp2.sh`, `p34k.sh`: link model log lines of a run for one queue id or one length, with epoch. Sketch: `a6700_link log RUN --queue ID [--len N] [--epoch A..B]` (the module `a6700_link` has no CLI today).
-  - 2026-12-10 E9771 `notes/e9771/scripts/ptrscan.py`, `tabdump.py`: 64-bit pointer search in a raw image and a dump of a table of fixed-size records. Sketch: `a6700-binsearch ptr FILE VALUE...` and `a6700-binsearch table FILE --off O --size S --count N [--base B]`.
   - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id. Sketch: part of `a6700_qid` (F-201): `--kernel-callers`.
-  - 2026-12-10 E9771 `notes/e9771/scripts/khits.sh`: three `a6700_gate_hits --group-by` calls plus a grep for one value in any register. Sketch: `a6700_gate_hits RUN --any-reg VALUE` (all labels, hits whose logged registers hold VALUE).
 
 ### F-206 A layout-neutral model change is not obvious before the build
 - Type: improvement

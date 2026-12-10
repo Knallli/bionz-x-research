@@ -1,6 +1,8 @@
 //! Tabulate one label of a `pc_gate_trace` log (`pc_gates.log`, plain or `.gz`) in one stream.
 //!
-//! Usage: a6700-gatelog LABEL [LOG|-]
+//! Usage: a6700-gatelog LABEL [LOG|-]   (tabulate; JSON)
+//!        a6700-gatelog diff RUN_A RUN_B [--side ap|cp] [--regs x0,x30] [--context N]   (F-205)
+//!        a6700-gatelog any-reg RUN VALUE [--side ap|cp]                                 (F-205)
 //!
 //! The JSON written to stdout is the contract shared with the pure-Python fallback
 //! (`tools/research/a6700_gate_hits.py`, `tabulate_lines`); both must give the same result.
@@ -11,6 +13,8 @@
 //! * DEREF / DEREF2 lines: the `data` value (keys `deref`, `deref2`);
 //! * the GATE line (plugin exit, authoritative hit count) and the EXIT `total_icount`.
 //! The hit icounts are binned into HIST_BINS equal bins between the first and last icount.
+
+mod seqlog;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -45,6 +49,12 @@ fn esc(s: &str) -> String {
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
+    if matches!(args.get(1).map(String::as_str), Some("diff" | "any-reg")) {
+        return match seqlog::run(&args[1..]) {
+            Ok(t) => { print!("{t}"); ExitCode::SUCCESS }
+            Err(e) => { eprintln!("a6700-gatelog: {e}"); ExitCode::from(2) }
+        };
+    }
     if args.len() < 2 || args.len() > 3 {
         eprintln!("usage: a6700-gatelog LABEL [LOG|-]");
         return ExitCode::from(2);

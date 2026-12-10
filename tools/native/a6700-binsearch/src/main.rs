@@ -4,6 +4,8 @@
 //!   a6700-binsearch importers SYMBOL ROOT
 //!   a6700-binsearch qid QID ROOT WINDOW
 //!   a6700-binsearch consts VALUE WINDOW (--root ROOT | --file PATH [--base B --arch a64|thumb|arm])
+//!   a6700-binsearch ptr FILE VALUE... [--base B] [--json]          (Rust only, F-205; text by default)
+//!   a6700-binsearch table FILE --off O --size S --count N [--base B] [--json]
 //!   a6700-binsearch rootfs-index ROOT OUTDIR
 //!   a6700-binsearch rootfs-modules INDEXDIR BLOCKS
 //!
@@ -12,6 +14,7 @@
 
 mod elf;
 mod json;
+mod rawimg;
 mod rootidx;
 mod scan;
 
@@ -89,6 +92,48 @@ fn run(a: &[String]) -> Result<String, String> {
                 }
             }
             Ok(json::arr(&rows))
+        }
+        "ptr" => {
+            need(3)?;
+            let data = fs::read(&a[1]).map_err(|e| format!("{}: {e}", a[1]))?;
+            let (mut base, mut json, mut vals) = (0u64, false, Vec::new());
+            let mut i = 2;
+            while i < a.len() {
+                match a[i].as_str() {
+                    "--json" => json = true,
+                    "--base" => { i += 1; base = int(a.get(i).ok_or("--base needs a value")?)?; }
+                    v => vals.push(int(v)?),
+                }
+                i += 1;
+            }
+            if vals.is_empty() { return Err("ptr needs at least one VALUE".into()); }
+            Ok(if json { rawimg::ptr(&data, base, &vals) } else { rawimg::ptr_text(&data, base, &vals) })
+        }
+        "table" => {
+            need(2)?;
+            let data = fs::read(&a[1]).map_err(|e| format!("{}: {e}", a[1]))?;
+            let (mut base, mut json) = (0u64, false);
+            let (mut off, mut size, mut count) = (None, None, None);
+            let mut i = 2;
+            while i < a.len() {
+                let key = a[i].as_str();
+                if key == "--json" {
+                    json = true;
+                    i += 1;
+                    continue;
+                }
+                let v = int(a.get(i + 1).ok_or_else(|| format!("{key} needs a value"))?)?;
+                match key {
+                    "--base" => base = v,
+                    "--off" => off = Some(v as usize),
+                    "--size" => size = Some(v as usize),
+                    "--count" => count = Some(v as usize),
+                    o => return Err(format!("unknown option {o}")),
+                }
+                i += 2;
+            }
+            let (off, size, count) = (off.ok_or("table needs --off")?, size.ok_or("table needs --size")?, count.ok_or("table needs --count")?);
+            if json { rawimg::table(&data, base, off, size, count) } else { rawimg::table_text(&data, off, size, count) }
         }
         "rootfs-index" => { need(3)?; rootidx::build(Path::new(&a[1]), Path::new(&a[2])) }
         "rootfs-modules" => {
