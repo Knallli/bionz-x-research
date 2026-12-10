@@ -135,7 +135,8 @@ button; front dial next to C2. The mode dial has AUTO, P, A, S, M and 1, 2, 3 (m
 dial selects Photo / Video / S&Q. On the back: MENU, AF-ON, Fn, a control wheel (DISP up, ISO right, drive/self-timer left,
 exposure comp down, centre button), Play, C3/trash, a rear dial at the top-right edge, a vari-angle screen and an EVF with an
 eye sensor. The mode dial and drive mode reach the CP through C16 (stub). **No hardware path for the Photo/Video/S&Q ring
-is mapped yet** (not in C16-C18).
+is mapped yet** (not in C16-C18). Control state during the live dumps (owner): mode dial **A**, ring on **Photo**, power
+**ON**; a dial or ring model uses these as its reference values.
 
 ## 5. Memory and storage (R2)
 
