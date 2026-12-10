@@ -40,7 +40,7 @@
     "dmm-idt": {
       "title": "DMM pools and the IDT_CAM/DMM coupling (Discord #dmm-ko + #idtdmm)",
       "doc": "docs/map/dmm-idt.md",
-      "reviewed": "2026-12-07",
+      "reviewed": "2026-12-09",
       "evidence_span": "see record index"
     },
     "firmware-dumps": {
@@ -100,7 +100,7 @@
     "mods": {
       "title": "Mod Loader and firmware mods",
       "doc": "docs/map/mods.md",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-07",
       "evidence_span": "see record index"
     },
     "native-debugger": {
@@ -130,8 +130,8 @@
     "qemu-a7c": {
       "title": "QEMU sony-a7c machine",
       "doc": "docs/map/qemu-a7c.md",
-      "reviewed": "2026-12-07",
-      "evidence_span": "E0828-E0839, E9317-E9318"
+      "reviewed": "2026-12-09",
+      "evidence_span": "E0828-E0839, E0888-E0892, E9317-E9318"
     },
     "spica": {
       "title": "SPICA and CCNR blocks at 0xF3810000 and 0xF3850000",
@@ -963,7 +963,12 @@
         "DMM37",
         "DMM38",
         "DMM39",
-        "DMM44"
+        "DMM44",
+        "DMM2780A",
+        "DMM2783",
+        "DMM2784",
+        "DMM2785",
+        "DMM2786"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1001,7 +1006,9 @@
         "DMM31",
         "DMM37",
         "DMM39",
-        "DMM44"
+        "DMM44",
+        "DMM2780A",
+        "DMM2783"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1035,7 +1042,18 @@
         "DMM30",
         "DMM31",
         "DMM32",
-        "DMM33"
+        "DMM33",
+        "DMM2781",
+        "DMM2781M3",
+        "DMM2781M3POST",
+        "DMM2781VDF",
+        "DMM2781COLD7C",
+        "DMM2781SYNC7M3",
+        "DMM2781FULL7M3",
+        "DMM2783",
+        "DMM2784",
+        "DMM2785",
+        "DMM2786"
       ],
       "inactive_claims": []
     },
@@ -1060,7 +1078,9 @@
         "DMM27",
         "DMM30",
         "DMM33",
-        "DMM37"
+        "DMM37",
+        "DMM2780A",
+        "DMM2780B"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1106,7 +1126,20 @@
         "DMM34",
         "DMM38",
         "DMM39",
-        "DMM44"
+        "DMM44",
+        "DMM2780A",
+        "DMM2780B",
+        "DMM2781",
+        "DMM2781M3",
+        "DMM2781M3POST",
+        "DMM2781VDF",
+        "DMM2781COLD7C",
+        "DMM2781SYNC7M3",
+        "DMM2781FULL7M3",
+        "DMM2783",
+        "DMM2784",
+        "DMM2785",
+        "DMM2786"
       ],
       "inactive_claims": [
         "DMM40",
@@ -1221,7 +1254,14 @@
         "DMM24",
         "DMM25",
         "DMM26",
-        "DMM34"
+        "DMM34",
+        "DMM2780B",
+        "DMM2781",
+        "DMM2781M3",
+        "DMM2781M3POST",
+        "DMM2781COLD7C",
+        "DMM2781SYNC7M3",
+        "DMM2781FULL7M3"
       ],
       "inactive_claims": []
     },
@@ -1801,7 +1841,13 @@
         "C8546",
         "C8568",
         "C8569",
-        "C8571"
+        "C8571",
+        "C8572",
+        "C8589",
+        "C9630",
+        "C8594",
+        "C8595",
+        "C8596"
       ],
       "inactive_claims": [
         "R01",
@@ -4404,7 +4450,26 @@
         "MPR46",
         "MPR47",
         "MPR48",
-        "MPR49"
+        "MPR49",
+        "MPR52",
+        "MPR55",
+        "MPR56",
+        "MPR57",
+        "MPR58",
+        "MPR59",
+        "MPR60",
+        "MPR62",
+        "MPR63",
+        "MPR65",
+        "MPR66",
+        "MPR67",
+        "MPR68",
+        "MPR69",
+        "MPR70",
+        "MPR71",
+        "MPR72",
+        "MPR73",
+        "MPR74"
       ],
       "inactive_claims": [
         "MPR36",
@@ -4495,7 +4560,12 @@
         "MPR26",
         "MPR30",
         "MPR32",
-        "MPR50"
+        "MPR50",
+        "MPR51",
+        "MPR61",
+        "MPR53",
+        "MPR54",
+        "MPR64"
       ],
       "inactive_claims": []
     },
@@ -5243,14 +5313,16 @@
         "C9116",
         "C9117",
         "C9132",
-        "C9133",
+        "C_A7C_LOADER_203",
         "C9134",
         "C9135",
         "C9137",
-        "C9138"
+        "C9138",
+        "C_MODS_A7C_AUTO_EVAL"
       ],
       "inactive_claims": [
         "C18",
+        "C9133",
         "C9136"
       ]
     },
@@ -5388,7 +5460,8 @@
         "C998",
         "C37",
         "C40",
-        "C46"
+        "C46",
+        "C_MODS_A7C_AUTO_EVAL"
       ],
       "inactive_claims": []
     },
@@ -7002,7 +7075,9 @@
         "C7055",
         "C7056",
         "C7057",
-        "C7058"
+        "C7058",
+        "C7059",
+        "C7060"
       ],
       "inactive_claims": [
         "R06",
@@ -9010,6 +9085,11 @@
         "C4",
         "C6",
         "C7",
+        "C_A7C_0888",
+        "C_A7C_0889",
+        "C_A7C_0890",
+        "C_A7C_0891",
+        "C_A7C_0892",
         "QA701",
         "QA702",
         "QA703"
@@ -9943,7 +10023,9 @@
       ],
       "anchor": "uxcscn.md#uxcscn-libobj-parser",
       "active_claims": [
-        "UXC02"
+        "UXC02",
+        "UXC06",
+        "UXC07"
       ],
       "inactive_claims": []
     },
@@ -9994,7 +10076,9 @@
       ],
       "anchor": "uxcscn.md#uxcscn-scene-records",
       "active_claims": [
-        "UXC05"
+        "UXC05",
+        "UXC06",
+        "UXC07"
       ],
       "inactive_claims": []
     },
@@ -22447,12 +22531,6 @@
         "id": "C6",
         "file": "0828-ilce-7c-203-sony-a7c-bringup-and-phase3-boundaries.md",
         "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a7c",
-        "kind": "frontier",
-        "id": "F2",
-        "file": "0828-ilce-7c-203-sony-a7c-bringup-and-phase3-boundaries.md"
       }
     ],
     "E0829": [
@@ -22541,6 +22619,12 @@
         "id": "C9112",
         "file": "0834-a7c-203-and-a7m3-404-pa-to-va-universal-mods-and-ctrl2key-shrink.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0834-a7c-203-and-a7m3-404-pa-to-va-universal-mods-and-ctrl2key-shrink.md"
       }
     ],
     "E0835": [
@@ -22595,6 +22679,12 @@
         "id": "C9117",
         "file": "0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md"
       }
     ],
     "E0841": [
@@ -22610,7 +22700,27 @@
         "kind": "claim",
         "id": "C9133",
         "file": "0841-a7c-203-cine422-silent-wifisync-and-qemu-e2e.md",
+        "status": "refuted"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C_A7C_LOADER_203",
+        "file": "0841-a7c-203-cine422-silent-wifisync-and-qemu-e2e.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0888",
+        "file": "0841-a7c-203-cine422-silent-wifisync-and-qemu-e2e.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0841-a7c-203-cine422-silent-wifisync-and-qemu-e2e.md"
       }
     ],
     "E0842": [
@@ -23820,6 +23930,95 @@
         "id": "VCD41",
         "file": "0887-vcdcodec-mips32-unicorn-replay-ledger-and-sabin-subimage-decode.md",
         "status": "verified-offline"
+      }
+    ],
+    "E0888": [
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C_A7C_LOADER_203",
+        "file": "0888-ilce-7c-203-automated-filmsims-verification.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C_MODS_A7C_AUTO_EVAL",
+        "file": "0888-ilce-7c-203-automated-filmsims-verification.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0888",
+        "file": "0888-ilce-7c-203-shutter-key-identity.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0888-ilce-7c-203-shutter-key-identity.md"
+      }
+    ],
+    "E0889": [
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0889",
+        "file": "0889-ilce-7c-203-fn-shutter-and-capture-admission.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0889-ilce-7c-203-fn-shutter-and-capture-admission.md"
+      }
+    ],
+    "E0890": [
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0890",
+        "file": "0890-ilce-7c-203-self-timer-request-and-card.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0890-ilce-7c-203-self-timer-request-and-card.md"
+      }
+    ],
+    "E0891": [
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0891",
+        "file": "0891-ilce-7c-203-self-timer-receiver-and-pending-event.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0891-ilce-7c-203-self-timer-receiver-and-pending-event.md"
+      }
+    ],
+    "E0892": [
+      {
+        "area": "qemu-a7c",
+        "kind": "claim",
+        "id": "C_A7C_0892",
+        "file": "0892-ilce-7c-203-self-timer-and-media-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a7c",
+        "kind": "frontier",
+        "id": "F2",
+        "file": "0892-ilce-7c-203-self-timer-and-media-output.md"
       }
     ],
     "E1777": [
@@ -37490,6 +37689,127 @@
         "status": "verified-offline"
       }
     ],
+    "E2780": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2780A",
+        "file": "2780-idtdmm-d2b-avcam-path-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2780B",
+        "file": "2780-idtdmm-d2b-avcam-path-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "frontier",
+        "id": "F01",
+        "file": "2780-dmm-package-matrices-and-a7c-shutter-control.md"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "2780-dmm-package-matrices-and-a7c-shutter-control.md"
+      }
+    ],
+    "E2781": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781M3",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781M3POST",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781VDF",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781COLD7C",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781SYNC7M3",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2781FULL7M3",
+        "file": "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "dmm-idt",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "2781-dmm-post-capture-handle-release.md"
+      }
+    ],
+    "E2783": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2783",
+        "file": "2783-idtdmm-d2b-pa0-grants-root-0x45a-base.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2784": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2784",
+        "file": "2784-idtdmm-d2b-avcam-wrapper-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2785": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2785",
+        "file": "2785-idtdmm-d2b-avcam-wrapper-register-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2786": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2786",
+        "file": "2786-idtdmm-d2b-avcam-wrapper-literal-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
     "E2830": [
       {
         "area": "imaging-pipeline",
@@ -37756,6 +38076,211 @@
         "kind": "claim",
         "id": "MPR50",
         "file": "2891-avc1-ifo-field-direction.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2892": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR61",
+        "file": "2892-visual-sample-entry-dimensions.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2893": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR52",
+        "file": "2893-ifo-frame-rate-namespaces.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2894": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C424",
+        "file": "2894-visual-entry-descriptor-producer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR53",
+        "file": "2894-visual-entry-descriptor-producer.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2895": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR54",
+        "file": "2895-visual-descriptor-input-layouts.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2896": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR55",
+        "file": "2896-encstart-geometry-packet.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2897": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR56",
+        "file": "2897-playback-metadata-flags.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2898": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR57",
+        "file": "2898-mprif-record-parameter-boundaries.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2899": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR58",
+        "file": "2899-file-read-size-stat-output.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2900": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR59",
+        "file": "2900-ifo-clip-status-protect-info.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2901": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR60",
+        "file": "2901-highlight-status-and-dubbing-errors.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2902": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR62",
+        "file": "2902-monitor-quality-color-still-aspect.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2903": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR63",
+        "file": "2903-avchd-m2ps-date-gps-handoffs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2904": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR65",
+        "file": "2904-encoder-dispatch-lengths.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2905": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR66",
+        "file": "2905-planning-metadata-dispatch.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2906": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR67",
+        "file": "2906-audio-decoder-request-layouts.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2907": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR68",
+        "file": "2907-record-aspect-definition-setters.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2908": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR69",
+        "file": "2908-record-color-depth-quality.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2909": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR70",
+        "file": "2909-movie-inhibition-remain-requests.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2910": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR71",
+        "file": "2910-avchd-m2ps-content-extents.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2911": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR72",
+        "file": "2911-still-playback-geometry-layouts.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2912": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR73",
+        "file": "2912-mp4-auto-divided-group-request.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2913": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR74",
+        "file": "2913-record-scan-crank-xvycc.md",
         "status": "verified-offline"
       }
     ],
@@ -41239,6 +41764,13 @@
         "id": "C7056",
         "file": "7056-avcam-s2a-7bin-tags-closure.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6400",
+        "kind": "claim",
+        "id": "C7059",
+        "file": "7056-avcam-s2a-7bin-tags-closure.md",
+        "status": "verified-offline"
       }
     ],
     "E7057": [
@@ -41263,6 +41795,38 @@
         "kind": "claim",
         "id": "C7058",
         "file": "7058-avcam-linked-v14-blx-vfp-and-litpool-audit.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6400",
+        "kind": "claim",
+        "id": "C7060",
+        "file": "7058-avcam-linked-v14-blx-vfp-and-litpool-audit.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E7059": [
+      {
+        "area": "qemu-a6400",
+        "kind": "claim",
+        "id": "C7059",
+        "file": "7059-avcam-nsx-opd-cdiag-error-10bin-tags-closure.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6400",
+        "kind": "claim",
+        "id": "C7060",
+        "file": "7059-avcam-nsx-opd-cdiag-error-10bin-tags-closure.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E7060": [
+      {
+        "area": "qemu-a6400",
+        "kind": "claim",
+        "id": "C7060",
+        "file": "7060-avcam-linked-scale-engine-v15-upgrades.md",
         "status": "verified-offline"
       }
     ],
@@ -43198,6 +43762,15 @@
         "status": "verified-offline"
       }
     ],
+    "E8571": [
+      {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C8572",
+        "file": "8571-libobj-o2a-camera-profile-and-models.md",
+        "status": "verified-offline"
+      }
+    ],
     "E8580": [
       {
         "area": "l3-userspace",
@@ -43267,6 +43840,40 @@
         "kind": "claim",
         "id": "C8587",
         "file": "8587-libobj-scrollbar-lines.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E8588": [
+      {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C8589",
+        "file": "8588-libobj-o9r-objplayer-moncmd-tags.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E8589": [
+      {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C8594",
+        "file": "8589-libobj-o9r-getstillremain-param-tags.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C8596",
+        "file": "8589-libobj-o9r-objconverter-moncmd-tags.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E8590": [
+      {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C8595",
+        "file": "8590-libobj-o9r-send-deliver-tags.md",
         "status": "verified-offline"
       }
     ],
@@ -53466,6 +54073,13 @@
     ],
     "E9572": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR51",
+        "file": "9572-libmpr-m2b-mp4filelib-localcache-codec-tags.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9139",
@@ -53478,6 +54092,22 @@
         "id": "C9140",
         "file": "9572-a6700-e9567-stall-correction-queue-0-worker-returns-and-sequence-boot-runs-only-at-icount-1718-m-in-forward-run-to-epoch-40000.md",
         "status": "open"
+      },
+      {
+        "area": "uxcscn",
+        "kind": "claim",
+        "id": "UXC06",
+        "file": "9572-uxcscn-movie-scene-record-locations.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9573": [
+      {
+        "area": "uxcscn",
+        "kind": "claim",
+        "id": "UXC07",
+        "file": "9573-uxcscn-three-shard-mode0-lookup.md",
+        "status": "verified-offline"
       }
     ],
     "E9575": [
@@ -54931,6 +55561,13 @@
     ],
     "E9630": [
       {
+        "area": "l3-userspace",
+        "kind": "claim",
+        "id": "C9630",
+        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9222",
@@ -54994,6 +55631,13 @@
       }
     ],
     "E9631": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR64",
+        "file": "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -59961,8 +60605,14 @@
     "0867-libmpr-zve10-5th-body-m2d-gate6-and-tkhd-caller-trace.md": [
       "libmpr"
     ],
+    "0868-ilce-7m3-404-cine422-address-audit-and-arrivederci-scope.md": [
+      "qemu-a6400"
+    ],
     "0868-vcdcodec-c1c-mailbox-c2a-limits-and-c2b-vbb-decode.md": [
       "vcdcodec"
+    ],
+    "0869-ilce-7m3-404-color-mods-movie-osd-picture-profile-preset-key.md": [
+      "qemu-a6400"
     ],
     "0869-spica-p2a-dual-stripe-p2b-ycpin-callers-and-p1c-tap-copy-decode.md": [
       "spica"
@@ -59970,11 +60620,23 @@
     "0870-dmm-592-unit-census-a7m3-parse-and-live-proc-udm-units.md": [
       "dmm-idt"
     ],
+    "0870-ilce-7m3-404-film-sims-3d-movie-colour-path.md": [
+      "qemu-a6400"
+    ],
     "0871-dmm-avcam-allocnew-wrapper-census-and-d1a-d1b-idt-decode.md": [
       "dmm-idt"
     ],
+    "0871-ilce-7m3-404-video-unlock-mods.md": [
+      "qemu-a6400"
+    ],
     "0872-dmm-d1a-idt-consumer-d2a-parsers-and-userspace-unit-census.md": [
       "dmm-idt"
+    ],
+    "0872-ilce-7m3-android-loader-ui-redesign.md": [
+      "qemu-a6400"
+    ],
+    "0873-ilce-7m3-404-arrivederci-full-colour-matrix.md": [
+      "qemu-a6400"
     ],
     "0873-vcdcodec-boot-mailbox-vui-and-sabin-container-decode.md": [
       "vcdcodec"
@@ -60023,6 +60685,24 @@
     ],
     "0887-vcdcodec-mips32-unicorn-replay-ledger-and-sabin-subimage-decode.md": [
       "vcdcodec"
+    ],
+    "0888-ilce-7c-203-automated-filmsims-verification.md": [
+      "mods"
+    ],
+    "0888-ilce-7c-203-shutter-key-identity.md": [
+      "qemu-a7c"
+    ],
+    "0889-ilce-7c-203-fn-shutter-and-capture-admission.md": [
+      "qemu-a7c"
+    ],
+    "0890-ilce-7c-203-self-timer-request-and-card.md": [
+      "qemu-a7c"
+    ],
+    "0891-ilce-7c-203-self-timer-receiver-and-pending-event.md": [
+      "qemu-a7c"
+    ],
+    "0892-ilce-7c-203-self-timer-and-media-output.md": [
+      "qemu-a7c"
     ],
     "1777-avcam-compound-imaging-and-lens-correction.md": [
       "qemu-a6400"
@@ -63341,6 +64021,54 @@
     "2772-idtdmm-d2b-static-consumer-ceiling-and-table-index-sinks.md": [
       "dmm-idt"
     ],
+    "2773-idtdmm-e0886-strict-bar-reconciliation.md": [
+      "dmm-idt"
+    ],
+    "2774-idtdmm-d1b-idt-register-two-sided-replay.md": [
+      "dmm-idt"
+    ],
+    "2775-idtdmm-d1c-idt-init-vs-dfe-denali-replay.md": [
+      "dmm-idt"
+    ],
+    "2776-idtdmm-d1a-idt-load-pa-backup-and-noncache-window.md": [
+      "dmm-idt"
+    ],
+    "2777-idtdmm-d1a-idt-block-handoff-whole-image.md": [
+      "dmm-idt"
+    ],
+    "2778-idtdmm-d9r-e0b00-wrapper-route-replay.md": [
+      "dmm-idt"
+    ],
+    "2779-idtdmm-d2b-avcam-site-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2780-dmm-package-matrices-and-a7c-shutter-control.md": [
+      "dmm-idt"
+    ],
+    "2780-idtdmm-d2b-avcam-path-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2781-dmm-post-capture-handle-release.md": [
+      "dmm-idt"
+    ],
+    "2781-idtdmm-d2b-avcam-table-and-mode-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2782-idtdmm-d2b-avcam-list-and-mode-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2783-idtdmm-d2b-pa0-grants-root-0x45a-base.md": [
+      "dmm-idt"
+    ],
+    "2784-idtdmm-d2b-avcam-wrapper-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2785-idtdmm-d2b-avcam-wrapper-register-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2786-idtdmm-d2b-avcam-wrapper-literal-grants-replay.md": [
+      "dmm-idt"
+    ],
     "2810-avcam-2e-audioip-9e64-span-and-page-coverage.md": [
       "qemu-a6400"
     ],
@@ -63429,6 +64157,72 @@
       "libmpr"
     ],
     "2891-avc1-ifo-field-direction.md": [
+      "libmpr"
+    ],
+    "2892-visual-sample-entry-dimensions.md": [
+      "libmpr"
+    ],
+    "2893-ifo-frame-rate-namespaces.md": [
+      "libmpr"
+    ],
+    "2894-visual-entry-descriptor-producer.md": [
+      "libmpr"
+    ],
+    "2895-visual-descriptor-input-layouts.md": [
+      "libmpr"
+    ],
+    "2896-encstart-geometry-packet.md": [
+      "libmpr"
+    ],
+    "2897-playback-metadata-flags.md": [
+      "libmpr"
+    ],
+    "2898-mprif-record-parameter-boundaries.md": [
+      "libmpr"
+    ],
+    "2899-file-read-size-stat-output.md": [
+      "libmpr"
+    ],
+    "2900-ifo-clip-status-protect-info.md": [
+      "libmpr"
+    ],
+    "2901-highlight-status-and-dubbing-errors.md": [
+      "libmpr"
+    ],
+    "2902-monitor-quality-color-still-aspect.md": [
+      "libmpr"
+    ],
+    "2903-avchd-m2ps-date-gps-handoffs.md": [
+      "libmpr"
+    ],
+    "2904-encoder-dispatch-lengths.md": [
+      "libmpr"
+    ],
+    "2905-planning-metadata-dispatch.md": [
+      "libmpr"
+    ],
+    "2906-audio-decoder-request-layouts.md": [
+      "libmpr"
+    ],
+    "2907-record-aspect-definition-setters.md": [
+      "libmpr"
+    ],
+    "2908-record-color-depth-quality.md": [
+      "libmpr"
+    ],
+    "2909-movie-inhibition-remain-requests.md": [
+      "libmpr"
+    ],
+    "2910-avchd-m2ps-content-extents.md": [
+      "libmpr"
+    ],
+    "2911-still-playback-geometry-layouts.md": [
+      "libmpr"
+    ],
+    "2912-mp4-auto-divided-group-request.md": [
+      "libmpr"
+    ],
+    "2913-record-scan-crank-xvycc.md": [
       "libmpr"
     ],
     "3000-avcam-dma-coherency-abi-closure.md": [
@@ -64008,6 +64802,12 @@
     "7058-avcam-linked-v14-blx-vfp-and-litpool-audit.md": [
       "qemu-a6400"
     ],
+    "7059-avcam-nsx-opd-cdiag-error-10bin-tags-closure.md": [
+      "qemu-a6400"
+    ],
+    "7060-avcam-linked-scale-engine-v15-upgrades.md": [
+      "qemu-a6400"
+    ],
     "8100-dfeout-o2b-outsgc-mwrap-object-base-census.md": [
       "dfeout",
       "imaging-pipeline"
@@ -64413,6 +65213,9 @@
     "8570-libobj-o2a-model-factories-a.md": [
       "l3-userspace"
     ],
+    "8571-libobj-o2a-camera-profile-and-models.md": [
+      "l3-userspace"
+    ],
     "8580-libobj-gallery-coordinates.md": [
       "l3-userspace"
     ],
@@ -64435,6 +65238,18 @@
       "l3-userspace"
     ],
     "8587-libobj-scrollbar-lines.md": [
+      "l3-userspace"
+    ],
+    "8588-libobj-o9r-objplayer-moncmd-tags.md": [
+      "l3-userspace"
+    ],
+    "8589-libobj-o9r-getstillremain-param-tags.md": [
+      "l3-userspace"
+    ],
+    "8589-libobj-o9r-objconverter-moncmd-tags.md": [
+      "l3-userspace"
+    ],
+    "8590-libobj-o9r-send-deliver-tags.md": [
       "l3-userspace"
     ],
     "9001-l3-grm-osd-unit-4092e-refusal-and-newselect-timer-fix.md": [
@@ -65552,6 +66367,15 @@
     "9572-a6700-e9567-stall-correction-queue-0-worker-returns-and-sequence-boot-runs-only-at-icount-1718-m-in-forward-run-to-epoch-40000.md": [
       "qemu-a6700"
     ],
+    "9572-libmpr-m2b-mp4filelib-localcache-codec-tags.md": [
+      "libmpr"
+    ],
+    "9572-uxcscn-movie-scene-record-locations.md": [
+      "uxcscn"
+    ],
+    "9573-uxcscn-three-shard-mode0-lookup.md": [
+      "uxcscn"
+    ],
     "9575-a6700-run-i-passes-r0-to-r5-at-about-106-m-per-cp-round-trip-then-blocks-in-the-dataflowinfra-connect-infra-pin-receive-on-channel-1.md": [
       "qemu-a6700"
     ],
@@ -65706,9 +66530,17 @@
       "qemu-a6700"
     ],
     "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md": [
+      "l3-userspace",
+      "qemu-a6700"
+    ],
+    "9630-libobj-o2a-media-models.md": [
       "qemu-a6700"
     ],
     "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md": [
+      "qemu-a6700"
+    ],
+    "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md": [
+      "libmpr",
       "qemu-a6700"
     ],
     "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md": [
@@ -66006,6 +66838,9 @@
     ],
     "notes/2026-11-21-l3-osd-progress.md": [
       "l3-userspace"
+    ],
+    "notes/2026-12-08-multibody-liro-cc-and-zerotouch-learnings.md": [
+      "platform-multidevice"
     ],
     "notes/README.md": [
       "platform-multidevice"

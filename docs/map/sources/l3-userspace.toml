@@ -87,7 +87,7 @@ records = [
   "E8544",
   "E8545",
   "E8567",
-  "E9630",
+  "E9630:a6700",
   "E8555",
   "E8547",
   "E8548",
@@ -1447,8 +1447,8 @@ evidence = ["E8588"]
 id = "C9630"
 entities = ["lib.libobj"]
 status = "verified-offline"
-text = "Shard O2A (`docs/libobj-map/shards/O2A_model_camera_media.json`) reads four `ModelMedia*ToInstance` exports (`ModelMediaExtStorageToInstance` `0x005dbca4`, `ModelMediaFinalizeToInstance` `0x00606d14`, `ModelMediaIptcToInstance` `0x00607298`, `ModelMediaPmbpToInstance` `0x00607bd0`) and four matching `[TAG]` entries (`M_MEDIA_EXT_STORAGE`, `M_MEDIA_FINALIZE`, `M_MEDIA_IPTC`, `M_MEDIA_PMBP`) in full from updater 2.00 `libObj.so` (`60ffd2b0...`, load base 0) and moves all 8 items `LOCATED -> DECOMPILED` (E9630). The factories allocate `0xa8` (`ModelMediaExtStorage`) or `0x84` bytes (`ModelMediaFinalize`, `ModelMediaIptc`, `ModelMediaPmbp`), install primary (`+0x08`) and secondary (`+0x1c0`/`+0x5c`, `-0x24` `this`-adjust) vtables, and dispatch `MWF::ObjMsg(0x3800, 1)` (`ParamId` `0x1001`) or `PrmObjMsg::GET(0x16060001)` commands (`0x23`, `0x24`, `0x46`). No function count moves and nothing is `SPEC_READY` (no Unicorn replay)."
-evidence = ["E9630"]
+text = "Shard O2A (`docs/libobj-map/shards/O2A_model_camera_media.json`) reads four `ModelMedia*ToInstance` exports (`ModelMediaExtStorageToInstance` `0x005dbca4`, `ModelMediaFinalizeToInstance` `0x00606d14`, `ModelMediaIptcToInstance` `0x00607298`, `ModelMediaPmbpToInstance` `0x00607bd0`) and four matching `[TAG]` entries (`M_MEDIA_EXT_STORAGE`, `M_MEDIA_FINALIZE`, `M_MEDIA_IPTC`, `M_MEDIA_PMBP`) in full from updater 2.00 `libObj.so` (`60ffd2b0...`, load base 0) and moves all 8 items `LOCATED -> DECOMPILED` (E9630:a6700). The factories allocate `0xa8` (`ModelMediaExtStorage`) or `0x84` bytes (`ModelMediaFinalize`, `ModelMediaIptc`, `ModelMediaPmbp`), install primary (`+0x08`) and secondary (`+0x1c0`/`+0x5c`, `-0x24` `this`-adjust) vtables, and dispatch `MWF::ObjMsg(0x3800, 1)` (`ParamId` `0x1001`) or `PrmObjMsg::GET(0x16060001)` commands (`0x23`, `0x24`, `0x46`). No function count moves and nothing is `SPEC_READY` (no Unicorn replay)."
+evidence = ["E9630:a6700"]
 
 [[claim]]
 id = "C8594"
