@@ -2480,7 +2480,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--gates-ap", help="AP gate file")
     ap.add_argument("--epoch", type=int, default=60000, help="stop epoch (default 60000)")
     ap.add_argument("--name", help="run name; the run directory is <prefix>-<name>")
-    ap.add_argument("--budget", type=int, default=3000, help="guest seconds budget for the launcher")
+    ap.add_argument("--budget", type=int, default=3000, help="absolute guest seconds budget for the launcher (not relative to a loaded rung); "
+                         "must exceed the rung epoch / 1000 (epoch = 1 ms of guest time)")
     ap.add_argument("--prefix", default="gate", help="run directory prefix (default gate)")
     ap.add_argument("--hung-after", type=float, default=300.0,
                     help="wall seconds without epoch progress (including the rung load) before a run "

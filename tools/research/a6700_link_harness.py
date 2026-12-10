@@ -2929,7 +2929,7 @@ def choose_pair_start(plan: HarnessPlan, kwargs: dict, args) -> HarnessPlan:
         rung = pairsnap.rung_dir(root, args.load_pair)
         try:
             manifest = (pairsnap.read_pair_manifest(rung) if identity is None
-                        else pairsnap.verify_pair_for_load(rung, identity))
+                        else pairsnap.verify_pair_for_load(rung, identity, ap_identity=ap_identity))
         except pairsnap.PairSnapshotError as exc:
             raise HarnessError(str(exc)) from exc
         hit = [t for t in rc.get("cross_targets") or ()

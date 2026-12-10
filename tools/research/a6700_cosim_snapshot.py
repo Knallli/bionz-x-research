@@ -653,8 +653,46 @@ def read_pair_manifest(rung: Path) -> dict:
     return data
 
 
+def _flatten(value, prefix: str = "") -> dict:
+    if isinstance(value, dict):
+        out: dict = {}
+        for k, v in value.items():
+            out.update(_flatten(v, f"{prefix}/{k}" if prefix else str(k)))
+        return out
+    return {prefix: value}
+
+
+def ap_identity_diff_lines(recorded: dict, current: dict, *, width: int = 80) -> list:
+    """F-175: diagnostic lines naming the flattened AP identity keys that differ (recorded ->
+    current, values truncated), plus the ``A6700_EMMC`` hint when a ``backing/*`` key differs.
+    Output only; it never decides acceptance."""
+    rec, cur = _flatten(recorded), _flatten(current)
+
+    def short(v) -> str:
+        s = repr(v)
+        return s if len(s) <= width else s[:width - 3] + "..."
+
+    keys = [k for k in sorted(set(rec) | set(cur)) if rec.get(k) != cur.get(k)]
+    lines = [f"ap identity {k}: {short(rec.get(k))} -> {short(cur.get(k))}" for k in keys]
+    backing = [k for k in keys if k.startswith("backing/")]
+    if backing:
+        path = rec.get("backing/path")
+        lines.append("hint: the eMMC base differs; set A6700_EMMC=" +
+                     (str(path) if path else "<recorded backing/path>"))
+    return lines
+
+
+def _ap_identity_explanation(rung: Path, manifest: dict, ap_identity: dict) -> list:
+    try:
+        ap_manifest = snapshots.read_manifest(Path(rung) / "ap", manifest["tag"])
+        return ap_identity_diff_lines(ap_manifest["identity"], ap_identity)
+    except Exception as exc:   # diagnostic only
+        return [f"ap identity detail unavailable: {exc}"]
+
+
 def verify_pair_for_load(rung: Path, identity: dict, *,
-                         info_fn: Optional[Callable[[Path], dict]] = None, qbin=None) -> dict:
+                         info_fn: Optional[Callable[[Path], dict]] = None, qbin=None,
+                         ap_identity: Optional[dict] = None) -> dict:
     """Manifest + both qcow2 entries against the current run; the manifest or a refusal.  A load
     accepted through the rung's recorded layout rebind returns the manifest with a
     ``layout_rebind`` receipt entry (reason, both binary hashes, record path)."""
@@ -664,6 +702,8 @@ def verify_pair_for_load(rung: Path, identity: dict, *,
     problems = identity_diff(manifest["identity"], identity, rebind=rebind)
     if problems and layout_reasons:
         problems += [f"layout rebind not accepted: {r}" for r in layout_reasons]
+    if ap_identity is not None and any(p.startswith("ap_identity_sha256:") for p in problems):
+        problems += _ap_identity_explanation(rung, manifest, ap_identity)
     info_fn = info_fn or snapshots.qcow2_info
     for name, rel in (("ap", Path("ap") / snapshots.OVERLAY_NAME), ("cp", Path("cp") / CP_DRIVE_NAME)):
         q = rung / rel

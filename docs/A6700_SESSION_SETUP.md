@@ -150,6 +150,10 @@ tree and runs past the tool timeout (F-109).
    `A6700_REBIND_QEMU` environment variable is deprecated). The HEAD binary of 2026-12-09 is
    `bins/f085-head-a87ceb01` (emulators `083356d`, tree `f085/qemu-11.1.4`); presets `f085-head` (its own
    rungs, `f085-e*`) and `f142-on-f085` (rungs f142-e80000/e79000).
+   A load refused for `ap_identity_sha256` now also lists the differing AP identity keys (recorded ->
+   current, from `<rung>/ap/<tag>.manifest.json`) and, when a `backing/*` key differs, the hint
+   `set A6700_EMMC=<recorded backing/path>` (F-175; diagnostic only, acceptance is unchanged).
+   `a6700_gate_run --budget` is absolute guest seconds and must exceed the rung epoch / 1000.
 
    The first call clones the source tree (copy-on-write on APFS, no `build/`), installs the
    repository's machine sources into the clone and builds it; later calls rebuild
