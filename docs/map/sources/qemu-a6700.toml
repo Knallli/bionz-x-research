@@ -361,6 +361,7 @@ records = [
   "E9770",
   # E9771 (static on av-cam.bin + finding runs e9771-r1 / -r2, 2026-12-10): SYS_EVENT op 3 is sent by av-cam's camera V interrupt handler (INTID 32, SYSV +0x000 bit 8); model sysv-camv-irq; the time-stamp exchange runs; next stop mode sequencer module index 2 (claims C9378-C9380).
   "E9771",
+  "E9772",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6462,3 +6463,17 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9771 [O, run e9771-r2, epochs 35000..37200, no probe]: after the MTG clock change the CP mode sequencer advances three steps (0xB0314E sends 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282 at 35076..35143); CheckReturnAllModlueResponse 0x4A6EE0 then fails 61 times from ~35172 on module index 2 (response 0x320, request 0x323). [U] which module is index 2 and what its response for command 0x23 waits for (F31-H17). Rungs e9771r-e36000 / -e37000 are pinned."
 evidence = ["E9771"]
+
+[[claim]]
+id = "C9381"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9772 [O static, cpapp-b.bin; rung RAM; run e9772-w1]: mode-sequencer response index 2 is module 3. HS_Main reads its response from 0x1697558, written each frame at 0x8ADA18 from the result of the answer function 0x344DC0(status, result, obj) (object master 0x20115D8 / working copy 0x2017978: +0 request, +2 previous, +4 raw request, +6 response). Commands 0x323 / 0x324 / 0x32C / 0x32D are answered only when capture status byte 2 is 1 (0x167C372, copied per frame from 0x10B844E, filled by 0x3F5224): the lens interface (LIF, state word 0x194FD10, machine 0x3FD7BC) reports a mounted lens in state 6, 7, 0x14, 0xFE, 0xFF or no lens in state 0, 0xF2, 0xF4. Lens detect is 0xA2CA9E = !GpioRead(pair 0x1939BE4 / 0x1939BE8), the pair from Backup ids 0xF90AA4 / 0xF90AA5 (map-A lookup 0xBCCE8C); map A of the Backup ms holds the all-ones sentinel there, map B holds port 17, pin 21."
+evidence = ["E9772"]
+
+[[claim]]
+id = "C9382"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9772 [O, cold run e9772-c1, epochs 1..38000, no probe; binary lensdet-1521a1ee, emulators e072020]: with the CP Backup overlay ms-lg ([A] input: the 14 map-B lens GPIO items 0xF90AA0, 0xF90AA3..0xF90AAF added to map A) and the model cp-lens-detect-open (P17.21 reads 1 from reset: empty mount [A], default on) the GPIO pairs are loaded and LIF takes the detach branch, but it parks in state 0x13 instead of 0xF1 and module 3 still answers 0x320 to 0x323 (rung e9772c-e36004, sequencer step index 0x18). [U] what moves the LIF sub-state word 0x194FD18 from 0xB to 8, the condition of states 0x13 / 0xF1 in 0x3FD7BC (F31-H18). Rungs e9772c-e34002 / -e36004 are pinned; preset e9772-head."
+evidence = ["E9772"]

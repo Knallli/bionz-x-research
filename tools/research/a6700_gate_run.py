@@ -190,6 +190,20 @@ PRESETS: Dict[str, dict] = {
         "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
         "cp_backup": "ms",
     },
+    # E9772: cold lineage with the lens GPIO Backup items (ms-lg) and the lens-detect line model
+    # (cp-lens-detect-open, default on). A finding run is `--preset e9772-head --rung e9772c-e36004 ...`.
+    "e9772-head": {
+        "summary": "F31 lineage (E9772): rungs e9772c-e34002.. under bins/lensdet-1521a1ee (emulators: "
+                   "cp-lens-detect-open default on), CP Backup ms-lg (lens GPIO items)",
+        "qemu": "bins/lensdet-1521a1ee/qemu-system-aarch64",
+        "plugin": "plugins/camvirq-f078a560/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f31camv/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
+        "cp_backup": "ms-lg",
+    },
     # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
     "f142-on-f085": {
         "summary": "rung f142-e80000/f142-e79000 (binary f142-2c928aee) under f085-head-a87ceb01 through "

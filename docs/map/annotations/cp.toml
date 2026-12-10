@@ -1798,3 +1798,38 @@ addr = 0x16A850
 text = "[O] Builds SYS_EVENT ops 1 / 2 (subscribe / unsubscribe) for queue 0x928C0786; no op 3 / op 4 (E9771 static pass over all 29 construction sites of the id)."
 kind = "plate"
 evidence = ["E9771"]
+
+[[function]]
+addr = 0x344DC0
+name = "Capture::AnswerModeRequest"
+evidence = ["E9772"]
+
+[[function]]
+addr = 0x3FD7BC
+name = "LIF::StateMachine"
+evidence = ["E9772"]
+
+[[function]]
+addr = 0xA2CA9E
+name = "LIF::IsLensDetectLow"
+evidence = ["E9772"]
+
+[[function]]
+addr = 0x3F5224
+name = "LIF::UpdateCaptureStatus"
+evidence = ["E9772"]
+
+[[function]]
+addr = 0xA2C8AE
+name = "LIF::LoadGpioFromBackup"
+evidence = ["E9772"]
+
+[[comment]]
+addr = 0x344DC0
+text = "E9772: per-command answer of mode-sequencer module 3; *result = request when the condition of the command holds. 0x323/0x324/0x32C/0x32D need status byte +3 (obj+0x10AA, from capture status 0x167C370 byte 2, the LIF lens-settled flag)."
+evidence = ["E9772"]
+
+[[comment]]
+addr = 0x3FD7BC
+text = "E9772: LIF state word 0x194FD10, sub-state 0x194FD18. Event 1 in states 0x13/0x17/0xF1 moves on only when 0x194FD18 == 8 and 0x194FD49 == 1 (then 0x3FE3C0 == 2 gives state 0 or 0xF2). [U] writer of 0x194FD18 (F31-H18)."
+evidence = ["E9772"]

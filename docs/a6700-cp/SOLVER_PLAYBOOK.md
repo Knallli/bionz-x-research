@@ -1,7 +1,7 @@
 # ILCE-6700 solver playbook: how to take one blocker from "stuck" to "next blocker"
 
-This is the working pattern that solved F31-H16 (E9771), written so that any agent can follow it step by
-step. It adds to [AGENTS.md](AGENTS.md) (the loop, the tool table, the hard rules); it does not replace
+This is the working pattern that solved F31-H16 (E9771, a missing message) and F31-H17 (E9772, a value
+that was never produced), written so that any agent can follow it step by step. It adds to [AGENTS.md](AGENTS.md) (the loop, the tool table, the hard rules); it does not replace
 them. Each step names the tool, what to look for, and when to stop.
 
 ## 0. Before anything else
@@ -61,6 +61,45 @@ If the traffic does not exist in a normal run, a **fenced probe** may force the 
 where to read code. It is never evidence, never a model, never a rung. Write it as a run note, and expect
 side effects that are not firmware behaviour (in E9771 the forced state made an interrupt storm).
 
+## 2b. When the stuck thing is a value: walk the chain backwards with the rung and the trace
+
+F31-H17 (E9772) was "a response word stays 0x320". No message was missing; a value was never produced. The
+pattern that solved it, one hop at a time:
+
+1. **Read the value's address from code, its content from the rung.** `a6700_disasm` on the reader gives
+   the address expression; `a6700_ram --rung R --cp ADDR --words` resolves pointers and shows the content.
+   Never guess a pointer.
+2. **Ask the trace who wrote it:** `a6700_trace who-wrote ADDR --run RUN`. It gives the first and the last
+   storing pc and the store count. A count of one or two per frame from a copy routine means the value is
+   carried, not computed: the source is one hop further back.
+3. **If only copies write it in the window, watch the moment it last changed.** Start one short run from a
+   rung before that moment with `--watch cp:ADDR+LEN:w` (`a6700_trace watch` lists every store with pc and
+   value). The store that carries a new value names the code between the copy and the write-back. In E9772
+   this found the answer function after a static search for "a store at offset +6" had found nothing:
+   the word was written through a result struct on the stack, so no store to the object existed.
+4. **Decompile only the function that the watch named** (typed C, derived Ghidra). A long `switch` on the
+   command word is the answer table: read the one case of the stuck command and note the byte it tests.
+5. **Repeat from step 1 for that byte.** Each hop is: address, rung content, writer. Stop when the chain
+   reaches one of four ends: a device register (model question), a Backup item (input question), a message
+   from the other processor (section 2), or a state machine that waits (new blocker row).
+
+Rules for this walk:
+
+- A getter that is three instructions (`movw`, `movt`, `bx lr`) is an object address: disassemble it, do
+  not search for its callers first.
+- When a mechanical search over many functions is needed (all callers of a getter, all stores at one
+  offset), give it to the worker model with exact addresses and an exact table format, and keep reading
+  yourself. Stop the search when a run could answer the same question in one step (step 3).
+- An "all ones" word (`0xFFFFFFFF`) in configuration RAM is almost always a Backup item that map A lacks.
+  Find the loader (`a6700_binsearch consts ADDR`), read the Backup id it passes to `0xBCCE8C`, and check
+  `notes/f31h14/missing-6cB.txt` or `a6700_cp_backup_overlay list-missing`. The camera's own value is in
+  map B; adding it to map A is an [A] input (overlay built with `make-mapb`), never a guessed value.
+- A changed Backup or a changed reset level acts at boot. No rung of the old lineage applies: run cold
+  (`--cold REASON`), save new rungs, add a preset and a named Backup for the new lineage.
+- A model can be right and still not be enough. E9772's lens-detect line moved the lens state machine
+  (0xF1 to 0x13) but not to the state the command needs. Record the model, record what moved, and open
+  the next row; do not stack a second change into the same run to "make it work".
+
 ## 3. Read the producer and write its condition as a contract
 
 Once the code is named, read only that function and its direct callers:
@@ -115,3 +154,14 @@ ledger names (`annotations add`); NEXT_SESSION with the one-line command for the
 - Treating what a probe showed as firmware behaviour.
 - Changing a device struct for a derived output and losing every rung.
 - Re-running to verify instead of moving to the next blocker.
+- Searching statically for the writer of a value that a copy carries; one write watch names it.
+- Reading a pointer or an object address from memory of an earlier session instead of from the rung.
+- Treating `0xFFFFFFFF` configuration words as a missing device instead of a missing Backup item.
+- Loading an old rung after a boot-time input changed.
+
+## When to stop and hand over
+
+Stop at a clean boundary, not in the middle of a hop: the last finding is in a record or a run note, the
+frontier has one open row that states the stuck thing, the address, its content in a pinned rung and the
+next tool call, and both repositories are committed and pushed. The next agent must be able to start from
+the frontier row alone.

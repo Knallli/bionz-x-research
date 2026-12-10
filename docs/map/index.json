@@ -7628,7 +7628,9 @@
         "C9375",
         "C9376",
         "C9377",
-        "C9380"
+        "C9380",
+        "C9381",
+        "C9382"
       ],
       "inactive_claims": [
         "C49",
@@ -56547,6 +56549,22 @@
         "status": "open"
       }
     ],
+    "E9772": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9381",
+        "file": "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9382",
+        "file": "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md",
+        "status": "open"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65814,6 +65832,9 @@
       "qemu-a6700"
     ],
     "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md": [
+      "qemu-a6700"
+    ],
+    "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -53,6 +53,10 @@ CP_HW_ON = {
     "cp-camv-sync": "camv_sync",            # E9767
     "cp-mtg-ref-tick": "mtg_ref_tick",      # E9770
 }
+# Default-on CP models kept in a file-scope variable (layout-neutral): property name -> its initialiser.
+CP_HW_ON_FILE_SCOPE = {
+    "cp-lens-detect-open": "static bool cp_lens_detect_open = true;",   # E9772
+}
 # Everything else stays opt-in.  Reason classes: stand-in (host-made reply or input), probe, debug,
 # alternative (mutually exclusive or boot mode), input-bound (needs a host file/drive), harness-managed.
 AP_OPT_IN = {
@@ -105,7 +109,7 @@ class ClassificationTests(unittest.TestCase):
         self.assertEqual(sorted(known - _registered_bools(AP)), [], "classified but not registered")
 
     def test_every_cp_bool_property_is_classified(self):
-        known = set(CP_HW_ON) | set(CP_OPT_IN)
+        known = set(CP_HW_ON) | set(CP_OPT_IN) | set(CP_HW_ON_FILE_SCOPE)
         cp_props = _registered_bools(CP)
         # CP_GAP_PROP and the timebase/runctl helpers register through macros or other files
         cp_props |= set(re.findall(r'object_class_property_add_bool\(oc, "([^"]+)", cp_get_gap', CP))
@@ -134,6 +138,9 @@ class ClassificationTests(unittest.TestCase):
         for prop, field in sorted(CP_HW_ON.items()):
             with self.subTest(prop):
                 self.assertRegex(body, rf"\)->{field} = true;")
+        for prop, init in sorted(CP_HW_ON_FILE_SCOPE.items()):
+            with self.subTest(prop):
+                self.assertIn(init, CP)
         self.assertIn('->cp_gpe = g_strdup("sync");', body)
         self.assertIn("->aif_family = 9;", body)
         self.assertIn("->tdlaif_ports = 3;", body)

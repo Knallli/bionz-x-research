@@ -1497,6 +1497,10 @@ Rules from the friction log:
   `python -m tools.research.a6700_gate_run --preset e9771-head --rung e9771r-e37000 --name <n> --gates-cp <file>`.
   A rung saved before a default-on option existed loads under the new binary only with the rung's binary declared
   (`A6700_REBIND_QEMU=<rung qemu sha256>` in the environment; the report then says `ACCEPTED via declared-in-spec`).
+  `e9772-head` = binary `bins/lensdet-1521a1ee` (emulators `e072020`, `cp-lens-detect-open` default on) with the
+  named CP Backup `ms-lg` (`ms` plus the map-B lens GPIO items `0xF90AA0`, `0xF90AA3..0xF90AAF`, E9772; pinned in
+  `a6700_runspec.BACKUPS`, not the default), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
+  `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
 - **Kernel-side AP gates (E9771).** `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates the `osal_uipc.ko` entry
   points (`osal_snd_msg`, `osal_snd_sync_msg`, `osal_rcv_msg_tmo`, `osal_set_msg_src`, the register calls) as `abs`
   gates at module base `0xffffff80005c9000` + `.text` offset. `a6700_gate_hits RUN <label> --comp ap --group-by x0`

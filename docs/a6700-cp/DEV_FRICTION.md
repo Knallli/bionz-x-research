@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-207
+Next free id: F-210
 
 Entry format:
 
@@ -426,3 +426,27 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-10 E9771: adding a `qemu_irq` field and a qdev property to `A6700SysvState` built fine, then every pinned rung refused (`struct A6700SysvState: definition changed`, `qdev ... field list changed outside the subsections`); a second build with the line kept in a file-scope variable was needed (two builds of about 5 minutes).
 - Tool sketch: `emulators/qemu-a6700/AGENTS.md` states the rule (derived outputs: no struct field, no qdev property; saved state: a subsection with `needed`), and `a6700_layout check-source` reports the drift from the source diff before the build.
+
+### F-207 No tool walks a value chain backwards (address -> rung content -> writer -> source)
+- Type: improvement
+- Category: missing-tool
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand, each as three calls (`a6700_disasm`, `a6700_ram`, `a6700_trace who-wrote`) plus a script file per WSL call (`notes/e9771/scripts/h17_*.sh`, 14 files).
+- Tool sketch (Rust, `tools/native/a6700-chain`): `a6700_chain ADDR --rung R --run RUN [--depth N]` prints per hop the content, the first/last writer pc with its function, whether the writer is a copy routine (then the copy source and length from the call site), and the getter that returns the object; it stops at MMIO, at a Backup read (`0xBCCE8C` / `Backup_nread`, with the id) or at a message receive.
+
+### F-208 `a6700_trace who-wrote` is word-granular and keeps only the first and last pc
+- Type: improvement
+- Category: tool-gap
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9772: the response half (+6) of a word shared with the request half (+4) could not be told apart; a separate run with `--watch` was needed to see that a third pc wrote a new value between the copy and the write-back.
+- Tool sketch: keep per word a small set of distinct (pc, size, byte offset) writers with counts in `lastw.bin` (cap 8), and print them with `--all-writers`.
+
+### F-209 Lookups that need WSL (rung RAM, trace) cannot be called from the Windows shell in one line
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9772: every `a6700_ram` / `a6700_trace` call needed a script file written first and `wsl.exe bash <file>`; `a6700_refs` under WSL `python3` fails on a missing capstone while the Windows venv has it, so one question is split over two shells.
+- Tool sketch: a Windows-side wrapper `python -m tools.research.a6700_wsl <tool> <args...>` that runs the tool in the WSL venv with the repository as cwd (no script file), and `a6700_ram --store` auto-detection of the WSL store from Windows.

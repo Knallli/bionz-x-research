@@ -68,6 +68,19 @@ the scanout draw count, not the ring head.
 - AP-side kernel gates: `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates `osal_uipc.ko` entry points at
   run-time addresses; `x30` then names the sender, including code in `av-cam.bin` (linear address
   `0xffffffc001000000` + file offset). Method for "who owns a queue": [SOLVER_PLAYBOOK.md](SOLVER_PLAYBOOK.md).
+- **E9772 (F31-H17 decided, supersedes the "current stop" above):** module index 2 is module 3; its answer function
+  `0x344DC0` answers command 0x23 only when capture status byte 2 (`0x167C372`) is 1, the lens interface (LIF)
+  "lens settled" flag. LIF saw a lens because the lens GPIO pairs (`0x1939BC4..BE8`) come from Backup ids
+  `0xF90AA4..AAD`, which map A lacks. New [A] input: named Backup `ms-lg` (`ms` plus the 14 map-B lens GPIO items);
+  new model `cp-lens-detect-open` (emulators `e072020`, default on): P17.21 reads 1, empty mount.
+- **Current stop (cold run `e9772-c1`, row F31-H18, no probe):** LIF leaves 0xF1 but parks in state 0x13; in states
+  0x13 / 0xF1 the machine `0x3FD7BC` moves on only when the sub-state word `0x194FD18` is 8 (it holds 0xB) and
+  `0x194FD49` is 1. Module 3 still answers 0x320 to 0x323. **Next step:** decode the writers of `0x194FD18`
+  (static: `a6700_binsearch consts 0x194FD10 --cp`, the LIF functions `0x3FD4E8..0x400748`), then one finding run:
+  `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>
+  --watch cp:0x194FD10+0x10:w` (preset `e9772-head` = binary `bins/lensdet-1521a1ee`, Backup `ms-lg`; rungs
+  `e9772c-e34002`, `e9772c-e36004`). The `e9771r-*` rungs belong to the Backup `ms` and do not fit this lineage.
+  The default Backup is still `ms` (owner decision); making `ms-lg` the default is an open owner question.
 
 Earlier state (E9767):
 

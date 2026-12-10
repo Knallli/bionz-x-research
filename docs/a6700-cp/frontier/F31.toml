@@ -17,7 +17,7 @@
 id = "F31"
 statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8). E9767: from rung e9590 the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (F31-H12); with the opt-in model cp-camv-sync (F31-H13) the reply is sent and the AP stalls next in the capcon request 0x3003 (F31-H14). E9768: that request failed because the CP mode-sequencer table had no configuration rows (six Backup items absent from map A); with the map-B values added ([A] input 6cB-ms, cold run e9768-k1) the sequencer accepts 0 -> 2 and sends twelve module commands. E9769, current stop (F31-H15): module 1 (ImagingMain) never answers command 0x05 because the MTG clock change is never scheduled; the MTG task waits for SYS_EVENT class 7, which only INTID 0xCA / 0xCD (REF_HD_X2 / REF_24_X2) produce, and nothing raises them. E9770: the retail firmware programs MTG_REG_REF_HD / REF_24 (frame period in 54 MHz clocks) and expects class 7 every half frame period; with the opt-in model cp-mtg-ref-tick (emulators d27de0c, run e9770-r1 from rung e9768k-e34002) both reference interrupts run and class 7 reaches genlock and MTG::FinishChangeClock, but the MTG mailbox 0xC001BD is still not served: the SYS_EVENT state byte 0x1A16D46 stays 0 because no op 3 arrives (F31-H16, current stop)."
 updated = "2026-12-10"
-facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755", "E9767", "E9768", "E9769", "E9770", "E9771"]
+facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755", "E9767", "E9768", "E9769", "E9770", "E9771", "E9772"]
 
 [[hypothesis]]
 id = "F31-H1"
@@ -225,12 +225,25 @@ text = "Three candidates. (a) The AP peer (a DataflowInfra receiver) sends op 3 
 [[hypothesis]]
 id = "F31-H17"
 statement = "Current stop (run e9771-r2, no probe): once the MTG clock change is scheduled, the mode sequencer advances three steps (nine further module commands, epochs 35076..35143); the next wait then fails on module index 2 (response 0x320, request 0x323), 61 times from epoch ~35172 to 37200."
-status = "open"
-evidence_for = ["E9770", "E9771", "C9380"]
+status = "supported"
+evidence_for = ["E9770", "E9771", "C9380", "E9772", "C9381"]
 evidence_against = []
-owner_note = "[O] e9771-r2 (from e9770r-e35000, binary camvirq-f078a560, models default on): gate E9768_CHK_FAIL_MOD (0x4A6EE0) r2 = 2, r1 = 0x320, r3 = 0x323, 61 times, epochs ~35172..37178; commands sent by 0xB0314E: 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282. The same values were seen first in the fenced probe e9770-probe-st2 (lead only). Continue from the pinned rung e9771r-e37000 with preset e9771-head. [U] which module is index 2 and what its 0x23 response waits for. Side question [U] (E9771 section 7): INTID 69 after op 4 (the per-frame SYSV interrupt) stays low in the present level model."
+owner_note = "DECIDED by E9772: module index 2 is module 3; its answer function 0x344DC0 answers command 0x23 only when capture status byte 2 (0x167C372, from 0x10B844E, filled by 0x3F5224) is 1, the LIF 'lens settled' flag (LIF state word 0x194FD10). [O] e9771-r2 (from e9770r-e35000, binary camvirq-f078a560, models default on): gate E9768_CHK_FAIL_MOD (0x4A6EE0) r2 = 2, r1 = 0x320, r3 = 0x323, 61 times, epochs ~35172..37178; commands sent by 0xB0314E: 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282. The same values were seen first in the fenced probe e9770-probe-st2 (lead only). Continue from the pinned rung e9771r-e37000 with preset e9771-head. [U] which module is index 2 and what its 0x23 response waits for. Side question [U] (E9771 section 7): INTID 69 after op 4 (the per-frame SYSV interrupt) stays low in the present level model."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "a6700_disasm / dc on the mode-sequencer response getter of module index 2 (table of InitModeSequencerTable 0x35B470, Capcon::GetModeResponse 0xB02F48)"
 text = "Decode which module is index 2 and what its response for command 0x23 waits for (static). Then one finding run from e9771r-e37000 with gates on that module's command handler and its wait."
+
+[[hypothesis]]
+id = "F31-H18"
+statement = "Current stop (cold run e9772-c1, no probe): with the lens GPIO Backup items (overlay ms-lg) and the lens-detect line reading 'no lens' (cp-lens-detect-open) the LIF state machine 0x3FD7BC leaves 0xF1 but parks in state 0x13 (detach detected). In states 0x13 and 0xF1 it moves on only when the sub-state word 0x194FD18 is 8 (and byte 0x194FD49 is 1); the word holds 0xB in every rung. So capture status byte 2 stays 0 and module 3 keeps answering 0x320 to command 0x323."
+status = "open"
+evidence_for = ["E9772", "C9382"]
+evidence_against = []
+owner_note = "[O] rung e9772c-e36004: 0x194FD10 = 0x13, 0x194FD18 = 0xB, 0x194FD49 = 1, 0x167C372 = 0; sequencer step index 0x18, module 3 request 0x323 / response 0x320 (module 12: 0xC01 / 0xC00). [O static] 0x3FD7BC event 1, cases 0x13 / 0x17 / 0xF1: bVar = (0x194FD18 == 8) and 0x194FD49 == 1; then 0x3FE3C0 must return 2 and the state becomes 0 (or 0xF2 after a forced detach). [U] what moves 0x194FD18 from 0xB to 8. Continue with --preset e9772-head --rung e9772c-e34002 (or -e36004)."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "a6700_binsearch consts 0x194FD10 (the LIF block base; sites 0x3FD4E8..0x400748 and 0xA7885E..0xA78ED4), a6700_disasm scan of stores to [base, #8], typed C of the writers; then one finding run from e9772c-e34002 with gates on them and --watch cp:0x194FD10+0x10:w"
+text = "Decode the second LIF machine that owns 0x194FD18 (values 8 and 0xB) and what its step from 0xB waits for (a device register, a timer or a message). A device that is missing becomes a model; no value is forced."
