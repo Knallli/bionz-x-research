@@ -348,6 +348,19 @@ class RawBlobXrefTests(unittest.TestCase):
         self.assertEqual([m["address"] for m in result["matches"]], [0x108004])
         self.assertEqual(result["matches"][0]["kind"], "call")
 
+    def test_kernel_va_base_finds_bl_and_adrp_add(self):
+        """F-202: a 0xffffffc0... base made Capstone's signed immediates miss every target."""
+        base = 0xFFFFFFC001000000
+        nop = struct.pack("<I", 0xD503201F)
+        # +4: bl +0x10 (-> base+0x14)
+        blob = nop + struct.pack("<I", 0x94000004) + nop * 6
+        path = FIXTURE_DIR / "fixture_raw_a64_kva.bin"
+        FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(blob)
+        for engine in ("fast", "capstone"):
+            res = d.find_xrefs(path, base + 0x14, base=base, arch="arm64", space="vaddr", engine=engine)
+            self.assertEqual([m["address"] for m in res["matches"]], [base + 4], engine)
+
     def test_empty_blob_fails_loudly_with_path(self):
         with self.assertRaises(d.DisasmError) as ctx:
             d.find_xrefs(self.empty, 0, base=0, arch="arm", space="vaddr")

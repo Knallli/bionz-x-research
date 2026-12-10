@@ -440,7 +440,8 @@ def _branch_target(insn: capstone.CsInsn) -> int | None:
     if not (insn.group(capstone.CS_GRP_CALL) or insn.group(capstone.CS_GRP_JUMP)):
         return None
     imms = [op.imm for op in insn.operands if op.type == capstone.CS_OP_IMM]
-    return imms[-1] if imms else None
+    # Capstone reports 64-bit immediates as signed: kernel VAs (0xffffffc0...) come back negative (F-202).
+    return imms[-1] & 0xFFFFFFFFFFFFFFFF if imms else None
 
 
 def _reloc_at(binary: Binary, file_off: int, size: int) -> Reloc | None:
@@ -689,12 +690,12 @@ def _scan_block(md: capstone.Cs, block: bytes, block_addr: int, block_file: int,
         ops = insn.operands
         if (insn.mnemonic == "adrp" and len(ops) == 2
                 and ops[0].type == capstone.CS_OP_REG and ops[1].type == capstone.CS_OP_IMM):
-            pending[ops[0].reg] = (insn_addr, ops[1].imm)
+            pending[ops[0].reg] = (insn_addr, ops[1].imm & 0xFFFFFFFFFFFFFFFF)
         elif (insn.mnemonic == "add" and len(ops) == 3
               and ops[1].type == capstone.CS_OP_REG and ops[2].type == capstone.CS_OP_IMM
               and ops[2].shift.type == 0 and ops[1].reg in pending):
             page_addr, page = pending[ops[1].reg]
-            if insn_addr - page_addr <= 4 * ADRP_WINDOW and page + ops[2].imm == target:
+            if insn_addr - page_addr <= 4 * ADRP_WINDOW and (page + ops[2].imm) & 0xFFFFFFFFFFFFFFFF == target:
                 matches.append({
                     "address": insn_addr,
                     "file_offset": file_off,

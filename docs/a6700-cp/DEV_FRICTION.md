@@ -384,13 +384,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
 - Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.
 
-### F-202 `a6700_disasm xrefs` finds nothing on a raw blob with a 64-bit `--base` and `--space vaddr`
-- Type: bug
-- Category: tool-bug
-- Status: open
-- Occurrences:
-  - 2026-12-10 E9771: `xrefs av-cam.bin 0xffffffc0011b6574 --base 0xffffffc001000000 --space vaddr` printed `no matches`; the same target as file offset (`xrefs av-cam.bin 0x1b6574 --space file`) lists two `bl` and one `b`. A zero-xref answer was almost recorded as "pointer-only function".
-
 ### F-203 No kernel-side gate by symbol and no list of loaded kernel modules with their addresses
 - Type: improvement
 - Category: turn-sink
