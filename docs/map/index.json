@@ -7627,7 +7627,8 @@
         "C9374",
         "C9375",
         "C9376",
-        "C9377"
+        "C9377",
+        "C9380"
       ],
       "inactive_claims": [
         "C49",
@@ -7797,7 +7798,9 @@
       "anchor": "qemu-a6700.md#qemu-a6700-sysv",
       "active_claims": [
         "C23",
-        "C9208"
+        "C9208",
+        "C9378",
+        "C9379"
       ],
       "inactive_claims": []
     },
@@ -56521,6 +56524,29 @@
         "status": "open"
       }
     ],
+    "E9771": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9378",
+        "file": "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9379",
+        "file": "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9380",
+        "file": "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md",
+        "status": "open"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65785,6 +65811,9 @@
       "qemu-a6700"
     ],
     "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md": [
+      "qemu-a6700"
+    ],
+    "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

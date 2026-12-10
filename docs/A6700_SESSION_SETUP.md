@@ -1490,6 +1490,20 @@ Rules from the friction log:
   `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
   (rungs `e9768k-e33001` before the 0x3003 request, `e9768k-e34002` after it). The older rungs and presets
   (`e9590`, `f085-head`, ...) stay as history: load them with `--cp-backup 6cB`.
+- **Presets `e9770r-head` and `e9771-head` (F31 path, newest last):** `e9770r-head` = binary
+  `bins/mtgref-d9570cc1` (emulators `d27de0c`) with `cp-vph-pnl-frame=on`, `cp-camv-sync=on`, `cp-mtg-ref-tick=on`,
+  for rung `e9770r-e35000`. `e9771-head` = binary `bins/camvirq-f078a560` (emulators `8198e43`), where these three
+  and the AP model `sysv-camv-irq` are defaults, for rungs `e9771r-e36000` / `e9771r-e37000` (E9771):
+  `python -m tools.research.a6700_gate_run --preset e9771-head --rung e9771r-e37000 --name <n> --gates-cp <file>`.
+  A rung saved before a default-on option existed loads under the new binary only with the rung's binary declared
+  (`A6700_REBIND_QEMU=<rung qemu sha256>` in the environment; the report then says `ACCEPTED via declared-in-spec`).
+- **Kernel-side AP gates (E9771).** `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates the `osal_uipc.ko` entry
+  points (`osal_snd_msg`, `osal_snd_sync_msg`, `osal_rcv_msg_tmo`, `osal_set_msg_src`, the register calls) as `abs`
+  gates at module base `0xffffff80005c9000` + `.text` offset. `a6700_gate_hits RUN <label> --comp ap --group-by x0`
+  then lists the queue ids, and `x30` names the caller: `0xffffff80........` is a kernel module, `0xffffffc001......`
+  is `av-cam.bin` (file offset = address - `0xffffffc001000000`; disassemble with `a6700_disasm disasm
+  artifacts/a6700-boot/av-cam.bin --base 0xffffffc001000000 --space vaddr --addr <address>`; for `xrefs` use
+  `--space file` with the file offset, F-202).
 - **Deprecated for one release (P-004 R2):** the environment contract of `a6700_cosim.sh` (`QBIN`,
   `A6700_PY`, `CP_MORE`, `AP_MORE`, `AP_STANDINS`, `GATES` with `A6700_GATE_PLUGIN`/`CP_GATES`/
   `AP_GATES`, `LEGACY_RUNG_QEMU`, `A6700_REBIND_*`, `CP_BACKUP`, `NOR_IMAGE`, `IDT_PRELOAD`). The script is

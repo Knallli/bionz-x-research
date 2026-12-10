@@ -359,6 +359,8 @@ records = [
   "E9769",
   # E9770 (static + runs e9770-r1 and fenced probe e9770-probe-st2, 2026-12-10): MTG reference block REF_HD / REF_24 and its half-frame class-7 period; opt-in cp-mtg-ref-tick; class 7 runs, the MTG mailbox stays gated by the SYS_EVENT state byte (claims C9376-C9377).
   "E9770",
+  # E9771 (static on av-cam.bin + finding runs e9771-r1 / -r2, 2026-12-10): SYS_EVENT op 3 is sent by av-cam's camera V interrupt handler (INTID 32, SYSV +0x000 bit 8); model sysv-camv-irq; the time-stamp exchange runs; next stop mode sequencer module index 2 (claims C9378-C9380).
+  "E9771",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -536,7 +538,7 @@ id = "qemu.a6700-sysv"
 kind = "device"
 name = "SYSV frame-clock block"
 aliases = ["0xF3402000", "SYSV", "INTID 69", "SPI 37", "0xF3402108"]
-summary = "SYSV timing sub-block at 0xF3402000: status/enable bit 8, 64-bit frame counter at +0x108/+0x10C, phase at +0x94, flags at +0x28 and period at +0x3C; INTID 69 is the only GIC line from this block. The opt-in sysv-clock model raises GIC input 37 and uses a placeholder tick whose rate is unverified."
+summary = "SYSV timing sub-block at 0xF3402000: status/enable bit 8, 64-bit frame counter at +0x108/+0x10C, phase at +0x94, flags at +0x28 and period at +0x3C; its GIC lines are INTID 69 (SYSV interrupt, GIC input 37) and INTID 32 (the camera V interrupt of av-cam: level of +0x000 bit 8 AND +0x008 bit 8, model sysv-camv-irq, E9771). The sysv-clock model uses a placeholder tick whose rate is unverified."
 
 [[entity]]
 id = "qemu.a6700-gpio"
@@ -6439,3 +6441,24 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9770 [O, run e9770-r1 from rung e9768k-e34002, epochs 34002..37000, cp-mtg-ref-tick=on; U where marked]: both reference ISR stubs run (0x6A7A4E x179, 0x6A7A9A x143; the firmware had enabled both INTIDs), class 7 is dispatched and reaches genlock 0x2283F0 and MTG::FinishChangeClock x179. [O-neg] the MTG mailbox 0xC001BD is not served: the state-byte test 0x1E3728 is reached x179 with no send, byte 0x1A16D46 has no store, dispatcher ops 3 / 4 and the time-stamp sender 0x6A7EC4 never run, and module 1 still answers 0x100. The byte belongs to a time-stamp exchange: op 3 = start (0 -> 1), ISR then sends time stamps to the remote queue 0x80C2019F, op 4 = acknowledge (-> 2). [O-neg static] no retail CP or AP code sends op 3 / 4 by a constant queue id. [U] the first sender of op 3 (F31-H16). A fenced probe (never evidence) with the byte at 2 schedules the clock change and receives one op 4 from the AP."
 evidence = ["E9770"]
+
+[[claim]]
+id = "C9378"
+entities = ["qemu.a6700-sysv"]
+status = "verified-offline"
+text = "E9771 [O, static, av-cam.bin loaded at AP PA 0x401000000]: the AP owner of queue 0x80C2019F is av-cam's task 2 (0x11b5b60), and av-cam sends the SYS_EVENT requests: 0x11b6574(op) sends {op, 0x80C2019F, 4} to 0x928C0786. Op 3 comes from the handler of interrupt 0x20 (0x11b651c, record 30 of the handler table 0x1bd8e08: tests SYSV +0x000 bit 8, W1C, +0x008 &= 0x31, masks the interrupt, sends) and from task 2 when a CP time stamp is late; op 4 comes from task 2 (0x11b5f60) after the latency check against the utimer. The first INTID 69 call (0x11b6280) arms interrupt 0x20 and logs ENA_CAMV_INT. Corrects E9770: its negative about AP binaries did not cover av-cam.bin, and the peer is not a DataflowInfra receiver."
+evidence = ["E9771"]
+
+[[claim]]
+id = "C9379"
+entities = ["qemu.a6700-sysv"]
+status = "inference"
+text = "E9771 [I / A where marked]: model sysv-camv-irq (emulators 8198e43, default on, =off is the control): INTID 32 is the level (SYSV +0x000 bit 8) AND (+0x008 bit 8) [I, from the handler's own tests]; bit 8 is set by the existing SYSV tick, whose rate is a placeholder [A]; the real camera V source and its phase against the CP are [U]. [O] run e9771-r2 from rung e9770r-e35000 (no probe): the AP sends op 3 at ~35002 and op 4 at ~35022, the CP sends 132 time stamps, MTG::ReceiveSyncEvent runs 130 times and the clock change is scheduled at ~35036. The same commit makes cp-vph-pnl-frame, cp-camv-sync and cp-mtg-ref-tick default on (owner decision 2026-12-10). [U] INTID 69 after op 4 stays low in the level model."
+evidence = ["E9771"]
+
+[[claim]]
+id = "C9380"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9771 [O, run e9771-r2, epochs 35000..37200, no probe]: after the MTG clock change the CP mode sequencer advances three steps (0xB0314E sends 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282 at 35076..35143); CheckReturnAllModlueResponse 0x4A6EE0 then fails 61 times from ~35172 on module index 2 (response 0x320, request 0x323). [U] which module is index 2 and what its response for command 0x23 waits for (F31-H17). Rungs e9771r-e36000 / -e37000 are pinned."
+evidence = ["E9771"]

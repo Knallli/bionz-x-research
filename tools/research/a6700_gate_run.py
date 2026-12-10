@@ -163,6 +163,33 @@ PRESETS: Dict[str, dict] = {
         "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on"],
         "cp_backup": "ms",
     },
+    # E9770: the same lineage with the MTG reference V model (emulators d27de0c). Rungs e9770r-* were saved
+    # with cp-mtg-ref-tick=on, so a finding run is `--preset e9770r-head --rung e9770r-e35000 ...`.
+    "e9770r-head": {
+        "summary": "F31 lineage (E9770): rungs e9770r-e35000.. under bins/mtgref-d9570cc1 (emulators "
+                   "d27de0c), cp-vph-pnl-frame=on, cp-camv-sync=on, cp-mtg-ref-tick=on, CP Backup ms",
+        "qemu": "bins/mtgref-d9570cc1/qemu-system-aarch64",
+        "plugin": "plugins/mtgref-d9570cc1/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f31camv/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
+        "cp_backup": "ms",
+    },
+    # E9771: the same lineage under the binary that has the AP camera V line (sysv-camv-irq, INTID 32).
+    "e9771-head": {
+        "summary": "F31 lineage (E9771): rungs e9771r-e36000.. under bins/camvirq-f078a560 (emulators 8198e43; "
+                   "sysv-camv-irq, cp-vph-pnl-frame, cp-camv-sync and cp-mtg-ref-tick default on), CP Backup ms",
+        "qemu": "bins/camvirq-f078a560/qemu-system-aarch64",
+        "plugin": "plugins/camvirq-f078a560/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f31camv/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
+        "cp_backup": "ms",
+    },
     # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
     "f142-on-f085": {
         "summary": "rung f142-e80000/f142-e79000 (binary f142-2c928aee) under f085-head-a87ceb01 through "

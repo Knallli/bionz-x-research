@@ -35,6 +35,7 @@ AP_HW_ON = {
     "cp-link-defer-all", "cp-link-bell-latch", "cp-link-bell-pulse", "cp-link-bell-ch1-pin",
     "cp-link-icdt-dma", "cp-link-serve-pull", "cp-link-serve-pull-split",
     "gpio-key-idle-high",
+    "sysv-camv-irq",    # E9771: camera V line of the SYSV block on INTID 32
 }
 # CP property name -> state field
 CP_HW_ON = {
@@ -47,6 +48,10 @@ CP_HW_ON = {
     "cp-dmac-model": "dmac_model", "cp-link-bell-out": "cp_link_bell_out",
     "cp-link-peer-pull": "cp_link_peer_pull", "cp-link-peer-pull-split": "cp_link_peer_pull_split",
     "cp-link-dram-write": "cp_link_dram_write", "cp-mtg-status": "mtg_status",
+    # owner decision 2026-12-10: models are integrated default on from one firmware-derived contract
+    "cp-vph-pnl-frame": "vph_pnl_frame",    # E9644
+    "cp-camv-sync": "camv_sync",            # E9767
+    "cp-mtg-ref-tick": "mtg_ref_tick",      # E9770
 }
 # Everything else stays opt-in.  Reason classes: stand-in (host-made reply or input), probe, debug,
 # alternative (mutually exclusive or boot mode), input-bound (needs a host file/drive), harness-managed.
@@ -78,9 +83,6 @@ CP_OPT_IN = {
     "cp-loader": "alternative", "cp-loader-exec": "alternative", "mmio-stop": "alternative",
     "mmio-trace": "debug", "cp-dma330": "alternative", "adam-stub": "alternative",
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed",
-    "cp-vph-pnl-frame": "unverified-model",   # E9644: [model] tag, default on once verified
-    "cp-camv-sync": "unverified-model",       # E9767: [model] tag, default on once verified
-    "cp-mtg-ref-tick": "unverified-model",    # E9770: [model] tag, default on once verified
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
 AP_MODEL_DEFAULT_OFF_MUST_STAY = {"cp-stub", "cp-peer", "cp-front-key", "gpe-draw-spc", "ap-send-trace",

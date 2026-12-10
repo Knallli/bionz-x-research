@@ -48,6 +48,26 @@ the scanout draw count, not the ring head.
 - Probe lead only (row F31-H17, `e9770-probe-st2`, never evidence): with the byte forced to 2 the clock change is
   scheduled, the AP answers one op 4, the mode sequencer advances three steps and then waits on module index 2
   (response 0x320, request 0x323).
+- **E9771 (F31-H16 decided):** the sender of op 3 is `av-cam.bin` on the AP. Its handler of interrupt 0x20
+  (`0x11b651c`, the camera V interrupt) tests SYSV `+0x000` bit 8 (`0xF3402000`), acknowledges it and sends
+  `{3, 0x80C2019F, 4}` to `0x928C0786`; task 2 (`0x11b5b60`) checks the latency of the CP time stamp and sends op 4.
+  The AP machine had no source on INTID 32. Model `sysv-camv-irq` (emulators `8198e43`, default on; contract and
+  [A] rows in E9771 section 3). The same commit makes `cp-vph-pnl-frame`, `cp-camv-sync` and `cp-mtg-ref-tick`
+  default on (owner decision 2026-12-10), so the new binary needs none of them on the command line.
+- **Current stop (run `e9771-r2`, row F31-H17, no probe):** op 3 at ~35002, op 4 at ~35022, 132 time stamps, the MTG
+  clock change scheduled at ~35036, the mode sequencer advances three steps (35076..35143) and then fails 61 times
+  on module index 2 (response 0x320, request 0x323) up to epoch 37200.
+- **Next step:** decode module index 2 and its response for command 0x23 (static: `InitModeSequencerTable 0x35B470`,
+  `Capcon::GetModeResponse 0xB02F48`), then one finding run from the pinned rung `e9771r-e37000`:
+  `python -m tools.research.a6700_gate_run --preset e9771-head --rung e9771r-e37000 --name <n> --gates-cp <file>
+  --trace both` (preset `e9771-head` = binary `bins/camvirq-f078a560`, Backup `ms`). The older rung
+  `e9770r-e35000` loads under this binary only with `A6700_REBIND_QEMU=<its binary sha256>` (a new default-on
+  option is not inert for the layout identity).
+- Open side question (E9771 section 7): after op 4 the firmware re-enables INTID 69 and expects one SYSV interrupt
+  per frame, but the level model keeps the line low once `+0x008` bit 8 is cleared. Not a blocker in the window.
+- AP-side kernel gates: `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates `osal_uipc.ko` entry points at
+  run-time addresses; `x30` then names the sender, including code in `av-cam.bin` (linear address
+  `0xffffffc001000000` + file offset). Method for "who owns a queue": [SOLVER_PLAYBOOK.md](SOLVER_PLAYBOOK.md).
 
 Earlier state (E9767):
 

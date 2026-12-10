@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-202
+Next free id: F-207
 
 Entry format:
 
@@ -380,5 +380,49 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-10 E9770: finding who owns queue index 0x19F / 0x786 and who sends to it took separate passes (`a6700_binsearch consts --cp`, `qid` on the AP tree, hand-written AArch64 movz/movk scans, a symbol-at-address script, the wait list of a rung); about 15 turns, and the remote / local rule of `osal_snd_msg` (ids with bit 31 and bits 30..28 not 1 go to the peer) had to be re-derived from the decompile.
+  - 2026-12-10 E9771: the owner of 0x80C2019F is `av-cam.bin` (movz/movk pair at file offset 0x1b6398). No search set contained that image in pair mode: `a6700_binsearch qid`, and four notes scripts (`notes/e9771/scripts/pairscan.py`, `immscan_tree.py`, `addscan.py`, `kcalls.py`) all missed it; about 40 turns and a wrong "not on the AP" lead. It was found only by gating `osal_snd_msg` / `osal_rcv_msg_tmo` of `osal_uipc.ko` at run-time addresses and reading x30. The search set must be every code image the AP runs: rootfs, kernel modules, `vmlinux.bin`, `av-cam.bin`.
 - Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
 - Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.
+
+### F-202 `a6700_disasm xrefs` finds nothing on a raw blob with a 64-bit `--base` and `--space vaddr`
+- Type: bug
+- Category: tool-bug
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9771: `xrefs av-cam.bin 0xffffffc0011b6574 --base 0xffffffc001000000 --space vaddr` printed `no matches`; the same target as file offset (`xrefs av-cam.bin 0x1b6574 --space file`) lists two `bl` and one `b`. A zero-xref answer was almost recorded as "pointer-only function".
+
+### F-203 No kernel-side gate by symbol and no list of loaded kernel modules with their addresses
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9771: to gate `osal_snd_msg` of `osal_uipc.ko` the load address came from an old `/proc/modules` capture (`analysis/run-applog-2/cmd_MODS.txt`, nine modules only), the symbol offsets from `nm`, and the absolute gate lines were written by hand (`gates/e9771_apk_gates.txt`); about 8 turns. The gate report then shows every kernel and av-cam `x30` as `[unmapped]` (F-092).
+- Steps (turn-sink only): find a module list, `nm` the module, add base and offset by hand, write `abs` gate lines, map `x30` values back by hand.
+- Tool sketch (turn-sink only): `a6700-ap-tasks --rung R --modules` (name, base, size from the rung's module list) and a gate kind `kmod <module>.ko <symbol>[+off]` in `a6700_gate_run`, resolved against that list; `a6700_gate_hits` names `x30` / `pc` inside kernel modules and inside `av-cam.bin` (linear map 0xffffffc001000000 + file offset).
+
+### F-204 AP window trace answers no question about kernel modules or `av-cam.bin`, and `diff` / `sends` need files the AP side does not write
+- Type: improvement
+- Category: tool-gap
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9771: `a6700_trace diff RUN_A RUN_B --side ap` stopped with `lastw.bin missing`, `sends --side ap` with `sends.bin missing`; `modules --side ap` lists user-space libraries only, while the code that mattered ran in `av-cam.bin` and `osal_uipc.ko`. The AP comparison of two runs was done with notes scripts (`notes/e9771/scripts/seqdiff.sh`, `probe_cmp2.sh`, `cmp.sh`).
+- Tool sketch: `a6700_trace modules --side ap` also attributes blocks to kernel modules and `av-cam.bin`; `a6700_trace diff --side ap` works from `cov.bin` alone (blocks only in A / only in B, grouped by module).
+
+### F-205 Notes scripts written for E9771 that a shared Rust tool should replace
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9771 `notes/e9771/scripts/seqdiff.sh`: gate hit sequence of two runs as `name x0 x30`, first divergence. Sketch: `a6700-gatelog diff RUN_A RUN_B --side ap|cp [--regs x0,x30]`.
+  - 2026-12-10 E9771 `notes/e9771/scripts/probe_cmp2.sh`, `p34k.sh`: link model log lines of a run for one queue id or one length, with epoch. Sketch: `a6700_link log RUN --queue ID [--len N] [--epoch A..B]` (the module `a6700_link` has no CLI today).
+  - 2026-12-10 E9771 `notes/e9771/scripts/ptrscan.py`, `tabdump.py`: 64-bit pointer search in a raw image and a dump of a table of fixed-size records. Sketch: `a6700-binsearch ptr FILE VALUE...` and `a6700-binsearch table FILE --off O --size S --count N [--base B]`.
+  - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id. Sketch: part of `a6700_qid` (F-201): `--kernel-callers`.
+  - 2026-12-10 E9771 `notes/e9771/scripts/khits.sh`: three `a6700_gate_hits --group-by` calls plus a grep for one value in any register. Sketch: `a6700_gate_hits RUN --any-reg VALUE` (all labels, hits whose logged registers hold VALUE).
+
+### F-206 A layout-neutral model change is not obvious before the build
+- Type: improvement
+- Category: turn-sink
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9771: adding a `qemu_irq` field and a qdev property to `A6700SysvState` built fine, then every pinned rung refused (`struct A6700SysvState: definition changed`, `qdev ... field list changed outside the subsections`); a second build with the line kept in a file-scope variable was needed (two builds of about 5 minutes).
+- Tool sketch: `emulators/qemu-a6700/AGENTS.md` states the rule (derived outputs: no struct field, no qdev property; saved state: a subsection with `needed`), and `a6700_layout check-source` reports the drift from the source diff before the build.

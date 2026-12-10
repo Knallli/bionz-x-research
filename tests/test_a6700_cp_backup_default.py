@@ -41,6 +41,10 @@ class BackupDefaultTest(unittest.TestCase):
         self.assertEqual(p["cp_backup"], "ms")
         self.assertEqual(p["cp_opts"], ["cp-vph-pnl-frame=on", "cp-camv-sync=on"])
         self.assertIn("camv-d6ea5f05", p["qemu"])
+        q = gr.PRESETS["e9770r-head"]
+        self.assertEqual(q["cp_backup"], "ms")
+        self.assertEqual(q["cp_opts"], p["cp_opts"] + ["cp-mtg-ref-tick=on"])
+        self.assertIn("mtgref-d9570cc1", q["qemu"])
         args = SimpleNamespace(cp_backup="/nonexistent/x.bin", rung="e9590")
         with self.assertRaises(gr.GateRunError):
             gr.select_backup(args, p, {})

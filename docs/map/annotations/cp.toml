@@ -1774,3 +1774,27 @@ evidence = ["E9770"]
 addr = 0xB76B8C
 name = "Dbg_MtgRefHdOnOffTest"
 evidence = ["E9770"]
+
+[[function]]
+addr = 0x1E3258
+name = "VDF_SysEventTask"
+comment = "[O] Task loop of SYS_EVENT: receives on queue 0x928C0786, sync send to 0x00910041, dispatch 0x1E3494."
+evidence = ["E9771"]
+
+[[comment]]
+addr = 0x1E35BC
+text = "[O] Op 3 (start of the time-stamp exchange) is sent by the AP: av-cam.bin 0x11b6574(3), from the handler of interrupt 0x20 (0x11b651c, SYSV +0x000 bit 8) and from task 2 when a time stamp is late (E9771)."
+kind = "pre"
+evidence = ["E9771"]
+
+[[comment]]
+addr = 0x1E35E8
+text = "[O] Op 4 is sent by the AP: av-cam.bin task 2 (0x11b5f60) after its latency check of the first time stamp (E9771)."
+kind = "pre"
+evidence = ["E9771"]
+
+[[comment]]
+addr = 0x16A850
+text = "[O] Builds SYS_EVENT ops 1 / 2 (subscribe / unsubscribe) for queue 0x928C0786; no op 3 / op 4 (E9771 static pass over all 29 construction sites of the id)."
+kind = "plate"
+evidence = ["E9771"]

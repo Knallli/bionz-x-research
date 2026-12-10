@@ -4,7 +4,9 @@ These rules apply under `docs/a6700-cp/`, to the a6700 evidence records, and to 
 research, run or tooling task. They add to the repository root `AGENTS.md`; where the two
 conflict, the root file wins. Tool rules (repo split, Rust first, reproducible setup) are in
 [tools/AGENTS.md](../../tools/AGENTS.md). Full procedures are in
-[A6700_SESSION_SETUP.md](../A6700_SESSION_SETUP.md).
+[A6700_SESSION_SETUP.md](../A6700_SESSION_SETUP.md). A worked step-by-step pattern for taking one
+blocker to the next (search set, gated run, contract, model, persist) is in
+[SOLVER_PLAYBOOK.md](SOLVER_PLAYBOOK.md).
 
 ## The loop
 

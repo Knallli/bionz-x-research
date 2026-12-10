@@ -29,4 +29,27 @@ Question: <the open question and the frontier row, e.g. F29-H3>. Gate file: `<pa
 
 ## Notes
 
+### RN-2026-12-10-e9771-probe-34k2
+Question: which AP code owns queue `0x80C2019F` and answers the CP time stamp (F31-H16). Gate file:
+`artifacts/a6700-boot/gates/e9771_apk_gates.txt` (sha256 `26067635f8d9e292`), rung `e9768k-e34002`, binary
+`mtgref-d9570cc1`. Fenced probe (state byte forced to 2, `notes/e9771/probe/probe-e9771-st2.pokes`): a lead only,
+never evidence. Verdict: the kernel gates name `x30 = 0xffffffc0011b65e0` (`av-cam.bin` offset `0x1b65e0`) as the
+sender to `0x928C0786` and the liro wrapper `0xffffff8000beac58` as the receiver on `0x80C2019F`; positive control:
+fired. Receipt: `~/a6700-runs/e9771-probe-34k2.gate.json`. Next: none (the static decode is in E9771).
+
+### RN-2026-12-10-e9771-probe-34k
+Question: does the AP answer through libosal_uipc user space (F31-H16). Gate file:
+`artifacts/a6700-boot/gates/e9771_ap_gates.txt` (sha256 `e5953881de3e40c8`), rung `e9768k-e34002`, binary
+`mtgref-d9570cc1`. Fenced probe (same poke file), lead only. Verdict: zero hits [O-neg] of any user-space send,
+source set or register call with either queue id in 34002..34400 while the AP request to `0x928C0786` appears in
+the link log; positive control: fired. Receipt: `~/a6700-runs/e9771-probe-34k.gate.json`. Next: gate the kernel side.
+
+### RN-2026-12-10-e9771-probe-ap
+Question: AP coverage difference with the state byte forced (F31-H16). Gate file:
+`artifacts/a6700-boot/gates/e9771_ap_gates.txt` (sha256 `e5953881de3e40c8`), rung `e9770r-e35000`, binary
+`mtgref-d9570cc1`. Fenced probe, lead only. Verdict: no op 4 came back; the AP pulled one time stamp, then stopped
+acknowledging both link channels and wrote `uipc_stat_kernel.txt` at guest time 35.04 s. [I] A side effect of the forcing, not firmware
+behaviour: with the byte forced, `+0x008` bit 8 stays set and the INTID 69 level model storms once task 2
+re-enables the interrupt (see the INTID 69 open point in E9771 section 7); positive control: fired. Receipt: `~/a6700-runs/e9771-probe-ap.gate.json`. Next: none.
+
 (none yet)
