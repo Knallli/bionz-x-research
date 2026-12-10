@@ -64,6 +64,28 @@ window precedes all pinned rungs; e9773-f1 showed the park), binary `lensdet-152
 fired (3987). Receipt: `~/a6700-runs/e9773-c1.gate.json`. Next: name the SYS_EVENT producer of code 2
 for the LIF handler (gate the post path `0x1E396C` with registers).
 
+### RN-2026-12-10-e9773-h19
+Question: the dispatcher queue and the message form behind the LIF SYS_EVENT codes (F31-H19). Gate file:
+`artifacts/a6700-boot/gates/e9773_h19_gates.txt`, cold (same reason as c1), binary `lensdet-1521a1ee`,
+CP Backup `ms-lg`, epochs 1..22500. Verdict: reached (237.7 s; SM_ENTRY 618 = deterministic vs c1).
+`0x1E396C` is the VDF notify ISR, not the LIF post path (frontier discriminator corrected). RECV r0 =
+small queue ids 0x29/0x2a per dispatcher instance; DISPATCH hit 1: handler `0xa7acb3`, task block
+`0x194febc` (LIF data region), untagged form (word0 = handler), dispatcher stack `0x2bd9fb0`. A
+lastw value scan (helper `notes/e9773/scripts/h19_value_scan.py`) found 101 stores of `0x3fd7bd` by
+`0x503f32` (post helper `FUN_00503F14`) exactly in the retry window, and the boot-time descriptor
+table writes at `0x2c49e84/ec0`. Receipt: `~/a6700-runs/e9773-h19.gate.json`.
+
+### RN-2026-12-10-e9773-h19b
+Question: the call site that posts the code-2 retries (F31-H19). Gate file:
+`artifacts/a6700-boot/gates/e9773_h19b_gates.txt` (gate 0x503f14 regs=r0,r1,r2,r3,r14 max=400000),
+cold (same reason), binary `lensdet-1521a1ee`, CP Backup `ms-lg`, epochs 1..22500. Verdict: reached
+(249.3 s). 20697 helper calls logged; **106 posts to the LIF task block `0x194febc`, all from the
+LIF module** (r14 `0xa7ac79` x104 into `FUN_00A7AC44` = LIF post-sys-event, r14 `0xa7ab99` x2):
+init posts codes 8/9/10 from `LIF_Init 0x400CC0` and the stubs `0xA7AF22/2A`; the 101 code-2 retries
+re-post from the worker stack `0x1b06efc` via `FUN_003F9F48 -> FUN_003FC20C -> FUN_003FD404 ->
+FUN_00A7AC44(2, 0xff)`. After the retry cap the chain stops: the park is firmware behaviour awaiting
+an external re-drive. Receipt: `~/a6700-runs/e9773-h19b.gate.json`. F31-H19 decided.
+
 ### RN-2026-12-10-e9771-probe-ap
 Question: AP coverage difference with the state byte forced (F31-H16). Gate file:
 `artifacts/a6700-boot/gates/e9771_ap_gates.txt` (sha256 `e5953881de3e40c8`), rung `e9770r-e35000`, binary

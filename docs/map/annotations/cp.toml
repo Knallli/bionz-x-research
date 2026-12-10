@@ -1845,3 +1845,21 @@ addr = 0x504018
 name = "SYS_EVENT_Dispatcher_Task"
 comment = "SYS_EVENT dispatcher task ('SYS_EVENT START' 0x504090): receives events via FUN_005E15D0(queue,buf,-1) and calls the registered handler indirectly (blx r3 at 0x50408C). Indirect call site of LIF::StateMachine for codes 1/2/8/9/10 arg 0xFF - invisible to the static caller census."
 evidence = ["E9773"]
+
+[[function]]
+addr = 0x503F14
+name = "SysEvent_PostMessage"
+comment = "SYS_EVENT post helper: copies 5 message words from the caller buffer (stm.w at 0x503f32) and sends via the task queue [task+0x18] (blx 0x5e07bc). The LIF retry posts (101x, ic 1172.9e6..1179.5e6 in e9773-h19b) ran through it; 20697 calls run-wide."
+evidence = ["E9774"]
+
+[[function]]
+addr = 0xA7AC44
+name = "LIF_PostSysEvent"
+comment = "LIF post-sys-event: builds the message {wrapper 0xa7acb3, 0, 0x3fd7bd (StateMachine|1), code, arg} and calls SysEvent_PostMessage(&0x194febc, msg, code, arg) -> self queue id 0x29 -> SYS_EVENT_Dispatcher_Task. The producer of the LIF SYS_EVENT codes (E9774)."
+evidence = ["E9774"]
+
+[[function]]
+addr = 0x400CC0
+name = "LIF_Init"
+comment = "LIF_Init (string 'LIF_Init'): GPIO load from Backup, board-type reads, posts event 2 once (stub 0xA7967E) and ends with LIF_PostSysEvent(6|8, 0xff); starts the LIF state machinery when 0x10D6AE4 == 1."
+evidence = ["E9774"]

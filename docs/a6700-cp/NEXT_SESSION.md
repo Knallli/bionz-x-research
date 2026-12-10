@@ -101,6 +101,21 @@ the scanout draw count, not the ring head.
   every pinned rung, so a cold bounded run is required (reason recorded in the run note). One line, adapted from
   `notes/e9773/scripts/e9773_cold_run.sh` (WSL; put the new gate file with `0x1E396C regs=r0,r1,r14` in place):
   `$PY -m tools.research.a6700_gate_run --cold "E9773-H19: name the SYS_EVENT code-2 producer for the LIF handler; window 22038..22139" --preset e9772-head --qbin "$HOME/qemu-a6700-build/bins/lensdet-1521a1ee/qemu-system-aarch64" --cp-backup ms-lg --gates-cp artifacts/a6700-boot/gates/e9773_h19_gates.txt --watch cp:0x194FD10+0x10:w --trace cp --epoch 22200 --prefix e9773 --name h19`
+- **E9774 (F31-H19 decided; the H19 discriminator's `0x1E396C` was the VDF notify ISR, corrected):** the
+  producer of the LIF SYS_EVENT codes is the LIF module itself. `LIF_PostSysEvent 0xA7AC44(code, arg)` builds the
+  message {wrapper `0xa7acb3`, 0, `0x3fd7bd`, code, arg} and posts via `SysEvent_PostMessage 0x503F14` into the
+  self queue id **0x29** (LIF task block `0x194febc`); `LIF_Init 0x400CC0` + stubs `0xA7967E`/`0xA7AF22/2A` post
+  codes 2/6/8/9/10 once at init; the 101 code-2 retries re-post from `0x3F9F48 -> 0x3FC20C -> 0x3FD404`
+  (mount-error-check family) on the worker stack `0x1b06efc`. After the retry cap the chain stops: the park is
+  firmware behaviour awaiting an external re-drive; in co-sim the lens is modelled empty and stable, so neither
+  re-drive exists. Runs `e9773-h19` / `e9773-h19b` (bounded cold 22500, gates `e9773_h19_gates.txt` /
+  `e9773_h19b_gates.txt`); helper scripts `h19_sends_window.py`, `h19_value_scan.py`, `h19_stack_owners.py`.
+- **Current stop (row F31-H20, static first, no run yet):** the empty-mount LIF semantics — with `0x194FD49 = 1`
+  the 0xB→8 step needs the CA-notify flag, and `FUN_00BF3C4A`'s 12-byte pin-state block has no known producer.
+  **Next step (static):** `a6700_binsearch consts 0x194FD40 --cp` for the FD48..FD4B block, typed C of the writers
+  of `0x194FD49/4A/4B` (does FD49=0 make `FUN_004001B4` return 1 — idle without the flag?), and the decode of the
+  `0xBF3B9A/0xBF3C4A/0xBF3D9E` family (what feeds the pin-state block). Only if a device/board event is
+  implicated: one bounded cold run from the same window.
 
 Earlier state (E9767):
 

@@ -7706,7 +7706,8 @@
         "C9380",
         "C9381",
         "C9382",
-        "C9383"
+        "C9383",
+        "C9384"
       ],
       "inactive_claims": [
         "C49",
@@ -57230,6 +57231,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9774": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9384",
+        "file": "9774-a6700-the-lif-module-is-its-own-sys-event-producer-lif-init-posts-2-8-9-10-once-and-the-retry-chain-re-posts-code-2-into-self-queue-0x29.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66691,6 +66701,9 @@
       "qemu-a6700"
     ],
     "9773-a6700-lif-sub-state-writer-decoded-the-retry-driver-is-sys-event-code-2-through-the-indirect-dispatcher-0x504018-and-the-0xb-to-8-step-waits-for-the-ca-notify-flag-that-never-fires-in-cosim.md": [
+      "qemu-a6700"
+    ],
+    "9774-a6700-the-lif-module-is-its-own-sys-event-producer-lif-init-posts-2-8-9-10-once-and-the-retry-chain-re-posts-code-2-into-self-queue-0x29.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

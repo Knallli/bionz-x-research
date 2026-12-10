@@ -251,12 +251,25 @@ text = "Decode the second LIF machine that owns 0x194FD18 (values 8 and 0xB) and
 [[hypothesis]]
 id = "F31-H19"
 statement = "Current stop (cold run e9773-c1, no probe): the LIF detach retries run on SYS_EVENT code 2 delivered through the indirect dispatcher FUN_00504018 (a registered-handler call the static caller census misses); after the 100-retry TIME OUT at ~22138 nothing re-posts and the machine parks in state 0x13 with sub-state 0xB for the rest of the run. The CA-notify producer (queue 0x928708A9 sender FUN_00BF3C4A, pin/CA-state monitor) and any post-timeout re-drive do not exist in the co-sim lineage."
-status = "open"
-evidence_for = ["E9773"]
+status = "supported"
+evidence_for = ["E9773", "E9774", "C9384"]
 evidence_against = []
-owner_note = "[O] e9773-c1: SM_ENTRY events 1/2/8/9/10 with r14 0xA7A9A3 (tick) and 0x50408F (SYS_EVENT dispatcher 0x504018, string 'SYS_EVENT START' at 0x504090); event 2 x101 drove 0x3FE3C0 x102 with 0x4001B4 x101; notify handlers zero hits; mailbox 0x11E1300 written once (boot init) in e9772-c1. [U] who posts SYS_EVENT code 2 (and 8/9/10) for the LIF handler, and what re-drives LIF after the timeout on real hardware (AP link message or lens/user action). AP user-space literal search for the three queue ids found nothing, but appFw.so is AArch64 and not decoded by the consts scan."
+owner_note = "DECIDED by E9774: the producer of the LIF SYS_EVENT codes is the LIF module itself. FUN_00A7AC44(code, arg) builds the message {wrapper 0xa7acb3, 0, 0x3fd7bd, code, arg} and posts via FUN_00503F14 into the self queue id 0x29 (LIF task block 0x194febc); LIF_Init 0x400CC0 and the stubs 0xA7AF22/2A post codes 2/6/8/9/10 once at init; the 101 code-2 retries re-post from FUN_003F9F48 -> FUN_003FC20C -> FUN_003FD404 (mount-error-check family) on the worker stack 0x1b06efc. After the retry cap the chain stops: the park is firmware behaviour awaiting an external re-drive (event 1 lens path or the CA-notify flag); in co-sim the lens is modelled empty and stable, so neither exists. Runs e9773-h19 and e9773-h19b (bounded cold 22500, gates e9773_h19_gates.txt / e9773_h19b_gates.txt). 0x1E396C is the VDF notify ISR, not the LIF post path (discriminator corrected). Continue with F31-H20."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "static: find the register call that subscribes 0x3FD7BC to SYS_EVENT codes 1/2/8/9/10 (the handler table of the dispatcher 0x504018) and the senders of those codes; then one cold bounded finding run through 22038..22200 with the gate at the SYS_EVENT post path 0x1E396C and regs=r0,r1,r14"
 text = "Name the posting task(s) of the LIF SYS_EVENT codes and the producer of the pin/CA-state message. A missing producer becomes a model or a frontier row on the AP side; no value is forced."
+
+[[hypothesis]]
+id = "F31-H20"
+statement = "Current stop (E9774, no probe): with the lens modelled empty and stable (cp-lens-detect-open), the LIF parks in state 0x13/sub 0xB because the 0xB->8 step needs FUN_004001B4(0)==1, which with FD49=1 needs the CA-notify flag 0x1A64467 from queue 0x928708A9; the only CP sender FUN_00BF3C4A reads a 12-byte pin-state block diffed against a snapshot, and its producer is unknown. Module 3 (command 0x23) waits for the LIF 'idle' report, so the co-sim cannot advance past the mode sequencer until either the pin/CA-state producer is modelled or the empty-mount path is shown to reach idle without the flag."
+status = "open"
+evidence_for = ["E9773", "E9774"]
+evidence_against = []
+owner_note = "[O] the retry chain and the park are firmware behaviour (E9774 section 5); the notify flag was never set in any cold run. [U] what feeds FUN_00BF3C4A's pin-state block (a GPIO/CA pin scan task on the CP board?) and whether an empty mount is supposed to set FD49/FD4A/FD4B differently so that FUN_004001B4 returns 1 without the flag. Static first: the FD49/4A/4B writers (0x194FD49 region), the 0xBF3* family's data source, and the FD49 semantics (1 = 'CA present/monitored' vs 0 = 'no CA')."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "static: a6700_binsearch consts 0x194FD40 --cp (the FD48..FD4B block base), typed C of the writers of 0x194FD49/4A/4B, and the 0xBF3B9A/0xBF3C4A/0xBF3D9E family decode (what reads the 12-byte pin-state block); one bounded cold run only if a device/board event is implicated"
+text = "Decide the empty-mount LIF semantics: does FD49=0 (no CA monitored) make FUN_004001B4 return 1 (idle without the flag), or must the pin/CA-state producer be modelled? A missing producer becomes one opt-in model; no value is forced."

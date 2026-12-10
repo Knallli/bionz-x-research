@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-212
+Next free id: F-213
 
 Entry format:
 
@@ -451,3 +451,17 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: carry the decoded `val rX=...` string (or a structured `value` field) in the `writes` JSON site records; add a
   progress/`--jobs` note for whole-root scans or document the background-run expectation in the tool help; in the
   binsearch error text, suggest the `--file`/`--arch` spelling when a positional path or a missing arch is detected.
+
+### F-213 `a6700_trace` has no value filter, no ic-window filter, and no edge coverage for the post helpers
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9773 H19: naming the producer of the LIF SYS_EVENT messages needed three offline queries the tool
+    cannot do: (1) `lastw` rows by stored VALUE (which PC stored 0x3FD7BD 101x) — `who-wrote` filters by address only;
+    (2) `sends` records inside an icount window (the retry window) — `sends` aggregates the whole run and `--queue`
+    matches only constant ids; (3) call edges INTO a helper (`0x503f14`) — `edges`/`callers` reported no coverage for
+    it. Ad-hoc helpers written instead: `notes/e9773/scripts/h19_value_scan.py`, `h19_sends_window.py`,
+    `h19_stack_owners.py` (about 4 turns total; each was a 30-line struct.unpack over the documented record layouts).
+- Idea: add `--value`/`--value-in` filters to `who-wrote`/`lastw`, an `--ic LO..HI` window to `sends`, and document
+  which functions the `edges` stream actually covers (or extend the plugin's edge instrumentation to bl targets).
