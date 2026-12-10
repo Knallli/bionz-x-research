@@ -218,14 +218,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9750 (E9747): `who 0x687958` says "function entry [vtable-slot]" but not the vtable and index; the `vtable 0xCF621C` listing was needed (3 calls). Also `a6700_refs strings` on a range without ADR/LDR literals returns nothing, so gate log strings need another source (E9746), and `who 0x1BE66C` reports "hidden ... calls 1" without a hint that `--all` shows it.
 - Idea: print "vtable 0xCF621C slot 7" in `who`; suggest `--all` when hidden calls exist.
 
-### F-183 `annotations apply ap` did not apply the `ap:appfw` program
-- Type: bug
-- Category: tooling
-- Status: fixed in this change (E9750): `appfw` added to `AP_DERIVED` in `tools/research/annotations.py`; coordinator deletes the entry on review
-- Occurrences:
-  - 2026-12-10 E9750: `annotations apply ap` listed only libosal_uipc and osal_uipc; the new `ap:appfw` program (E9745) was never applied onto the derived appfw project. `annotations add ap:appfw ...` printed "no derived project; ledger only".
-- Idea: derive the target list from the ledger's programs and fail when a program has no mapping.
-
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)
 - Done: P2 (run notes), P5 (`@doc_pin`, `a6700_tests`), R2 (typed run spec and launcher), R3 (rebind recorded
