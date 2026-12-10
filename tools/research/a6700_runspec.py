@@ -76,12 +76,82 @@ class SpecError(Exception):
     """A run spec that cannot be used (the launch is refused, exit 2)."""
 
 
+#: The CP Backup inputs a co-sim run can declare, pinned by SHA-256 (owner decision 2026-12-10, E9768).
+#: ``ms`` is the DEFAULT (the map-B values of the six mode-sequencer items added to map A, [A] input);
+#: ``6cB`` is the previous default, kept for the old rungs (e9590, f085-*), which were saved with it and do
+#: not fit ``ms`` (the mode-sequencer table is built from the Backup at about epoch 5316).
+BACKUP_DIR = "a6700-boot/analysis/caminit-overlay"
+BACKUPS = {
+    "ms": {"file": "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms.bin",
+           "sha256": "e6229f495f497c989750450fca33942331db8f03a8cc8afda55adf740aa1d1c9",
+           "rebuild": "python -m tools.research.a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> "
+                      "--ids 300a5,300a6,300a7,300a8,30101,3015e --grow-block0 (E9768; the base is the 6cB file "
+                      "made by repin-mapb, E9513)"},
+    "6cB": {"file": "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB.bin",
+            "sha256": "a8736fb2bf47d847371db95742e47d877b78179a9e01583374e71eb92d301056",
+            "rebuild": "python -m tools.research.a6700_cp_backup_overlay repin-mapb --base <...-l5-ld.bin> (E9513)"},
+}
+DEFAULT_BACKUP = "ms"
+#: Rung name prefixes saved with the previous Backup (``6cB``); with ``ms`` they are refused by name.
+OLD_BACKUP_RUNG_PREFIXES = ("e9590", "f085-", "f142-", "e9768-e")
+
+
+def backup_path(name: str, repo: Path = ROOT) -> Path:
+    return Path(repo) / "artifacts" / BACKUP_DIR / BACKUPS[name]["file"]
+
+
+def backup_identity(path, repo: Path = ROOT) -> Tuple[str, Optional[str]]:
+    """``(label, sha256)`` of a CP Backup input: the pinned name (``ms``, ``6cB``) when the file hash matches
+    one, else ``custom``. ``sha256`` is None when the file is missing."""
+    p = Path(path)
+    try:
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+    except OSError:
+        return "missing", None
+    for name, rec in BACKUPS.items():
+        if h == rec["sha256"]:
+            return name, h
+    return "custom", h
+
+
+def check_backup_name(name: str, repo: Path = ROOT, require: bool = True) -> Path:
+    """The pinned Backup ``name`` as a path. A file that exists must match its pin (fail closed); a missing
+    file is an error only with ``require`` (launch), a plan and its dry run only show it as missing."""
+    if name not in BACKUPS:
+        raise SpecError(f"unknown CP Backup {name!r}; pinned: {', '.join(BACKUPS)} (or give a file path)")
+    p = backup_path(name, repo)
+    label, sha = backup_identity(p)
+    if sha is None and not require:
+        return p
+    if sha is None:
+        raise SpecError(f"CP Backup {name} not found: {p}; rebuild with {BACKUPS[name]['rebuild']} "
+                        f"(expected sha256 {BACKUPS[name]['sha256']})")
+    if sha != BACKUPS[name]["sha256"]:
+        raise SpecError(f"CP Backup {name} {p} has sha256 {sha}, the pin is {BACKUPS[name]['sha256']}")
+    return p
+
+
 def default_inputs(repo: Path = ROOT) -> Dict[str, str]:
     art = Path(repo) / "artifacts"
-    return {"cp_backup": str(art / "a6700-boot/analysis/caminit-overlay/"
-                                    "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB.bin"),
+    return {"cp_backup": str(backup_path(DEFAULT_BACKUP, repo)),
             "nor_image": str(art / "tests/a6700-nor-image/nor_flash.bin"),
             "idt_preload": str(art / "a6700-boot/analysis/idt-cam-preload-9315/idt_cam.bin")}
+
+
+def require_backup(spec: dict) -> None:
+    """Launch gate: the run spec's CP Backup file exists (a dry run may name a missing one)."""
+    path = spec["inputs"]["cp_backup"]
+    if backup_identity(path)[1] is None:
+        known = {str(backup_path(n)): n for n in BACKUPS}
+        hint = f"; rebuild with {BACKUPS[known[path]]['rebuild']}" if path in known else ""
+        raise SpecError(f"CP Backup input not found: {path}{hint}")
+
+
+def backup_line(spec: dict) -> str:
+    """One line naming the CP Backup input and its identity (dry run, run header)."""
+    path = spec["inputs"]["cp_backup"]
+    label, sha = backup_identity(path)
+    return f"CP Backup: {label} sha256 {sha or 'missing'} ({path})"
 
 
 def new_spec(*, qbin, python, runs, prefix="cosim", pair_root=None, emmc=None, inputs=None, gates=None,
@@ -314,6 +384,7 @@ def effective_lines(spec: dict, spec_path: Optional[Path] = None) -> List[str]:
         lines.append(f"  {key} = {spec[key]!r}")
     for key, value in spec["inputs"].items():
         lines.append(f"  inputs.{key} = {value}")
+    lines.append("  " + backup_line(spec))
     for key, value in spec["gates"].items():
         lines.append(f"  gates.{key} = {value!r}")
     for key in ("cp_more", "ap_more", "ap_standins"):

@@ -8,6 +8,11 @@
 # Opened by E9646 from F29: with cp-vph-pnl-frame=on (emulators 29f2326) the AP leaves AWAIT<1>
 # without a probe (E9644) and the F29 release path runs.
 
+# Owner decision 2026-12-10: the CP Backup overlay ...-6cB-ms.bin (sha256 e6229f49..., E9768) is the default
+# co-sim Backup input and the e9768k-* rungs (e9768k-e33001, e9768k-e34002) are the current lineage of this
+# frontier; preset e9768k-head (bins/camv-d6ea5f05, cp-vph-pnl-frame=on, cp-camv-sync=on). The older rungs
+# (e9590, f085-*) stay as history and load only with --cp-backup 6cB.
+
 [frontier]
 id = "F31"
 statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8). E9767: from rung e9590 the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (F31-H12); with the opt-in model cp-camv-sync (F31-H13) the reply is sent and the AP stalls next in the capcon request 0x3003 (F31-H14). E9768: that request failed because the CP mode-sequencer table had no configuration rows (six Backup items absent from map A); with the map-B values added ([A] input 6cB-ms, cold run e9768-k1) the sequencer accepts 0 -> 2 and sends twelve module commands. E9769, current stop (F31-H15): module 1 (ImagingMain) never answers command 0x05 because the MTG clock change is never scheduled; the MTG task waits for SYS_EVENT class 7, which only INTID 0xCA / 0xCD (REF_HD_X2 / REF_24_X2) produce, and nothing raises them."

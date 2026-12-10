@@ -376,7 +376,7 @@ class PlanTests(unittest.TestCase):
         self.env = {"A6700_PAIR_ROOT": str(self.pair_root), "A6700_EMMC": str(self.emmc),
                     "A6700_QEMU_BUILD": str(self.base / "qemu"), "A6700_RUNS": str(self.runs),
                     "A6700_GATE_PLUGIN": str(self.plugin), "PATH": "/usr/bin"}
-        self.args = SimpleNamespace(rung="e9590", preset="e9590", gates_cp=str(self.cp),
+        self.args = SimpleNamespace(rung="e9590", preset="e9590", cp_backup="6cB", gates_cp=str(self.cp),
                                     gates_ap=str(self.ap), epoch=60000, name="t1", budget=3000,
                                     prefix="gate")
 

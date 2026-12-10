@@ -22,8 +22,12 @@ the scanout draw count, not the ring head.
   --grow-block0`) the sequencer accepts 0 -> 2 and sends its first twelve module commands (cold run `e9768-k1`).
 - The table is built at about epoch 5316, so the old rungs (`e9590`, `f085-*`, `e9768-e353xx`) cannot be used for this
   path. Use the new lineage: pinned rungs `e9768k-e33001` (before the 0x3003 request at ~33405) and `e9768k-e34002`
-  (after it), binary `bins/camv-d6ea5f05`, preset `f085-head`, `--cp-opt cp-vph-pnl-frame=on --cp-opt cp-camv-sync=on`,
-  CP Backup input = the `-ms` file (the default input is still `...-6cB.bin`).
+  (after it). **Owner decision 2026-12-10:** the `-ms` Backup is now the DEFAULT co-sim input (hash-pinned, F-197
+  fixed) and this lineage is the current one. A finding run from the pinned rung is one line:
+  `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
+  (preset `e9768k-head` = binary `bins/camv-d6ea5f05`, `cp-vph-pnl-frame=on`, `cp-camv-sync=on`, Backup `ms`). The
+  old rungs (`e9590`, `f085-*`) are history: they load only with `--cp-backup 6cB` and are refused by name
+  otherwise ([A6700_SESSION_SETUP section 3.2](../A6700_SESSION_SETUP.md)).
 - Current stop (E9769, row F31-H15): module 1 (ImagingMain) never answers command 0x05. It waits for the MTG clock
   change, which is requested at ~33432 and never scheduled: the MTG task `0x1A19B0` blocks on mailbox `0xC001BD`, which
   gets SYS_EVENT class 7 only; class 7 comes from INTID `0xCA` / `0xCD` (`REF_HD_X2` / `REF_24_X2`), which nothing raises,

@@ -140,6 +140,33 @@ def step_cp_map(root: Path) -> str:
     return f"built {db.relative_to(root).as_posix()} (shards untouched)"
 
 
+def step_cp_backup(root: Path) -> str:
+    """The default co-sim CP Backup overlay (``ms``, owner decision 2026-12-10): present and pinned, or rebuilt
+    from the pinned ``6cB`` overlay with ``make-mapb`` (E9768). The proprietary bytes are never committed."""
+    from tools.research import a6700_cp_backup_overlay as ov
+    from tools.research import a6700_runspec as rs
+    rec = rs.BACKUPS[rs.DEFAULT_BACKUP]
+    out = rs.backup_path(rs.DEFAULT_BACKUP, root)
+    if out.is_file():
+        label, sha = rs.backup_identity(out)
+        if sha != rec["sha256"]:
+            raise RuntimeError(f"{out.name} has sha256 {sha}, the pin is {rec['sha256']}: remove it and rerun")
+        return f"present, pinned: {out.name} sha256 {sha[:16]}.."
+    base = rs.backup_path("6cB", root)
+    if not base.is_file():
+        raise Blocked(f"{out.name} is missing and its base {base.name} is absent too; rebuild the chain: "
+                      f"{rs.BACKUPS['6cB']['rebuild']}, then {rec['rebuild']}")
+    code = ov.main(["make-mapb", "--base", str(base), "--ids", ",".join(f"{i:x}" for i in ov.CAPCON_MODE_SEQ_IDS),
+                    "--grow-block0", "--out", str(out)])
+    if code not in (0, None):
+        raise RuntimeError(f"make-mapb exited {code}")
+    label, sha = rs.backup_identity(out)
+    if sha != rec["sha256"]:
+        out.unlink()
+        raise RuntimeError(f"rebuilt overlay has sha256 {sha}, the pin is {rec['sha256']}; removed")
+    return f"built {out.name} sha256 {sha[:16]}.. from {base.name}"
+
+
 STEPS: tuple[Step, ...] = (
     Step("gpl-source", ("gpl_kernel_tar",), step_gpl_source, "extract the GPL kernel tarball"),
     Step("rust", (), step_rust, "build the Rust crates (a6700-binsearch, a6700-trace reader)"),
@@ -149,6 +176,7 @@ STEPS: tuple[Step, ...] = (
          "derived Ghidra projects, strmaps and the CP reference index (needs Ghidra)"),
     Step("symreach", ("cpapp",), step_symreach, "check angr + CP image for a6700_symreach"),
     Step("knowledge-map", (), step_knowledge_map, "check docs/map and warm its cache"),
+    Step("cp-backup", (), step_cp_backup, "default co-sim CP Backup overlay `ms` (pinned; rebuilt with make-mapb)"),
     Step("cp-map", ("cpapp",), step_cp_map, "CP census database (cpmap_indexer --index-only)",
          ("derived-ghidra",)),
 )

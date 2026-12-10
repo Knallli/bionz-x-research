@@ -148,6 +148,21 @@ PRESETS: Dict[str, dict] = {
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
         "machine_barrier": "optional",
     },
+    # E9768 / owner decision 2026-12-10: the current F31 lineage (rungs e9768k-*, CP Backup `ms`, the opt-in
+    # models cp-vph-pnl-frame and cp-camv-sync; emulators 0724702). A finding run from a pinned rung is
+    # `--preset e9768k-head --rung e9768k-e34002 ...` with no further input flags.
+    "e9768k-head": {
+        "summary": "F31 lineage (E9768): rungs e9768k-e33001 / e9768k-e34002 under bins/camv-d6ea5f05 "
+                   "(emulators 0724702), cp-vph-pnl-frame=on, cp-camv-sync=on, CP Backup ms (the default)",
+        "qemu": "bins/camv-d6ea5f05/qemu-system-aarch64",
+        "plugin": "plugins/camv-d6ea5f05/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f31camv/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on"],
+        "cp_backup": "ms",
+    },
     # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
     "f142-on-f085": {
         "summary": "rung f142-e80000/f142-e79000 (binary f142-2c928aee) under f085-head-a87ceb01 through "
@@ -1163,7 +1178,10 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             notes.append(note)
     until = until_labels(getattr(args, "until_hit", None), getattr(args, "until_control", None),
                          control, gate_files)
-    cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
+    given = list(getattr(args, "cp_opt", None) or [])
+    given_names = {o.split("=", 1)[0] for o in given}
+    cp_opts = check_opts([o for o in preset.get("cp_opts", []) if o.split("=", 1)[0] not in given_names] + given,
+                         "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts,
                                          recorded=_recorded_identity(manifest) if manifest else None)
@@ -1195,7 +1213,9 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     # P-004 R2: the launcher and the harness read their configuration from the run spec file; none of the
     # variables of the former contract is inherited from the caller's environment (child_env drops them).
     spec_file = stem.with_name(stem.name + runspec.SPEC_SUFFIX)
-    run_spec, spec_notes = build_run_spec(args, environ, paths, gate_files, caller_environ)
+    backup_path, backup_notes = select_backup(args, preset, caller_environ)
+    notes += backup_notes
+    run_spec, spec_notes = build_run_spec(args, environ, paths, gate_files, caller_environ, backup_path)
     notes += spec_notes
     rebind = {name_: v for name_, v in runspec.process_env(run_spec).items() if name_.startswith(REBIND_PREFIX)}
     env = {k: v for k, v in environ.items()
@@ -1229,8 +1249,40 @@ DEPRECATED_CALLER_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "LEGACY_RUNG_QEMU"
                          "IDT_PRELOAD")
 
 
+def select_backup(args, preset: dict, caller: dict) -> Tuple[Optional[str], List[str]]:
+    """The CP Backup input of the run (owner decision 2026-12-10, F-197). Order: the deprecated ``CP_BACKUP``
+    variable (kept for one release, run spec default then applies its value), ``--cp-backup NAME|FILE``,
+    the preset's ``cp_backup``, the default ``ms``. A pinned name is verified against its SHA-256 (the file
+    must exist and match); a file path is recorded as given. Old rungs saved with ``6cB`` are refused with
+    the default, by name, unless ``--cp-backup 6cB`` is given."""
+    notes: List[str] = []
+    if caller.get("CP_BACKUP"):
+        return None, notes          # deprecated caller input; build_run_spec reports it
+    want = getattr(args, "cp_backup", None) or preset.get("cp_backup") or runspec.DEFAULT_BACKUP
+    try:
+        if want in runspec.BACKUPS:
+            path = str(runspec.check_backup_name(want, ROOT, require=False))
+            label = want
+        else:
+            path = str(Path(os.path.expanduser(want)))
+            label, sha = runspec.backup_identity(path)
+            if sha is None:
+                raise GateRunError(f"--cp-backup {want!r}: not a pinned name ({', '.join(runspec.BACKUPS)}) "
+                                   "and not an existing file")
+    except runspec.SpecError as exc:
+        raise GateRunError(str(exc)) from None
+    rung = getattr(args, "rung", None) or ""
+    if label != "6cB" and rung.startswith(runspec.OLD_BACKUP_RUNG_PREFIXES):
+        raise GateRunError(
+            f"rung {rung!r} was saved with the CP Backup 6cB (the mode-sequencer table is built from the Backup "
+            f"at about epoch 5316, before every rung), but this run uses {label!r} (the default since 2026-12-10, "
+            "E9768): use `--cp-backup 6cB` to load it as history, or the current lineage "
+            "(`--preset e9768k-head --rung e9768k-e34002`)")
+    return path, notes
+
+
 def build_run_spec(args, environ: dict, paths: dict, gate_files: Dict[str, "GateFile"],
-                   caller: Optional[dict] = None) -> Tuple[dict, List[str]]:
+                   caller: Optional[dict] = None, backup: Optional[str] = None) -> Tuple[dict, List[str]]:
     """The effective run spec (P-004 R2) from the plan's resolved paths, gate files, the machine-option
     variables ``machine_opt_env`` produced and the caller's deprecated environment declarations
     (``caller`` = the environment as the caller gave it, before ``--cp-opt``/``--ap-opt`` merged into it)."""
@@ -1266,7 +1318,7 @@ def build_run_spec(args, environ: dict, paths: dict, gate_files: Dict[str, "Gate
         spec = runspec.new_spec(
             qbin=paths["qbin"], python=paths["python"], runs=paths["runs"], prefix=args.prefix,
             pair_root=paths["pair_root"], emmc=paths["emmc"],
-            inputs={"cp_backup": environ.get("CP_BACKUP"), "nor_image": environ.get("NOR_IMAGE"),
+            inputs={"cp_backup": environ.get("CP_BACKUP") or backup, "nor_image": environ.get("NOR_IMAGE"),
                     "idt_preload": environ.get("IDT_PRELOAD")},
             gates=gates, cp_more=environ.get("CP_MORE") or "", ap_more=environ.get("AP_MORE") or "",
             ap_standins=environ.get("AP_STANDINS") or "", rebind=rebind,
@@ -1697,7 +1749,8 @@ SPEC_KEYS = {"rung": "rung", "preset": "preset", "qbin": "qbin", "epoch": "epoch
              "prefix": "prefix", "budget": "budget", "cp_opts": "cp_opt", "ap_opts": "ap_opt",
              "until_hit": "until_hit", "until_control": "until_control", "hung_after": "hung_after",
              "max_wall": "max_wall", "control": "control", "gates_cp": "gates_cp", "gates_ap": "gates_ap",
-             "machine_barrier": "machine_barrier", "strict_identity": "strict_identity"}
+             "machine_barrier": "machine_barrier", "strict_identity": "strict_identity",
+             "cp_backup": "cp_backup"}
 
 
 def load_spec(path: Path) -> Tuple[dict, dict]:
@@ -2476,6 +2529,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="cold boot: no rung is loaded (--rung is dropped) and the launcher passes the harness "
                          "--cold REASON; gates, options and --like still apply (E9718 route, F-168)")
     ap.add_argument("--preset", help="binary/rebind preset (see --list-presets)")
+    ap.add_argument("--cp-backup", metavar="NAME|FILE",
+                    help="CP Backup input: a pinned name (ms = the default since 2026-12-10; 6cB = the previous one, "
+                         "for the old rungs e9590/f085-*) or a file; recorded with its sha256 in the run spec "
+                         "(F-197; replaces the deprecated CP_BACKUP variable)")
     ap.add_argument("--gates-cp", help="CP gate file (F-100: either side alone is allowed; the other side then runs without gates)")
     ap.add_argument("--gates-ap", help="AP gate file")
     ap.add_argument("--epoch", type=int, default=60000, help="stop epoch (default 60000)")
@@ -2673,6 +2730,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                     print(f"  {p.side}: {p.plugin_line()}")
             print("dry run: nothing launched")
             return 0
+        try:
+            runspec.require_backup(plan.run_spec)
+        except runspec.SpecError as exc:
+            raise GateRunError(str(exc)) from None
         if args.detach:
             return detach(plan, list(sys.argv[1:] if argv is None else argv))
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")

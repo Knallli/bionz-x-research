@@ -328,15 +328,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9767: `cp-camv-sync` needed three runs (c1 to c3) because two contract errors (timer value is a compare value, not a delay; camera V period is 33,366 us, not 16,683 us) only showed in the firmware's reaction. Both were readable before the first run: the firmware arms `latch + k * interval` and keeps its V period in a RAM record. About 2 extra runs and 12 turns.
 - Idea: a checklist line in the model rules: before the first run of a timer or sync model, read how the firmware computes the value it writes and which period it expects (timing records in rung RAM).
 
-### F-197 A run's CP Backup input can only be changed through the deprecated `CP_BACKUP` environment variable
-- Type: improvement
-- Category: runs/rungs
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9768: the cold run with the `6cB-ms` overlay needed a wrapper script that exports `CP_BACKUP`; the run
-    spec has no field for it, so the receipt does not name the input and a rung does not record which Backup built it.
-- Idea: a `--cp-backup FILE` option of `a6700_gate_run` recorded (path and sha256) in `harness.json` and the rung sidecar.
-
 ### F-198 Byte fields and register-offset stores are invisible to `a6700_trace who-wrote` and the refs index
 - Type: improvement
 - Category: tooling

@@ -2046,10 +2046,15 @@ def input_identities(plan: HarnessPlan) -> dict:
         "emmc_bytes": emmc.stat().st_size if emmc.is_file() else None,
     }
     if plan.cp is not None:
+        # F-197: the runner takes the LAST --backup (the run spec's cp_backup arrives through --cp-extra);
+        # the receipt records that file, not the harness default.
+        cmd = list(plan.cp.runner_command)
+        backup = Path(next((cmd[i + 1] for i in range(len(cmd) - 2, -1, -1) if cmd[i] == "--backup"),
+                           str(CP_BACKUP)))
         out["cp_inputs"] = {
             "image": str(CP_IMAGE), "image_sha256": _sha256(CP_IMAGE),
             "tomco": str(CP_TOMCO), "tomco_sha256": _sha256(CP_TOMCO),
-            "backup": str(CP_BACKUP), "backup_sha256": _sha256(CP_BACKUP),
+            "backup": str(backup), "backup_sha256": _sha256(backup),
             "preloads": [{"addr": f"{addr:#x}", "path": str(path),
                           "sha256": _sha256(path)}
                          for addr, path in CP_PRELOADS],

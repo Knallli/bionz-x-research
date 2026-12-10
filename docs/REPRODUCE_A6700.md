@@ -80,7 +80,7 @@ bash scripts/bootstrap.sh          # Linux / WSL (also builds the TCG plugins)
 After the venv and host config it runs `python -m tools.research.a6700_setup`, which checks the
 inputs above and then runs each tool's `ensure_ready()` in order: `gpl-source`, `rust`, `plugins`
 (Linux/WSL), `rootfs-index`, `derived-ghidra` (with strmaps and the CP reference index), `symreach`,
-`knowledge-map` (check only; tracked outputs are never rewritten), `cp-map` (database only,
+`knowledge-map` (check only; tracked outputs are never rewritten), `cp-backup` (the default co-sim CP Backup overlay `ms`, sha256 `e6229f49...40aa1d1c9`: verified, or rebuilt from the pinned `6cB` overlay with `a6700_cp_backup_overlay make-mapb`, E9768; the bytes are never committed), `cp-map` (database only,
 `--index-only`). A missing input stops only the steps that need it, with its path, size and SHA-256.
 
 ```sh

@@ -102,7 +102,7 @@ class GateRunFenceTests(unittest.TestCase):
         self.env = {"A6700_PAIR_ROOT": str(self.base / "pairs"), "A6700_EMMC": str(self.base / "emmc.img"),
                     "A6700_QEMU_BUILD": str(self.base / "qemu"), "A6700_RUNS": str(self.runs),
                     "A6700_GATE_PLUGIN": str(plugin), "PATH": "/usr/bin"}
-        self.args = SimpleNamespace(rung="e9590", preset="e9590", gates_cp=str(self.cp), gates_ap=None,
+        self.args = SimpleNamespace(rung="e9590", preset="e9590", cp_backup="6cB", gates_cp=str(self.cp), gates_ap=None,
                                     epoch=33000, name="probe-t1", budget=3000, prefix="gate",
                                     probe_poke=str(self.pokes), no_control=True)
 

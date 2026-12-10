@@ -1472,6 +1472,24 @@ Rules from the friction log:
   `declared-in-spec`), both binary hashes and the machine identity. The decision covers binary and layout
   identity; every other pair identity key (runner arguments, inputs, RTC) is still compared by the harness
   at load time. `python -m tools.research.a6700_runspec show SPEC` prints a spec.
+- **CP Backup input (owner decision 2026-12-10, F-197):** the default co-sim Backup is the hash-pinned overlay
+  `Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms.bin` (`ms`, sha256 `e6229f49...40aa1d1c9`; the six
+  capcon mode-sequencer items added to map A, E9768), declared in the run spec as `inputs.cp_backup` and shown in
+  the dry run as `CP Backup: ms sha256 ...`. `--cp-backup NAME|FILE` selects another one: `6cB` is the previous
+  default (sha256 `a8736fb2...`), kept for the old rungs (`e9590`, `f085-*`, `f142-*`, `e9768-e*`), which were
+  saved with it; with the default those rungs are refused by name with a message that points at `--cp-backup 6cB`
+  (history) or the current lineage. A named Backup that exists must match its pin; a missing one is a launch
+  error that prints the rebuild command. The deprecated `CP_BACKUP` variable still overrides, with a notice.
+  The `a6700_setup` step `cp-backup` (run by bootstrap) verifies the pin and rebuilds `ms` from the pinned `6cB`
+  file with `a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> --ids 300a5,300a6,300a7,300a8,30101,3015e
+  --grow-block0` (reproduces the pin byte for byte); `6cB` itself comes from `repin-mapb` (E9513). The Backup bytes
+  are proprietary and never committed.
+- **Current lineage preset `e9768k-head` (F31 path):** binary `bins/camv-d6ea5f05` (emulators `0724702`), options
+  `cp-vph-pnl-frame=on` and `cp-camv-sync=on` added automatically (an explicit `--cp-opt` of the same name wins),
+  Backup `ms`. A finding run from the pinned rung is
+  `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
+  (rungs `e9768k-e33001` before the 0x3003 request, `e9768k-e34002` after it). The older rungs and presets
+  (`e9590`, `f085-head`, ...) stay as history: load them with `--cp-backup 6cB`.
 - **Deprecated for one release (P-004 R2):** the environment contract of `a6700_cosim.sh` (`QBIN`,
   `A6700_PY`, `CP_MORE`, `AP_MORE`, `AP_STANDINS`, `GATES` with `A6700_GATE_PLUGIN`/`CP_GATES`/
   `AP_GATES`, `LEGACY_RUNG_QEMU`, `A6700_REBIND_*`, `CP_BACKUP`, `NOR_IMAGE`, `IDT_PRELOAD`). The script is
