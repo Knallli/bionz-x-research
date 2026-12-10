@@ -33,6 +33,19 @@ def test_files() -> list[Path]:
     return sorted({p for pattern in PATTERNS for p in TESTS.glob(pattern)})
 
 
+class _ProgressResult(unittest.TextTestResult):
+    """Print one stderr progress line per test module so long runs are not silent."""
+
+    _module: str | None = None
+
+    def startTest(self, test):
+        module = type(test).__module__
+        if module != self._module:
+            self._module = module
+            print(f"a6700_tests: {module} ({self.testsRun} tests so far)", file=sys.stderr, flush=True)
+        super().startTest(test)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--with-pins", action="store_true", help="also run the @doc_pin tests (sets PRISM_DOC_TESTS=1)")
@@ -50,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     loader = unittest.TestLoader()
     suite = unittest.TestSuite(loader.loadTestsFromName(p.stem) for p in files)
     start = time.monotonic()
-    result = unittest.TextTestRunner(verbosity=0).run(suite)
+    result = unittest.TextTestRunner(verbosity=0, resultclass=_ProgressResult).run(suite)
     print(f"a6700_tests: {len(files)} files, {result.testsRun} tests, {len(result.skipped)} skipped, "
           f"{time.monotonic() - start:.1f} s, pins {'on' if args.with_pins else 'skipped'}")
     return 0 if result.wasSuccessful() else 1

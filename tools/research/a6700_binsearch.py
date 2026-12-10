@@ -485,6 +485,13 @@ def consts_search(value: int, *, root: Optional[Path] = None, file: Optional[Pat
     return sorted(rows, key=lambda r: r["file"])
 
 
+def only_hits(rows: list, cmd: str) -> list:
+    """Rows with at least one real hit (F-173): consts = construction site or literal; qid = literal or pair."""
+    if cmd == "consts":
+        return [r for r in rows if r["matches"] or r["literal_offsets"]]
+    return [r for r in rows if r["literal_offsets"] or r["movz_movk_pairs"]]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -501,6 +508,9 @@ def main(argv=None) -> int:
     c.add_argument("--arch", choices=("a64", "thumb", "arm", "arm+thumb"), help="raw image: instruction set")
     c.add_argument("--cp", action="store_true",
                    help="the CP image cpapp-b.bin (ARM with Thumb functions: --arch arm+thumb, base 0x108000)")
+    for x in (q, c):
+        x.add_argument("--only-hits", action="store_true",
+                       help="drop files without a hit (partial / low-half-only rows count as no hit)")
     for x in (p, q, c):
         x.add_argument("--root", type=Path, default=DEFAULT_ROOT)
         x.add_argument("--json", action="store_true")
@@ -515,6 +525,8 @@ def main(argv=None) -> int:
                 args.arch = args.arch or "arm+thumb"
             rows = consts_search(args.value, root=args.root, file=args.file, base=args.base, arch=args.arch,
                                  window=args.window, engine=args.engine)
+            if args.only_hits:
+                rows = only_hits(rows, "consts")
             if args.json:
                 print(json.dumps(rows, indent=1))
             else:
@@ -525,7 +537,7 @@ def main(argv=None) -> int:
                     if r["literal_offsets"]:
                         print(f"{r['file']}: literal at file offsets {', '.join(r['literal_offsets'][:8])}"
                               + (" ..." if len(r["literal_offsets"]) > 8 else ""))
-                    if r["partial"]:
+                    if r["partial"] and not args.only_hits:
                         print(f"{r['file']}: {len(r['partial'])} partial (one half only; none builds "
                               f"0x{args.value:X}):")
                         for p in r["partial"][:PARTIAL_LINES]:
@@ -547,6 +559,8 @@ def main(argv=None) -> int:
                       f"{sum(r['role'] == 'export' for r in rows)} exporter(s) of {args.symbol}")
         else:
             rows = qid_search(args.qid, args.root, args.window, args.engine)
+            if args.only_hits:
+                rows = only_hits(rows, "qid")
             if args.json:
                 print(json.dumps(rows, indent=1))
             else:

@@ -154,3 +154,13 @@ class ConstLowHalfBuilderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OnlyHitsTests(unittest.TestCase):
+    def test_only_hits_filters_rows(self):
+        consts = [{"file": "a", "matches": [], "literal_offsets": [], "partial": [{}]},
+                  {"file": "b", "matches": [{}], "literal_offsets": [], "partial": []}]
+        self.assertEqual([r["file"] for r in bs.only_hits(consts, "consts")], ["b"])
+        qid = [{"file": "a", "literal_offsets": [], "movz_movk_pairs": [], "low_half_only": [{}]},
+               {"file": "b", "literal_offsets": ["0x4"], "movz_movk_pairs": [], "low_half_only": []}]
+        self.assertEqual([r["file"] for r in bs.only_hits(qid, "qid")], ["b"])
