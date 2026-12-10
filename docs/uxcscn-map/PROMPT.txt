@@ -1,0 +1,32 @@
+I downloaded the official Sony a6400 firmware updater (00016147) to: <PATH_TO_INSTALLER>
+
+Read AGENTS.md and docs/UXCSCN_RESEARCH_MAP.md first, and follow all repo rules (English only, never commit firmware binaries or anything in artifacts/ or firmware/, never commit firmware string text, never guess).
+
+1. Unpack the installer locally (needs the fwtool.py checkout, see docs/TOOLCHAIN.md):
+   python -m tools.research.unpack_firmware "<PATH_TO_INSTALLER>"
+   Locate under firmware/.../0700_part_image/dev/nflasha15_unpacked/:
+   - share/app/*.uxc (228 container files: 220 uxc\x07 + 8 uxd\x07)
+   - lib/libObj.so (SHA-256 must match 60ffd2b0f31f4bc139a7c13a4f62c25cdeb6a531ad5ef35df48471e6e36e88b1)
+   - lib/viewUnified2.so (SHA-256 must match 1e2867b6bff2d4fd4d3b93bacf8c7da0b9a86f266b4ba1763230e33badb6e7f2)
+
+2. Optionally run the Phase-0 scanner into an ignored artifacts/ directory to verify your unpacked corpus (do NOT pass --out docs/uxcscn-map or it will overwrite tracked shard evidence):
+   python -m tools.research.uxcscn_indexer build --app-dir <unpacked-share-app> --out artifacts/analysis/uxcscn-phase0
+
+3. Pick ONE small UNMAPPED or LOCATED slice (3-10 items) from a SINGLE X-series shard in docs/uxcscn-map/shards/. Prefer, in order:
+   - X1A_container_header_parser.json (libObj.so .uxc/.uxd parser & WidgetLayouter / LayoutConverter anchors),
+   - X1C_image_icon_atlases.json (uxd\x07 20-byte image descriptors, flags, and /dev/ldec LZ77 vs raw pixel dispatch),
+   - X1B_string_color_tables.json (0x1e string, 0x3a color, 0x36 lang, and 0x26 style record schemas),
+   - X2A_root_power_boot_scenes.json (64-byte scene headers and bytecode tags in viewRootPowerSw.uxc & master_*.uxc),
+   - X2B_menu_fn_caution_layouts.json (Menu, Fn, QuickNavi, Caution, and Help widget bindings),
+   - X2C_shooting_rec_playback_scenes.json (shooting, movie recording, focus, exposure, and playback scenes),
+   - then X9R_residue.json.
+   Run "python -m tools.research.knowledge_map query <address_or_symbol>" before reading any evidence or disassembling.
+
+4. Reverse-engineer that slice using the unpacked .uxc/.uxd containers and libObj.so / viewUnified2.so. Record exact file SHA-256s, container offsets/headers, ELF virtual addresses, and call sequences. Write an evidence record in docs/evidence/ describing inputs, exact commands, what was observed, assumptions, and what is still open. Update ONLY those items in that one shard JSON: set "state" (LOCATED / DECOMPILED / SPEC_READY) and add the evidence ID to "evidence". SPEC_READY requires a replayable verified contract. Do not edit docs/uxcscn-map/denominators.json.
+
+5. Verify everything passes:
+   python -m tools.research.uxcscn_dashboard --check --out docs/uxcscn-map
+   python -m tools.research.render_uxcscn_status --write
+   python -m unittest tests.test_uxcscn_phase0 -q
+
+6. Commit on a new branch and open a Pull Request to AlphaPrism-dev/prism-research main, summarizing what was mapped, which open question(s) in docs/UXCSCN_RESEARCH_MAP.md it advances, and how it was verified.

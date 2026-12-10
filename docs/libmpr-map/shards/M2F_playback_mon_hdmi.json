@@ -37,6 +37,7 @@
       "cpp_class": "DubbingBase",
       "state": "DECOMPILED",
       "evidence": [
+        "E2901",
         "E2749",
         "E0882",
         "E0886"
@@ -559,8 +560,9 @@
       "vaddr": "0x003c7cac",
       "size": 106,
       "cpp_class": "PlayStill",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2911",
         "E2749",
         "E0882",
         "E0886"
@@ -571,8 +573,9 @@
       "vaddr": "0x003c7d16",
       "size": 88,
       "cpp_class": "PlayStill",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2911",
         "E2749",
         "E0882",
         "E0886"
@@ -585,6 +588,7 @@
       "cpp_class": "PlayStill",
       "state": "DECOMPILED",
       "evidence": [
+        "E2911",
         "E0875",
         "E0882",
         "E0886"
@@ -1026,6 +1030,7 @@
       "cpp_class": "DirectEngCnv",
       "state": "DECOMPILED",
       "evidence": [
+        "E2901",
         "E0875",
         "E0882",
         "E0886"
@@ -1038,6 +1043,7 @@
       "cpp_class": "DirectEngCnv",
       "state": "DECOMPILED",
       "evidence": [
+        "E2901",
         "E0875",
         "E0882",
         "E0886"

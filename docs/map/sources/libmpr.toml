@@ -11,6 +11,28 @@ evidence_span = "see record index"
 reviewed = "2026-12-06"
 note = "E2756 (libmpr/libObj [TAG] data tables, upstream PR #1267) is excluded from records: the backlog's Active upstream PRs line (docs/mass_research_backlog.md:43) names it, but no E2756 record file exists under docs/evidence in this checkout, so there is nothing to read or cite."
 records = [
+  "E2904",
+  "E2905",
+  "E2906",
+  "E2907",
+  "E2908",
+  "E2909",
+  "E2910",
+  "E2911",
+  "E2912",
+  "E2913",
+  "E2902",
+  "E2903",
+  "E2892",
+  "E2893",
+  "E2894",
+  "E2895",
+  "E2896",
+  "E2897",
+  "E2898",
+  "E2899",
+  "E2900",
+  "E2901",
   "E2884",
   "E2885",
   "E2886",
@@ -37,6 +59,7 @@ records = [
   "E9569",
   "E9570",
   "E9571",
+  "E9572:libmpr",
   "E0848",
   "E0854",
   "E0855",
@@ -46,6 +69,7 @@ records = [
   "E0882",
   "E0885",
   "E0886",
+  "E9631",
 ]
 deep_reviewed = [
   "E0795:a6400-libmpr",
@@ -63,6 +87,7 @@ deep_reviewed = [
   "E9569",
   "E9570",
   "E9571",
+  "E9572:libmpr",
   "E0848",
   "E0854",
   "E0855",
@@ -72,6 +97,7 @@ deep_reviewed = [
   "E0882",
   "E0885",
   "E0886",
+  "E9631",
 ]
 
 [[entity]]
@@ -623,3 +649,171 @@ entities = ["libmpr.so"]
 status = "verified-offline"
 text = "MprMonCtrl::CnvResolution, CnvAspectRatio and CnvVideoBitDepth compare the unsigned selector in r1 against 12, 3 and 2 respectively. In range, they return a word from the method-specific table indexed at four-byte stride. Above the bound each loads a fixed fallback word."
 evidence = ["E2890"]
+
+[[claim]]
+id = "MPR51"
+entities = ["libmpr.m2b"]
+status = "verified-offline"
+text = "In ILCE-6400 2.00 libmpr.so (40a86215...), six M2B tags map to verified Thumb-2 functions: MP4FILELIB (0x00b15c29) is the snprintf/vsnprintf logger at 0x007ce60c (9 callers in 0x007cb000..0x007e7000); mp4FileLib_LocalCache (0x00b1b049, 0x00b1b085) maps to cache allocator 0x007e5bf0 and reallocator 0x007e5ca0 using descriptor fields +0x20 (size), +0x24 (ptr), and +0x3c (aux), returning 0x018000ff on alloc failure; MP4AVC (0x009dbda0) and MP4MPEG4 (0x009dbda9) are cases 3 and 4 of the [r5+0x504] CodecType tbb switch in 0x003e92c4 (vtables 0x009dba10, 0x009e0e18, 0x009e5640); MP4 maps to 0x0048e3dc, 0x005e162c, and 0x005e2c54; MP4M maps to 0x005911e4."
+evidence = ["E9572:libmpr"]
+
+[[claim]]
+id = "MPR61"
+entities = ["libmpr.m2b"]
+status = "verified-offline"
+text = "In the updater, 0x86F1EC serializes a 70-byte visual sample-entry body. The descriptor halfwords at +0x10/+0x12 are written big-endian at entry offsets +0x20/+0x22 after the 16-byte common header. Four hook-free replays of both routines produced 86 output bytes each. The 1620 by 1080 input produced 06540438 at the dimension fields."
+evidence = ["E2892"]
+
+[[claim]]
+id = "MPR52"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "The two mxfIfo_CommonSequence frame-rate converters interpret the same numeric inputs differently. For selector 3 the system-control converter at 0x8B7498 stores rate code 4 and flag 1, while the non-real-time metadata converter at 0x8B7D70 stores rate code 0 and flag 0. System-control selector 0x47 maps to (1,0), while the same input in the second converter maps to (255,0)."
+evidence = ["E2893"]
+
+[[claim]]
+id = "MPR53"
+entities = ["libmpr.m2b"]
+status = "verified-offline"
+text = "Updater 0x870A74 copies caller halfwords +8/+0xA into its temporary record at +0x18/+0x1A. It passes that record to 0x870A34 with mode 5. The nested builder 0x870940 copies the pair to visual descriptor +0x10/+0x12, the width and height consumed by 0x86F1EC. These copies qualify the earlier characterization of 0x870A74 as only a compressor-name writer."
+evidence = ["E2894"]
+
+[[claim]]
+id = "MPR54"
+entities = ["libmpr.m2b"]
+status = "verified-offline"
+text = "Updater 0x851890 forwards the track handle, caller record and output pointer through 0x8582A0 into 0x870A74 with r0-r2 unchanged for a non-null handle. A separate caller of the same visual descriptor builder, 0x858970, requires the PNG FourCC (0x504E4720). It rejects avc1 with status 6 before staging dimensions. On the PNG path the input height comes from +0x0C. On the 0x870A74 path it comes from +0x0A. Both use input+8 for width."
+evidence = ["E2895"]
+
+[[claim]]
+id = "MPR55"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "At MprLibCore::EncStart, input+4 selects width and height, stored as halfwords at packet+0x14/+0x16. Width is repeated at +0x1C. Input+0x10 independently selects the aspect byte at packet+0x1B. Replaying resolution selectors 2 and 3 with aspect selector 2 gave aspect byte zero and preserved 1920x1080 or 3840x2160 respectively at the call to 0x35F034."
+evidence = ["E2896"]
+
+[[claim]]
+id = "MPR56"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "MprCnv::ConvertPubToMprPlayContentMeta clears eight destination bytes, copies the source presence byte at offset 0, and converts the flag word at +4 only when that byte is nonzero. For separate source and destination records, individual flags pass through mask 0x000FFFBF. Bit 22 is additionally preserved only when every bit in 0x004FFC00 is set. Thus bit 22 alone produces zero, and 0xFFFFFFFF produces 0x004FFFBF."
+evidence = ["E2897"]
+
+[[claim]]
+id = "MPR57"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "PreRecStart tests a byte at this+0x18 before dispatch. With 0 the caller record survived byte-for-byte. With 1 or 255, exactly eight bytes in the 24-byte fixture changed: parameter+8 received the word from this+0x1C, +0x10/+0x11 received 1 and 0, and +0x12 received the halfword from this+0x20. The destination pointer and underlying object were identical at dispatch in all three cases."
+evidence = ["E2898"]
+
+[[claim]]
+id = "MPR58"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "Before resolving a file handle at 0x881030, MprFileIfCore::Read clears four bytes of output count, GetFileSize clears eight bytes, and Fstat clears 56 bytes. A zero-length read still takes this path with valid pointers. A missing handle, required output, or read buffer returns 5 before any output clear."
+evidence = ["E2899"]
+
+[[claim]]
+id = "MPR59"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "Both mxfIfo_CommonSequence clip-status converters preserve numeric selectors 0 through 3 in either direction. Every other tested selector produced zero, so an unsupported selector and status 0 are indistinguishable at the output. The protect-info converter writes 1 for source zero and 0 for every tested nonzero input."
+evidence = ["E2900"]
+
+[[claim]]
+id = "MPR60"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "DirectEngCnv maps MPR highlight statuses 0,1,2,3 to AVI playlist statuses 1,2,3,0. The reverse mapping is 3,0,1,2. Both return zero on those inputs. Above 3, each returns 0x88000009 and leaves the output word untouched. DubbingBase uses a separate error conversion with a 79-word table at 0x9B8CF0 and fallback 0x24000002."
+evidence = ["E2901"]
+
+[[claim]]
+id = "MPR62"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "The a6400 monitor has 32 distinct display-pointer entries for video quality (selectors 0..31), five for video color format (0..4), and four for still aspect (0..3). Each table contains distinct pointers and excludes the shared out-of-range pointer 0xAD01C4. The unsigned comparison in each method sends larger selectors to that fallback."
+evidence = ["E2902"]
+
+[[claim]]
+id = "MPR63"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "The AVCHD and M2PS GPS getters pass a 24-byte stack copy of the entry ID and forward both caller output pointers. AVCHD reads the backend object at this+0x3C and calls 0x68300C. M2PS reads it at this+0x44 and calls 0x6ED0D0. Their folder-date getters likewise use different backends but the same conditional nine-byte copy into the date output."
+evidence = ["E2903"]
+
+[[claim]]
+id = "MPR64"
+entities = ["libmpr.m2b"]
+status = "verified-offline"
+text = "In ILCE-6400 2.00 libmpr.so (40a86215...), the remaining seven M2B tags map to verified Thumb-2 functions: DSCMP4MMGR (0x00af6897) is selected for MMgrType 5 in MMgr_Mcmd::MMgr_Mcmd (0x00786a14, [r0+4]); MPF_CLIPPROFILE_MP4 (0x00a6e2f0) is dumped by 0x00614d64 and 0x00614f2c (both called from 0x006150ac); PlayMovieFtCtrlMp4 (0x009d0119) and PlayMovieFtCtrlXavc (0x009d1c68) are symmetric playback filter-control trace wrappers (0x003c28b4/0x003c2978 and 0x003c717c/0x003c7240); XAVC (0x00a5d2a1, 0x00a5d2c4) maps to 0x005e61b4 and the [r5+0xd4] virtual buffer utilization dumper 0x005e7838; XAVC_PROXY (0x00b07185, 0x00b07b2b) and XAVC_PXSTYLE (0x00b07b38) decode bit 0x200 and bit 0x400 of [entry+8] in 12-byte MMgrCtrl records (0x0079e8cc, 0x007a1cb8, 0x007a20e8), bringing M2B tags to 13/13 DECOMPILED."
+evidence = ["E9631"]
+
+[[claim]]
+id = "MPR65"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "The lower EncStart, EncStop and EncClose routines pass operation values 1, 3 and 4 to 0x35AED4. For the one-record, mode-zero calls made by the three MprLibCore wrappers, each selects command 0x210. The subsequent memcpy lengths are 128, 16 and 16 bytes respectively. Close passes zero as the first stack word to 0x35AED4 even though it subsequently copies 16 bytes."
+evidence = ["E2904"]
+
+[[claim]]
+id = "MPR66"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "AviMMgrIf loads its planning-metadata receiver from this+0x2c. SetPlanningMeta, GetPlanningMeta and GetPlanningMetaFileInfoList select byte offsets 0x294, 0x290 and 0x28c in that receiver's vtable. All three preserve incoming r1 through r3 for the indirect call. GetPlanningMeta also forwards the caller's first stack word (the final unsigned-long argument) to the new stack top. After dispatch each wrapper passes the callee result in r2 to 0x785664 with r0=2 and r1=0x3a9, 0x3a8 or 0x3a7 respectively."
+evidence = ["E2905"]
+
+[[claim]]
+id = "MPR67"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "Five MprLibCore audio decoder wrappers prepare stack records of 64 bytes (open), 32 (start), 28 (change speed), one (stop) and one (close). At dispatch r0 points to the record and r1 holds 0x44 in all five. The wrappers call 0x35ca30, 0x35c930, 0x35c830, 0x35c734 and 0x35c658 respectively."
+evidence = ["E2906"]
+
+[[claim]]
+id = "MPR68"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "FeaIf forwards the record pointer and count to FeaCore through its core pointer at +4. With the core gate clear, core state 3 or 4 and target state 1 or 5, SetRecAspect accepts unsigned values 0, 1, 3 and 5. SetRecDefinition accepts 0 through 12 inclusive. Each eight-byte input record holds a target index at +0 and value at +4. The accepted word is stored at core + target*0x108 + 0x1664 (aspect) or +0x1668 (definition)."
+evidence = ["E2907"]
+
+[[claim]]
+id = "MPR69"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "FeaCore accepts unsigned recording selectors 0..4 for color format, 0..2 for video bit depth and 0..31 for quality. Each eight-byte input record contains a target index followed by its selector. For target i, the respective four-byte destinations relative to the core object are 0x16fc + i*0x108, 0x16f8 + i*0x108 and 0x165c + i*0x108."
+evidence = ["E2908"]
+
+[[claim]]
+id = "MPR70"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "Three AviMMgrIf recording queries load the manager from interface +0x2c. GetMovieInhInfoWithParam enters 0x76bbcc and prepares request 0x23000020 with 68 copied input bytes. GetMovieInhInfo enters 0x76badc and prepares 0x2300001f with two 32-bit words, content type at +0 and video codec at +4. GetMovieRemainWithParam enters 0x76b654 and prepares 0x23000097 with 68 copied input bytes. At the call to 0x782806, r0 is the manager, r1 the request ID, r2 the stack payload pointer and r3 its byte count."
+evidence = ["E2909"]
+
+[[claim]]
+id = "MPR71"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "The AVCHD and M2PS IFO accessors copy the same 16-byte input extent to the outgoing stack in GetContentExtentCount and GetContentExtent. Count clears a four-byte output and forwards its pointer at stack +16. GetContentExtent clears a 16-byte output; at stack +16, +20, +24 and +28 it passes the first unsigned-long argument, the caller's char pointer, the output extent pointer and output extent +8. The second unsigned-long argument does not appear in this outgoing stack layout."
+evidence = ["E2910"]
+
+[[claim]]
+id = "MPR72"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "Both PlayStill::InitIdle overloads write the same playback state when enabled. Relative to this, +0x5198 holds the four-byte execution result, +0x519c the 24-byte entry ID, +0x51b4 the eight-byte MPR rectangle, +0x51bc the three-byte color-difference signal, +0x51c0 the eight-byte zoom/shift record and +0x51c8 the eight-byte baseband rectangle. Byte +0x51bf retains its previous value. With the flag clear both overloads return without updating the object."
+evidence = ["E2911"]
+
+[[claim]]
+id = "MPR73"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "AviMMgrIf forwards RunConvertMp4AutoDividedGrpToCondition to the AviMMgr instance at this+0x2c. On the path after the manager guard succeeds, AviMMgr submits request 0x23000088 to 0x782806 with a 128-byte payload. Bytes 0..83 carry the by-value ContentCondition, bytes 84..107 the by-value EntryId, and offsets 108, 112 and 116 the next three unsigned-long arguments. Offset 120 carries the MPR::EntryId pointer and offset 124 the final unsigned long. The first 12 bytes originate in r1..r3; the rest originate on the incoming stack."
+evidence = ["E2912"]
+
+[[claim]]
+id = "MPR74"
+entities = ["libmpr.so"]
+status = "verified-offline"
+text = "FeaCore::SetRecTvScanMode accepts unsigned word pairs 0..9 and 0..3 at input offsets +4 and +8. It validates both before storing them at +0x16bc and +0x16c0. SetRecOUCrankInfo copies the byte at +4 and halfword at +6 to +0x16e5 and +0x16e6. SetRecXvYccInfo stores a flag at +0x16ca and copies ten bytes from the pointer at +8 to +0x16cb when that pointer is present and the helper at 0x27160c returns a value other than one. All destination offsets are relative to core + 0x108 times the input target index at +0."
+evidence = ["E2913"]

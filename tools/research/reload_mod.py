@@ -109,8 +109,13 @@ def main():
     ap.add_argument("--core", type=Path, help="reload-capable core.bin to stage first (optional)")
     ap.add_argument("--pid", type=int, default=None, help="explicit im.elf PID (default: auto-detect via /proc/*/comm)")
     ap.add_argument("--timeout", type=float, default=120.0)
+    ap.add_argument("--auto-on", action="store_true", help="Set SMOD_V2_FLAG_AUTO_ON (0x08) in RAM upload")
     a = ap.parse_args()
-    data = a.mod.read_bytes()
+    raw_data = bytearray(a.mod.read_bytes())
+    if a.auto_on and len(raw_data) >= 12 and raw_data[:4] == b"SMOD":
+        fl = struct.unpack_from("<I", raw_data, 8)[0]
+        struct.pack_into("<I", raw_data, 8, fl | 0x08)
+    data = bytes(raw_data)
     smod = parse_smod_v2(data)
     name = a.mod.name
     if not name.endswith(".mod") or "/" in name or len(name) > 47:
@@ -120,6 +125,7 @@ def main():
         raise SystemExit("--core does not contain the reload request path; it is not reload-capable")
 
     from tools.camera_debugger import OP_EXEC, connect
+    from tools.camera_transport import push_atomic, timed_step
 
     sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
     R = {"mod": str(a.mod), "mod_sha256": sha(data), "name": smod["name"], "fnv1a_32": f"{smod['fnv1a_32']:#010x}",
@@ -145,15 +151,16 @@ def main():
         elif ex(d, "test -f /tmp_bt/mlv2/core.bin && echo CORE_PRESENT").strip() != "CORE_PRESENT":
             R["stopped"] = "no Mod Loader v2 core staged; install the loader first"
         else:
+            timings_ms = R.setdefault("timings_ms", {})
             if core is not None:
-                R["steps"].append({"push": "core", **d.push("/tmp_bt/mlv2/core.bin.tmp", core)})
-                ex(d, "mv -f /tmp_bt/mlv2/core.bin.tmp /tmp_bt/mlv2/core.bin")
-            part, dst = f"/tmp_bt/mods/.{name}.part", f"/tmp_bt/mods/{name}"
-            R["steps"].append({"push": name, **d.push(part, data)})
-            ex(d, f"mv -f {part} {dst}")
+                with timed_step(timings_ms, "push_core"):
+                    R["steps"].append({"push": "core", **push_atomic(d, "/tmp_bt/mlv2/core.bin", core)})
+            dst = f"/tmp_bt/mods/{name}"
+            with timed_step(timings_ms, f"push_mod:{name}"):
+                R["steps"].append({"push": name, **push_atomic(d, dst, data)})
             ex(d, f"rm -f {RESULT}")
-            R["steps"].append({"push": "request", **d.push(REQ + ".part", name.encode() + b"\n")})
-            ex(d, f"mv -f {REQ}.part {REQ}")
+            with timed_step(timings_ms, "push_request"):
+                R["steps"].append({"push": "request", **push_atomic(d, REQ, name.encode() + b"\n")})
             print("Request published. Open the Sony menu or move within it to let the core act.")
             deadline, result = time.monotonic() + a.timeout, None
             while time.monotonic() < deadline:

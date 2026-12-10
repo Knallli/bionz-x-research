@@ -61,7 +61,7 @@ class SdBootIlce7rm4aWiringTests(unittest.TestCase):
 
     def test_build_makes_the_companion_and_packages_after_the_demo_mods(self):
         build = (MLV2 / 'build_wsl.sh').read_text(encoding='ascii')
-        gate = next(line for line in build.splitlines() if 'CI_SKIP_SYSROOT' in line)
+        gate = next(line for line in build.splitlines() if 'CI_SKIP_SYSROOT' in line and 'TARGET' in line)
         self.assertIn('"$TARGET" != "ilce_7rm3a"', gate)
         self.assertNotIn('ilce_7rm4a', gate)
         self.assertIn('"$TARGET" == "ilce_7rm4a" ||', build)

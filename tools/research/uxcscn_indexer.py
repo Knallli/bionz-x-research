@@ -26,7 +26,7 @@ SCHEMA_VERSION = 1
 MATURITY = {"UNMAPPED": 0.0, "LOCATED": 0.25, "DECOMPILED": 0.6, "SPEC_READY": 1.0}
 
 DEFAULT_APP_DIR = Path(
-    "/Users/taylptrsn/bionz-x-research/firmware/extracted_a6400/"
+    "firmware/extracted_a6400/"
     "firmware.tar_unpacked/0700_part_image/dev/nflasha15_unpacked/share/app"
 )
 

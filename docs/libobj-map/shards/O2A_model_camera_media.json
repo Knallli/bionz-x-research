@@ -229,8 +229,10 @@
       "vaddr": "0x003ca8ac",
       "size": 12,
       "cpp_class": "CameraProfileServiceIf",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "_ZN22CameraProfileServiceIf10get_statusEPi",
@@ -247,8 +249,10 @@
       "vaddr": "0x003ca8e8",
       "size": 12,
       "cpp_class": "CameraProfileServiceIf",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "_ZN22CameraProfileServiceIf19write_data_byFileIdEhRKNS_17CameraProfileData17FormatInformationEPKvj",
@@ -667,32 +671,40 @@
       "vaddr": "0x00550a2c",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFirmupExtDvdToInstance",
       "vaddr": "0x00551b78",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFocusToInstance",
       "vaddr": "0x00553050",
       "size": 36,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFocusRevisionToInstance",
       "vaddr": "0x00554144",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFolderToInstance",
@@ -707,16 +719,20 @@
       "vaddr": "0x00556990",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFtpConnectToInstance",
       "vaddr": "0x0055a4ac",
       "size": 36,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8571"
+      ]
     },
     {
       "symbol": "ModelFtpSelectToInstance",
@@ -955,24 +971,30 @@
       "vaddr": "0x005dbca4",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E9630"
+      ]
     },
     {
       "symbol": "ModelMediaFinalizeToInstance",
       "vaddr": "0x00606d14",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E9630"
+      ]
     },
     {
       "symbol": "ModelMediaIptcToInstance",
       "vaddr": "0x00607298",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E9630"
+      ]
     },
     {
       "symbol": "ModelMediaOpEdToInstance",
@@ -987,8 +1009,10 @@
       "vaddr": "0x00607bd0",
       "size": 34,
       "cpp_class": "<C/other>",
-      "state": "LOCATED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E9630"
+      ]
     },
     {
       "symbol": "ModelMicToInstance",
@@ -1765,36 +1789,40 @@
       "tag": "M_MEDIA_EXT_STORAGE",
       "occurrences": 7,
       "sample_vaddr": "0x00fa4803",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E9630"
       ]
     },
     {
       "tag": "M_MEDIA_FINALIZE",
       "occurrences": 9,
       "sample_vaddr": "0x00fa6ff0",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E9630"
       ]
     },
     {
       "tag": "M_MEDIA_IPTC",
       "occurrences": 9,
       "sample_vaddr": "0x00fa7231",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E9630"
       ]
     },
     {
       "tag": "M_MEDIA_PMBP",
       "occurrences": 9,
       "sample_vaddr": "0x00fa7424",
-      "state": "LOCATED",
+      "state": "DECOMPILED",
       "evidence": [
-        "E2742"
+        "E2742",
+        "E9630"
       ]
     },
     {
@@ -1835,8 +1863,8 @@
   "functions": {
     "total": 188,
     "unmapped": 0,
-    "located": 120,
-    "decompiled": 64,
+    "located": 112,
+    "decompiled": 72,
     "spec_ready": 4,
     "sample_entries": [
       {

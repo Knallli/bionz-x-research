@@ -4071,8 +4071,8 @@ summary = "The two closed-set user-space geometry gates in libmpr.so (the 13-val
 id = "C424"
 entities = ["img.opengate-user-space-gates"]
 status = "verified-offline"
-text = "OpenGateA1 hooked two unreachable libmpr.so functions: captured +0x8612AC (updater +0x87072C) writes the video-track hdlr name 'Video Media Handler' and captured +0x8615F4 (+0x870A74) writes the avc1 sample-entry compressor name 'AVC Coding'. Neither writes a width or height, neither has any direct bl caller, and neither entry address occurs anywhere as a 32-bit pointer, so no recording path could reach them; this refutes the E0757 hypothesis that they are the XAVC S tkhd/stsd dimension writers and explains the missing HOOK lines."
-evidence = ["E0795:a6400-libmpr"]
+text = "OpenGateA1 targeted the video handler-name helper at updater 0x87072C and sample-entry setup at 0x870A74. E0795 observed no direct BL callers to either entry. Tail branches at 0x858260 and 0x8582AA reach the respective helpers. The latter also stages two input halfwords for the mode-5 visual descriptor. Whether live XAVC S recording uses that path remains open."
+evidence = ["E0795:a6400-libmpr", "E2894"]
 
 [[claim]]
 id = "C425"

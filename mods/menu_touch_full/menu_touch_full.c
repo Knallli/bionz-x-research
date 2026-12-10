@@ -349,15 +349,19 @@ struct mt_full_state {
     uint32_t tp_obj;
     uint32_t tp_saved;
 #endif
+#ifdef MT_SMOD_V2
+    uint32_t touch_cb; /* cached FilmSimulations live_touch_dispatch address (get_live_touch_cb);
+                        * absent in the legacy fixed-address variant, whose state size is exact */
+#endif
 };
 
 #ifdef MT_SMOD_V2
 extern uint8_t __smod_bss[] __attribute__((visibility("hidden")));
 #define MT_STATE ((volatile struct mt_full_state *)__smod_bss)
 #if defined(TARGET_ILCE7M3) || defined(TARGET_A7C_203)
-_Static_assert(sizeof(struct mt_full_state) == 640u, "MTF2 state layout");
+_Static_assert(sizeof(struct mt_full_state) == 644u, "MTF2 state layout");
 #else
-_Static_assert(sizeof(struct mt_full_state) == 632u, "MTF2 state layout");
+_Static_assert(sizeof(struct mt_full_state) == 636u, "MTF2 state layout");
 #endif
 #else
 #define MT_STATE ((volatile struct mt_full_state *)MT_STATE_ADDR)
@@ -888,6 +892,26 @@ static live_touch_cb_t read_live_touch_cb(void) {
     return (live_touch_cb_t)(uintptr_t)rec[1];
 }
 
+/* Cached callback resolution (thread-contention audit): read_live_touch_cb does an open/read/close
+ * of /tmp_bt/mods/.live_touch_cb on the Sony input thread for every touch press and release.
+ * Resolve once per ON and reuse: MLv2 never unmaps a loaded mod, and FilmSimulations' dispatch
+ * checks its own magic and returns 0 while it is OFF, so a cached pointer stays valid (and
+ * behaviour-identical) across its OFF/ON toggles — the same pointer value is re-published on
+ * re-ON. The cache is cleared in mt_life and re-resolved on the next touch if FilmSimulations
+ * loads after us. The legacy fixed-address variant (no MT_SMOD_V2) keeps the per-touch read:
+ * its state lives in camera memory at an exact size, with no room for the cache field. */
+static live_touch_cb_t get_live_touch_cb(volatile struct mt_full_state *s) {
+#ifdef MT_SMOD_V2
+    if (s->touch_cb) return (live_touch_cb_t)(uintptr_t)s->touch_cb;
+    live_touch_cb_t cb = read_live_touch_cb();
+    if (cb) s->touch_cb = (uint32_t)(uintptr_t)cb;
+    return cb;
+#else
+    (void)s;
+    return read_live_touch_cb();
+#endif
+}
+
 uint32_t mt_full_press(void *system, void *message) {
     volatile struct mt_full_state *s = MT_STATE;
     if (s->magic != MT_FULL_MAGIC || s->version != MT_FULL_VERSION) {
@@ -897,7 +921,7 @@ uint32_t mt_full_press(void *system, void *message) {
     if (s->enabled && system && message && (uint32_t)system == primary_widget_system()) {
         unsigned mouse = ((const uint8_t *)message)[0x14];
         if (mouse < 4u && !is_menu_active()) {
-            live_touch_cb_t cb = read_live_touch_cb();
+            live_touch_cb_t cb = get_live_touch_cb(s);
             if (cb) {
                 int16_t px = 0, py = 0;
                 void (*get_pos)(uint32_t, unsigned, int16_t *, int16_t *) = (void *)MT_GET_POS;
@@ -942,7 +966,7 @@ uint32_t mt_full_release(void *system, void *message) {
         int32_t py = s->press_y;
         s->press_valid = 0u;
         if (mouse < 4u && !is_menu_active()) {
-            live_touch_cb_t cb = read_live_touch_cb();
+            live_touch_cb_t cb = get_live_touch_cb(s);
             if (cb) {
                 int16_t rx = 0, ry = 0;
                 void (*get_pos)(uint32_t, unsigned, int16_t *, int16_t *) = (void *)MT_GET_POS;
@@ -994,6 +1018,7 @@ void mt_life(int on) {
         s->version = MT_FULL_VERSION;
         s->capacity = MT_EVENT_CAP;
         s->press_valid = 0u;
+        s->touch_cb = 0u; /* re-resolve lazily on the next touch */
         s->enabled = 2u;
         __sync_synchronize();
         s->magic = MT_FULL_MAGIC;
@@ -1004,6 +1029,7 @@ void mt_life(int on) {
 #endif
     } else {
         s->enabled = 0u;
+        s->touch_cb = 0u;
         __sync_synchronize();
         s->magic = 0u;
 #if defined(TARGET_ILCE7M3) || defined(TARGET_A7C_203)

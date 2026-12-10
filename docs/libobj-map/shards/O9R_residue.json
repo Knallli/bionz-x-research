@@ -14434,15 +14434,19 @@
       "tag": "0-3",
       "occurrences": 1,
       "sample_vaddr": "0x01077082",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "0-A",
       "occurrences": 1,
       "sample_vaddr": "0x01077061",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "0x",
@@ -14673,8 +14677,10 @@
       "tag": "1-8",
       "occurrences": 1,
       "sample_vaddr": "0x01076fea",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "180",
@@ -16736,8 +16742,10 @@
       "tag": "CropType",
       "occurrences": 5,
       "sample_vaddr": "0x0101ce81",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "CurClipPosX",
@@ -17051,8 +17059,10 @@
       "tag": "DimensionType",
       "occurrences": 5,
       "sample_vaddr": "0x0101ce81",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "DirectEdit",
@@ -17166,8 +17176,10 @@
       "tag": "DualRecSize",
       "occurrences": 1,
       "sample_vaddr": "0x0101cf5a",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "DubbingPinOpen",
@@ -18199,8 +18211,10 @@
       "tag": "FileFormat",
       "occurrences": 5,
       "sample_vaddr": "0x0101ce81",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "FileType",
@@ -18332,8 +18346,10 @@
       "tag": "GPS",
       "occurrences": 2,
       "sample_vaddr": "0x01076f8f",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "GPSLOG",
@@ -19632,8 +19648,10 @@
       "tag": "JpgQuqlity",
       "occurrences": 5,
       "sample_vaddr": "0x0101ce81",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "LATITUDE_REF_N",
@@ -21215,8 +21233,10 @@
       "tag": "MovieAspect",
       "occurrences": 1,
       "sample_vaddr": "0x0101cf5a",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "Mpo",
@@ -22281,22 +22301,28 @@
       "tag": "PanoramaDirection",
       "occurrences": 1,
       "sample_vaddr": "0x0101cee9",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "PanoramaSize",
       "occurrences": 1,
       "sample_vaddr": "0x0101cee9",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "ParamId",
       "occurrences": 1,
       "sample_vaddr": "0x01060e97",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "ParameterControl",
@@ -22455,8 +22481,10 @@
       "tag": "PbCapSize",
       "occurrences": 1,
       "sample_vaddr": "0x0101d021",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "PbSetupCtrl",
@@ -23665,22 +23693,28 @@
       "tag": "Rotate",
       "occurrences": 2,
       "sample_vaddr": "0x01076f8f",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "RotateImageSize",
       "occurrences": 1,
       "sample_vaddr": "0x01076f8f",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "RotateSize",
       "occurrences": 1,
       "sample_vaddr": "0x01077007",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8589"
+      ]
     },
     {
       "tag": "RsrcAcsr",
@@ -26294,8 +26328,10 @@
       "tag": "handle",
       "occurrences": 1,
       "sample_vaddr": "0x010610c0",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "id",
@@ -26328,8 +26364,10 @@
       "tag": "itemNo",
       "occurrences": 3,
       "sample_vaddr": "0x010610c0",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "l_priority_int",
@@ -26497,8 +26535,10 @@
       "tag": "pbSpeed",
       "occurrences": 1,
       "sample_vaddr": "0x01060ecf",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "pinNo",
@@ -26531,8 +26571,10 @@
       "tag": "rootHandle",
       "occurrences": 1,
       "sample_vaddr": "0x010610eb",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "s_day",
@@ -26745,8 +26787,10 @@
       "tag": "value",
       "occurrences": 1,
       "sample_vaddr": "0x0106114d",
-      "state": "UNMAPPED",
-      "evidence": []
+      "state": "DECOMPILED",
+      "evidence": [
+        "E8588"
+      ]
     },
     {
       "tag": "workSds0Mem",

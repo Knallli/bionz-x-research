@@ -214,6 +214,14 @@ class _SyscallMixin:
         if nr == 10:  # unlink
             path = bytes(mu.mem_read(r[0], 96)).split(b"\0")[0].decode(errors="replace")
             return self.fs.unlink(path)
+        if nr == 144:  # msync probe (find_osd_maps fast path): 0 iff [r0, r0+r1) lies inside the synthetic maps, else -ENOMEM
+            for _line in self.maps_text.splitlines():
+                _rng = _line.split(" ", 1)[0]
+                if "-" in _rng:
+                    _a, _b = _rng.split("-")
+                    if int(_a, 16) <= r[0] and r[0] + r[1] <= int(_b, 16):
+                        return 0
+            return -12
         raise AssertionError(f"unexpected syscall {nr}")
 
 
@@ -312,7 +320,7 @@ class Harness(_SyscallMixin):
                     if page_no not in self.drop_cb_pages:
                         self.pages[page_no] = bytearray(mu.mem_read(addr, 0x1000))
             ret = 0
-        elif nr in (118, 20, 224, 38, 10):  # fsync, getpid, gettid, rename, unlink
+        elif nr in (118, 20, 224, 38, 10, 144):  # fsync, getpid, gettid, rename, unlink, msync probe
             ret = self._fs_syscall(nr, r, mu, A)
         else:
             raise AssertionError(f"unexpected syscall {nr}")

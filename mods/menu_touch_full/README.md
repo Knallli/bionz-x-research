@@ -50,7 +50,8 @@ wsl -e bash mods/menu_touch_full/build_mtf2_wsl.sh artifacts/hardware/mtf2_v3/me
 
 Status: **usable** as part of modset v2 (see `docs/MOD_LOADER_V2_DESIGN.md`).
 
-`-DMT_SMOD_V2` builds the same handlers position-independently. The 632-byte MTF2 state moves
+`-DMT_SMOD_V2` builds the same handlers position-independently. The MTF2 state (636 B, 644 B on
+ILCE-7M3/ILCE-7C — the extra word caches the FilmSimulations touch callback) moves
 from the fixed `0x07143920` into the zero-filled bss that Mod Loader v2 maps after the code
 (`__smod_bss`). The `mt_life` lifecycle entry publishes the state after both hooks are applied
 and clears it before they are reverted. Both hooks keep the verified v1 targets and 12-byte

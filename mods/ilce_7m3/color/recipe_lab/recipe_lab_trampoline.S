@@ -41,8 +41,13 @@ rl_vu_api:
     .word 0x144cd7cd    /* +0x1617cd Thumb   ParamInt::ParamInt(int) */
     .word 0x144cd951    /* +0x161951 Thumb   getModelSingleton() */
     .word 0x149abc55    /* +0x63fc55 rodata  "@M00B" */
+    /* Picture Profile read (E0869, a7_picker_common.h): the stock ACT_HLG sequence */
+    .word 0x144c8808    /* +0x15c808 ARM PLT CmnViewBigModelUtil::getInstance() */
+    .word 0x144c6c80    /* +0x15ac80 ARM PLT CmnViewBigModelUtil::getRecViewFromDial(bool) */
+    .word 0x144c5c54    /* +0x159c54 ARM PLT BackupManager::Bkup_Read(int, void*) */
+    .word 0x144c4758    /* +0x158758 ARM PLT BackupManager::Bkup_Read_Setting_Attr(int, int, void*) */
 
-/* Ends the literal's "$d" mapping-symbol region so RLC1 relocates all 8 words above. */
+/* Ends the literal's "$d" mapping-symbol region so RLC1 relocates all 12 words above. */
 .balign 4
 .global rl_trampoline_end
 .hidden rl_trampoline_end
@@ -51,17 +56,21 @@ rl_trampoline_end:
     bx lr
     .balign 4
 
-/* rl_spawn_thread(entry, stack_top): raw clone() for the banner keeper thread.
+/* rl_spawn_thread(entry, stack_top, stack_base): raw clone() for the banner keeper thread.
  * flags 0x50f00 = CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM (no TLS/tid
  * pointers: r2-r4 are ignored without SETTLS/SETTID flags). The child starts with the parent's
- * registers except r0 = 0 and sp = stack_top, calls entry() and exits only that thread. */
+ * registers except r0 = 0 and sp = stack_top, calls entry(stack_base) and exits only that thread.
+ * stack_base is passed through clone (r6) so the thread owns its mapping without re-reading state
+ * that a successor keeper may already have replaced. */
 .balign 4
 .global rl_spawn_thread
 .hidden rl_spawn_thread
 .thumb_func
 rl_spawn_thread:
-    push {r4, r7, lr}
+    push {r4, r5, r6, r7, lr}
     mov r4, r0
+    mov r5, r1
+    mov r6, r2
     movw r0, #0x0f00
     movt r0, #0x0005
     movs r2, #0
@@ -70,11 +79,12 @@ rl_spawn_thread:
     svc #0
     cmp r0, #0
     bne 1f
+    mov r0, r6
     blx r4
     movs r0, #0
     movs r7, #1
     svc #0
-1:  pop {r4, r7, pc}
+1:  pop {r4, r5, r6, r7, pc}
     .balign 4
 
 .section .note.GNU-stack,"",%progbits

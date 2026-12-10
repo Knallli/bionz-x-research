@@ -256,12 +256,19 @@ static char *put_uint(char *d, uint32_t v) {
 
 static void mui_log(mui_state_t *st, const char *msg, uint32_t v) {
     char line[96], *p = line;
-    if (st->written > 8192u) return;
     p = put_str(p, "mui "); p = put_str(p, msg); *p++ = ' '; p = put_hex(p, v, 8); *p++ = '\n';
     long fd = sc3(5, (long)"/tmp_bt/mods/modsui.log", 01 | 0100 | 02000, 0644);
     if (fd < 0) return;
-    if (sc3(4, fd, (long)line, p - line) == p - line) st->written += (uint32_t)(p - line);
-    sc3(6, fd, 0, 0);
+    /* Cap by real file size (WiFiSync pattern). The old 8 KiB in-BSS counter
+     * reset at every ON, so the file still grew ~8 KiB per cycle forever. */
+    if (sc3(19 /* lseek */, fd, 0, 2 /* SEEK_END */) >= 65536) {
+        static const char note[] = "[mui] log truncated at 64 KiB\n";
+        sc3(6, fd, 0, 0);
+        fd = sc3(5, (long)"/tmp_bt/mods/modsui.log", 01 | 0100 | 01000 /* O_TRUNC */, 0644);
+        if (fd >= 0) sc3(4, fd, (long)note, (long)sizeof(note) - 1);
+    }
+    if (fd >= 0 && sc3(4, fd, (long)line, p - line) == p - line) st->written += (uint32_t)(p - line);
+    if (fd >= 0) sc3(6, fd, 0, 0);
 }
 
 /* ---------------- /proc/self/maps: find OSD A/B & libtestcmd.so shim slot ---------------- */
@@ -562,9 +569,26 @@ static void draw_text19(mui_gfx_t *g, int x, int y, const char *s, uint32_t col)
     }
 }
 
+/* Is this cached OSD VA still mapped? msync(MS_ASYNC) fails with -ENOMEM only when the probed
+ * page is unmapped (the Recipe Lab osd_ok pattern); any other result counts as mapped. */
+static int osd_map_alive(uint32_t addr) {
+    return addr && sc3(144 /* msync */, (long)(addr & ~0xfffu), 4096, 1 /* MS_ASYNC */) == 0;
+}
+
 /* ---------------- Dirty-scanline RGBA4444 flush (strictly y = CONTENT_Y0 .. H-1) ---------------- */
 static void flush_to_osd(mui_state_t *st, mui_gfx_t *g) {
     if (!st->osd_a || !st->osd_b) return;
+    /* Stale-VA guard (thread-contention audit): osd_a/osd_b are cached by discover_maps and were
+     * trusted indefinitely; if Sony unmaps/remaps the stills planes on a mode switch, the writes
+     * below would fault or corrupt. Probe both planes first: on failure drop the cache so the
+     * thread loop re-runs discover_maps, and force a full repaint onto the new planes (prev_osd
+     * describes the old ones). Cost: two msync syscalls per flush, only while animating. */
+    if (!osd_map_alive((uint32_t)st->osd_a) || !osd_map_alive((uint32_t)st->osd_b)) {
+        st->osd_a = 0;
+        st->osd_b = 0;
+        g->force_full = 1;
+        return;
+    }
     uint16_t line_buf[PW];
     for (int y = CONTENT_Y0; y < H; y++) {
         const uint32_t *src = &g->bb[y * W];
@@ -1127,18 +1151,38 @@ static void process_events(mui_state_t *st, mui_gfx_t *g, MlUiApi *api, uint32_t
 }
 
 /* ---------------- 60 FPS Single-Owner Render Thread ---------------- */
-__attribute__((noreturn, used)) static void mui_thread(void) {
+/* Exit this thread after unmapping its own stack. The munmap and exit syscalls
+ * run in one asm block: any C call after the munmap would push a frame onto the
+ * just-unmapped stack. Never returns. */
+__attribute__((noreturn)) static void thread_unstack_exit(uint32_t stack_base, uint32_t stack_len) {
+    register uint32_t b __asm__("r2") = stack_base;
+    register uint32_t l __asm__("r3") = stack_len;
+    __asm__ volatile(
+        "mov r0, r2\n\t"
+        "mov r1, r3\n\t"
+        "mov r7, #91\n\t" /* munmap */
+        "svc #0\n\t"
+        "mov r7, #1\n\t"  /* exit */
+        "mov r0, #0\n\t"
+        "svc #0\n\t"
+        : : "r"(b), "r"(l) : "memory");
+    for (;;) { __asm__ volatile("" ::: "memory"); }
+}
+
+__attribute__((noreturn, used)) static void mui_thread(uint32_t my_stack) { /* own stack base, passed via clone */
     mui_state_t *st = (mui_state_t *)__smod_bss;
+    __sync_synchronize(); /* acquire: pairs with start_thread's thread_gen store before clone */
     uint32_t my_gen = st->thread_gen;
     sc3(172 /* prctl */, 15 /* PR_SET_NAME */, (long)"ModsUI", 0);
     mui_log(st, "thread", my_gen);
 
     mui_gfx_t *g = (mui_gfx_t *)st->gfx_mem;
+    uint32_t gfx_sz = (sizeof(mui_gfx_t) + 0xfffu) & ~0xfffu;
     if (!g) {
-        uint32_t sz = (sizeof(mui_gfx_t) + 0xfffu) & ~0xfffu;
-        long m = sc6(192 /* mmap2 */, 0, (long)sz, 3, 0x22, -1, 0);
+        long m = sc6(192 /* mmap2 */, 0, (long)gfx_sz, 3, 0x22, -1, 0);
         if (m < 0 && m > -4096) {
             mui_log(st, "gfx_oom", (uint32_t)m);
+            if (my_stack) thread_unstack_exit(my_stack, 65536u);
             sc3(1 /* exit */, 0, 0, 0);
         }
         g = (mui_gfx_t *)m;
@@ -1151,8 +1195,20 @@ __attribute__((noreturn, used)) static void mui_thread(void) {
     uint32_t need_redraw = 0u;
 
     for (;;) {
+        /* Acquire barrier: pairs with the producer's __sync_synchronize() before it publishes
+         * evt_head (hook thread) and with the plain lifecycle stores (mui_life thread_gen/on);
+         * without it the reads below lean on sleep_ms's syscall asm barrier alone. */
+        __sync_synchronize();
         if (st->thread_gen != my_gen) {
             mui_log(st, "thread_exit", my_gen);
+            /* Superseded by the next ON's thread (MLv2 zeroes BSS there, losing
+             * gfx_mem and the stack base): release both mappings before exiting so
+             * ON cycles do not orphan ~2.3 MB + 64 KiB each. g is ours alone. */
+            if (g) {
+                if (st->gfx_mem == (void *)g) st->gfx_mem = 0;
+                sc3(91 /* munmap */, (long)g, (long)gfx_sz, 0);
+            }
+            if (my_stack) thread_unstack_exit(my_stack, 65536u);
             sc3(1 /* exit */, 0, 0, 0);
         }
         uint32_t t = now_ms();
@@ -1258,17 +1314,22 @@ static void start_thread(mui_state_t *st) {
     register long r1 __asm__("r1") = stk + 65536 - 64;
     register long r2 __asm__("r2") = 0, r3 __asm__("r3") = 0, r4 __asm__("r4") = 0;
     register long r5 __asm__("r5") = (long)mui_thread;
+    register long r6 __asm__("r6") = stk;        /* child arg: own stack base */
     register long r7 __asm__("r7") = 120;        /* clone */
     __asm__ volatile(
         "svc #0\n\t"
         "cmp r0, #0\n\t"
         "bne 1f\n\t"
+        "mov r0, r6\n\t"
         "blx r5\n\t"
         "movs r7, #1\n\t"
         "svc #0\n\t"
         "1:\n\t"
-        : "+r"(r0) : "r"(r1), "r"(r2), "r"(r3), "r"(r4), "r"(r5), "r"(r7) : "memory", "cc", "lr");
+        : "+r"(r0) : "r"(r1), "r"(r2), "r"(r3), "r"(r4), "r"(r5), "r"(r6), "r"(r7) : "memory", "cc", "lr");
     mui_log(st, "clone", (uint32_t)r0);
+    if (r0 < 0 && r0 > -4096) { /* clone failed: no thread owns the stack yet */
+        sc3(91 /* munmap */, stk, 65536, 0);
+    }
 }
 
 /* ---------------- InfraInput::SendAttachEvent hook ---------------- */

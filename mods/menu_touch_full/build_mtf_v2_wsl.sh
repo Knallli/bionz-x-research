@@ -72,13 +72,13 @@ arm-linux-gnueabi-objdump -d "$OUT/mtf.elf" > "$OUT/mtf.dis"
 arm-linux-gnueabi-nm -n "$OUT/mtf.elf" > "$OUT/mtf.sym"
 # Hooks: the same 12-byte prologues the v1 build patches (E0520). The trampoline replays them.
 # The relocation table lets the same file run in another process layout of these libraries (QEMU).
-BSS_SIZE=632
+BSS_SIZE=636
 extra_hooks=()
 if [[ "$TARGET" == "ilce_7m3" ]]; then
-  BSS_SIZE=640
+  BSS_SIZE=644
   extra_hooks=(--hook "0x069f0a44:2de9f04190b004af06460d46:mt_tp_set_hook")
 elif [[ "$TARGET" == "ilce_7c_203" || "$TARGET" == "a7c_203" ]]; then
-  BSS_SIZE=640
+  BSS_SIZE=644
   extra_hooks=(--hook "0x06481544:2de9f04190b004af06460d46:mt_tp_set_hook")
 fi
 python3 -m tools.research.pack_mod_v2 --elf "$OUT/mtf.elf" --name "Menu Touch Full" \

@@ -2272,6 +2272,7 @@
       "cpp_class": "K10MprMonCtrl19CnvVideoColorFormatEN3MPR11ColorFormatE",
       "state": "DECOMPILED",
       "evidence": [
+        "E2902",
         "E2749",
         "E0882",
         "E0886"
@@ -2284,6 +2285,7 @@
       "cpp_class": "K10MprMonCtrl15CnvVideoQualityEN3MPR8VQualityE",
       "state": "DECOMPILED",
       "evidence": [
+        "E2902",
         "E2749",
         "E0882",
         "E0886"
@@ -2346,6 +2348,7 @@
       "cpp_class": "K10MprMonCtrl14CnvStillAspectEN3MPR7SAspectE",
       "state": "DECOMPILED",
       "evidence": [
+        "E2902",
         "E2749",
         "E0882",
         "E0886"

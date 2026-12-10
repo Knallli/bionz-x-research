@@ -87,7 +87,7 @@ if [[ -x "./venv/bin/python" ]]; then
   PY="./venv/bin/python"
 fi
 "$PY" -m tools.research.pack_mod_v2 --elf "$OUT/mtf.elf" --name "Menu Touch Full" \
-  --on mt_life --off mt_life --bss 632 \
+  --on mt_life --off mt_life --bss 636 \
   --hook "${HOOK_REL}:2de9f04788b04ff014080122:mt_full_release" \
   --hook "${HOOK_PRS}:2de9f04788b04ff014090122:mt_full_press" \
   --reloc-layout "$LAYOUT" \

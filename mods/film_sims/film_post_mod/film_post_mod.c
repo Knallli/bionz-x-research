@@ -1028,6 +1028,16 @@ static void fp_process_batch_slice(fp_pool_t *p, int tid, int stride) {
 }
 
 static void fp_worker_main(void *arg) {
+    /* Stay off av-cam's CPUs 2-3 (thread-contention audit): the workers otherwise inherit the
+     * still thread's scheduling class/affinity and can contend with ISP threads for the whole
+     * encode. Same precedent as the FilmSimulations test worker (SCHED_OTHER + CPUs 0-1); a
+     * failed call (e.g. no CPUs 0-1 in this process's mask) leaves the defaults untouched. */
+    {
+        int sched_prm = 0;
+        uint32_t cpu_mask = 0x3u; /* CPUs 0..1 only */
+        sc3(156, 0, 0, (long)&sched_prm); /* SYS_sched_setscheduler(0, SCHED_OTHER, {0}) */
+        sc3(241, 0, 4, (long)&cpu_mask);  /* SYS_sched_setaffinity */
+    }
     const fp_worker_arg_t *wa = (const fp_worker_arg_t *)arg;
     fp_pool_t *p = wa->pool;
     int tid = wa->wid + 1;
