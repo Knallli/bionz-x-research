@@ -130,6 +130,13 @@ which fails because Backup modules `0x2F0`/`0x2F1` (Adam config, six items) are 
 | X4 | Wi-Fi/BT module "Type1DR" (Murata) | Broadcom/Infineon class (`bcmdhd.ko`, `bt_firm.hcd`) | AP: BT on UART3, WLAN SDIO | **missing** | R3 2.4 | never | none |
 | X5 | I/O expander behind `ioexp.ko` | [U] | AP I2C (A6) | **missing** | R3 1 | [U] | none |
 
+**Physical controls (owner reference, photos 2026-12-10).** ON/OFF lever around the shutter button; C2; red movie (REC)
+button; front dial next to C2. The mode dial has AUTO, P, A, S, M and 1, 2, 3 (memory recall). A ring lever under the mode
+dial selects Photo / Video / S&Q. On the back: MENU, AF-ON, Fn, a control wheel (DISP up, ISO right, drive/self-timer left,
+exposure comp down, centre button), Play, C3/trash, a rear dial at the top-right edge, a vari-angle screen and an EVF with an
+eye sensor. The mode dial and drive mode reach the CP through C16 (stub). **No hardware path for the Photo/Video/S&Q ring
+is mapped yet** (not in C16-C18).
+
 ## 5. Memory and storage (R2)
 
 | Item | Identity | Assignment | Emulator |
