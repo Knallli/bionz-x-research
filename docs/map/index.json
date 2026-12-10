@@ -8873,7 +8873,13 @@
         "C9317",
         "C9318",
         "C9320",
-        "C9321"
+        "C9321",
+        "C9322",
+        "C9323",
+        "C9324",
+        "C9325",
+        "C9326",
+        "C9327"
       ],
       "inactive_claims": [
         "C9202",
@@ -55797,6 +55803,13 @@
         "id": "C9308",
         "file": "9653-a6700-the-osd-pin-sequencer-is-driven-by-a-statically-registered-cp-task-on-its-own-event-queue-0x90bf0274.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9323",
+        "file": "9653-a6700-the-osd-pin-sequencer-is-driven-by-a-statically-registered-cp-task-on-its-own-event-queue-0x90bf0274.md",
+        "status": "verified-offline"
       }
     ],
     "E9654": [
@@ -55897,6 +55910,20 @@
         "id": "C9321",
         "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9322",
+        "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9325",
+        "file": "9661-a6700-the-cosim-osd-pin-gate-is-open-and-the-sequencer-done-so-the-f31-h8-stall-is-the-unmodelled-per-frame-vdf-output-change-event.md",
+        "status": "verified-offline"
       }
     ],
     "E9663": [
@@ -55926,6 +55953,77 @@
         "kind": "claim",
         "id": "C9321",
         "file": "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9664": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9322",
+        "file": "9664-a6700-the-f31-h8-anchor-holds-the-phase-2-reader-0x16b09e-is-reached-only-through-latch-0x016d25cc-and-fbchange-has-a-single-nonzero-writer-0x16bb36.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9665": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9323",
+        "file": "9665-a6700-routing-entry-10-is-registered-with-dest-0x928d0783-at-0x01242078-the-earlier-empty-entry-10-reading-used-0x01242110-and-a-second-0x1000-0x102-header-builder-exists-at-0x678a12.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9324",
+        "file": "9665-a6700-routing-entry-10-is-registered-with-dest-0x928d0783-at-0x01242078-the-earlier-empty-entry-10-reading-used-0x01242110-and-a-second-0x1000-0x102-header-builder-exists-at-0x678a12.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9666": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9325",
+        "file": "9666-a6700-the-osd-notify-ring-at-0x026362e4-is-written-only-by-the-kind-7-handler-0x56727c-and-every-stored-rung-shows-write-equals-read-equals-0x180-so-all-notifies-predate-epoch-32500.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9326",
+        "file": "9666-a6700-the-osd-notify-ring-at-0x026362e4-is-written-only-by-the-kind-7-handler-0x56727c-and-every-stored-rung-shows-write-equals-read-equals-0x180-so-all-notifies-predate-epoch-32500.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9327",
+        "file": "9666-a6700-the-osd-notify-ring-at-0x026362e4-is-written-only-by-the-kind-7-handler-0x56727c-and-every-stored-rung-shows-write-equals-read-equals-0x180-so-all-notifies-predate-epoch-32500.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9667": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9324",
+        "file": "9667-a6700-the-gated-cold-co-sim-boot-e9718-g1-ran-the-kind-7-handler-7-times-six-in-the-cp-internal-osd-pin-connect-handshake-and-the-ring-push-needs-nonzero-sp-0x88-and-halfword-sp-0x90.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9326",
+        "file": "9667-a6700-the-gated-cold-co-sim-boot-e9718-g1-ran-the-kind-7-handler-7-times-six-in-the-cp-internal-osd-pin-connect-handshake-and-the-ring-push-needs-nonzero-sp-0x88-and-halfword-sp-0x90.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9327",
+        "file": "9667-a6700-the-gated-cold-co-sim-boot-e9718-g1-ran-the-kind-7-handler-7-times-six-in-the-cp-internal-osd-pin-connect-handshake-and-the-ring-push-needs-nonzero-sp-0x88-and-halfword-sp-0x90.md",
         "status": "verified-offline"
       }
     ],
@@ -65145,6 +65243,18 @@
       "qemu-a6700"
     ],
     "9663-a6700-the-per-frame-output-change-producer-class-is-vdf-pinmemmgrcmdosdnotifyoutputinfo-the-ap-exclusion-is-partial-and-the-extfl-family-is-external-flash-menu-plumbing.md": [
+      "qemu-a6700"
+    ],
+    "9664-a6700-the-f31-h8-anchor-holds-the-phase-2-reader-0x16b09e-is-reached-only-through-latch-0x016d25cc-and-fbchange-has-a-single-nonzero-writer-0x16bb36.md": [
+      "qemu-a6700"
+    ],
+    "9665-a6700-routing-entry-10-is-registered-with-dest-0x928d0783-at-0x01242078-the-earlier-empty-entry-10-reading-used-0x01242110-and-a-second-0x1000-0x102-header-builder-exists-at-0x678a12.md": [
+      "qemu-a6700"
+    ],
+    "9666-a6700-the-osd-notify-ring-at-0x026362e4-is-written-only-by-the-kind-7-handler-0x56727c-and-every-stored-rung-shows-write-equals-read-equals-0x180-so-all-notifies-predate-epoch-32500.md": [
+      "qemu-a6700"
+    ],
+    "9667-a6700-the-gated-cold-co-sim-boot-e9718-g1-ran-the-kind-7-handler-7-times-six-in-the-cp-internal-osd-pin-connect-handshake-and-the-ring-push-needs-nonzero-sp-0x88-and-halfword-sp-0x90.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

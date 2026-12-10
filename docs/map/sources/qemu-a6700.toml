@@ -327,6 +327,14 @@ records = [
   "E9661",
   # E9663 (static re-check of the E9662 notes, 2026-12-10): the per-frame output-change producer class VDF::PinMemMgrCmdOsdNotifyOutputInfo (issue path [U]), the AP exclusion only partial, the CP interrupt id-dispatch table 0xCF5DA8, and the ExtFl 0x82C..0x87F family is external-flash menu plumbing (corrects E9655; claims C9318-C9321; C9311 and C9312 retracted).
   "E9663",
+  # E9664 (static, 2026-12-10): the F31-H8 anchor re-verified (reader 0x16B09E only via latch 0x016D25CC, fbChange sole nonzero writer 0x16BB36, updateFrameBuffer no direct callers; claim C9322).
+  "E9664",
+  # E9665 (static + snapshot reads, 2026-12-10): routing entry 10 is registered at 0x01242078 (the earlier empty reading used 0x01242110); a second {0x1000,0x102} builder at 0x678A12 (claims C9323-C9324).
+  "E9665",
+  # E9666 (static + snapshot reads, 2026-12-10): OSD notify ring 0x026362E4, sole writer 0x56727C, write = read = 0x180 in every stored rung (claim C9325).
+  "E9666",
+  # E9667 (gated cold co-sim boot e9718-g1, 2026-12-10): the kind-7 handler ran 7 times, six in the CP-internal OSD-pin connect handshake; the push precondition (claims C9326-C9327).
+  "E9667",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6015,3 +6023,45 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9663 [O]: cpapp-b.bin builds qid 0x9080003B at four functional sites, not one: handshake 0x19D37C (0x19D3A2/0x19D3B4, register sl), OsdPinIF constructor 0x565A62/0x565A6C (hub+0xB0), HandlePinEventGetPin 0x5667E8/0x5667EA (reply {0x1000, 0x8000, 0x20, 2} via 0x677ADA/0x677A8C) and task 0x5686C8 at 0x5686DE/0x5686EC (receive on 0x1A35D8(0x019CC40C, qid, 0x19CC278, -1)); 0x569374/0x569588 build a different qid 0x90800911. The handshake does not post to 0x9080003B: every message goes through helper 0x19C1B4 to the module queue 0x90BF0274 and sl is overwritten (0x19D464, 0x19D5D6). The only CP sender found to 0x9080003B is the GetPin reply; the per-frame type-0x102 event has no static CP sender. Decoder 0x566698 (type -> kind: 0 0, 1 1, 2 3, 0x100 5, 0x101 6, 0x102 7, 0x8100 2, 0x8101 4); post-connect dispatcher 0x566784 handles kinds 0, 3, 4, 6, 7 (7 -> HandleReceivePinMsg 0x566B08); pre-connect dispatcher 0x566BD4 handles kinds 0, 1, 2, 5, 7 (5 -> 0x566DDC, 7 -> 0x566E84). Corrects the E9661 construction-site statement (C9317 text); the RAM reads of C9317 stand."
 evidence = ["E9663", "E9661"]
+
+[[claim]]
+id = "C9322"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9664 [O]: the F31-H8 anchor re-verified on cpapp-b.bin (second-model check): the phase-2 reader 0x16B09E (inside CpApp::BEAppManager main 0x16AA5C) is reached only through the gate word 0x016D25CC (gate 0x16af92 ldr r0,[r5]; cmp r0,#0; beq.w #0x16b138; no direct, b.w or movw/movt xref to 0x16B09E); the only nonzero writer of fbChange [BEAppManager+0x44] is 0x16BB36 (movs r0,#1 at 0x16bb2e) in processMsgFrameBuffer 0x16BA1C, the only other BEAppManager stores are the clears 0x16B130/0x16B13C; updateFrameBuffer 0x16A3B8 has 0 direct and 0 b.w callers (one movw/movt at 0x16A970 in the ctor 0x16A94C). The latch store 0x16AEB0 has two guards the anchor did not name (vcall changed-mask halfword [sp+0x38] nonzero; latch currently zero). [I] the latch is never cleared in the image. Caveat: the offset index does not cover register-built offsets, so 'sole/only' rests on the region scan plus the E9651 linear sweep. [U] non-code writers (DMA, AP link into CP DRAM)."
+evidence = ["E9664", "E9661"]
+
+[[claim]]
+id = "C9323"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9665 [O]: the routing table at 0x01241E48 (stride 0x38, entries 0..12 populated, 13+ zero) has entry 10 at 0x01242078 with dest 0x928D0783 and source topic 0x90590818, identical in eleven stored rungs (f085-e81501 to p003-e35000); entry 8 at 0x01242008 holds dest 0x9080003B. The earlier 'entry 10 empty' reading used 0x01242110, which lies inside entry 12 (0x012420E8..0x01242120) and reads zero: an address-arithmetic error, corrected here (the claim sat only in untracked working notes). Five entries (2, 3, 6, 9, 11) are registered with a null dest by the default init of 0x677EA0. [U] what entry 10 is wired to."
+evidence = ["E9665", "E9653"]
+
+[[claim]]
+id = "C9324"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9665 [O]: the {0x1000,0x102} header word is built at two sites, not one: 0x67887E/0x678886 in fn 0x678782 (table entry 8, 0x38-byte body) and 0x678A12/0x678A1A in fn 0x6789A8 (0x48-byte body, five callers: 0x6EC9C8, b.w 0x68EE5E, 0x68EE70, ...), both sending through helper 0x678F98 with [obj+4], [obj+0x14]. The 'only enqueue' reading is refuted. [U] whether 0x6789A8 targets entry 8 / queue 0x9080003B. In the cold co-sim e9718-g1 the second site ran 0 times, 0x67887E 1976 times (E9667)."
+evidence = ["E9665", "E9667"]
+
+[[claim]]
+id = "C9325"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9666 [O]: the OsdPinIF ring at 0x026362E4 (init 0x5659F0, hub+0x88): count +0x2004, SemLock +0x2008, write cursor +0x2010/+0x2014, read cursor +0x2018/+0x201C, 64 slots of 0x80 B from +0x04. The only writer (AllocSlot 0xBD5818, callers 0x5672DA/0x5673F0) is the kind-7 handler 0x56727C, which commits at 0x5672F6; the reader is 0x564E44 via processMsgFrameBuffer 0x16BA1C. Write = read = 0x180 and count 0 in all 19 stored pair rungs (e9575-e32500 to f085-e81501), with fbChange = 0 and latch 0x016D25CC = 0 in each: the three pushes predate epoch 32500, so no stored rung brackets the producer. [O-neg] no AP image in usr_full references the ring address (0 occurrences of the LE word in 50,549 files) and dataflowInfraFramework.so has no ring, shared-memory, DMA or BAR transport and no in-library caller of C_DataflowInfra_StdData_OSD; the ring is not an AP delivery channel."
+evidence = ["E9666", "E9661"]
+
+[[claim]]
+id = "C9326"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9667 [O, gated cold co-sim e9718-g1, owner-approved cold start 2026-12-10, binary f085-head-a87ceb01, cp-vph-pnl-frame=on, stop epoch 33000]: the kind-7 handler 0x56727C ran 7 times: 4 from HandleReceivePinMsgInitialize (lr 0x566f1d, r1 0x8410..0x8413, four distinct r2 buffers 0x1007dd00..0x1007e000) and 3 from HandleReceivePinMsg (lr 0x566b6f, r2 = 0 forced by movs r2,#0 at 0x566b68), six at epochs ~348-373 and one at ~29995. The key writer 0x6C7A56 ran once (epoch 336; only that PC gated). The latch store 0x16AEB0 never ran; fbChange 0x16BB36 ran 3 times (epochs 382, 716, 30010); the second {0x1000,0x102} builder 0x678A12 ran 0 times. The boot kind-7 notifies are CP-internal. [U] V2b: 'no relevant AP send before epoch 4955' is not proven (first CP inbound hit ~4955 precedes the harness first AP publish at 5051; the inbound payload is not seen); what holds is no gated AP send before epoch 11476."
+evidence = ["E9667", "E9666"]
+
+[[claim]]
+id = "C9327"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9667 [O, host disassembly of 0x56727C]: the ring push at 0x5672F6 needs [sp+0x88] != 0 (0x5672c4; zero takes the error path 0x567450) and the halfword [sp+0x90] != 0 (0x5672cc; zero skips to 0x56745e), after a slot match [entry+4] == r1 in the scan 0x56729c..0x5672ae. The cold run left the write cursor at 0x100 (2 pushes) at e9718-e5000 and e9718-e30000, against 0x180 (3 pushes) in the older stored rungs: the push count is config-sensitive [O for the values, U for the cause]. [I] the late entry at ~29995 (r2 = 0) pushed nothing. [U] the origin of [sp+0x88]/[sp+0x90] after boot (what 0x6766F6 fills); the next static boundary."
+evidence = ["E9667", "E9666"]

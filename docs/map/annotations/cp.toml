@@ -1055,3 +1055,8 @@ evidence = ["E9663"]
 addr = 0x566784
 name = "cpgrm::fbm::osdpinif::OsdPinIF::PostConnectPinMsgDispatch"
 evidence = ["E9663"]
+
+[[comment]]
+addr = 0x5672C4
+text = "ring push gate in the output-change handler 0x56727C: [sp+0x88] != 0 (else error path 0x567450) and halfword [sp+0x90] != 0 (else skip to 0x56745E), then the slot is committed at 0x5672F6 (str [ring+0x2010]). In the cold co-sim e9718-g1 two pushes happened (E9667)."
+evidence = ["E9667"]
