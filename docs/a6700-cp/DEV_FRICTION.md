@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-173
+Next free id: F-175
 
 Entry format:
 
@@ -138,6 +138,25 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
 
 ## Proposals
+
+### F-173 Status-dashboard tests depend on the live `docs/map` state
+- Type: bug
+- Category: tooling
+- Status: proposed (needs owner input: which snapshot the SVG should pin)
+- Occurrences:
+  - 2026-12-10 F-173 full suite: `test_research_status_dashboard` and `test_research_status_sync` failed because
+    `docs/images/research-status.svg` is rendered from the live map counts, which every docs/map commit changes;
+    the SVG was re-rendered once, but it goes stale at the next map commit.
+- Idea: render and test against a pinned `STATUS_SNAPSHOT` (as the sync test's name suggests) instead of the live
+  coverage, or drop the committed-equals-live assertions.
+
+### F-174 Generated ILCE-6700 regions: no churn found
+- Type: improvement
+- Category: docs/map
+- Status: proposed (observation, nothing to fix)
+- Occurrences:
+  - 2026-12-10 F-173 item 5: `a6700_summaries --write` twice is byte-stable (sorted inputs, no timestamps); the
+    visible churn is the batch/frontier content itself. Only a CRLF checkout would be rewritten to LF.
 
 ### F-171 No offline AP process/thread/VMA walker for snapshots
 - Type: improvement
