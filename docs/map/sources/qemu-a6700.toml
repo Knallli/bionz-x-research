@@ -335,6 +335,14 @@ records = [
   "E9666",
   # E9667 (gated cold co-sim boot e9718-g1, 2026-12-10): the kind-7 handler ran 7 times, six in the CP-internal OSD-pin connect handshake; the push precondition (claims C9326-C9327).
   "E9667",
+  # E9668 (static + stored gate logs, 2026-12-10): the VEF SetPath leg is idle by construction (pump hardcodes kind 2, flag 3 via the NoMem out word) and the kind-1 re-arm / F004 chain never ran in the 15 s window (claims C9328-C9330).
+  "E9668",
+  # E9669 (static + gate log e9703-g1, 2026-12-10): the 0x00C00695 send path hangs off a monitor command table and the MTG test-command family, 0 hits in window; 0x024B8001 is not MTG_TestCommand-only (claims C9331-C9332).
+  "E9669",
+  # E9670 (static + rung read + gate log e9710-g1, 2026-12-10): OsdPinHandshake14 terminal at f085-e81501, case 6 the only 0x9080003B-id post; AP-side exclusions with bounded scope (claims C9333-C9335).
+  "E9670",
+  # E9671 (static, 2026-12-10): the ring push needs InfoNum and a nonzero per-pin handle; pins 0x8410/0x8411 hold zero after the boot Initialize burst (claims C9336-C9338).
+  "E9671",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6065,3 +6073,80 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9667 [O, host disassembly of 0x56727C]: the ring push at 0x5672F6 needs [sp+0x88] != 0 (0x5672c4; zero takes the error path 0x567450) and the halfword [sp+0x90] != 0 (0x5672cc; zero skips to 0x56745e), after a slot match [entry+4] == r1 in the scan 0x56729c..0x5672ae. The cold run left the write cursor at 0x100 (2 pushes) at e9718-e5000 and e9718-e30000, against 0x180 (3 pushes) in the older stored rungs: the push count is config-sensitive [O for the values, U for the cause]. [I] the late entry at ~29995 (r2 = 0) pushed nothing. [U] the origin of [sp+0x88]/[sp+0x90] after boot (what 0x6766F6 fills); the next static boundary."
 evidence = ["E9667", "E9666"]
+
+[[claim]]
+id = "C9328"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9668 [O]: the per-frame WaitQueue pump 0x2137A4 builds its VEF::MsgAccessor wrapper with kind 2 (movs r2,#2 at 0x2137E6, ctor call 0x2137F2), so it can only select execute; the kind-1 wrapper is built at 0x210C2C (movs r2,#1 at 0x210C14), and a third ctor call 0x6EAB6A in fn 0x6EAB58 has no local kind and no direct caller [U]. SetPath item 0x01254808 has flag byte +0x11 = 3 in all 120 frames of e9683-g1 (set-1 site 0x6E6BD2 0 hits, skip 120) and fails the state-1 readiness compare cmp r0,#1 at 0x6E6D74. [I] 'unconditional PathProcessNoMem stamp' is weakened: NoMem writes out=1 (0x6D7ABC) unconditionally, but helper1 0x6E6EAA stamps 3 only when [sp+8] == 1 (0x6E6F04, 0x6E6F1E) else 2, and 'since boot' is only bracketed before epoch 35000."
+evidence = ["E9668", "E9663"]
+
+[[claim]]
+id = "C9329"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9668 [O]: SystemCmdInit execute 0x6ED1C4 is the only site in cpapp-b.bin that builds the record {0x2002, sub 1} (movs r0,#1 0x6ED20C, strh.w 0x6ED210..0x6ED21C, factory call 0x6ED22C), after {0x2002,0xF006} and {0x2002,0xF007}; its own key {0x2002,0xF004} is built elsewhere (0x6ECACC, factory call 0x6ECAE8). [I] 'the worker is armed only by SystemCmdInit' is weakened: the factory accessor 0x6EC726 has 13 call sites and several (0x6E9F52, 0x6EA020, 0x6DA8BC, the global record 0x010B2600) build records not decoded, so the exclusion holds for the sites that were read."
+evidence = ["E9668", "E9667"]
+
+[[claim]]
+id = "C9330"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9668 [O-neg, gated run e9696-g1, rung f085-e81501, window 81501..96501, binary f085-head-a87ceb01]: SystemCmdInit execute 0x6ED1C4 0 hits, WaitQueue enqueue 0x6EE93A 0 hits, AP libObj ProcessSeqMsg 0, F004 send site 0, pin connect 0, pin send 0, pin disconnect 0; controls CP SetPath 899, sys_ev_notify 1798, AP libObj memcpy 704. ObjAvAdjCtrl_Create has 0 importers and 1 exporter (lib/libObj.so) in usr_full (a6700_binsearch importers). [I] the pin bridge never woke because no object was created; the dlsym/monitor-command creation chain, the absence of libObj in every DT_NEEDED and the rung RAM scan (no ObjAvAdjCtrl vptr at epoch 81501) are the working notes' census and were not re-run."
+evidence = ["E9668"]
+
+[[claim]]
+id = "C9331"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9669 [O]: the 0x00C00695 feeders 0x6CB3A4 and 0x6CB434 (pointer words 0x6CB3A5 / 0x6CB435) are stored once each, in the table words 0x010C4B38 / 0x010C4B44, with no call, b.w, movw/movt or literal reference (a6700_refs who); the table is a CP monitor command table of {name, help, handler} triples ('pre' and 'post', 'clkctrlwrapper pre/post instruction.', per the notes). [O-neg] gated run e9703-g1 (rung f085-e81501, window 81501..96501): feeders, K send, branch, pass-through and both fan-out senders 0 hits, controls 899 and 1798. [I] debug-only: how a typed command reaches the handlers (the table consumer) is [U]."
+evidence = ["E9669", "E9663"]
+
+[[claim]]
+id = "C9332"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9669 [O]: the record word 0x024B8001 is built only by fn 0x6747D4 (movw 0x8001 / movt 0x24B), which has one caller (0x673994, fn 0x6738F2); fn 0x6738F2 has 29 direct callers: 19 inside MTG_TestCommand 0x1A25E0 and ten elsewhere (0x1A1DA0, 0x1A213C, 0x1B2E48, 0x1F9604, 0x4B1418 x2, 0x67436A, 0x674E1A, 0x675080, 0x6D36B4). The notes' 'only from MTG_TestCommand' is weakened; the arguments of the ten other callers are not examined [U]."
+evidence = ["E9669"]
+
+[[claim]]
+id = "C9333"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9670 [O]: at rung f085-e81501 the VDFDisp object 0x01FEA460 has [+0x1104] = 0xD (the terminal case, epilogue), [+0x10F8] = 2, [+0x10FC] = 7, [+0x1100] = 0x11, [+0x1108] = [+0x110C] = 3 (a6700_ram read at 0x01FEB550..0x01FEB56C), so the OSD-pin handshake 0x19D37C is not stuck mid-state at that rung. [A] one sample of a completed sequence; when it finished, and whether case 6 ran, are not shown."
+evidence = ["E9670", "E9667"]
+
+[[claim]]
+id = "C9334"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9670 [O]: in OsdPinHandshake14 (0x19D3DE..0x19D88E) the only arm that loads r1 = sl (preload 0x9080003B, movw 0x19D3A2 / movt 0x19D3B4) before bl 0x19C1B4 is case 6 (mov r1,sl at 0x19D66C, bl 0x19D674, next state 7); sl is overwritten only on the arms at 0x19D464 and 0x19D5D6. [I] no arm builds a 0x102 sub type (the notes' per-arm table shows subs 0 and 1; not re-decoded arm by arm). Limits: the four 0x66E878 bulk posts are not decoded, and 0x19C1B4 routes to module queue 0x90BF0274 (E9663), so 0x9080003B is a logged target id."
+evidence = ["E9670", "E9663"]
+
+[[claim]]
+id = "C9335"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9670 [O]: 0x3ED0 and 0x3E6C are the st_name .dynstr offsets of .dynsym entries 43 and 599 of dataflowInfraFramework.so (C_DataflowInfra_StdData_OSD SetEntry_/GetEntry_OsdNotifyOutput); cpapp-b.bin holds neither as a dword. [O-neg] e9710-g1: DataflowInfraSender SendASync (rel 0x34060) and SendSync (rel 0x3458C) 0 hits with sig_miss=0 and base=- (the library mapping was never shown, so the zero is not proof the library was mapped), controls AP memcpy 696, CP matcher 14384, CP control 899. [I, weakened] no AP/CP circular wait (the AP wait list is the notes' static read of av-cam.bin) and no reader of the appFw +0x3AC0 table (six notes censuses, not re-run; computed access by register is the blind spot)."
+evidence = ["E9670"]
+
+[[claim]]
+id = "C9336"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9671 [O]: the ring push of the kind-7 handler 0x56727C needs the local word [sp+0x88] != 0 (0x5672C4..0x5672C8; zero branches to 0x567450, string 'Output Change Notify Error[Cause:InfoNum = 0]') and the halfword [sp+0x90] != 0 (0x5672CC..0x5672D2; zero branches to 0x56745E, string 'Output Change Notify Error[Cause:Initialize PIN Duplicate]'); the two locals are a 0x80-byte copy out of entry+0x34 made by 0x6766F6 (it copies out of the entry, correcting E9667's 'what 0x6766F6 fills'). [I] the halfword at entry+0x3C is a per-pin Initialize handle (the name is the notes' inference)."
+evidence = ["E9671", "E9667"]
+
+[[claim]]
+id = "C9337"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9671 [O]: HandleReceivePinMsg 0x566B08 reaches the kind-7 handler with r2 = 0 from a hardcoded movs r2,#0 at 0x566B68 (bl 0x56727C at 0x566B6A, observed lr 0x566B6F), not from a message field; the pre-connect HandleReceivePinMsgInitialize 0x566E84 takes the buffer from 0xBD57DC and translates it with 0x564200 (the four boot buffers 0x1007DD00..0x1007E000)."
+evidence = ["E9671", "E9667"]
+
+[[claim]]
+id = "C9338"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9671 [O from the working notes, rungs e9718-e5000 / e10000 / e30000, byte-identical]: entry+0x34 word / entry+0x3C halfword are pin 0x8410 = 1 / 0, 0x8411 = 0 / 0, 0x8412 = 1 / 1, 0x8413 = 1 / 2. Since the word is tested first, a notify for 0x8410 takes the 'Initialize PIN Duplicate' skip and one for 0x8411 the 'InfoNum = 0' skip (corrects the notes' pairing of both pins with Duplicate); the only late notify (epoch ~29995) was for 0x8410; the drop is a static prediction from stored values, no log line was read. [I] the two pushes of the cold run correspond to 0x8412 and 0x8413. [U] why 0x8410/0x8411 get no handle: the instruction that wrote the nonzero values in epochs ~348..10000 is not identified (generic copy path, e9722 on it)."
+evidence = ["E9671", "E9667", "E9666"]
