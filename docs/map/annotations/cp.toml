@@ -1062,71 +1062,41 @@ text = "ring push gate in the output-change handler 0x56727C: [sp+0x88] != 0 (el
 evidence = ["E9667"]
 
 [[function]]
-addr = 0x6E6BA0
-name = "VEF::VefPathCmdSetPath::execute"
-evidence = ["note:E9672"]
-
-[[function]]
-addr = 0x20EE00
-name = "VEF::VefPathCmdSetPath::vslot_0x10"
-evidence = ["note:E9672"]
-
-[[function]]
-addr = 0x6E6B92
-name = "VEF::VefPathCmdSetPath::vslot_0xC"
-evidence = ["note:E9672"]
-
-[[function]]
-addr = 0x6E65EE
-name = "VEF::VefPathCmdSetPath::vslot_0x8"
-evidence = ["note:E9672"]
-
-[[function]]
 addr = 0x2137A4
 name = "VEF::WaitQueue::vslot_0x10"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x6EE93A
 name = "VEF::WaitQueue::vslot_0x18"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x6ED1C4
 name = "VEF::SystemCmdInit::execute"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x6ED184
 name = "VEF::SystemCmdInit::vslot_0xC"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x210C04
 name = "VEF::SubsystemFactory::vslot_0x10"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x6E6A4A
 name = "VEF::VefPathCmdSetLut::vslot_0x10"
-evidence = ["note:E9672"]
-
-[[function]]
-addr = 0x20EC8C
-name = "VEF::VefPathCmdSetLut::execute"
-evidence = ["note:E9672"]
-
-[[function]]
-addr = 0x6E1768
-name = "VEF::VefEffectCmdEffectCancel::execute"
-evidence = ["note:E9672"]
+evidence = ["E9668"]
 
 [[function]]
 addr = 0x6C7A78
 name = "VDF::PinMemMgrCmdOsdNotifyOutputInfo::execute"
-evidence = ["note:E9672"]
+evidence = ["E9663", "E9667"]
 
 [[function]]
 addr = 0x6C7A56
 name = "VDF::PinMemMgrCmdOsdNotifyOutputInfo::vslot_0xC"
-evidence = ["note:E9672"]
+evidence = ["E9663", "E9667"]
