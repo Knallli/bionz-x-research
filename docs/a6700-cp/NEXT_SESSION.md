@@ -116,6 +116,21 @@ the scanout draw count, not the ring head.
   of `0x194FD49/4A/4B` (does FD49=0 make `FUN_004001B4` return 1 — idle without the flag?), and the decode of the
   `0xBF3B9A/0xBF3C4A/0xBF3D9E` family (what feeds the pin-state block). Only if a device/board event is
   implicated: one bounded cold run from the same window.
+  **DECIDED by E9775:** FD49=1 is the map-B retail value (item `0x1250007`, carried since E9446) and FD4A/FD4B
+  start at 0 (item `0x51003A`), so the CA-notify flag is the only blocker of the 0xB→8 step. The producer is the
+  CP board daemon: init `FUN_00BF17DE` on the E9437 boot chain via `FUN_0058CA84`, poster `FUN_00BF2A46` →
+  CP queue `0x008F013A` (op mask from config blob `0x11C6BD0`; sole table reference `0x11C6BE0` → handler table
+  `0xE82270`), handler `FUN_00BF3C4A` diffs the pin byte against snapshot `0x1A69195..99` and posts the CA-notify
+  to queue `0x928708A9` on change. In co-sim the daemon is silent after boot — the park is correct modelled
+  behaviour. Ledger: `Board_Config_Load`, `Board_Event_Post`, `Board_PinState_Handler`, `LIF_State_Clear_Init`.
+- **Current stop (row F31-H21, static first):** the receiver/dispatcher of CP queue `0x008F013A` and the filler
+  of the board struct (`[msg+0x184..0x186]`) are unnamed; the physical pin source (GPIO scan task or unmodelled
+  CP interrupt) is unknown. **Next step (static):** per-function decode (function table `0xE9049C`) of the
+  `0xBF`-family callers of `FUN_00BF2A46` and of the tasks whose entry is in the `0xBF` region, then the model
+  decision in the `emulators` checkout: one default-on contract for a lens-mount board event (pin change →
+  `0xBF3C4A` → CA-notify flag), no value forced — or record the modelled stop as the boundary.
+  One-line probe only if the static pass implicates a queue receive: adapt
+  `notes/e9773/scripts/e9773_h19_run.sh` with a gate on the `0x8F013A` receive path.
 
 Earlier state (E9767):
 

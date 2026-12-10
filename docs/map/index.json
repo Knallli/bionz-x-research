@@ -7707,7 +7707,8 @@
         "C9381",
         "C9382",
         "C9383",
-        "C9384"
+        "C9384",
+        "C9385"
       ],
       "inactive_claims": [
         "C49",
@@ -57240,6 +57241,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9775": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9385",
+        "file": "9775-a6700-fd49-1-is-the-map-b-retail-value-and-the-ca-notify-producer-is-the-cp-board-daemon-0xbf17de-on-the-e9437-boot-chain-posting-via-0xbf2a46-to-queue-0x8f013a.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66704,6 +66714,9 @@
       "qemu-a6700"
     ],
     "9774-a6700-the-lif-module-is-its-own-sys-event-producer-lif-init-posts-2-8-9-10-once-and-the-retry-chain-re-posts-code-2-into-self-queue-0x29.md": [
+      "qemu-a6700"
+    ],
+    "9775-a6700-fd49-1-is-the-map-b-retail-value-and-the-ca-notify-producer-is-the-cp-board-daemon-0xbf17de-on-the-e9437-boot-chain-posting-via-0xbf2a46-to-queue-0x8f013a.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

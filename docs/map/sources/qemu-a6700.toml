@@ -368,6 +368,8 @@ records = [
   "E9773",
   # E9774 (static + runs e9773-h19 / e9773-h19b, 2026-12-10): the producer of the LIF SYS_EVENT codes is the LIF module itself (FUN_00A7AC44 -> FUN_00503F14 -> queue id 0x29; LIF_Init + stubs one-shots; retry chain 0x3F9F48->0x3FC20C->0x3FD404); the park after the retry cap is firmware behaviour awaiting an external re-drive (claim C9384, F31-H19 decided, F31-H20 open).
   "E9774",
+  # E9775 (static, 2026-12-11): FD49=1 is the map-B retail value (item 0x1250007); the CA-notify flag is the only blocker of the 0xB->8 step; the producer is the CP board daemon (0xBF17DE on the E9437 boot chain, poster 0xBF2A46 -> queue 0x8F013A, table 0xE82270, config 0x11C6BD0) (claim C9385, F31-H20 decided, F31-H21 open).
+  "E9775",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6497,3 +6499,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9774 [O static + runs e9773-h19 / e9773-h19b, bounded cold 22500, no probe; binary lensdet-1521a1ee]: the producer of the LIF SYS_EVENT codes is the LIF module itself. FUN_00A7AC44(code, arg) builds the message {wrapper 0xa7acb3, 0, 0x3fd7bd (StateMachine|1), code, arg} and posts via FUN_00503F14 into the self queue id 0x29 (LIF task block 0x194febc, dispatcher FUN_00504018, untagged word0 = handler); LIF_Init 0x400CC0 and the stubs 0xA7967E/0xA7AF22/0xA7AF2A post codes 2/6/8/9/10 once at init; the 101 code-2 retries re-post from FUN_003F9F48 -> FUN_003FC20C -> FUN_003FD404 (mount-error-check family) on the worker stack 0x1b06efc. After the retry cap (0x64) the chain stops: the park in state 0x13/sub 0xB is firmware behaviour awaiting an external re-drive (event 1 lens path or the CA-notify flag); in co-sim the lens is modelled empty and stable, so neither exists. 0x1E396C is the VDF notify ISR, not the LIF post path. [U] the producer of the pin/CA-state message on queue 0x928708A9 and the empty-mount FD49 semantics (F31-H20)."
 evidence = ["E9774"]
+
+[[claim]]
+id = "C9385"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9775 [O static + e9773-h19 trace queries, no new run]: FD49 (0x194FD49) and FD4A/FD4B (0x194FD4A/4B) are Backup values read by the LIF init branch FUN_00A78B50 - item 0x1250007 (map-B retail since E9446) gives FD49=1 and item 0x51003A=0 gives FD4A=FD4B=0, so the CA-notify flag 0x1A64467 is the only blocker of the 0xB->8 step of LIF_SubState_Machine and 'idle without the flag' is not the retail path. The CA-notify producer is the CP board daemon: init FUN_00BF17DE on the E9437 boot chain via FUN_0058CA84; poster FUN_00BF2A46 (op mask from config blob 0x11C6BD0, word 0x11C6BD4; sole table reference 0x11C6BE0 -> handler table 0xE82270) sends type-2 messages on CP queue 0x008F013A (release path 0x008F0312; movw/movt at 0xBF2AEA); handler FUN_00BF3C4A (table entry 0xE82454) diffs the pin byte [msg+0x185+idx*2] against snapshot 0x1A69195..99 and posts the nullified 20-byte message to queue 0x928708A9 on change. In co-sim the daemon is silent after boot (snapshot written only at ic ~11.9e6/164.6e6; no immediate stores at +0x184/+0x185 in the image). [U] the 0x8F013A receiver/dispatcher, the pin-array filler and the physical pin source (F31-H21)."
+evidence = ["E9775"]

@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-213
+Next free id: F-214
 
 Entry format:
 
@@ -465,3 +465,18 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     `h19_stack_owners.py` (about 4 turns total; each was a 30-line struct.unpack over the documented record layouts).
 - Idea: add `--value`/`--value-in` filters to `who-wrote`/`lastw`, an `--ic LO..HI` window to `sends`, and document
   which functions the `edges` stream actually covers (or extend the plugin's edge instrumentation to bl targets).
+
+### F-214 A capstone linear sweep from the file start desynchronises, so movw/movt scans miss real hits silently; no tool covers data/PC-relative references to a data address
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9773 H20: scanning for movw/movt builders of the board-event queue ids `0x008F013A`/`0x008F0312`
+    with a linear capstone sweep from file offset 0 returned zero hits; the direct disasm of `FUN_00BF2A46`
+    then showed `movw r8,#0x13a; movt r8,#0x8f` at `0xBF2AEA` inside the very range swept. The sweep drifts
+    through data/unaligned regions and skips code; the false negative looked identical to "no builder exists".
+    Same session: `a6700_disasm xrefs` and raw-word scans find no reference to the data address `0x11C6BD0`
+    (referenced only as a struct word at `0x11C6BE0`), and Ghidra data xrefs on `0x11C6BD0` return "no
+    function at or containing that address" — there is no tool that answers "who reads this data word".
+    Idea: per-function decode (function table `0xE9049C`) for constant scans, and a `refs data` mode that
+    reports struct-word holders with the enclosing blob boundaries.

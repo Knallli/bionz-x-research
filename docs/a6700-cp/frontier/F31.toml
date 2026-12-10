@@ -264,12 +264,25 @@ text = "Name the posting task(s) of the LIF SYS_EVENT codes and the producer of 
 [[hypothesis]]
 id = "F31-H20"
 statement = "Current stop (E9774, no probe): with the lens modelled empty and stable (cp-lens-detect-open), the LIF parks in state 0x13/sub 0xB because the 0xB->8 step needs FUN_004001B4(0)==1, which with FD49=1 needs the CA-notify flag 0x1A64467 from queue 0x928708A9; the only CP sender FUN_00BF3C4A reads a 12-byte pin-state block diffed against a snapshot, and its producer is unknown. Module 3 (command 0x23) waits for the LIF 'idle' report, so the co-sim cannot advance past the mode sequencer until either the pin/CA-state producer is modelled or the empty-mount path is shown to reach idle without the flag."
-status = "open"
-evidence_for = ["E9773", "E9774"]
+status = "supported"
+evidence_for = ["E9773", "E9774", "E9775", "C9385"]
 evidence_against = []
-owner_note = "[O] the retry chain and the park are firmware behaviour (E9774 section 5); the notify flag was never set in any cold run. [U] what feeds FUN_00BF3C4A's pin-state block (a GPIO/CA pin scan task on the CP board?) and whether an empty mount is supposed to set FD49/FD4A/FD4B differently so that FUN_004001B4 returns 1 without the flag. Static first: the FD49/4A/4B writers (0x194FD49 region), the 0xBF3* family's data source, and the FD49 semantics (1 = 'CA present/monitored' vs 0 = 'no CA')."
+owner_note = "DECIDED by E9775: FD49=1 is the map-B RETAIL value (Backup item 0x1250007, carried from the camera's own Backup since E9446), FD4A/FD4B start at 0 (item 0x51003A = 0), so the CA-notify flag is the ONLY blocker of the 0xB->8 step and 'idle without the flag' is not the retail path. The producer is the CP board daemon: init FUN_00BF17DE on the known E9437 boot chain (via FUN_0058CA84), poster FUN_00BF2A46 -> CP queue 0x008F013A (op mask from config blob 0x11C6BD0, sole table reference 0x11C6BE0 -> handler table 0xE82270), handler FUN_00BF3C4A diffs the pin byte against snapshot 0x1A69195..99 and posts the CA-notify to queue 0x928708A9 on change. In co-sim the family is silent after boot (snapshot written only at ic ~11.9e6/164.6e6; no +0x184/+0x185 immediate stores in the image). On real hardware a lens pin change re-drives LIF. Continue with F31-H21."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "static: a6700_binsearch consts 0x194FD40 --cp (the FD48..FD4B block base), typed C of the writers of 0x194FD49/4A/4B, and the 0xBF3B9A/0xBF3C4A/0xBF3D9E family decode (what reads the 12-byte pin-state block); one bounded cold run only if a device/board event is implicated"
 text = "Decide the empty-mount LIF semantics: does FD49=0 (no CA monitored) make FUN_004001B4 return 1 (idle without the flag), or must the pin/CA-state producer be modelled? A missing producer becomes one opt-in model; no value is forced."
+
+[[hypothesis]]
+id = "F31-H21"
+statement = "Current stop (E9775, no probe): the receiver/dispatcher of CP queue 0x008F013A and the filler of the board struct ([msg+0x184..0x186] pin index/array/valid) are unnamed; the handler table 0xE82270 is reached only via the config blob 0x11C6BD0 (sole reference: struct word 0x11C6BE0). The co-sim stop is correct behaviour of a modelled empty, silent board; to advance past module 3 a lens-mount board event (pin change -> 0xBF3C4A -> CA-notify flag) would have to be modelled as one contract in the emulators checkout."
+status = "open"
+evidence_for = ["E9775"]
+evidence_against = []
+owner_note = "[U] the queue 0x8F013A receiver/dispatcher (who calls the 0xE82270-table handlers with the big struct pointer), the pin-array filler (no immediate stores at +0x184/+0x185 in the image - copy or register-offset path), and the physical pin source (GPIO scan task or unmodelled CP interrupt; INTID unknown). [O] the poster, its queue ids (movw/movt at 0xBF2AEA), the op mask source (0x11C6BD4) and the CA-notify post (0xBF3C4A) are decoded."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "per-function decode (function table 0xE9049C) of the 0xBF-family callers of FUN_00BF2A46 and of FUN_00558AC4/FUN_005597A8 with queue arg 0x8F013A/0x8F0312; task table 0xE9049C entries whose entry is in the 0xBF region; then the model decision in the emulators checkout"
+text = "Name the 0x8F013A receiver and the pin-array filler, then decide the single model contract for a lens-mount board event (default on, no value forced) or record the modelled stop as the boundary."

@@ -1863,3 +1863,27 @@ addr = 0x400CC0
 name = "LIF_Init"
 comment = "LIF_Init (string 'LIF_Init'): GPIO load from Backup, board-type reads, posts event 2 once (stub 0xA7967E) and ends with LIF_PostSysEvent(6|8, 0xff); starts the LIF state machinery when 0x10D6AE4 == 1."
 evidence = ["E9774"]
+
+[[function]]
+addr = 0xBF17DE
+name = "Board_Config_Load"
+comment = "Board config load: reads Backup items 0x2800xx/0x5100xx into the 0x1ACDxxx block, checks FUN_00BF2BD2 against table 0xE81CA4, ends with Board_Event_Post(0,1,0,0,0,0) when the board word says so. Caller FUN_0058CA84 = the E9437 boot chain (tsk_init 0xE0 -> 0x670172 -> 0x66D87E -> 0x58CA84 -> 0xBFD6EE)."
+evidence = ["E9775"]
+
+[[function]]
+addr = 0xBF2A46
+name = "Board_Event_Post"
+comment = "Board-event poster (80 callers): guard [0x19D7184]==1, op mask from config blob word 0x11C6BD4 (bits 0..4), board word bit [0x1ACDD88].1; type-2 send on CP queue 0x008F013A via FUN_00558AC4 (movw/movt 0xBF2AEA), release type 0xF on queue 0x008F0312. The producer path of the CA-notify chain (E9775)."
+evidence = ["E9775"]
+
+[[function]]
+addr = 0xBF3C4A
+name = "Board_PinState_Handler"
+comment = "Board pin-state handler (table entry 0xE82454, siblings 0xBF3B9A/0xBF2EF2): reads pin index [msg+0x184], pin byte [msg+0x185+idx*2], gated by [msg+0x186]==1; shifts into 0x19D718C, diffs against snapshot 0x1A69195..99 (FUN_00BF3C10); on change posts the nullified 20-byte message to CP queue 0x928708A9 (the LIF CA-notify) and re-posts (2,0,0x12,0x6D) to its own poster."
+evidence = ["E9775"]
+
+[[function]]
+addr = 0xA78B50
+name = "LIF_State_Clear_Init"
+comment = "LIF init branch (caller FUN_00A75756 <- LIF_Init 0x400CC0): zeroes the 0x194FD10/0x1A6444x region; FD4A=(item 0x51003A != 0), FD4C, FD4B=FD4A; FD49 from item 0x1250007 (map-B retail = 1); FD60/64/68 from FUN_00628C46; FD56 from item 0x92001B; FD59 from queue 0x92A2482F probe."
+evidence = ["E9775"]
