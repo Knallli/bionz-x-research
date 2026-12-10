@@ -483,6 +483,10 @@ listing uses PowerShell CIM.
 >   single-quoted script, a `$VAR` set by the outer shell is empty; define it inside the quotes
 >   (`L=...; ls -la "$L"`). An empty variable silently turns `ls $L` into a listing of the current
 >   directory, which reads as "0 hits".
+> - **Path rewriting (F-170):** Git Bash rewrites POSIX-looking arguments (`/mnt/c/...`, `/home/...`)
+>   into Windows paths before `wsl.exe` sees them. Set `MSYS_NO_PATHCONV=1` for any `wsl` call that
+>   passes such a path (`MSYS_NO_PATHCONV=1 wsl -d Debian -e bash -lc '...'`), or put the commands in a
+>   script file and pass only its path.
 > - **Python:** `python3` on Windows is the Microsoft Store stub; use `venv\Scripts\python.exe`
 >   (`venv/Scripts/python.exe` from Git Bash).
 > - **Commit messages:** in PowerShell, `git commit -F -` with a piped here-string treats `-` as a

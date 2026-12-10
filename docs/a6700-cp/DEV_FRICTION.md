@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-168
+Next free id: F-173
 
 Entry format:
 
@@ -138,6 +138,28 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
 
 ## Proposals
+
+### F-171 No offline AP process/thread/VMA walker for snapshots
+- Type: improvement
+- Category: tooling
+- Status: proposed (major: a new tool; 1 occurrence, so no P-number yet)
+- Occurrences:
+  - 2026-12-10 E9697: only the raw `a6700_ram` reader exists for AP snapshots, so process, thread and VMA
+    state was recovered by hand from raw words.
+- Idea: `a6700_ap_walk RUNG [--pid N]` reading the AP Linux `task_struct` list, thread groups and VMAs from a
+  rung's RAM using the GPL kernel struct offsets; prints pid, comm, threads (pc, sp) and the VMA table.
+  Verify on a rung against a gdbstub `info threads` of the same snapshot (one run, no new boot).
+
+### F-172 `a6700_refs` misses offsets built in registers ("hidden far-entry")
+- Type: improvement
+- Category: tooling
+- Status: proposed (1 occurrence)
+- Occurrences:
+  - 2026-12-10 E9717-verify C1 caveat: a target reached through an offset assembled in registers
+    (base + shifted index, or movw/movt then add) has no literal reference, so `a6700_refs` reports no
+    caller and the entry looked unreferenced.
+- Idea: an optional `--far` pass that tracks constant propagation inside a function (movw/movt, add, ldr from a
+  constant table) and reports computed targets as `[I]` hits, separate from the literal `[O]` hits.
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)

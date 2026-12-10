@@ -1006,6 +1006,9 @@ def file_sha256(path: Path) -> Optional[str]:
     return _SHA_CACHE[key]
 
 
+LIKE_EMMC_KEY = "_like_emmc"
+
+
 def like_defaults(run: Path) -> dict:
     """F-090 ``--like RUN``: binary, preset and machine options of an earlier run (its ``.gate.json``,
     else its ``.env`` for the binary).  Returns argparse defaults; flags given on the command line win."""
@@ -1032,9 +1035,13 @@ def like_defaults(run: Path) -> dict:
     spec_json = run.with_name(run.name + runspec.SPEC_SUFFIX)
     if spec_json.is_file():
         try:
-            out["qbin"] = json.loads(spec_json.read_text(encoding="utf-8"))["qbin"]
+            spec_rec = json.loads(spec_json.read_text(encoding="utf-8"))
+            out["qbin"] = spec_rec["qbin"]
         except (ValueError, KeyError) as exc:
             raise GateRunError(f"--like {run}: {spec_json} is not a run spec: {exc}") from None
+        # F-169: no .gate.json means no recorded eMMC; the run spec pins the one the run used.
+        if isinstance(spec_rec.get("emmc"), str) and spec_rec["emmc"]:
+            out[LIKE_EMMC_KEY] = spec_rec["emmc"]
         return out
     env = run.with_name(run.name + ".env")
     if env.is_file():
@@ -1104,8 +1111,16 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
             notes_qbin = []
     else:
         notes_qbin = []
-    manifest = paths["pair_root"] / args.rung / "pair.manifest.json"
-    if not manifest.is_file():
+    cold = getattr(args, "cold", None)
+    if cold is not None:
+        if args.rung:
+            raise GateRunError("--cold starts without a rung: drop --rung (a cold boot loads no pair)")
+        if not str(cold).strip():
+            raise GateRunError("--cold needs a non-empty REASON (it is recorded in the harness receipt)")
+        manifest = None
+    else:
+        manifest = paths["pair_root"] / args.rung / "pair.manifest.json"
+    if manifest is not None and not manifest.is_file():
         raise GateRunError(f"pair rung {args.rung!r} not found: no {manifest}; set A6700_PAIR_ROOT to the rung "
                            "store (A6700_SESSION_SETUP 3.2), or create it with --save-tag on a non-probe run")
     gate_files: Dict[str, GateFile] = {}
@@ -1150,16 +1165,18 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                          control, gate_files)
     cp_opts = check_opts(getattr(args, "cp_opt", None) or [], "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
-    opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts, recorded=_recorded_identity(manifest))
+    opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts,
+                                         recorded=_recorded_identity(manifest) if manifest else None)
     notes += opt_notes
     environ.update(opt_env)
-    rung_dir = paths["pair_root"] / args.rung
+    rung_dir = paths["pair_root"] / args.rung if manifest else None
     try:
         dropped = list(json.loads((rung_dir / "layout-rebind.json").read_text(encoding="utf-8"))
-                       .get("dropped_cp_args") or [])
+                       .get("dropped_cp_args") or []) if rung_dir else []
     except (OSError, ValueError, AttributeError):
         dropped = []
-    problems = rung_preflight(_recorded_identity(manifest), environ.get("CP_MORE", ""), paths["emmc"], dropped)
+    problems = (rung_preflight(_recorded_identity(manifest), environ.get("CP_MORE", ""), paths["emmc"], dropped)
+                if manifest else [])
     if problems:
         raise GateRunError(f"rung {args.rung!r} would refuse to load (F-162): " + "; ".join(problems))
     # Rec 1 / F-107: the log-only window_trace plugin (--trace, --watch, --trace-insn/--window)
@@ -1185,7 +1202,8 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
            if not (k.startswith(REBIND_PREFIX) or k in MANAGED_ENV or k in RUN_ENV
                    or k in ("LEGACY_RUNG_QEMU", runspec.STRICT_ENV))}
     argv = [str(paths["python"]), "-m", "tools.research.a6700_runspec", "launch", str(spec_file), name,
-            str(args.budget), "--load-pair", args.rung, "--stop-at-epoch", str(args.epoch)]
+            str(args.budget), *(["--cold", str(cold)] if cold is not None else ["--load-pair", args.rung]),
+            "--stop-at-epoch", str(args.epoch)]
     if until:
         argv += ["--stop-request", str(stop_file)]
     if getattr(args, "machine_barrier", False):
@@ -1199,6 +1217,12 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                 cp_opts=cp_opts, ap_opts=ap_opts, control=control, until=until,
                 stop_file=stop_file if until else None, spec_file=spec_file, pair_root=paths["pair_root"],
                 spec=getattr(args, "spec_info", None), probe=probe)
+
+
+def _decision_text(plan: "Plan") -> List[str]:
+    if plan.rung is None:
+        return ["start: cold boot (no rung loaded; the harness records the --cold reason)"]
+    return runspec.decision_lines(runspec.load_decision(plan.pair_root / plan.rung, plan.qbin, plan.run_spec))
 
 
 DEPRECATED_CALLER_ENV = ("CP_MORE", "AP_MORE", "AP_STANDINS", "LEGACY_RUNG_QEMU", "CP_BACKUP", "NOR_IMAGE",
@@ -1228,7 +1252,7 @@ def build_run_spec(args, environ: dict, paths: dict, gate_files: Dict[str, "Gate
     if "A6700_REBIND_DROPPED_OPTS" in environ or "A6700_REBIND_DROPPED_CP_ARGS" in environ:
         rebind["dropped_ap_opts"] = runspec._csv(environ.get("A6700_REBIND_DROPPED_OPTS"))
         rebind["dropped_cp_args"] = runspec._words(environ.get("A6700_REBIND_DROPPED_CP_ARGS"))
-    elif environ.get("LEGACY_RUNG_QEMU"):
+    elif environ.get("LEGACY_RUNG_QEMU") and getattr(args, "cold", None) is None:
         try:
             rebind["dropped_ap_opts"], rebind["dropped_cp_args"], note = runspec.recorded_dropped(
                 dict(environ, A6700_PAIR_ROOT=str(paths["pair_root"])), args.rung, sha)
@@ -2448,6 +2472,9 @@ def print_report(summary: dict, out=sys.stdout) -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--rung", help="pair rung name under A6700_PAIR_ROOT (for example e9590)")
+    ap.add_argument("--cold", metavar="REASON",
+                    help="cold boot: no rung is loaded (--rung is dropped) and the launcher passes the harness "
+                         "--cold REASON; gates, options and --like still apply (E9718 route, F-168)")
     ap.add_argument("--preset", help="binary/rebind preset (see --list-presets)")
     ap.add_argument("--gates-cp", help="CP gate file (F-100: either side alone is allowed; the other side then runs without gates)")
     ap.add_argument("--gates-ap", help="AP gate file")
@@ -2546,7 +2573,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.like:
-            ap.set_defaults(**like_defaults(resolve_run(args.like)))
+            like = like_defaults(resolve_run(args.like))
+            like_emmc = like.pop(LIKE_EMMC_KEY, None)
+            if like_emmc and not os.environ.get("A6700_EMMC"):
+                if not Path(os.path.expanduser(like_emmc)).is_file():
+                    raise GateRunError(f"--like {args.like}: the run spec pins eMMC {like_emmc} but it does not "
+                                       "exist here; export A6700_EMMC=<the eMMC the rung identity hashes>")
+                print(f"notice (F-169): --like {args.like} has no .gate.json; A6700_EMMC taken from its run spec: "
+                      f"{like_emmc}", file=sys.stderr)
+                os.environ["A6700_EMMC"] = like_emmc
+            ap.set_defaults(**like)
             args = ap.parse_args(argv)
         if args.spec:
             defaults, info = load_spec(Path(args.spec))
@@ -2603,7 +2639,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 summary["machine_barrier_stats"] = harness.get("machine_barrier_stats")
             print_report(summary)
             return 0
-        missing = [flag for flag, value in (("--rung", args.rung), ("--preset", args.preset),
+        if args.cold is not None and args.rung:
+            raise GateRunError("--cold starts without a rung: drop --rung (a cold boot loads no pair)")
+        missing = [flag for flag, value in (("--rung", args.rung or args.cold is not None), ("--preset", args.preset),
                                             ("--name", args.name)) if not value]
         if missing:
             raise GateRunError("missing " + ", ".join(missing))
@@ -2618,8 +2656,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("\n".join(env_lines(plan)))
             print("\n".join(rebind_lines(plan)))
             print(f"run spec file (written at launch): {plan.spec_file}")
-            print("\n".join(runspec.decision_lines(runspec.load_decision(
-                plan.pair_root / plan.rung, plan.qbin, plan.run_spec))))
+            print("\n".join(_decision_text(plan)))
             if plan.control:
                 print(f"positive control: {plan.control}")
             if plan.until:
@@ -2640,8 +2677,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"run {plan.run_dir.name}: preset {plan.preset}, qbin {plan.qbin}")
         print("\n".join(env_lines(plan)))
         print("\n".join(rebind_lines(plan)))
-        print("\n".join(runspec.decision_lines(runspec.load_decision(
-            plan.pair_root / plan.rung, plan.qbin, plan.run_spec))), flush=True)
+        print("\n".join(_decision_text(plan)), flush=True)
         if plan.until:
             print(f"until-hit: {plan.until}; status: python -m tools.research.a6700_gate_run --status "
                   f"{plan.run_dir}", flush=True)

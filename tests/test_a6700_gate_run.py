@@ -407,6 +407,25 @@ class PlanTests(unittest.TestCase):
                     "strict_identity", "inputs.nor_image"):
             self.assertIn(key, text)
 
+    def test_cold_plan_passes_cold_and_no_load_pair(self):
+        args = SimpleNamespace(**dict(vars(self.args), rung=None, cold="cold boot: no rung"))
+        plan = gr.build_plan(args, environ=self.env)
+        self.assertNotIn("--load-pair", plan.argv)
+        self.assertEqual(plan.argv[plan.argv.index("--cold") + 1], "cold boot: no rung")
+        self.assertIsNone(plan.rung)
+        self.assertEqual(len(plan.gate_files), 2)
+        self.assertIn("cold boot", "\n".join(gr._decision_text(plan)))
+        with self.assertRaises(gr.GateRunError):          # a rung and --cold together are refused
+            gr.build_plan(SimpleNamespace(**dict(vars(self.args), cold="x")), environ=self.env)
+
+    def test_like_without_gate_json_takes_emmc_from_the_run_spec(self):
+        run = self.base / "old-run"
+        run.with_name("old-run.runspec.json").write_text(
+            json.dumps({"qbin": "/q/qemu-system-aarch64", "emmc": "/in/emmc-full.img"}), encoding="utf-8")
+        out = gr.like_defaults(run)
+        self.assertEqual(out["qbin"], "/q/qemu-system-aarch64")
+        self.assertEqual(out[gr.LIKE_EMMC_KEY], "/in/emmc-full.img")
+
     def test_name_repeating_prefix_is_not_doubled(self):
         args = SimpleNamespace(**dict(vars(self.args), prefix="e9636", name="e9636-g1"))
         plan = gr.build_plan(args, environ=self.env)
