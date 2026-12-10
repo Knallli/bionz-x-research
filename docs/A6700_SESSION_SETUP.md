@@ -1035,6 +1035,15 @@ venv). It needs:
   mapped back, see below).
 Each missing input stops the tool with the command that fixes it.
 
+**One-line WSL calls from Windows (Rust, F-209).** Build `tools/native/a6700-wsl` (`cargo build --release
+--manifest-path tools/native/a6700-wsl/Cargo.toml`), then from the repository root:
+`a6700-wsl a6700_ram --rung e9590 --words ...`, `a6700-wsl a6700_trace who-wrote ...`. The tool runs
+inside WSL with the repository as cwd (so the default store `~/a6700-store` applies), converts
+`C:\...` and `\\wsl.localhost\...` arguments, and picks the WSL Python from `--python`,
+`$A6700_WSL_PYTHON`, `~/venvs/bionz-x/bin/python`, `<repo>/venv-wsl/bin/python`, else `python3`.
+`--distro D` or `$A6700_WSL_DISTRO` selects the distro; `--print` shows the command.
+`a6700_refs` needs capstone: use the Windows venv for it (it needs no WSL data).
+
 **WSL paths from Git Bash (F-099).** `project_paths.normalize_wsl_path` accepts `\\wsl.localhost\<distro>\...`,
 `//wsl.localhost/<distro>/...`, `wsl$`, and the Git Bash rewrite `<drive>:/.../Git/home/...`, which it maps
 back to `\\wsl.localhost\<distro>\home\...` (distro: `A6700_WSL_DISTRO`, `WSL_DISTRO_NAME`, else the default

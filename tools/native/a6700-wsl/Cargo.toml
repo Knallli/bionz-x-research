@@ -1,0 +1,12 @@
+[package]
+name = "a6700-wsl"
+version = "0.1.0"
+edition = "2021"
+description = "Runs a tools.research.<tool> CLI inside WSL from the Windows shell in one command line (F-209)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

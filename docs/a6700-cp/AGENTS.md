@@ -79,6 +79,7 @@ All commands are `python -m tools.research.<tool>`.
 | Importer, qid or constant search across binaries | `a6700_binsearch importers/qid/consts` |
 | Similar functions in another binary | `derived_ghidra bsim query` |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
+| Run any `tools.research` CLI that needs WSL (rung RAM, trace) from the Windows shell, no script file | `a6700-wsl a6700_ram --rung R ...` (Rust; paths are converted) |
 | First difference between two runs' gate hit sequences | `a6700-gatelog diff RUN_A RUN_B --side ap --regs x0,x30` (Rust) |
 | Which gate hit has VALUE in a logged register | `a6700-gatelog any-reg RUN VALUE --side ap` (Rust) |
 | 64-bit pointer search / table of records in a raw image | `a6700-binsearch ptr FILE VALUE... --base B`, `a6700-binsearch table FILE --off O --size S --count N` (Rust) |
@@ -143,7 +144,9 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   Microsoft Store alias (exit 49), so text edits use the Edit tool or the venv Python. Hidden
   dotfiles (`.stignore`) cannot be opened with `'w'` on Windows (PermissionError): use the Edit tool
   or `open(..., 'r+')` plus `truncate()` (F-154).
-- WSL: run `wsl.exe bash /mnt/c/.../script.sh` from PowerShell, not `wsl.exe bash -lc "..."`
+- WSL, one tool call: `tools/native/a6700-wsl/target/release/a6700-wsl.exe <tool> <args>` runs
+  `python -m tools.research.<tool>` in the WSL venv from the repository root, converts Windows path
+  arguments and needs no script file (F-209). For anything else: run `wsl.exe bash /mnt/c/.../script.sh` from PowerShell, not `wsl.exe bash -lc "..."`
   (variables come out empty; Git Bash rewrites `/mnt` paths). Pass run directories as absolute
   WSL paths; do not use `$NAME` in scripts (WSL presets it to the host name).
 - From a Git-Bash agent shell (which cannot switch to PowerShell) prefix the call with
