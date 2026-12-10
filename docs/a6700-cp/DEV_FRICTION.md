@@ -384,15 +384,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
 - Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.
 
-### F-203 No kernel-side gate by symbol and no list of loaded kernel modules with their addresses
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-10 E9771: to gate `osal_snd_msg` of `osal_uipc.ko` the load address came from an old `/proc/modules` capture (`analysis/run-applog-2/cmd_MODS.txt`, nine modules only), the symbol offsets from `nm`, and the absolute gate lines were written by hand (`gates/e9771_apk_gates.txt`); about 8 turns. The gate report then shows every kernel and av-cam `x30` as `[unmapped]` (F-092).
-- Steps (turn-sink only): find a module list, `nm` the module, add base and offset by hand, write `abs` gate lines, map `x30` values back by hand.
-- Tool sketch (turn-sink only): `a6700-ap-tasks --rung R --modules` (name, base, size from the rung's module list) and a gate kind `kmod <module>.ko <symbol>[+off]` in `a6700_gate_run`, resolved against that list; `a6700_gate_hits` names `x30` / `pc` inside kernel modules and inside `av-cam.bin` (linear map 0xffffffc001000000 + file offset).
-
 ### F-204 AP window trace answers no question about kernel modules or `av-cam.bin`, and `diff` / `sends` need files the AP side does not write
 - Type: improvement
 - Category: tool-gap

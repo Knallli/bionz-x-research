@@ -1520,13 +1520,20 @@ Rules from the friction log:
   `a6700_runspec.BACKUPS`; the default since the owner decision of 2026-12-10, so `ms` rungs e9768k-*, e9770r-*
   and e9771r-* need their preset or `--cp-backup ms`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
+- **Kernel module gates without hand work (Rust, F-203).** In WSL from the repository root:
+  `a6700-ap-tasks --rung R --modules --gate path/osal_uipc.ko osal_snd_msg --gate path/osal_uipc.ko osal_rcv_msg_tmo+0x10
+  --write-maps RUN/ap/maps.txt --avcam artifacts/a6700-boot/av-cam.bin` prints the loaded modules (name, core base, size; the
+  `core_layout` offset in `struct module` is located and checked, not assumed), one `LABEL abs 0xADDR` gate line per
+  `--gate` (the section layout of the `.ko` is recomputed like `layout_sections` and must match the loaded size, else
+  no line is printed) and writes a maps file that `a6700_gate_hits` reads, so kernel and `av-cam.bin` `x30` / `pc`
+  values show as `module+0xOFF`. [I] until run against a real rung: tested on constructed memory and a constructed `.ko` only.
 - **Kernel-side AP gates (E9771).** `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates the `osal_uipc.ko` entry
   points (`osal_snd_msg`, `osal_snd_sync_msg`, `osal_rcv_msg_tmo`, `osal_set_msg_src`, the register calls) as `abs`
   gates at module base `0xffffff80005c9000` + `.text` offset. `a6700_gate_hits RUN <label> --comp ap --group-by x0`
   then lists the queue ids, and `x30` names the caller: `0xffffff80........` is a kernel module, `0xffffffc001......`
   is `av-cam.bin` (file offset = address - `0xffffffc001000000`; disassemble with `a6700_disasm disasm
-  artifacts/a6700-boot/av-cam.bin --base 0xffffffc001000000 --space vaddr --addr <address>`; for `xrefs` use
-  `--space file` with the file offset, F-202).
+  artifacts/a6700-boot/av-cam.bin --base 0xffffffc001000000 --space vaddr --addr <address>`; `xrefs` also takes
+  `--space vaddr` with that base since F-202).
 - **Deprecated for one release (P-004 R2):** the environment contract of `a6700_cosim.sh` (`QBIN`,
   `A6700_PY`, `CP_MORE`, `AP_MORE`, `AP_STANDINS`, `GATES` with `A6700_GATE_PLUGIN`/`CP_GATES`/
   `AP_GATES`, `LEGACY_RUNG_QEMU`, `A6700_REBIND_*`, `CP_BACKUP`, `NOR_IMAGE`, `IDT_PRELOAD`). The script is

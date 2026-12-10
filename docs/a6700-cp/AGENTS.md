@@ -79,6 +79,7 @@ All commands are `python -m tools.research.<tool>`.
 | Importer, qid or constant search across binaries | `a6700_binsearch importers/qid/consts` |
 | Similar functions in another binary | `derived_ghidra bsim query` |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
+| Loaded kernel modules of a rung (base, size); `abs` gate line for a kernel-module symbol; `maps.txt` that names kernel `x30` | `a6700-ap-tasks --rung R --modules [--gate FILE.ko SYMBOL[+OFF]] [--write-maps RUN/ap/maps.txt --avcam av-cam.bin]` (Rust) |
 | Run any `tools.research` CLI that needs WSL (rung RAM, trace) from the Windows shell, no script file | `a6700-wsl a6700_ram --rung R ...` (Rust; paths are converted) |
 | First difference between two runs' gate hit sequences | `a6700-gatelog diff RUN_A RUN_B --side ap --regs x0,x30` (Rust) |
 | Which gate hit has VALUE in a logged register | `a6700-gatelog any-reg RUN VALUE --side ap` (Rust) |

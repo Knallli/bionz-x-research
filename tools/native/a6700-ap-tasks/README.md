@@ -48,3 +48,15 @@ is 0x4000 per `asm/memory.h`), `NR_CPUS=4`, `SCHED_INFO` off, `KASAN` off, no KA
 - Wait hint: syscall name and first args from the saved `pt_regs` (futex: uaddr, op, val), plus a
   frame-pointer unwind from the saved fp. [I] only: it describes the last syscall entry, not a guarantee the
   task still sleeps there.
+
+## Kernel modules (F-203)
+
+`--modules` lists the loaded modules from the kernel `modules` list (symbol `modules` in the kallsyms file):
+name, core base and size. `struct module` fields used: `list` at +8 and `name` at +24 (4.9 layout); the
+`core_layout` {base, size} offset is located as the first 8-aligned offset where every module has a
+page-aligned base and a size that contains the `struct module` itself, and the tool stops when none or
+several offsets fit. `--gate FILE.ko SYMBOL[+OFF]` recomputes the module's core section layout
+(`layout_sections`), requires it to round to the loaded size, and prints `LABEL abs 0xADDR`.
+`--write-maps FILE [--avcam av-cam.bin]` writes `/proc/<pid>/maps` style lines (modules and `av-cam.bin` at
+`0xffffffc001000000`) for `a6700_gate_hits --maps`. Tested on constructed memory and a constructed `.ko`; a
+real-rung run is still open.
