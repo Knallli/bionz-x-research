@@ -150,17 +150,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   rung's RAM using the GPL kernel struct offsets; prints pid, comm, threads (pc, sp) and the VMA table.
   Verify on a rung against a gdbstub `info threads` of the same snapshot (one run, no new boot).
 
-### F-172 `a6700_refs` misses offsets built in registers ("hidden far-entry")
-- Type: improvement
-- Category: tooling
-- Status: proposed (1 occurrence)
-- Occurrences:
-  - 2026-12-10 E9717-verify C1 caveat: a target reached through an offset assembled in registers
-    (base + shifted index, or movw/movt then add) has no literal reference, so `a6700_refs` reports no
-    caller and the entry looked unreferenced.
-- Idea: an optional `--far` pass that tracks constant propagation inside a function (movw/movt, add, ldr from a
-  constant table) and reports computed targets as `[I]` hits, separate from the literal `[O]` hits.
-
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)
 - Done: P2 (run notes), P5 (`@doc_pin`, `a6700_tests`), R2 (typed run spec and launcher), R3 (rebind recorded

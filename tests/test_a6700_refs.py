@@ -366,6 +366,33 @@ class FieldAccessTest(unittest.TestCase):
         self.assertEqual([s["site"] - BASE for s in only3], [0x06, 0x14])
 
 
+class RegisterBuiltTest(unittest.TestCase):
+    """F-172: offsets assembled in registers are found only with ``built=True``."""
+    CODE = (
+        0xB510,            # 0x00 push {r4,lr}
+        0xF101, 0x0240,    # 0x02 add.w r2,r1,#0x40
+        0x61D3,            # 0x06 str r3,[r2,#0x1c]   -> field +0x5C
+        0xF240, 0x025C,    # 0x08 movw r2,#0x5c
+        0x588B,            # 0x0C ldr r3,[r1,r2]      -> field +0x5C (load)
+        0xF101, 0x0240,    # 0x0E add.w r2,r1,#0x40
+        0x2200,            # 0x12 movs r2,#0          (rewrites r2: window ends)
+        0x61D3,            # 0x14 str r3,[r2,#0x1c]   -> not a hit
+        0xBD10,            # 0x16 pop {r4,pc}
+    )
+
+    def test_built(self) -> None:
+        data = struct.pack(f"<{len(self.CODE)}H", *self.CODE) + bytes(0x40)
+        ix = refs.Index(refs.build_index_python(data, BASE), data)
+        plain = refs.cmd_fields(ix, 0x5C, store=True)
+        self.assertNotIn("built", plain)
+        self.assertEqual(plain["sites"], [])
+        w = refs.cmd_fields(ix, 0x5C, store=True, built=True)["built"]
+        self.assertEqual([(b["site"] - BASE, b["kind"], b["built_at"] - BASE) for b in w],
+                         [(0x06, "add", 0x02)])
+        r = refs.cmd_fields(ix, 0x5C, store=False, built=True)["built"]
+        self.assertEqual([(b["site"] - BASE, b["kind"]) for b in r], [(0x0C, "movw-index")])
+
+
 class FieldFilterTest(unittest.TestCase):
     def test_base_loaded_from(self):
         # F-095: the outermost load decides.

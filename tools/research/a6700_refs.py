@@ -1866,11 +1866,101 @@ def base_loaded_from(base_src: str | None, field: int) -> bool:
     return disp == field
 
 
+BUILT_WINDOW = 12      # instructions after the add/movw that may hold the access
+
+
+def _thumb_expand(i: int, imm3: int, imm8: int) -> int:
+    """ThumbExpandImm for the modified-immediate form (i:imm3:imm8)."""
+    sel = (i << 3) | imm3
+    if sel < 4:
+        return (imm8, imm8 | imm8 << 16, (imm8 << 8) | (imm8 << 24), imm8 * 0x01010101)[sel]
+    rot = (sel << 1) | (imm8 >> 7)
+    val = (imm8 & 0x7F) | 0x80
+    return ((val >> rot) | (val << (32 - rot))) & 0xFFFFFFFF
+
+
+def _add_imm_sites(ix: "Index", max_imm: int):
+    """Yield ``(site, rd, rn, imm)`` for 32-bit Thumb ``add{s}.w``/``addw rd, rn, #imm`` and
+    ``movw rd, #imm`` (rn None) with ``imm <= max_imm``, by a raw halfword prefilter. Hits
+    in literal pools are removed later by the function and decode check."""
+    data = ix.data
+    for m in re.finditer(rb"[\x00-\xff][\xf1\xf2\xf5\xf6]", data, re.S):
+        p = m.start()
+        if p & 1:
+            continue
+        h1, h2 = struct.unpack_from("<HH", data + b"\0\0", p)
+        if h2 & 0x8000:
+            continue
+        i, imm3, imm8 = (h1 >> 10) & 1, (h2 >> 12) & 7, h2 & 0xFF
+        rd, rn = (h2 >> 8) & 0xF, h1 & 0xF
+        if (h1 & 0xFBE0) == 0xF100 and rn != 15 and rd != 15:
+            imm = _thumb_expand(i, imm3, imm8)
+        elif (h1 & 0xFBF0) == 0xF200 and rn != 15 and rd != 15:
+            imm = (i << 11) | (imm3 << 8) | imm8
+        elif (h1 & 0xFBF0) == 0xF240 and rd != 15:
+            imm, rn = (((h1 & 0xF) << 12) | (i << 11) | (imm3 << 8) | imm8), None
+        else:
+            continue
+        if 0 < imm <= max_imm:
+            yield ix.base + p, rd, rn, imm
+
+
+def register_built_accesses(ix: "Index", offset: int, store: bool) -> list[dict]:
+    """F-172: accesses at ``offset`` whose displacement is assembled in registers, found within
+    ``BUILT_WINDOW`` instructions of the building instruction and before the register is rewritten:
+    ``add rD, rN, #K`` then ``[rD, #offset-K]`` (kind ``add``), or ``movw rX, #offset`` then
+    ``[rB, rX]`` with no shift (kind ``movw-index``). A leads-only [I] pass: no data flow past
+    the window or a branch, and a bare ``[rD]`` (displacement 0) counts as ``offset == K``."""
+    from capstone import arm, CsError
+    ids = _reg_ids()
+    sizes = _STORE_SIZES if store else _LOAD_SIZES
+    out = []
+    for site, rd, rn, imm in _add_imm_sites(ix, offset):
+        movw = rn is None
+        if movw and imm != offset:
+            continue
+        f = ix.function_of(site)
+        if f is None or f.get("far"):
+            continue
+        end = min(site + 4 * BUILT_WINDOW, fn_end(ix, f["entry"]))
+        insns = list(decode(ix, site, end))
+        if not insns or insns[0].address != site:
+            continue
+        for ins in insns[1:BUILT_WINDOW + 1]:
+            mn = ins.mnemonic.split(".")[0]
+            if _is_flow(ins) or mn in ("bl", "blx"):
+                break
+            mem = next((o for o in ins.operands if o.type == arm.ARM_OP_MEM), None)
+            if mem is not None and mn in sizes:
+                if movw and mem.mem.index and ids.get(mem.mem.index) == rd \
+                        and not mem.mem.lshift and mem.mem.scale == 1 \
+                        and ids.get(mem.mem.base) != rd:
+                    out.append({"site": ins.address, "built_at": site, "kind": "movw-index",
+                                "function": f["entry"], "width": sizes[mn],
+                                "insn": f"{ins.mnemonic} {ins.op_str}"})
+                    break
+                if not movw and not mem.mem.index and ids.get(mem.mem.base) == rd \
+                        and imm + mem.mem.disp == offset:
+                    out.append({"site": ins.address, "built_at": site, "kind": "add",
+                                "function": f["entry"], "width": sizes[mn],
+                                "base_reg": f"r{rn}", "add_imm": imm,
+                                "insn": f"{ins.mnemonic} {ins.op_str}"})
+                    break
+            try:
+                _r, w = ins.regs_access()
+            except CsError:
+                w = ()
+            if rd in {ids[x] for x in w if x in ids}:
+                break
+    out.sort(key=lambda r: r["site"])
+    return out
+
+
 def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = None,
                in_function: int | None = None, base_from: bool = False,
                value: int | None = None, via_slot: int | None = None,
                all_conf: bool = False, base_field: int | None = None,
-               summary: bool = False) -> dict:
+               summary: bool = False, built: bool = False) -> dict:
     """Direct loads or stores at immediate ``offset`` (and, for stores with ``via_slot``,
     virtual setter calls through that vtable slot offset)."""
     cands = field_accesses(ix, offset, store)
@@ -1934,6 +2024,13 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
         res["base_field"] = base_field
     if offset == 0:
         res["note"] = OFFSET0_NOTE
+    if built:
+        bs = register_built_accesses(ix, offset, store)
+        if width:
+            bs = [b for b in bs if b["width"] == width]
+        if want_fn is not None:
+            bs = [b for b in bs if b["function"] == want_fn]
+        res["built"] = bs
     if summary:
         counts: dict = {}
         for s_ in sites:
@@ -2216,6 +2313,12 @@ def format_result(cmd: str, res: dict) -> str:
                     extra += f"  val r{s['rt']}={s['value_src']}"
             lines.append(f"  {_h(s['site'])}  fn {_h(s.get('function'))}  "
                          f"{s['insn'] or s['family'] + ' (' + s['conf'] + ')'}{extra}")
+        if "built" in res:
+            lines.append(f"  register-built [I] ({len(res['built'])}; add/movw within "
+                         f"{BUILT_WINDOW} insns, leads only):")
+            for b in res["built"]:
+                lines.append(f"  {_h(b['site'])}  fn {_h(b['function'])}  {b['kind']} built at "
+                             f"{_h(b['built_at'])}  {b['insn']}")
         vs = res.get("via_slot")
         if vs is not None:
             lines.append(f"  via vtable slot +0x{vs['offset']:X} (setter calls): {len(vs['sites'])}")
@@ -2414,6 +2517,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                        help="only sites whose base register was loaded from [rX,#N] (F-095)")
         p.add_argument("--summary", action="store_true",
                        help="site counts per function instead of the site list")
+        p.add_argument("--built", action="store_true",
+                       help="also list accesses whose offset is built in registers: add rD,rN,#K "
+                            "then [rD,#OFF-K], or movw rX,#OFF then [rB,rX] (F-172, [I] leads)")
         if name == "writes":
             p.add_argument("--value", type=_int,
                            help="only stores (and setter calls) whose value is this constant")
@@ -2504,7 +2610,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  value=getattr(args, "value", None),
                                  via_slot=getattr(args, "via_slot", None),
                                  all_conf=args.all_conf, base_field=args.base_field,
-                                 summary=args.summary)
+                                 summary=args.summary, built=args.built)
             elif args.cmd == "chain":
                 res = cmd_chain(ix, args.addrs, args.depth, args.disasm, all_conf=args.all_conf)
             elif args.cmd == "switch":
