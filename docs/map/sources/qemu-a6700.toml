@@ -345,6 +345,8 @@ records = [
   "E9671",
   # E9737 (static + run e9732-g4, 2026-12-10): no PinSend reaches PinMemMgr at f085-e81501; OSD pin forward chain and VEF NoMem path (claims C9339-C9343).
   "E9737",
+  # E9745 (static + stored run receipts e9742-g1, e9744-t1, 2026-12-10): the AP SetPath builder belongs to model::sequence_power_off::run(); the CP 0xB1 ThroughEvent path never runs at f085-e81501 (claims C9344-C9348).
+  "E9745",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6187,3 +6189,38 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9737 [O from the notes]: the PinSend builders found by the mov.w #0x1000 + mov.w #0x102 pair scan (0x1918EA, 0x191BB0, 0x192CEC, 0x20ACBE, 0x20AFF0, 0x20B634, 0x699EC4, 0x699FDE, 0x6D7346, 0x6E219A, 0x6E9F02, 0x6ED3D6, 0xC0D4C6, 0xC10DA0) set data[+0x10] to 0 (x5), 2, 3 (x2) or 8; none sets 1. [U] builders that take cat/sub/type as arguments or copy a prebuilt template are not covered by the scan, so a type-1 sender may exist. [O-neg, e9736] the eye/panel GPIO results stored by 0x1A043C (fields +0x0E..+0x15 of a stack object at sp+0xC8 in VDFDisp::LogoDisplayState helper 0x19FC8C) are not read at +0x11..+0x15 in that function and no path to a {0x2002,...} send was found; the eye/panel hypothesis for the SetPath index stays [I]."
 evidence = ["E9737"]
+
+[[claim]]
+id = "C9344"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9745 [O]: AP appFw.so 0x34191EC (ELF VA; Ghidra 0x35191EC) is model::sequence_power_off::run(), virtual slot 2 of the vtable at 0x4E2B978 (RTTI N5model18sequence_power_offE at 0x408CD28; log strings 'virtual void model::sequence_power_off::run()' and 'sequence/sequence_power_off.cpp'). It copies this+0x1038 (must be 1), this+0x1040 (the SetPath index, msg+8) and this+0x107C (must be 0) into its frame and, in two arms (kind 9 at 0x341955C, kind 8 at 0x34196D8), calls the wrapper 0x349F004, whose only callee is the SetPath builder 0x350C438 (message {0x00012002, u16 1, u16 0x10, msg+8 = index}, sent via 0x3560294, size 0x28). [O-neg] no ADRP+ADD vptr reference to 0x4E2B978 and no direct BL to 0x34191EC in appFw.so: the entry is reached virtually. Ghidra function boundaries near it are wrong; cite the disassembly. [I] the entry is probably started through sequence_delegate_method<sequence_power_off>."
+evidence = ["E9745"]
+
+[[claim]]
+id = "C9345"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9745 [O, static]: a6700_binsearch consts 0x00012002 over the AP rootfs finds two construction sites in appFw.so: 0x350C4A0 (the SetPath builder, reached only from the power-off sequence run(), C9344) and 0x1D3B818, a message-type registration table (consecutive 0x00012001..0x00012004 entries, each followed by bl 0x1D3AD18), not a sender. [O-neg] no AP live-view SetPath sender is found by header constant (scope: AP rootfs constant search; senders computing the header are not covered). The AP power-off reading of the SetPath builder refutes the lead that the AP live-view path sends the SetPath index 5 (F31-H8)."
+evidence = ["E9745"]
+
+[[claim]]
+id = "C9346"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9745 [O, static]: CP ThroughEvent dispatcher 0x1C0EF0 (tbh at 0x1C0F12, table 0x1C0F16, 192 entries, event id = index + 0x1F) reaches the 0xB1 arm at 0x1C15C2: bl 0x68FC20 (returns the byte at 0x01A1677C), cmp #1, bne.w 0x1C1CE0 at 0x1C15C8 (the only branch into 0x1C1CE0), which calls the SendVEF wrapper 0x1CBD5C. The wrapper reads the path index from the halfword [[ev+0xc]+8] and passes 5 through. The dispatcher is entered only by a b.w tail at 0x1BE69E in fn 0x1BE66C, reached by vtable 0xCF621C slot 5 InfraBB::Function::ExecModeHandler (word 0xCF6230). [U] the sender of event 0xB1 (the e9738 lead, queue 0x92840748 with a buffer {0, evt_id, dst_id, 0, msg_ptr}, is unverified). The e9738 find_case.py result 'no reference to 0x1C1CE0' was not a negative result (it desynchronises on inline tables)."
+evidence = ["E9745"]
+
+[[claim]]
+id = "C9347"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9745 [O-neg, run e9742-g1 (rung f085-e81501, CP gates sha256 ec724cc5..., AP gates sha256 21c536e8..., log-only, epochs 81501..84000, verdict reached, control ctl_cp_sys_ev_notify 299; from the notes)]: E9742_SETPATH_EXEC 0x6E6BA0 ran 150 times (epochs 81503..83988, last item 0x01254808, the parked boot item); zero hits at ThroughEvent dispatcher 0x1C0EF0, the 0xB1 arm 0x1C15C2, SendVEF site 0x1C1CE0, wrapper 0x1CBD5C, SystemCmdInit 0x6ED1C4, and at the AP wrapper call sites 0x341955C and 0x34196D8. [U] the AP gate file has no positive control, so the AP zeros are weaker than the CP zeros. [I] nothing sends a new SetPath in this window."
+evidence = ["E9745"]
+
+[[claim]]
+id = "C9348"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9745 [O from the notes, run e9744-t1 at rung f085-e81501]: CP census 280 tasks (slp_tsk 143, rcv_mbf 79, dormant 31, wai_flg 22, rcv_dtq 4, wai_sem 1), none running; unmodelled CP MMIO: 0xF4810180 read 248 times (value 0, pc 0xBEF618; last write 0xE), 0xF48A1014 and 0xF48ABE14 150 reads each, 0xF12500C0 149, 0xF100F014 and 0xF1010014 125, 0xF128C010/14 25; write-only 0xF4810000..0xF48100B0 and 0xF4810184 (pc 0xBEF614). [O, static] 0xBEF612..0xBEF634 are tiny regmap accessors (byte/half/word read and write, bx lr) that these accesses go through; the enclosing area is entered by b.w from 0xBE59E6 and 0xBE5A3A into 0xBEF59A, a list-insert helper (queue head 0x016B1A80). AP thread walk (a6700-ap-tasks, 178 tasks): AppFw tid 688 parked on futex uaddr 0x7F7BF62D2C, im.elf tid 505 in ioctl. [I] sequence_power_off::run() is not in its 100 ms usleep loop at the sample. [U] the block identity of 0xF4810000; whether run() is started; the AP mmio.bin was missing."
+evidence = ["E9745"]

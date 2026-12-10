@@ -8895,7 +8895,12 @@
         "C9340",
         "C9341",
         "C9342",
-        "C9343"
+        "C9343",
+        "C9344",
+        "C9345",
+        "C9346",
+        "C9347",
+        "C9348"
       ],
       "inactive_claims": [
         "C9202",
@@ -56235,6 +56240,43 @@
         "status": "verified-offline"
       }
     ],
+    "E9745": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9344",
+        "file": "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9345",
+        "file": "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9346",
+        "file": "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9347",
+        "file": "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9348",
+        "file": "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65478,6 +65520,9 @@
       "qemu-a6700"
     ],
     "9737-a6700-osd-pin-forward-chain-and-vef-nomem-path-no-pinsend-reaches-pinmemmgr-at-f085-e81501.md": [
+      "qemu-a6700"
+    ],
+    "9745-a6700-ap-setpath-builder-is-the-power-off-sequence-and-the-cp-0xb1-path-never-runs-at-f085-e81501.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

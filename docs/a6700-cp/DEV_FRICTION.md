@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-176
+Next free id: F-177
 
 Entry format:
 
@@ -157,6 +157,17 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-10 F-173 item 5: `a6700_summaries --write` twice is byte-stable (sorted inputs, no timestamps); the
     visible churn is the batch/frontier content itself. Only a CRLF checkout would be rewritten to LF.
+
+### F-176 a6700_binsearch consts over the whole AP tree took 3 min 8 s
+- Type: improvement
+- Category: slow-tool
+- Status: proposed (no code change: the native engine is fast, the slow path was the Python fallback)
+- Occurrences:
+  - 2026-12-10 E9745: `a6700_binsearch consts 0x00012002` over the AP rootfs took 3 min 8 s wall time for the coordinator and
+    stalled a turn. Re-measured on a host with the built Rust engine: 4.8 s for the same query (`--only-hits`), same two
+    `appFw.so` construction sites. So the slow run used the pure-Python engine (cargo missing or `--engine python`).
+- Idea: on the Python fallback for a tree scan, print one stderr line with the expected cost ("about 3 min for the AP tree;
+  build the native engine") and run tree scans in the background; consider a prebuilt binary in the bootstrap step.
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)

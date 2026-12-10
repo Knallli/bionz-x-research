@@ -261,3 +261,29 @@ addr = 0x100EA0
 name = "uipc_ioctl_unreg_msg_queue_cb"
 comment = "ops table index 9: unregister (E9642 section 2)"
 evidence = ["E9642"]
+
+# ================================================================ appFw.so
+[program.appfw]
+image = "artifacts/a6700-boot/analysis/usr_full/lib/appFw.so"
+image_sha256 = "e65fd595052be5d0e98ce8000dfcb94f90a2f8309de70ef140375052009b0ef3"
+base = 0x100000
+language = "AARCH64:LE:64:v8A"
+arch = "aarch64"
+description = "AP application framework: the VEF SetPath sender and the power-off sequence (addresses are Ghidra addresses, ELF VA + 0x100000)"
+
+[[program.appfw.function]]
+addr = 0x359F004
+name = "VEF::SetPathWrap"
+evidence = ["E9745"]
+
+[[program.appfw.function]]
+addr = 0x35191EC
+name = "model::sequence_power_off::run"
+comment = "ELF VA 0x34191EC. Virtual slot 2 of the vtable at VA 0x4E2B978 (RTTI N5model18sequence_power_offE). Frame gates copied from this: this+0x1038 must be 1, this+0x107C must be 0; this+0x1040 is the SetPath index (msg+8) sent through VEF::SetPathWrap at VA 0x341955C (kind 9) and 0x34196D8 (kind 8)."
+evidence = ["E9745"]
+
+[[program.appfw.function]]
+addr = 0x360C438
+name = "VEF::SetPathSend"
+comment = "ELF VA 0x350C438. Builds message {0x00012002, u16 1, u16 0x10, msg+8 = *arg, msg+0x18 = [x0+0xc]}, sent via 0x3560294 size 0x28. Only caller: VEF::SetPathWrap; so only the power-off sequence reaches it."
+evidence = ["E9745"]

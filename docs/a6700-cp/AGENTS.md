@@ -32,6 +32,10 @@ conflict, the root file wins. Tool rules (repo split, Rust first, reproducible s
    - Test code changes with `python -m tools.research.a6700_tests` (a6700 and CP behaviour
      tests; doc and source-text pins skipped). Add `--with-pins` before a doc commit.
    - Regenerate FINDINGS, AGENTS and CURRENT_STATE with `a6700_summaries --write`.
+   - Persist every decoding a research agent makes (owner rule, 2026-12-10). Names, structs, slots,
+     fields, message formats and refuted leads all count. They go into the ledger, a record, a run
+     note or a frontier row. A note under `notes/eNNNN/` alone is not durable. The coordinator
+     dispatches a persister after each research agent.
 6. **Close the frontier.** When it is resolved, set `status = "resolved"` with `resolved_by`,
    and open `F<n+1>.toml` for the new blocker.
 7. **Model missing hardware.** A missing hardware model becomes a `[model]` option in the

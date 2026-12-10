@@ -1130,3 +1130,53 @@ evidence = ["E9737"]
 addr = 0x6E9764
 name = "VEF::PathManager::DispatchProcess"
 evidence = ["E9737"]
+
+[[function]]
+addr = 0x1A043C
+name = "CpGpioReadStatusFields"
+evidence = ["E9745"]
+
+[[comment]]
+addr = 0x1A0886
+text = "panelOpen = fb+0xE (eor #1 of BDB09A bit)"
+evidence = ["E9745"]
+
+[[function]]
+addr = 0xBCCE8C
+name = "CpBackupU32ByResourceId"
+evidence = ["E9745"]
+
+[[function]]
+addr = 0x66F808
+name = "CpVdfLogoHdmiPanelKeys"
+evidence = ["E9745"]
+
+[[comment]]
+addr = 0x66FBAA
+text = "panelArmOpen = eor(BDB09A(0xF9009E,0xF9005A),1) in state 6; keys sentinel in map B"
+evidence = ["E9745"]
+
+[[comment]]
+addr = 0x66F8E4
+text = "eyeSens fb+0xD = (0x67C1A2(0x016E5A60)==0), not GPIO"
+evidence = ["E9745"]
+
+[[function]]
+addr = 0x1C0EF0
+name = "ThroughEventExec::Dispatch"
+evidence = ["E9745"]
+
+[[label]]
+addr = 0x1C15C2
+name = "ThroughEventExec::Evt_B1"
+evidence = ["E9745"]
+
+[[label]]
+addr = 0x1C1CE0
+name = "ThroughEventExec::Evt_B1_SendVEF"
+evidence = ["E9745"]
+
+[[label]]
+addr = 0x68FC20
+name = "Abb::ReadByte_1A1677C"
+evidence = ["E9745"]
