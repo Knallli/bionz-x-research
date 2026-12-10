@@ -1060,3 +1060,73 @@ evidence = ["E9663"]
 addr = 0x5672C4
 text = "ring push gate in the output-change handler 0x56727C: [sp+0x88] != 0 (else error path 0x567450) and halfword [sp+0x90] != 0 (else skip to 0x56745E), then the slot is committed at 0x5672F6 (str [ring+0x2010]). In the cold co-sim e9718-g1 two pushes happened (E9667)."
 evidence = ["E9667"]
+
+[[function]]
+addr = 0x6E6BA0
+name = "VEF::VefPathCmdSetPath::execute"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x20EE00
+name = "VEF::VefPathCmdSetPath::vslot_0x10"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6E6B92
+name = "VEF::VefPathCmdSetPath::vslot_0xC"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6E65EE
+name = "VEF::VefPathCmdSetPath::vslot_0x8"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x2137A4
+name = "VEF::WaitQueue::vslot_0x10"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6EE93A
+name = "VEF::WaitQueue::vslot_0x18"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6ED1C4
+name = "VEF::SystemCmdInit::execute"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6ED184
+name = "VEF::SystemCmdInit::vslot_0xC"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x210C04
+name = "VEF::SubsystemFactory::vslot_0x10"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6E6A4A
+name = "VEF::VefPathCmdSetLut::vslot_0x10"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x20EC8C
+name = "VEF::VefPathCmdSetLut::execute"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6E1768
+name = "VEF::VefEffectCmdEffectCancel::execute"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6C7A78
+name = "VDF::PinMemMgrCmdOsdNotifyOutputInfo::execute"
+evidence = ["note:E9672"]
+
+[[function]]
+addr = 0x6C7A56
+name = "VDF::PinMemMgrCmdOsdNotifyOutputInfo::vslot_0xC"
+evidence = ["note:E9672"]
