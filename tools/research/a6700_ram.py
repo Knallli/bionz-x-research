@@ -622,6 +622,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                          "(cp-regs section; stored values, no read-side model derivation)")
     ap.add_argument("--blocks", action="store_true", help="list the stream's RAM blocks")
     ap.add_argument("--rebuild", action="store_true", help="re-walk the stream")
+    ap.add_argument("--serve", action="store_true",
+                    help="F-171: line protocol on stdin/stdout for native readers (a6700-ap-tasks): "
+                         "prints READY, then answers each 'PAHEX LENHEX' line with 'OK hex', 'ABSENT' or 'ERR msg'")
     ap.add_argument("--cache-dir", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
@@ -636,16 +639,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not args.tag:
                 raise RamError("--qcow2 needs --tag")
             qcow2, tag = args.qcow2, args.tag
+        if args.serve and addr < 0:
+            addr = 0
         if not args.blocks and addr < 0:
             raise RamError(f"--{machine} needs an address (or pass --blocks)")
         if not 0 < args.len <= 0x100000:
             raise RamError("--len must be 1..0x100000")
         ram, info = open_rung_ram(qcow2, tag, machine, args.cache_dir, args.rebuild)
         with ram:
+            if args.serve:
+                return _serve(ram)
             return _emit(args, ram, info, machine, addr, qcow2)
     except (RamError, OSError) as exc:
         print(f"a6700_ram: {exc}", file=sys.stderr)
         return 2
+
+
+def _serve(ram: RungRam) -> int:
+    """Read-only line server over ``ram.read`` (physical addresses); absent pages are reported, not zeroed."""
+    print("READY", flush=True)
+    for line in sys.stdin:
+        try:
+            pa, n = (int(x, 16) for x in line.split())
+            if not 0 < n <= 0x100000:
+                raise RamError("length must be 1..0x100000")
+            data, absent = ram.read(pa, n)
+            print("ABSENT" if absent else "OK " + data.hex(), flush=True)
+        except (RamError, ValueError, OSError) as exc:
+            print(f"ERR {exc}", flush=True)
+    return 0
 
 
 def _emit(args, ram: RungRam, info: dict, machine: str, addr: int, qcow2: Path) -> int:

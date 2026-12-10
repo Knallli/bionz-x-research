@@ -158,17 +158,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 F-173 item 5: `a6700_summaries --write` twice is byte-stable (sorted inputs, no timestamps); the
     visible churn is the batch/frontier content itself. Only a CRLF checkout would be rewritten to LF.
 
-### F-171 No offline AP process/thread/VMA walker for snapshots
-- Type: improvement
-- Category: tooling
-- Status: proposed (major: a new tool; 1 occurrence, so no P-number yet)
-- Occurrences:
-  - 2026-12-10 E9697: only the raw `a6700_ram` reader exists for AP snapshots, so process, thread and VMA
-    state was recovered by hand from raw words.
-- Idea: `a6700_ap_walk RUNG [--pid N]` reading the AP Linux `task_struct` list, thread groups and VMAs from a
-  rung's RAM using the GPL kernel struct offsets; prints pid, comm, threads (pc, sp) and the VMA table.
-  Verify on a rung against a gdbstub `info threads` of the same snapshot (one run, no new boot).
-
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)
 - Done: P2 (run notes), P5 (`@doc_pin`, `a6700_tests`), R2 (typed run spec and launcher), R3 (rebind recorded

@@ -1370,6 +1370,13 @@ Rules from the friction log:
   and reason in the summary and in `harness.json` (`ended_by: stop-request`). The run is an exact prefix
   of the full run (`p003a-until1`: 6771 sample rows byte-identical to the full runs). A zero-hit row of
   an answered run only covers epochs up to the stop.
+- **AP processes, threads and VMAs of a rung (F-171):** `tools/native/a6700-ap-tasks` (Rust, build like the
+  index: `cargo build --release --manifest-path tools/native/a6700-ap-tasks/Cargo.toml`; run from the
+  repository root in WSL): `a6700-ap-tasks --rung R --store ~/a6700-store [--pid N] [--threads]
+  [--show-offsets] [--json] [--kallsyms FILE] [--raw FILE --raw-base PA]`. Lists tasks with state, syscall
+  hint (futex address) and kernel frames; `--pid` adds that process's VMA table. It reads through
+  `a6700_ram --ap --serve` (no second snapshot reader) and stops with exit 2 when an offset check fails;
+  offset derivation in the crate README.
 - **One label's hits (F-093, F-092):** `python -m tools.research.a6700_gate_hits RUN LABEL
   [--comp ap|cp] [--deref] [--group-by REG] [--maps FILE]` prints the count, first/last icount and
   ~epoch, an epoch histogram and the distinct values per register. The log (plain or `.gz`) is

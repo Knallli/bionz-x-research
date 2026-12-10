@@ -1,0 +1,12 @@
+[package]
+name = "a6700-ap-tasks"
+version = "0.1.0"
+edition = "2021"
+description = "Offline AP Linux process/thread/VMA walker for co-sim pair-rung snapshots (F-171)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false
