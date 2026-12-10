@@ -1047,8 +1047,10 @@ def flag_names(flags: int) -> list[str]:
 
 # ---- commands ----------------------------------------------------------------
 
-GATE_HINT = ("the index covers the flat image only; an address outside it (CP RAM such as task "
-             "wait objects or object tables) has no static references here. Read it at run time "
+GATE_HINT = ("the index covers the flat image only; an address outside it is .bss/RAM (CP RAM globals, "
+             "task wait objects, object tables) with no file bytes, so who/refs cannot see how code "
+             "builds it. Find the movw/movt (and literal) construction sites with "
+             "`python -m tools.research.a6700_binsearch consts ADDR --cp --only-hits`. Read it at run time "
              "with a deref= gate on the code that uses it (a6700_gate_run, "
              "docs/A6700_SESSION_SETUP.md section 3.2).")
 

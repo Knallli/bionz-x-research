@@ -97,7 +97,7 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   and vtable slots) or on the derived project 8093, which is seeded with those entries.
 - Research agents do not commit; they write notes under
   `artifacts/a6700-boot/analysis/notes/eNNNN/`. Whoever commits stages only their own hunks,
-  after `git pull --rebase --autostash`. Commit with `git commit -o <your own files> -m ...` (the
+  after `git pull --rebase --autostash`. Commit with `git commit -o <your own files> -m ...` (new files first: `git add -N <file>`, else `-o` refuses them) (the
   index is shared: a plain `git add` + `git commit` picks up other agents' staged hunks), and never
   stage a rename (`git mv`) before the commit that completes it.
 - A ledger comment or note that says a branch is taken ("logs the error and returns 0") cites a
