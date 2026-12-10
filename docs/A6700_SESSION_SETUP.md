@@ -1520,6 +1520,16 @@ Rules from the friction log:
   `a6700_runspec.BACKUPS`; the default since the owner decision of 2026-12-10, so `ms` rungs e9768k-*, e9770r-*
   and e9771r-* need their preset or `--cp-backup ms`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
+- **Value chain walk (Rust, F-207).** `a6700-trace chain <run>/cp/trace 0xADDR --rung e9772c-e34002 --symbols cp-symbols.nm [--depth 8]`
+  (from the repository root; `--ap` for AP RAM, `--raw FILE --raw-base PA` for a flat image; `--symbols` is an nm-style
+  `ADDR T NAME` file, optional). Per hop: the word's content from the rung (the read-only `a6700_ram --serve` helper),
+  first and last writer pc with function, store count and the distinct watched writers; if the last writer is a copy routine
+  (`--copy NAMES`, default the memcpy family, or `--copy-pc`) and `insn.bin` has its call, destination, source and length are
+  `r0..r2` at its entry and the next hop is `src + (ADDR - dst)`. It ends, with the reason printed, at an `mmio.bin` address,
+  a writer named `Backup` / `rcv_msg` (or pc `0xBCCE8C`; `--stop-fn`, `--stop-pc`), a writer that computes the value (then use
+  `a6700_trace slice`), a missing table, or the depth. Not done: disassembly of the getter that returns the object (use
+  `a6700_disasm`), the Backup item id and the message queue id at the stop (read them at the call site). [I] until run on a
+  real rung and trace: tested on constructed tables only.
 - **Layout check before a model build (Rust, F-206).** `a6700-layout-src check-source [--tree <emulators>/qemu-a6700] [--base REV]`
   compares the working tree with REV (default HEAD) for the machine sources `build_info.py` hashes and reports changed or
   removed `struct`/`union` definitions (rung identity), changed `DEFINE_PROP_*` entries (qdev field list) and changed `VMSTATE_*`

@@ -17,6 +17,8 @@
 //!   a6700-trace sends     DIR ID LIMIT            send-log groups per (entry, r0) with callers; ID -1 =
 //!                                                 all, else r0 == ID or r0 & 0xFFFF == ID (OSAL qid)
 //! An argument `proc=N` (anywhere after DIR) keeps only records of process key N (cov, edges, watch;
+//!   a6700-trace chain     DIR ADDR [--rung R [--store S] [--ap] | --raw FILE [--raw-base PA]] [--symbols NMFILE] [--depth N] ...
+//!                                                 backward value chain of one word: content, writers, copy source, next hop (text; F-207; see chain.rs)
 //!   a6700-trace writers   DIR LO HI [BEFORE_IC]    every distinct (pc, size, address) store in [LO, HI) from watch.bin with counts (text; F-208)
 //!   a6700-trace cov-modules DIR MAPS               blocks, bytes, executions per module (text; MAPS = /proc maps style file,
 //!                                                 e.g. from `a6700-ap-tasks --modules --write-maps`)
@@ -30,6 +32,7 @@
 //! the sorted tables; its irq/watch/insn streams are the top directory's files, read up to the
 //! counts in its `streams.txt`.
 
+mod chain;
 mod covmod;
 mod writers;
 
@@ -611,6 +614,33 @@ fn run(args: &[String]) -> Result<String, String> {
             sends(dir, id, num(&rest[1])? as usize)
         }
         "diff" if rest.len() == 3 => diff(dir, Path::new(&rest[0]), num(&rest[1])? as usize, num(&rest[2])? == 1),
+        "chain" if !rest.is_empty() => {
+            let mut o = chain::Opts::default();
+            let (mut rung, mut store, mut ap, mut raw, mut raw_base, mut syms) = (None::<String>, None::<String>, false, None::<String>, 0u64, None::<String>);
+            let hexl = |v: &str| -> Result<Vec<u64>, String> { v.split(',').filter(|x| !x.is_empty()).map(num).collect() };
+            let strl = |v: &str| v.split(',').filter(|x| !x.is_empty()).map(String::from).collect::<Vec<_>>();
+            let mut i = 1;
+            while i < rest.len() {
+                if rest[i] == "--ap" { ap = true; i += 1; continue; }
+                let v = rest.get(i + 1).ok_or_else(|| format!("{} needs a value", rest[i]))?;
+                match rest[i].as_str() {
+                    "--rung" => rung = Some(v.clone()), "--store" => store = Some(v.clone()), "--raw" => raw = Some(v.clone()),
+                    "--raw-base" => raw_base = num(v)?, "--symbols" => syms = Some(v.clone()), "--depth" => o.depth = num(v)? as usize,
+                    "--copy" => o.copy_names = strl(v), "--copy-pc" => o.copy_pcs = hexl(v)?,
+                    "--stop-fn" => o.stop_names = strl(v), "--stop-pc" => o.stop_pcs = hexl(v)?,
+                    x => return Err(format!("unknown option {x}")),
+                }
+                i += 2;
+            }
+            let syms = match syms { Some(f) => chain::Syms::parse(&fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?), None => chain::Syms::parse("") };
+            let mut mem: Box<dyn chain::Mem> = match (rung, raw) {
+                (Some(r), None) => Box::new(chain::Helper::spawn(if cfg!(windows) { "python" } else { "python3" }, &r, store.as_deref(), ap)?),
+                (None, Some(f)) => Box::new(chain::Raw { data: fs::read(&f).map_err(|e| format!("{f}: {e}"))?, base: raw_base }),
+                _ => return Err("give exactly one of --rung and --raw".into()),
+            };
+            let mut inp = chain::Inputs { dir, syms: &syms, mem: mem.as_mut() };
+            Ok(chain::walk(&mut inp, num(&rest[0])?, &o)?.trim_end().to_string())
+        }
         "writers" if rest.len() == 2 || rest.len() == 3 => {
             let (lo, hi) = (num(&rest[0])?, num(&rest[1])?);
             let before = if rest.len() == 3 { Some(num(&rest[2])?) } else { None };

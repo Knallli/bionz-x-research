@@ -83,6 +83,10 @@ pattern that solved it, one hop at a time:
    reaches one of four ends: a device register (model question), a Backup item (input question), a message
    from the other processor (section 2), or a state machine that waits (new blocker row).
 
+Steps 1 to 3 are automated by `a6700-trace chain <run>/cp/trace ADDR --rung R --symbols NM` (it follows copy
+routines to their source and stops at MMIO, Backup reads and receives); it does not disassemble getters, decompile or
+choose the next question, so steps 4 and 5 stay manual.
+
 Rules for this walk:
 
 - A getter that is three instructions (`movw`, `movt`, `bx lr`) is an object address: disassemble it, do

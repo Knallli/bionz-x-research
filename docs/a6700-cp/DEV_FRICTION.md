@@ -401,13 +401,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9771 `notes/e9771/scripts/probe_cmp2.sh`, `p34k.sh`: link model log lines of a run for one queue id or one length, with epoch. Sketch: `a6700_link log RUN --queue ID [--len N] [--epoch A..B]` (the module `a6700_link` has no CLI today).
   - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id. Sketch: part of `a6700_qid` (F-201): `--kernel-callers`.
 
-### F-207 No tool walks a value chain backwards (address -> rung content -> writer -> source)
+### F-207 `a6700-trace chain` stops at getters, Backup ids and receive ids (rest of the chain tool)
 - Type: improvement
 - Category: missing-tool
-- Status: open
+- Status: open (core done in Rust: `a6700-trace chain`)
 - Occurrences:
-  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand, each as three calls (`a6700_disasm`, `a6700_ram`, `a6700_trace who-wrote`) plus a script file per WSL call (`notes/e9771/scripts/h17_*.sh`, 14 files).
-- Tool sketch (Rust, `tools/native/a6700-chain`): `a6700_chain ADDR --rung R --run RUN [--depth N]` prints per hop the content, the first/last writer pc with its function, whether the writer is a copy routine (then the copy source and length from the call site), and the getter that returns the object; it stops at MMIO, at a Backup read (`0xBCCE8C` / `Backup_nread`, with the id) or at a message receive.
+  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand, each as three calls plus a script file per WSL call.
+- Open: (1) a getter hop (`movw`/`movt`/`bx lr` returns the object address) is not followed; (2) the Backup item id and the receive queue id at the stop are not printed (they are the call arguments at the writer's call site); (3) the call record of a copy needs `insn.bin`, which is optional in the plugin; (4) a real-rung run of `chain` is still open (tested on constructed tables only).
 
 ### F-208 `lastw.bin` keeps only the first and the last pc per word
 - Type: improvement
