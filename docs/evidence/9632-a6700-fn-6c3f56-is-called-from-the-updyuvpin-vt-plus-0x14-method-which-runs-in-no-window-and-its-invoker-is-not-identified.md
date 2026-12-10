@@ -4,14 +4,14 @@
 - **Date:** 2026-12-09. **Scope:** CP side only. Linear decode (`tools.research.a6700_disasm`), read-only Ghidra on the CP image (no save), the index `tools.research.a6700_refs` (fixed in commit `c9953514b`, which made the index boundary-aware and verified its callers and vcall narrowing), and two log-only gated co-sim runs from rung `e9590` (epoch 32900) to epoch 60000, the second with positive controls. No camera, USB, SD, `/dev/mem`, firmware write, tracked-file edit or commit. No stop claim, so E9211 does not apply.
 - **Labels:** [O] observed (decoded bytes, Ghidra read, index output that was verified by decode, or a gate line); [I] inference; [A] assumption; [U] undetermined; [O-neg] zero hits in a stated window.
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` (CP VA = file offset + `0x108000`). Gate binary `mtgst-e9607eq-fed95516`, rung `e9590`.
-- **Related:** E9631 (the class-2 poster chain; its "no static callers" wording is corrected here), E9630 (the park), E9621 (the UpdYuv callbacks are stored and not invoked), E9612 (the sync and async state word), E9624 (the tick fan-out), E9627 and E9628 (the group helper and the line-out vtables), E9211.
+- **Related:** E9638 (the class-2 poster chain; its "no static callers" wording is corrected here), E9637 (the park), E9621 (the UpdYuv callbacks are stored and not invoked), E9612 (the sync and async state word), E9624 (the tick fan-out), E9627 and E9628 (the group helper and the line-out vtables), E9211.
 - **Notes (git-ignored, not tracked):** `artifacts/a6700-boot/analysis/notes/e9632/e9632_fn_6c3f56_entry_and_trigger.md`; helpers `scripts/table_neighbourhood.py` and `scripts/record_table_scan.py`; the 483-site list `vcalls_0x14_updyuvpin.txt` (index output, not reproduced here). Gate files `artifacts/a6700-boot/gates/e9635_cp_gates.txt` and `e9635b_cp_gates.txt`.
 
 ## 0. Answer in short
 
 1. **Direct caller of `FUN_006c3f56` [O].** The only code that calls `0x6C3F56` is at `0x6C3DE6` (`bl`, verified by linear decode). That `bl` sits in the method at `0x6C3D98` (`push {r4-r7,lr}`), which is **vtable slot +0x14** of `VDF::DevCmdUpdateYuvPin` (vtable `0xD057E0`, slot word `0xD057F4 = 0x6C3D99`) and of `VDF::DevHdmiCmdUpdateYuvPin` (vtable `0xD05F68`, slot word `0xD05F7C`). The call is conditional: the method makes two virtual calls (`vt+0x30` on its argument, then a status read) and calls `0x6C3F56(r8, r6, r4)` only when `(status & 0xF0) == 0x10`.
-2. **Why Ghidra reports no callers [O].** Ghidra has no function at `0x6C3D98` and no cross-reference to it, although the vtable word points there. So `FUN_006c3f56` shows `caller_count 0`. That is an artifact of a vtable-only method that Ghidra has not defined. It is not evidence that the call is absent. **E9631 section 4 ("no static callers") is corrected by this item.**
-3. **The class-2 chain below `FUN_006c3f56` is confirmed [O].** Ghidra: `FUN_001fafec` (body `0x1FAFEC..0x1FB26B`) has one caller, `FUN_006c3f56`; `FUN_006b9d72` has one caller, `FUN_001fafec`. The class-2 constructor site `0x6B9F56` is interior to `FUN_006b9d72` (index; the exact site is [I] until re-decoded). So the E9631 chain `FUN_006B9D72 <- FUN_001FAFEC <- FUN_006C3F56` holds.
+2. **Why Ghidra reports no callers [O].** Ghidra has no function at `0x6C3D98` and no cross-reference to it, although the vtable word points there. So `FUN_006c3f56` shows `caller_count 0`. That is an artifact of a vtable-only method that Ghidra has not defined. It is not evidence that the call is absent. **E9638 section 4 ("no static callers") is corrected by this item.**
+3. **The class-2 chain below `FUN_006c3f56` is confirmed [O].** Ghidra: `FUN_001fafec` (body `0x1FAFEC..0x1FB26B`) has one caller, `FUN_006c3f56`; `FUN_006b9d72` has one caller, `FUN_001fafec`. The class-2 constructor site `0x6B9F56` is interior to `FUN_006b9d72` (index; the exact site is [I] until re-decoded). So the E9638 chain `FUN_006B9D72 <- FUN_001FAFEC <- FUN_006C3F56` holds.
 4. **The other class-2 site `0x1FB350` is interior to `FUN_001fb2dc` [O]**, the `DevCmdUpdateYuvPin` vt+0x2C handler (vtable `0xD057E0` slot 11, word `0xD0580C`). `FUN_001fb2dc` has zero Ghidra callers, because it is also vtable-only.
 5. **Trigger, as far as it is established [I].** `FUN_006c3f56` runs only if the UpdYuvPin or DevHdmi UpdYuvPin `vt+0x14` method runs with a status nibble of `0x10`. That method is entered only through a virtual call at slot `+0x14` on one of those objects. The index lists **483 generic `ldr rX,[rObj]; ldr rF,[rX,#0x14]; blx rF` sites** for that offset with no object-type narrowing [O]. The class-restricted search (`--local`) returns 0 [O]. The invoker is therefore not identified [U].
 6. **Measured in the window: the chain never runs [O-neg].** In `e9635-g1` and `e9635-g2` (rung `e9590` to 60000; positive controls on in `g2`) the entries `0x6C3D98`, `0x6C3DE6`, `0x6C3F56`, `0x1FAFEC`, `0x1FB2DC`, `0x269DB0` and the task entries `0xBD74E6` and `0xBD754E` have 0 hits. The gate sits on the method entry, so any virtual call that targets `0x6C3D98` would hit, whatever the object. So no UpdYuvPin or DevHdmi UpdYuvPin `vt+0x14` call happens in the window.
@@ -30,7 +30,7 @@
 | F | UpdYuvPin vt+0x2C (`0x1FB2DC`) to class-2 site `0x1FB350` | index interior site; Ghidra `0x1FB2DC` size 212 | [I] |
 | G | any caller of `DevCmdUpdateYuvPin` vt+0x14 | 483 generic vcall sites, no narrowing | [U] |
 
-The class-2 path therefore begins at `vt+0x14` of the UpdYuv objects, not at a free-standing function. This corrects E9631 section 4 and section 7 item 1, which expected a table or thread entry.
+The class-2 path therefore begins at `vt+0x14` of the UpdYuv objects, not at a free-standing function. This corrects E9638 section 4 and section 7 item 1, which expected a table or thread entry.
 
 ## 2. Refuted upward chain (index-derived, not used)
 
@@ -53,15 +53,15 @@ The index output for `0x6C3F56` gave two chains: `0x78F10A <- 0x78F73E <- 0x417C
 ## 4. What the window does and does not show
 
 - In `e9635-g2` (epochs 32900 to 60000), the method entry `0x6C3D98` has 0 hits, the call site `0x6C3DE6` 0, `0x6C3F56` 0, `0x1FAFEC` 0, `0x1FB2DC` 0, `0x269DB0` 0, and `0xBD74E6` and `0xBD754E` 0. The `g1` gates give the same zeros.
-- The MTG tick chain (E9624: 813 ticks through the VdfDisplay executor, E9631) runs, but it does not touch these entries. The tick does not reach UpdYuvPin `vt+0x14`.
-- Nothing shows a release of the DevPanel entry (the 0x0119 park, E9630). This record does not change the E9630 verdict. It names the upstream entry of the class-2 poster that E9630 needed.
+- The MTG tick chain (E9624: 813 ticks through the VdfDisplay executor, E9638) runs, but it does not touch these entries. The tick does not reach UpdYuvPin `vt+0x14`.
+- Nothing shows a release of the DevPanel entry (the 0x0119 park, E9637). This record does not change the E9637 verdict. It names the upstream entry of the class-2 poster that E9637 needed.
 
 ## 5. Runs and receipts
 
 | run | gates | window | verdict | positive controls | receipt |
 | --- | --- | --- | --- | --- | --- |
 | `e9635-g1` | `e9635_cp_gates.txt` (8 CP) and `e9616_ap_gates.txt` | rung `e9590` to 60000, about 6 min wall | reached (exit 0) | none | WSL run root (not tracked): harness receipt, gate JSON, raw log |
-| `e9635-g2` | `e9635b_cp_gates.txt` (8 CP plus 3 controls) and the AP set | rung `e9590` to 60000, about 6 min wall | reached (exit 0) | `E9635_CTL_PROMO` 1627, `E9635_CTL_CTOR` 1628, `E9635_CTL_SYSV` 813, identical to E9634 (E9631) | WSL run root (not tracked) |
+| `e9635-g2` | `e9635b_cp_gates.txt` (8 CP plus 3 controls) and the AP set | rung `e9590` to 60000, about 6 min wall | reached (exit 0) | `E9635_CTL_PROMO` 1627, `E9635_CTL_CTOR` 1628, `E9635_CTL_SYSV` 813, identical to E9634 (E9638) | WSL run root (not tracked) |
 
 - Both runs are log only (no stop), with the preset `e9590`. The control hits confirm that the gate path is live in this run. So the zeros of `g2` are valid for these entries, and `g1` agrees with them.
 - No failed receipt in this record. The index-derived chain of section 2 is refuted by decoding, not by a run.

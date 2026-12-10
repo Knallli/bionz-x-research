@@ -3,7 +3,7 @@
 - **Superseded in part by:** E9635 section 0, items 1 and 2, and section 6 (the walk tag 0x25 is a literal of DevPanelCmdOutv execute `0x1F8884`, not the notify message, so the statement in section 5 and section 6 item 1 that the row-0 feed carries "the notify message" tag is withdrawn; claims C9237 and C9238). E9635 section 6 also corrects the SysV handler address named in section 7 of this record. The release verdict of section 5 stands for the diagnostic runs.
 - **Date:** 2026-12-09. **Scope:** CP and AP co-sim on rung `e9590` (epoch 32900 to 60000) with an opt-in diagnostic input, log-only gate runs and one observer-free pair. No camera, USB, SD, `/dev/mem`, firmware write, storage write, Ghidra save, tracked-file edit or commit. The runs carry the gate prefix `e9637`; this record is E9634. Diagnostic experiment: not a fidelity result, and nothing here becomes a default.
 - **Labels:** [O] observed (gate line, gate-run summary, log line, sha256); [I] inference; [A] assumption; [U] undetermined; [O-neg] zero hits in the stated window.
-- **Related:** E9626 (sys-event 0 is unit-2 input 15 with a boot-time table entry), E9627 (the unit-2 status bit has no firmware store), E9630 (the DevPanel park and routes R1 and R2), E9631 (the per-tick class-3 accessor), E9633 (cmd 0x014F route), E9620 and E9622 (the parked entry and the AWAIT<1> wait), E9211 (observer-free control rule).
+- **Related:** E9626 (sys-event 0 is unit-2 input 15 with a boot-time table entry), E9627 (the unit-2 status bit has no firmware store), E9637 (the DevPanel park and routes R1 and R2), E9638 (the per-tick class-3 accessor), E9633 (cmd 0x014F route), E9620 and E9622 (the parked entry and the AWAIT<1> wait), E9211 (observer-free control rule).
 - **Notes (working notes, not tracked):** `artifacts/a6700-boot/analysis/notes/e9634/e9634_evr_diag_chain.md`; scripts `artifacts/a6700-boot/analysis/notes/e9634/scripts/` (`run_e9637.py`, `launch_e9637_b.sh`, `launch_e9637_c.sh`); gate-run receipts `artifacts/a6700-boot/analysis/notes/e9634/e9637_*.gate_run.txt`.
 
 ## 0. Answer in short
@@ -86,13 +86,13 @@ Observer-free pair (c1ms and cctl; no gate plugin, no gdbstub): identical AP lin
 
 - Links 1 to 6 are reachable with a pulse on input 15. The sys-event 0 path runs 27,099 times at 1 ms (1,622 at 16.7 ms). So the input-15 source is not what stops the chain at the firmware level [O] (C9233).
 - Links 7 to 9 do not follow. The walker reaches DevPanel only with tag 0x25 and an accessor of class 1. No DPEXEC, no reply, no AP progress [O] (C9234).
-- So the chain as written, "pulse input 15, walker, reply", fails at the walker's tag and class [I] (C9235). The row-0 feed carries walker tag 0x25 and class 1; E9630 had assumed tag 2. The release route R1 needs a tag-2 SysV record and a non-class-1 accessor on DevPanel, and neither appears. Route R2 (K = 3) is not produced by the AP either (E9630).
+- So the chain as written, "pulse input 15, walker, reply", fails at the walker's tag and class [I] (C9235). The row-0 feed carries walker tag 0x25 and class 1; E9637 had assumed tag 2. The release route R1 needs a tag-2 SysV record and a non-class-1 accessor on DevPanel, and neither appears. Route R2 (K = 3) is not produced by the AP either (E9637).
 - The pulse is a diagnostic stand-in. Nothing here says what the real input 15 is, or whether a real pulse would carry a different tag (C9236).
 
 ## 6. Open questions and next boundary
 
 1. [U] Where the walk tag 0x25 comes from. **Answered in E9635:** it is a literal of DevPanelCmdOutv execute `0x1F8884` (`movs r1,#0x25` at `0x1F89FE`), not a field of the notify message. The earlier question of whether a real source would send tag 2 remains open.
-2. [U] Who builds a class-2 DevPanel accessor. None is reached in the window; the E9631 class-2 constructors are not reached for DevPanel. Next: static caller check of `0x6D1458` for the DevPanel `this`.
+2. [U] Who builds a class-2 DevPanel accessor. None is reached in the window; the E9638 class-2 constructors are not reached for DevPanel. Next: static caller check of `0x6D1458` for the DevPanel `this`.
 3. [U] The 54,198 execute-arm validates on other command objects (`0x16E7D7C`, `0x16E7D08`) in the diagnostic runs and not in the control. Not needed for the verdict.
 4. The gate summary text omits the CP table for the diagnostic runs; the data are in the gate logs and the gate JSON.
 

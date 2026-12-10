@@ -1961,7 +1961,7 @@ that exists only in a git-ignored file does not survive a fresh checkout.
 **Naming (one number per task).** Name gate files, run names and notes after the task's own
 E-id: gate files `gates/eNNNN_{cp,ap}[_gK]_gates.txt`, runs `eNNNN-gK`, notes `notes/eNNNN/`.
 Do not start a separate counter for gate sets or runs; mismatched numbers (run `e9633-g1`
-belonging to record E9630) made cross-reading error-prone.
+belonging to record E9637) made cross-reading error-prone.
 The coordinator allocates the E-id before the brief: take the highest id used anywhere
 (`docs/evidence/`, `artifacts/a6700-boot/gates/`, `artifacts/a6700-boot/analysis/notes/` and the WSL
 run directory `~/a6700-runs/`) plus 1. Implementer and test runs use their own prefixes

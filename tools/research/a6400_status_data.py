@@ -230,14 +230,14 @@ STATUS_SNAPSHOT = StatusSnapshot(
             "The VPH_LINE enable is reached only through the group helper FUN_006bb1fc, and no caller enters it in the window (E9627). "
             "The VPH_LINE callers are slots of line-out and HDMI vtables with no installer found statically (E9628). "
             "The owner dumps name no display or DevPanel activity (E9629). "
-            "The DevPanel park is a kind table that reads no device state; release needs a class-2 or K=3 record, and neither occurs (E9630). "
-            "The class-3 accessor is rebuilt on every MTG tick and is not standing (E9631). The class-2 poster is UpdYuvPin vt+0x14, which runs in no window (E9632). "
+            "The DevPanel park is a kind table that reads no device state; release needs a class-2 or K=3 record, and neither occurs (E9637). "
+            "The class-3 accessor is rebuilt on every MTG tick and is not standing (E9638). The class-2 poster is UpdYuvPin vt+0x14, which runs in no window (E9632). "
             "Cmd 0x014F reaches the CP through SendVDF_UpdateYuv, and its AP senders are not on the boot path (E9633)."
         ),
         boundary=(
             "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked 0x0119 reply is not reproduced. "
             "The source of unit-2 input 15, the invoker of UpdYuvPin vt+0x14 and the AP trigger of the 0x014F sequences are open. "
-            "No stand-in reply or pulse is added. Corrections: E9627 section 0 (the 0x6BB230 address), E9631 (the per-tick accessor is not standing), E9632 section 2 (refuted index chains) and E9633 section 1.1; map claim C9211 is retracted. A cold boot was not run."
+            "No stand-in reply or pulse is added. Corrections: E9627 section 0 (the 0x6BB230 address), E9638 (the per-tick accessor is not standing), E9632 section 2 (refuted index chains) and E9633 section 1.1; map claim C9211 is retracted. A cold boot was not run."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),

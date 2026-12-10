@@ -1,6 +1,6 @@
 # E9629 - owner live dumps: no display or DevPanel activity is named in either capture, the AP send chain for 0x0119 is static and linear, and the real-camera 0x0119 completion is not decided
 
-- **Superseded in part by:** E9630 section 7, item 3 (the park of the 0x0119 request is unconditional, so a real camera that dispatches the child must also release the entry through R1 or R2; section 2 here is narrowed, not withdrawn).
+- **Superseded in part by:** E9637 section 7, item 3 (the park of the 0x0119 request is unconditional, so a real camera that dispatches the child must also release the entry through R1 or R2; section 2 here is narrowed, not withdrawn).
 - **Date:** 2026-12-09. **Scope:** owner live AP captures (two dumps, read for counts and labels only; no dump content is copied here), static `appFw.so` decode (read-only Capstone, `tools.research.a6700_disasm`), and the existing records E9616 to E9628. No camera, USB, SD or `/dev/mem` access. No QEMU run. No tracked-file edit. No commit.
 - **Labels:** [O] observed (dump count or label, offline decode, or an existing record); [I] inference; [A] owner-reported (the owner's account of the camera's physical state); [U] undetermined; [O-neg] zero hits.
 - **Identities:** the owner dumps are `artifacts/dumps/a6700-live-2026-12-06-state-2/` and `...-state-3/` (kernel-only snapshot and warm-boot user-space snapshot). The AP image is `appFw.so`, Ghidra image base `0x00100000`; Ghidra address = ELF VA + `0x100000`.
@@ -98,7 +98,7 @@ Window rates from two snapshots per dump. The PCIe lines are the AP side of the 
 
 - [O] The unit-2 router is entered through INTID `0x29` (INT_NO_FRC2, E9626 section 1) for every pulse. That INTID name is the only block name the firmware records for this router.
 - [O] Rows 0, 1 and 8 have no INTID handler and no INTNO slot. Their subscribers are the notify stub pointers written by the builder `0x6A7FE0` (E9625 section 2). The invoker of those stub pointers is not found [U].
-- [O] Channels 4 and 5 (inputs 14 and 16) and channel 6 (input 15) are never pulsed in the co-sim window (E9626 g3, E9630 g6).
+- [O] Channels 4 and 5 (inputs 14 and 16) and channel 6 (input 15) are never pulsed in the co-sim window (E9626 g3, E9637 g6).
 - [I] The three inputs share a block of the source hardware. The firmware writes only the channel select and the input flag (E9627 section 2).
 - [U] No subscriber of rows 1 and 8 is named by any decoded record. "Display or panel modules" as subscribers is not supported by a decoded path.
 
@@ -121,7 +121,7 @@ Window rates from two snapshots per dump. The PCIe lines are the AP side of the 
 
 ## 8. Runs
 
-- No run in this record. The existing runs already answer the in-window questions: E9626 g1, E9627 g3, E9628 g4b, E9629 g5 and E9630 g6 (rung `e9590`) show 0 hits for channel 6, the VPH_LINE setter and its three callers, and 813 notify(5) hits. The send chain (0x0329 and 0x0119) is in those runs (E9618 and E9620).
+- No run in this record. The existing runs already answer the in-window questions: E9626 g1, E9627 g3, E9628 g4b, E9629 g5 and E9637 g6 (rung `e9590`) show 0 hits for channel 6, the VPH_LINE setter and its three callers, and 813 notify(5) hits. The send chain (0x0329 and 0x0119) is in those runs (E9618 and E9620).
 - [I] A future run to test the sys-event 0 release cannot use the co-sim alone, because the sys-event 0 source is not modelled. The child dispatch question is already answered in the co-sim (CHILD_ENTRY 1 hit, E9618).
 - No stop claim was made, so E9211 did not apply.
 

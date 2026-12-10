@@ -1,11 +1,11 @@
-# E9630 - the CP parks the ADF 0x0119 request in the DevPanel pool by a kind table that reads no device state; release needs a class-2 (walker-bearing) record or a K=3 record, and neither is produced in the co-sim
+# E9637 - the CP parks the ADF 0x0119 request in the DevPanel pool by a kind table that reads no device state; release needs a class-2 (walker-bearing) record or a K=3 record, and neither is produced in the co-sim
 
 - **Date:** 2026-12-09. **Scope:** CP side only. Offline decode (`tools.research.a6700_disasm`, Thumb, `--space ghidra --base 0x108000`), read-only Ghidra on the CP image, and one log-only gated co-sim run from rung `e9590` (epoch 32900) to epoch 60000. No camera, USB, SD, `/dev/mem`, firmware write, Ghidra save, tracked-file edit or commit. No stop claim, so E9211 does not apply.
 - **Labels:** [O] observed (decoded bytes, vtable words, a gate line); [I] inference; [A] assumption; [U] undetermined; [O-neg] zero hits in a stated window.
 - **Identities:** CP image `artifacts/a6700-boot/cp-fw/cpapp-b.bin` (CP VA = file offset + `0x108000`); Thumb bit set on vtable entries, so code addresses below are even. Gate binary `mtgst-e9607eq-fed95516`, rung `e9590`.
-- **Run:** `e9633-g1` (gate file `gates/e9633_cp_gates.txt`, 13 CP gates, and the AP set `gates/e9616_ap_gates.txt`). The run prefix `e9633` is the number of the gate set; this note was written under E9630. Receipt and raw log are in the WSL run root (not tracked).
-- **Related:** E9620 (the parked record and its first stop), E9622 (the K byte), E9623 (the walker and sweep), E9624 and E9625 (tick fan-out, sys-event 3 and row 0), E9626 and E9627 (unit-2 input 15 and the group helper), E9629 (owner dumps), E9631 (the accessor builder; corrects the word "standing" used here).
-- **Superseded in part by:** E9635 section 6 item 4 ("no arm writes kind 1" holds for the SetPanelReverse dispatch only; the DevPanelCmdOutv class-1 arm `0x6BD50C` writes kind 1 on each notify-generated record; claim C9222 is retracted by C9240). E9631 (the accessor at `0x2B73D74` is rebuilt on every tick and is not standing; sections 6 item 3 and 7 item 5 here). E9631 also says the DevPanel counterpart is not a standing object. The rest of this record stands.
+- **Run:** `e9633-g1` (gate file `gates/e9633_cp_gates.txt`, 13 CP gates, and the AP set `gates/e9616_ap_gates.txt`). The run prefix `e9633` is the number of the gate set; this note was written under E9637. Receipt and raw log are in the WSL run root (not tracked).
+- **Related:** E9620 (the parked record and its first stop), E9622 (the K byte), E9623 (the walker and sweep), E9624 and E9625 (tick fan-out, sys-event 3 and row 0), E9626 and E9627 (unit-2 input 15 and the group helper), E9629 (owner dumps), E9638 (the accessor builder; corrects the word "standing" used here).
+- **Superseded in part by:** E9635 section 6 item 4 ("no arm writes kind 1" holds for the SetPanelReverse dispatch only; the DevPanelCmdOutv class-1 arm `0x6BD50C` writes kind 1 on each notify-generated record; claim C9222 is retracted by C9240). E9638 (the accessor at `0x2B73D74` is rebuilt on every tick and is not standing; sections 6 item 3 and 7 item 5 here). E9638 also says the DevPanel counterpart is not a standing object. The rest of this record stands.
 - **Helpers (git-ignored, not tracked):** `artifacts/a6700-boot/analysis/notes/e9630/scripts/vt_slots.py`, `callsite_args.py`.
 
 ## 0. Answer in short
@@ -20,7 +20,7 @@
    - **R1, walker plus sweep.** The walker `0x6D138C` (subsystem `vt+0x34`) sets `E+0xa` when `E+8 == tag` and `E+0xb` when `E+9 == tag`. The sweep `0x6D1504` (subsystem `vt+0x38`) releases an entry with `(E+0xa == 1 or E+0xb == 1) and E+0xd == 0` (`0x6D251E`). The walker is reached only through the accessor `vt+0x78` (`0x6CEF26`), which forwards to the walker only when the accessor's class is not 1.
    - **R2, K = 3 matcher.** A record with K = 3 runs the matcher `0x6C7324`, which completes a parked entry with kind `0x1A`, class `0x2001`, command `0xF02E` and `E+0xE == 1`.
 4. **First unmet precondition [I].** R1 is the designed route for kind-2 replies: the walker tests the tag against the kind, so tag 2 is the completion signal for kind-2 parks. Its precondition is a class-not-1 record on the DevPanel subsystem with walker tag 2. Those records come from the row-0 feed, sys-event 0 (E9625). The writer of sys-event 0 is the notify stub `0x6A7894` (E9626), registered as unit-2 channel 6, input 15 (event 79). Input 15 is a hardware event-router input with no firmware writer (E9627 section 2).
-5. **Does the writer run in the co-sim [O-neg].** No. Input 15 never pulses in the window (E9626 g1, E9627 g3, E9630 g6). The model has no source for it: `sony-a6700-cp.c` pulses only event inputs 24 and 25 (the E9598 VPH sync), and the other event inputs stay plain storage.
+5. **Does the writer run in the co-sim [O-neg].** No. Input 15 never pulses in the window (E9626 g1, E9627 g3, E9637 g6). The model has no source for it: `sony-a6700-cp.c` pulses only event inputs 24 and 25 (the E9598 VPH sync), and the other event inputs stay plain storage.
 6. **Root [I].** An unmodelled source for unit-2 input 15 (channel 6, INTID `0x29`). The register, bit and INTID are decoded (unit-2 base `0xF4850000`, status `+0x04` bit 6, read-only in firmware). The source and its period are not, so no default-on model can be designed from evidence (section 8).
 7. **Real camera [I].** The same request reaches the same park on the real camera, because the AP wrapper and the K table do not depend on the camera. So the real camera must also release the entry through R1 or R2, and a second message must arrive there that does not arrive in the co-sim. E9629 section 2 is narrowed accordingly (section 7, item 3).
 
@@ -86,7 +86,7 @@ The MTG tick (sys-event 5, row 5) fans out to the VdfDisplay key `0x9059000E`, n
 - **Precondition:** a second DevPanel message that releases the parked 0x0119 entry: R1 (a tag-2 SysV record on `0x1239438`) or R2 (a K = 3 record).
 - **Which is first [I]:** R1. The walker's tag equals the kind of the parked entry (2), so the walker is the designed completion for kind-2 parks. R2 needs an enum-3 record, which no AP request carries (the AP zeroes the enum), so R2 would need a CP-side sender that is not identified.
 - **Writer of R1 [O]:** the sys-event 0 raiser. Chain: unit-2 event-router input 15 (channel 6, event 79) leads to INTID `0x29`, which leads to the channel callback (the stub `0x6A7894`), which leads to notify(0), then row 0, then a SysV record, then the class-2 accessor, then the walker. The router's status word is set by the input pulse (firmware only reads and clears it, E9627 section 2). The writer of the input pulse is **hardware**: no firmware site writes unit-2 `+0x04`, and event 79 maps to no INTID of its own (E9625, E9629 section 4).
-- **Co-sim [O-neg]:** the pulse never occurs in the window (E9626 g1, E9627 g3, E9630 g6, and section 6 here).
+- **Co-sim [O-neg]:** the pulse never occurs in the window (E9626 g1, E9627 g3, E9637 g6, and section 6 here).
 
 ## 5. Why the K table is the design, not a fault [I]
 
@@ -109,13 +109,13 @@ Run `e9633-g1`: reached (exit 0, stop 60000), rung `e9590`, binary `mtgst-e9607e
 | E9633_CTOR | 1628 | every `r2 = 1` (class 1) | no class-2 constructor runs in the window: `0x6D1458`, `0x6B9F56` and `0x1FB350` have 0 hits | [O] |
 | E9633_CLASSIFY | 3255 | `r1 = 1` (1628) and `r1 = 3` (1627) | the classifier sees class 1 and class 3 | [O] |
 | E9633_WALK | 813 | every `r0 = 0x1201540` (VdfDisplay), `r1 = 2` (tag) | the walker runs only on VdfDisplay, never on DevPanel `0x1239438` | [O] |
-| E9633_ACC78 | 813 | accessor `0x2B73D74`, class 3 | **wording corrected by E9631**: the accessor is not standing; it is a per-tick stack slot of the VdfDisplay executor, built and promoted on each tick | [O] |
+| E9633_ACC78 | 813 | accessor `0x2B73D74`, class 3 | **wording corrected by E9638**: the accessor is not standing; it is a per-tick stack slot of the VdfDisplay executor, built and promoted on each tick | [O] |
 | E9633_SWEEP | 1627 | `r0 = 0x1201540` (814), `0x123D990` (813) | sweeps run on VdfDisplay and on a third subsystem `0x123D990`, not on DevPanel | [O] |
 
 Reading:
 1. The decode holds in the co-sim. The 0x0119 record is validated with class 1, dispatched once, sent to the reply path, never executed, and no input-15 stub hit occurs. It is parked and never released in the window.
-2. The walker runs in the window (813 times, tag 2), but only on VdfDisplay. The count equals the notify count of the same window (813 in the E9630 g6 gate set), so it is most likely the MTG tick fan-out [I]. Section 3's earlier figure (93 walker runs in 36000 epochs, from E9620) refers to a different window and is not a count for this run.
-3. **Superseded in part by E9631** for the word "standing": the accessor at `0x2B73D74` is rebuilt on each tick, so R1 needs no standing accessor bound to DevPanel. A DevPanel-bound class-not-1 record needs a kind-1 execute (not reached) or a class-2 poster (not reached) (E9631 section 2).
+2. The walker runs in the window (813 times, tag 2), but only on VdfDisplay. The count equals the notify count of the same window (813 in the E9637 g6 gate set), so it is most likely the MTG tick fan-out [I]. Section 3's earlier figure (93 walker runs in 36000 epochs, from E9620) refers to a different window and is not a count for this run.
+3. **Superseded in part by E9638** for the word "standing": the accessor at `0x2B73D74` is rebuilt on each tick, so R1 needs no standing accessor bound to DevPanel. A DevPanel-bound class-not-1 record needs a kind-1 execute (not reached) or a class-2 poster (not reached) (E9638 section 2).
 4. Nothing in the run contradicts the static park decision. Nothing shows a release.
 
 ## 7. Corrections to earlier records
@@ -124,7 +124,7 @@ Reading:
 2. **E9622 section 2** (the arm table) stands. Its reading that the kind 0 or 1 arm is the reply needs the added fact that the executor's validate sends class 1 to the dispatch, so the arms are reached for every record of this command.
 3. **E9629 section 2** ("either the DevPanel reply arrives, or the child is not dispatched") is narrowed. The park is unconditional for this request, so a real camera that dispatches the child must also release the entry through R1 or R2.
 4. **E9620 section 2.1** said validate uses the record's kind byte. Validate uses the accessor class `ref+0xC`, set to 1 by the executor. The kind byte is the executor's branch after validate.
-5. **Section 6 item 3 of this record** (the "standing" accessor) is superseded by E9631 section 5, item 1.
+5. **Section 6 item 3 of this record** (the "standing" accessor) is superseded by E9638 section 5, item 1.
 
 ## 8. Root and model design
 
@@ -141,6 +141,6 @@ Reading:
 
 1. [U] The writer of the factory object `[this+0x3FB8]` and whether it returns a different command for other records.
 2. [U] The source of unit-2 input 15 and its trigger (section 8).
-3. [U] What builds the class-2 SysV records (`0x6B9F56` ring, `0x1FB350`), and whether the sys-event 0 raise reaches them. The ring at `0x6B9EF0` is the best lead. (E9631 section 4 traces the poster chain.)
+3. [U] What builds the class-2 SysV records (`0x6B9F56` ring, `0x1FB350`), and whether the sys-event 0 raise reaches them. The ring at `0x6B9EF0` is the best lead. (E9638 section 4 traces the poster chain.)
 4. [U] The owner of `fb` (`[this+0x4150] = 0x123D8B8`, vptr `0xD06C04`) and the writer of `[[fb+4]+4]` (status only).
 5. [U] `0x6C73E0` (the matcher's else path), and `0x6C7500` and `0x6C768A` (execute, not reached for this record).

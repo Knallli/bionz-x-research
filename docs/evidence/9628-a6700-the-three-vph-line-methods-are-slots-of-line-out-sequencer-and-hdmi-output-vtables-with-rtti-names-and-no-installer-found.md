@@ -43,7 +43,7 @@ Method: from each slot, walk backwards and forwards over consecutive code pointe
 - [I] Candidate triggers, ranked by evidence:
   a. **AP HDMI connect or disconnect state** (`SET_LINE_OUT_STATE_ON_HDMI_CONNECT`, `..._DISCONNECT`, `appFw.so` strings) [I]. Not verified: no AP send was traced to the CP, and the owner setup has no HDMI cable [A].
   b. **Panel-reverse or mode-set path (E9606 bit 28)**: not supported. E9606 places bit 28 on the per-tick mode request (`0x1F5A72`, `0xBACE52`), a different chain from the group helper. No link to slot 25 was found.
-  c. **CP-internal state** (the MTG tick or the VPH sync): not supported by any observed entry. E9627 and E9630 show no path into the helper.
+  c. **CP-internal state** (the MTG tick or the VPH sync): not supported by any observed entry. E9627 and E9637 show no path into the helper.
 
 ## 4. The VPH_LINE relation [O, I]
 
@@ -67,7 +67,7 @@ Method: from each slot, walk backwards and forwards over consecutive code pointe
 
 ## 6. Runs
 
-- No accepted run in this record. The trigger is unresolved, and no gate target is established that E9630's three entry gates did not already cover with 0 hits (section 3).
+- No accepted run in this record. The trigger is unresolved, and no gate target is established that E9637's three entry gates did not already cover with 0 hits (section 3).
 - [O] Failed receipt in the same note set: `e9628-e9628-g4`, a channel-loop gate with nine registers, was **refused at load** (`bad regs=`, plugin limit of 8 registers) and exited at 0.0 s. It is not evidence and is recorded in E9626 section 6.
 
 ## 7. Next boundary

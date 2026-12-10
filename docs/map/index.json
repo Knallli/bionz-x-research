@@ -125,7 +125,7 @@
       "title": "QEMU sony-a6700 machine",
       "doc": "docs/map/qemu-a6700.md",
       "reviewed": "2026-11-30",
-      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9636, E9639-E9641"
+      "evidence_span": "E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9636, E9637-E9641"
     },
     "qemu-a7c": {
       "title": "QEMU sony-a7c machine",
@@ -55564,70 +55564,8 @@
         "area": "l3-userspace",
         "kind": "claim",
         "id": "C9630",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "file": "9630-libobj-o2a-media-models.md",
         "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9222",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "retracted"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9223",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9224",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9225",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "inference"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9235",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "refuted"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9239",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9240",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9242",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "frontier",
-        "id": "F29",
-        "file": "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md"
       }
     ],
     "E9631": [
@@ -55637,54 +55575,6 @@
         "id": "MPR64",
         "file": "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md",
         "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9224",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9225",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "inference"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9226",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9227",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9232",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "claim",
-        "id": "C9245",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "qemu-a6700",
-        "kind": "frontier",
-        "id": "F29",
-        "file": "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md"
       }
     ],
     "E9632": [
@@ -55978,6 +55868,120 @@
         "id": "C9273",
         "file": "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md",
         "status": "inference"
+      }
+    ],
+    "E9637": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9222",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9223",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9224",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9225",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9235",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "refuted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9239",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9240",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9242",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md"
+      }
+    ],
+    "E9638": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9224",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9225",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9226",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9227",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9232",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9245",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F29",
+        "file": "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md"
       }
     ],
     "E9639": [
@@ -66529,14 +66533,8 @@
     "9629-a6700-real-camera-dumps-show-no-display-named-activity-and-the-0x0119-send-chain-is-static-and-linear.md": [
       "qemu-a6700"
     ],
-    "9630-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md": [
-      "l3-userspace",
-      "qemu-a6700"
-    ],
     "9630-libobj-o2a-media-models.md": [
-      "qemu-a6700"
-    ],
-    "9631-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md": [
+      "l3-userspace",
       "qemu-a6700"
     ],
     "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md": [
@@ -66556,6 +66554,12 @@
       "qemu-a6700"
     ],
     "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md": [
+      "qemu-a6700"
+    ],
+    "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md": [
+      "qemu-a6700"
+    ],
+    "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md": [
       "qemu-a6700"
     ],
     "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md": [
