@@ -28,8 +28,12 @@ _VENV_SITE = _ROOT / "venv" / "Lib" / "site-packages"
 if _VENV_SITE.is_dir() and str(_VENV_SITE) not in sys.path:
     sys.path.insert(0, str(_VENV_SITE))
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+except ImportError as exc:  # optional dependencies (requirements.txt notes)
+    raise SystemExit(f"wifi_native_monitor: {exc.name} is not installed; pip install opencv-python numpy "
+                     "(optional host tool dependencies)") from exc
 
 WIFI_FRAME_MAGIC = 0xA6405646
 WIFI_FRAME_HDR_FMT = "<IIIIQ"

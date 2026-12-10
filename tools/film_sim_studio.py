@@ -13,7 +13,10 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError as exc:  # optional dependency (requirements.txt notes)
+    raise SystemExit("film_sim_studio: numpy is not installed; pip install numpy (optional host tool dependency)") from exc
 from PIL import Image, ImageOps, ImageTk
 
 ROOT = Path(__file__).resolve().parents[1]

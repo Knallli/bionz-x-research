@@ -29,7 +29,10 @@ import json
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError as exc:  # optional dependency (requirements.txt notes)
+    raise SystemExit("motion_eval: numpy is not installed; pip install numpy (optional host tool dependency)") from exc
 from PIL import Image, ImageFilter
 
 ART = Path('artifacts/analysis/motion-eval')

@@ -10,7 +10,10 @@ import json
 import struct
 from pathlib import Path
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError as exc:  # optional dependency (requirements.txt notes)
+    raise SystemExit("build_arri_v4_sabin: numpy is not installed; pip install numpy (optional host tool dependency)") from exc
 
 SABIN_DIR = Path("firmware/extracted_a6400/firmware.tar_unpacked/0700_part_image/dev/nflasha15_unpacked/sabin")
 OUT_DIR = Path("artifacts/analysis/arri-v4-sabin")
