@@ -219,25 +219,24 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-09",
+    as_of="2026-12-10",
     latest=EvidenceRef(
-        evidence_id="E9633",
-        path="docs/evidence/9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md",
-        date="2026-12-09",
-        title="ILCE-6700 CP: ADF 0x014F goes through DataflowInfra SendVDF_UpdateYuv (cmd 0x0300); its AP senders are playback, auto-review and capture sequences, none reached in the co-sim",
+        evidence_id="E9772",
+        path="docs/evidence/9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md",
+        date="2026-12-10",
+        title="ILCE-6700 CP: mode-sequencer module 3 answers command 0x23 only when the lens interface reports \"no lens, idle\"; lens GPIO pairs come from Backup items map A lacks (overlay ms-lg) and the lens-detect line is modelled (cp-lens-detect-open); LIF leaves 0xF1 but parks in 0x13",
         demonstrated=(
-            "ILCE-6700 CP side, offline co-sim from rung e9590 (E9626-E9633). Sys-event 0 is unit-2 router input 15, registered at boot into a table, with no co-sim source (E9626). "
-            "The VPH_LINE enable is reached only through the group helper FUN_006bb1fc, and no caller enters it in the window (E9627). "
-            "The VPH_LINE callers are slots of line-out and HDMI vtables with no installer found statically (E9628). "
-            "The owner dumps name no display or DevPanel activity (E9629). "
-            "The DevPanel park is a kind table that reads no device state; release needs a class-2 or K=3 record, and neither occurs (E9637). "
-            "The class-3 accessor is rebuilt on every MTG tick and is not standing (E9638). The class-2 poster is UpdYuvPin vt+0x14, which runs in no window (E9632). "
-            "Cmd 0x014F reaches the CP through SendVDF_UpdateYuv, and its AP senders are not on the boot path (E9633)."
+            "ILCE-6700 AP/CP co-sim and static decodes (E9767-E9772), cold run e9772-c1 to epoch 38000 with the models default on. "
+            "The AP starts the rec-still transition and the CP answers command 0x409D once the camera V event is modelled (cp-camv-sync, E9767). "
+            "Capcon request 0x3003 fails on six Backup items absent from map A; the camera's own values are added as overlay ms-lg (E9768). "
+            "The MTG clock change is scheduled once the reference V interrupts INTID 0xCA/0xCD are modelled (cp-mtg-ref-tick, E9770). "
+            "SYS_EVENT op 3 is sent by av-cam on the AP from its camera V interrupt (sysv-camv-irq, E9771); the time-stamp exchange runs. "
+            "Mode-sequencer module 3 answers command 0x23 only when the lens interface is idle; with the lens GPIO Backup items and the cp-lens-detect-open line model, LIF leaves state 0xF1 (E9772)."
         ),
         boundary=(
-            "Offline QEMU co-sim and static decodes; no camera, USB, SD, /dev/mem, firmware or capture access. The release of the parked 0x0119 reply is not reproduced. "
-            "The source of unit-2 input 15, the invoker of UpdYuvPin vt+0x14 and the AP trigger of the 0x014F sequences are open. "
-            "No stand-in reply or pulse is added. Corrections: E9627 section 0 (the 0x6BB230 address), E9638 (the per-tick accessor is not standing), E9632 section 2 (refuted index chains) and E9633 section 1.1; map claim C9211 is retracted. A cold boot was not run."
+            "Offline QEMU co-sim and static decodes; no camera, USB, SD or /dev/mem access. Live view is not reached: the lens interface parks in sub-state 0x13 because word 0x194FD18 stays 0xB instead of 8 (F31-H18, open). "
+            "The model frequencies rest on one contract each (cp-camv-sync at 27 MHz vs E9648 at 54 MHz is open); the Backup bytes are a derived input and are not published. "
+            "Fenced probes are sufficiency claims only, never evidence."
         ),
         tier="OFFLINE QEMU + STATIC ANALYSIS (TECHNICAL CONTRACT)",
     ),
