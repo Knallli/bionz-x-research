@@ -347,3 +347,51 @@ addr = 0x33DE658
 name = "model::sequence_mode_transition::sequence_mode_transition"
 comment = "ctor (const ds_init_param&&), string 0x4188FE0; stores vptr 0x4F3A9E8; callers 0x33E16CC, 0x33E1834, 0x33E193C, 0x33E19F4, 0x33E1B28 (C9362)"
 evidence = ["E9755"]
+
+[[program.appfw.function]]
+addr = 0x34F6640
+name = "model::sequence_mode_transition::async_step_ev_cam_ready"
+comment = "async sub-step of enter_rec_still (GOT slot ELF 0x4E665A8; string 'EV CamReady'); ran to the call of 0x3598C44 at 0x34F68D8, which never returned in run e9766-g1. Name descriptive."
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x34F0548
+name = "model::sequence_mode_transition::async_infra_wrapper_bb_befor_set_bb_out"
+comment = "async sub-step of enter_rec_still (GOT slot ELF 0x4E57578); name from its __PRETTY_FUNCTION__ string; ran to its exit in run e9766-g1"
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x3598C44
+name = "infra_wrapper_imaging::set_crank_control_mode_public"
+comment = "string-less wrapper of detail::set_crank_control_mode 0x3601F24. Name descriptive."
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x3601F24
+name = "infra_wrapper_imaging::detail::set_crank_control_mode"
+comment = "name from __PRETTY_FUNCTION__ (infra_wrapper_imaging_ipsx_sa_dz_sp_pp_branch.cpp); sends 0x35F2360(0x90030001, {0x409D0005, in[0], value}, 0xC, 0x409D, &reply); the call at 0x36020A4 never returned in run e9766-g1 (the CP defers the reply to its VD handlers)"
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x35F2360
+name = "infra_wrapper_imaging::send_sync_request"
+comment = "(queue, payload, len, cmd, reply): synchronous request to the CP imaging queue 0x90030001. Name descriptive."
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x33754A0
+name = "model::i_sequence::await"
+comment = "await<unsigned,unsigned>: waits on the condvar at this+0x128 (mutex +0xF8) for two completion ids or 0x2000; the call at 0x350264C in enter_rec_still_mode_proc never returns in runs e9766-g1 and e9767-c1..c3 (return site ELF 0x3402650, 0 hits)"
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x3598A84
+name = "infra_wrapper_imaging::capcon_request_3003_public"
+comment = "string-less wrapper of 0x360278C; last call of the 'EV CamReady' step (call site ELF 0x33F691C); never returns in run e9767-c3. Name descriptive."
+evidence = ["E9767"]
+
+[[program.appfw.function]]
+addr = 0x360278C
+name = "infra_wrapper_imaging::detail::capcon_request_3003"
+comment = "synchronous request {u16 type 0, u16 id 0x3003, arg} to CP queue 0x90030001 through 0x35F2360; CP side: capcon businessif 0x4AA3AC event code 2. Name descriptive, the firmware name is unknown."
+evidence = ["E9767"]

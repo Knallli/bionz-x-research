@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-190
+Next free id: F-197
 
 Entry format:
 
@@ -268,7 +268,65 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: proposed
 - Occurrences:
   - 2026-12-10 E9755: `add cp label --addr 0xCF6A98 --data` (a 12-byte-stride handler table) is rejected with "undecodable"; a comment at the same address is not an alternative. The table (`0xCF6A98`) stays unnamed in the ledger and is described in C9360 only.
+  - 2026-12-10 E9767: three more data tables (`0xD4E3EC`, `0x10CA508`, `0xD7182C`) rejected as "undecodable" and six RAM objects (for example the deferred-reply records `0x15C0070` / `0x15C0080`) rejected as "outside-image"; they are named only in the record and in C9364 to C9366.
 - Idea: let `--data` skip the code-decodability check, or state which check failed and which kind to use for data tables.
+
+### F-190 `a6700_trace mmio --range` and `who-wrote` do not take an address range
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: `mmio --range` wants one integer and `who-wrote` rejects `LO-HI`; the whole MMIO list was dumped to a file and searched by hand for the three event units; about 4 turns.
+- Idea: accept `LO-HI` (or `ADDR --len N`) in both subcommands.
+
+### F-191 `a6700_trace never-ran` on an address inside a block reports the block count
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: `never-ran 0x4CED98` printed "ran x609" although the call before it never ran (the address is also a branch target); `0x4CED66` right before it "never ran". One wrong lead, 3 turns.
+- Idea: print whether the address is a block start in the trace and name the block that contained it; warn for a mid-block address.
+
+### F-192 Timer and event-unit registers are read one helper call at a time
+- Type: improvement
+- Category: turn-sink
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: reading the three event units (0xF4830000/0xF4840000/0xF4850000), the slot tables 0x17059EC / 0x1705D4C and the MTG generators at two rungs took about 10 `a6700_ram` calls with hand-made scripts (`mtg4.py`, word dumps).
+- Steps (turn-sink only): `a6700_ram --mmio` per unit, per rung; decode channel select / enable / input by hand; map MTG offsets to the firmware's generator names; about 10 turns.
+- Tool sketch (turn-sink only): `a6700_ram --rung R --cp-view evr|mtg` -> per unit: channels (input, enabled, handler from the slot table), timers (mode, value, handler), MTG generators by name with on/off and period.
+
+### F-193 Build command in `emulators/qemu-a6700/AGENTS.md` names a base tree path that this host does not have
+- Type: bug
+- Category: build
+- Status: partly done (emulators 0724702: the rules file notes the `q11.1.4/` location); open: the script does not find the tree itself
+- Occurrences:
+  - 2026-12-10 E9767: the documented base tree is not present on the WSL host (the pristine tree sits one directory deeper, under `q11.1.4/`); the first build failed with exit 2; one turn plus a search.
+- Idea: let `build_qemu.sh` find the base tree itself (or print the candidates it sees) instead of a path in the rules file.
+
+### F-194 `a6700_gate_run --rel-gate` needs a real library path and appends a comment that hides `regs=`
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: `--rel-gate appFw.so ...` with a bare name ends in a traceback; with a path it writes `NAME rel ... # file offset`, so options appended to the line are read as comment and were ignored (fixed by hand with sed); 2 turns.
+- Idea: resolve a bare module name through the run's module list; put the comment on its own line; accept `regs=`/`max=` as arguments.
+
+### F-195 `a6700_refs who` / `strings` take one address per call; ghidra-cp has no function at several handler entries
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: about 15 single-address calls for the SyncTask handlers; the Ghidra MCP answered "Function not found" for `0x4CAB38`, `0x4CDF60`, `0x4D0458`, so decompilation was not available and the handlers were read as disassembly (an ad-hoc `callees.py` listed their call targets).
+- Idea: accept several addresses; add a `callees` subcommand; create the missing functions in the derived Ghidra project from the ledger entries.
+
+### F-196 A model's time base is only testable by a full co-sim run
+- Type: improvement
+- Category: runs/rungs
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9767: `cp-camv-sync` needed three runs (c1 to c3) because two contract errors (timer value is a compare value, not a delay; camera V period is 33,366 us, not 16,683 us) only showed in the firmware's reaction. Both were readable before the first run: the firmware arms `latch + k * interval` and keeps its V period in a RAM record. About 2 extra runs and 12 turns.
+- Idea: a checklist line in the model rules: before the first run of a timer or sync model, read how the firmware computes the value it writes and which period it expects (timing records in rung RAM).
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)

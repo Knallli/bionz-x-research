@@ -7615,7 +7615,11 @@
         "C9290",
         "C9291",
         "C9302",
-        "C9303"
+        "C9303",
+        "C9364",
+        "C9367",
+        "C9368",
+        "C9369"
       ],
       "inactive_claims": [
         "C49",
@@ -7953,7 +7957,8 @@
         "C9355",
         "C9356",
         "C9357",
-        "C9362"
+        "C9362",
+        "C9363"
       ],
       "inactive_claims": [
         "C30",
@@ -8785,7 +8790,9 @@
         "C9285",
         "C9286",
         "C9287",
-        "C9288"
+        "C9288",
+        "C9365",
+        "C9366"
       ],
       "inactive_claims": [
         "C9211",
@@ -56393,6 +56400,57 @@
         "status": "verified-offline"
       }
     ],
+    "E9767": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9363",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9364",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9365",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9366",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9367",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9368",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9369",
+        "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
+        "status": "open"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65645,6 +65703,9 @@
       "qemu-a6700"
     ],
     "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md": [
+      "qemu-a6700"
+    ],
+    "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

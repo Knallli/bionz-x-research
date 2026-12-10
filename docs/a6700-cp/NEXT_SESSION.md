@@ -13,6 +13,19 @@ and maps. Edit emulator code only there, and split spanning work into two linked
 Strategy: two-process AP+CP co-sim with the critical path M0..M9 (FINDINGS section (c)). Progress metric: the M0 gate list and
 the scanout draw count, not the ring head.
 
+## F31 live-view path (E9767, 2026-12-10): current stop and next step
+
+- From rung `e9590` the AP starts the rec-still transition at about epoch 35105 and sends the live-view SetPath; F31-H9 and
+  F31-H10 are refuted (they held only for the window 81501..84000).
+- Without a camera V model the AP stalls on the CP reply of command 0x409D (F31-H12). The opt-in model `cp-camv-sync`
+  (emulators `0724702`, default off, contract and labels in E9767 section 4, row F31-H13) supplies the camera V event on
+  event unit 0. Run with `--cp-opt cp-vph-pnl-frame=on --cp-opt cp-camv-sync=on`; binary `bins/camv-d6ea5f05`.
+- Current stop (run `e9767-c3`, F31-H14): the AP blocks in the capcon request 0x3003 (`0x3598A84` -> `0x360278C`) sent at
+  about epoch 35342; the CP capcon sequence accepts it and never makes a reply pending.
+- Next step (static first): find the writer of the pending capcon reply id read by `0xB03036()` and the capcon step for
+  event code 2; candidates include the sync inputs that are not modelled (unit-0 event 0x19, unit-1 input 23, unit-2
+  input 0x13). No rung was saved from `e9767-c3`; a next run should save one after epoch 35350.
+
 ## Live camera data (E9566, 2026-12-06): start here for live-state work
 
 Summary: [FINDINGS.md](FINDINGS.md) section "Live camera state"; map: `python -m tools.research.knowledge_map query E9566`

@@ -351,6 +351,8 @@ records = [
   "E9750",
   # E9755 (static + stored run e9754-g1, 2026-12-10): the AP live-view VEF SetPath is sent by model::sequence_mode_transition, which does not run at f085-e81501; the unmodelled CP registers 0xF4810xxx, 0xF12500C0, 0xF100F014/0xF1010014 are not blockers (claims C9354-C9362).
   "E9755",
+  # E9767 (static + rung RAM + runs e9766-g1, e9767-c1..c3 from rung e9590, 2026-12-10): the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (INTID 0x25); opt-in model cp-camv-sync (emulators 8f9a96b, 0724702); with it the reply is sent and the AP stalls next in the capcon request 0x3003 (claims C9363-C9369).
+  "E9767",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6326,3 +6328,52 @@ entities = ["qemu.a6700-appfw"]
 status = "verified-offline"
 text = "E9755 [O, static, p9756; Ghidra addresses, ELF VA + 0x100000 (the note's '+0x10000' is a typo, its own examples use +0x100000)]: the constructor model::sequence_mode_transition::sequence_mode_transition(const ds_init_param&&) is Ghidra 0x33DE658 (strmap string 0x4188FE0, file offset 0x32DE658). Its direct callers (a6700_strmap callers) are 0x33E16CC, 0x33E1834, 0x33E193C, 0x33E19F4 and 0x33E1B28 (call sites 0x33E1770, 0x33E18C8, 0x33E1974, 0x33E1A98, 0x33E1B64), none with strings. It stores the vptr 0x4F3A9E8 (ELF 0x4E3A9E8; vtable header at 0x4F3A9D8, descriptor name N5model24sequence_mode_transitionE); slot 2 (+0x10) is run() 0x35096EC; slots 0 and 1 (0x350060C, 0x3500620) point into the middle of the function starting at 0x3500568 [I: thunk-like or a custom dispatch table]. Indirect calls are unresolved, so zero edges are not 'no callers'. The call sites of the five constructor callers (who builds the object at boot) are [U]."
 evidence = ["E9755"]
+
+[[claim]]
+id = "C9363"
+entities = ["qemu.a6700-appfw"]
+status = "verified-offline"
+text = "E9767 [O, runs e9766-g1 and e9767-c3 from rung e9590, log-only gates, cp-vph-pnl-frame=on; Ghidra addresses]: the AP creates model::sequence_mode_transition with kind 0x25 (~35088..35093), runs run() 0x35096EC (~35105..35111), enter_rec_still_mode_proc 0x35008FC (~35125..35130) and calls vef_set_path 0x35AE6F0 with value 1 (~35128..35132); the CP receives the type-0x0149 request and runs SendVEF 0x1CBD5C (~35134). The [O-neg] results of C9351 and C9357 hold only for their window 81501..84000; the readings 'no 0x0149 request is produced' (F31-H9) and 'the AP never starts the transition' (F31-H10) are refuted. The step then waits in model::i_sequence::await 0x33754A0 (call at ELF 0x340264C; return site ELF 0x3402650 has 0 hits in e9766-g1 and e9767-c1..c3)."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9364"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9767 [O, static + run e9766-g1 + rung RAM]: the awaited AP step ('EV CamReady', 0x34F6640) calls infra_wrapper_imaging::detail::set_crank_control_mode 0x3601F24, a synchronous request {0x409D0005, ..} to CP queue 0x90030001 (sender 0x35F2360). CP: ReceiverTaskFunc 0x4A7DC4 routes message type 5 to the dispatcher 0x351BA0 (handler table 0x10CA508, 0x14 per entry {pid, exec, 0, 0, check}; flag table 0xD7182C). 0x409D = SET_CRANK_CONTROL_MODE (check 0x356E84, exec 0x34D08C); the exec registers a deferred reply with 0x3491A0 (record 'next' 0x15C0080, callback 0x34D141). The reply needs 0x8BF768 (called from VD_Pre 0x4CB524: next -> current 0x15C0070) and 0x8BFB7E (called from 0xB03798 behind 0xB131E6, posted by HS_Main 0x4CDF60 at 0x4CED94 to worker 0x19B6224; it calls the callback and sends through 0x8BF428). [O-neg, e9766-g1 epochs 32900..36500] none of these ran and the AP return gate ELF 0x35020A8 has 0 hits; at rung f085-e81501 the record 0x15C0080 still holds {0x409D0001, 0x80000027, 0x80020002, 0x34D141}."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9365"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9767 [O, static cpapp-b.bin]: the CP has three identical event units at 0xF4830000 / 0xF4840000 / 0xF4850000 (table 0xD4E3EC, init 0x795804): +0x04 status, +0x08 write-1-to-clear, +0x0C mask, +0x10 enable, +0x20+4k channel latch, +0x40+4k input select, +0x60+4i input control, +0xE0 counter (read by 0x7955DE), +0xF4 timer status, +0xF8 timer enable, +0xFC timer write-1-to-clear, +0x110+8k timer mode, +0x114+8k timer value (0x271178). Event ISR 0x7958BE(unit) = INTID 0x25/0x27/0x29 (INT_NO_FRC0..2, name table 0xE8CB98) passes the channel latch to the handler (0x7956F6, 0x2710E0); timer ISR 0x795926(unit) = INTID 0x26/0x28/0x2A (INT_NO_RTG0..2) passes the armed value (0x795A4E). 0x795736(slot, event, flag, record) registers an event handler (unit = slot >> 3, channel = slot & 7, input = event & 31); 0x7957C4(slot, value, mode, record) starts a timer (unit = slot / 10). Callers arm latch + k * interval, so latch and timer value share one time base. Rung e9590: unit 0 has channel 0 on input 0x16, channel 3 on 0x15, channel 5 on 0x1D (enable 0x29); unit 1 channel 6 on 0x1E; unit 2 enable 0x7D."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9366"
+entities = ["qemu.a6700-cp-mtg"]
+status = "verified-offline"
+text = "E9767 [O, static + rung e9590 RAM; I where marked]: SyncTask.cpp per-frame chain. 'Liro Start' 0x4AAF3C registers the camera V handler CamV 0x4CAB38 on unit 0, channel 0, input 22 (0x795736(0, 0x16, 1, ..) at 0x4AB5CE). CamV samples MTG VFC counter 0 (0xB0B7FE -> 0x52CE54(0), 0xF5411414), registers VD_Pre 0x4CB524 and HS_Main 0x4CDF60 and arms unit-0 timer 1 for int_HS 0x4D0458 at latch + [timing+0x34]. int_HS adds 1 to the HS count 0x10E02CC and re-arms itself at its armed value + [timing+0x34] while the count is below 7 (3 when byte 0x19B62E8 is set); once 2 + byte 0x1698961 >= byte 0x1698960 (4) it sets byte 0x1698968 = 1. CamV expects count 7 at each event, else logs 'FW: HS jump %d %d/%dV', and clears count and both bytes. HS_Main posts the reply step 0xB131E7 only when byte 0x1698968 is non-zero (0x4CEBAE..0x4CEBB8). Timing record at 0x1695970 (pointer 0x16A3CF4): +0x2C = 33366, +0x30 = 8341, +0x34 = 4170; [I] +0x2C is the camera V period in us = 900,900 / 27 MHz, while every MTG camera generator (CAMLV +0x878, CAM0_1 +0x888, CAM0_2 +0x898, CAM1_1 +0x8A8, CAM1_2 +0x8B8, DMYCAMLV/0/1 +0x8C8/+0x8D8/+0x8E8; names from the firmware debug command table) holds 0x800DBF23 = 900,900 clocks."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9367"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = "E9767 model contract of cp-camv-sync (emulators 8f9a96b + 0724702, opt-in, default off, listed as unverified-model in tests/test_a6700_default_on.py): while bit 31 of MTG CAM0_1 0xF5410888 is set, every (reg & 0x3FFFFFF) + 1 clocks of 27 MHz [I: firmware V period 33,366 us, C9366; not the 54 MHz reading of E9648 for VPH_PNL/RECV, relation U] the model adds 1 to VFC0 MAIN_L[23:0] 0xF5411414 while VFC_EN bit 0 is set [I], sets the status bit of each enabled unit-0 channel that selects input 22 [O register contract; A: input 22 is the V sync of CAM0_1, the firmware does not name the wiring] and stores the unit counter in that channel's latch; INTID 0x25 and 0x26 follow the status words [O]. The unit-0 counter +0xE0 runs in 1 us steps [I] from 0 at the model's first run start, free-running [A; a restart at an event is U and gives the same firmware arithmetic]; a timer with a non-zero mode expires when the counter equals its value [O that the value is a compare value in the latch's time base; mode bits 1, 3, 0x41 not decoded, U]. No other register, memory or reply."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9368"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9767 [O, runs from rung e9590, epochs 32900..38000, cp-vph-pnl-frame=on cp-camv-sync=on, log-only gates]: e9767-c1 (first contract: timer value as a delay, period 16,683 us; binary camv-64a8b813): CamV x305, VD_Pre x305, HS_Main x609, but int_HS twice per event and 0x4CEBBC, 0xB131E6, 0x8BFB7E, 0x34D140 0 hits; the firmware armed timer 1 with 4170, 8340, 12510 in one frame. e9767-c2 (compare timers, period 16,683 us; camv-89f2ffab): int_HS x1216, 'HS jump' path 0x4CADE0 x304 in 304 events, 0x4CEBBC 0 hits. e9767-c3 (final contract, period 33,366 us; camv-d6ea5f05 = emulators 0724702): CamV x152, int_HS x1063 (7 per event), 0x4CEBBC x152, 0xB131E6 x152, 0x8BFB7E x152, 'HS jump' and int_HS timing-error paths 0 hits; the 0x409D callback 0x34D140 runs at ~35295, the reply {1, 0x409D, 0x80000027, 0xF000} is sent through 0x8BF428 and the AP's set_crank_control_mode returns (ELF 0x35020A8 x1, ~35294). c1 and c2 are failed contracts, kept as receipts."
+evidence = ["E9767"]
+
+[[claim]]
+id = "C9369"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9767 next blocker [O, run e9767-c3; U where marked]: after 0x409D the AP step continues (ELF return sites 0x33F68E4, 0x33F690C ran; CP dispatches 0x4000 with a deferred reply at ~35333 and 0x4072 at ~35340) and then blocks in 0x3598A84 -> 0x360278C, a synchronous request {type 0, id 0x3003, arg} to CP queue 0x90030001 sent at ~35342: its return site ELF 0x33F6920, the 'EV CamReady' log and the await return ELF 0x3402650 never ran to epoch 38000 [O-neg]. CP: ReceiverTaskFunc 0x4A7DC4 routes type 0 to the capcon businessif 0x4AA3AC ('CapconExec'), id 0x3003 -> event code 2 (0x4AA460) posted to queue 0x900302D9; tsk_capcon_sequence 0x4AA9E0 -> event dispatcher 0x4A81D8 -> handler 0xB03D54 took its accepted path (0xB03DB6, 0xB03DD6, 0xB03E18) at ~35344. CapconReply 0x4AA6C4 never ran; its caller in the per-HS reply step 0xB03798 runs only when 0xB03036() returns a pending id, and the blocks 0xB037A6..0xB037BA never ran in 152 calls [O-neg]. [U] the meaning of request 0x3003, what the capcon sequence does for event code 2 and what makes a reply pending; the unit-0 event 0x19 handler 0x4CB300, the unit-1 input-23 handler 0x4CB4A8 and the unit-2 input-0x13 handler 0x4D07E8 have 0 hits (those inputs are not modelled)."
+evidence = ["E9767"]

@@ -1381,3 +1381,166 @@ evidence = ["E9755"]
 addr = 0x691F48
 text = "bl 0x1C2204 with r3 = 1, r1 = 0x92840748; request [req+2] = 0x0422 (debug command, C9360)"
 evidence = ["E9755"]
+
+[[function]]
+addr = 0x351BA0
+name = "LiroSeq_CommandDispatch"
+comment = "dispatcher of queue 0x90030001 commands: pid = u16 [msg+2]; flag table 0xD7182C ({pid, flags}, 8 B); handler table 0x10CA508 stride 0x14 {u16 pid, exec, word, word, check}; calls check at 0x351C9E and exec at 0x351CAA. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x34D08C
+name = "Exec_SetCrankControlMode"
+comment = "exec of command 0x409D; log 'FW: SET_CRANK_CONTROL_MODE[ImgFr:%d Trig:%d Term:%d Quality:%d]'; stores [msg+8..0xB] to state 0x15BF360+0x1D0..0x1DC, calls 0x8BE9F6(0x2051), then registers the deferred reply 0x3491A0(pid, seq, src, cb 0x34D141). Ran once at ~35285 in run e9766-g1. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x356E84
+name = "CheckSetCrankControlMode"
+comment = "check of command 0x409D (firmware name string; fields image_frame_rate, slow_rec_trigger, slow_rec_term, slow_rec_quality)"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x3491A0
+name = "LiroSeq_RegisterDeferredReply"
+comment = "(pid, seq, src, cb): fills the 'next' record 0x15C0080 {u8 active, u16 pid @+2, seq @+4, src @+8, cb @+0xC}; logs 'FW: receive[0x%x,0x%x] before comp[0x%x,0x%x] (FAILED)/(QUEUEING)' when one is pending. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x34D140
+name = "SetCrankControlMode_ReplyCb"
+comment = "deferred-reply callback of 0x409D: returns 0xC (reply status 0xF000) when state byte +0x942 != 0 and [ctx+4]->[+0x14] == state[+0x3B4] and [ctx+4]->[+0x11] == state[+0x3B0]. Never ran in e9766-g1. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x8BF768
+name = "LiroSeq_DeferredReply_Latch"
+comment = "called from VD_Pre (0x4CBB08): lock 0x24, memcpy(state -> 0x15BF360, 0xD10), moves record next 0x15C0080 -> current 0x15C0070 when current.cb == 0. Never ran in e9766-g1. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x8BFB7E
+name = "LiroSeq_DeferredReply_Run"
+comment = "called from 0xB037E8 (fn 0xB03798 <- 0xB131E6, registered by HS_Main at 0x4CED80): calls current.cb(0xB12030(), 0x17BBCDC); on non-zero builds the reply {1, pid, seq} and tail-calls the sender 0x8BF428. Never ran in e9766-g1. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4CAB38
+name = "SyncTask_CamV"
+comment = "camera V handler (SyncTask.cpp; strings 'FW: CamV [%d]', 'int_HS0', 'FW: DmyCamOutVDly', 'FW: LongV detected frc_vd'); r0 = event latch; samples VFC counter 0 (0xB0B7FE); registers VD_Pre 0x4CB525, HS_Main 0x4CDF61 and 0x4CF1BD through 0x503F14 on object 0x19B61C4, router events 0x19 (0x4CB301) and 0x37 (0x4CB4A9), and arms unit-0 timers 1 and 0 (0x7957C4 at 0x4CB16A / 0x4CB1FA). Registered by Liro Start at 0x4AB5CE on unit 0 channel 0 input 22. Never ran up to epoch 81501 (byte 0x1A679DB = 0). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4CB524
+name = "SyncTask_VD_Pre"
+comment = "per-frame handler (strings 'VD_Pre S', 'FW: VD_Pre: start delayed %dV => %dV %dus', 'S AFMAP'); calls 0x8BF768 at 0x4CBB08. Never ran in e9766-g1."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4CDF60
+name = "SyncTask_HS_Main"
+comment = "per-HS handler (SyncTask.cpp; 'HS%lu_Mai S', 'FW: HS_Main#3 wait timeout %dV'; EC/LC/YC/TC/LENS steps); registers 0xB131E7 at 0x4CED80. Never ran in e9766-g1."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4AAF3C
+name = "Liro_Start"
+comment = "SYS_EVENT_START handler ('Liro Start. IsPALMenu=%x, system_delay=...', Init_* steps); pointer word 0xE8F8E4; registers SyncTask_CamV at 0x4AB5CE with 0x795736(0, 0x16, 1, {0x62ACA9, 0, 0x4CAB39, 0, 0}) and 0x4D07E9 on event 0x53 at 0x4AB5F4. Ran before rung e9590."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x795736
+name = "Frc_RegisterEvent"
+comment = "(slot 0..0x17, event, flag, record): unit = slot >> 3 must equal event >> 5, channel = slot & 7, input = event & 31; table 0x17059EC (0x24 per slot: unit, channel, input (0xFF = free), flag, 5-word callback record); writes input select +0x40+4*ch (0x270E00), input control +0x60+4*input (0x270E94) and enable (0x7955F0). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x7958BE
+name = "Frc_EventIsr"
+comment = "(unit): reads status +0x04, writes it to +0x08, calls each set channel's callback (0x7956F6) with r1 = latch +0x20+4*ch (0x2710E0). Stubs 0x7958B8/0x795914/0x79591A = unit 0/1/2 = INTID 0x25/0x27/0x29 (INT_NO_FRC0/1/2, records 0xE8BBAC..). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x795926
+name = "Rtg_TimerIsr"
+comment = "(unit): reads timer status +0xF4, per set bit stops the timer (0x27126C), clears +0xFC and calls the slot callback (table 0x1705D4C, 0x20 per slot, 10 per unit). Stubs 0x795920/0x795984/0x79598A = unit 0/1/2 = INTID 0x26/0x28/0x2A (INT_NO_RTG0/1/2). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x7957C4
+name = "Rtg_StartTimer"
+comment = "(slot 0..0x1D, value, mode, record): unit = slot / 10, timer = slot % 10; stores the callback record in table 0x1705D4C and starts the timer (0x271178: +0x114+8k value, +0x110+8k mode); the value is a compare value in the time base of the channel latch (callers arm latch + k * interval), and the timer callback gets the armed value in r1 (0x795A4E). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4D0458
+name = "SyncTask_int_HS"
+comment = "timer callback of unit-0 timer 1 (strings 'int_HS%lu', 'FW: int_HS timing error %d/%dV->%d/%dV'); r0 = armed value; HS count 0x10E02CC += 1; re-arms itself with 0x7957C4(1, r0 + [timing+0x34] * (1 or 2), 1, ..) while the count is below 7 (3 when byte 0x19B62E8 != 0); every second count bumps byte 0x1698961 and sets the reply-step byte 0x1698968 = 1 once 2 + that byte >= byte 0x1698960 (4 at rung e9590). Registered by SyncTask_CamV at 0x4CB136."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x795804
+name = "Frc_Init"
+comment = "init of the three units: 0xF49300EC = 0, 0xF49300E4 = 0, 0xF49300E8 = 0x17, +0xF8 = 0x3FF / +0x100 = 0 per unit, table resets, then 0xF49300EC = 1 (0x7955C6); called from 0x1533B8. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x795800
+name = "Frc_GetCounter"
+comment = "(unit): b.w 0x7955DE, returns the unit word +0xE0 (343 direct callers). Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0xB0B7FE
+name = "SyncTask_SampleCamV"
+comment = "(latch, n, out): out[8] = latch, out[0] = out[4] = VFC counter 0 (0x52CE54(0)), out[0xC] = 0xB7F510(0xE) == 1; called first by SyncTask_CamV at 0x4CAC5E. Name descriptive."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0xB7FD66
+name = "Mtg_SetCam0_1_OnOff"
+comment = "bit 31 of MTG 0xF5410888 (debug command 'mtg_set_cam0_1_onoff'); period field bits 25:0 set by 0xB7FDC6"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4A7DC4
+name = "Liro_ReceiverTaskFunc"
+comment = "receiver of queue 0x90030001 ('FW: ReceiverTaskFunc osal err:%d'): message type byte 5 -> LiroSeq_CommandDispatch 0x351BA0, type 0 or 2 -> capcon businessif 0x4AA3AC; sender ids 0x7A0020 / 0x7A0029 / 0xDC0000 / 0x1C00990 go to 0xB03906 / 0xB03904 / 0xB03908"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4AA3AC
+name = "CapconBusinessIf_Exec"
+comment = "api/capcon_api_businessif.cpp 'CapconExec': request id 0x3000 + n (n <= 0x32) -> jump table -> event code, posted as {0, code, [msg+4], src} to queue 0x900302D9 (0x4AA32C); id 0x3003 -> code 2 (0x4AA460)"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4AA9E0
+name = "tsk_capcon_sequence"
+comment = "task body (tsk/tsk_capcon_sequence.cpp): receives queue 0x900302D9 and calls the event dispatcher 0x4A81D8 with the object 0xB03BA8(0x199E634)"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4A81D8
+name = "Capcon_EventDispatcher_perform"
+comment = "EventDispatcher.cpp 'perform': handler = [obj + 4 + 4 * msg[0]], calls its vtable slot 0 with msg+4"
+evidence = ["E9767"]
+
+[[function]]
+addr = 0x4AA6C4
+name = "CapconReply"
+comment = "api/capcon_api_cam.cpp 'CapconReply'; callers 0xB037BA (per-HS reply step 0xB03798, when 0xB03036() != 0) and 0x469D7A. Never ran in run e9767-c3."
+evidence = ["E9767"]
+
+[[function]]
+addr = 0xB03798
+name = "SyncTask_HS_ReplyStep"
+comment = "body behind 0xB131E6 (posted by SyncTask_HS_Main): sends a pending capcon reply (0xB03036() -> CapconReply 0x4AA6C4, 0xAFFF -> 0xB06E64), then runs the deferred command reply 0x8BFB7E. Name descriptive."
+evidence = ["E9767"]
+
+[[label]]
+addr = 0x10E02CC
+name = "SyncTask_HS_Count"
+data = true
+comment = "u32 HS count within the camera V: SyncTask_CamV expects 7 (3 when byte 0x19B62E8 != 0) and logs 'FW: HS jump %d %d/%dV' otherwise, then stores 0; SyncTask_int_HS adds 1"
+evidence = ["E9767"]

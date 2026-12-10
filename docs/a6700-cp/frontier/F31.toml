@@ -10,9 +10,9 @@
 
 [frontier]
 id = "F31"
-statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8)."
+statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8). E9767: from rung e9590 the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (F31-H12); with the opt-in model cp-camv-sync (F31-H13) the reply is sent and the AP stalls next in the capcon request 0x3003 (F31-H14, current stop)."
 updated = "2026-12-10"
-facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755"]
+facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755", "E9767"]
 
 [[hypothesis]]
 id = "F31-H1"
@@ -117,10 +117,11 @@ text = "If the CP ISR for INTID 290 reads the pin level and compares it with the
 [[hypothesis]]
 id = "F31-H9"
 statement = "Sub-blocker of F31-H8: at f085-e81501 no request of type 0x0149 reaches the CP bbcon receive queue 0x92840747 (ReceiverTaskFunc 0x1BBDD8), so the businessif arm that makes event 0xB1 (and with it the live-view SetPath, index 5) is never entered. The producer of a type-0x0149 request is unidentified: either a CP task that copies the type from another message, or an AP uipc message that the CP forwards to queue 0x747."
-status = "open"
+status = "refuted"
+reason = "Run e9766-g1 from rung e9590: the type-0x0149 request reaches the CP and SendVEF 0x1CBD5C runs at about epoch 35135; the zero hits of e9748-g1 only cover the window 81501..84000, long after the request."
 evidence_for = ["E9750", "C9351", "C9352", "E9755", "C9356", "C9357"]
-evidence_against = []
-owner_note = "[O-neg] run e9748-g1: the gate after the receive (0x1BBDF4) has 0 hits in epochs 81501..84000, and so do all 13 downstream gates (C9351). [O-neg, static] none of the 23 sites of the constant 0x149 sits near a queue-0x747 send; 0x6886B2 is a log tag (C9352). [I] queue 0x92840747 is a common CP input (265 construction sites of the constant). E9755: [O] the live-view SetPath on the AP is sent through infra_wrapper_bb::detail::vef_set_path 0x35AE6F0 <- wrapper 0x3594DC4 <- the sequence_mode_transition enter_*_mode_proc steps (enter_rec_still_mode_proc 0x35008FC, enter_rec_movie 0x3504888, ...) (C9356); [O-neg] run e9754-g1 has 0 hits at the transition run, the enter steps and vef_set_path in the same window (C9357), so the AP producer never starts (new row F31-H10). [O] the CP caller 0x691F48 of 0x1C2204 is a debug command with [req+2] = 0x0422, not a 0x0149 source (C9360, refutes the E9749 lead); ReceiverTaskFunc has a second Request call 0x1BBFA0 with r3 = 1 (C9354). [U] the AP id that maps to type 0x0149 (id table not checked); who writes u16 [req+2] = 0x0149 on the CP."
+evidence_against = ["E9767", "C9363"]
+owner_note = "E9767 (C9363): [O] runs e9766-g1 and e9767-c3 show the 0x0149 request and SendVEF at ~35134. The producer is the AP mode transition (C9356). Refuted as a blocker; what follows is F31-H12. Earlier note: [O-neg] run e9748-g1: the gate after the receive (0x1BBDF4) has 0 hits in epochs 81501..84000, and so do all 13 downstream gates (C9351). [O-neg, static] none of the 23 sites of the constant 0x149 sits near a queue-0x747 send; 0x6886B2 is a log tag (C9352). [I] queue 0x92840747 is a common CP input (265 construction sites of the constant). E9755: [O] the live-view SetPath on the AP is sent through infra_wrapper_bb::detail::vef_set_path 0x35AE6F0 <- wrapper 0x3594DC4 <- the sequence_mode_transition enter_*_mode_proc steps (enter_rec_still_mode_proc 0x35008FC, enter_rec_movie 0x3504888, ...) (C9356); [O-neg] run e9754-g1 has 0 hits at the transition run, the enter steps and vef_set_path in the same window (C9357), so the AP producer never starts (new row F31-H10). [O] the CP caller 0x691F48 of 0x1C2204 is a debug command with [req+2] = 0x0422, not a 0x0149 source (C9360, refutes the E9749 lead); ReceiverTaskFunc has a second Request call 0x1BBFA0 with r3 = 1 (C9354). [U] the AP id that maps to type 0x0149 (id table not checked); who writes u16 [req+2] = 0x0149 on the CP."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -130,10 +131,11 @@ text = "Find the writer of the u16 at [req+2] among the CP senders to queue 0x92
 [[hypothesis]]
 id = "F31-H10"
 statement = "The AP never starts model::sequence_mode_transition (the sender of the live-view VEF SetPath through infra_wrapper_bb::vef_set_path) into rec-still at f085-e81501, so no live-view request reaches the CP bbcon queue 0x92840747; the cause is something the AP sequence waits on after about epoch 81684."
-status = "open"
+status = "refuted"
+reason = "Run e9766-g1 from rung e9590: sequence_mode_transition is created (~35088), run() 0x35096EC, enter_rec_still_mode_proc 0x35008FC and vef_set_path 0x35AE6F0 all run by ~35132; the zero hits of e9754-g1 only cover the window 81501..84000."
 evidence_for = ["E9755", "C9356", "C9357"]
-evidence_against = []
-owner_note = "[O-neg] run e9754-g1 (epochs 81501..84000): 0 hits at sequence_mode_transition::run 0x35096EC, enter_rec_still_mode_proc 0x35008FC (+ call site 0x3500A40), enter_rec_movie 0x3504888, enter_still_play 0x34FAA08 and vef_set_path 0x35AE6F0 (ELF VA gates); the appFw message poll hit 36 times, epochs 81504..81684. [O] vef_set_path has one caller (0x3594DC4) whose callers are the enter_*_mode_proc steps; run is slot 2 of the vtable 0x4F3A9E8 with no direct caller. [U] whether the poll really stops (gate cap max=20); what constructs and starts the transition object; what the AP waits on."
+evidence_against = ["E9767", "C9363"]
+owner_note = "E9767 (C9363): the transition starts and then waits in i_sequence::await for the 'EV CamReady' step (F31-H12). The reading 'waits on something after ~81684' is withdrawn. Earlier note: [O-neg] run e9754-g1 (epochs 81501..84000): 0 hits at sequence_mode_transition::run 0x35096EC, enter_rec_still_mode_proc 0x35008FC (+ call site 0x3500A40), enter_rec_movie 0x3504888, enter_still_play 0x34FAA08 and vef_set_path 0x35AE6F0 (ELF VA gates); the appFw message poll hit 36 times, epochs 81504..81684. [O] vef_set_path has one caller (0x3594DC4) whose callers are the enter_*_mode_proc steps; run is slot 2 of the vtable 0x4F3A9E8 with no direct caller. [U] whether the poll really stops (gate cap max=20); what constructs and starts the transition object; what the AP waits on."
 
 [hypothesis.discriminator]
 kind = "static"
@@ -148,3 +150,43 @@ reason = "Static decodes show fail-silent reads: 0xF12500C0 is a read-to-ack eve
 evidence_for = []
 evidence_against = ["E9755", "C9358", "C9359"]
 owner_note = "[I] p9748/p9750: no retry, no wait and no control-flow change on a read of 0 at 0x72507C (0x725948 returns success) and 0xBDE9F2 (0xBDEDB0/0xBDEE5A); the 0xF4810xxx block is unnamed (no strings) and its poller of +0x180 was not found statically [U]. Modelling the registers may matter for fidelity (missed event reports, zero readings) but not for this blocker."
+
+[[hypothesis]]
+id = "F31-H12"
+statement = "From rung e9590 the AP rec-still entry stalls on the CP reply of command 0x409D (SET_CRANK_CONTROL_MODE): the reply is deferred to the per-frame SyncTask steps VD_Pre and HS_Main, which the camera V handler CamV 0x4CAB38 registers, and nothing raises the camera V event on event unit 0 (0xF4830000 channel 0, input 22, INTID 0x25). Missing hardware model."
+status = "supported"
+evidence_for = ["E9767", "C9364", "C9365", "C9366", "C9368"]
+evidence_against = []
+owner_note = "[O] e9766-g1: 0x409D sent at ~35285, never answered; CamV, VD_Pre, HS_Main, 0x8BF768, 0x8BFB7E 0 hits; rung f085-e81501 still holds the pending record 0x15C0080. [O] e9767-c3 with cp-camv-sync=on: the reply is sent at ~35295 and the AP call returns. Resolved for runs with the opt-in model; the default path is unchanged (the model is not verified, F31-H13)."
+
+[hypothesis.discriminator]
+kind = "trace-query"
+tool = "a6700_gate_run from rung e9590 with --cp-opt cp-camv-sync=on and the gate files e9767c2_cp_gates.txt / e9767_ap_gates.txt (done: e9767-c3)"
+text = "Done. With the camera V model the 0x409D callback 0x34D140 runs and the AP return gate ELF 0x35020A8 is hit; without it (e9766-g1) neither happens."
+
+[[hypothesis]]
+id = "F31-H13"
+statement = "Model contract of cp-camv-sync (needed for default-on): unit-0 event input 22 is the camera V sync of MTG CAM0_1 with a period of 900,900 clocks of 27 MHz (33,366 us), VFC counter 0 counts it, the channel latch holds the unit counter (+0xE0, 1 us, free-running) at the event and the unit-0 timers are compare matches against that counter."
+status = "open"
+evidence_for = ["E9767", "C9366", "C9367", "C9368"]
+evidence_against = []
+owner_note = "[O] register contract, latch and timer value share one time base, firmware V period 33,366 us and 7 int_HS per V (C9365, C9366); e9767-c3 runs without 'HS jump' or int_HS timing errors, e9767-c1/c2 (other contracts) do not. [A] input 22 = CAM0_1 (wiring not named by the firmware; all camera generators hold the same word). [I] 27 MHz for this generator against the 54 MHz reading of E9648 for VPH_PNL/RECV [U which is right, or whether input 22 sees every second period]. [A] free-running counter; [U] timer mode bits 1, 3, 0x41; [U] inputs 0x15 and 0x1D of unit 0 and event 0x19."
+
+[hypothesis.discriminator]
+kind = "camera"
+needs_go_ahead = true
+tool = "tools/camera_debugger.py (owner, read-only)"
+text = "One owner read on an ILCE-6700 in shooting mode: 0xF5410888, 0xF5411414 and 0xF48300E0 / 0xF4830020 twice, 1 s apart (CP MMIO, read-only; per-address go-ahead under devmem_policy). About 30 VFC0 increments per second and a latch that follows the counter confirm the period and the time base. Static alternative: decode the clock source of the MTG camera generators against the E9648 period table."
+
+[[hypothesis]]
+id = "F31-H14"
+statement = "Current stop with cp-camv-sync=on: the AP 'EV CamReady' step blocks in the synchronous capcon request {type 0, id 0x3003} to CP queue 0x90030001 (0x3598A84 -> 0x360278C, sent at ~35342). The CP turns it into event code 2 for tsk_capcon_sequence (queue 0x900302D9), which accepts it but never makes a capcon reply pending, so CapconReply 0x4AA6C4 is never sent and no frame reaches the display path."
+status = "open"
+evidence_for = ["E9767", "C9369"]
+evidence_against = []
+owner_note = "[O-neg] e9767-c3 to epoch 38000: AP return site ELF 0x33F6920 and await return ELF 0x3402650 never ran; CapconReply never ran; the pending-reply blocks 0xB037A6..0xB037BA in the per-HS reply step 0xB03798 never ran in 152 calls. [O] the handler 0xB03D54 took its accepted path at ~35344. [U] the meaning of request 0x3003, the capcon state machine for event code 2 and what sets the pending id read by 0xB03036(); candidates are a capture-sequence state, a sensor or front-end reply, or one of the sync events that are not modelled (unit-0 event 0x19 -> 0x4CB300, unit-1 input 23 -> 0x4CB4A8, unit-2 input 0x13 -> 0x4D07E8, all 0 hits)."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "a6700_disasm / a6700_refs on 0xB03036 (pending capcon reply), its writers, the capcon handler object 0x199E6CC (vtable 0xE55D50, queues 0x199E6E0 / 0x199E710) and the second CapconReply caller 0x469958; then one finding run from rung e9590 with cp-camv-sync=on and gates on the writer of the pending id"
+text = "Find what stores the pending reply id that 0xB03036() returns and which capcon step for event code 2 leads there. If the step waits for a hardware event (a sync input, a sensor or lens reply), that is the next missing model and needs its own contract; if it waits for another AP request, trace the AP side. A run is useful only after the writer is known."
