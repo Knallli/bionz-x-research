@@ -1887,3 +1887,27 @@ addr = 0xA78B50
 name = "LIF_State_Clear_Init"
 comment = "LIF init branch (caller FUN_00A75756 <- LIF_Init 0x400CC0): zeroes the 0x194FD10/0x1A6444x region; FD4A=(item 0x51003A != 0), FD4C, FD4B=FD4A; FD49 from item 0x1250007 (map-B retail = 1); FD60/64/68 from FUN_00628C46; FD56 from item 0x92001B; FD59 from queue 0x92A2482F probe."
 evidence = ["E9775"]
+
+[[function]]
+addr = 0x558AC4
+name = "osal_snd_msg"
+comment = "osal_snd_msg (string 0x558CA0, 636 callers): queue id = 16-bit local QID (param and 0xFFFF) plus domain bits; 0x9xxxxxxx-pattern ids route through the hook [0x19CA468] (UIPC strings). 0x008F013A -> local QID 0x013A, the busiest queue of the co-sim run (E9776)."
+evidence = ["E9776"]
+
+[[function]]
+addr = 0x559334
+name = "osal_rcv_msg_tmo"
+comment = "osal_rcv_msg_tmo (string 0x559584 in its literal pool, 251 callers). No caller in the 0xBF board region: the board handlers are not osal-registered (E9776)."
+evidence = ["E9776"]
+
+[[function]]
+addr = 0x670F6C
+name = "Status_Record_Send"
+comment = "Typed status-record sender to QID 0x013A (class 0xC0, 0x18-byte payload); 17 siblings at 0x6708B4..0x67103C. Part of the telemetry family that makes QID 0x013A the busiest queue of the run (E9776)."
+evidence = ["E9776"]
+
+[[function]]
+addr = 0xB7ED80
+name = "Status_Snapshot_Send"
+comment = "Sends the 12-byte status snapshot (params parked at 0x16ABC08..10) to QID 0x013A as class 0x289; telemetry family (E9776)."
+evidence = ["E9776"]

@@ -68,6 +68,10 @@
   event-2 retry passes the 0xB->8 step of `LIF_SubState_Machine` (`FUN_004001B4` returns 1 with
   FD4A=FD4B=arg=0). In co-sim no message is ever built for queue `0x8F013A`, so the flag never sets
   and the park after the 100-retry TIME OUT is the correct behaviour of the modelled environment. [I]
+  **Corrected by E9776:** records ARE built for that id — it is local QID `0x013A`, the busiest queue of
+  the run (35886 sends from 84 producers, telemetry classes 0xC0/0x289) — but no board-event record
+  (class 0x28, `Board_Event_Post`) is ever posted, and the pin handler never runs, so the flag never
+  sets and the conclusion stands.
 - F31-H20 **decided**. Remaining unknowns: what fills the board struct (`[msg+0x184..0x186]`) on real
   hardware, and the exact receiver/dispatcher of queue `0x8F013A` that calls the table-`0xE82270`
   handlers with the big struct pointer.

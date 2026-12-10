@@ -7708,7 +7708,8 @@
         "C9382",
         "C9383",
         "C9384",
-        "C9385"
+        "C9385",
+        "C9386"
       ],
       "inactive_claims": [
         "C49",
@@ -57250,6 +57251,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9776": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9386",
+        "file": "9776-a6700-local-qid-0x013a-is-the-busiest-queue-of-the-run-with-35886-telemetry-records-from-84-producers-but-board-event-post-never-fires-its-callers-are-board-ops-an-empty-mount-never-triggers.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66717,6 +66727,9 @@
       "qemu-a6700"
     ],
     "9775-a6700-fd49-1-is-the-map-b-retail-value-and-the-ca-notify-producer-is-the-cp-board-daemon-0xbf17de-on-the-e9437-boot-chain-posting-via-0xbf2a46-to-queue-0x8f013a.md": [
+      "qemu-a6700"
+    ],
+    "9776-a6700-local-qid-0x013a-is-the-busiest-queue-of-the-run-with-35886-telemetry-records-from-84-producers-but-board-event-post-never-fires-its-callers-are-board-ops-an-empty-mount-never-triggers.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
