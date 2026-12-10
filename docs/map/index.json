@@ -7949,7 +7949,11 @@
         "C9221",
         "C9230",
         "C9231",
-        "C9246"
+        "C9246",
+        "C9355",
+        "C9356",
+        "C9357",
+        "C9362"
       ],
       "inactive_claims": [
         "C30",
@@ -8905,7 +8909,12 @@
         "C9350",
         "C9351",
         "C9352",
-        "C9353"
+        "C9353",
+        "C9354",
+        "C9358",
+        "C9359",
+        "C9360",
+        "C9361"
       ],
       "inactive_claims": [
         "C9202",
@@ -56319,6 +56328,71 @@
         "status": "verified-offline"
       }
     ],
+    "E9755": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9354",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9355",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9356",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9357",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9358",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9359",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9360",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9361",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9362",
+        "file": "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65568,6 +65642,9 @@
       "qemu-a6700"
     ],
     "9750-a6700-cp-live-view-setpath-chain-is-not-entered-at-f085-e81501-no-request-reaches-the-bbcon-receive-queue.md": [
+      "qemu-a6700"
+    ],
+    "9755-a6700-ap-live-view-vef-set-path-is-sent-by-sequence-mode-transition-which-never-runs-in-the-window-and-the-unmodelled-cp-registers-are-not-blockers.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

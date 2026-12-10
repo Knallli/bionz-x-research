@@ -12,7 +12,7 @@
 id = "F31"
 statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8)."
 updated = "2026-12-10"
-facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671"]
+facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755"]
 
 [[hypothesis]]
 id = "F31-H1"
@@ -118,11 +118,33 @@ text = "If the CP ISR for INTID 290 reads the pin level and compares it with the
 id = "F31-H9"
 statement = "Sub-blocker of F31-H8: at f085-e81501 no request of type 0x0149 reaches the CP bbcon receive queue 0x92840747 (ReceiverTaskFunc 0x1BBDD8), so the businessif arm that makes event 0xB1 (and with it the live-view SetPath, index 5) is never entered. The producer of a type-0x0149 request is unidentified: either a CP task that copies the type from another message, or an AP uipc message that the CP forwards to queue 0x747."
 status = "open"
-evidence_for = ["E9750", "C9351", "C9352"]
+evidence_for = ["E9750", "C9351", "C9352", "E9755", "C9356", "C9357"]
 evidence_against = []
-owner_note = "[O-neg] run e9748-g1: the gate after the receive (0x1BBDF4) has 0 hits in epochs 81501..84000, and so do all 13 downstream gates (C9351). [O-neg, static] none of the 23 sites of the constant 0x149 sits near a queue-0x747 send; 0x6886B2 is a log tag (C9352). [I] queue 0x92840747 is a common CP input (265 construction sites of the constant). [U] who writes u16 [req+2] = 0x0149; whether the AP sends it (no AP name for 0x0149 checked); the caller 0x691F48 of 0x1C2204 and its r3. Being researched as E9749."
+owner_note = "[O-neg] run e9748-g1: the gate after the receive (0x1BBDF4) has 0 hits in epochs 81501..84000, and so do all 13 downstream gates (C9351). [O-neg, static] none of the 23 sites of the constant 0x149 sits near a queue-0x747 send; 0x6886B2 is a log tag (C9352). [I] queue 0x92840747 is a common CP input (265 construction sites of the constant). E9755: [O] the live-view SetPath on the AP is sent through infra_wrapper_bb::detail::vef_set_path 0x35AE6F0 <- wrapper 0x3594DC4 <- the sequence_mode_transition enter_*_mode_proc steps (enter_rec_still_mode_proc 0x35008FC, enter_rec_movie 0x3504888, ...) (C9356); [O-neg] run e9754-g1 has 0 hits at the transition run, the enter steps and vef_set_path in the same window (C9357), so the AP producer never starts (new row F31-H10). [O] the CP caller 0x691F48 of 0x1C2204 is a debug command with [req+2] = 0x0422, not a 0x0149 source (C9360, refutes the E9749 lead); ReceiverTaskFunc has a second Request call 0x1BBFA0 with r3 = 1 (C9354). [U] the AP id that maps to type 0x0149 (id table not checked); who writes u16 [req+2] = 0x0149 on the CP."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "a6700_refs writes (offset 2) and reads over the CP functions that send to queue 0x92840747; a6700_binsearch consts 0x92840747 --cp (receipt const_q747.txt in notes/e9747); AP side: appFw/libObj senders of the uipc message that maps to type 0x149"
 text = "Find the writer of the u16 at [req+2] among the CP senders to queue 0x92840747 (about 265 sites) and decide whether a type of 0x0149 is built there or copied from an AP message. If an AP message produces it, find the AP sender and the condition that should fire it in live view. A finding run is useful only after a producer hypothesis exists (the chain gate file e9748_cp_gates.txt gives the same zeros otherwise); the gate set stays valid for the next run."
+
+[[hypothesis]]
+id = "F31-H10"
+statement = "The AP never starts model::sequence_mode_transition (the sender of the live-view VEF SetPath through infra_wrapper_bb::vef_set_path) into rec-still at f085-e81501, so no live-view request reaches the CP bbcon queue 0x92840747; the cause is something the AP sequence waits on after about epoch 81684."
+status = "open"
+evidence_for = ["E9755", "C9356", "C9357"]
+evidence_against = []
+owner_note = "[O-neg] run e9754-g1 (epochs 81501..84000): 0 hits at sequence_mode_transition::run 0x35096EC, enter_rec_still_mode_proc 0x35008FC (+ call site 0x3500A40), enter_rec_movie 0x3504888, enter_still_play 0x34FAA08 and vef_set_path 0x35AE6F0 (ELF VA gates); the appFw message poll hit 36 times, epochs 81504..81684. [O] vef_set_path has one caller (0x3594DC4) whose callers are the enter_*_mode_proc steps; run is slot 2 of the vtable 0x4F3A9E8 with no direct caller. [U] whether the poll really stops (gate cap max=20); what constructs and starts the transition object; what the AP waits on."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "a6700_strmap callers / a6700_disasm xrefs --space ghidra on the construction of the sequence_mode_transition object (vtable 0x4F3A9E8) and on its caller of slot 2; then one finding run without a log cap on the appFw message poll"
+text = "Find who constructs the sequence_mode_transition object and calls slot 2 (run) and what condition gates that call (a flag, a reply from the CP, a power or sensor state). If the gate is a reply the CP should have sent, the next blocker is on the CP side; if it is an AP-internal state, trace what sets it. A finding run is useful only with a gate without max cap on the message poll and the sequence manager entry."
+
+[[hypothesis]]
+id = "F31-H11"
+statement = "The unmodelled CP registers 0xF4810000..0xF4810184 (read 0xF4810180), 0xF12500C0 and 0xF100F014/0xF1010014 (E9745 C9348) are what keeps the live-view path from starting."
+status = "implausible"
+reason = "Static decodes show fail-silent reads: 0xF12500C0 is a read-to-ack event helper that reports success on 0, 0xF100F014/0xF1010014 feed a zero measurement into pbl_tpu_get_data, and the 0xF4810000 driver has no wait keyed on a decoded value; the chain that is missing starts on the AP (F31-H10)."
+evidence_for = []
+evidence_against = ["E9755", "C9358", "C9359"]
+owner_note = "[I] p9748/p9750: no retry, no wait and no control-flow change on a read of 0 at 0x72507C (0x725948 returns success) and 0xBDE9F2 (0xBDEDB0/0xBDEE5A); the 0xF4810xxx block is unnamed (no strings) and its poller of +0x180 was not found statically [U]. Modelling the registers may matter for fidelity (missed event reports, zero readings) but not for this blocker."

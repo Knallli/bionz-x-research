@@ -1269,3 +1269,115 @@ name = "enqueue"
 impl = 0x687958
 comment = "ldr r0,[r0,#4]; b.w 0x1BE59C (BBconEventQueue::enqueue); queue object = [handler+4]"
 evidence = ["E9750"]
+
+[[function]]
+addr = 0xBDE9F2
+name = "TpuReg_ReadChannelHalfword"
+comment = "ldrh [0xF100B014 + idx*0x1000]; idx 4/5 = 0xF100F014/0xF1010014; fail-silent on 0 (C9359)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0xBDEDB0
+name = "TpuReg_GetScaledSample"
+comment = "guards idx <= 5 and enable byte [0x1A68E2D+idx], reads via 0xBDE9F2, scales; caller pbl_tpu_get_data 0x57EB48 (C9359)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0xBDEE5A
+name = "TpuReg_GetRawSample"
+comment = "guards idx <= 5 and enable byte, tail-calls 0xBDE9F2 (raw halfword is the return value) (C9359)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x72507C
+name = "EventStatusReg_F12500C0_ReadAck"
+comment = "reads 0xF12500C0, ORs into shadow 0x16EF4B8, bits 7 and 1 bump counters 0x16EF4C8/0x16EF4CC, packs 0x16EF4BC, notify 0x7253C4; returns 0 when clean (C9359). Name descriptive."
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x725948
+name = "EventStatusReg_F12500C0_Check"
+comment = "calls 0x72507C; stores 0 or -6 at [out+4]; wrapper 0x725916 dispatches on [arg0] == 0x20 (C9359)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x725916
+name = "EventStatusReg_F12500C0_CheckWrapper"
+comment = "if [arg0] == 0x20 calls 0x725948 and returns [arg0+4]; else other path (C9359)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x772690
+name = "ISR_ZPDPRE"
+comment = "INTID 0xA2; acks 0xF5800904 then b.w 0x7724C4; posts no OSAL object (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x7724C4
+name = "Camera::CamCore::ZpdPreInterruption::ExecCallback"
+comment = "name from log string 0xF39C1F; runs the registered callbacks of table 0x17058F0 under lock id 21 (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x772716
+name = "ISR_XSYNC_CAM0_BLANK"
+comment = "INTID 0xBC; b.w 0x774B48 (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x774B48
+name = "ISR_XSYNC_CAM0_BLANK_Body"
+comment = "tagged-virtual callbacks of pending records 0x17058F0 and 0x1705904, then resets them (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0xAEE232
+name = "ISR_INT_NO_ZPD_TRIG"
+comment = "INTID 0x105; tail-calls the callback [0x1986098] set by SetZafCpuCallback 0x464738 (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x464738
+name = "SetZafCpuCallback"
+comment = "name from string 'FW: SetZafCpuCallback: Ignore SetCallback(%x)'; stores [0x1986098], ena_int/dis_int(0x105) (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x7945C0
+name = "ISR_DCVP"
+comment = "INTID 0x93; acks 0xF54C0004/0xF54C0010, calls callback [0x17059B8](status) for status 0 and 5; callback set by api_DCVP_Start 0x2708C0 (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0xBC7524
+name = "ISR_VPH"
+comment = "INTID 0xA0; status bits 4..7 -> event flag 0x48 bits 16..19 via 0xBCC5D8; write-back +0xA4 (C9361)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x1D7CB8
+name = "DebugCommandApiTest_Sys::Dispatch"
+comment = "vtable 0x10BF39C slot 3; matches the argument against the 12-byte-stride table 0xCF6A98 and calls the handler (C9360). Name from the source path string; method name descriptive."
+evidence = ["E9755"]
+
+[[function]]
+addr = 0x691E8A
+name = "DebugCommandApiTest_Sys::SetClipMessageClipName"
+comment = "debug command, table 0xCF6A98 entry 2 (selector '1'); builds a request with [req+2] = 0x0422 and calls Request 0x1C2204 with r3 = 1 at 0x691F48; cannot produce 0x0149 (C9360)"
+evidence = ["E9755"]
+
+[[function]]
+addr = 0xBE3F44
+name = "Drv_RegisterWindow_F4810000"
+comment = "builds window descriptor {0xF4810000, 0, 0xF4810000, 0x190} at RAM 0x19D4D44 and registers three device objects from the table 0xE7F6B4; driver family has no strings; block unnamed (C9358). Name descriptive."
+evidence = ["E9755"]
+
+[[comment]]
+addr = 0x1BBFA0
+text = "bl 0x1C2204 with r3 = 1 (movs r3,#1 at 0x1BBF9E), r2 = 0; block 0x1BBF98; follow-up to the r3 = 0 notes at 0x1BBEEA and 0x1C28DE (C9354)"
+evidence = ["E9755"]
+
+[[comment]]
+addr = 0x691F48
+text = "bl 0x1C2204 with r3 = 1, r1 = 0x92840748; request [req+2] = 0x0422 (debug command, C9360)"
+evidence = ["E9755"]

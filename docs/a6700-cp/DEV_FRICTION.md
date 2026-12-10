@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-184
+Next free id: F-190
 
 Entry format:
 
@@ -166,6 +166,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9745: `a6700_binsearch consts 0x00012002` over the AP rootfs took 3 min 8 s wall time for the coordinator and
     stalled a turn. Re-measured on a host with the built Rust engine: 4.8 s for the same query (`--only-hits`), same two
     `appFw.so` construction sites. So the slow run used the pure-Python engine (cargo missing or `--engine python`).
+  - 2026-12-10 E9755 (E9749): `consts 0x149` over the whole tree hit the 300 s limit (exit 143) on the Python path; `--file` on one ELF was needed.
 - Idea: on the Python fallback for a tree scan, print one stderr line with the expected cost ("about 3 min for the AP tree;
   build the native engine") and run tree scans in the background; consider a prebuilt binary in the bootstrap step.
 
@@ -191,6 +192,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: proposed
 - Occurrences:
   - 2026-12-10 E9750 (E9746): `consts 0x01A1677C --cp` prints about 6400 "one half only" partial lines before the 4 full sites; (E9747) `consts 0xB1 --cp --only-hits` returns about 300 hits for a common byte constant and has no intersect with a function list.
+  - 2026-12-10 E9755 (E9749): `consts 0x149` over appFw.so gives 83 sites with no filter for "the register stored at +2" and no `--within-fn` option, so a window scan needed an ad-hoc script (`find_149_store.out`).
 - Idea: partial matches off by default (`--partial` to show); `--within-fn-of <vcalls json|function list>` for small immediates.
 
 ### F-180 `a6700_refs vcalls --class` does not narrow the site list
@@ -216,7 +218,57 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: proposed
 - Occurrences:
   - 2026-12-10 E9750 (E9747): `who 0x687958` says "function entry [vtable-slot]" but not the vtable and index; the `vtable 0xCF621C` listing was needed (3 calls). Also `a6700_refs strings` on a range without ADR/LDR literals returns nothing, so gate log strings need another source (E9746), and `who 0x1BE66C` reports "hidden ... calls 1" without a hint that `--all` shows it.
+  - 2026-12-10 E9755 (E9749): `a6700_refs vtable 0xCF6AB8` says "no vtable candidate" for a pointer word that `who 0x691E8A` reports (the word was an entry of a handler table, not a vtable); `who` gives only the slot, so the table had to be found with the dispatcher.
 - Idea: print "vtable 0xCF621C slot 7" in `who`; suggest `--all` when hidden calls exist.
+
+### F-184 `a6700_disasm disasm`/`xrefs` default to the file space for AP addresses
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755 (E9749): disassembling Ghidra address 0x35AE6F0 of appFw.so without `--space ghidra` read other bytes and produced a wrong function description that had to be withdrawn; one pass lost. The header line ("file offset 0x35ae6f0") shows the mismatch but is easy to miss. The same note also wrote "file offset = VA - 0x1000000" (wrong; Ghidra - 0x100000).
+  - 2026-12-10 E9755 (p9756): the Pi note states "Ghidra = ELF + 0x10000" once and 0x100000 in its own examples.
+- Idea: for an ELF input with a known Ghidra base, refuse an address above the file size in file space, or print a one-line "space: file; Ghidra = file + 0x100000" warning; `a6700_strmap func` already prints all three columns and is the safe first call.
+
+### F-185 `a6700_strmap`: `--program` name and silent empty results
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755 (E9749): `--program` accepts `appFw.so` but not `a6700-appfw-full`; `search` takes plain text and an alternation regex returned "no string hits" without saying it was not a regex.
+- Idea: say "search is plain text, not a regex" in the empty-result line; accept the full label.
+
+### F-186 `a6700_disasm disasm --cp` stops at real instructions unless `--resync` is given
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755 (E9749): "undecodable bytes" at 0x1BBFBE and 0x691F48 (both real Thumb instructions after a `b`); a manual `--addr` restart worked. `--resync` (F-166) avoids it, but the stop message does not mention the flag.
+- Idea: name `--resync` in the "undecodable bytes" stop message.
+
+### F-187 Unique byte signatures for gates are built by an ad-hoc script
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755 (E9749): the 24-byte entry window of AP functions is not unique (bl offsets repeat; counts 568 and 928), so `notes/e9749/scripts/signatures.py` walks forward to a unique window and prints a gate line (`rel`, hex, count).
+- Idea: `a6700_gate_run` (or `a6700_gates`) gets `--signature ADDR` that prints a unique-window gate line for a function; AP gate files already use ELF VA (`rel`), so the tool should accept Ghidra addresses and convert.
+
+### F-188 `a6700_disasm xrefs` finds no callers where the strmap `callers` has some
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755 (E9749): `xrefs` returned "no matches" for 0x35D2190 which `a6700_strmap callers` shows with 9 edges (also with `--engine capstone`); `callers` was needed.
+- Idea: make `xrefs --space ghidra` agree with the strmap call graph or print "use a6700_strmap callers" when it finds nothing for an AArch64 `bl` target.
+
+### F-189 `annotations add label` on a data table is rejected as "undecodable"
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9755: `add cp label --addr 0xCF6A98 --data` (a 12-byte-stride handler table) is rejected with "undecodable"; a comment at the same address is not an alternative. The table (`0xCF6A98`) stays unnamed in the ledger and is described in C9360 only.
+- Idea: let `--data` skip the code-decodability check, or state which check failed and which kind to use for data tables.
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)
