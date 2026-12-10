@@ -78,6 +78,7 @@ All commands are `python -m tools.research.<tool>`.
 | Anything known about an address | `knowledge_map query 0x...` (map, cp-map shards, ledger names) |
 | Importer, qid or constant search across binaries | `a6700_binsearch importers/qid/consts` |
 | Similar functions in another binary | `derived_ghidra bsim query` |
+| Does a machine source change alter the snapshot layout (every pinned rung would refuse)? Before the build | `a6700-layout-src check-source [--base REV]` (Rust; exit 1 = layout-changing) |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
 | Which kernel module / `av-cam.bin` ran in a window; what differs between two AP runs by module (needs `cov.bin` only) | `a6700-trace cov-modules DIR MAPS`, `a6700-trace cov-diff DIR_A DIR_B MAPS` (Rust; MAPS from `a6700-ap-tasks --modules --write-maps`) |
 | Every distinct writer (pc, size, byte) of a word range, not only first and last | `a6700-trace writers DIR LO HI` (Rust; reads `watch.bin`, so the range must have been watched) |

@@ -1520,6 +1520,11 @@ Rules from the friction log:
   `a6700_runspec.BACKUPS`; the default since the owner decision of 2026-12-10, so `ms` rungs e9768k-*, e9770r-*
   and e9771r-* need their preset or `--cp-backup ms`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
+- **Layout check before a model build (Rust, F-206).** `a6700-layout-src check-source [--tree <emulators>/qemu-a6700] [--base REV]`
+  compares the working tree with REV (default HEAD) for the machine sources `build_info.py` hashes and reports changed or
+  removed `struct`/`union` definitions (rung identity), changed `DEFINE_PROP_*` entries (qdev field list) and changed `VMSTATE_*`
+  entries (only valid inside a subsection with `.needed`). Exit 0 = neutral, 1 = layout-changing, 2 = usage. Run it before
+  `build_qemu.sh`; the rule is in `emulators/qemu-a6700/AGENTS.md`. The tree defaults to `$A6700_EMULATORS_TREE`.
 - **AP trace by kernel module and `av-cam.bin` (Rust, F-204, F-208).** `a6700-trace cov-modules <run>/ap/trace maps.txt`
   prints blocks, bytes and executions per module; `a6700-trace cov-diff <run_a>/ap/trace <run_b>/ap/trace maps.txt [LIMIT]`
   lists the blocks only in one run, grouped by module, from `cov.bin` alone (no `lastw.bin` / `sends.bin`). `maps.txt` is the file

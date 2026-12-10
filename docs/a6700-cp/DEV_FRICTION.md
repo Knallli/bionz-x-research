@@ -401,14 +401,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9771 `notes/e9771/scripts/probe_cmp2.sh`, `p34k.sh`: link model log lines of a run for one queue id or one length, with epoch. Sketch: `a6700_link log RUN --queue ID [--len N] [--epoch A..B]` (the module `a6700_link` has no CLI today).
   - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id. Sketch: part of `a6700_qid` (F-201): `--kernel-callers`.
 
-### F-206 A layout-neutral model change is not obvious before the build
-- Type: improvement
-- Category: turn-sink
-- Status: open
-- Occurrences:
-  - 2026-12-10 E9771: adding a `qemu_irq` field and a qdev property to `A6700SysvState` built fine, then every pinned rung refused (`struct A6700SysvState: definition changed`, `qdev ... field list changed outside the subsections`); a second build with the line kept in a file-scope variable was needed (two builds of about 5 minutes).
-- Tool sketch: `emulators/qemu-a6700/AGENTS.md` states the rule (derived outputs: no struct field, no qdev property; saved state: a subsection with `needed`), and `a6700_layout check-source` reports the drift from the source diff before the build.
-
 ### F-207 No tool walks a value chain backwards (address -> rung content -> writer -> source)
 - Type: improvement
 - Category: missing-tool
