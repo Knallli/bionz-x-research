@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-197
+Next free id: F-200
 
 Entry format:
 
@@ -327,6 +327,37 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-10 E9767: `cp-camv-sync` needed three runs (c1 to c3) because two contract errors (timer value is a compare value, not a delay; camera V period is 33,366 us, not 16,683 us) only showed in the firmware's reaction. Both were readable before the first run: the firmware arms `latch + k * interval` and keeps its V period in a RAM record. About 2 extra runs and 12 turns.
 - Idea: a checklist line in the model rules: before the first run of a timer or sync model, read how the firmware computes the value it writes and which period it expects (timing records in rung RAM).
+
+### F-197 A run's CP Backup input can only be changed through the deprecated `CP_BACKUP` environment variable
+- Type: improvement
+- Category: runs/rungs
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9768: the cold run with the `6cB-ms` overlay needed a wrapper script that exports `CP_BACKUP`; the run
+    spec has no field for it, so the receipt does not name the input and a rung does not record which Backup built it.
+- Idea: a `--cp-backup FILE` option of `a6700_gate_run` recorded (path and sha256) in `harness.json` and the rung sidecar.
+
+### F-198 Byte fields and register-offset stores are invisible to `a6700_trace who-wrote` and the refs index
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9768/E9769: `who-wrote` is word-granular and named the wrong writer for byte `0x169635F`; the real store
+    is `strb r, [base, rOff]` with the offset from `movw`, which `a6700_refs writes` does not index. Ad-hoc `movw_scan.py`
+    found it (about 6 turns). `a6700_refs who` also cannot answer RAM addresses, and `writes` / `reads` need `--offset`.
+- Idea: index `movw #imm` + register-offset load/store pairs as field accesses; byte granularity in the last-writer table.
+
+### F-199 No one-call table and string helpers for `cpapp-b.bin`; `a6700_trace` lacks an address range filter and a watch file
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9769: ad-hoc helpers `words.py` (u32 table dump), `findword.py` / `ptrrange.py` (rows that hold a
+    pointer), `strs.py` (strings by substring) and `thumbdis.py` (linear listing where the shared Ghidra project has no
+    function: `0x1E396C`, `0x1A19B0`) under `notes/f31h14/scripts`; `a6700_trace mmio` has no address filter (`--range`
+    takes an int), and `watch` failed because the run had no `watch.bin` although `--trace cp` was on. About 10 turns.
+- Idea: `a6700_disasm words/strings/ptrs` subcommands; `a6700_trace mmio --addr LO-HI`; say in the `watch` error which
+  run option produces `watch.bin`.
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)

@@ -353,6 +353,10 @@ records = [
   "E9755",
   # E9767 (static + rung RAM + runs e9766-g1, e9767-c1..c3 from rung e9590, 2026-12-10): the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (INTID 0x25); opt-in model cp-camv-sync (emulators 8f9a96b, 0724702); with it the reply is sent and the AP stalls next in the capcon request 0x3003 (claims C9363-C9369).
   "E9767",
+  # E9768 (static + rung RAM + runs e9768-s1, e9768-k1, 2026-12-10): the capcon request 0x3003 failed in the CP mode sequencer because six Backup items are absent from map A; with the map-B values added ([A] input 6cB-ms) the sequencer runs 0 -> 2 (claims C9370-C9372).
+  "E9768",
+  # E9769 (static + stored run e9768-k1, 2026-12-10): ImagingMain waits for an MTG clock change that is never scheduled; the MTG task waits for SYS_EVENT class 7 = INTID 0xCA / 0xCD, which nothing raises (claims C9373-C9375).
+  "E9769",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6377,3 +6381,45 @@ entities = ["qemu.a6700-cp-machine"]
 status = "open"
 text = "E9767 next blocker [O, run e9767-c3; U where marked]: after 0x409D the AP step continues (ELF return sites 0x33F68E4, 0x33F690C ran; CP dispatches 0x4000 with a deferred reply at ~35333 and 0x4072 at ~35340) and then blocks in 0x3598A84 -> 0x360278C, a synchronous request {type 0, id 0x3003, arg} to CP queue 0x90030001 sent at ~35342: its return site ELF 0x33F6920, the 'EV CamReady' log and the await return ELF 0x3402650 never ran to epoch 38000 [O-neg]. CP: ReceiverTaskFunc 0x4A7DC4 routes type 0 to the capcon businessif 0x4AA3AC ('CapconExec'), id 0x3003 -> event code 2 (0x4AA460) posted to queue 0x900302D9; tsk_capcon_sequence 0x4AA9E0 -> event dispatcher 0x4A81D8 -> handler 0xB03D54 took its accepted path (0xB03DB6, 0xB03DD6, 0xB03E18) at ~35344. CapconReply 0x4AA6C4 never ran; its caller in the per-HS reply step 0xB03798 runs only when 0xB03036() returns a pending id, and the blocks 0xB037A6..0xB037BA never ran in 152 calls [O-neg]. [U] the meaning of request 0x3003, what the capcon sequence does for event code 2 and what makes a reply pending; the unit-0 event 0x19 handler 0x4CB300, the unit-1 input-23 handler 0x4CB4A8 and the unit-2 input-0x13 handler 0x4D07E8 have 0 hits (those inputs are not modelled)."
 evidence = ["E9767"]
+
+[[claim]]
+id = "C9370"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9768 [O static]: the pending capcon reply id (word 0x199E5E8, read and cleared by 0xB03036) is stored only at 0xB03010 in 0xB02F66 (called from HS_Main at 0x4CED62) once byte 0x1A67783 is 1 and CheckReturnAllModlueResponse 0x4A6E9C(0x199E584) returns 1. Request intake 0x4A6C20 uses the path selector 0x168A668 (ROM table 0xD752A4, 0x140 rows {cur, req, fn, next}); (cur 0, req 0x3003) -> fn 0x8C193E -> path {1, 2}. The mode sequencer object 0x199E584 holds table pointer, row count 0x134, active byte +8, step list +0xC, count +0x10, index +0x14, request u16[13] at +0x18 and response u16[13] at +0x32; a step word 0xMMCC is a command for module MM, 0x8mmm a wait mask."
+evidence = ["E9768"]
+
+[[claim]]
+id = "C9371"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9768 [O]: InitModeSequencerTable 0x35B470 builds the sequencer table once (~5316 in a cold boot) from 0xF6 fixed rows (0xD7424C) and 62 builder rows (table 0xD751AC) selected by six Backup items read with the Backup_nread wrapper 0x504720: 0x300A5, 0x300A6, 0x300A7, 0x300A8, 0x30101, 0x3015E. All six are absent from map A of the co-sim Backup input (E9513 file), so the 62 rows were empty; in run e9767-c3 the setup error branch 0x4A6E0A ran 79 times and the sequencer never became active. Map B holds 5, 0, 0, 6, 1, 0. This is the cause of the missing 0x3003 reply; it is not a hardware wait."
+evidence = ["E9768"]
+
+[[claim]]
+id = "C9372"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9768 [A input, O result]: with the six map-B values added to map A (file Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms.bin, sha256 e6229f495f497c989750450fca33942331db8f03a8cc8afda55adf740aa1d1c9; a6700_cp_backup_overlay make-mapb) the cold co-sim e9768-k1 (epochs 1..42000, binary bins/camv-d6ea5f05, cp-vph-pnl-frame=on, cp-camv-sync=on) takes the request 0x3003 at ~33405, sets up the path 0 -> 2 (step list 0xEABE30, 40 entries, setup error 0 hits) and sends twelve module commands at ~33408. The all-answered check then fails x257 on module 1 (response 0x100, request 0x105); CapconReply 0x4AA6C4 and the AP await return have 0 hits to epoch 42000 [O-neg]. Rungs e9768k-e30000..e41009."
+evidence = ["E9768"]
+
+[[claim]]
+id = "C9373"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9769 [O, run e9768-k1 and rungs e9768k-e34002/e41009]: sequencer module 1 is ImagingMain; its response (0x16965C4) is produced by 0x4B3808 and for request 0x105 needs the ready byte 0x169635F, which is the equality (0xB0E832, stored at 0x4CCB78 in VD_Pre) of the applied imaging-mode record 0x1696050 and the target record 0x1695D4C. They differ; VD_Pre waits on the countdown timing+0x48 (0x16959B8) = 0xFFFFFFFF, copied by SyncTask_SampleCamV 0xB0B7FE from 0x19A200C, which ClockControl 0x4B1840 sets to 0xFFFFFFFF each frame because the MTG reports the clock change as not scheduled (frame word 0xFFFF0000)."
+evidence = ["E9769"]
+
+[[claim]]
+id = "C9374"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9769 [O]: MTG driver object 0x11FEB68 (+0x18 state, +0x1C current clock, +0x20 requested clock, +0x30 pending byte, +0x38 scheduled frame). The change request 0x6738F2 -> 0x6701DE -> 0x67021A -> 0x6703C2 -> 0x67149E ran once at ~33432 (+0x20 = 1, +0x30 = 1, +0x38 = 0xFFFF0000). Only the MTG task 0x1A19B0 consumes it: receive 0x6732DE on mailbox 0xC001BD, then worker 0x67286C (0x672A90 schedules the frame, 0x672B56 -> 0x671614 applies, 0x672C0C -> 0x672CA2 finishes). [O-neg, epochs 1..42000] the task entered the receive at ~340 and never returned; the worker never ran."
+evidence = ["E9769"]
+
+[[claim]]
+id = "C9375"
+entities = ["qemu.a6700-cp-machine"]
+status = "open"
+text = "E9769 [O; U where marked]: mailbox 0xC001BD is subscribed at SYS_EVENT class 7 (0x16E7458). The dispatcher 0x1E3494 sends class-7 events to 0xC001BD (and 0x90C00857) only while byte 0x1A16D46 is 2 or 3 (set by op 3 / op 4 messages); the byte has no store in the run. This corrects E9550, which read the byte as a log selector only. Class 7 comes from event ids 7 / 8 = ISR stubs 0x6A7A4E / 0x6A7A9A = INTID 0xCA (REF_HD_X2) / 0xCD (REF_24_X2) (INTNO rows 0xE8B768 / 0xE8B74C); neither ran [O-neg]. The REFHD generator registers (+0x840..+0x854 [I by name order]) are never accessed and the enable accessor 0xB7F5AA has only debug-command callers [O]. [U] the hardware source and period of INTID 0xCA / 0xCD and the sender of op 3 / op 4. No model exists."
+evidence = ["E9769"]

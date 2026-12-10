@@ -1544,3 +1544,163 @@ name = "SyncTask_HS_Count"
 data = true
 comment = "u32 HS count within the camera V: SyncTask_CamV expects 7 (3 when byte 0x19B62E8 != 0) and logs 'FW: HS jump %d %d/%dV' otherwise, then stores 0; SyncTask_int_HS adds 1"
 evidence = ["E9767"]
+
+[[function]]
+addr = 0xB02F66
+name = "Capcon::ModeSequencer_HsStep"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x4A6C20
+name = "Capcon::TransferRequest"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x4A6D28
+name = "Capcon::SetupPathAndModeSequencer"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x4A6E9C
+name = "Capcon::CheckReturnAllModlueResponse"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x35B470
+name = "Capcon::InitModeSequencerTable"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x504720
+name = "Capcon::BackupNreadChecked"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0xB030F4
+name = "Capcon::ModeSequencer_SetupTable"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0xB02F3A
+name = "Capcon::GetModeRequest"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0xB02F48
+name = "Capcon::GetModeResponse"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0xB02F56
+name = "Capcon::SetModeResponse"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0xB03036
+name = "Capcon::TakePendingReplyId"
+evidence = ["E9768"]
+
+[[function]]
+addr = 0x4D0114
+name = "SyncTask::VD_CamOut"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x4B3808
+name = "ImagingMain::GetModeResponse"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0xB0E832
+name = "ImagingMain::ModeRecordEqual"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x4B1418
+name = "ClockControl::Request"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x4B1840
+name = "ClockControl::UpdateCountdown"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6738F2
+name = "MTG::RequestChangeClock"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x67021A
+name = "MTG::ChangeClockLocked"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6703C2
+name = "MTG::ChangeClockSetPending"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x67149E
+name = "MTG::Obj_SetPendingClock"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x673B06
+name = "MTG::GetClockStatus"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6717A4
+name = "MTG::Obj_GetChangeFrame"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x67132C
+name = "MTG::GetObj"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x1A19B0
+name = "MTG::TaskMain"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6732DE
+name = "MTG::ReceiveSyncEvent"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x67286C
+name = "MTG::ChangeClockWorker"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x672A90
+name = "MTG::ScheduleChangeFrame"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x672C0C
+name = "MTG::FinishChangeClock"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x67328E
+name = "MTG::SubscribeSysEventClass7"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6A7A4E
+name = "VDF_SysEventIsr_RefHdX2"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0x6A7A9A
+name = "VDF_SysEventIsr_Ref24X2"
+evidence = ["E9769"]
+
+[[function]]
+addr = 0xB7F5AA
+name = "MTG_Reg::SetRefHdEnable"
+evidence = ["E9769"]

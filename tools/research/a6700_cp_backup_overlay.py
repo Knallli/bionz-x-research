@@ -465,6 +465,13 @@ def make_adam_overlay(base: bytes) -> tuple[bytes, dict]:
 DEFAULT_OUT_MAPB = (PROJECT_ROOT / "artifacts" / "a6700-boot" / "analysis" / "caminit-overlay"
                     / "Backup-caminit-overlay-6c7b-mapB-mapAfix.bin")
 LENS_BL_ID = 0x01250003   # M6a: gates the lens-BL server task (answers AP cmd 4); map B = 0x01
+# E9768: the current co-sim CP input (the E9513 repin of the E9446 -ld overlay) is also a
+# make-mapb base, so further map-B ids are added on top of the run input instead of a rebuild.
+E9513_6CB_SHA256 = "a8736fb2bf47d847371db95742e47d877b78179a9e01583374e71eb92d301056"
+MAPB_EXTRA_BASES = {E9513_6CB_SHA256: "6c7b-mapB-g29a-tp-lif-l5-ld-6cB (E9513, the co-sim run input)"}
+# E9768: the six items InitModeSequencerTable 0x35B470 reads with Backup_nread (variant index of
+# the capcon mode-sequencer rows); map B holds 5, 0, 0, 6, 1, 0, all inside the table sizes.
+CAPCON_MODE_SEQ_IDS = (0x000300A5, 0x000300A6, 0x000300A7, 0x000300A8, 0x00030101, 0x0003015E)
 
 
 def _rec_word(data: bytes, blk, mod: int, item: int):
@@ -680,10 +687,10 @@ def _cmd_make_mapb(args: argparse.Namespace) -> int:
     ids = parse_ids(args.ids)
     base = base_path.read_bytes()
     base_sha = sha256(base)
-    label = ADAM_BASES.get(base_sha)
+    label = ADAM_BASES.get(base_sha) or MAPB_EXTRA_BASES.get(base_sha)
     if label is None:
         raise SystemExit(f"base sha256 {base_sha} is not a pinned Backup "
-                         f"({', '.join(ADAM_BASES)}); refusing")
+                         f"({', '.join([*ADAM_BASES, *MAPB_EXTRA_BASES])}); refusing")
     print(f"base    sha256 {base_sha}  {label}  {base_path}")
     overlay, info = make_mapb_overlay(base, ids, grow_block0=args.grow_block0)
     out.parent.mkdir(parents=True, exist_ok=True)

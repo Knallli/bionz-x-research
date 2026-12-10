@@ -7619,7 +7619,13 @@
         "C9364",
         "C9367",
         "C9368",
-        "C9369"
+        "C9369",
+        "C9370",
+        "C9371",
+        "C9372",
+        "C9373",
+        "C9374",
+        "C9375"
       ],
       "inactive_claims": [
         "C49",
@@ -56451,6 +56457,52 @@
         "status": "open"
       }
     ],
+    "E9768": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9370",
+        "file": "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9371",
+        "file": "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9372",
+        "file": "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9769": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9373",
+        "file": "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9374",
+        "file": "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9375",
+        "file": "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md",
+        "status": "open"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -65706,6 +65758,12 @@
       "qemu-a6700"
     ],
     "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md": [
+      "qemu-a6700"
+    ],
+    "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md": [
+      "qemu-a6700"
+    ],
+    "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
