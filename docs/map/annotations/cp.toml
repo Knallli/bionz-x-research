@@ -1037,11 +1037,6 @@ name = "CP_irq_table_dispatch"
 evidence = ["E9663"]
 
 [[function]]
-addr = 0x1BBDD8
-name = "CP_irq_demux_task_9284_0747"
-evidence = ["E9663"]
-
-[[function]]
 addr = 0x6CA2C8
 name = "VDF_PinMemMgrCmdOsdNotifyOutputInfo_fill"
 evidence = ["E9663"]
@@ -1176,7 +1171,101 @@ addr = 0x1C1CE0
 name = "ThroughEventExec::Evt_B1_SendVEF"
 evidence = ["E9745"]
 
+[[function]]
+addr = 0x1BBDD8
+name = "FunctionMessage::ReceiverTaskFunc"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1C2204
+name = "bbcon_api_businessif::Request"
+comment = "request type = u16 [req+2]; 0x149 -> arm 0x1C27BC (event 0xB1)"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1C35A0
+name = "bbcon::tsk_bbcon_sequence"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1BE620
+name = "bbcon::EventDispatcher::Dispatch"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1BE59C
+name = "BBconEventQueue::enqueue"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1C0E64
+name = "bbcon_api_businessif::SendRecord"
+comment = "alloc 0x559190, memcpy 0x612240, OSAL send 0x558AC4 (names from call shape, E9750 [I])"
+evidence = ["E9750"]
+
+[[label]]
+addr = 0x1C27BC
+name = "bbcon_api_businessif::Case0149_Evt_B1"
+evidence = ["E9750"]
+
 [[label]]
 addr = 0x68FC20
-name = "Abb::ReadByte_1A1677C"
-evidence = ["E9745"]
+name = "CameraLessDebugFlag_Get"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1D3C68
+name = "Set_CameraLess_Debug"
+comment = "stores arg to 0x01A1677C at 0x1D3CF4"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1CD924
+name = "InfraBB::MetaTcManager::MetaTcMgrTask"
+evidence = ["E9750"]
+
+[[function]]
+addr = 0x1CBD5C
+name = "VEF::SendSetPath"
+comment = "builds {0x00012002,u16 1,u16 0x10,...,idx u16 at +8}, idx 0..0x13, send 0x69A72E to 0x928407B9"
+evidence = ["E9750"]
+
+[[comment]]
+addr = 0x68EE1E
+text = "flag 0x01A1677C = 1; only if config key 0x02840001 (0x1D82A8) has bit0 set"
+evidence = ["E9750"]
+
+[[comment]]
+addr = 0x1C28DE
+text = "streq r4,[sp,#0x28]: payload = req only when r8 (r3 of 0x1C2204) == 1; ReceiverTaskFunc passes 0"
+evidence = ["E9750"]
+
+[[comment]]
+addr = 0x1BBEEA
+text = "bl 0x1C2204 with r3 = 0 (movs r3,#0 at 0x1BBEE8), r2 = 1 (case 0) or 0 (case 1)"
+evidence = ["E9750"]
+
+[[vtable]]
+addr = 0xCF621C
+class = "InfraBB::Function::ExecModeHandler"
+slots = 12
+comment = "bbcon event handler vtable (E9746, E9747); materialized by the constructor near 0x6879A8 (base 0xCF6214 + 8) [I]"
+evidence = ["E9750"]
+[[vtable.slot]]
+offset = 0x0
+name = "filterOrForward"
+impl = 0x6879EE
+comment = "if 0x1C013C([this+0x14]) != 0 return 1, else tail vcall slot 1 (0x687A0C, body unresolved)"
+evidence = ["E9750"]
+[[vtable.slot]]
+offset = 0x14
+name = "executeEvent"
+impl = 0x1BE66C
+comment = "if [msg+0xc] != 0 b.w 0x1C0EF0 (ThroughEventExec::Dispatch), else local switch by id"
+evidence = ["E9750"]
+[[vtable.slot]]
+offset = 0x1C
+name = "enqueue"
+impl = 0x687958
+comment = "ldr r0,[r0,#4]; b.w 0x1BE59C (BBconEventQueue::enqueue); queue object = [handler+4]"
+evidence = ["E9750"]

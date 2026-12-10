@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-177
+Next free id: F-184
 
 Entry format:
 
@@ -168,6 +168,63 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     `appFw.so` construction sites. So the slow run used the pure-Python engine (cargo missing or `--engine python`).
 - Idea: on the Python fallback for a tree scan, print one stderr line with the expected cost ("about 3 min for the AP tree;
   build the native engine") and run tree scans in the background; consider a prebuilt binary in the bootstrap step.
+
+### F-177 CP addresses are "not in the map" for `knowledge_map query` and `cpmap_query`
+- Type: improvement
+- Category: docs/map
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9750 (E9746, E9747 notes): `knowledge_map query 0x1C0EF0 / 0x1BE66C / 0x1CBD5C / 0x68EE1E / 0x1D3CF4` and `cpmap_query 0x1BE66C 0x1C0EF0` all print "No map entry"; the only CP names are in `docs/map/annotations/cp.toml`. Cost: two wasted calls per agent.
+- Idea: when the address is a CP address, fall back to the ledger (`annotations export cp`) and print the ledger name, or say "no map entry; see the ledger".
+
+### F-178 Tools need the venv Python (capstone) and `--cp`, and the error does not say so
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9750: bare `python -m tools.research.a6700_disasm` and `python -m tools.research.annotations add` fail with `ModuleNotFoundError: capstone` (both E9746 and the coordinator's persist step). `a6700_disasm disasm FILE` also needs `--cp` for CP addresses, otherwise `0x1BE59C` fails as "undecodable" (E9747).
+- Idea: catch the ImportError in the tool entry points and print "use ./venv/Scripts/python.exe"; mention `--cp` in the disasm help text.
+
+### F-179 `a6700_binsearch consts` floods for small or full-address constants
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9750 (E9746): `consts 0x01A1677C --cp` prints about 6400 "one half only" partial lines before the 4 full sites; (E9747) `consts 0xB1 --cp --only-hits` returns about 300 hits for a common byte constant and has no intersect with a function list.
+- Idea: partial matches off by default (`--partial` to show); `--within-fn-of <vcalls json|function list>` for small immediates.
+
+### F-180 `a6700_refs vcalls --class` does not narrow the site list
+- Type: bug
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9750 (E9746, E9747): `vcalls --class ExecMode` lists 483 sites and the slot-7 query 941 sites (about 60 KB per call); the class only changes the header. `--narrow` returns 0 typed sites for the slot-7 enqueue wrapper. `--json` puts the useful part in `by_function`.
+- Idea: make `--class` filter the sites (or fail with "class filter not applied"), print a one-line count by default and the list only with `--sites`.
+
+### F-181 No discoverable switch-table decoder (hand-decoded three times)
+- Type: improvement
+- Category: turn-sink
+- Status: partly done; open: a hint in the `who`/`chain` output
+- Occurrences:
+  - 2026-12-10 E9750: `tbh`/`tbb` tables of 0x1C0EF0, 0x1BBEAA and 0x1C22EE were decoded with ad-hoc `python -c` scripts (E9745 `find_case.py`, E9746, E9747); `a6700_refs switch ADDR` already exists but was not in the AGENTS tool table.
+- Steps (turn-sink only): disasm the dispatcher, locate tbh, dump halfwords, compute `base + 2*hw`, about 3 turns each time
+- Done: row added to the tool table in `docs/a6700-cp/AGENTS.md`.
+
+### F-182 `a6700_refs who` on a vtable slot does not print the slot index
+- Type: improvement
+- Category: tooling
+- Status: proposed
+- Occurrences:
+  - 2026-12-10 E9750 (E9747): `who 0x687958` says "function entry [vtable-slot]" but not the vtable and index; the `vtable 0xCF621C` listing was needed (3 calls). Also `a6700_refs strings` on a range without ADR/LDR literals returns nothing, so gate log strings need another source (E9746), and `who 0x1BE66C` reports "hidden ... calls 1" without a hint that `--all` shows it.
+- Idea: print "vtable 0xCF621C slot 7" in `who`; suggest `--all` when hidden calls exist.
+
+### F-183 `annotations apply ap` did not apply the `ap:appfw` program
+- Type: bug
+- Category: tooling
+- Status: fixed in this change (E9750): `appfw` added to `AP_DERIVED` in `tools/research/annotations.py`; coordinator deletes the entry on review
+- Occurrences:
+  - 2026-12-10 E9750: `annotations apply ap` listed only libosal_uipc and osal_uipc; the new `ap:appfw` program (E9745) was never applied onto the derived appfw project. `annotations add ap:appfw ...` printed "no derived project; ledger only".
+- Idea: derive the target list from the ledger's programs and fail when a program has no mapping.
 
 ### P-004 Architecture review (notes/perf/architecture_review.md)
 - Status: closed 2026-12-10 (all owner-approved items done)

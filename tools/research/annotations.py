@@ -1170,7 +1170,8 @@ def apply_ledger(root: Path, program: str, config: dict, *, live: bool = True, l
 # AP ledger programs and the derived project that holds them (derived_ghidra targets).
 # A program the target build did not import (libosal_uipc.so is not an appfw input) is
 # imported once into that project (ELF loader, same image base) and recorded in its pointer.
-AP_DERIVED = {"libosal_uipc": "appfw", "osal_uipc": "kmods"}
+# ``appfw`` is the target's own import (appFw.so), so it is processed in place (F-183).
+AP_DERIVED = {"libosal_uipc": "appfw", "osal_uipc": "kmods", "appfw": "appfw"}
 
 
 def plan_ap_apply(root: Path, target: str, record: dict, data: dict, config: dict,

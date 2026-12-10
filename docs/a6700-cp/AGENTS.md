@@ -63,6 +63,7 @@ All commands are `python -m tools.research.<tool>`.
 | Name or type something | `annotations add`; `annotations drift` checks the ledger against Ghidra |
 | Callers and vtable slots of an address | `a6700_refs who/tree/chain/check` (pre-filter) |
 | CP function name from its strings | `a6700_refs strings ADDR` |
+| Switch (TBB/TBH) case-to-target map in a function | `a6700_refs switch ADDR` (do not decode tables by hand; F-181) |
 | Calls in a long function (any binary) | `a6700_disasm disasm FILE --addr A --len N --calls` |
 | appFw.so or kernel callers | `a6700_strmap callers --depth N`, `a6700_disasm xrefs` |
 | Anything known about an address | `knowledge_map query 0x...` (map, cp-map shards, ledger names) |

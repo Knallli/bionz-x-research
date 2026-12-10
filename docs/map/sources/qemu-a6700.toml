@@ -347,6 +347,8 @@ records = [
   "E9737",
   # E9745 (static + stored run receipts e9742-g1, e9744-t1, 2026-12-10): the AP SetPath builder belongs to model::sequence_power_off::run(); the CP 0xB1 ThroughEvent path never runs at f085-e81501 (claims C9344-C9348).
   "E9745",
+  # E9750 (static + run e9748-g1, 2026-12-10): the CP bbcon chain from the receive queue 0x92840747 to the 0xB1 SetPath is decoded; no request reaches it at f085-e81501 (claims C9349-C9353).
+  "E9750",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6224,3 +6226,38 @@ entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9745 [O from the notes, run e9744-t1 at rung f085-e81501]: CP census 280 tasks (slp_tsk 143, rcv_mbf 79, dormant 31, wai_flg 22, rcv_dtq 4, wai_sem 1), none running; unmodelled CP MMIO: 0xF4810180 read 248 times (value 0, pc 0xBEF618; last write 0xE), 0xF48A1014 and 0xF48ABE14 150 reads each, 0xF12500C0 149, 0xF100F014 and 0xF1010014 125, 0xF128C010/14 25; write-only 0xF4810000..0xF48100B0 and 0xF4810184 (pc 0xBEF614). [O, static] 0xBEF612..0xBEF634 are tiny regmap accessors (byte/half/word read and write, bx lr) that these accesses go through; the enclosing area is entered by b.w from 0xBE59E6 and 0xBE5A3A into 0xBEF59A, a list-insert helper (queue head 0x016B1A80). AP thread walk (a6700-ap-tasks, 178 tasks): AppFw tid 688 parked on futex uaddr 0x7F7BF62D2C, im.elf tid 505 in ioctl. [I] sequence_power_off::run() is not in its 100 ms usleep loop at the sample. [U] the block identity of 0xF4810000; whether run() is started; the AP mmio.bin was missing."
 evidence = ["E9745"]
+
+[[claim]]
+id = "C9349"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9750 [O, static]: the CP bbcon chain behind event 0xB1 (E9746 dispatcher 0x1C0EF0). ReceiverTaskFunc 0x1BBDD8 (FunctionMessage.cpp; ledger name CP_irq_demux_task_9284_0747 corrected) receives queue 0x92840747 and calls bbcon_api_businessif 0x1C2204 at 0x1BBEEA (r3 = 0). The request type is the u16 at [req+2]; type 0x0149 reaches arm 0x1C27BC (movs r0,#0xb1), whose tail 0x1C28D2 builds a 28-byte record {0, 0xB1, sl, -, req only if r3 == 1} and sends it with 0x1C0E64 to queue 0x92840748. Task tsk_bbcon_sequence 0x1C35A0 receives it and calls EventDispatcher 0x1BE620, which uses record word0 as the handler index and vcalls slot 0 of the handler with msg+4; ExecModeHandler (vtable 0xCF621C) slot 0 0x6879EE, slot 7 0x687958 -> BBconEventQueue::enqueue 0x1BE59C (ring head +0x4B8, tail +0x4B4, capacity 0x32), slot 5 executeEvent 0x1BE66C -> 0x1C0EF0. [U] slot 1 body 0x687A0C, filter 0x1C013C, the dequeue consumer of the ring, and the caller 0x691F48 (whether it passes r3 = 1). Since both ReceiverTaskFunc call sites pass r3 = 0, [msg+0xc] is a stale stack word on that path, so the E9746 reading that the payload is the request holds only for r3 = 1 callers [I]."
+evidence = ["E9750"]
+
+[[claim]]
+id = "C9350"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9750 [O, static]: flag byte 0x01A1677C is read by getter 0x68FC20 and written by 0x1D3CF4 (the stored argument, in Set_CameraLess_Debug 0x1D3C68, which logs 'CameraLess Debug : ON/OFF'; sole caller 0x69A1FE in fn 0x69A1EE) and by 0x68EE1E (stores 1 in fn 0x68ECFE, only when config key 0x02840001 read by 0x1D82A8 has bit 0 set). Readers: 0x1C15C2 (event 0xB1 arm), 0x1CDAA4 and 0x1CDB22 (InfraBB::MetaTcManager::MetaTcMgrTask 0x1CD924), 0x1B1D82 (fn 0x1B1B1C), 0x1D2ED0. [O, rung read] a6700_ram at rung f085-e81501 gives flag = 0, so the 0xB1 arm would take the SetPath branch (bne.w 0x1C1CE0). [I] value 1 selects the local send 0x68939E with message 0x5A0000 and no SetPath; the 'CameraLess' name comes from one writer's string, not a typed field."
+evidence = ["E9750"]
+
+[[claim]]
+id = "C9351"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9750 [O-neg, run e9748-g1 (rung f085-e81501, preset f085-head, --cp-opt cp-vph-pnl-frame=on, CP gate file sha256 00d149de10c25ffd34545974e1f60856aafca997eb01c4756c1ef759be0d13bd, log-only, epochs 81501..84000, --budget 85; counts from the coordinator brief)]: zero hits at all 14 chain gates: 0x1BBDF4 (ReceiverTaskFunc after the receive), 0x1BBEEA, 0x1C2204, 0x1C27BC, 0x1C28DE, 0x1C0E64, 0x1C35D4, 0x1BE620, 0x6879EE, 0x687A0C, 0x1BE59C, 0x1BE66C, 0x1C0EF0 and SendVEF 0x1CBD5C; positive control ctl_cp_sys_ev_notify 299 hits; E9748_SETPATH_EXEC 0x6E6BA0 150 hits (the parked boot item, as in e9742). cp_waits (E9744 notes) show task 0x020 (entry 0x685A5E) sleeping on queue 0x747 and task 0x021 on queue 0x748. [I] the live-view SetPath chain is not entered because no request reaches the bbcon receive queue 0x92840747 in the window; the downstream zeros follow from the zero at the first gate. Scope: one 2500-epoch window from one rung."
+evidence = ["E9750"]
+
+[[claim]]
+id = "C9352"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9750 [O-neg, static, scope: a6700_binsearch consts over cpapp-b.bin]: the constant 0x149 has 23 sites (receipt const_149.txt) and none lies within 0x300 bytes of a send to queue 0x92840747; the site in the bbcon area (0x6886B2, fn 0x6886A0) is a log tag (movw r1,#0x149; bl 0x69A4CE(4, 0x28, ...)), not a message type. The constant 0x92840747 has 265 construction sites, so the queue is a common CP input and not an AP-uipc-only path [I]. The producer of request type 0x0149 (whether the CP copies the type from another message or forwards an AP uipc message) is [U]; the next static step is the writer of [req+2] among the CP senders of queue 0x92840747."
+evidence = ["E9750"]
+
+[[claim]]
+id = "C9353"
+entities = ["qemu.a6700-cp-vdf"]
+status = "verified-offline"
+text = "E9750 [O, static]: reply switch 0x1C1D8C (reached from 0x1C0258) sends ids 0xAD..0xB3 through the local send 0x68939E; its 0xB1 arm (0x1C1F9E, movs r2,#0xb1; bl 0x68939E) is a reply, not an event producer for the SetPath branch. The queue 0x92840748 lead that E9746 listed as unconfirmed is the output queue of the businessif sender (0x1C28EC -> 0x1C0E64) and the input of tsk_bbcon_sequence 0x1C35A0 (supersedes that statement of E9746; the E9746 dispatcher decode stands)."
+evidence = ["E9750"]
