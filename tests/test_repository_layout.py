@@ -47,6 +47,7 @@ ALLOWED_ROOT_FILES = (
     ".mcp.json.example",
     ".stignore",
     "AGENTS.MD",
+    "CLAUDE.md",
     "CONTRIBUTING.MD",
     "LICENSE",
     "README.md",
