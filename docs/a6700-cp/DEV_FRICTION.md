@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-210
+Next free id: F-212
 
 Entry format:
 
@@ -417,3 +417,17 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9772: the response half (+6) of a word shared with the request half (+4) could not be told apart; a separate run with `--watch` was needed to see that a third pc wrote a new value between the copy and the write-back.
 - Done (Rust): `a6700-trace writers DIR LO HI [BEFORE_IC]` groups every `watch.bin` store of the range by (pc, size, address) with counts and first/last value and prints the `lastw` row beside it; it says when `watch.bin` is missing.
 - Open (emulators repo, not changed here): `window_trace.c` should keep per word a set of at most 8 distinct writers (pc, size, byte offset, count) in `lastw.bin` version 3 (record 56 bytes today: addr, last pc/val/ic, first pc/ic, count, last size/off), so no watch range is needed. The reader (`a6700-trace`, Rust) must then learn version 3; versions 1 and 2 stay readable. [A] per-word cap 8 from the original sketch.
+
+### F-210 Tool rules still describe a Python wrapper and fallback; new tools are Rust-only
+- Type: improvement
+- Category: docs
+- Status: open
+- Occurrences:
+  - 2026-12-10 F-202..F-209 implementer: `tools/AGENTS.md` and `tools/native/AGENTS.md` require a thin Python CLI and a pure-Python fallback for every Rust tool, while the owner said in this task "no Python" and "port everything Rust-only". `a6700-gatelog diff`, `a6700-binsearch ptr/table`, `a6700-wsl`, `a6700-layout-src`, `a6700-trace chain/writers/cov-*` and `a6700-ap-tasks --modules` have no Python wrapper. The two rule files need the owner's wording (a Rust-only tool: build line, in-crate tests, no fallback).
+
+### F-211 `a6700_gate_run` cannot take kernel-module symbols or `send=` addresses
+- Type: improvement
+- Category: tool-gap
+- Status: open
+- Occurrences:
+  - 2026-12-10 F-203/F-204 implementer: `a6700-ap-tasks --modules --gate FILE.ko SYMBOL` prints `LABEL abs 0xADDR` lines that still have to be pasted into the AP gate file by hand, and `a6700_gate_run` (Python) has no option that passes absolute AP addresses to the plugin's `send=ADDR` (needed for `sends.bin` on the AP side). Needs a Rust gate-file generator or a `--send ADDR` option in the launcher; not done here because the launcher is Python and the plugin side is in the emulators repo.
