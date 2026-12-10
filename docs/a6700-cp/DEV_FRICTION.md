@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-175
+Next free id: F-176
 
 Entry format:
 
@@ -136,6 +136,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
+
+### F-175 Rung load refused with only an AP identity digest; the cause (eMMC base path) is not named
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-10 E9732: `a6700_gate_run --rung f085-e81501` (with `--like e9676-g1`, then `--preset f085-head`) was refused with `ap_identity_sha256: '13d0..' -> '111d..'` only. A hand diff of the rung's `ap/<tag>.manifest.json` identity against `a6700_run.ap_snapshot_identity` showed the cause: the rung was saved with the eMMC base under the WSL inputs folder, the run used the checkout copy (`backing/path`, `backing/mtime_ns`). `A6700_EMMC=<rung path>` fixed it. A third attempt failed with `--budget ends at or before the rung epoch` because `--budget` is guest seconds, absolute. Cost: 5 turns.
+- Idea: on an `ap_identity_sha256` mismatch, diff the rung's AP manifest identity against the current one and print the differing keys, plus the `A6700_EMMC` hint when `backing/*` differs (the preflight already has this hint for the size-mtime policy); `--budget` help says "absolute guest seconds; must exceed the rung epoch / 1000".
 
 ## Proposals
 
