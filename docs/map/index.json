@@ -7755,7 +7755,8 @@
         "C9431",
         "C9432",
         "C9433",
-        "C9434"
+        "C9434",
+        "C9435"
       ],
       "inactive_claims": [
         "C49",
@@ -57730,6 +57731,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9829": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9435",
+        "file": "9829-a6700-the-e9590-resume-hang-is-attributable-to-binary-1075b4b1-not-the-rendering-opts-both-co-sim-paths-are-blocked-on-the-current-preset-native-build.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67344,6 +67354,9 @@
       "qemu-a6700"
     ],
     "9828-a6700-the-cold-cosim-disambiguation-refutes-the-rendering-opts-the-no-opts-config-crashes-deterministically-at-link-bridge-boundary-29024-in-media-detection.md": [
+      "qemu-a6700"
+    ],
+    "9829-a6700-the-e9590-resume-hang-is-attributable-to-binary-1075b4b1-not-the-rendering-opts-both-co-sim-paths-are-blocked-on-the-current-preset-native-build.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
