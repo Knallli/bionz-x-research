@@ -2007,10 +2007,6 @@ def module_gate_lines(rung: str, ko: str, symbol: str) -> List[str]:
     return lines
 
 
-def find_option(name: str) -> List[str]:
-    """F-220: which presets pass the machine option ``name`` and the effective option string each produces,
-    plus the source lines of this file that name it."""
-    out: List[str] = []
 def signature_gate_lines(lib: str, addr: str, name: str, mod: Optional[str] = None) -> List[str]:
     """F-187: the ``NAME rel ELFVA SIG`` gate line with the shortest byte window that is unique in the file,
     walking forward from a GHIDRA address (the Rust reader ``a6700-cpdump sig`` maps it to the ELF VA by
@@ -2030,6 +2026,10 @@ def signature_gate_lines(lib: str, addr: str, name: str, mod: Optional[str] = No
     return [ln for ln in proc.stdout.splitlines() if ln.strip()]
 
 
+def find_option(name: str) -> List[str]:
+    """F-220: which presets pass the machine option ``name`` and the effective option string each produces,
+    plus the source lines of this file that name it."""
+    out: List[str] = []
     for key in sorted(PRESETS):
         opts = PRESETS[key].get("cp_opts", [])
         hit = [o for o in opts if o.split("=", 1)[0] == name]
@@ -2849,15 +2849,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--rel-gate", nargs=3, metavar=("LIB", "ELFVA", "NAME"),
                     help="F-104: print a validated 'NAME rel ELFVA SIG' gate line with the file bytes at ELFVA "
                          "(PT_LOAD mapping) of LIB; append it to a gate file")
-    ap.add_argument("--sig-len", type=int, default=REL_GATE_SIG_BYTES,
-                    help=f"with --rel-gate: signature bytes ({MIN_SIG_HEX // 2}..{MAX_SIG_HEX // 2}, "
-                         f"default {REL_GATE_SIG_BYTES})")
-    ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     ap.add_argument("--signature", nargs=3, metavar=("LIB", "GHIDRA_ADDR", "NAME"),
                     help="F-187: print a 'NAME rel ELFVA SIG' gate line whose signature is the shortest byte window "
                          "unique in LIB (walks forward from the function entry; the Ghidra address is mapped to the "
                          "ELF VA by the ELF type, no --delta); needs the a6700-cpdump binary; add --sig-mod for mod=")
     ap.add_argument("--sig-mod", metavar="NAME", help="with --signature: append mod=NAME to the gate line")
+    ap.add_argument("--sig-len", type=int, default=REL_GATE_SIG_BYTES,
+                    help=f"with --rel-gate: signature bytes ({MIN_SIG_HEX // 2}..{MAX_SIG_HEX // 2}, "
+                         f"default {REL_GATE_SIG_BYTES})")
+    ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
     ap.add_argument("--until-hit", metavar="LABEL[,LABEL...]",
                     help="stop at the next epoch boundary once every label and the positive control have hit "
                          "(verdict answered, exit 0; the run is an exact prefix of the full run)")
@@ -2958,13 +2958,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             for w in warns:
                 print(f"warning: {w}", file=sys.stderr)
             return 0
+        if args.signature:
+            print("\n".join(signature_gate_lines(*args.signature, mod=args.sig_mod)))
+            return 0
         if args.find_option:
             hits = find_option(args.find_option)
             print("\n".join(hits) if hits else f"no preset or line names {args.find_option!r}")
             return 0 if hits else 1
-        if args.signature:
-            print("\n".join(signature_gate_lines(*args.signature, mod=args.sig_mod)))
-            return 0
         if args.module_gate:
             if not args.rung:
                 raise GateRunError("--module-gate needs --rung (the rung whose RAM lists the loaded modules)")
