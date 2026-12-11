@@ -89,3 +89,10 @@ a hardware write.
 - Statics only; the E9790 coverage receipts (run `e9789-c1`) stand.
 - Tools: `a6700_refs who`, `a6700_disasm disasm --cp`, `a6700_binsearch consts`,
   Ghidra MCP read-only v7.
+## 7. Correction (E9801, in place): the resolver index bytes
+
+Section 1 recorded the two resolver index bytes as `0x16EFDEA/DEB`. The E9801
+typed decode (`movw r1,#0xfdcc` + `movt r1,#0x16e` -> base `0x016EFDCC`, then
+`ldrb [r1,#0xe]` / `ldrb [r1,#0xf]`) gives **`0x16EFDDE` and `0x16EFDFB`**.
+The corrected reading is used from E9801 onward; the rest of this record
+stands. See E9801 section 3.

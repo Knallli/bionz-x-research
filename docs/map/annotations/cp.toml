@@ -2229,3 +2229,9 @@ addr = 0xB0B746
 name = "Camera_V_Timing_Record_Init"
 comment = "Timing record initialiser: stores the camera V period from FUN_00b0b682 (Camera_V_Period_Mode_Table) at record +0x2C and derives +0x30 = period>>2 and +0x34 = period>>3 (default mode 33366 / 8341 / 4170 us, record 0x1695970). E9794."
 evidence = ["E9794"]
+
+[[function]]
+addr = 0x234768
+name = "Board_Cmd_Dispatch_Tbb"
+comment = "Dispatcher of the 0x23 module: copies five message words into the global buffer 0x01258C00, guards via 0x73098E/0x73001C, tbb-switches on byte [0x1258C00] (50 cases, 0..0x31; >0x31 -> the 0xF8 exit comparison at 0x234812). One case is the resolver 0x2347CE: index bytes [0x16EFDDE]/[0x16EFDFB] into the multi-level handler table 0x00D324CC (display vtable pointers at the level-1 base, interface entry 0x730BBB at 0xD324B4), blx handler. Sole caller: Board_Command_Loop 0x2341EC at 0x23423C."
+evidence = ["E9801"]

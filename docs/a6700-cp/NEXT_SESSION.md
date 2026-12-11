@@ -337,6 +337,20 @@ the scanout draw count, not the ring head.
   name the CP-side router behind the display-service vtable (`CA_Service_Vtable_Build 0xAF7E88` /
   the 0x47->0x49 router is the family precedent). Record:
   [E9800](../evidence/9800-a6700-every-ap-image-is-negative-for-the-display-update-request-qid-0x902804b7-and-av-cam-is-excluded-by-its-own-sibling-qid-constants.md).
+- **F31-H24 PROGRESSED by E9801 (static, no run): the CP-side dispatch is named end to end.**
+  `Board_Command_Loop 0x2341EC` (recv on `0x901502C7`) -> dispatcher `0x234768`
+  (five words into global `0x01258C00`, `tbb` over msg byte 0, 50 cases) ->
+  resolver `0x2347CE` (index bytes `[0x16EFDDE]`/`[0x16EFDFB]` into the
+  multi-level handler table `0x00D324CC`, `blx` handler; the display vtable
+  pointers `0x10C77DC..` sit at the level-1 base, interface entry `0x730BBB`
+  at `0xD324B4`). `0x731962` decoded: the wake gates `0x1A17846/47` are set
+  **only on a successful recv from `0x902804B7`** (empty poll -> status
+  `0x148`) — the queue delivery is the single open link. E9791's index bytes
+  corrected in place (`DEA/DEB` -> `DDE/DFB`). Next: the CP uipc/link
+  receive dispatch (frame -> queue-key routing; the `osal_qid` hook
+  `[0x19CA468]` is the lead) and the AP-side display command family carrying
+  destination key `0x04B7` (module `0x028`). Record:
+  [E9801](../evidence/9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md).
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are

@@ -7731,7 +7731,8 @@
         "C9407",
         "C9408",
         "C9409",
-        "C9410"
+        "C9410",
+        "C9411"
       ],
       "inactive_claims": [
         "C49",
@@ -57490,6 +57491,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9801": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9411",
+        "file": "9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67032,6 +67042,9 @@
       "qemu-a6700"
     ],
     "9800-a6700-every-ap-image-is-negative-for-the-display-update-request-qid-0x902804b7-and-av-cam-is-excluded-by-its-own-sibling-qid-constants.md": [
+      "qemu-a6700"
+    ],
+    "9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
