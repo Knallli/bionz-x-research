@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-233
+Next free id: F-234
 
 Entry format:
 
@@ -679,3 +679,20 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   `[base+4]` and the computed slot address `scatter(A+1)` at each doorbell / ring scan, so a
   stand-in slot injection can be diagnosed without a disasm+RAM reverse-engineering pass; or
   record the ring slot protocol (base, index pair, scatter) in FINDINGS or the CP machine header.
+- Update 2026-12-11 E9815: the corrected stand-in (`cp_standin_wake_fire`) now logs the live
+  ring state at fire time (live tail, n, computed slot PA, flag/tail writes) — the
+  fire-time diagnostic need is covered; a per-scan index dump stays open. Note: this
+  entry's original root-cause text says base `0x3F80000`; E9814/E9815 corrected that to the
+  record's HIGH-head pointer `[record+0x30]` with the two-level slot formula (claim C9425).
+
+### F-233 a6700_ram repeated --cp/--ap flags silently overwrote; only the last range was read
+- Type: bug
+- Category: tooling
+- Status: fixed
+- Occurrences:
+  - 2026-12-11 E9815: `--cp 0x016adE20 --cp 0x016adED0` read only the last range
+    (0x016ADED0) with no warning; the first table went unnoticed until a later single-flag
+    read. argparse's default store action let the second occurrence overwrite the first.
+- Fix (same round, minimal change): `--cp`/`--ap` are now `action="append"` and `main()`
+  loops `_emit` over all ranges (`--blocks` emits once); a rung re-read verified both
+  blocks print, and `tests.test_a6700_ram` is 6/6 OK. File: `tools/research/a6700_ram.py`.

@@ -129,6 +129,31 @@ frame, only AP-only OSD frames.
    or on the command/response channel (queue QID 0x4C0, events 0x20000500/0x30100, handler
    0x732736). Rows F31-H25 (key/UI navigation) and F31-H7 (camera approval) stay open as
    side rows.
+7. **E9815: the tail-driven stand-in fix LANDED and delivered the wake chain through
+   `Display_Info_Msg_Send` (claim C9425); next action — the owner decision on the daemon
+   re-dispatch hop.** E9814's `[U]` is resolved: the scan base is `[record+0x30]` = the
+   record's HIGH-head pointer; spawn chain `0xBD2E22` -> `0xBD2426/0xBD244C` ->
+   `0xBD27A6/0xBD27BC` -> `0x55F42C`, service `0xC3` <-> ring idx 0 (the ring the live AP
+   writes), 0xC2/0xC8/0xC7 <-> idx 1/2/3. Exact slot formula `HIGH_head + f(n)`,
+   `f(n) = 1024*(n>>3) + 32*(n&7)` — verified against the E9572 log as f(51/52/53);
+   the consumer acks `(n mod 62)` to `+0x3CE4` and blocks on the osal wait `0x8F00013A`
+   between scans. The fix (emulators `71ae877`): the stand-in reads the live tail, computes
+   `n = tail+1` (refusing `>= 62` and the wrap edge per E9240 rule 5), writes the descriptor
+   at `0x03F82000 + f(n)`, advances the tail, publishes the flag `+0x3CE8`, then rings the
+   BELL; `standin-wake-cmd-slot-pa` default 0 = compute mode. Run
+   `gate-standin-e9815-wake-c1` (verdict reached): fire log "live tail 26 -> n 27, slot at
+   CP PA 0x3f82c60"; gates SCAN 2, RXPOST 1, DISPATCH 720, WAKESLOT 1, WAKESEND 1,
+   CONTROL 5752, **DAEMON 0, MONITOR 0** — the chain SCAN -> RXPOST -> DISPATCH case 1 ->
+   WAKESLOT -> WAKESEND fired ONCE at epoch 36004 (single consumption, RXPOST never
+   repeats). The boundary moved: the wake IS delivered through `Display_Info_Msg_Send`;
+   the daemon re-dispatch (`0x58FD94`/`0xBFC908`) still needs the unnamed vcom peer
+   (E9811) / an owner model decision (E9812) — F31-H28's pass criterion (monitor hits > 1)
+   is NOT met. Record:
+   [E9815](../evidence/9815-a6700-the-tail-driven-standin-fix-delivers-the-wake-chain-through-display-info-msg-send-the-daemon-redispatch-stays-dead.md),
+   claim C9425. **Next action:** the owner decision on the daemon re-dispatch hop — model
+   a NEW CP-side producer of `Display_Info_Msg_Send` in the emulators checkout
+   (default-off contract, never a fabricated B6 message per E9791) or decide the boundary
+   stands. Also landed this round: the F-233 fix (`a6700_ram --cp/--ap` is repeatable now).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

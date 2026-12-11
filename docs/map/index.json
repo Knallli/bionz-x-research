@@ -7745,7 +7745,8 @@
         "C9421",
         "C9422",
         "C9423",
-        "C9424"
+        "C9424",
+        "C9425"
       ],
       "inactive_claims": [
         "C49",
@@ -57630,6 +57631,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9815": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9425",
+        "file": "9815-a6700-the-tail-driven-standin-fix-delivers-the-wake-chain-through-display-info-msg-send-the-daemon-redispatch-stays-dead.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67214,6 +67224,9 @@
       "qemu-a6700"
     ],
     "9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md": [
+      "qemu-a6700"
+    ],
+    "9815-a6700-the-tail-driven-standin-fix-delivers-the-wake-chain-through-display-info-msg-send-the-daemon-redispatch-stays-dead.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

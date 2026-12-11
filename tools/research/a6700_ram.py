@@ -611,8 +611,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--store", type=Path,
                     default=Path(os.environ.get("A6700_STORE", DEFAULT_STORE)))
     m = ap.add_mutually_exclusive_group(required=True)
-    m.add_argument("--cp", nargs="?", const=-1, type=_int, metavar="ADDR")
-    m.add_argument("--ap", nargs="?", const=-1, type=_int, metavar="ADDR")
+    # F-233: repeatable - each --cp/--ap occurrence adds one range; repeating the
+    # flag used to overwrite silently (argparse default) and lost every but the last range.
+    m.add_argument("--cp", nargs="?", const=-1, type=_int, metavar="ADDR", action="append")
+    m.add_argument("--ap", nargs="?", const=-1, type=_int, metavar="ADDR", action="append")
     ap.add_argument("--len", type=_int, default=0x40)
     fmt = ap.add_mutually_exclusive_group()
     fmt.add_argument("--words", action="store_true")
@@ -629,7 +631,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     machine = "cp" if args.cp is not None else "ap"
-    addr = args.cp if machine == "cp" else args.ap
+    addrs = (args.cp if machine == "cp" else args.ap) or []
     try:
         if args.rung:
             paths, tag = rung_paths(normalize_wsl_path(str(args.store)), args.rung)
@@ -639,9 +641,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not args.tag:
                 raise RamError("--qcow2 needs --tag")
             qcow2, tag = args.qcow2, args.tag
-        if args.serve and addr < 0:
-            addr = 0
-        if not args.blocks and addr < 0:
+        if args.serve and addrs and addrs[0] < 0:
+            addrs[0] = 0
+        if not args.blocks and (not addrs or any(a < 0 for a in addrs)):
             raise RamError(f"--{machine} needs an address (or pass --blocks)")
         if not 0 < args.len <= 0x100000:
             raise RamError("--len must be 1..0x100000")
@@ -649,7 +651,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         with ram:
             if args.serve:
                 return _serve(ram)
-            return _emit(args, ram, info, machine, addr, qcow2)
+            if args.blocks:  # F-233: --blocks ignores the address; emit once
+                return _emit(args, ram, info, machine, addrs[0] if addrs else 0, qcow2)
+            rc = 0
+            for addr in addrs:  # F-233: one block per range, all ranges read
+                rc |= _emit(args, ram, info, machine, addr, qcow2)
+            return rc
     except (RamError, OSError) as exc:
         print(f"a6700_ram: {exc}", file=sys.stderr)
         return 2
