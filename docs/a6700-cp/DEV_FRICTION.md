@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-232
+Next free id: F-233
 
 Entry format:
 
@@ -663,3 +663,19 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: a two-line comment block at the top of `frontier/F*.toml` (status enum) and
   `sources/*.toml` (claim fields), or have the failing tools print the valid set in the
   rejection message (F-230 pattern).
+
+### F-232 stand-in ring-slot injection has no ring-state diagnostic; a negative result needs manual root-cause
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9813: `standin-wake-cmd` wrote the slot at a fixed PA and raised the doorbell,
+    but the wake was not delivered (WAKESLOT/WAKESEND/DAEMON/MONITOR hits=0). Root-causing it
+    (the ring scan `FUN_00BD25AE` is index-driven, base `0x3F80000`, scatter encoding) took
+    `a6700_disasm` + an `a6700_ram` rung read + a scatter inversion against the logged AP slot
+    PAs; no tool or machine log surfaces the ring index pair or the computed slot address at the
+    doorbell.
+- Idea: a gated (default-off) CP machine debug log that dumps the ring index pair `[base+0]` /
+  `[base+4]` and the computed slot address `scatter(A+1)` at each doorbell / ring scan, so a
+  stand-in slot injection can be diagnosed without a disasm+RAM reverse-engineering pass; or
+  record the ring slot protocol (base, index pair, scatter) in FINDINGS or the CP machine header.

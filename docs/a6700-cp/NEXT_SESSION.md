@@ -85,12 +85,36 @@ frame, only AP-only OSD frames.
    [E9811](../evidence/9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md),
    [E9812](../evidence/9812-a6700-f31-h30-answered-the-qid-0x13a-responder-is-cpapp-s-own-live-osal-sync-service-and-the-slot-1-receiver-is-proven-dead-in-this-firmware-generation.md),
    claims C9420/C9421/C9422.
-5. **Next action — the opt-in `standin-*` delivery (playbook §2c item 4) is the standing
-   advance path** (item-1 probe already tried and written, E9804; the producer is now proven
-   absent, E9812): a stand-in named `standin-*` delivering the wake per the E9801/E9804
-   receiver decode, trigger/timing marked [A], never default-on, stand-in rung lineage.
-   F31-H28 stays open but a "peer repair" has nothing to repair — the alternative is an owner
-   model decision on a NEW CP-side producer of `Display_Info_Msg_Send` or on the
+5. **Opt-in `standin-wake-cmd` IMPLEMENTED and RUN by E9813 (claim C9423) — first attempt
+   is negative: the CP ring scan is index-driven.** The playbook §2c item 4 stand-in is now
+   machine code: emulators `5b21ae5` adds `standin-wake-cmd` (default off; only
+   `cp-dmac-model=on` required) which at the fire epoch writes the fabricated command slot
+   and raises the CP doorbell line directly on the GIC input (1 ms hold, no `cp-link`
+   chardev needed). Run `gate-standin-e9813-wake-c2` from rung `e9772c-e36004` (log-only):
+   the stand-in FIRES (body at shadow off `0x1e000`, slot at CP PA `0x3f82420`, doorbell
+   raised) but the wake is NOT delivered — WAKESLOT `0x731F68` / WAKESEND `0x73218C` /
+   DAEMON `0x58FD94` / MONITOR `0xBFC908` all hits=0 while DISPATCH `0x234768` = 240
+   (E9809 baseline) and RXPOST = 248. **Root cause (static, typed per F-214):** the ring
+   scan `FUN_00BD25AE` does not scan slots for a ready flag — it is index-driven. It reads
+   a ring-control base from `[ring_state+4]`, loads the index pair `A = LE32[base+0..3]`,
+   `B = LE32[base+4..7]`, returns no slot when `A==B`, else computes
+   `slot = base + ((r4|r3)<<5)` with scatter mask `0x7FFE0` on `(A+1)<<2`. Rung read
+   (`a6700_ram`, `e9772c-e36004`): `[0x3F80000] = [0x3F80004] = 0x36` (empty). Scatter
+   inverse-verified against the run's real AP slots: base `0x3F80000`, index+1 115/116/117
+   -> `0x3860/0x3880/0x38A0` = the logged `slot CP PA 0x3f83860/0x3f83880/0x3f838a0` (x4
+   each). [I] The fixed-PA slot is not the computed `scatter(A+1)` and the index pair is
+   unchanged, so the scan never sees it. Record:
+   [E9813](../evidence/9813-a6700-the-e9813-standin-wake-cmd-fires-and-raises-the-decoded-doorbell-line-but-the-cp-ring-scan-0xbd25ae-is-index-driven-and-does-not-consume-the-out-of-band-slot.md),
+   claim C9423.
+6. **Next action — trace the AP ring writer, then revise the stand-in to the ring index
+   protocol.** The producer/consumer roles of `[0x3F80000]`/`[0x3F80004]` and which side
+   advances which word are [U] (the scatter is verified, the update protocol is not). Name
+   who writes the slot and advances the index (AP-side ring writer, xrefs of the scatter
+   base / index words in the AP images and the CP receive path), then revise
+   `standin-wake-cmd` to write at the computed `scatter(A+1)` slot address with a matching
+   index update — or record the boundary that the ring index protocol is the model gap.
+   F31-H28 stays open (a "peer repair" has nothing to repair, E9812); the alternative is an
+   owner model decision on a NEW CP-side producer of `Display_Info_Msg_Send` or on the
    command/response channel (queue QID 0x4C0, events 0x20000500/0x30100, handler 0x732736).
    Rows F31-H25 (key/UI navigation) and F31-H7 (camera approval) stay open as side rows.
 
