@@ -158,14 +158,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9750 (E9746, E9747 notes): `knowledge_map query 0x1C0EF0 / 0x1BE66C / 0x1CBD5C / 0x68EE1E / 0x1D3CF4` and `cpmap_query 0x1BE66C 0x1C0EF0` all print "No map entry"; the only CP names are in `docs/map/annotations/cp.toml`. Cost: two wasted calls per agent.
 - Idea: when the address is a CP address, fall back to the ledger (`annotations export cp`) and print the ledger name, or say "no map entry; see the ledger".
 
-### F-187 Unique byte signatures for gates are built by an ad-hoc script
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: partly done; open: AP ELF addresses and `a6700_gate_run --signature`
-- Occurrences:
-  - 2026-12-10 E9755 (E9749): the 24-byte entry window of AP functions is not unique, so a notes script walked forward to a unique window.
-- Idea: Open: `a6700-cpdump sig` exists, but for AP ELF files the Ghidra-to-ELF `--delta` is passed by hand (no address-map table), and `a6700_gate_run` has no `--signature` flag.
-
 ### F-192 Timer and event-unit registers are read one helper call at a time
 - Type: improvement
 - Category: turn-sink
@@ -174,59 +166,18 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9767: reading three event units, two slot tables and the MTG generators at two rungs took about 10 `a6700_ram` calls with hand-made scripts.
 - Idea: Open: named register views (`a6700_ram --rung R --cp-view evr|mtg`: channels, timers, MTG generators by name with on/off and period). Blocked on firmware register-name tables that are not in the repo.
 
-### F-198 Byte fields and register-offset stores are invisible to the refs index
-- Type: improvement
-- Category: tooling
-- Status: partly done; open: refs index for `movw` + register-offset stores
-- Occurrences:
-  - 2026-12-10 E9768/E9769: the real store was `strb r, [base, rOff]` with the offset from `movw`, which `a6700_refs writes` does not index; found with an ad-hoc scan (about 6 turns).
-- Idea: Open: index `movw #imm` + register-offset load/store pairs as field accesses in `a6700_refs`. Done: byte-exact writers via `writers.bin` and a `who-wrote` warning when the last store does not cover the asked byte.
-
-### F-201 Message-queue id to owner lookup: remaining parts
+### F-201 Queue-id owner lookup: AP waiters are not joined
 - Type: improvement
 - Category: turn-sink
-- Status: partly done; open: automatic image set and join to the waiting task
+- Status: partly done; open: AP-side waiting task
 - Occurrences:
-  - 2026-12-10 E9770, E9771: queue ownership took about 15 and about 40 turns; the owner was an image no search set contained.
-- Idea: Open: `a6700-trace qid` decodes the id and scans only the images passed by hand (`--thumb`/`--a64`); it needs an automatic set of every code image the AP runs (rootfs, kernel modules, `vmlinux.bin`, `av-cam.bin`) and a join to the task that waits on the queue (`a6700_cp_waits` does the join today).
+  - 2026-12-10 E9770, E9771: queue ownership took about 15 and about 40 turns.
+- Idea: `a6700-trace qid --rung R` joins only the CP waiter (via `a6700_cp_waits`); the AP waiter needs an AP queue-directory decoder, so the CP match is labelled a lead, not proof of ownership.
 
-### F-205 Notes script kcalls.py (E9771) should become a shared tool
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: partly done; open: kernel-module callers with constant queue ids
-- Occurrences:
-  - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id.
-- Idea: Open: `a6700-trace qid --kernel-callers` (part of F-201). Done: `a6700-linklog` replaces the `probe_cmp2.sh` / `p34k.sh` half.
-
-### F-207 `a6700-trace chain` stops at getters (rest of the chain tool)
-- Type: improvement
-- Category: missing-tool
-- Status: partly done; open: getter hop and a real-rung run
-- Occurrences:
-  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand.
-- Idea: Open: (1) a getter hop (`movw`/`movt`/`bx lr` returns the object address) is not followed; (2) a real-rung run of `chain` (tested on constructed tables only). Done: r0..r3 at Backup/receive stops (needs `insn.bin`).
-
-### F-212 `a6700_binsearch consts` whole-root scan exceeds the foreground limit; `--file`/`--arch` error text
-- Type: improvement
+### F-233 F-224 preflight rejects a 16-character option name that sits unterminated in the model-name table
+- Type: bug
 - Category: tooling
-- Status: partly done; open: binsearch whole-root speed and error text
+- Status: done (a6700_gate_run `_binary_has_properties`: a 16-character name needs only the leading NUL)
 - Occurrences:
-  - 2026-12-10 E9773: `consts <c> --root usr_full` runs past 300 s foreground; a positional file argument or a raw file without `--arch` fails only after the loop ran (three wasted invocations).
-- Idea: Open: progress/`--jobs` note or background expectation in the tool help for whole-root scans; in the error text suggest the `--file`/`--arch` spelling. Done: `a6700_refs writes --json` records now carry value fields.
-
-### F-216 `a6700_binsearch consts` whole-tree scan takes minutes
-- Type: improvement
-- Category: tooling
-- Status: partly done; open: whole-tree engine speed
-- Occurrences:
-  - 2026-12-11 E9780, 2026-12-12 E9808: whole-tree sweeps take more than 300 s per id; single-image `--cp` answers in seconds.
-- Idea: Open: make the whole-tree engine faster (default `--engine auto` already uses Rust). Done: per-mode cost in the help, partial rows behind `--partial`.
-
-### F-232 Stand-in ring-slot injection: no per-scan ring-index dump
-- Type: improvement
-- Category: tooling
-- Status: partly done; open: per-scan index dump (needs a PC hook in the machine)
-- Occurrences:
-  - 2026-12-11 E9813: root-causing a negative stand-in result took a disasm, a rung read and a scatter inversion; no log shows the ring index pair or the computed slot address at each scan.
-- Idea: Open: a gated (default-off) CP machine log of the ring index pair and computed slot address at each ring scan, which needs a PC hook. Until then use an `a6700_gate_run` gate at `0xBD25AE` with `regs`/`deref`. Done: the fire-time state is in the E9815 stand-in log.
-
+  - 2026-12-11 E9821: `--like gate-standin-e9813-wake-c2` on a fresh build was refused with "option cp-vph-pnl-frame is not a property of the pinned binary" although the option exists; the name is exactly 16 characters and has no trailing NUL in the fixed 16-byte table.
+- Idea: Done. Open: none.
