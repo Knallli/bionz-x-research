@@ -2193,3 +2193,9 @@ addr = 0xBFC908
 name = "Board_Monitor_Task"
 comment = "Board monitor service #1 of the daemon state machine (NOT an independently scheduled task - E9790 corrects the E9787 reading; entry 0xBFC909 = slot 1 of the 16-entry state-to-handler table 0xE82790, dispatched by Board_Daemon_Task 0x58FD94 when a wake message arrives on queue 0x902804B6 while state word 0x19D7244 == 1): FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10). Run e9789-c1: never executed - no wake arrived after the single boot message."
 evidence = ["E9790"]
+
+[[function]]
+addr = 0x731962
+name = "Display_Update_Req_Poll"
+comment = "Display update-request poller for queue 0x902804B7 (timeout 0; called from display vtable 0x10C77DC slots 35/54/64 = 0x731466/0x731D52): on a message sets gates 0x1A17846=1 and 0x1A17847=1 (the Display_Info_Msg_Send 0x73218C gate), copies the payload to *_DAT_016EFC0, releases. No static sender of 0x902804B7 exists - the sender side comes from the IPC/UI layer (E9791 wake boundary)."
+evidence = ["E9791"]

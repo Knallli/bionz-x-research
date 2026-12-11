@@ -7722,7 +7722,8 @@
         "C9396",
         "C9398",
         "C9399",
-        "C9400"
+        "C9400",
+        "C9401"
       ],
       "inactive_claims": [
         "C49",
@@ -57390,6 +57391,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9791": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9401",
+        "file": "9791-a6700-the-wake-plumbing-is-named-the-input-record-is-complete-and-the-daemon-wake-is-recorded-as-the-modelled-boundary-of-the-front-media-chain.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66902,6 +66912,9 @@
       "qemu-a6700"
     ],
     "9790-a6700-the-board-monitor-is-service-1-of-a-receive-driven-daemon-state-machine-the-daemon-wakes-on-queue-0x902804b6-and-the-e9789-contract-armed-the-slot-bytes-but-not-the-wake.md": [
+      "qemu-a6700"
+    ],
+    "9791-a6700-the-wake-plumbing-is-named-the-input-record-is-complete-and-the-daemon-wake-is-recorded-as-the-modelled-boundary-of-the-front-media-chain.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

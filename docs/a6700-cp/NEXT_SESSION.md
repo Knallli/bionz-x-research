@@ -252,6 +252,19 @@ the scanout draw count, not the ring head.
   Single remaining link: the hardware wake trigger behind `0x730BBA`/`0x731F68`
   and the hardware-faithful wake delivery for contract v2 (osal queue internals
   vs. the real firmware trigger path).
+- **F31-H23 progressed (E9791, committed):** the wake plumbing is named —
+  `0x902804B7` is the display update-request queue (receiver
+  `Display_Update_Req_Poll 0x731962` sets the producer gates `0x1A17846/47`;
+  **no static sender** — the IPC/UI layer feeds it; UI resolver `0x2347CE`).
+  osal injection is **rejected** (dynamic heap + radix registry `0x11DF8D0` +
+  locks = deep OS emulation). Input record `0x16B2570` complete: +0 state
+  (reader `0xBFCAC8`, clear `0xBFCAA4` gated +1), +2 enable (setter
+  `0xBFCADE`/clear `0xBFCAFC` gated +3), +3 operating gate, +4 flag
+  (`0xBFCB34`/`0xBFCB52`/search `0xBFCB6C`); the +0 state writer stays [U].
+  Dispatch is monitor-only. **Modelled boundary recorded:** real-hardware
+  wakes come from UI operations; the co-sim AP UI stack is idle (L3 producers
+  not connected) — contract v2 needs a real hardware trigger (input
+  writer/ISR), AP-side UI activity (L3 frontier), or stays bounded.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =
