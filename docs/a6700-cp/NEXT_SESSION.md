@@ -215,6 +215,12 @@ the scanout draw count, not the ring head.
   `0xE82270`; `Front_Media_Event_Handler 0xBFABAA` = **route-B entry at pair index
   6**. Single remaining link: which input word carries the media/card state and
   what hardware writes it.
+- **F31-H23 progressed (E9788, committed):** guard/setter family byte-complete —
+  slot `0x16B2150`: +0 pending (`0xBFC9EE`), +1 route-A guard (`0xBFCA2E`), +3
+  route-B guard (`0xBFCC1A`), +0x0C retry (`0xBFCB9E`/`0xBFCBC2`), +0x0D state;
+  input `0x16B2570`: +0/+1/+2 (`0xBFCAC8`/`0xBFCAA4`/`0xBFCB1C`). Blob 7 records =
+  HW-resource **mode** records (`0x590784`), not slot mapping. Remaining: arming
+  setter for +1/+3 + input-state writer (pointer-computed, no constant sites).
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

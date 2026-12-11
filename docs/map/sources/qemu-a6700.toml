@@ -394,6 +394,8 @@ records = [
   "E9786",
   # E9787 (static, 2026-12-11): board dispatcher named - monitor task 0xBFC908, input scan 0x58C2B0 (diff 0x1A11Exx vs 0x1A11Fxx -> slot events), pair-table dispatch routes A 0xBFC306/B 0xBFC644; Front_Media_Event_Handler = route-B entry 6 (claim C9397).
   "E9787",
+  # E9788 (static, 2026-12-11): slot/input byte contracts decoded - slot +0/+1/+2/+3/+0x0C/+0x0D, input record +0/+1/+2; arming setter + input writer stay the single link (claim C9398).
+  "E9788",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6607,3 +6609,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9786 [O-neg telemetry + O static, 2026-12-11]: correction of the E9784 transport reading. (1) The c2 CP send telemetry (277761 osal_snd_msg records, 246 queue ids) shows ZERO sends on 0x92A2482F. (2) The mailbox pattern at its construction sites (0x3FD7BC, 0x64CE3A, 0xACE990) is alloc FUN_00559190(0x28) -> *buf = &DAT_00920111 (descriptor POINTER, data label) -> service call FUN_00BCFBBC -> result word buf[1]/[2]/[8] -> release FUN_0055928C - no osal_snd_msg. (3) movw #0x0111 + movt #0x0092 builds 0x920111: the E9784 tags were 0x920111/0x920114/0x920125 (arithmetic error corrected), not 0x9200111-family queue ids. (4) FUN_00BF12CA is the board-state query SERVICE: copies FROM board state 0x1ACDD3C.. INTO the response buffer (0x920111 full 40 B, 0x920114 partial + FUN_005DA9C4(0x2D), 0x920125 single word); ledger renamed Board_State_Query_Service. (5) The querier FUN_003FD7BC is the LIF sub-state machine itself (_DAT_0194FD10; strings LIF BL MOUNT CA REQ CLOSED / DETACH RETRY / FORCE LENS DETACH) - the mailbox is the LIF <-> board-daemon state bridge. E9784 [U1] dissolved; the single open link for F31-H23 remains the 0x8F013A consumer / 0xE82270 table dispatcher and the media-message source delivering msg[0x10..0x13] to Front_Media_Event_Handler 0xBFABAA."
 evidence = ["E9786"]
+
+[[claim]]
+id = "C9398"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9788 [O static, 2026-12-11]: the slot and input byte contracts of the E9787 dispatcher are decoded. Slot array 0x16B2150 (stride 0x10, 0x42 entries): +0 pending (set by Front_Event_Slot_Set 0xBFC9EE under guard +2==0; 20 callers incl. the RM-hold family 0x58BC78/0x58BCB0/0x58BD68), +1 route-A guard (0xBFCA2E), +2 slot-free guard, +3 route-B guard (0xBFCC1A; media pair index 6 -> byte 0x16B21B3), +0x0C retry counter (saturating increment 0xBFCB9E, clear 0xBFCBC2), +0x0D event state (0xBFCC66). Input array 0x16B2570 (stride 8, 0x3a entries): +0 state (0xBFCAC8), +1 clear gate (0xBFCAA4 clears +0 only when +1==0), +2 enable (0xBFCB1C); the 0x1458A8.. binsearch hits are misalignment FPs. Incidental: FUN_00590784 = Hw_Resource_Mode_Set (mode 0..5, table 0xE827C8, current mode = blob+0x18) - the blob's 7 records are mode records, not a slot mapping. Single remaining link for F31-H23: the arming setter for slot bytes +1/+3 and the writer of the input state (no direct constant writers; setters compute through entry pointers)."
+evidence = ["E9788"]

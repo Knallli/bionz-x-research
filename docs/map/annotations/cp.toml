@@ -2127,3 +2127,51 @@ addr = 0xBFC644
 name = "Board_Dispatch_Route_B"
 comment = "Board dispatch route B over the 0xE82270 pair table: guard FUN_00BFCC1A(i) (slot-family checker), handler at pair word +4, call (i, &0x10BA3B0); NULL posts (0,1,0x1C,0x9E); entries 0xBF8C92(5), Front_Media_Event_Handler 0xBFABAB(6), 0xBF92EC(11), 0xBF6686(12), 0xBF796E(13)..."
 evidence = ["E9787"]
+
+[[function]]
+addr = 0xBFCAC8
+name = "Input_State_Reader"
+comment = "Reads input state byte +0 of the 0x16B2570 record (stride 8, cap 0x3a); the input-scan diff machine compares these against the previous words 0x1A11Exx."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCAA4
+name = "Input_Clear_Gate"
+comment = "Clears input state byte +0 of record i (0x16B2570+i*8) only when the clear-gate byte +1 == 0; returns whether it cleared."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCBC2
+name = "Slot_Retry_Clear"
+comment = "Clears slot retry byte +0x0C of slot i (0x16B2150+i*0x10, cap 0x42)."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCB9E
+name = "Slot_Retry_Increment"
+comment = "Saturating increment of slot retry byte +0x0C (0x16B2150+i*0x10) up to cap param_2; called by dispatch route A after each handler call."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCA2E
+name = "Route_A_Guard"
+comment = "Route-A dispatch guard: reads slot byte +1 (0x16B2151+i*0x10, cap 0x42); used by Board_Dispatch_Route_A 0xBFC306."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCC1A
+name = "Route_B_Guard"
+comment = "Route-B dispatch guard: reads slot byte +3 (0x16B2153+i*0x10, cap 0x42); used by Board_Dispatch_Route_B 0xBFC644; media handler pair index 6 -> guard byte 0x16B21B3."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0xBFCB1C
+name = "Input_Enable_Reader"
+comment = "Reads input enable byte +2 of the 0x16B2570 record (stride 8, cap 0x3a); used as the input-scan pair-dispatch guard in Board_Input_Scan 0x58C2B0."
+evidence = ["E9788"]
+
+[[function]]
+addr = 0x590784
+name = "Hw_Resource_Mode_Set"
+comment = "HW-resource mode switch (mode 0..5): record groups from table 0xE827C8 (stride 0xC), register specs from 0x1A12250-2; current mode word = blob+0x18 (0x11C6BE8); strings ResHW__NmlBwlimitSel get/set/restore_err; sole caller FUN_004D8004. The blob's 7 records are mode records, not a slot mapping."
+evidence = ["E9788"]
