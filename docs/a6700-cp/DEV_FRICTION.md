@@ -150,26 +150,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: render and test against a pinned `STATUS_SNAPSHOT` (as the sync test's name suggests) instead of the live
   coverage, or drop the committed-equals-live assertions.
 
-### F-174 Generated ILCE-6700 regions: no churn found
-- Type: improvement
-- Category: docs/map
-- Status: proposed (observation, nothing to fix)
-- Occurrences:
-  - 2026-12-10 F-173 item 5: `a6700_summaries --write` twice is byte-stable (sorted inputs, no timestamps); the
-    visible churn is the batch/frontier content itself. Only a CRLF checkout would be rewritten to LF.
-
-### F-176 a6700_binsearch consts over the whole AP tree took 3 min 8 s
-- Type: improvement
-- Category: slow-tool
-- Status: proposed (no code change: the native engine is fast, the slow path was the Python fallback)
-- Occurrences:
-  - 2026-12-10 E9745: `a6700_binsearch consts 0x00012002` over the AP rootfs took 3 min 8 s wall time for the coordinator and
-    stalled a turn. Re-measured on a host with the built Rust engine: 4.8 s for the same query (`--only-hits`), same two
-    `appFw.so` construction sites. So the slow run used the pure-Python engine (cargo missing or `--engine python`).
-  - 2026-12-10 E9755 (E9749): `consts 0x149` over the whole tree hit the 300 s limit (exit 143) on the Python path; `--file` on one ELF was needed.
-- Idea: on the Python fallback for a tree scan, print one stderr line with the expected cost ("about 3 min for the AP tree;
-  build the native engine") and run tree scans in the background; consider a prebuilt binary in the bootstrap step.
-
 ### F-177 CP addresses are "not in the map" for `knowledge_map query` and `cpmap_query`
 - Type: improvement
 - Category: docs/map
@@ -178,418 +158,75 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9750 (E9746, E9747 notes): `knowledge_map query 0x1C0EF0 / 0x1BE66C / 0x1CBD5C / 0x68EE1E / 0x1D3CF4` and `cpmap_query 0x1BE66C 0x1C0EF0` all print "No map entry"; the only CP names are in `docs/map/annotations/cp.toml`. Cost: two wasted calls per agent.
 - Idea: when the address is a CP address, fall back to the ledger (`annotations export cp`) and print the ledger name, or say "no map entry; see the ledger".
 
-### F-178 Tools need the venv Python (capstone) and `--cp`, and the error does not say so
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9750: bare `python -m tools.research.a6700_disasm` and `python -m tools.research.annotations add` fail with `ModuleNotFoundError: capstone` (both E9746 and the coordinator's persist step). `a6700_disasm disasm FILE` also needs `--cp` for CP addresses, otherwise `0x1BE59C` fails as "undecodable" (E9747).
-- Idea: catch the ImportError in the tool entry points and print "use ./venv/Scripts/python.exe"; mention `--cp` in the disasm help text.
-
-### F-179 `a6700_binsearch consts` floods for small or full-address constants
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9750 (E9746): `consts 0x01A1677C --cp` prints about 6400 "one half only" partial lines before the 4 full sites; (E9747) `consts 0xB1 --cp --only-hits` returns about 300 hits for a common byte constant and has no intersect with a function list.
-  - 2026-12-10 E9755 (E9749): `consts 0x149` over appFw.so gives 83 sites with no filter for "the register stored at +2" and no `--within-fn` option, so a window scan needed an ad-hoc script (`find_149_store.out`).
-- Idea: partial matches off by default (`--partial` to show); `--within-fn-of <vcalls json|function list>` for small immediates.
-
-### F-181 No discoverable switch-table decoder (hand-decoded three times)
-- Type: improvement
-- Category: turn-sink
-- Status: partly done; open: a hint in the `who`/`chain` output
-- Occurrences:
-  - 2026-12-10 E9750: `tbh`/`tbb` tables of 0x1C0EF0, 0x1BBEAA and 0x1C22EE were decoded with ad-hoc `python -c` scripts (E9745 `find_case.py`, E9746, E9747); `a6700_refs switch ADDR` already exists but was not in the AGENTS tool table.
-- Steps (turn-sink only): disasm the dispatcher, locate tbh, dump halfwords, compute `base + 2*hw`, about 3 turns each time
-- Done: row added to the tool table in `docs/a6700-cp/AGENTS.md`.
-
-### F-182 `a6700_refs who` on a vtable slot does not print the slot index
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9750 (E9747): `who 0x687958` says "function entry [vtable-slot]" but not the vtable and index; the `vtable 0xCF621C` listing was needed (3 calls). Also `a6700_refs strings` on a range without ADR/LDR literals returns nothing, so gate log strings need another source (E9746), and `who 0x1BE66C` reports "hidden ... calls 1" without a hint that `--all` shows it.
-  - 2026-12-10 E9755 (E9749): `a6700_refs vtable 0xCF6AB8` says "no vtable candidate" for a pointer word that `who 0x691E8A` reports (the word was an entry of a handler table, not a vtable); `who` gives only the slot, so the table had to be found with the dispatcher.
-- Idea: print "vtable 0xCF621C slot 7" in `who`; suggest `--all` when hidden calls exist.
-
-### F-186 `a6700_disasm disasm --cp` stops at real instructions unless `--resync` is given
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9755 (E9749): "undecodable bytes" at 0x1BBFBE and 0x691F48 (both real Thumb instructions after a `b`); a manual `--addr` restart worked. `--resync` (F-166) avoids it, but the stop message does not mention the flag.
-- Idea: name `--resync` in the "undecodable bytes" stop message.
-
 ### F-187 Unique byte signatures for gates are built by an ad-hoc script
 - Type: improvement
 - Category: ad-hoc-tool
-- Status: proposed
+- Status: partly done; open: AP ELF addresses and `a6700_gate_run --signature`
 - Occurrences:
-  - 2026-12-10 E9755 (E9749): the 24-byte entry window of AP functions is not unique (bl offsets repeat; counts 568 and 928), so `notes/e9749/scripts/signatures.py` walks forward to a unique window and prints a gate line (`rel`, hex, count).
-- Idea: `a6700_gate_run` (or `a6700_gates`) gets `--signature ADDR` that prints a unique-window gate line for a function; AP gate files already use ELF VA (`rel`), so the tool should accept Ghidra addresses and convert.
-
-### F-189 `annotations add label` on a data table is rejected as "undecodable"
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9755: `add cp label --addr 0xCF6A98 --data` (a 12-byte-stride handler table) is rejected with "undecodable"; a comment at the same address is not an alternative. The table (`0xCF6A98`) stays unnamed in the ledger and is described in C9360 only.
-  - 2026-12-10 E9767: three more data tables (`0xD4E3EC`, `0x10CA508`, `0xD7182C`) rejected as "undecodable" and six RAM objects (for example the deferred-reply records `0x15C0070` / `0x15C0080`) rejected as "outside-image"; they are named only in the record and in C9364 to C9366.
-- Idea: let `--data` skip the code-decodability check, or state which check failed and which kind to use for data tables.
-
-### F-190 `a6700_trace mmio --range` and `who-wrote` do not take an address range
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9767: `mmio --range` wants one integer and `who-wrote` rejects `LO-HI`; the whole MMIO list was dumped to a file and searched by hand for the three event units; about 4 turns.
-  - 2026-12-10 E9770: same refusal for the MTG page; `--top 5000` to a notes file and a filter script; 2 turns.
-- Idea: accept `LO-HI` (or `ADDR --len N`) in both subcommands.
+  - 2026-12-10 E9755 (E9749): the 24-byte entry window of AP functions is not unique, so a notes script walked forward to a unique window.
+- Idea: Open: `a6700-cpdump sig` exists, but for AP ELF files the Ghidra-to-ELF `--delta` is passed by hand (no address-map table), and `a6700_gate_run` has no `--signature` flag.
 
 ### F-192 Timer and event-unit registers are read one helper call at a time
 - Type: improvement
 - Category: turn-sink
-- Status: proposed
+- Status: open (repeated `--cp` ranges and `--mmio` exist)
 - Occurrences:
-  - 2026-12-10 E9767: reading the three event units (0xF4830000/0xF4840000/0xF4850000), the slot tables 0x17059EC / 0x1705D4C and the MTG generators at two rungs took about 10 `a6700_ram` calls with hand-made scripts (`mtg4.py`, word dumps).
-- Steps (turn-sink only): `a6700_ram --mmio` per unit, per rung; decode channel select / enable / input by hand; map MTG offsets to the firmware's generator names; about 10 turns.
-- Tool sketch (turn-sink only): `a6700_ram --rung R --cp-view evr|mtg` -> per unit: channels (input, enabled, handler from the slot table), timers (mode, value, handler), MTG generators by name with on/off and period.
+  - 2026-12-10 E9767: reading three event units, two slot tables and the MTG generators at two rungs took about 10 `a6700_ram` calls with hand-made scripts.
+- Idea: Open: named register views (`a6700_ram --rung R --cp-view evr|mtg`: channels, timers, MTG generators by name with on/off and period). Blocked on firmware register-name tables that are not in the repo.
 
-### F-195 `a6700_refs who` / `strings` take one address per call; ghidra-cp has no function at several handler entries
+### F-198 Byte fields and register-offset stores are invisible to the refs index
 - Type: improvement
 - Category: tooling
-- Status: proposed
+- Status: partly done; open: refs index for `movw` + register-offset stores
 - Occurrences:
-  - 2026-12-10 E9767: about 15 single-address calls for the SyncTask handlers; the Ghidra MCP answered "Function not found" for `0x4CAB38`, `0x4CDF60`, `0x4D0458`, so decompilation was not available and the handlers were read as disassembly (an ad-hoc `callees.py` listed their call targets).
-- Idea: accept several addresses; add a `callees` subcommand; create the missing functions in the derived Ghidra project from the ledger entries.
+  - 2026-12-10 E9768/E9769: the real store was `strb r, [base, rOff]` with the offset from `movw`, which `a6700_refs writes` does not index; found with an ad-hoc scan (about 6 turns).
+- Idea: Open: index `movw #imm` + register-offset load/store pairs as field accesses in `a6700_refs`. Done: byte-exact writers via `writers.bin` and a `who-wrote` warning when the last store does not cover the asked byte.
 
-### F-196 A model's time base is only testable by a full co-sim run
-- Type: improvement
-- Category: runs/rungs
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9767: `cp-camv-sync` needed three runs (c1 to c3) because two contract errors (timer value is a compare value, not a delay; camera V period is 33,366 us, not 16,683 us) only showed in the firmware's reaction. Both were readable before the first run: the firmware arms `latch + k * interval` and keeps its V period in a RAM record. About 2 extra runs and 12 turns.
-- Idea: a checklist line in the model rules: before the first run of a timer or sync model, read how the firmware computes the value it writes and which period it expects (timing records in rung RAM).
-
-### F-198 Byte fields and register-offset stores are invisible to `a6700_trace who-wrote` and the refs index
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9768/E9769: `who-wrote` is word-granular and named the wrong writer for byte `0x169635F`; the real store
-    is `strb r, [base, rOff]` with the offset from `movw`, which `a6700_refs writes` does not index. Ad-hoc `movw_scan.py`
-    found it (about 6 turns). `a6700_refs who` also cannot answer RAM addresses, and `writes` / `reads` need `--offset`.
-- Idea: index `movw #imm` + register-offset load/store pairs as field accesses; byte granularity in the last-writer table.
-
-### F-199 No one-call table and string helpers for `cpapp-b.bin`; `a6700_trace` lacks an address range filter and a watch file
-- Type: improvement
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9769: ad-hoc helpers `words.py` (u32 table dump), `findword.py` / `ptrrange.py` (rows that hold a
-    pointer), `strs.py` (strings by substring) and `thumbdis.py` (linear listing where the shared Ghidra project has no
-    function: `0x1E396C`, `0x1A19B0`) under `notes/f31h14/scripts`; `a6700_trace mmio` has no address filter (`--range`
-    takes an int), and `watch` failed because the run had no `watch.bin` although `--trace cp` was on. About 10 turns.
-- Idea: `a6700_disasm words/strings/ptrs` subcommands; `a6700_trace mmio --addr LO-HI`; say in the `watch` error which
-  run option produces `watch.bin`.
-
-### F-200 Typed C from the derived Ghidra project needs an ad-hoc HTTP helper
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-10 E9770: the shared ghidra-cp server has no function at several addresses (SYS_EVENT ISR, MTG accessors); a notes script (`notes/e9770/scripts/dc.py`) fetched `force_decompile` over HTTP from the derived project for about 60 functions; about 5 turns to find the working endpoint.
-- Tool sketch: `a6700_disasm --c ADDR... --out DIR` that picks the server that has the function and saves one file per function.
-
-### F-201 No lookup from a message-queue id to its owner across CP and AP
+### F-201 Message-queue id to owner lookup: remaining parts
 - Type: improvement
 - Category: turn-sink
-- Status: open
+- Status: partly done; open: automatic image set and join to the waiting task
 - Occurrences:
-  - 2026-12-10 E9770: finding who owns queue index 0x19F / 0x786 and who sends to it took separate passes (`a6700_binsearch consts --cp`, `qid` on the AP tree, hand-written AArch64 movz/movk scans, a symbol-at-address script, the wait list of a rung); about 15 turns, and the remote / local rule of `osal_snd_msg` (ids with bit 31 and bits 30..28 not 1 go to the peer) had to be re-derived from the decompile.
-  - 2026-12-10 E9771: the owner of 0x80C2019F is `av-cam.bin` (movz/movk pair at file offset 0x1b6398). No search set contained that image in pair mode: `a6700_binsearch qid`, and four notes scripts (`notes/e9771/scripts/pairscan.py`, `immscan_tree.py`, `addscan.py`, `kcalls.py`) all missed it; about 40 turns and a wrong "not on the AP" lead. It was found only by gating `osal_snd_msg` / `osal_rcv_msg_tmo` of `osal_uipc.ko` at run-time addresses and reading x30. The search set must be every code image the AP runs: rootfs, kernel modules, `vmlinux.bin`, `av-cam.bin`.
-- Steps (turn-sink only): constant search on the CP, constant search on the AP, symbol lookup per hit, receive-wait list of a rung, send table of a trace; about 3 turns each.
-- Tool sketch (turn-sink only): `a6700_qid 0x928C0786 [--rung R] [--run RUN]` -> local / remote form, CP and AP construction sites with their function names, the task that waits on it at the rung, senders seen in the trace.
+  - 2026-12-10 E9770, E9771: queue ownership took about 15 and about 40 turns; the owner was an image no search set contained.
+- Idea: Open: `a6700-trace qid` decodes the id and scans only the images passed by hand (`--thumb`/`--a64`); it needs an automatic set of every code image the AP runs (rootfs, kernel modules, `vmlinux.bin`, `av-cam.bin`) and a join to the task that waits on the queue (`a6700_cp_waits` does the join today).
 
-### F-204 AP window trace: `lastw.bin` and `sends.bin` are not written on the AP side (plugin change open)
-- Type: improvement
-- Category: tool-gap
-- Status: open (reader side done)
-- Occurrences:
-  - 2026-12-10 E9771: `a6700_trace diff RUN_A RUN_B --side ap` stopped with `lastw.bin missing`, `sends --side ap` with `sends.bin missing`; `modules --side ap` lists user-space libraries only. The AP comparison of two runs was done with notes scripts.
-- Done (prism-research, Rust): `a6700-trace cov-modules` and `cov-diff` attribute `cov.bin` blocks to kernel modules and `av-cam.bin` (maps from `a6700-ap-tasks --modules --write-maps`) and need `cov.bin` only. [I]: not run on a real AP trace; if the plugin does not translate-record kernel code on the AP, the module rows stay empty and `(unmapped)` shows it.
-- Open (emulators repo, `qemu-a6700/tools/window_trace.c`, not changed here): (1) side=ap writes no `lastw.bin` (its `lastw=` range is a CP DRAM range); it needs a physical-address keyed range for AP RAM (qemu_plugin_hwaddr) so kernel and `av-cam.bin` stores are recorded; (2) `sends.bin` needs `send=ADDR` set; the plugin already takes absolute kernel VAs, which `a6700-ap-tasks --modules --gate FILE.ko SYMBOL` now prints, so `a6700_gate_run` has to pass them as `send=` for side=ap (a6700_gate_run is Python, not changed here).
-
-### F-205 Notes scripts written for E9771 that a shared Rust tool should replace
+### F-205 Notes script kcalls.py (E9771) should become a shared tool
 - Type: improvement
 - Category: ad-hoc-tool
-- Status: open
+- Status: partly done; open: kernel-module callers with constant queue ids
 - Occurrences:
-  - 2026-12-10 E9771 `notes/e9771/scripts/probe_cmp2.sh`, `p34k.sh`: link model log lines of a run for one queue id or one length, with epoch. Sketch: `a6700_link log RUN --queue ID [--len N] [--epoch A..B]` (the module `a6700_link` has no CLI today).
-  - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id. Sketch: part of `a6700_qid` (F-201): `--kernel-callers`.
+  - 2026-12-10 E9771 `notes/e9771/scripts/kcalls.py`: every OSAL send / receive / register call of each kernel module with its constant queue id.
+- Idea: Open: `a6700-trace qid --kernel-callers` (part of F-201). Done: `a6700-linklog` replaces the `probe_cmp2.sh` / `p34k.sh` half.
 
-### F-207 `a6700-trace chain` stops at getters, Backup ids and receive ids (rest of the chain tool)
+### F-207 `a6700-trace chain` stops at getters (rest of the chain tool)
 - Type: improvement
 - Category: missing-tool
-- Status: open (core done in Rust: `a6700-trace chain`)
+- Status: partly done; open: getter hop and a real-rung run
 - Occurrences:
-  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand, each as three calls plus a script file per WSL call.
-- Open: (1) a getter hop (`movw`/`movt`/`bx lr` returns the object address) is not followed; (2) the Backup item id and the receive queue id at the stop are not printed (they are the call arguments at the writer's call site); (3) the call record of a copy needs `insn.bin`, which is optional in the plugin; (4) a real-rung run of `chain` is still open (tested on constructed tables only).
+  - 2026-12-10 E9772: nine hops from the mode-sequencer response word to the Backup item were done by hand.
+- Idea: Open: (1) a getter hop (`movw`/`movt`/`bx lr` returns the object address) is not followed; (2) a real-rung run of `chain` (tested on constructed tables only). Done: r0..r3 at Backup/receive stops (needs `insn.bin`).
 
-### F-208 `lastw.bin` keeps only the first and the last pc per word
+### F-212 `a6700_binsearch consts` whole-root scan exceeds the foreground limit; `--file`/`--arch` error text
 - Type: improvement
-- Category: tool-gap
-- Status: open (reader side done)
+- Category: tooling
+- Status: partly done; open: binsearch whole-root speed and error text
 - Occurrences:
-  - 2026-12-10 E9772: the response half (+6) of a word shared with the request half (+4) could not be told apart; a separate run with `--watch` was needed to see that a third pc wrote a new value between the copy and the write-back.
-- Done (Rust): `a6700-trace writers DIR LO HI [BEFORE_IC]` groups every `watch.bin` store of the range by (pc, size, address) with counts and first/last value and prints the `lastw` row beside it; it says when `watch.bin` is missing.
-- Open (emulators repo, not changed here): `window_trace.c` should keep per word a set of at most 8 distinct writers (pc, size, byte offset, count) in `lastw.bin` version 3 (record 56 bytes today: addr, last pc/val/ic, first pc/ic, count, last size/off), so no watch range is needed. The reader (`a6700-trace`, Rust) must then learn version 3; versions 1 and 2 stay readable. [A] per-word cap 8 from the original sketch.
+  - 2026-12-10 E9773: `consts <c> --root usr_full` runs past 300 s foreground; a positional file argument or a raw file without `--arch` fails only after the loop ran (three wasted invocations).
+- Idea: Open: progress/`--jobs` note or background expectation in the tool help for whole-root scans; in the error text suggest the `--file`/`--arch` spelling. Done: `a6700_refs writes --json` records now carry value fields.
 
-### F-210 Tool rules still describe a Python wrapper and fallback; new tools are Rust-only
+### F-216 `a6700_binsearch consts` whole-tree scan takes minutes
 - Type: improvement
-- Category: docs
-- Status: open
+- Category: tooling
+- Status: partly done; open: whole-tree engine speed
 - Occurrences:
-  - 2026-12-10 F-202..F-209 implementer: `tools/AGENTS.md` and `tools/native/AGENTS.md` require a thin Python CLI and a pure-Python fallback for every Rust tool, while the owner said in this task "no Python" and "port everything Rust-only". `a6700-gatelog diff`, `a6700-binsearch ptr/table`, `a6700-wsl`, `a6700-layout-src`, `a6700-trace chain/writers/cov-*` and `a6700-ap-tasks --modules` have no Python wrapper. The two rule files need the owner's wording (a Rust-only tool: build line, in-crate tests, no fallback).
+  - 2026-12-11 E9780, 2026-12-12 E9808: whole-tree sweeps take more than 300 s per id; single-image `--cp` answers in seconds.
+- Idea: Open: make the whole-tree engine faster (default `--engine auto` already uses Rust). Done: per-mode cost in the help, partial rows behind `--partial`.
 
-### F-211 `a6700_gate_run` cannot take kernel-module symbols or `send=` addresses
-- Type: improvement
-- Category: tool-gap
-- Status: open
-- Occurrences:
-  - 2026-12-10 F-203/F-204 implementer: `a6700-ap-tasks --modules --gate FILE.ko SYMBOL` prints `LABEL abs 0xADDR` lines that still have to be pasted into the AP gate file by hand, and `a6700_gate_run` (Python) has no option that passes absolute AP addresses to the plugin's `send=ADDR` (needed for `sends.bin` on the AP side). Needs a Rust gate-file generator or a `--send ADDR` option in the launcher; not done here because the launcher is Python and the plugin side is in the emulators repo.
-
-### F-212 `a6700_refs writes` drops the `val rX=` annotation in `--json`, and a whole-root `binsearch consts` scan exceeds the foreground limit
+### F-232 Stand-in ring-slot injection: no per-scan ring-index dump
 - Type: improvement
 - Category: tooling
-- Status: open
+- Status: partly done; open: per-scan index dump (needs a PC hook in the machine)
 - Occurrences:
-  - 2026-12-10 E9773: `writes --offset 8 --width 4 --value 8 --json` returns 18 sites but every site record has only
-    `site/function/insn/rn/rt/family/form/conf` — no value field, so the constant-8 store had to be picked out by hand
-    from the plain-text rendering (about 4 turns). Ad-hoc helper `notes/e9773/scripts/scan_stores_off8.py` (track
-    `movw`/`movt` register values, flag `[reg,#off]` with a base in a window) was written first; v1 missed the split
-    `movw #0xfd10`/`movt #0x194` form and returned 0 hits, and v2 ended superseded by `refs writes --value`.
-    Also: `a6700_binsearch consts <c> --root usr_full` (the whole AP user space) runs past 300 s foreground and needs
-    `bash_bg` (measured >300 s wall on ~1 GB of images).
-  - 2026-12-10 E9773 (second occurrence, same hour): scanning a raw file costs `consts <value> --file <path> --arch
-    arm+thumb` — a positional file argument fails with `unrecognized arguments`, and a raw file without `--arch` fails
-    with `a raw file needs --arch a64|thumb|arm|arm+thumb`; both errors are only visible after the loop already ran
-    (three wasted invocations recorded in the receipt).
-- Idea: carry the decoded `val rX=...` string (or a structured `value` field) in the `writes` JSON site records; add a
-  progress/`--jobs` note for whole-root scans or document the background-run expectation in the tool help; in the
-  binsearch error text, suggest the `--file`/`--arch` spelling when a positional path or a missing arch is detected.
-
-### F-213 `a6700_trace` has no value filter, no ic-window filter, and no edge coverage for the post helpers
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-10 E9773 H19: naming the producer of the LIF SYS_EVENT messages needed three offline queries the tool
-    cannot do: (1) `lastw` rows by stored VALUE (which PC stored 0x3FD7BD 101x) — `who-wrote` filters by address only;
-    (2) `sends` records inside an icount window (the retry window) — `sends` aggregates the whole run and `--queue`
-    matches only constant ids; (3) call edges INTO a helper (`0x503f14`) — `edges`/`callers` reported no coverage for
-    it. Ad-hoc helpers written instead: `notes/e9773/scripts/h19_value_scan.py`, `h19_sends_window.py`,
-    `h19_stack_owners.py` (about 4 turns total; each was a 30-line struct.unpack over the documented record layouts).
-- Idea: add `--value`/`--value-in` filters to `who-wrote`/`lastw`, an `--ic LO..HI` window to `sends`, and document
-  which functions the `edges` stream actually covers (or extend the plugin's edge instrumentation to bl targets).
-
-### F-214 A capstone linear sweep from the file start desynchronises, so movw/movt scans miss real hits silently; no tool covers data/PC-relative references to a data address
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9773 H20: scanning for movw/movt builders of the board-event queue ids `0x008F013A`/`0x008F0312`
-    with a linear capstone sweep from file offset 0 returned zero hits; the direct disasm of `FUN_00BF2A46`
-    then showed `movw r8,#0x13a; movt r8,#0x8f` at `0xBF2AEA` inside the very range swept. The sweep drifts
-    through data/unaligned regions and skips code; the false negative looked identical to "no builder exists".
-    Same session: `a6700_disasm xrefs` and raw-word scans find no reference to the data address `0x11C6BD0`
-    (referenced only as a struct word at `0x11C6BE0`), and Ghidra data xrefs on `0x11C6BD0` return "no
-    function at or containing that address" — there is no tool that answers "who reads this data word".
-    Idea: per-function decode (function table `0xE9049C`) for constant scans, and a `refs data` mode that
-    reports struct-word holders with the enclosing blob boundaries.
-
-### F-215 `a6700_refs`/`a6700_disasm` index Thumb CP images only; no xref coverage for arm64 LIRO images
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9780 (F31-H22): av-cam.bin (AArch64 ORIL) has no project tool for bl/b xrefs or
-    pc-relative adrp+add pointer construction; ad-hoc `h22_bl_xref.py` written and validated on
-    the known five relay sites.
-- Idea: an arm64 mode in a6700_refs (or an a6700_disasm xrefs mode for LIRO images) covering
-  bl/b targets and adrp+add handler-pointer construction.
-### F-216 `a6700_binsearch consts` whole-tree mode is slow and partial-noisy; single-constant probes need `--cp`/`--file`
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9780: whole-tree sweeps take >300 s per ID (ran in background); partial "one half
-    found" rows are reported as separate noise; coverage of av-cam.bin/im.elf/ELFs not stated.
-  - 2026-12-12 E9808: without `--file`/`--cp` the scan exceeded the 120 s foreground limit; with
-    `--cp` the single-image scan answers in seconds. The help text should say which mode to use
-    for cpapp-b.bin constants.
-- Idea: state the per-mode cost in the help; make the Rust engine the default for tree scans;
-  group partial rows per query value instead of per file.
-### F-217 `a6700_gate_run --cp-opt` only passes `-machine` tokens; no general non-machine passthrough
-- Type: improvement
-- Category: tooling
-- Status: partly done; open: a general `--qemu-arg` passthrough for non-machine tokens
-- Occurrences:
-  - 2026-12-11 E9780: a per-run SD drive token could only go through the deprecated `CP_MORE`
-    environment variable. Fixed for SD by E9783 (`--sd-card PATH`); the general passthrough is
-    still open.
-### F-218 No query answers "which caller functions send on queue X" from a run's `sends.bin`
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9786: ad-hoc `h23_transport_senders.py` written (LR-grouped send population for
-    any queue id); drove the E9808-relevant zero-send correction. The h21 script hard-codes
-    board ids.
-- Tool sketch: `a6700-trace senders --queue 0x... --run DIR` -> per-caller-function send counts.
-### F-219 `a6700_trace --watch` LEN syntax and gate-file hex-token rules are not in the help
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9792: `--watch cp:ADDR+LEN:w` requires LEN as decimal or `0x`-hex (bare `1D0`
-    is rejected); gate-file addresses must be single lowercase hex tokens.
-- Idea: print the accepted forms in the argument help and in the rejection message.
-### F-220 No scan for "which preset passes a given cp option"
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9794: bg-guard blocked the grep, so a ~10-line file scanner
-    (`e9793_optscan.py`) located the VPH_PNL / camv-sync `=on` preset lines in
-    `tools/research/a6700_gate_run.py`.
-- Tool sketch: `a6700_gate_run --find-option <name>` -> presets, lines, and the effective option
-  string each preset produces.
-### F-221 No range word-dump mode for raw literal clusters in cpapp-b.bin
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9800: reading `0xCD1C30..0xCD2CB8` as words needed `e9800_literal_table.py`;
-    the second range read (`0x10C77DC` neighborhood) needed `e9800_data_window.py`. `strings-at`
-    reads strings and one address only; `a6700_binsearch` reports literal offsets without contents.
-- Tool sketch: `a6700_disasm dump --cp --range 0xSTART:0xEND [--words]` -> word/byte dump with
-  Ghidra VAs.
-### F-222 No project tool validates an edited pi extension outside the host process
-- Type: improvement
-- Category: ad-hoc-tool
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9801: `check_pi_goal_extension.mjs` loads an edited extension through the same
-    jiti loader pi uses and checks the default factory still exports (host-side; kept under
-    `notes/e9801/scripts/`).
-### F-224 Machine-option combinations fail only at QEMU startup; no plan-time preflight in `a6700_gate_run`
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9806: mutually exclusive options (`cp-front-key` vs `cp-peer` vs `cp-link`) and
-    properties missing from the pinned binary (`cp-front-media` vs `lensdet-1521a1ee`) surfaced
-    as exit-40 refusals after two launches.
-- Idea: check the requested option set against the pinned binary's property list and the known
-  exclusion pairs before launch; `--sd-card` silently adds `cp-front-media` (a contract the
-  pinned binary may predate) - the refusal arrives as a bare "Property ... not found".
-### F-225 `a6700_refs writes --built` has no time guard or progress line
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9807: the register-built-offset boundary sweep ran 10+ minutes on cpapp-b.bin
-    (no output, CPU-bound); plain direct-offset queries answer in ~0.04 s. Workaround: caller
-    scans via `who` + `binsearch consts`.
-### F-226 Ghidra analysis gaps and MCP-wrapper friction on cpapp entries (recurring)
-- Type: improvement
-- Category: Ghidra
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9807: several CP functions (0xBF2EF2, 0xBF6808, 0xBF7268, 0xBF817C, 0xBF8252)
-    have no Ghidra function entry; `disassemble_function` 404s; `a6700_disasm --space ghidra`
-    covers them. `disasm` needs `--space ghidra` for cpapp VAs (default file space mis-decodes).
-  - 2026-12-12 E9808: `force_decompile` 404s on 0x131960/0x55BEF4/0x55D218/0x55BBA4 region
-    (same class as E9807).
-  - 2026-12-12 E9805: `get_functions` needs `program` when several programs are open; a kmod
-    ioctl-dispatch blob has no created functions (decoded via `disassemble_bytes`).
-  - 2026-12-12 E9811: the MCP wrapper returns `{content:[{type:text,text:json}]}` - a bare
-    string slice shows `[object Object]`; parse `JSON.parse(r.content[0].text).decompiled`.
-- Idea: a documented Ghidra fallback chain (decompile -> disassemble_bytes -> a6700_disasm) and
-  a thin helper that unwraps the MCP envelope once.
-### F-228 Windows/WSL path handling costs a failed call per session (recurring)
-- Type: improvement
-- Category: other
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9809: the repo venv `./venv/Scripts/python.exe` is a WINDOWS venv - invoking it
-    from WSL interop resolves paths Windows-side and fails with "QEMU binary not found"; WSL runs
-    must use the WSL venv python (see any `*.runspec.json` `python` field). Separately,
-    `a6700_ram --store` fails on the symlinked Windows store path; the symlink TARGET root must
-    be passed (the tool appends `cosim` itself).
-- Idea: a `tools.research.a6700_env` check that prints the correct interpreter and store root
-    for the current shell (Windows vs WSL).
-### F-229 No tool answers "who reads or writes this data/BSS word" (extends F-214's idea)
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9809: Ghidra `list_data_items_by_xrefs` on RAM bytes in the 0x16EFxxx region
-    returns 0 items; byte-level index bytes must come from decompiler global names or
-    `a6700_binsearch` construction sites. Address-digit transposition (0x16EFDBB vs 0x16EFDDB)
-    wasted one binsearch round - copy addresses from decompiler output, not from memory.
-  - 2026-12-12 E9811: BSS pointer words (0x16EFxxxx globals past cpapp-b.bin EOF 0x11102B8)
-    defeat image scans; `a6700_refs reads/writes --offset` matches immediate-offset accesses
-    with proven bases only (0 sites for BSS globals). Use decompiler global names + `a6700_ram`
-    rung reads.
-- Idea: a rung-based watch/index mode ("who touched this RAM word since the last rung"), the
-  data-side complement of the F-214 per-function decode census.
-### F-230 `frontier_check` requires an existing evidence record before a refuted status; not in the help
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9810: flipping a row to `refuted` fails until `evidence_against` is non-empty
-    AND every cited record has a `docs/evidence/<id>-*.md`; the order (write the record first)
-    cost one failed check cycle.
-- Idea: state the order in the frontier_check rejection message or in the frontier file header
-  comment.
-
-### F-231 frontier status enum and ledger claim field schema are discoverable only by failed patches
-- Type: improvement
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9812: setting a decided row to `resolved` failed `frontier_check` — the valid
-    set is open/supported/refuted/superseded/not-reached/implausible and a decided ANSWERED
-    row takes `supported`; one revert+repatch cycle.
-  - 2026-12-12 E9812: appending a `[[claim]]` with `records = [...]` failed `knowledge_map
-    check` ("names no entity", "cites no evidence") — the schema is
-    `entities`/`status`/`text`/`evidence`; one revert+repatch cycle.
-- Idea: a two-line comment block at the top of `frontier/F*.toml` (status enum) and
-  `sources/*.toml` (claim fields), or have the failing tools print the valid set in the
-  rejection message (F-230 pattern).
-
-### F-232 stand-in ring-slot injection has no ring-state diagnostic; a negative result needs manual root-cause
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9813: `standin-wake-cmd` wrote the slot at a fixed PA and raised the doorbell,
-    but the wake was not delivered (WAKESLOT/WAKESEND/DAEMON/MONITOR hits=0). Root-causing it
-    (the ring scan `FUN_00BD25AE` is index-driven, base `0x3F80000`, scatter encoding) took
-    `a6700_disasm` + an `a6700_ram` rung read + a scatter inversion against the logged AP slot
-    PAs; no tool or machine log surfaces the ring index pair or the computed slot address at the
-    doorbell.
-- Idea: a gated (default-off) CP machine debug log that dumps the ring index pair `[base+0]` /
-  `[base+4]` and the computed slot address `scatter(A+1)` at each doorbell / ring scan, so a
-  stand-in slot injection can be diagnosed without a disasm+RAM reverse-engineering pass; or
-  record the ring slot protocol (base, index pair, scatter) in FINDINGS or the CP machine header.
-- Update 2026-12-11 E9815: the corrected stand-in (`cp_standin_wake_fire`) now logs the live
-  ring state at fire time (live tail, n, computed slot PA, flag/tail writes) — the
-  fire-time diagnostic need is covered; a per-scan index dump stays open. Note: this
-  entry's original root-cause text says base `0x3F80000`; E9814/E9815 corrected that to the
-  record's HIGH-head pointer `[record+0x30]` with the two-level slot formula (claim C9425).
+  - 2026-12-11 E9813: root-causing a negative stand-in result took a disasm, a rung read and a scatter inversion; no log shows the ring index pair or the computed slot address at each scan.
+- Idea: Open: a gated (default-off) CP machine log of the ring index pair and computed slot address at each ring scan, which needs a PC hook. Until then use an `a6700_gate_run` gate at `0xBD25AE` with `regs`/`deref`. Done: the fire-time state is in the E9815 stand-in log.
 
