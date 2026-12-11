@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-231
+Next free id: F-232
 
 Entry format:
 
@@ -648,3 +648,18 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     cost one failed check cycle.
 - Idea: state the order in the frontier_check rejection message or in the frontier file header
   comment.
+
+### F-231 frontier status enum and ledger claim field schema are discoverable only by failed patches
+- Type: improvement
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9812: setting a decided row to `resolved` failed `frontier_check` — the valid
+    set is open/supported/refuted/superseded/not-reached/implausible and a decided ANSWERED
+    row takes `supported`; one revert+repatch cycle.
+  - 2026-12-12 E9812: appending a `[[claim]]` with `records = [...]` failed `knowledge_map
+    check` ("names no entity", "cites no evidence") — the schema is
+    `entities`/`status`/`text`/`evidence`; one revert+repatch cycle.
+- Idea: a two-line comment block at the top of `frontier/F*.toml` (status enum) and
+  `sources/*.toml` (claim fields), or have the failing tools print the valid set in the
+  rejection message (F-230 pattern).

@@ -68,24 +68,31 @@ frame, only AP-only OSD frames.
    candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
    `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
    claim C9416.
-4. **Next row: F31-H30 (static first) — name the QID-0x13A responder and the slot-1 receiver.**
-   E9811 (claim C9421) showed the F31-H28 model decision is NOT implementable yet: the region
-   lookup is an OSAL sync service on QID 0x13A (handle 0x8F013A); the boot lookup returned base
-   0x051CC720 (CP-local DRAM, frame ptr 0x051CC5A0) but the QID entry is unserviceable at epoch
-   36004 (+0x14 = 0); the slot-1 receiver object (vtable 0xD324B0) has no constructor, the task
-   table has no vcom entry, CA_Task_Loop is one-shot — both repeat entry paths into
-   Display_Info_Msg_Send are unfed in this firmware generation, and E9485's per-frame [I] is
-   unconfirmed. Discriminator: one boot-window gated run (log-only; probe fence applies) with
-   gates on the lookup 0x730CD2 plus a trace query around osal_snd_sync_msg 0x558CEC, and an
-   adr/add-from-pc sweep for the vtable pointer. Records:
+4. **Row F31-H30 ANSWERED by E9812 (claim C9422) — the wake chain bottoms out at a producer
+   that does not exist in this firmware generation.** Static first: `FUN_00BCF53A` indexes
+   FOUR radix levels (E9811's three-level walk read the wrong entry — the QID-0x13A entry
+   0x01CF7B80 IS live at epoch 36004); responder chain = entry 0x01CF7B80 -> state
+   0x01D00340 -> dispatcher 0xBCF7D4 -> channel handler 0x55B188 (cpapp's own OSAL sync
+   service, not an external peer). Then ONE cold boot-window run `gate-e9812-responder`
+   (log-only, epoch 40000, receipts under `/home/simon/a6700-runs`): `set_vcom_ptr` runs
+   once, ALL 8 region lookups succeed, fallback gates 0/0 (rung-consistent base
+   0x051CC5A0 in cp.dram), handler alive with 87 calls — but slot-1 0x730BBA and wake
+   slot 0x731F68 never fire (0 hits) and the whole 18-vtable farm 0xD32210..0xD324C0 has
+   no constructor in the image. **The per-frame receiver does not exist in this generation;
+   E9485's per-received-frame [I] is refuted** (record left uncorrected, C9422 supersedes).
+   `tomco.txt` is the CP sub-core configuration, not an external image. Records:
    [E9810](../evidence/9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md),
    [E9811](../evidence/9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md),
-   claims C9420/C9421.
-5. **If F31-H30 proves the receiver absent in this generation:** the daemon wake does not repeat
-   in this firmware at all — the remaining advance paths are the opt-in `standin-*` delivery
-   (playbook §2c item 4, format [O] from the E9801/E9804 receiver decode, stand-in rung lineage)
-   or an owner model decision on the command/response channel (queue QID 0x4C0, events
-   0x20000500/0x30100, handler 0x732736).
+   [E9812](../evidence/9812-a6700-f31-h30-answered-the-qid-0x13a-responder-is-cpapp-s-own-live-osal-sync-service-and-the-slot-1-receiver-is-proven-dead-in-this-firmware-generation.md),
+   claims C9420/C9421/C9422.
+5. **Next action — the opt-in `standin-*` delivery (playbook §2c item 4) is the standing
+   advance path** (item-1 probe already tried and written, E9804; the producer is now proven
+   absent, E9812): a stand-in named `standin-*` delivering the wake per the E9801/E9804
+   receiver decode, trigger/timing marked [A], never default-on, stand-in rung lineage.
+   F31-H28 stays open but a "peer repair" has nothing to repair — the alternative is an owner
+   model decision on a NEW CP-side producer of `Display_Info_Msg_Send` or on the
+   command/response channel (queue QID 0x4C0, events 0x20000500/0x30100, handler 0x732736).
+   Rows F31-H25 (key/UI navigation) and F31-H7 (camera approval) stay open as side rows.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

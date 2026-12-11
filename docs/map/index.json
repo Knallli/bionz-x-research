@@ -7742,7 +7742,8 @@
         "C9418",
         "C9419",
         "C9420",
-        "C9421"
+        "C9421",
+        "C9422"
       ],
       "inactive_claims": [
         "C49",
@@ -57600,6 +57601,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9812": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9422",
+        "file": "9812-a6700-f31-h30-answered-the-qid-0x13a-responder-is-cpapp-s-own-live-osal-sync-service-and-the-slot-1-receiver-is-proven-dead-in-this-firmware-generation.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67175,6 +67185,9 @@
       "qemu-a6700"
     ],
     "9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md": [
+      "qemu-a6700"
+    ],
+    "9812-a6700-f31-h30-answered-the-qid-0x13a-responder-is-cpapp-s-own-live-osal-sync-service-and-the-slot-1-receiver-is-proven-dead-in-this-firmware-generation.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
