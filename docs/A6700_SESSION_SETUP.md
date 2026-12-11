@@ -210,6 +210,14 @@ and is meant for a private server on another port. Annotations go to the derived
 (`tools.research.annotations`), never to the shared ones. On 8089 the `ghidra` MCP tool list has no
 `get_xrefs_to`; call the HTTP endpoint (section 2.4 examples) or use `get_functions fields=callers`.
 
+**Ghidra fallback chain and MCP envelope (F-226).** Many CP functions (vtable-only methods, for example
+`0xBF2EF2`) have no Ghidra function entry: `disassemble_function` and `force_decompile` answer 404 and that is
+not a negative result. Fall back in this order: `force_decompile` -> `disassemble_bytes` (a range) ->
+`a6700_disasm disasm cp --addr A --count N` (CP VAs need `--cp` or `--space ghidra`; the default file space
+mis-decodes them). `get_functions` needs `program` when several programs are open. The MCP wrapper returns
+`{content:[{type:"text", text:"<json>"}]}`: parse `JSON.parse(r.content[0].text)` (for example `.decompiled`);
+slicing the object as a string shows `[object Object]`.
+
 ### 2.1 Calling it
 
 `venv/bin/python -m tools.research.mcp_config write` generates `.mcp.json` (device-local) with
@@ -1371,6 +1379,24 @@ Rules from the friction log:
   `CP_MORE`: the tool builds the runner tokens and the rebind declaration, prints every env key it passes
   (empty ones flagged), and exits 60 (`option-missing`) right after launch when a requested option is not
   on the started QEMU command line (F-061).
+- **Plan-time option preflight (F-224).** Before any launch the plan refuses a machine-option set the
+  machine would refuse at startup: mutually exclusive options (`cp-front-key`, `cp-peer`, `cp-link`
+  pairwise; `=off` values do not count) and options that are not a property of the pinned QEMU binary
+  (a string scan of the binary; `--sd-card` adds `cp-front-media`, and the message names it as the source).
+  The check makes no claim for a binary that does not look like the a6700 build.
+- **`--qemu-arg SIDE:TOKEN` (F-217).** One raw QEMU argument word for the `cp` or `ap` QEMU per use, in
+  order (`--qemu-arg cp:-drive --qemu-arg cp:if=sd,index=1,file=PATH`). Appended to the side's runner
+  word list as `--qemu-arg=TOKEN`; CP words are also declared in the rebind. `-machine`/`-M` are refused:
+  machine options stay on `--cp-opt`/`--ap-opt`.
+- **`--send SIDE:ADDR` and `--module-gate` (F-211).** `--send ap:ADDR` (repeatable, single lowercase hex
+  token) adds `send=ADDR` to the trace plugin of that side (`sends.bin`; needs `--trace`/`--watch` on that
+  side). `--module-gate FILE.ko SYMBOL[+OFF] --rung R` prints the `K_<MODULE>_<SYMBOL> abs 0x...` gate line of a
+  kernel-module symbol on that rung (runs `a6700-ap-tasks --modules --gate`, build it on this side first;
+  [I]) and exits; use the address in an AP gate file or with `--send ap:ADDR`.
+- **`--find-option NAME` (F-220).** Lists the presets that pass the machine option and the CP option string
+  each produces, plus the launcher lines that name it.
+- **`--watch` and gate-file forms (F-219).** `--watch cp:ADDR+LEN:r|w|rw`: ADDR hex (0x optional), LEN decimal
+  or `0x`-hex (a bare hex LEN such as `1D0` is rejected). Gate-file addresses are one lowercase hex token.
 - Write gate files only with `--new-gates PATH` (stdin, refuses an existing file) or under
   `set -o noclobber` (F-062).
 - **`rel` gate line (F-104):** `--rel-gate LIB ELFVA NAME [--sig-len 16]` prints `NAME rel ELFVA SIG

@@ -1,0 +1,12 @@
+[package]
+name = "pi-ext-check"
+version = "0.1.0"
+edition = "2021"
+description = "Loads an edited pi extension through the jiti loader of the installed pi, outside the host process (F-222)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

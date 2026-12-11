@@ -82,6 +82,7 @@ All commands are `python -m tools.research.<tool>`.
 | Does a machine source change alter the snapshot layout (every pinned rung would refuse)? Before the build | `a6700-layout-src check-source [--base REV]` (Rust; exit 1 = layout-changing) |
 | Walk a value backwards: rung content, writers, copy source, next hop, until MMIO / Backup / receive | `a6700-trace chain DIR ADDR --rung R --symbols NM [--depth N]` (Rust) |
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
+| Does an edited pi extension still load (outside the host process)? | `pi-ext-check EXT_FILE` (Rust, `tools/native/pi-ext-check`; F-222) |
 | Which kernel module / `av-cam.bin` ran in a window; what differs between two AP runs by module (needs `cov.bin` only) | `a6700-trace cov-modules DIR MAPS`, `a6700-trace cov-diff DIR_A DIR_B MAPS` (Rust; MAPS from `a6700-ap-tasks --modules --write-maps`) |
 | Every distinct writer (pc, size, byte) of a word range, not only first and last | `a6700-trace writers DIR LO HI` (Rust; reads `watch.bin`, so the range must have been watched) |
 | Loaded kernel modules of a rung (base, size); `abs` gate line for a kernel-module symbol; `maps.txt` that names kernel `x30` | `a6700-ap-tasks --rung R --modules [--gate FILE.ko SYMBOL[+OFF]] [--write-maps RUN/ap/maps.txt --avcam av-cam.bin]` (Rust) |
@@ -141,6 +142,16 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   `[[claim]]` array-of-tables with `entities`/`status`/`text`/`evidence`; keep raw `"` out of
   basic strings (use single-quoted literal strings or rephrase); re-run `knowledge_map check` and
   `frontier_check` right after the patch (F-227).
+- `frontier_check` forms (F-230, F-231): a row status is one of `open`, `supported`, `refuted`, `superseded`,
+  `not-reached`, `implausible` (a decided, answered row is `supported`; `resolved` is a frontier status only).
+  A `refuted` row needs `evidence_against` whose every `E` id already has `docs/evidence/<id>-*.md`: write the
+  evidence record first, then cite it. A map claim in `docs/map/sources/*.toml` has the fields `entities`,
+  `status`, `text`, `evidence` (not `records`).
+- Interpreter and store per shell (F-228): `python -m tools.research.a6700_env` prints the interpreter, the shell
+  kind (Windows or WSL) and the run-store root to use. The Windows venv python run from WSL interop resolves
+  paths Windows-side and fails with "QEMU binary not found"; in WSL use the WSL venv python (the `python` field of
+  any `*.runspec.json`). `a6700_ram --store` takes the TARGET root of a symlinked store (the tool appends
+  `cosim` itself).
 - Hypothesis rows use `not-reached` (zero hits in every run) or `implausible` (an [I] argument
   against) with a `reason` and `evidence_against`; a frontier's status and title come from its
   table, so a status change edits only `frontier/F<n>.toml` (then `a6700_summaries --write`).

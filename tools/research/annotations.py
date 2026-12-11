@@ -526,8 +526,16 @@ def image_checks(data: dict, image: Path, rep: Report, name: str) -> None:
             st = status(ent["addr"])
             ok = ("function-entry", "instruction-start", "in-data") if kind == "comment" or ent.get("data") \
                 else ("function-entry", "instruction-start")
+            if kind == "label" and ent.get("data") and st in ("undecodable", "mid-instruction",
+                                                                "outside-image"):
+                # F-189: a data label names a table or RAM object; the code check does not apply.
+                rep.notes.append(f"{name} label {ent.get('name', '')} {ent['addr']:#x}: data label "
+                                 f"accepted without a code check (index status {st})")
+                continue
             if st not in ok:
-                rep.errors.append(f"{name} {kind} {ent.get('name', '')} {ent['addr']:#x}: {st}")
+                hint = ("; for a data table or RAM object use `add ... label --data`"
+                        if kind == "label" and not ent.get("data") else "")
+                rep.errors.append(f"{name} {kind} {ent.get('name', '')} {ent['addr']:#x}: {st}{hint}")
 
 
 # ---- ELF images (AArch64 shared objects and kernel modules)
@@ -1604,7 +1612,14 @@ def main(argv=None) -> int:
     if args.cmd == "build":
         return build(args)
     if args.cmd in ("apply", "drift", "add"):
-        return loop_command(args)
+        try:
+            return loop_command(args)
+        except ModuleNotFoundError as exc:  # F-178: capstone/elftools live in the repository venv only
+            if exc.name not in ("capstone", "elftools"):
+                raise
+            print(f"annotations: {exc} in {sys.executable}; use the repository venv "
+                  "(./venv/Scripts/python.exe on Windows, the WSL venv python in WSL)", file=sys.stderr)
+            return 2
     for line in status_lines(PROJECT_ROOT):
         print(line)
     return 0

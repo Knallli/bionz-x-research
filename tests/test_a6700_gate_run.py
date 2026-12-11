@@ -911,6 +911,49 @@ class TimebaseModeReportTests(unittest.TestCase):
         self.assertIn("layout sidecar none: rung t - run is not clean", clean.getvalue())
 
 
+class PlanTimeOptionTests(unittest.TestCase):
+    """F-224 preflight, F-217 --qemu-arg, F-211 --send, F-220 --find-option."""
+
+    def test_exclusive_options_refused(self):
+        probs = gr.machine_opt_preflight(["cp-front-key=on"], ["cp-peer=on"], None)
+        self.assertEqual(len(probs), 1)
+        self.assertIn("mutually exclusive", probs[0])
+        self.assertEqual(gr.machine_opt_preflight(["cp-front-key=off"], ["cp-peer=on"], None), [])
+
+    def test_missing_property_names_its_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            qbin = Path(tmp) / "qemu"
+            qbin.write_bytes(b"x\0sony-a6700\0cp-stub\0y")
+            probs = gr.machine_opt_preflight(["cp-front-media=16000", "cp-stub=on"], [], qbin,
+                                             {"cp-front-media": "--sd-card"})
+            self.assertEqual(len(probs), 1)
+            self.assertIn("cp-front-media (added by --sd-card)", probs[0])
+            other = Path(tmp) / "notqemu"
+            other.write_bytes(b"nothing")
+            self.assertEqual(gr.machine_opt_preflight(["zzz=1"], [], other), [])   # not an a6700 build: no claim
+
+    def test_qemu_arg_env(self):
+        env, notes = gr.qemu_arg_env({"CP_MORE": "--a"}, ["cp:-drive", "cp:if=sd,file=x", "ap:-S"])
+        self.assertEqual(env["CP_MORE"], "--a --qemu-arg=-drive --qemu-arg=if=sd,file=x")
+        self.assertEqual(env["A6700_REBIND_CP_ARGS"], "--qemu-arg=-drive --qemu-arg=if=sd,file=x")
+        self.assertEqual(env["AP_MORE"], "--qemu-arg=-S")
+        for bad in ("x:-S", "cp:", "cp:-machine", "cp:a b"):
+            with self.assertRaises(gr.GateRunError):
+                gr.qemu_arg_env({}, [bad])
+
+    def test_send_goes_into_the_plugin_argument(self):
+        env = {"AP_MORE": "--trace-plugin=/p.so,out=/o,side=ap,mem=off"}
+        out, _ = gr.add_send_entries(env, ["ap:0xffffffc0001234"])
+        self.assertEqual(out["AP_MORE"], "--trace-plugin=/p.so,out=/o,side=ap,send=ffffffc0001234,mem=off")
+        with self.assertRaises(gr.GateRunError):
+            gr.add_send_entries(env, ["cp:1234"])         # no cp trace plugin
+        with self.assertRaises(gr.GateRunError):
+            gr.add_send_entries(env, ["ap:1D0"])          # not a lowercase hex token
+
+    def test_find_option(self):
+        hits = gr.find_option("cp-camv-sync")
+        self.assertTrue(any(h.startswith("e9772-head: passes cp-camv-sync=on") for h in hits))
+
 if __name__ == "__main__":
     unittest.main()
 

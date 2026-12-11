@@ -152,7 +152,8 @@ def validate(table: dict, name: str, resolver: Resolver) -> list[str]:
             fail(rid, "no statement")
         status = row.get("status")
         if status not in STATUSES:
-            fail(rid, f"status {status!r} not in {STATUSES}")
+            fail(rid, f"status {status!r} not in {STATUSES} (a decided, answered row is 'supported'; "
+                      "'resolved' is a frontier status, not a row status)")
         refs_for = _as_list(row.get("evidence_for"))
         refs_against = _as_list(row.get("evidence_against"))
         for ref in refs_for + refs_against:
@@ -162,7 +163,8 @@ def validate(table: dict, name: str, resolver: Resolver) -> list[str]:
         if status == "supported" and not refs_for:
             fail(rid, "supported row needs evidence_for")
         if status == "refuted" and not refs_against:
-            fail(rid, "refuted row needs evidence_against")
+            fail(rid, "refuted row needs evidence_against, and every cited E-id needs docs/evidence/<id>-*.md: "
+                      "write the evidence record first, then cite it")
         if status in ("not-reached", "implausible"):
             if not refs_against:
                 fail(rid, f"{status} row needs evidence_against")

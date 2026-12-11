@@ -40,12 +40,51 @@ def module_state(name: str, required: bool) -> tuple[str, str]:
     return ("WARN" if required else "PASS"), ("not installed" if required else "optional, skipped")
 
 
+def shell_kind() -> str:
+    """``wsl`` inside WSL, ``windows`` on a Windows host, else the platform name (F-228)."""
+    if sys.platform.startswith("linux"):
+        try:
+            if "microsoft" in Path("/proc/version").read_text(encoding="utf-8", errors="replace").lower():
+                return "wsl"
+        except OSError:
+            pass
+        return "linux"
+    return "windows" if os.name == "nt" else sys.platform
+
+
+def shell_hint() -> list[tuple[str, str, str]]:
+    """F-228: which interpreter and run-store root belong to THIS shell. The Windows venv
+    (``venv/Scripts/python.exe``) driven from WSL interop resolves paths Windows-side ("QEMU binary not
+    found"); WSL runs use the WSL venv python (the ``python`` field of any ``*.runspec.json``), and a
+    symlinked store is passed by its TARGET root (the tool appends ``cosim`` itself)."""
+    from project_paths import a6700_store
+    kind = shell_kind()
+    rows = [("shell", "PASS", f"{kind}; this interpreter: {sys.executable}")]
+    if kind == "windows":
+        rows.append(("shell hint", "PASS",
+                     "Windows: use ./venv/Scripts/python.exe; WSL-side tools via "
+                     "tools/native/a6700-wsl/target/release/a6700-wsl.exe <tool> <args>"))
+    else:
+        rows.append(("shell hint", "PASS" if "Scripts" not in sys.executable and ".exe" not in sys.executable
+                     else "WARN",
+                     "WSL/Linux: use the WSL venv python (a Windows venv python from WSL interop fails with "
+                     "'QEMU binary not found'); a6700_ram --store takes the symlink TARGET root"))
+    store = Path(a6700_store())
+    target = store.resolve() if store.exists() else store
+    rows.append(("run store", "PASS" if store.exists() else "WARN",
+                 f"{store}" + (f" -> pass --store {target}" if target != store else "")
+                 + ("" if store.exists() else " (not visible from this shell)")))
+    return rows
+
+
 def build_checks(config: dict) -> list[dict]:
     checks: list[dict] = []
 
     def add(name, status, detail):
         checks.append({"name": name, "status": status, "detail": detail})
 
+    for name, status, detail in shell_hint():
+        add(name, status, detail)
     interpreter = Path(config["repo_python"])
     add("repo interpreter", "PASS" if interpreter.is_file() else "WARN",
         f"{interpreter}" + ("" if interpreter.is_file() else " (no venv/; run scripts/bootstrap)"))

@@ -664,7 +664,7 @@ def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list
     def check_evidence(owner: str, refs, required: bool = True) -> None:
         refs = _as_list(refs)
         if required and not refs:
-            problems.append(f"{where}: {owner} cites no evidence")
+            problems.append(f"{where}: {owner} cites no evidence (the field is 'evidence', not 'records')")
         for ref in refs:
             try:
                 resolve_evidence(ref, catalog)
@@ -687,11 +687,11 @@ def validate_area(area: Area, catalog: dict[str, list[str]], root: Path) -> list
     for cid, claim in claims.items():
         status = claim.get("status")
         if status not in CLAIM_STATUSES:
-            problems.append(f"{where}: claim {cid} has unknown status {status!r}")
+            problems.append(f"{where}: claim {cid} has unknown status {status!r} (valid: {', '.join(sorted(CLAIM_STATUSES))})")
         if not isinstance(claim.get("text"), str) or not claim.get("text").strip():
             problems.append(f"{where}: claim {cid} needs text")
         if not _as_list(claim.get("entities")):
-            problems.append(f"{where}: claim {cid} names no entity")
+            problems.append(f"{where}: claim {cid} names no entity (claim fields: entities, status, text, evidence)")
         check_entities(f"claim {cid}", claim.get("entities"))
         check_evidence(f"claim {cid}", claim.get("evidence"))
         for ref in _as_list(claim.get("evidence")):

@@ -1239,6 +1239,14 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
                                          recorded=_recorded_identity(manifest) if manifest else None)
     notes += opt_notes
     environ.update(opt_env)
+    qa_env, qa_notes = qemu_arg_env(environ, list(getattr(args, "qemu_arg", None) or []))
+    environ.update(qa_env)
+    notes += qa_notes
+    # F-224: refuse impossible machine-option sets now, not as an exit-40 startup refusal after a launch.
+    pre = machine_opt_preflight(cp_opts, ap_opts, paths.get("qbin"),
+                                {o.split("=", 1)[0]: "--sd-card" for o in sd_cp_new + list(sd_add or [])})
+    if pre:
+        raise GateRunError("machine options would be refused at QEMU startup (F-224): " + "; ".join(pre))
     rung_dir = paths["pair_root"] / args.rung if manifest else None
     try:
         dropped = list(json.loads((rung_dir / "layout-rebind.json").read_text(encoding="utf-8"))
@@ -1255,8 +1263,10 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
         trace_env, trace_notes = a6700_trace.gate_run_env(args, run_dir, environ)
     except a6700_trace.TraceError as exc:
         raise GateRunError(str(exc)) from None
+    send_env, send_notes = add_send_entries({**environ, **trace_env}, list(getattr(args, "send", None) or []))
+    trace_env = {k: v for k, v in send_env.items() if environ.get(k) != v}
     environ.update(trace_env)
-    notes += trace_notes
+    notes += trace_notes + send_notes
     if probe:
         for side in probe.files:
             key = f"{side.upper()}_MORE"
@@ -1866,6 +1876,150 @@ def check_opts(opts: List[str], flag: str) -> List[str]:
 def cp_opt_tokens(opts: List[str]) -> List[str]:
     """CP runner tokens for machine options, the form a6700_cosim.sh documents for CP_MORE."""
     return [t for o in opts for t in ("--qemu-arg=-machine", f"--qemu-arg={o}")]
+
+
+#: F-224: machine options the machine refuses to combine (sony-a6700.c: "cp-link and cp-peer are mutually
+#: exclusive"; E9806: cp-front-key refused beside either). Checked at plan time, before any launch.
+OPTION_EXCLUSIONS = (("cp-front-key", "cp-peer"), ("cp-front-key", "cp-link"), ("cp-peer", "cp-link"))
+_OFF_VALUES = ("off", "0", "false", "no", "none", "")
+
+
+def _binary_has_properties(qbin: Path, names: List[str]) -> Optional[List[str]]:
+    """Names (of ``names``) that the QEMU binary does not contain as a property string, or None when the
+    binary cannot be read or does not look like the a6700 build (then nothing is claimed)."""
+    import mmap
+    try:
+        with open(qbin, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+            if mm.find(b"\0sony-a6700\0") < 0:
+                return None
+            return [n for n in names if mm.find(b"\0" + n.encode() + b"\0") < 0]
+    except (OSError, ValueError):
+        return None
+
+
+def machine_opt_preflight(cp_opts: List[str], ap_opts: List[str], qbin: Optional[Path],
+                          origin: Optional[Dict[str, str]] = None) -> List[str]:
+    """F-224: problems of the requested machine-option set that QEMU would report only at startup (exit 40):
+    mutually exclusive options and properties the pinned binary does not have. ``origin`` maps an option name
+    to what added it (for example ``--sd-card``), so the message names the source."""
+    origin = origin or {}
+    values = {o.split("=", 1)[0]: o.split("=", 1)[1] for o in list(cp_opts) + list(ap_opts)}
+    problems: List[str] = []
+    active = {n for n, v in values.items() if v.lower() not in _OFF_VALUES}
+    for a, b in OPTION_EXCLUSIONS:
+        if a in active and b in active:
+            problems.append(f"options {a} and {b} are mutually exclusive (the machine refuses them together); "
+                            f"drop one of them")
+    if qbin is not None and Path(qbin).is_file():
+        missing = _binary_has_properties(Path(qbin), sorted(values))
+        for n in missing or []:
+            src = f" (added by {origin[n]})" if n in origin else ""
+            problems.append(f"option {n}{src} is not a property of the pinned binary {Path(qbin).name}: use a "
+                            f"preset/--qbin built from a source that has it, or drop the option")
+    return problems
+
+
+QEMU_ARG_SIDES = ("cp", "ap")
+
+
+def parse_qemu_args(specs: List[str]) -> Dict[str, List[str]]:
+    """``--qemu-arg SIDE:TOKEN`` (F-217): one raw QEMU argument word per use, in order, for the CP or AP QEMU.
+    Machine options are refused here (they go through ``--cp-opt``/``--ap-opt``: declared and checked)."""
+    out: Dict[str, List[str]] = {"cp": [], "ap": []}
+    for spec in specs:
+        side, sep, tok = spec.partition(":")
+        if not sep or side not in QEMU_ARG_SIDES or not tok:
+            raise GateRunError(f"--qemu-arg {spec!r}: expected cp:TOKEN or ap:TOKEN (one QEMU argument word; "
+                               "repeat for a flag and its value, e.g. --qemu-arg cp:-drive "
+                               "--qemu-arg cp:if=sd,index=1,file=PATH)")
+        if any(c.isspace() for c in tok):
+            raise GateRunError(f"--qemu-arg {spec!r}: a token must not contain whitespace (it would split the "
+                               "runner word list)")
+        if tok in ("-machine", "-M") or tok.startswith(("-machine=", "-M=")):
+            raise GateRunError(f"--qemu-arg {spec!r}: machine options go through --{side}-opt NAME=VALUE "
+                               "(they are declared in the rebind and checked on the started command line)")
+        out[side].append(tok)
+    return out
+
+
+def qemu_arg_env(environ: Dict[str, str], specs: List[str]) -> Tuple[Dict[str, str], List[str]]:
+    """Env for ``--qemu-arg``: tokens appended to ``CP_MORE``/``AP_MORE`` as ``--qemu-arg=TOKEN``. CP tokens
+    are also declared in ``A6700_REBIND_CP_ARGS`` (the rung did not carry them, like a ``--cp-opt``)."""
+    toks = parse_qemu_args(specs)
+    out: Dict[str, str] = {}
+    notes: List[str] = []
+    for side, key in (("cp", "CP_MORE"), ("ap", "AP_MORE")):
+        if not toks[side]:
+            continue
+        words = " ".join(f"--qemu-arg={t}" for t in toks[side])
+        out[key] = f"{environ[key]} {words}" if (environ.get(key) or "").strip() else words
+        if side == "cp":
+            old = environ.get("A6700_REBIND_CP_ARGS")
+            out["A6700_REBIND_CP_ARGS"] = f"{old} {words}" if (old or "").strip() else words
+        notes.append(f"--qemu-arg {side}: {' '.join(toks[side])}")
+    return out, notes
+
+
+def add_send_entries(env: Dict[str, str], sends: List[str]) -> Tuple[Dict[str, str], List[str]]:
+    """F-211: ``--send SIDE:ADDR`` -> ``send=ADDR`` in the window_trace plugin argument of that side (log-only;
+    the plugin writes ``sends.bin`` records for every execution of the instruction at ADDR). The side must
+    already have a trace plugin (``--trace`` or ``--watch``)."""
+    out = dict(env)
+    notes: List[str] = []
+    for spec in sends:
+        side, sep, addr = spec.partition(":")
+        if not sep or side not in QEMU_ARG_SIDES or not re.fullmatch(r"(?:0[xX])?[0-9a-f]{1,16}", addr):
+            raise GateRunError(f"--send {spec!r}: expected cp:ADDR or ap:ADDR with a single lowercase hex token "
+                               "(0x optional), e.g. --send ap:0xffffffc0123456 (a function entry; "
+                               "`a6700-ap-tasks --rung R --modules --gate FILE.ko SYMBOL` prints module "
+                               "addresses, or use --module-gate)")
+        key = f"{side.upper()}_MORE"
+        marker = f",side={side}"
+        cur = out.get(key, "")
+        if marker not in cur:
+            raise GateRunError(f"--send {spec!r}: the {side} side has no trace plugin; add --trace {side} "
+                               "(or --trace both)")
+        a = addr[2:] if addr.lower().startswith("0x") else addr
+        out[key] = cur.replace(marker, f"{marker},send={a}", 1)
+        notes.append(f"--send {side}:{a} (plugin send=, sends.bin)")
+    return out, notes
+
+
+def module_gate_lines(rung: str, ko: str, symbol: str) -> List[str]:
+    """F-211: the ``K_<MODULE>_<SYMBOL> abs 0xADDR`` gate line of a kernel-module symbol on a rung, from the
+    Rust reader ``a6700-ap-tasks --modules --gate`` (module base from the rung RAM + the symbol offset in the
+    .ko core layout; [I])."""
+    exe = ROOT / "tools" / "native" / "a6700-ap-tasks" / "target" / "release" / (
+        "a6700-ap-tasks.exe" if os.name == "nt" else "a6700-ap-tasks")
+    if not exe.is_file():
+        raise GateRunError(f"--module-gate: reader not built: {exe}; build it: "
+                           "cargo build --release --manifest-path tools/native/a6700-ap-tasks/Cargo.toml "
+                           "(on the side that runs this tool)")
+    if not Path(ko).is_file():
+        raise GateRunError(f"--module-gate: {ko!r} is not a path to the .ko file")
+    proc = subprocess.run([str(exe), "--rung", rung, "--python", sys.executable, "--modules", "--gate", ko, symbol],
+                          cwd=str(ROOT), capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise GateRunError(f"--module-gate: a6700-ap-tasks failed: {(proc.stderr or proc.stdout).strip()}")
+    lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("K_")]
+    if not lines:
+        raise GateRunError("--module-gate: the reader printed no gate line")
+    return lines
+
+
+def find_option(name: str) -> List[str]:
+    """F-220: which presets pass the machine option ``name`` and the effective option string each produces,
+    plus the source lines of this file that name it."""
+    out: List[str] = []
+    for key in sorted(PRESETS):
+        opts = PRESETS[key].get("cp_opts", [])
+        hit = [o for o in opts if o.split("=", 1)[0] == name]
+        if hit:
+            out.append(f"{key}: passes {', '.join(hit)}; effective CP options: {' '.join(opts)}")
+    for no, line in enumerate(Path(__file__).read_text(encoding="utf-8").splitlines(), 1):
+        if name in line and "def find_option" not in line and "name in line" not in line:
+            out.append(f"{Path(__file__).name}:{no}: {line.strip()[:110]}")
+    return out
 
 
 SD_FRONT_MEDIA_MS = 16000  # E9789: CP front media contract fire time (guest ms) default with --sd-card
@@ -2650,6 +2804,21 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--ap-opt", action="append", default=[], metavar="NAME=VALUE",
                     help="AP machine option (repeatable): added to AP_STANDINS, declared in "
                          "A6700_REBIND_AP_OPTS and checked on the started AP QEMU command line")
+    ap.add_argument("--qemu-arg", action="append", default=[], metavar="SIDE:TOKEN",
+                    help="F-217: raw QEMU argument word for the cp or ap QEMU (repeatable, one word per use, "
+                         "in order; e.g. --qemu-arg cp:-drive --qemu-arg cp:if=sd,index=1,file=PATH). Not for "
+                         "machine options (use --cp-opt/--ap-opt). CP words are also declared in "
+                         "A6700_REBIND_CP_ARGS")
+    ap.add_argument("--send", action="append", default=[], metavar="SIDE:ADDR",
+                    help="F-211: log every execution of the instruction at ADDR (a function entry; hex) into "
+                         "sends.bin of that side's trace plugin (needs --trace or --watch on that side); "
+                         "absolute AP addresses of kernel-module symbols: --module-gate")
+    ap.add_argument("--module-gate", nargs=2, metavar=("FILE.KO", "SYMBOL[+OFF]"),
+                    help="F-211: print the 'abs' gate line of a kernel-module symbol on --rung (reader "
+                         "a6700-ap-tasks; append it to an AP gate file or pass the address to --send) and exit")
+    ap.add_argument("--find-option", metavar="NAME",
+                    help="F-220: list the presets that pass the machine option NAME (and the options each "
+                         "produces) and the lines of this launcher that name it, then exit")
     ap.add_argument("--sd-card", metavar="PATH",
                     help="E9783: raw SD fixture image for the AP-side runner - sets A6700_SD (a6700_run "
                          "creates the per-run sd.qcow2 overlay and the -drive if=sd,index=1 token) and "
@@ -2710,7 +2879,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                          "read-before-write, MMIO, IRQ) into <run>/<side>/trace; query with "
                          "python -m tools.research.a6700_trace (default side cp)")
     ap.add_argument("--watch", action="append", default=[], metavar="SIDE:ADDR+LEN:r|w|rw",
-                    help="Rec 1: log every access to a range (repeatable; enables --trace on that side)")
+                    help="Rec 1: log every access to a range (repeatable; enables --trace on that side). "
+                         "ADDR is hex (0x optional); LEN is decimal or 0x-hex (a bare hex LEN such as 1D0 is "
+                         "rejected: write 0x1D0); e.g. cp:0x16EF000+0x1D0:w. Gate files: one lowercase hex "
+                         "token per address (F-219)")
     ap.add_argument("--trace-insn", metavar="cp:LO-HI|cp:FUNC[+LEN]",
                     help="Gap 7: bounded instruction trace (registers and memory effects) for "
                          "a6700_trace slice; FUNC takes LEN bytes (default 0x400)")
@@ -2761,6 +2933,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(gate_line)
             for w in warns:
                 print(f"warning: {w}", file=sys.stderr)
+            return 0
+        if args.find_option:
+            hits = find_option(args.find_option)
+            print("\n".join(hits) if hits else f"no preset or line names {args.find_option!r}")
+            return 0 if hits else 1
+        if args.module_gate:
+            if not args.rung:
+                raise GateRunError("--module-gate needs --rung (the rung whose RAM lists the loaded modules)")
+            print("\n".join(module_gate_lines(args.rung, *args.module_gate)))
             return 0
         if args.new_gates:
             text = GATE_TEMPLATE if sys.stdin.isatty() else sys.stdin.read()

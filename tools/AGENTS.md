@@ -19,8 +19,11 @@ the repository root `AGENTS.md`, which wins on conflict.
 ## Language
 
 - **Rust first (owner rule).** Every new tool is written in Rust under
-  `tools/native/<name>/`, not only tools with a hot path. A thin Python CLI in
-  `tools/research/` calls it, and a pure-Python fallback keeps the hermetic tests running.
+  `tools/native/<name>/`, not only tools with a hot path. **Default (owner rule, 2026-12-10, F-210):
+  Rust-only.** The tool is the crate alone: a documented build line (`cargo build --release`),
+  in-crate unit tests (`cargo test`), no Python wrapper and no pure-Python fallback. A thin Python
+  CLI in `tools/research/` with a fallback exists only for older tools that already have one
+  (and where hermetic Python tests depend on it).
 - **Python is the alternative.** Use it only where Rust does not fit:
   - orchestration and QMP or harness glue;
   - drivers for Python-only libraries such as angr, or for Ghidra scripting;

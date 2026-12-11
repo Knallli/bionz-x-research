@@ -510,7 +510,9 @@ def disassemble(path: str | Path, addr: int, *, space: str | None = None,
             data_rows += 1
             continue
         if insn is None:
-            stop = f"undecodable bytes at 0x{insn_addr:x}"
+            stop = (f"undecodable bytes at 0x{insn_addr:x} (data, or a real instruction after a "
+                    "branch: --resync shows it as .data and goes on; a restart with --addr "
+                    "also works)")
             break
         target = _branch_target(insn)
         symbol = symbol_for(binary, vaddr_of(binary, space, target)) if target is not None else None
@@ -1205,6 +1207,8 @@ def apply_cp_alias(args) -> None:
                   f"pool or the other mode; try --arch {'arm' if args.arch == 'thumb' else 'thumb'} or --resync",
                   file=sys.stderr)
     args.arch = args.arch or CP_ALIAS["arch"]
+    if getattr(args, "command", None) == "disasm" and not getattr(args, "no_resync", False):
+        args.resync = True   # F-186: .data rows instead of a stop; --no-resync restores the stop
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1226,6 +1230,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     dis.add_argument("--resync", action="store_true",
                      help="show each undecodable unit as a .data row and go on instead of stopping "
                           "(data blocks, literal pools; one --arch per mode in mixed regions) (F-166)")
+    dis.add_argument("--no-resync", action="store_true",
+                     help="with --cp: stop at the first undecodable unit (default with --cp is "
+                          "--resync, F-186)")
     dis.add_argument("--calls", action="store_true",
                      help="print only call instructions (bl, blx, blr) of the range (F-017)")
     _add_common(dis)
