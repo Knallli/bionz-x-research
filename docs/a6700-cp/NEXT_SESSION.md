@@ -296,6 +296,23 @@ the scanout draw count, not the ring head.
   E9779 found no reader). [U] narrowed (source is one of eight G13_VPH pins;
   tables located; link is a mux) not resolved. Pin naming, not gating.
 - **F29-H10 DECIDED by E9797 (model implemented default-on + e9797-c1 discovery run, `RUN_EXIT=0`; supersedes the E9795 deferral):** the `cp-vph-line-frame` model is implemented in `sony-a6700-cp.c` (emulators, default-on, `CP_DEFON_VPH_LINE_FRAME = 1<<6`) and the run receipt confirms the contract end to end — it advances MTG **VFC3 MAIN_L `0xF54114BC`** (low 24 bits) and pulses **unit-2 input 16** per VPH_LINE tick, riding the shared `cp-vph-sync` tick [A] (VPH_LINE shares VPH_PNL's period word 0x800DBF23). e9797-c1 (`--preset e9772-head`, `--epoch 34800`, QBIN `fm-e9789` sha `dbbf7561…`, `--cold`; `--gates-cp`/`--trace` omitted per F-100 — the model self-logs to CP stderr): `VFC_EN 0x28d` bit 3 set (matching the boot-init enable at `0x671C5E`), **VFC3 counts 1:1 with frames** (frame 2000 → `0x7d0`), frame period exactly **16 683 333 ns = 59.94 Hz = 54 MHz / 900 900 clocks** (E9648 clock model receipt-confirmed), **input 16 raised every frame** (channels 0x20 = channel 5, status 0x60 then 0x64) per E9795. Row → `supported`. Reverses the E9795 deferral under the owner model-contract pre-authorization + emulators AGENTS.md section 10. Physical wiring behind input 16 (exact VPH_LINE source pin, DevPanel-row-1 consumer) stays open at F29-H5. **Option manifest not regenerated** — `options_manifest.py` is pre-existingly broken by `cp-front-media`'s invalid `[contract]` tag (E9789); the `[contract]`→`[param]` fix is deferred to a dedicated round.
+- **F29-H4 REFUTED by E9798 (static decode, no run):** `SystemCmdPinRequestDisconnect` (P3) is
+  registered-but-dead command plumbing in cpapp-b.bin and cannot release the parked 0x0119 entry. The
+  vtable `0xE85B48` (slot 5 = the execute wrapper `0x5A542C` carrying the ungated tag-2 walk `0x5A5512`)
+  is materialized only by the load-time initializer `0xC1244E` into registry slot `0x19DA1B8` (array
+  `0x19DA18C..0x19DA1F0`; descriptor table `0x11C6E30` entry index 10); no object-construction site
+  exists (consts `0xE85B40` = 1, `0xE85B48` = 0), the descriptor getter `0xC12436` has zero direct
+  callers, and the registry consumers are lookup infrastructure only (`FUN_00C0EA54`, `FUN_00C0EAB4`).
+  This corrects the E9643/C9278 "singleton" reading and resolves E9643/C9279's [I] "sender is a
+  SystemFactory lookup": no runtime lookup sends it. With P3 eliminated the live release-capable walks
+  reduce to **P1** (DevPanel execute `0x1F8884`, gated by `[[fb+4]+0x30]` — resolved by the
+  `cp-vph-pnl-frame` counter model, E9644/E9793) and **P2** (SystemCmdSysv execute `0x1F5910`, ungated).
+  Residual [U] (narrow): register-indirect dispatch and AP-side/dynamic senders not fully excluded.
+- **F29 next boundary (after E9798):** the frontier statement blocker is met (E9644: AP leaves
+  AWAIT<1> with `cp-vph-pnl-frame`); open rows are F29-H1 (readiness reset — not needed if H2 holds),
+  F29-H5 (input-15 physical mux wiring — narrowed by E9796, pin naming not gating) and F29-H7 (a
+  CP-side K = 3 producer — AP writes K = 0 in every mode, E9622). Cheapest discriminator per the row
+  table; no run is implied by any of them today.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are

@@ -7728,7 +7728,8 @@
         "C9403",
         "C9405",
         "C9406",
-        "C9407"
+        "C9407",
+        "C9408"
       ],
       "inactive_claims": [
         "C49",
@@ -57460,6 +57461,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9798": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9408",
+        "file": "9798-a6700-f29-h4-refuted-the-systemcmdpinrequestdisconnect-message-is-registered-at-load-time-but-never-constructed-or-sent-so-p3-cannot-release-the-parked-entry.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66993,6 +67003,9 @@
       "qemu-a6700"
     ],
     "9797-a6700-the-cp-vph-line-frame-model-is-implemented-default-on-and-the-e9797-c1-receipt-confirms-vfc3-counts-vph-line-frames-1-1-at-59-94-hz-and-unit-2-input-16-is-raised-per-frame.md": [
+      "qemu-a6700"
+    ],
+    "9798-a6700-f29-h4-refuted-the-systemcmdpinrequestdisconnect-message-is-registered-at-load-time-but-never-constructed-or-sent-so-p3-cannot-release-the-parked-entry.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
