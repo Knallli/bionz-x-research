@@ -2282,6 +2282,7 @@ def format_result(cmd: str, res: dict) -> str:
         for s in res["slots"]:
             other = [f for f in s.get("entry", ()) if f != "vtable-slot"]
             ent = (", ".join(other) if other else
+        lines.append("tip: `switch ADDR` decodes the TBB/TBH case-to-target tables of a function (F-181)")
                    "no function record: vtable slot only, no call or prologue (F-038)")
             lines.append(f"  [{s['slot']:3}] +0x{s['offset']:03X} {_h(s['addr'])}: "
                          f"{_h(s['raw'])} -> {_h(s['target'])}  ({ent})")
@@ -2309,6 +2310,9 @@ def format_result(cmd: str, res: dict) -> str:
             for row in res["summary"]:
                 lines.append(f"  fn {_h(row['function'])}  {row['sites']} site(s)")
         for s in ([] if "summary" in res else res["sites"]):
+        if fn:
+            lines.append(f"  tip: `switch {_h(fn['entry'])}` decodes the TBB/TBH case-to-target tables of this "
+                         "function (do not decode them by hand, F-181)")
             extra = ""
             if "base_src" in s:
                 extra = f"  base r{s['rn']}={s['base_src']}"
