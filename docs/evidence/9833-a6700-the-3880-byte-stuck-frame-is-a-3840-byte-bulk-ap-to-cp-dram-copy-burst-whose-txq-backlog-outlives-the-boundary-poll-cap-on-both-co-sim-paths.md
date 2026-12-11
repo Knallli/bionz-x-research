@@ -136,3 +136,13 @@ paused") to one testable sub-question, and corrects the AP-side txq code locatio
   watch behaviour. Fallback: cold gate_run at 29024.
 - Neither playbook s2c (missing producer) nor s2d (missing model) applies: the link device and txq
   are modelled; this is a machine-mechanism/runtime-behaviour question.
+- [SUPERSEDED by E9835/C9440 (2026-12-11): no instrumented run was needed. The answer was in the binary
+  lineage: both stalled binaries (acf6d1a6 from the e9644 tree frozen 2026-12-09 20:01; 1075b4b1 from tree
+  03e91ef) PREDATE the F-142 watch (b879ffa, 2026-12-09 20:36) - the stalled binary had no main-loop drain
+  path at all (virtual timer frozen while paused, send path inert, no watch existed). The existing
+  layout-verified binary f142-2c928aee (tree sources byte-identical to b879ffa; rung e9590 layout identity
+  PASSED, same verifier db91caf7ecb0fbf5) on the proven recipe COMPLETES the whole 50000 window: verdict
+  reached (exit 0), 0/10 checks failed, a 100-frame/147440-byte backlog at epoch 40703 drains at the
+  boundary, exact bridge parity, gpe0 55 full-window high-water. The mechanism reading above is correct for
+  HEAD code; the lineage mismatch (analysis on 5a2b564, receipts from da2db32-era binaries) created the [U].
+  Details: evidence 9835, notes/e9821 s22.]

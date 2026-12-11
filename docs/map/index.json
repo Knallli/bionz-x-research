@@ -7760,7 +7760,8 @@
         "C9436",
         "C9437",
         "C9438",
-        "C9439"
+        "C9439",
+        "C9440"
       ],
       "inactive_claims": [
         "C49",
@@ -57780,6 +57781,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9835": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9440",
+        "file": "9835-a6700-the-shared-blocker-is-f142-both-stalled-binaries-predated-the-fix-and-the-layout-verified-f142-2c928aee-completes-the-whole-50000-window.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67409,6 +67419,9 @@
       "qemu-a6700"
     ],
     "9833-a6700-the-3880-byte-stuck-frame-is-a-3840-byte-bulk-ap-to-cp-dram-copy-burst-whose-txq-backlog-outlives-the-boundary-poll-cap-on-both-co-sim-paths.md": [
+      "qemu-a6700"
+    ],
+    "9835-a6700-the-shared-blocker-is-f142-both-stalled-binaries-predated-the-fix-and-the-layout-verified-f142-2c928aee-completes-the-whole-50000-window.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
