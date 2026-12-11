@@ -60,12 +60,21 @@ frame, only AP-only OSD frames.
    `0x902804B7`**; the CP wake chain runs only its single boot cycle. [I] The wake producer is not the UI
    reacting to keys in this stack state. Record: [E9805](../evidence/9805-a6700-f31-h25-key-input-drives-ui-navigation-on-the-real-cp-but-no-ui-activity-ever-posts-the-display-wake-0x902804b7.md),
    claim C9415.
-3. **Next experiment (named in F31-H25):** the E9451/E9452 recipe on this lineage — `ap-keys-menu.txt` +
-   `cp-front-key=on` + `A6700_BACKUP=artifacts/a6700-boot/keys/Backup-keys-overlay-e9451.bin` — driving PLAY
-   into playback, CP gates `e9804_probe_gates.txt`, asking whether ANY UI state posts `0x902804B7` (cold run).
-   A negative there leaves the sub-micro ObjPower producer class / a camera observation as the only remaining
-   boundary (owner go-ahead for the camera route).
-4. **Only if steps 2-3 are out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
+3. **Next experiment — ATTEMPTED by E9806, structurally unreachable in co-sim (receipts kept).** The
+   E9451/E9452 recipe cannot engage on the co-sim lineage: `cp-front-key` requires `cp-peer` (the
+   in-process AP-only producer), which the machine refuses alongside `cp-link` (the co-sim typed frame
+   transport); the `ap-keys` front-key bits feed only the stand-in word; the real CP front-key server
+   `FUN_0058b6e4` reads unmodelled key state [U] (E9451 M6). The playback branch of the wake-producer
+   candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
+   `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
+   claim C9416.
+4. **Next row: F31-H26 (static, no go-ahead needed).** Name the hardware source of the CP key-state
+   struct behind `0x90280132`: Ghidra cp (8091) xrefs around `FUN_00bfc69e` / the writers of
+   `FUN_00bfc69e()+0x18` / `FUN_00bf97c8` in `cpapp-b.bin`, typed decode per F-214; then check the
+   emulators `sony-a6700-cp.c` for that register's model. Modelled + level input ⇒ the playback wake
+   experiment becomes runnable in co-sim without `cp-peer`; unmodelled ⇒ the E9451 M6 register model
+   is the model decision and the boundary.
+5. **Only if steps 4-5 are out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
    receiver decode (E9801), trigger [A], stand-in rung lineage.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).

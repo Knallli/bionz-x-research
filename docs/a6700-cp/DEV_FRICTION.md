@@ -617,3 +617,12 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   open; the osal_uipc.ko ioctl-dispatch blob has no created functions - decoded via
   `disassemble_bytes` instead. The gate-merge helper that built `e9805_ap_gates.txt` lives in
   `notes/e9805/scripts/` (a one-off shell pipeline, not committed tooling).
+
+## 2026-12-12 (E9806)
+- Machine-option combinations that are mutually exclusive (`cp-front-key` vs `cp-peer` vs `cp-link`)
+  and properties missing from the pinned binary (`cp-front-media` vs `lensdet-1521a1ee`) surface only
+  at QEMU startup (exit 40 refusal). A plan-time preflight in `a6700_gate_run` (check the requested
+  option set against the pinned binary's property list and the known exclusion pairs before launch)
+  would have saved two launches. Not implemented this round; noted here per the directive.
+- `--sd-card` adds a CP machine contract (`cp-front-media`) silently; for lineages whose pinned
+  binary predates the contract, the refusal arrives as a bare "Property ... not found" from QEMU.
