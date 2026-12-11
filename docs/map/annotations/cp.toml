@@ -2100,6 +2100,6 @@ evidence = ["E9784"]
 
 [[function]]
 addr = 0xBF12CA
-name = "Board_Front_Transport_Copier"
-comment = "Registered at 0x58B48C via osal_reg_sync_msg_queue_cb(qid 0x92A2482F, ctx 0x19D7168, cb 0xBF12CA): compares msg queue-tag against 0x9200111/0x9200114/0x9200125, copies payload into board state 0x1ACDD3C.., re-posts to 0x8F013A"
-evidence = ["E9784"]
+name = "Board_State_Query_Service"
+comment = "Board-state query SERVICE on sync mailbox 0x92A2482F (registered at 0x58B48C via osal_reg_sync_msg_queue_cb, ctx 0x19D7168): descriptor-pointer commands 0x920111 (full 40 B from board state 0x1ACDD3C..), 0x920114 (partial + FUN_005DA9C4(0x2D)), 0x920125 (single word); copies FROM board state INTO the response buffer. Corrected by E9786: E9784 read the movw/movt tags as 0x9200111-family queue tags and the copy direction reversed (was named Board_Front_Transport_Copier)."
+evidence = ["E9786"]

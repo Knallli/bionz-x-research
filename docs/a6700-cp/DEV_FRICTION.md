@@ -500,3 +500,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   like the plain runner has) would remove the friction. **Fixed for SD by E9783:** the
   gate-run tool gained `--sd-card PATH` (sets A6700_SD, adds the AP machine options);
   the general non-machine passthrough is still open.
+
+## 2026-12-11 (E9786) — send-telemetry query helper (kept)
+
+No project tool answers "which caller functions send on queue X" over a run's
+`sends.bin` (h21_sends_queues.py filters hard-coded board ids). Ad-hoc helper
+`artifacts/a6700-boot/analysis/notes/e9773/scripts/h23_transport_senders.py` written
+(same-hour entry): records the LR-grouped send population for any queue id. Result
+drove the E9786 correction (zero sends on 0x92A2482F). A generic
+`--queue 0x...` flag on the h21 script (or a tools.research sender-stats tool) would
+retire the helper.

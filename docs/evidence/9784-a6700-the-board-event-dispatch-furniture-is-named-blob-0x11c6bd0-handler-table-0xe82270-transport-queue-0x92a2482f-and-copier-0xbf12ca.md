@@ -56,6 +56,16 @@ constructs the constant 0x16B215D (all access is base-relative).
 
 ### 2.4 Transport queue 0x92A2482F and the front copier
 
+> **Corrected by E9786:** the compared words are **0x920111/0x920114/0x920125**
+> (movw #0x0111 + movt #0x0092 builds 0x920111, not 0x9200111 - arithmetic error in
+> this record), they are **descriptor pointers** into cpapp data, and 0x92A2482F is a
+> **sync service mailbox** (alloc 0x28 via FUN_00559190 -> service call FUN_00BCFBBC
+> -> result word -> release FUN_0055928C; no osal_snd_msg, so the c2 send telemetry
+> shows zero sends on it). FUN_00BF12CA is the **board-state query service** copying
+> FROM board state 0x1ACDD3C.. INTO the response buffer (direction reversed here).
+> Renamed in the ledger to `Board_State_Query_Service`. The E9786 record supersedes
+> this section's interpretation.
+
 - `a6700_refs who 0xBF12CB`: the copier `FUN_00BF12CA` is referenced at **0x58B47A**
   (movw r2) inside the registration helper; `0x58B48C` calls
   **`osal_reg_sync_msg_queue_cb 0x558884`** with r0 = **0x92A2482F** (transport queue),
@@ -79,6 +89,8 @@ constructs the constant 0x16B215D (all access is base-relative).
 - [U1] which CP hardware source (card-detect ISR/GPIO) posts the tagged messages
   0x9200111/0x9200114/0x9200125 into 0x92A2482F (22 candidate sites, families not yet
   grouped) - the missing link a CP-machine sensor model would drive.
+  **Dissolved by E9786:** the tags were board-state query commands on a sync mailbox,
+  not media-event messages; no hardware source posts them.
 - [U2] the consumer of 0x8F013A that dispatches ops through the 0xE82270 table
   (218 construction sites of the queue handle; registration site not yet located).
 - Ledger names added: `Front_Slot_State_Reader` (0xBFCC66), `Board_Event_Poster_B`

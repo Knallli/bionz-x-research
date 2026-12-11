@@ -199,6 +199,15 @@ the scanout draw count, not the ring head.
   (emulators, opt-in default off): co-sim front-media emitter - one-shot timer when
   `cp-front-media>0 && cp-peer off`, publishing the E9453 7-byte notify the way a real
   CP post would (ring entry into the shadow + existing bell path).
+- **F31-H23 corrected + progressed (E9786, committed):** the E9784 transport reading is
+  superseded — `0x92A2482F` is a **sync service mailbox** (alloc `0x28` -> descriptor-
+  pointer command `0x920111/114/125` -> call `0xBCFBBC` -> result -> release; no
+  `osal_snd_msg`; c2 telemetry 277761 records: **zero sends**), `0xBF12CA` is the
+  `Board_State_Query_Service` copying board state `0x1ACDD3C..` OUT, and the querier
+  `0x3FD7BC` is the **LIF sub-state machine itself**. E9784 [U1] dissolved; the single
+  open link: the `0x8F013A` consumer / `0xE82270` table dispatcher and the media-message
+  source (`msg[0x10..0x13]` to `0xBFABAA`). User authorization 2026-12-11: model
+  contracts may be implemented directly, **default-on allowed**.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

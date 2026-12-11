@@ -7718,7 +7718,8 @@
         "C9392",
         "C9393",
         "C9394",
-        "C9395"
+        "C9395",
+        "C9396"
       ],
       "inactive_claims": [
         "C49",
@@ -57350,6 +57351,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9786": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9396",
+        "file": "9786-a6700-queue-0x92a2482f-is-a-sync-board-state-query-mailbox-not-a-media-transport-and-the-e9784-tag-reading-is-corrected.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66847,6 +66857,9 @@
       "qemu-a6700"
     ],
     "9785-a6700-the-m0-sd-recipes-are-ap-only-the-cosim-ap-media-layer-does-reach-the-rm2-path-and-the-cosim-front-media-emitter-is-the-scoped-model-decision.md": [
+      "qemu-a6700"
+    ],
+    "9786-a6700-queue-0x92a2482f-is-a-sync-board-state-query-mailbox-not-a-media-transport-and-the-e9784-tag-reading-is-corrected.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
