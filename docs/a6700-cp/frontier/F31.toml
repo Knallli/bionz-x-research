@@ -411,7 +411,7 @@ statement = "Opened by E9821: the display-wake repeat loop is a CP-initiated SIO
 status = "open"
 evidence_for = ["E9821"]
 evidence_against = []
-owner_note = "[O] E9821 static + run gate-standin-e9821-rewind-c1 (the opt-in standin-wake-rewind alone gives no second wake). [agent] callback 0x731C3C never ran in the E9820 receipt; 0x740017 is the SIO sync queue. [O] cold run gate-e9821-sio-cold: the boot-time send (epoch ~5348) returns by timeout at ~10326; 0x578C14 is an API-table entry (0x11A7E2C), never invoked; no access to 0xF1005000..0xF1008000 in the window. [U] the receiver (consumer) of service 0x740017 (candidates among the 12 sites of binsearch consts --only-hits 0x740017), SIO register base and INTID, request channel/CS fields, RX content (no repository input defines it). No value forced."
+owner_note = "[O] E9821 static + run gate-standin-e9821-rewind-c1 (the opt-in standin-wake-rewind alone gives no second wake). [agent] callback 0x731C3C never ran in the E9820 receipt; 0x740017 is the SIO sync queue. [O] cold run gate-e9821-sio-cold: the boot-time send (epoch ~5348) returns by timeout at ~10326; 0x578C14 is an API-table entry (0x11A7E2C), never invoked; no access to 0xF1005000..0xF1008000 in the window. [O-neg] run gate-e9821-recv-cold: no CP receive on 0x740017 in 20000 cold epochs (only 0x74001a..1e), 1181 sync sends to it (0x701FFA x1178); callback 0x731C3C needs only a SUCCESS status (not reply content). [U] whether the AP side or an aux MCU serves 0x740017 (AP-side link gate needed), why 1178 sends return quickly while the id-4 send waits ~5000 epochs, SIO register base and INTID, request channel/CS fields, RX content (no repository input defines it). No value forced."
 
 [hypothesis.discriminator]
 kind = "static"

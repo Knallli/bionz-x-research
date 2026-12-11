@@ -91,6 +91,25 @@ another wake stand-in.
 Next static step (partly done above): decode the reply the callback `0x731C3C` consumes; the consumer search among the other sites (0x1E20E4, 0x3E2B80,
 0x4184A4, 0x5117FE, 0x6A1ACE, 0x6A6092, 0x6A61A8) with typed decode, then one gate on its entry.
 
+## Addendum 2 (cold run `gate-e9821-recv-cold`, preset e9772-head, epoch 20000, gates `e9821_recv_gates.txt`) [O]
+
+- Receive entry `0x559334` (58871 hits, `regs=r0,r14`): the only `0x7400xx` receives are `0x74001a..0x74001e`,
+  one hit each. **No receive on `0x740017`** in 20000 cold epochs [O-neg, this window].
+- Message pool alloc `0x559190`: 1190 allocations on `0x740017`. Sync send `0x558CEC`: 1181 sync sends to
+  `0x740017`, from call sites `0x701FFA` x1178 (function `0x701EC6`), `0x3E2B92` x2, `0x731EEE` x1 (the id-4 send).
+- The code-pointer reference scan (`notes/e9821/scripts/e9821_740017_responder_scan.py`): the ten functions that
+  build `0x740017` (0x5117BC, 0x6A1AC4, 0x701EC6, 0x7080C6, 0x70DA1C, 0x730DB8, 0x731008, 0x731162, 0x731466,
+  0x731D52) are all clients (alloc + send); none calls the sync-service register `0x558884`.
+- [I] The receiver of `0x740017` is not a CP task. The id-4 request is a sync request to a remote service (AP side
+  or aux MCU), and the 1178 periodic sends from `0x701EC6` are a second client family to the same service.
+  The callback `0x731C3C` takes only a status (0 = success -> alloc 0x14 B on `0x901502C7`, byte0 = 1, send; non-zero
+  -> report 0x1B/0x1C/0x1D), so the wake needs a SUCCESS COMPLETION, not reply content.
+- [U] Why 1178 sends complete quickly while the id-4 send waits ~5000 epochs; whether the AP QEMU receives any frame
+  for `0x740017` (needs an AP-side gate on the link receive); which AP/aux service registers it.
+
+Next step: one bounded cold run with an AP-side gate on the link receive path for sync frames (destination
+`0x740017`) plus the CP gate on `0x701FFA`, to decide AP service vs aux MCU; then the completion model.
+
 ## Next boundary
 
 Static first: `a6700_refs find "INT_NO_SIO"` / MMIO refs on the driver behind queue `0x740017`; then one
