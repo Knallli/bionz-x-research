@@ -71,3 +71,14 @@ Decide in the emulators checkout whether the AP stage is advanced toward the av-
 AP/CP contract boundary. Ledger names added: `CA_Command_Dispatch` (`0x465978`),
 `Front_Key_Relay_Loop` (`0x5903D4`), `CA_Service_Vtable_Build` (`0xAF7E88`),
 `Front_SubCmd1_Handler` (`0xBF21C6`).
+
+## 5. Addendum (same day): sender context is on-demand, not boot init
+
+`[O]` Ghidra `av-cam-a6700.elf` (AArch64 v8A): `FUN_ffffffc0012f9ac8` (contains the sub-command-4
+sender at `0x12f9ae4`, size 148, caller_count 0 — a registered handler) is parameter-driven:
+`param_1 == 1` clears `0x1b9ef00/02` and `0x1b9eef8`, sets `0x1d26b6c = 3`, then
+`FUN_0012f8d40(2,0,7,0x27,0,0)` + `FUN_00102e9f8(0x30,1)`; `param_1 == 0` calls
+`FUN_00102ea0c(0x30,0)` + `FUN_0012f8d40(2,0,7,0x28,0,0)`. It is an on-demand front-key/CA op
+handler, **not** a boot-init path. The four other construction sites (`0x12f9b78/c00/d18/dc0`)
+fall in no analysed Ghidra function range in either `av-cam-a6700.elf` or `-v2.elf`; their contexts
+stay `[U]`, and the first-in-time question stays a run/hardware question (§3).
