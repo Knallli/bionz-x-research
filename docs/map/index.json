@@ -7761,7 +7761,8 @@
         "C9437",
         "C9438",
         "C9439",
-        "C9440"
+        "C9440",
+        "C9441"
       ],
       "inactive_claims": [
         "C49",
@@ -57790,6 +57791,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9836": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9441",
+        "file": "9836-a6700-the-co-sim-ui-responds-to-ap-keys-and-navigates-but-the-gpe-presentation-stops-at-41349-and-the-cp-display-executor-never-starts.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67422,6 +67432,9 @@
       "qemu-a6700"
     ],
     "9835-a6700-the-shared-blocker-is-f142-both-stalled-binaries-predated-the-fix-and-the-layout-verified-f142-2c928aee-completes-the-whole-50000-window.md": [
+      "qemu-a6700"
+    ],
+    "9836-a6700-the-co-sim-ui-responds-to-ap-keys-and-navigates-but-the-gpe-presentation-stops-at-41349-and-the-cp-display-executor-never-starts.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

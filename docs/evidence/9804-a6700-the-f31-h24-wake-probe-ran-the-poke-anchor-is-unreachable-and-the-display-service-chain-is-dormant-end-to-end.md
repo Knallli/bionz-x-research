@@ -92,3 +92,32 @@ step 2). Item 4 (opt-in `standin-*` with the format decoded above) stays the fal
 
 The command above is exact and deterministic from the pinned rung and binary; the gate and poke
 files are committed paths. Re-running reproduces the window 36004->60000 and the five GATE lines.
+## 6. Addendum (E9836, 2026-12-11): the AP-side-inactivity attribution is superseded - the executor is dormant CP-side too, and an ACTIVE UI still never posts
+
+E9836 (run `e9836-m2-keys-130k`, claim C9441, evidence 9836) re-ran this discriminator with the
+premise corrected: the co-sim UI is NOT idle. With the E9448 `ap-keys` schedule on the proven f142
+recipe (26 events, 40000..128300 guest ms) the UI navigates - uart `open screen: scr0132_0001 ->
+scr7036_0009` (drive-mode menu, LEFT@48000), the nav14-r1 behaviour - and the 130000-epoch window
+completes (verdict reached, 0/10 checks).
+
+Result over the whole window (gate counts from `cp/pc_gates.log.gz`, E9644 base set healthy):
+**WAKE_POLL 0x731962 = 0, WAKE_PRODUCER 0x73218C = 0, DAEMON_TASK 0x58fd94 = 0, and the PERIODIC
+MONITOR_TASK 0xBFC908 = 0.** Two readings, both new relative to this record:
+
+1. The periodic monitor task never entered = the display-service EXECUTOR never started. The
+   dormancy therefore has a CP-side half that this record's "AP-side inactivity" attribution did
+   not capture: even a post would find no consumer. (The WAKE_POLL reading of section 3 - the poll
+   is event-driven, not periodic - stands; the executor-liveness measurement is the monitor gate.)
+2. The ACTIVE UI never posts to 0x902804B7 either: navigation (menu open, selection keys) produces
+   zero display-update deliveries. E9805's "keys drive navigation, no wake" is confirmed in co-sim
+   with an active, navigating UI - the no-post half is not a consequence of the idle-UI era.
+
+Also outdated: the section 4 prescout fact "no stored run carries an AP trace" - `e9836-m2-keys-130k`
+carries `ap/trace` (cov.bin 12.7M, edges.bin, irq.bin, dumps/) and `cp/trace` (107M).
+
+The successor question (F31-H25 stays open): who STARTS the executor - the task-creation chain
+behind 0x58fd94/0xBFC908 (playbook section 1: refs who/tree on the entries and their create
+callers) - and which UI state would post to 0x902804B7 if the executor ran. The presentation-side
+finding of E9836 (the GPE draws stop at epoch 41349 regardless of input; the SPC/CME content path
+is config-gated behind the `gpe-draw-spc` probe, which no co-sim recipe ever carried) is recorded
+in evidence 9836 and is a separate thread from this chain.

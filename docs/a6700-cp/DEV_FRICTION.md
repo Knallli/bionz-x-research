@@ -189,3 +189,12 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-11 E9828: `rg --binary-files=text` (GNU grep syntax) over vmlinux.bin / av-cam.bin / initrd.img / usr_full / emmc-full.img for `UDTR_MEDIA` and `udtr`; ripgrep rejects the flag, and with `2>/dev/null` the error looked like a legitimate negative. The redo with `rg -a` gave the real answer (genuinely absent from the AP images; the usr_full hits were coincidental bytes in `.uxc` resources). The raw emmc search additionally failed its control string (`nondev`): a compressed or proprietary root filesystem hides strings from any raw scan.
 - Idea: For any negative raw-image string search: (1) use `rg -a`, (2) do not redirect rg's stderr away, (3) include a control string known to be inside the image so "not found" is distinguishable from "search invalid".
+
+### F-235 No project tool inspects a run receipt offline, and `--dry-run` leaves a harness directory the real launch then refuses
+- Type: friction
+- Category: tooling
+- Status: done (helpers under notes/e9836/scripts/; dry-run dir removed before the real launch)
+- Occurrences:
+  - 2026-12-11 E9836: the E9835 question "when did the 55 draws happen and what did the receipt contain" had no tool: `a6700_trace` needs a trace dir (the e9835 receipt has none - the window-trace tokens produced no output), `a6700_summaries`/`a6700_gate_hits` do not cover per-line draw epochs in `ap/model.log`, gate counts in `cp/pc_gates.log`, or the dry-run plan `harness.json`. Four ad-hoc scripts were written (e9836_inspect_receipt.py, e9836_draw_timeline.py, e9836_baseline_detail.py, e9836_dryrun_plan.py).
+  - 2026-12-11 E9836: `a6700_cosim.sh ... --dry-run` writes the plan INTO `<run>/harness.json` (creating the run directory), but the real harness refuses an existing directory (`a6700_link_harness.py:542` "refusing to reuse a harness directory"). The `<name>.runspec.json` sibling IS reused by identical content, so the fix is: save the plan (notes/), `rm -rf <run dir>`, relaunch with the same name and env.
+- Idea: One `a6700_receipt` tool (inspect a run dir: verdict/checks, option identity, draw/gate timelines with epochs, trace-dir presence) would remove this whole helper class; until then, keep the four e9836 scripts as the pattern. For dry runs: either use a throwaway name or delete the plan directory before the real launch.
