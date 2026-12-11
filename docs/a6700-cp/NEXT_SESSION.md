@@ -191,6 +191,14 @@ the scanout draw count, not the ring head.
   config key `0x28001F==3`. Remaining links (next round): the hardware source posting the
   tagged messages (22 candidate sites of `0x92A2482F`) and the `0x8F013A` consumer
   dispatching via the `0xE82270` table.
+- **F31-H23 progressed (E9785, committed):** the dark chain is explained - the M0 SD
+  recipes (`g30`/`g35-opts.txt`) are **AP-only** (`cp-peer-stage=3`), the stand-in was
+  never exercised in co-sim; the c2 AP media layer does reach `/nondev/rm2` (udtr x4,
+  MIRA host line, `rep_shooting`); the card-detect counters are `LOG_UNIMP` (invisible
+  by default - absence is no evidence). **Next round: the scoped model decision**
+  (emulators, opt-in default off): co-sim front-media emitter - one-shot timer when
+  `cp-front-media>0 && cp-peer off`, publishing the E9453 7-byte notify the way a real
+  CP post would (ring entry into the shadow + existing bell path).
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

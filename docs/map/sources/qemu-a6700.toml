@@ -388,6 +388,8 @@ records = [
   "E9783",
   # E9784 (static, 2026-12-11): board-event dispatch furniture named - blob 0x11C6BD0, handler table 0xE82270, transport queue 0x92A2482F + copier 0xBF12CA, slot-state reader 0xBFCC66, RM-hold guard from config key 0x28001F (claim C9394).
   "E9784",
+  # E9785 (receipt read + static, 2026-12-11): M0 SD recipes are AP-only (cp-peer stage 3); c2 AP media layer reaches /nondev/rm2; card-detect counters invisible (LOG_UNIMP off); co-sim front-media emitter scoped as the model decision (claim C9395).
+  "E9785",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6587,3 +6589,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9784 [O static, 2026-12-11]: the board-event dispatch furniture around the front-media handler is named. (1) FUN_00BFCC66(n) = slot[n*0x10+0x16B215D] = event-state byte +0x0D of entry n of the 0x16B2150 array; 9 callers = pin/media family. (2) Front_Media_Event_Handler 0xBFABAA is table entry 0xE822A4 of the board/media handler table 0xE82270; sibling entries (0xBFA9C0/0xBFA9E8, raw-Thumb decoded over a Ghidra gap) are per-type state setters: msg[0x14] bit -> ctx byte [ctx+0x16E/0x16F] + slot notify 7/8/9 via 0xBFCA0E/0xBFCA82. (3) Config blob 0x11C6BD0 = {op-mask A=7, op-mask B=7, 0xE820A0, ctx 0x1A69416, handler table 0xE82270, 7 records {type, flag, 0xBB, 0x200003E, value}}; FUN_00BF1120 is a second poster gating on mask word +0x00 (queue label 0x2A2, queue 0x8F013A); board daemon init 0xBF125A loads config key 0x2A20003 (default mask 7) + 16 state bytes to 0x10B9E60. (4) Transport: copier FUN_00BF12CA registered at 0x58B48C via osal_reg_sync_msg_queue_cb(qid 0x92A2482F, ctx 0x19D7168) handles queue-tagged messages 0x9200111/0x9200114/0x9200125 -> board state 0x1ACDD3C.. -> re-post 0x8F013A; 0x92A2482F has 22 construction sites. (5) Board_Config_Load 0xBF17DE: RM-hold guard DAT_01ACDE30 comes from config key 0x28001F==3. Open links for F31-H23: the hardware source posting the tagged messages (card-detect ISR/GPIO among the 22 sites) and the 0x8F013A consumer dispatching via the 0xE82270 table."
 evidence = ["E9784"]
+
+[[claim]]
+id = "C9395"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9785 [O receipt e9783-c2 + static, 2026-12-11]: the dark co-sim chain is explained. (1) The M0 SD recipes g30/g35-opts.txt carry cp-stub=on, cp-peer=on, cp-peer-stage=3 - the cp-front-media stand-in was only ever exercised in AP-only lookahead mode (E9462 card recognised, 85 shots), never in co-sim. (2) In co-sim run e9783-c2 the AP media layer does reach the rm2 path: [UDTR_MEDIA] udtr_get_media_path resolves /nondev/rm2 (mediaID 0x1000) four times at t~15-31 s, [MMC][HW] MIRA at 5.2 s, app reaches rep_shooting. (3) The 0xF1388F44 read counters and SDHCI IRQ logs are qemu_log_mask(LOG_UNIMP) - off by default - so missing read lines are NOT evidence the kernel never polled card detect; a future run needing that answer requires unconditional counters (emulators change) or a gate on the kernel read path. (4) Emitter architecture: front_media_ms/front_media_sent live in A6700CpStub; the emitter runs only in the cp-peer stub tick. Co-sim transport is the PCIe-DMA peer path (shadow pages, routes A1/A2/B1). Scoped model decision for the next round (emulators, opt-in default off): one-shot virtual timer when cp-front-media>0 and cp-peer off, publishing the same 7-byte notify {02 00 00 02 00 02 00} the way a real CP post would (ring entry into the shadow + existing bell path) - a CP-originated hardware model, not an AP-issued command."
+evidence = ["E9785"]

@@ -7717,7 +7717,8 @@
         "C9391",
         "C9392",
         "C9393",
-        "C9394"
+        "C9394",
+        "C9395"
       ],
       "inactive_claims": [
         "C49",
@@ -57340,6 +57341,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9785": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9395",
+        "file": "9785-a6700-the-m0-sd-recipes-are-ap-only-the-cosim-ap-media-layer-does-reach-the-rm2-path-and-the-cosim-front-media-emitter-is-the-scoped-model-decision.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66834,6 +66844,9 @@
       "qemu-a6700"
     ],
     "9784-a6700-the-board-event-dispatch-furniture-is-named-blob-0x11c6bd0-handler-table-0xe82270-transport-queue-0x92a2482f-and-copier-0xbf12ca.md": [
+      "qemu-a6700"
+    ],
+    "9785-a6700-the-m0-sd-recipes-are-ap-only-the-cosim-ap-media-layer-does-reach-the-rm2-path-and-the-cosim-front-media-emitter-is-the-scoped-model-decision.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
