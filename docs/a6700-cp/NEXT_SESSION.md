@@ -68,18 +68,19 @@ frame, only AP-only OSD frames.
    candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
    `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
    claim C9416.
-4. **Next row: F31-H28 — MODEL DECISION (owner).** E9808 answered F31-H27: the B6 daemon-wake
-   repeat source is the **sub-micro vcom frame** (Display_Info_Msg_Send 0x73218C, gate 0x1A17847,
-   0x100 B from region `0x80000001` end − `0x180`; per-frame vtable slots 0x730BBA/0x731F68;
-   region map `0xCD09E0`), and the `0x16B2150` record writers are the named software families
-   inside the same chain. The peer is external to every shipped image and the emulator models no
-   vcom region — the wake chain needs a **model decision**: model the vcom peer contract
-   (default-off level/frame input in the emulators checkout) or keep the boundary and use the
-   opt-in `standin-*` fallback. Records: [E9807](../evidence/9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md),
-   [E9808](../evidence/9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md),
-   claims C9417/C9418.
-5. **Only if the model decision is deferred:** an opt-in `standin-*` delivery to `0x902804B7`,
-   format [O] from the receiver decode (E9801), trigger [A], stand-in rung lineage.
+4. **Next row: F31-H29 (static first) — name the AP-side op that issues CA command id 1.** E9809
+   (static + run `gate-e9809-dispatch-c1`) armed the wake path end to end: dispatcher cases 0..4
+   route `byte0=1` to the wake slot `0x731F68` under the rung index state 4/2; gate bytes
+   `0x1A17846/47 = 1/1` are runtime values (a successful B7 poll happened before 36004 — the
+   receive-thread translation delivers). The run shows 240 dispatcher hits with zero `byte0=1`
+   messages: **the single missing stimulus is a CA command id 1 from the AP side** (CA family
+   0x46/0x49, pcie-if.ko service routing, AP images `usr_full/{bin,lib}` + kmods). F31-H28 (model
+   decision) stays open but narrows: if the AP owns id 1, no vcom peer model is needed for the
+   daemon wake. Records: [E9808](../evidence/9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md),
+   [E9809](../evidence/9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md),
+   claims C9417/C9418/C9419.
+5. **Only if F31-H29 is exhausted:** the F31-H28 model decision (sub-micro vcom peer contract) or
+   the opt-in `standin-*` fallback with the E9801/E9804-decoded format.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
@@ -536,6 +537,12 @@ The next emulator run made for any question also types `cat /proc/interrupts /pr
 
 ## Owner rules for the next session
 
+- **Standing authorization (owner, 2026-12-12, given in German, English rendering): "You have my
+  go for everything. Just not for things on the real camera."** Every simulator-side action is
+  pre-authorized without a per-incident yes: probes, runs, model contracts and model decisions in
+  the emulators checkout, stand-ins, and the frontier chain work. **Real-camera access is
+  explicitly excluded** and keeps the root `AGENTS.MD` rules and the per-incident go-ahead
+  requirement of this section.
 - Never run the full test suite; focused test modules only.
 - **No real camera access without a new owner go-ahead recorded here with date and wording.** Each go-ahead covers one
   run; power-cycle the camera before every run and never start a second run in the same boot (hazard H27).

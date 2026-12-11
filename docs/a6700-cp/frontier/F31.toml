@@ -371,9 +371,22 @@ statement = "Opened by E9808 (F31-H27 answered): the CP front-key and display-wa
 status = "open"
 evidence_for = ["E9808"]
 evidence_against = []
-owner_note = "[O] Full static contract named by E9807/E9808 (records 9807/9808): regions, channel, frame layout, gate, senders, and the emulator negative (no vcom/shared-region model in hw/arm/sony-a6700*.c). [I] This is a model decision for the owner: the peer is external to every shipped image (sub-micro), so no firmware-side static pass can close it; fabrication on B6 stays rejected (E9791). Fallback: the opt-in standin-* delivery to 0x902804B7/0x902804B6 with the E9801/E9804-decoded format, stand-in rung lineage. No value forced."
+owner_note = "[O] Full static contract named by E9807/E9808 (records 9807/9808): regions, channel, frame layout, gate, senders, and the emulator negative (no vcom/shared-region model in hw/arm/sony-a6700*.c). [I] This is a model decision for the owner: the peer is external to every shipped image (sub-micro), so no firmware-side static pass can close it; fabrication on B6 stays rejected (E9791). Fallback: the opt-in standin-* delivery to 0x902804B7/0x902804B6 with the E9801/E9804-decoded format, stand-in rung lineage. No value forced. UPDATE E9809 (static + run gate-e9809-dispatch-c1, claim C9419): the wake path is ARMED - dispatcher cases 0..4 route byte0=1 to the wake slot 0x731F68 under the rung index state 4/2, and gate bytes 0x1A17846/47 = 1/1 are runtime values (a successful B7 poll happened before 36004; the CP receive-thread translation delivers). The run shows 240 dispatcher hits in window 36004..44000 with zero byte0=1 messages: the single missing stimulus is a CA command id 1 from the AP side. If row F31-H29 shows the AP owns id 1, no vcom peer model is needed for the daemon wake - the AP command path already delivers."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "model decision (owner) then probe-run: gated run with a driven vcom frame vs the E9804/E9805 baseline; frontier_check + a6700_tests --with-pins after any machine change"
 text = "Owner decision on the vcom peer contract in the emulators checkout; a probe-run then shows whether a driven frame re-dispatches the daemon (monitor hits > 1) and changes the front-key answers. Without the decision the boundary stands and only the opt-in standin-* fallback advances the scanout draw count."
+
+[[hypothesis]]
+id = "F31-H29"
+statement = "Opened by E9809 (wake path armed, run gate-e9809-dispatch-c1): name the AP-side firmware op that issues CA command id 1 (byte0 = 1) into the CP display command queue 0x901502C7, and the real-hardware event that triggers it. The AP images are usr_full/{bin,lib}, kmods and vmlinux.bin at 0xffffffc001000000; the CA family (0x46/0x49 endpoints, E9777) and the pcie-if.ko service routing (E9416/E9422) are the sender candidates; the CP receive thread 0x55F42C translates AP service ids into CP queue posts (E9802), so the AP-side id space need not name 0x901502C7 directly. Pass: the issuing op is named statically AND a gated run shows the wake slot 0x731F68 hit once the op is exercised (or the trigger is proven absent from the co-sim window)."
+status = "open"
+evidence_for = ["E9809"]
+evidence_against = []
+owner_note = "[O] E9809: dispatcher 0x234768 runs (240 hits in 36004..44000) but no byte0=1 message arrived; CA_Command_Send_A 0x72FAB8 sends byte0 = CA-id param; CP-internal CA dispatch 0x465978 never ran in the window. [I] the AP-side CA id 1 is the display-wake stimulus on real hardware (E9808: vcom frames drive the same slots); which AP op sends it is [U]. Static first: a6700_binsearch/ap-tasks over the AP images for the CA sender family and the service-id translation; then one gated run if a candidate op exists. No value forced."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "static: knowledge_map query, a6700_refs, a6700_binsearch consts --cp / AP image scans, Ghidra ap typed decode; run question: a6700_gate_run warm fork with 0x234768/0x731F68 gates"
+text = "Name the AP-side op issuing CA id 1 and its trigger; if named, one gated run confirms the wake slot fires when the op is exercised."

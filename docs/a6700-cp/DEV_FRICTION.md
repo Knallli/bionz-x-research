@@ -654,3 +654,19 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
 - Ghidra `force_decompile` 404s on several cpapp entries with no function (0x131960, 0x55BEF4,
   0x55D218, 0x55BBA4 region): `a6700_disasm disasm --cp --space ghidra` covers them (already
   noted in the E9807 entry; recurring).
+
+## 2026-12-12 (E9809)
+- Gate file format: `a6700_gate_run` rejects a bare `ADDR name` line — the syntax is
+  `NAME abs ADDR max=N` (the plugin error only says "kind must be 'abs' or 'rel'"). The format is
+  visible in existing gate files (`e9804_probe_gates.txt`) but not in the tool help snippet.
+- WSL runs: the repo venv `./venv/Scripts/python.exe` is a WINDOWS venv — invoking it from WSL
+  interop makes path resolution Windows-side and the run fails with "QEMU binary not found" on a
+  `C:\Users\...` path. WSL runs must use `/home/simon/venvs/bionz-x/bin/python` (see any
+  `*.runspec.json` `python` field).
+- `a6700_ram --store` on the symlinked Windows store path fails ("over \\wsl.localhost a symlinked
+  store does not resolve"); pass the symlink TARGET root (`\\wsl.localhost\Debian\home\simon\
+  a6700-xfs\store` — the tool appends `cosim` itself, so do not include it).
+- Ghidra `list_data_items_by_xrefs` on RAM bytes in the 0x16EFxxx region returns 0 items (no data
+  items); byte-level index bytes must be found via the decompiler's global names or
+  `a6700_binsearch` construction sites. Address-digit transposition (0x16EFDBB vs 0x16EFDDB)
+  wasted one binsearch round — copy addresses from the decompiler output, not from memory.

@@ -7739,7 +7739,8 @@
         "C9415",
         "C9416",
         "C9417",
-        "C9418"
+        "C9418",
+        "C9419"
       ],
       "inactive_claims": [
         "C49",
@@ -57570,6 +57571,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9809": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9419",
+        "file": "9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67136,6 +67146,9 @@
       "qemu-a6700"
     ],
     "9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md": [
+      "qemu-a6700"
+    ],
+    "9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
