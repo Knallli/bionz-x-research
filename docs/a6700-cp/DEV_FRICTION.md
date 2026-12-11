@@ -640,3 +640,17 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
 - Several CP functions (0xBF2EF2, 0xBF6808, 0xBF7268, 0xBF817C, 0xBF8252) have no Ghidra function
   entry (Ghidra analysis gaps) - `disassemble_function` 404s; `a6700_disasm --space ghidra` covers
   them.
+
+## 2026-12-12 (E9808)
+- `a6700_binsearch consts <val>` WITHOUT `--file`/`--cp` scans every ELF of the tree and exceeded
+  the 120 s foreground limit (moved to background; the cpapp result never appeared in the log).
+  With `--cp` the single-image scan answers in seconds. The default whole-tree mode is fine for
+  qid hunts but slow for a single-constant probe; the help text should say which mode to use for
+  cpapp-b.bin constants.
+- `docs/map/sources/qemu-a6700.toml` claims are `[[claim]]` array-of-tables (`id`/`entities`/
+  `status`/`text`/`evidence`), not a dict — an E9807-era patch note in the round summary called it
+  "claim C9417 in the sources toml" without the shape; a dict-shaped patch broke the TOML and had
+  to be reverted. Keep the ledger patch script next to the record.
+- Ghidra `force_decompile` 404s on several cpapp entries with no function (0x131960, 0x55BEF4,
+  0x55D218, 0x55BBA4 region): `a6700_disasm disasm --cp --space ghidra` covers them (already
+  noted in the E9807 entry; recurring).

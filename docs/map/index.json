@@ -7738,7 +7738,8 @@
         "C9414",
         "C9415",
         "C9416",
-        "C9417"
+        "C9417",
+        "C9418"
       ],
       "inactive_claims": [
         "C49",
@@ -57560,6 +57561,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9808": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9418",
+        "file": "9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67123,6 +67133,9 @@
       "qemu-a6700"
     ],
     "9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md": [
+      "qemu-a6700"
+    ],
+    "9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

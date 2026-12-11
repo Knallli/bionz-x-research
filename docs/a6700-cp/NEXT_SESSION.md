@@ -68,17 +68,18 @@ frame, only AP-only OSD frames.
    candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
    `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
    claim C9416.
-4. **Next row: F31-H27 (static, no go-ahead needed).** E9807 answered F31-H26: the key-state chain is
-   fully named in software (template 0x010BA1F8 memcpy → struct 0x010BA3B0; refresh =
-   Board_Daemon_Task 0x58FD94 blocked on `0x902804B6` → state table 0xE82790 → Board_Monitor_Task
-   0xBFC908 → Board_Dispatch_Route_B 0xBFC644 → 17 per-key handlers via device table 0x011C6BE0 →
-   RAM key-event table 0x016B2150). In co-sim the daemon wake never repeats, so key state never
-   refreshes. F31-H27: name the repeat source of the `0x902804B6` daemon wake (B6 senders / timer /
-   Display_Info_Msg_Send trigger) and the hardware producer of the `0x016B2150` records
-   (`FUN_00bfca46`/`FUN_00bfca64`, interrupt path). Records: [E9807](../evidence/9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md),
-   claim C9417.
-5. **Only if step 4 is out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
-   receiver decode (E9801), trigger [A], stand-in rung lineage.
+4. **Next row: F31-H28 — MODEL DECISION (owner).** E9808 answered F31-H27: the B6 daemon-wake
+   repeat source is the **sub-micro vcom frame** (Display_Info_Msg_Send 0x73218C, gate 0x1A17847,
+   0x100 B from region `0x80000001` end − `0x180`; per-frame vtable slots 0x730BBA/0x731F68;
+   region map `0xCD09E0`), and the `0x16B2150` record writers are the named software families
+   inside the same chain. The peer is external to every shipped image and the emulator models no
+   vcom region — the wake chain needs a **model decision**: model the vcom peer contract
+   (default-off level/frame input in the emulators checkout) or keep the boundary and use the
+   opt-in `standin-*` fallback. Records: [E9807](../evidence/9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md),
+   [E9808](../evidence/9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md),
+   claims C9417/C9418.
+5. **Only if the model decision is deferred:** an opt-in `standin-*` delivery to `0x902804B7`,
+   format [O] from the receiver decode (E9801), trigger [A], stand-in rung lineage.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
