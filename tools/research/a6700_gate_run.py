@@ -339,7 +339,9 @@ def _parse_gate(tokens: List[str], lineno: int) -> Tuple[Optional[Gate], List[st
         warns.append(f"gate name {name} is longer than {MAX_NAME} characters; the plugin logs it as "
                      f"{name[:MAX_NAME]}")
     if kind not in ("abs", "rel"):
-        errs.append(f"gate {name}: kind must be 'abs' or 'rel', got {kind!r}")
+        errs.append(f"gate {name}: kind must be 'abs' or 'rel', got {kind!r}; the line syntax is "
+                    f"NAME abs ADDR [max=N] or NAME rel MODULE_ADDR [max=N] "
+                    f"(one gate per line, '#' comments; a bare 'ADDR name' line is not valid)")
         return None, errs, warns
     if len(tokens) < 3:
         errs.append(f"gate {name}: missing "

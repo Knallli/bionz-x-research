@@ -485,6 +485,27 @@ def consts_search(value: int, *, root: Optional[Path] = None, file: Optional[Pat
     return sorted(rows, key=lambda r: r["file"])
 
 
+def tree_file_stats(root: Path) -> tuple:
+    """(ELF count, non-ELF count) under root: the tree mode scans ELFs only, so a raw image in the
+    tree would be silently skipped (a false-negative class); the summary line reports the skips."""
+    n_elf = n_other = 0
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            p = Path(dirpath) / name
+            if p.is_symlink():
+                continue
+            try:
+                with open(p, "rb") as fh:
+                    is_elf = fh.read(4) == ELF_MAGIC
+            except OSError:
+                continue
+            if is_elf:
+                n_elf += 1
+            else:
+                n_other += 1
+    return n_elf, n_other
+
+
 def only_hits(rows: list, cmd: str) -> list:
     """Rows with at least one real hit (F-173): consts = construction site or literal; qid = literal or pair."""
     if cmd == "consts":
@@ -547,6 +568,10 @@ def main(argv=None) -> int:
                             print(f"  ... {len(r['partial']) - PARTIAL_LINES} more (--json lists all)")
                 print(f"{len(rows)} file(s), {sum(len(r['matches']) for r in rows)} construction site(s) of "
                       f"0x{args.value:X}. Not searched: adrp/add, literal pools of other widths, arithmetic.")
+                if not args.file and not args.cp:
+                    n_elf, n_other = tree_file_stats(args.root)
+                    print(f"tree: {n_elf} ELF file(s) scanned, {n_other} non-ELF file(s) skipped "
+                          f"(a raw image outside ELF needs --file PATH --arch a64|thumb|arm|arm+thumb).")
             return 0
         if args.cmd == "importers":
             rows = importers(args.symbol, args.root, args.engine)

@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-214
+Next free id: F-231
 
 Entry format:
 
@@ -481,218 +481,170 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     Idea: per-function decode (function table `0xE9049C`) for constant scans, and a `refs data` mode that
     reports struct-word holders with the enclosing blob boundaries.
 
-## 2026-12-11 (E9780, F31-H22 AP-side issuer)
-
-- `tools.research.a6700_refs` indexes Thumb CP images only; for the AArch64 `av-cam.bin`
-  (LIRO/ORIL) there is no project tool for bl/b xrefs or pc-relative adrp+add pointer
-  construction. Helper `artifacts/a6700-boot/analysis/notes/e9773/scripts/h22_bl_xref.py`
-  (bl-target scan; validated on the known five relay sites) plus inline adrp+add scans for
-  the handler-pointer construction at 0x2F9274..0x2F92DC. Gap: a6700_refs (or a new
-  a6700_disasm xrefs mode) should cover arm64 LIRO images.
-- `a6700_binsearch consts` scans only ~9-32 tree files per query and reports "one half
-  found" partials as separate noise; the real construction site (libInfraMediaDetect.so
-  0x10608) was found but coverage of av-cam.bin/im.elf/ELFs is not stated. Whole-tree
-  sweeps take >300 s per ID (ran in background).
-- 2026-12-11 (E9783): the gate-run tool's `--cp-opt` hardcodes the `-machine` prefix
-  (`cp_opt_tokens`), so a per-run SD drive token can only be passed through the deprecated
-  `CP_MORE` environment variable (the tool merges and accepts it with a deprecation
-  notice). A `--qemu-arg` passthrough for non-machine tokens (or an A6700_SD-style option
-  like the plain runner has) would remove the friction. **Fixed for SD by E9783:** the
-  gate-run tool gained `--sd-card PATH` (sets A6700_SD, adds the AP machine options);
-  the general non-machine passthrough is still open.
-
-## 2026-12-11 (E9786) — send-telemetry query helper (kept)
-
-No project tool answers "which caller functions send on queue X" over a run's
-`sends.bin` (h21_sends_queues.py filters hard-coded board ids). Ad-hoc helper
-`artifacts/a6700-boot/analysis/notes/e9773/scripts/h23_transport_senders.py` written
-(same-hour entry): records the LR-grouped send population for any queue id. Result
-drove the E9786 correction (zero sends on 0x92A2482F). A generic
-`--queue 0x...` flag on the h21 script (or a tools.research sender-stats tool) would
-retire the helper.
-
-## 2026-12-11 (E9789) — bg-guard pattern blocking replaced by auto-backgrounding (user-authorized)
-
-The harness-side bg-guard blocked every bash command whose text merely *mentioned* the
-gate-run tool (even `grep`), and killed long commands at the 300 s limit. User
-authorization 2026-12-11: adapt the plugin. `~/.pi/agent/extensions/bg-guard.ts` now
-wraps every bash call: the command runs in the foreground and, if still running after
-~120 s (override `PI_BG_GRACE_S`), is **moved to the background - never killed** -
-with the job id reported (a detached supervisor keeps the log and appends the exit
-marker; `bash_bg_status` handles the pid-null jobs). No process-name filtering remains;
-only true stdin-waiters are still blocked. Verified standalone (fast path mirrors the
-exit code; slow path survives the tool call and the watcher reports the real code).
-Needs `/reload` to take effect in a running session. Until then the interim workaround
-for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_check_gate_run_tests.py`.
-
-## 2026-12-11 (E9792): trace-file mix-up rbw.bin vs watch.bin; watch LEN syntax
-
-- E9789/E9790 read `rbw.bin` as the watch stream; it is the read-before-write
-  table (RbwRec 32 B). The watch stream is `watch.bin` (WatchRec 48 B: range,
-  flags, addr, pc, value, ic, proc — layouts in
-  `emulators/qemu-a6700/tools/window_trace.c`). The E9789 record is corrected
-  in place; E9792 carries the resolution.
-- `--watch cp:ADDR+LEN:w` requires LEN as decimal or `0x`-hex (bare `1D0` is
-  rejected). Gate-file addresses must be single lowercase hex tokens.
-- bg-guard (pre-`/reload`) still blocks `python -` heredocs; the E9792 probes
-  are files under `artifacts/a6700-boot/analysis/notes/e9773/scripts/`
-  (`e9792_watch_probe.py`, `e9792_cov_window.py`, `e9792_edges_caller.py`,
-  `e9792_rbw_sanity.py`, `e9792_rbw_dump.py`).
-
-## 2026-12-11 (E9794, late entry for E9793): ad-hoc preset-line scanner
-
-- bg-guard (pre-`/reload`) blocks shell `grep`/command text containing run-name
-  or preset strings, so the E9793 preset scan was done with the file
-  `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9793_optscan.py` (a
-  ~10-line scanner that prints lines matching `pnl` from the files passed as
-  argv). It located the VPH_PNL / camv-sync `=on` preset lines in
-  `tools/research/a6700_gate_run.py`. No project tool covers "find which
-  preset passes a given cp option", hence the ad-hoc helper.
-
-## 2026-12-11 (E9797): the option-manifest generator rejects the cp-front-media [contract] tag; cp-vph-line-frame waits for the next regeneration
-
-- `emulators/qemu-a6700/options_manifest.py` allows only the group tags
-  `model`, `stand-in`, `diagnostic`, `param`, `harness` (the first token of a
-  property description). The `cp-front-media` description (introduced by
-  `1aadf24`/E9789 without regenerating `a6700_options.json`) starts with
-  `[contract]` - an invalid tag - so `python3 options_manifest.py` aborts with
-  `unknown group tag(s) ['contract']` and the generator has been broken since
-  E9789 (the committed manifest already lags the source). The E9797
-  `cp-vph-line-frame` model (a valid `[model]` tag) therefore cannot enter the
-  manifest this round. The `[contract]`->`[param]` fix touches another
-  feature's property and needs a rebuild + re-run for source/binary/receipt
-  consistency, so it is deferred to a dedicated round; `cp-vph-line-frame`
-  enters the manifest at the next regeneration. The research-side consumers
-  (`a6700_layout.option_groups`, `test_a6700_layout`) use synthetic fixtures,
-  so the focused checks are unaffected.
-
-## 2026-12-11 (E9799): the cp-front-media [contract] tag is fixed to [param]; the manifest regenerates
-
-- Resolution of the E9797 entry: the single invalid tag `cp-front-media`
-  (`[contract]`, the only bad tag in a scan of sony-a6700.c / sony-a6700-cp.c /
-  a6700-layout.h: 105 + 61 + 1 tags) was changed to `[param]` in the emulators
-  checkout; `options_manifest.py` then regenerates `a6700_options.json`
-  (sony-a6700: 106 options, sony-a6700-cp: 62 options; `cp-front-media` -> param,
-  `cp-vph-line-frame` -> model, entering the manifest as planned in E9797) and
-  `--check` passes. The frozen rebuild `bins/tagfix-e9799-4066c806`
-  (sha256 4066c806..., emulators d28b5af + the tag edit) carries `[param] E9789`
-  in its strings; the consistency run e9799-c1 reproduces the e9797-c1 receipts.
-- No new tool was needed; the recipe reused the saved `e9797_run.sh` with the
-  QBIN swapped (`notes/e9799/scripts/e9799_c1_run.sh`).
-
-## 2026-12-11 (E9800): no word-dump mode for a raw literal cluster; 20-line dumper written
-
-- The E9800 CP-side check needed to read the literal cluster at cpapp-b.bin
-  file offsets `0xCD1C30..0xCD2CB8` as 32-bit words to decide whether the
-  `0x4B7` hits form a queue-registration table (they do not - a sorted ID data
-  table). `a6700_disasm strings-at` reads NUL-terminated strings and words at
-  one address but has no `--count`/range word-dump mode, and `a6700_binsearch`
-  reports literal offsets without their contents. The gap was filled with
-  `notes/e9800/scripts/e9800_literal_table.py` (struct.unpack over the range,
-  path/base taken from `a6700_address_map`). A range word-dump subcommand
-  would remove this friction class.
-- Same-hour follow-up (E9800 addendum): the CP dispatcher probe needed a second
-  range read (the words around the `0x10C77DC` pointer at `0xC2A4CC`); the same
-  gap produced `notes/e9800/scripts/e9800_data_window.py` (center/span word
-  dumper). Both helpers are the same missing project-tool capability.
-
-## 2026-12-11 (E9801): no project tool validates an edited pi extension; jiti load-check script written
-
-- The user asked for a round-boundary compaction hook in the pi-goal plugin
-  (`~/.pi/agent/npm/node_modules/pi-goal/.pi/extensions/pi-goal/index.ts`). No
-  repository tool covers validating an edited pi extension outside the host
-  process, so `notes/e9801/scripts/check_pi_goal_extension.mjs` loads the edited
-  file through the same jiti loader pi uses (with the renamed peer packages
-  aliased) and checks the default factory still exports. Result: LOADED OK.
-
-## 2026-12-12 (E9805)
-- `a6700-ap-tasks`: the checked-in `target/release` binary predates the `--modules` option in
-  `src/` (its `--help` lacks it); rebuild needed (`CARGO_TARGET_DIR=/tmp/... cargo build --release`
-  to avoid drvfs-slow builds). Also `--store` must point at the store root (`~/a6700-store`), the
-  tool appends `cosim/` itself. Documented in notes/e9805 §1; no repo change made.
-- `a6700_gate_run --ap-opt` with a param-group machine option on a rung fork: refused by the
-  pair-identity fence with a clear message (P-004 waives diagnostic-group only). Worked as intended;
-  the cold route is the designed alternative. No friction beyond the discovery cost.
-- Ghidra MCP on the shared instance: `get_functions` needs `program` when several programs are
-  open; the osal_uipc.ko ioctl-dispatch blob has no created functions - decoded via
-  `disassemble_bytes` instead. The gate-merge helper that built `e9805_ap_gates.txt` lives in
-  `notes/e9805/scripts/` (a one-off shell pipeline, not committed tooling).
-
-## 2026-12-12 (E9806)
-- Machine-option combinations that are mutually exclusive (`cp-front-key` vs `cp-peer` vs `cp-link`)
-  and properties missing from the pinned binary (`cp-front-media` vs `lensdet-1521a1ee`) surface only
-  at QEMU startup (exit 40 refusal). A plan-time preflight in `a6700_gate_run` (check the requested
-  option set against the pinned binary's property list and the known exclusion pairs before launch)
-  would have saved two launches. Not implemented this round; noted here per the directive.
-- `--sd-card` adds a CP machine contract (`cp-front-media`) silently; for lineages whose pinned
-  binary predates the contract, the refusal arrives as a bare "Property ... not found" from QEMU.
-
-## 2026-12-12 (E9807)
-- `a6700_refs writes --built` (the register-built-offset boundary sweep) did not finish in 10+
-  minutes on cpapp-b.bin (no output, CPU-bound); the plain direct-offset queries answer in ~0.04 s.
-  A `--built` time guard or progress line would save the debugging round. Workaround used: caller
-  scans via `a6700_refs who` + `a6700_binsearch consts` materialisation searches.
-- `a6700_refs writes/reads` are blind to the getter pattern (`bl FUN_xxx` then `[r0,#off]`): base
-  provenance is basic-block-local only. Fine as documented; the E9807 row needed the caller-side
-  scan instead.
-- `a6700_disasm disasm` needs `--space ghidra` for Ghidra VAs of cpapp-b.bin (default file space
-  mis-decodes); `--cp` implies nothing about the space.
-- Several CP functions (0xBF2EF2, 0xBF6808, 0xBF7268, 0xBF817C, 0xBF8252) have no Ghidra function
-  entry (Ghidra analysis gaps) - `disassemble_function` 404s; `a6700_disasm --space ghidra` covers
-  them.
-
-## 2026-12-12 (E9808)
-- `a6700_binsearch consts <val>` WITHOUT `--file`/`--cp` scans every ELF of the tree and exceeded
-  the 120 s foreground limit (moved to background; the cpapp result never appeared in the log).
-  With `--cp` the single-image scan answers in seconds. The default whole-tree mode is fine for
-  qid hunts but slow for a single-constant probe; the help text should say which mode to use for
-  cpapp-b.bin constants.
-- `docs/map/sources/qemu-a6700.toml` claims are `[[claim]]` array-of-tables (`id`/`entities`/
-  `status`/`text`/`evidence`), not a dict — an E9807-era patch note in the round summary called it
-  "claim C9417 in the sources toml" without the shape; a dict-shaped patch broke the TOML and had
-  to be reverted. Keep the ledger patch script next to the record.
-- Ghidra `force_decompile` 404s on several cpapp entries with no function (0x131960, 0x55BEF4,
-  0x55D218, 0x55BBA4 region): `a6700_disasm disasm --cp --space ghidra` covers them (already
-  noted in the E9807 entry; recurring).
-
-## 2026-12-12 (E9809)
-- Gate file format: `a6700_gate_run` rejects a bare `ADDR name` line — the syntax is
-  `NAME abs ADDR max=N` (the plugin error only says "kind must be 'abs' or 'rel'"). The format is
-  visible in existing gate files (`e9804_probe_gates.txt`) but not in the tool help snippet.
-- WSL runs: the repo venv `./venv/Scripts/python.exe` is a WINDOWS venv — invoking it from WSL
-  interop makes path resolution Windows-side and the run fails with "QEMU binary not found" on a
-  `C:\Users\...` path. WSL runs must use `/home/simon/venvs/bionz-x/bin/python` (see any
-  `*.runspec.json` `python` field).
-- `a6700_ram --store` on the symlinked Windows store path fails ("over \\wsl.localhost a symlinked
-  store does not resolve"); pass the symlink TARGET root (`\\wsl.localhost\Debian\home\simon\
-  a6700-xfs\store` — the tool appends `cosim` itself, so do not include it).
-- Ghidra `list_data_items_by_xrefs` on RAM bytes in the 0x16EFxxx region returns 0 items (no data
-  items); byte-level index bytes must be found via the decompiler's global names or
-  `a6700_binsearch` construction sites. Address-digit transposition (0x16EFDBB vs 0x16EFDDB)
-  wasted one binsearch round — copy addresses from the decompiler output, not from memory.
-
-## 2026-12-12 (E9810)
-- No project tool covers a **multi-image constant-construction scan over the AP rootfs**:
-  `a6700_binsearch consts` is cpapp-scoped (`--cp`), so the AP-side negatives (av-cam.bin Thumb
-  movw/movt, AP kmods aarch64 adrp+add, 254 AP userland files) needed ad-hoc capstone scripts
-  (`notes/e9810/scripts/e9810_ap_const_scan.py` + inline lib/bin variant). A
-  `a6700_binsearch consts --file <rootfs-glob> --arch thumb|arm64` mode would close this.
-- `frontier_check` requires `evidence_against` non-empty on a `refuted` row AND an existing
-  `docs/evidence/<id>-*.md` for every cited record - patch order matters: write the evidence
-  record before flipping the status.
-- TOML basic strings again: a patch addition containing raw `"` inside an `owner_note` broke the
-  file (twice this round - second time because the offending text was split across source lines in
-  the patch script and the one-line replacement missed). Keep patch-script literals quote-free or
-  escape them; `git checkout --` + rerun is the recovery.
-
-## 2026-12-12 (E9811)
-- **BSS pointer words defeat image scans**: `0x16EFxxxx` globals live past cpapp-b.bin EOF
-  (0x11102B8), so data-word scans and refs reads find nothing for `[0x16EF8D0]` etc. Use the
-  decompiler's global names + `a6700_ram` rung reads instead; `a6700_refs reads/writes --offset`
-  only matches immediate-offset accesses with proven bases (0 sites for BSS globals).
-- The radix-tree walk in `FUN_00BCF53A` indexes `(qid & 0x7FFF) >> 9` / `(qid & 0x1FF) >> 6` /
-  `qid & 7` — first-pass arithmetic grabbed the wrong level (read 0x01CF7AD0 as level-2 instead
-  of `level1[4]`). Re-derive from the decompiler expression each time; the entry found this way
-  still needs the decompiler's field map for semantics.
-- Ghidra `force_decompile` returns `{content:[{type:text,text:json}]}` through the MCP wrapper —
-  parse `JSON.parse(r.content[0].text).decompiled`; a bare string slice shows `[object Object]`.
+### F-215 `a6700_refs`/`a6700_disasm` index Thumb CP images only; no xref coverage for arm64 LIRO images
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9780 (F31-H22): av-cam.bin (AArch64 ORIL) has no project tool for bl/b xrefs or
+    pc-relative adrp+add pointer construction; ad-hoc `h22_bl_xref.py` written and validated on
+    the known five relay sites.
+- Idea: an arm64 mode in a6700_refs (or an a6700_disasm xrefs mode for LIRO images) covering
+  bl/b targets and adrp+add handler-pointer construction.
+### F-216 `a6700_binsearch consts` whole-tree mode is slow and partial-noisy; single-constant probes need `--cp`/`--file`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9780: whole-tree sweeps take >300 s per ID (ran in background); partial "one half
+    found" rows are reported as separate noise; coverage of av-cam.bin/im.elf/ELFs not stated.
+  - 2026-12-12 E9808: without `--file`/`--cp` the scan exceeded the 120 s foreground limit; with
+    `--cp` the single-image scan answers in seconds. The help text should say which mode to use
+    for cpapp-b.bin constants.
+- Idea: state the per-mode cost in the help; make the Rust engine the default for tree scans;
+  group partial rows per query value instead of per file.
+### F-217 `a6700_gate_run --cp-opt` only passes `-machine` tokens; no general non-machine passthrough
+- Type: improvement
+- Category: tooling
+- Status: partly done; open: a general `--qemu-arg` passthrough for non-machine tokens
+- Occurrences:
+  - 2026-12-11 E9780: a per-run SD drive token could only go through the deprecated `CP_MORE`
+    environment variable. Fixed for SD by E9783 (`--sd-card PATH`); the general passthrough is
+    still open.
+### F-218 No query answers "which caller functions send on queue X" from a run's `sends.bin`
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9786: ad-hoc `h23_transport_senders.py` written (LR-grouped send population for
+    any queue id); drove the E9808-relevant zero-send correction. The h21 script hard-codes
+    board ids.
+- Tool sketch: `a6700-trace senders --queue 0x... --run DIR` -> per-caller-function send counts.
+### F-219 `a6700_trace --watch` LEN syntax and gate-file hex-token rules are not in the help
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9792: `--watch cp:ADDR+LEN:w` requires LEN as decimal or `0x`-hex (bare `1D0`
+    is rejected); gate-file addresses must be single lowercase hex tokens.
+- Idea: print the accepted forms in the argument help and in the rejection message.
+### F-220 No scan for "which preset passes a given cp option"
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9794: bg-guard blocked the grep, so a ~10-line file scanner
+    (`e9793_optscan.py`) located the VPH_PNL / camv-sync `=on` preset lines in
+    `tools/research/a6700_gate_run.py`.
+- Tool sketch: `a6700_gate_run --find-option <name>` -> presets, lines, and the effective option
+  string each preset produces.
+### F-221 No range word-dump mode for raw literal clusters in cpapp-b.bin
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9800: reading `0xCD1C30..0xCD2CB8` as words needed `e9800_literal_table.py`;
+    the second range read (`0x10C77DC` neighborhood) needed `e9800_data_window.py`. `strings-at`
+    reads strings and one address only; `a6700_binsearch` reports literal offsets without contents.
+- Tool sketch: `a6700_disasm dump --cp --range 0xSTART:0xEND [--words]` -> word/byte dump with
+  Ghidra VAs.
+### F-222 No project tool validates an edited pi extension outside the host process
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9801: `check_pi_goal_extension.mjs` loads an edited extension through the same
+    jiti loader pi uses and checks the default factory still exports (host-side; kept under
+    `notes/e9801/scripts/`).
+### F-223 The checked-in `a6700-ap-tasks` release binary predates `src/` (`--modules` missing)
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9805: the checked-in `target/release` binary lacks the `--modules` option that
+    `src/` has; rebuild needed (`cargo build --release` with a non-drvfs `CARGO_TARGET_DIR`).
+- Idea: a build-check test (or a CI pin) so the committed binary cannot lag its sources.
+### F-224 Machine-option combinations fail only at QEMU startup; no plan-time preflight in `a6700_gate_run`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9806: mutually exclusive options (`cp-front-key` vs `cp-peer` vs `cp-link`) and
+    properties missing from the pinned binary (`cp-front-media` vs `lensdet-1521a1ee`) surfaced
+    as exit-40 refusals after two launches.
+- Idea: check the requested option set against the pinned binary's property list and the known
+  exclusion pairs before launch; `--sd-card` silently adds `cp-front-media` (a contract the
+  pinned binary may predate) - the refusal arrives as a bare "Property ... not found".
+### F-225 `a6700_refs writes --built` has no time guard or progress line
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9807: the register-built-offset boundary sweep ran 10+ minutes on cpapp-b.bin
+    (no output, CPU-bound); plain direct-offset queries answer in ~0.04 s. Workaround: caller
+    scans via `who` + `binsearch consts`.
+### F-226 Ghidra analysis gaps and MCP-wrapper friction on cpapp entries (recurring)
+- Type: improvement
+- Category: Ghidra
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9807: several CP functions (0xBF2EF2, 0xBF6808, 0xBF7268, 0xBF817C, 0xBF8252)
+    have no Ghidra function entry; `disassemble_function` 404s; `a6700_disasm --space ghidra`
+    covers them. `disasm` needs `--space ghidra` for cpapp VAs (default file space mis-decodes).
+  - 2026-12-12 E9808: `force_decompile` 404s on 0x131960/0x55BEF4/0x55D218/0x55BBA4 region
+    (same class as E9807).
+  - 2026-12-12 E9805: `get_functions` needs `program` when several programs are open; a kmod
+    ioctl-dispatch blob has no created functions (decoded via `disassemble_bytes`).
+  - 2026-12-12 E9811: the MCP wrapper returns `{content:[{type:text,text:json}]}` - a bare
+    string slice shows `[object Object]`; parse `JSON.parse(r.content[0].text).decompiled`.
+- Idea: a documented Ghidra fallback chain (decompile -> disassemble_bytes -> a6700_disasm) and
+  a thin helper that unwraps the MCP envelope once.
+### F-227 Ledger TOML patch pitfalls in `docs/map/sources/qemu-a6700.toml` (recurring)
+- Type: bug
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9808: claims are `[[claim]]` array-of-tables, not a dict; a dict-shaped patch
+    broke the TOML and had to be reverted.
+  - 2026-12-12 E9810: a patch addition containing raw `"` inside an `owner_note` basic string
+    broke F31.toml twice (second time because the offending text was split across source lines
+    in the patch script and the one-line replacement missed).
+- Idea: a `tools.research.ledger_patch` helper (record + claim + frontier note appenders) that
+  validates the TOML after patching; keep patch-script literals quote-free until then.
+### F-228 Windows/WSL path handling costs a failed call per session (recurring)
+- Type: improvement
+- Category: other
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9809: the repo venv `./venv/Scripts/python.exe` is a WINDOWS venv - invoking it
+    from WSL interop resolves paths Windows-side and fails with "QEMU binary not found"; WSL runs
+    must use the WSL venv python (see any `*.runspec.json` `python` field). Separately,
+    `a6700_ram --store` fails on the symlinked Windows store path; the symlink TARGET root must
+    be passed (the tool appends `cosim` itself).
+- Idea: a `tools.research.a6700_env` check that prints the correct interpreter and store root
+    for the current shell (Windows vs WSL).
+### F-229 No tool answers "who reads or writes this data/BSS word" (extends F-214's idea)
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9809: Ghidra `list_data_items_by_xrefs` on RAM bytes in the 0x16EFxxx region
+    returns 0 items; byte-level index bytes must come from decompiler global names or
+    `a6700_binsearch` construction sites. Address-digit transposition (0x16EFDBB vs 0x16EFDDB)
+    wasted one binsearch round - copy addresses from decompiler output, not from memory.
+  - 2026-12-12 E9811: BSS pointer words (0x16EFxxxx globals past cpapp-b.bin EOF 0x11102B8)
+    defeat image scans; `a6700_refs reads/writes --offset` matches immediate-offset accesses
+    with proven bases only (0 sites for BSS globals). Use decompiler global names + `a6700_ram`
+    rung reads.
+- Idea: a rung-based watch/index mode ("who touched this RAM word since the last rung"), the
+  data-side complement of the F-214 per-function decode census.
+### F-230 `frontier_check` requires an existing evidence record before a refuted status; not in the help
+- Type: improvement
+- Category: docs/map
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9810: flipping a row to `refuted` fails until `evidence_against` is non-empty
+    AND every cited record has a `docs/evidence/<id>-*.md`; the order (write the record first)
+    cost one failed check cycle.
+- Idea: state the order in the frontier_check rejection message or in the frontier file header
+  comment.
