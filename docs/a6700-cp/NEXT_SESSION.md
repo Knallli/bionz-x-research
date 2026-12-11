@@ -68,13 +68,16 @@ frame, only AP-only OSD frames.
    candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
    `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
    claim C9416.
-4. **Next row: F31-H26 (static, no go-ahead needed).** Name the hardware source of the CP key-state
-   struct behind `0x90280132`: Ghidra cp (8091) xrefs around `FUN_00bfc69e` / the writers of
-   `FUN_00bfc69e()+0x18` / `FUN_00bf97c8` in `cpapp-b.bin`, typed decode per F-214; then check the
-   emulators `sony-a6700-cp.c` for that register's model. Modelled + level input ⇒ the playback wake
-   experiment becomes runnable in co-sim without `cp-peer`; unmodelled ⇒ the E9451 M6 register model
-   is the model decision and the boundary.
-5. **Only if steps 4-5 are out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
+4. **Next row: F31-H27 (static, no go-ahead needed).** E9807 answered F31-H26: the key-state chain is
+   fully named in software (template 0x010BA1F8 memcpy → struct 0x010BA3B0; refresh =
+   Board_Daemon_Task 0x58FD94 blocked on `0x902804B6` → state table 0xE82790 → Board_Monitor_Task
+   0xBFC908 → Board_Dispatch_Route_B 0xBFC644 → 17 per-key handlers via device table 0x011C6BE0 →
+   RAM key-event table 0x016B2150). In co-sim the daemon wake never repeats, so key state never
+   refreshes. F31-H27: name the repeat source of the `0x902804B6` daemon wake (B6 senders / timer /
+   Display_Info_Msg_Send trigger) and the hardware producer of the `0x016B2150` records
+   (`FUN_00bfca46`/`FUN_00bfca64`, interrupt path). Records: [E9807](../evidence/9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md),
+   claim C9417.
+5. **Only if step 4 is out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
    receiver decode (E9801), trigger [A], stand-in rung lineage.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).

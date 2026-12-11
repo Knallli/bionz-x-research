@@ -7737,7 +7737,8 @@
         "C9413",
         "C9414",
         "C9415",
-        "C9416"
+        "C9416",
+        "C9417"
       ],
       "inactive_claims": [
         "C49",
@@ -57550,6 +57551,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9807": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9417",
+        "file": "9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67110,6 +67120,9 @@
       "qemu-a6700"
     ],
     "9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md": [
+      "qemu-a6700"
+    ],
+    "9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

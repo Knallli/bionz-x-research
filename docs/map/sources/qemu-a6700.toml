@@ -434,8 +434,16 @@ records = [
   # candidate - is structurally unreachable in co-sim: cp-front-key requires cp-peer (in-process AP-only
   # producer), mutually exclusive with cp-link; the real CP front-key server FUN_0058b6e4 reads unmodelled
   # key state [U] (E9451 M6); row F31-H26 opened (claim C9416).
+  # E9807 (static, 2026-12-12): row F31-H26 answered - the CP key-state producer chain is fully named in
+  # software (template 0x010BA1F8 memcpy FUN_00bfc6ac -> struct 0x010BA3B0; refresh = Board_Daemon_Task 0x58FD94
+  # blocked on 0x902804B6 -> state table 0xE82790 -> Board_Monitor_Task 0xBFC908 -> Board_Dispatch_Route_B
+  # 0xBFC644 -> 17 per-key handlers via device table 0x011C6BE0 -> RAM key-event table 0x016B2150 via
+  # FUN_00bfcc66); in co-sim the daemon wake never repeats (E9804/E9805 receipts), so key state never
+  # refreshes; row F31-H27 opened (claim C9417).
+  "E9805",
   "E9806",
-  "E9805",  # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
+  "E9807",
+  # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
   "E9520",
@@ -6777,3 +6785,9 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9806 [O machine contracts, 2026-12-12]: the F31-H25 next experiment (does the PLAY/playback UI state post the display wake 0x902804b7) is structurally unreachable on the co-sim lineage. Three cold attempts on preset e9772-head (receipts gate-e9806-play-c1/c2/c3 kept, no guest instruction ran): (c1) --sd-card routes the E9789 contract cp-front-media=16000 to the CP machine and the pinned binary lensdet-1521a1ee predates the property ('Property sony-a6700-cp-machine.cp-front-media not found'; the emulator source carries it, sony-a6700-cp.c:8096); (c2) the AP QEMU refuses cp-front-key=on without cp-peer ('the 0x90280132 sync reply rides the peer transport's ack path'); (c3) adding cp-peer=on the machine refuses it alongside cp-link ('cp-peer is the in-process producer, cp-link is the typed frame transport'). [I] The only AP-side front-key injector (cp-front-key) therefore cannot engage in co-sim; the ap-keys menu/play/power bits feed only the stand-in word; the real CP front-key server FUN_0058b6e4 (E9451) reads the key-state struct FUN_00bfc69e()+0x18 whose hardware producer is [U] and unmodelled (E9451 M6). The playback branch of the wake-producer candidate list closes as 'unreachable in co-sim without a model decision'; F31-H26 opens the static discriminator (what writes the CAkey words into the key-state struct, is the source register modelled). No value forced; the stand-in never engaged."
 evidence = ["E9806"]
+[[claim]]
+id = "C9417"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9807 [O static, 2026-12-12]: row F31-H26 answered - the CP key-state struct 0x010BA3B0 behind front-key service 0x90280132 is produced by a fully named SOFTWARE chain, not a hardware register read: template 0x010BA1F8 memcpy'd into it by FUN_00bfc6ac (also memcpy 0x010BA040 <- 0x010B9E88, then FUN_00bfca46/FUN_00bfca64/FUN_00bfcb98); runtime refresh = Board_Daemon_Task 0x58FD94 (blocks in osal_rcv_msg_tmo 0x559334 on queue 0x902804B6, state word 0x019D7244, state table 0xE82790 = {0xBFC8E0, 0xBFC908, 0xBFC996}, materialised exactly once at 0x58FE8C+0x58FE96) -> Board_Monitor_Task 0xBFC908 (device table 0x011C6BE0, word0 handler array 0x00E82270; calls FUN_00bfc6ac on device-not-ready) -> Board_Dispatch_Route_B 0xBFC644 (idx 1..0x40, handler [*table+idx*8+0xc](idx, struct); 17 registered handlers incl. Front_Media_Event_Handler 0xBFABAA at key 5) -> handlers read the RAM key-event record table 0x016B2150 (16-byte records, byte +0xD via FUN_00bfcc66). No direct store and no constant materialisation of the struct fields exists anywhere (a6700_refs writes/reads 0 sites; a6700_binsearch consts negative; all 26 getter callers scanned register-aware). [I] Co-sim consequence from E9804/E9805 receipts: Board_Daemon_Task hits=1 (boot) then blocks on 0x902804B6 forever (only observed B6 sender family Display_Info_Msg_Send hits=1), Board_Monitor_Task hits=0 - key state never refreshes, front-key answers template values, and playback stays unreachable in co-sim with the deeper reason: the daemon wake never repeats. [U] producers of the 0x016B2150 records and of repeat B6 posts: row F31-H27."
+evidence = ["E9807"]

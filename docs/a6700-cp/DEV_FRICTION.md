@@ -626,3 +626,17 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   would have saved two launches. Not implemented this round; noted here per the directive.
 - `--sd-card` adds a CP machine contract (`cp-front-media`) silently; for lineages whose pinned
   binary predates the contract, the refusal arrives as a bare "Property ... not found" from QEMU.
+
+## 2026-12-12 (E9807)
+- `a6700_refs writes --built` (the register-built-offset boundary sweep) did not finish in 10+
+  minutes on cpapp-b.bin (no output, CPU-bound); the plain direct-offset queries answer in ~0.04 s.
+  A `--built` time guard or progress line would save the debugging round. Workaround used: caller
+  scans via `a6700_refs who` + `a6700_binsearch consts` materialisation searches.
+- `a6700_refs writes/reads` are blind to the getter pattern (`bl FUN_xxx` then `[r0,#off]`): base
+  provenance is basic-block-local only. Fine as documented; the E9807 row needed the caller-side
+  scan instead.
+- `a6700_disasm disasm` needs `--space ghidra` for Ghidra VAs of cpapp-b.bin (default file space
+  mis-decodes); `--cp` implies nothing about the space.
+- Several CP functions (0xBF2EF2, 0xBF6808, 0xBF7268, 0xBF817C, 0xBF8252) have no Ghidra function
+  entry (Ghidra analysis gaps) - `disassemble_function` 404s; `a6700_disasm --space ghidra` covers
+  them.
