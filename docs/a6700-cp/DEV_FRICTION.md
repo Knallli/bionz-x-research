@@ -565,3 +565,17 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   enters the manifest at the next regeneration. The research-side consumers
   (`a6700_layout.option_groups`, `test_a6700_layout`) use synthetic fixtures,
   so the focused checks are unaffected.
+
+## 2026-12-11 (E9799): the cp-front-media [contract] tag is fixed to [param]; the manifest regenerates
+
+- Resolution of the E9797 entry: the single invalid tag `cp-front-media`
+  (`[contract]`, the only bad tag in a scan of sony-a6700.c / sony-a6700-cp.c /
+  a6700-layout.h: 105 + 61 + 1 tags) was changed to `[param]` in the emulators
+  checkout; `options_manifest.py` then regenerates `a6700_options.json`
+  (sony-a6700: 106 options, sony-a6700-cp: 62 options; `cp-front-media` -> param,
+  `cp-vph-line-frame` -> model, entering the manifest as planned in E9797) and
+  `--check` passes. The frozen rebuild `bins/tagfix-e9799-4066c806`
+  (sha256 4066c806..., emulators d28b5af + the tag edit) carries `[param] E9789`
+  in its strings; the consistency run e9799-c1 reproduces the e9797-c1 receipts.
+- No new tool was needed; the recipe reused the saved `e9797_run.sh` with the
+  QBIN swapped (`notes/e9799/scripts/e9799_c1_run.sh`).

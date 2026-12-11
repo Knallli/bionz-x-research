@@ -7729,7 +7729,8 @@
         "C9405",
         "C9406",
         "C9407",
-        "C9408"
+        "C9408",
+        "C9409"
       ],
       "inactive_claims": [
         "C49",
@@ -57470,6 +57471,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9799": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9409",
+        "file": "9799-a6700-the-cp-front-media-contract-tag-is-fixed-to-param-the-option-manifest-regenerates-and-the-tagfix-binary-reproduces-the-e9797-c1-receipts.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67006,6 +67016,9 @@
       "qemu-a6700"
     ],
     "9798-a6700-f29-h4-refuted-the-systemcmdpinrequestdisconnect-message-is-registered-at-load-time-but-never-constructed-or-sent-so-p3-cannot-release-the-parked-entry.md": [
+      "qemu-a6700"
+    ],
+    "9799-a6700-the-cp-front-media-contract-tag-is-fixed-to-param-the-option-manifest-regenerates-and-the-tagfix-binary-reproduces-the-e9797-c1-receipts.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
