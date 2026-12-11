@@ -136,6 +136,17 @@ the scanout draw count, not the ring head.
   `CA_Task_Loop`, `CA_Power_Request_Send`, `Board_Command_Loop`, `CA_Command_Send_A/B`,
   `CA_Command_Dispatch`, `Front_Key_Relay_Loop`, `CA_Service_Vtable_Build`,
   `Front_SubCmd1_Handler`.
+- **F31-H22 progressed (E9780, static, no run):** the AP-side issuer is **named** — the five
+  av-cam relay senders are mode-dispatch handlers of the **Front Resource MP** command family:
+  `FUN_0x2F9268` registers six ids on base `0x82C40000`
+  (`0x82C40153/02E1/046F/04D3/08B0/08C5` → handlers `0x2F9B78/0x2F9AE4/0x2F9C00/0x2F9D18/
+  0x2F9A50/0x2F9DA0` → the five relay queues) from **`Front Resource MP Initialize`
+  `0x2FB160`** in the av-cam LIRO init chain (entry `0x72388`). The concrete AP op is
+  **`InfraMediaDetectThreadRM::SetRMDATAHold`** (libInfraMediaDetect.so, unstripped):
+  `MWF::EventWrapper::SetSendId(0x82C40153)` + `SendAndRecv(len 4)` — the AP op waits; av-cam
+  answers with the status byte at `[msg+2]`. `RM::Init` sends `0x80CF016D` instead, not
+  constructed in av-cam (routes elsewhere, `[U]`). Remaining `[U]`: senders of the other five
+  ids, MWF routing, and whether the co-sim AP stage starts the RM thread (run question).
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

@@ -7712,7 +7712,8 @@
         "C9386",
         "C9387",
         "C9388",
-        "C9389"
+        "C9389",
+        "C9390"
       ],
       "inactive_claims": [
         "C49",
@@ -57290,6 +57291,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9780": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9390",
+        "file": "9780-a6700-the-ap-side-issuer-is-named-front-resource-mp-registers-six-0x82c4xxxx-command-handlers-in-av-cam-and-inframediadetectthreadrm-setrmdatap.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66769,6 +66779,9 @@
       "qemu-a6700"
     ],
     "9779-a6700-the-unit-2-router-record-table-is-decoded-both-sides-of-the-device-contract-match-register-by-register-input-15-arms-channel-select-u2-40-for-sys-event-0.md": [
+      "qemu-a6700"
+    ],
+    "9780-a6700-the-ap-side-issuer-is-named-front-resource-mp-registers-six-0x82c4xxxx-command-handlers-in-av-cam-and-inframediadetectthreadrm-setrmdatap.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

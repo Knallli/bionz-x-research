@@ -480,3 +480,16 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     function at or containing that address" — there is no tool that answers "who reads this data word".
     Idea: per-function decode (function table `0xE9049C`) for constant scans, and a `refs data` mode that
     reports struct-word holders with the enclosing blob boundaries.
+
+## 2026-12-11 (E9780, F31-H22 AP-side issuer)
+
+- `tools.research.a6700_refs` indexes Thumb CP images only; for the AArch64 `av-cam.bin`
+  (LIRO/ORIL) there is no project tool for bl/b xrefs or pc-relative adrp+add pointer
+  construction. Helper `artifacts/a6700-boot/analysis/notes/e9773/scripts/h22_bl_xref.py`
+  (bl-target scan; validated on the known five relay sites) plus inline adrp+add scans for
+  the handler-pointer construction at 0x2F9274..0x2F92DC. Gap: a6700_refs (or a new
+  a6700_disasm xrefs mode) should cover arm64 LIRO images.
+- `a6700_binsearch consts` scans only ~9-32 tree files per query and reports "one half
+  found" partials as separate noise; the real construction site (libInfraMediaDetect.so
+  0x10608) was found but coverage of av-cam.bin/im.elf/ELFs is not stated. Whole-tree
+  sweeps take >300 s per ID (ran in background).
