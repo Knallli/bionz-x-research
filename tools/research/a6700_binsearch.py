@@ -29,9 +29,11 @@ half is not built by a move in the window (marked ``(MOVT)``; its ``implied`` va
 forms with the nearest low half). That MOVT-only list is the census to use when the low half is loaded
 or computed. A sweep-based census (Capstone over the image) silently misses sites after a data block.
 
-Cost and mode (F-216): ``--cp`` or ``--file`` scans one image and answers in seconds; use it for
-``cpapp-b.bin`` constants. A whole-tree scan (no ``--file``/``--cp``) reads every ELF of the tree and can
-take minutes (run it in the background). Partial rows are only counted per file unless ``--partial`` is
+Cost and mode (F-216, F-212): ``--cp`` or ``--file`` scans one image and answers in seconds; use it for
+``cpapp-b.bin`` constants. A whole-tree scan (no ``--file``/``--cp``) reads every file of the tree once on
+all cores (``--jobs N`` to limit; native engine): about 1 s with a warm file cache and tens of seconds cold
+on the 50k-file ``usr_full`` tree. The pure-Python engine takes minutes: run it in the background. Progress
+lines go to stderr every 5 s. Partial rows are only counted per file unless ``--partial`` is
 given (F-179); ``--within LO:HI`` restricts sites to address ranges (e.g. one function) so a common small
 immediate does not flood. The tree mode scans ELF files only; ``cpapp-b.bin``, ``av-cam.bin`` and other
 raw images need ``--cp`` or ``--file ... --arch``.
@@ -54,6 +56,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import threading
 from array import array
 from pathlib import Path
 from typing import Iterator, List, Optional, Sequence
@@ -108,8 +112,9 @@ def ensure_ready(environ=None, quiet: bool = True) -> Optional[Path]:
     return binary
 
 
-def run_native(args: Sequence[str], engine: str = "auto"):
-    """Parsed JSON of the Rust engine, or None when ``engine`` allows the Python fallback and it is absent."""
+def run_native(args: Sequence[str], engine: str = "auto", progress: bool = False):
+    """Parsed JSON of the Rust engine, or None when ``engine`` allows the Python fallback and it is absent.
+    ``progress``: the engine's stderr progress lines (whole-tree scans, F-212) are forwarded as they come."""
     if engine == "python":
         return None
     binary = ensure_ready(quiet=engine != "native")
@@ -118,6 +123,24 @@ def run_native(args: Sequence[str], engine: str = "auto"):
             raise BinsearchError(f"native engine not available: cargo build --release --manifest-path "
                                  f"{CRATE_DIR / 'Cargo.toml'}")
         return None
+    if progress:
+        proc = subprocess.Popen([str(binary), *map(str, args)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        err_lines: List[str] = []
+
+        def pump():
+            for line in proc.stderr:
+                err_lines.append(line)
+                if "files," in line:
+                    print(line.rstrip(), file=sys.stderr, flush=True)
+        t = threading.Thread(target=pump, daemon=True)
+        t.start()
+        out = proc.stdout.read()
+        proc.wait()
+        t.join()
+        if proc.returncode != 0:
+            msg = "".join(l for l in err_lines if "files," not in l).strip()
+            raise BinsearchError(msg or f"{binary} exited {proc.returncode}")
+        return json.loads(out)
     proc = subprocess.run([str(binary), *map(str, args)], capture_output=True, text=True)
     if proc.returncode != 0:
         raise BinsearchError(proc.stderr.strip() or f"{binary} exited {proc.returncode}")
@@ -456,18 +479,47 @@ def consts_row(name: str, data: bytes, value: int, window: int, ranges: Sequence
     return {"file": name, "literal_offsets": [f"0x{x:X}" for x in literals], **res}
 
 
+RAW_HINT = ("a raw image needs --arch a64|thumb|arm|arm+thumb: consts VALUE --file {path} --arch ARCH "
+            "[--base ADDR] (the CP image is --cp)")
+TREE_STATS: Optional[tuple] = None   # (ELF count, non-ELF count) of the last native tree scan
+
+
 def consts_search(value: int, *, root: Optional[Path] = None, file: Optional[Path] = None,
                   base: int = 0, arch: Optional[str] = None, window: int = 8,
-                  engine: str = "python") -> List[dict]:
+                  engine: str = "python", jobs: int = 0, progress: bool = False) -> List[dict]:
+    global TREE_STATS
+    TREE_STATS = None
     if value <= 0 or value >= 1 << 64:
         raise BinsearchError("consts needs a value in 1..2^64-1")
-    args = ["consts", hex(value), window] + (["--file", file, "--base", hex(base)] + (["--arch", arch] if arch else [])
-                                             if file else ["--root", root])
     if file is not None and not Path(file).is_file():
         raise BinsearchError(f"{file}: no such file")
+    if file is not None and not arch:
+        with open(file, "rb") as fh:
+            if fh.read(4) != ELF_MAGIC:       # fail before any scan (F-212)
+                raise BinsearchError(RAW_HINT.format(path=file))
+    args = ["consts", hex(value), window] + (["--file", file, "--base", hex(base)] + (["--arch", arch] if arch else [])
+                                             if file else ["--root", root])
     if file is None and not Path(root).is_dir():
         list(elf_files(Path(root)))           # raises the named error
-    native = run_native(args, engine)
+    stats_path = None
+    if file is None and engine != "python":
+        fd, stats_path = tempfile.mkstemp(prefix="binsearch-stats-")
+        os.close(fd)
+        args += ["--stats", stats_path] + (["--jobs", jobs] if jobs else []) + (["--progress"] if progress else [])
+    try:
+        native = run_native(args, engine, progress=progress and file is None)
+        if native is not None and stats_path:
+            try:
+                n_elf, n_other = Path(stats_path).read_text().split()
+                TREE_STATS = (int(n_elf), int(n_other))
+            except (OSError, ValueError):
+                pass
+    finally:
+        if stats_path:
+            try:
+                os.unlink(stats_path)
+            except OSError:
+                pass
     if native is not None:
         return sorted(native, key=lambda r: r["file"])
     rows = []
@@ -478,7 +530,7 @@ def consts_search(value: int, *, root: Optional[Path] = None, file: Optional[Pat
         elif arch in ("a64", "thumb", "arm", "arm+thumb"):
             ranges = [(0, len(data), base, a, "") for a in (("thumb", "arm") if arch == "arm+thumb" else (arch,))]
         else:
-            raise BinsearchError("a raw file needs --arch a64|thumb|arm|arm+thumb")
+            raise BinsearchError(RAW_HINT.format(path=file))
         if value >> 32 and any(r[3] != "a64" for r in ranges):
             raise BinsearchError("movw/movt build 32-bit values only")
         row = consts_row(Path(file).name, data, value, window, ranges)
@@ -558,8 +610,11 @@ def main(argv=None) -> int:
     q.add_argument("qid", type=lambda s: int(s, 0))
     q.add_argument("--window", type=int, default=8)
     c = sub.add_parser("consts", help="movz/movk and movw/movt sites (and the literal) of a constant; --cp/--file: seconds, "
-                      "whole tree: minutes")
+                      "whole tree: seconds to a few minutes (I/O bound, parallel; progress on stderr)")
     c.add_argument("value", type=lambda s: int(s, 0))
+    c.add_argument("path", nargs="?", help=argparse.SUPPRESS)   # misuse hint only: the spelling is --file PATH
+    c.add_argument("--jobs", type=int, default=0, help="whole-tree scan: worker threads (default: all cores; "
+                   "native engine only)")
     c.add_argument("--window", type=int, default=8, help="instructions between the halves (default 8)")
     c.add_argument("--file", type=Path, help="one ELF or raw image instead of the tree")
     c.add_argument("--base", type=lambda s: int(s, 0), default=0, help="raw image: address of offset 0")
@@ -581,12 +636,16 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "consts":
+            if args.path:
+                raise BinsearchError(f"a file is not positional: use consts {args.value:#x} --file {args.path} "
+                                     "--arch a64|thumb|arm|arm+thumb (--arch only for a raw image; ELF needs none)")
             if args.cp:
                 from tools.research import a6700_address_map as amap
                 args.file, args.base = PROJECT_ROOT / amap.resolve("cpapp-b.bin").path, CP_BASE
                 args.arch = args.arch or "arm+thumb"
             rows = consts_search(args.value, root=args.root, file=args.file, base=args.base, arch=args.arch,
-                                 window=args.window, engine=args.engine)
+                                 window=args.window, engine=args.engine, jobs=args.jobs,
+                                 progress=True)
             if args.within:
                 rows = filter_within(rows, parse_within(args.within))
             if args.only_hits:
@@ -615,7 +674,7 @@ def main(argv=None) -> int:
                 print(f"{len(rows)} file(s), {sum(len(r['matches']) for r in rows)} construction site(s) of "
                       f"0x{args.value:X}. Not searched: adrp/add, literal pools of other widths, arithmetic.")
                 if not args.file and not args.cp:
-                    n_elf, n_other = tree_file_stats(args.root)
+                    n_elf, n_other = TREE_STATS or tree_file_stats(args.root)
                     print(f"tree: {n_elf} ELF file(s) scanned, {n_other} non-ELF file(s) skipped "
                           f"(a raw image outside ELF needs --file PATH --arch a64|thumb|arm|arm+thumb).")
             return 0

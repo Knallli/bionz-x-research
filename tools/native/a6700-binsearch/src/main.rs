@@ -3,7 +3,7 @@
 //! Usage (JSON on stdout; the Python CLIs format it):
 //!   a6700-binsearch importers SYMBOL ROOT
 //!   a6700-binsearch qid QID ROOT WINDOW
-//!   a6700-binsearch consts VALUE WINDOW (--root ROOT | --file PATH [--base B --arch a64|thumb|arm])
+//!   a6700-binsearch consts VALUE WINDOW (--root ROOT [--jobs N] [--progress] [--stats FILE] | --file PATH [--base B --arch a64|thumb|arm])
 //!   a6700-binsearch ptr FILE VALUE... [--base B] [--json]          (Rust only, F-205; text by default)
 //!   a6700-binsearch table FILE --off O --size S --count N [--base B] [--json]
 //!   a6700-binsearch rootfs-index ROOT OUTDIR
@@ -50,10 +50,18 @@ fn run(a: &[String]) -> Result<String, String> {
             let value = int(&a[1])?;
             let window = int(&a[2])? as usize;
             let (mut root, mut file, mut base, mut arch) = (None, None, 0u64, None);
+            let (mut jobs, mut progress, mut stats) = (0usize, false, None::<String>);
             let mut i = 3;
             while i < a.len() {
+                if a[i] == "--progress" {
+                    progress = true;
+                    i += 1;
+                    continue;
+                }
                 let v = a.get(i + 1).ok_or("option without a value")?;
                 match a[i].as_str() {
+                    "--jobs" => jobs = int(v)? as usize,
+                    "--stats" => stats = Some(v.clone()),
                     "--root" => root = Some(v.clone()),
                     "--file" => file = Some(v.clone()),
                     "--base" => base = int(v)?,
@@ -72,7 +80,7 @@ fn run(a: &[String]) -> Result<String, String> {
                     let arches: &[&'static str] = match arch.as_deref() {
                         Some("a64") => &["a64"], Some("thumb") => &["thumb"], Some("arm") => &["arm"],
                         Some("arm+thumb") => &["thumb", "arm"],
-                        _ => return Err("a raw file needs --arch a64|thumb|arm|arm+thumb".into()),
+                        _ => return Err("a raw image needs --arch a64|thumb|arm|arm+thumb: consts VALUE --file PATH --arch ARCH [--base ADDR]".into()),
                     };
                     arches.iter().map(|&arch| scan::Range { off: 0, size: data.len(), addr: base, arch,
                                                             section: String::new() }).collect()
@@ -84,11 +92,20 @@ fn run(a: &[String]) -> Result<String, String> {
                 rows.extend(scan::consts_row(&name, &data, value, window, &ranges));
             } else {
                 let root = Path::new(root.as_deref().ok_or("consts needs --root or --file")?).to_path_buf();
-                for p in scan::elf_files(&root)? {
-                    let Ok(data) = fs::read(&p) else { continue };
-                    let ranges: Vec<_> = scan::exec_ranges(&data, false).into_iter()
+                let files = scan::tree_files(&root)?;
+                let jobs = if jobs == 0 {
+                    std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4)
+                } else { jobs };
+                let (mut found, n_elf, n_other) = scan::par_elf(&files, jobs, progress, |p, data| {
+                    let ranges: Vec<_> = scan::exec_ranges(data, false).into_iter()
                         .filter(|r| value >> 32 == 0 || r.arch == "a64").collect();
-                    rows.extend(scan::consts_row(&scan::rel(&root, &p), &data, value, window, &ranges));
+                    let name = scan::rel(&root, p);
+                    scan::consts_row(&name, data, value, window, &ranges).map(|row| (name, row))
+                });
+                found.sort();
+                rows.extend(found.into_iter().map(|r| r.1));
+                if let Some(sp) = stats {
+                    fs::write(&sp, format!("{n_elf} {n_other}")).map_err(|e| format!("{sp}: {e}"))?;
                 }
             }
             Ok(json::arr(&rows))

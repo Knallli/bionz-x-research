@@ -176,3 +176,44 @@ class OnlyHitsTests(unittest.TestCase):
         qid = [{"file": "a", "literal_offsets": [], "movz_movk_pairs": [], "low_half_only": [{}]},
                {"file": "b", "literal_offsets": ["0x4"], "movz_movk_pairs": [], "low_half_only": []}]
         self.assertEqual([r["file"] for r in bs.only_hits(qid, "qid")], ["b"])
+
+
+class TreeScanTests(unittest.TestCase):
+    """F-212, F-216: the parallel whole-tree scan equals the Python reference; error texts name the spelling."""
+
+    def make_tree(self, tmp):
+        root = Path(tmp) / "tree"
+        (root / "sub").mkdir(parents=True)
+        lit = struct.pack("<I", 0x19DA1B8)
+        for i in range(12):
+            (root / "sub" / f"m{i}.so").write_bytes(b"\x7fELF" + b"\0" * (i + 3) + (lit if i % 3 == 0 else b""))
+        (root / "notes.txt").write_bytes(b"plain " + lit)
+        return root
+
+    def test_native_tree_equals_python_and_counts_files(self):
+        if bs.ensure_ready() is None:
+            self.skipTest("no native engine (cargo missing or the binary is locked)")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_tree(tmp)
+            py = bs.consts_search(0x19DA1B8, root=root, engine="python")
+            for jobs in (1, 4):
+                native = bs.consts_search(0x19DA1B8, root=root, engine="native", jobs=jobs)
+                self.assertEqual(json.loads(json.dumps(py)), native)
+                self.assertEqual(bs.TREE_STATS, (12, 1))
+        self.assertEqual(len(py), 4)
+
+    def test_raw_file_without_arch_suggests_the_spelling_before_scanning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "x.bin"
+            raw.write_bytes(b"\0" * 16)
+            with mock.patch.object(bs, "run_native", side_effect=AssertionError("scanned")):
+                with self.assertRaises(bs.BinsearchError) as cm:
+                    bs.consts_search(0x1234, file=raw)
+            self.assertIn("--file", str(cm.exception))
+            self.assertIn("--arch", str(cm.exception))
+
+    def test_positional_file_argument_is_explained(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp) / "x.bin"
+            raw.write_bytes(b"\0" * 16)
+            self.assertEqual(bs.main(["consts", "0x1234", str(raw)]), 2)

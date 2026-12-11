@@ -38,6 +38,95 @@ pub fn elf_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// Every regular file under `root` (symlinks skipped), found from the directory listing alone: no file is opened.
+pub fn tree_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    if !root.is_dir() {
+        return Err(format!("module tree {} missing: extract the ILCE-6700 rootfs into it \
+                            (docs/A6700_SESSION_SETUP.md) or pass --root", root.display()));
+    }
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                stack.push(e.path());
+            } else if ft.is_file() {
+                out.push(e.path());
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Read each file of `files` once (one open: the 4-byte magic, then the rest for an ELF) on `jobs` threads and
+/// collect `f(path, data)` for the ELF ones. Returns (rows in path order, ELF count, non-ELF count).
+/// With `progress`, a line goes to stderr about every 5 s (F-212).
+pub fn par_elf<T: Send, F>(files: &[PathBuf], jobs: usize, progress: bool, f: F) -> (Vec<T>, usize, usize)
+where
+    F: Fn(&Path, &[u8]) -> Option<T> + Sync,
+{
+    use std::io::Read;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    let next = AtomicUsize::new(0);
+    let (n_elf, n_other, done) = (AtomicUsize::new(0), AtomicUsize::new(0), AtomicUsize::new(0));
+    let rows: Mutex<Vec<(usize, T)>> = Mutex::new(Vec::new());
+    let start = Instant::now();
+    std::thread::scope(|sc| {
+        for _ in 0..jobs.max(1) {
+            sc.spawn(|| {
+                let mut buf = Vec::new();
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(p) = files.get(i) else { break };
+                    buf.clear();
+                    let ok = fs::File::open(p).ok().and_then(|mut fh| {
+                        let mut magic = [0u8; 4];
+                        fh.read_exact(&mut magic).ok()?;
+                        if &magic != b"\x7fELF" {
+                            return Some(false);
+                        }
+                        buf.extend_from_slice(&magic);
+                        fh.read_to_end(&mut buf).ok()?;
+                        Some(true)
+                    });
+                    match ok {
+                        Some(true) => {
+                            n_elf.fetch_add(1, Ordering::Relaxed);
+                            if let Some(r) = f(p, &buf) {
+                                rows.lock().unwrap().push((i, r));
+                            }
+                        }
+                        Some(false) => { n_other.fetch_add(1, Ordering::Relaxed); }
+                        None => {}
+                    }
+                    done.fetch_add(1, Ordering::Relaxed);
+                }
+            });
+        }
+        if progress {
+            sc.spawn(|| {
+                let mut last = Instant::now();
+                while done.load(Ordering::Relaxed) < files.len() {
+                    std::thread::sleep(Duration::from_millis(100));
+                    if last.elapsed() >= Duration::from_secs(5) {
+                        last = Instant::now();
+                        eprintln!("a6700-binsearch: {}/{} files, {} s", done.load(Ordering::Relaxed), files.len(),
+                                  start.elapsed().as_secs());
+                    }
+                }
+            });
+        }
+    });
+    let mut v = rows.into_inner().unwrap();
+    v.sort_by_key(|r| r.0);
+    (v.into_iter().map(|r| r.1).collect(), n_elf.into_inner(), n_other.into_inner())
+}
+
 pub fn rel(root: &Path, p: &Path) -> String {
     p.strip_prefix(root).unwrap_or(p).components()
         .map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("/")

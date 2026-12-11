@@ -1125,8 +1125,13 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   cannot hide a site (a Capstone sweep census can). Text mode only counts the partials per file; add
   `--partial` to list them (25 per file; `--json` has all). `--within LO:HI[,LO:HI...]` keeps only sites
   inside those address ranges (a function's bounds), so a common small immediate does not flood (F-179).
-  Cost (F-216): `--cp` or `--file` answers in seconds; a whole-tree scan reads every ELF and can take
-  minutes (background it); it skips non-ELF images, so `cpapp-b.bin`/`av-cam.bin` need `--cp`/`--file`.
+  Cost (F-216, F-212): `--cp` or `--file` answers in seconds. The whole-tree scan (native engine) lists
+  the tree, opens each file once and scans on all cores (`--jobs N` limits the threads; progress lines go
+  to stderr every 5 s): about 1 s with a warm file cache and tens of seconds cold on the 50k-file
+  `usr_full` tree (it was I/O bound: two opens per file in series, plus a third Python pass for the
+  skip count, which the engine now reports itself). `--engine python` is the slow reference (minutes;
+  background it). The tree mode skips non-ELF images, so `cpapp-b.bin`/`av-cam.bin` need `--cp` or
+  `--file PATH --arch ...`; a positional path or a raw file without `--arch` fails at once with that spelling.
   Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
 - **Raw image helpers (Rust only, F-205).** Build: `cargo build --release --manifest-path
   tools/native/a6700-binsearch/Cargo.toml`; run the binary directly (no Python wrapper):
