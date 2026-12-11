@@ -7759,7 +7759,8 @@
         "C9435",
         "C9436",
         "C9437",
-        "C9438"
+        "C9438",
+        "C9439"
       ],
       "inactive_claims": [
         "C49",
@@ -57770,6 +57771,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9833": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9439",
+        "file": "9833-a6700-the-3880-byte-stuck-frame-is-a-3840-byte-bulk-ap-to-cp-dram-copy-burst-whose-txq-backlog-outlives-the-boundary-poll-cap-on-both-co-sim-paths.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67396,6 +67406,9 @@
       "qemu-a6700"
     ],
     "9832-a6700-the-co-sim-resume-gpe0-draws-are-window-limited-30-to-55-and-the-window-crashes-at-boundary-46307-on-the-same-3880-byte-stuck-frame-as-the-cold-path.md": [
+      "qemu-a6700"
+    ],
+    "9833-a6700-the-3880-byte-stuck-frame-is-a-3840-byte-bulk-ap-to-cp-dram-copy-burst-whose-txq-backlog-outlives-the-boundary-poll-cap-on-both-co-sim-paths.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
