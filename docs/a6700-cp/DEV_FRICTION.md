@@ -595,3 +595,12 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   range read (the words around the `0x10C77DC` pointer at `0xC2A4CC`); the same
   gap produced `notes/e9800/scripts/e9800_data_window.py` (center/span word
   dumper). Both helpers are the same missing project-tool capability.
+
+## 2026-12-11 (E9801): no project tool validates an edited pi extension; jiti load-check script written
+
+- The user asked for a round-boundary compaction hook in the pi-goal plugin
+  (`~/.pi/agent/npm/node_modules/pi-goal/.pi/extensions/pi-goal/index.ts`). No
+  repository tool covers validating an edited pi extension outside the host
+  process, so `notes/e9801/scripts/check_pi_goal_extension.mjs` loads the edited
+  file through the same jiti loader pi uses (with the renamed peer packages
+  aliased) and checks the default factory still exports. Result: LOADED OK.
