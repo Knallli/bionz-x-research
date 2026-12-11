@@ -7763,7 +7763,8 @@
         "C9439",
         "C9440",
         "C9441",
-        "C9442"
+        "C9442",
+        "C9443"
       ],
       "inactive_claims": [
         "C49",
@@ -57810,6 +57811,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9838": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9443",
+        "file": "9838-a6700-the-scanout-tap-measures-the-true-co-sim-draw-count-1452-accepted-draws-and-captures-the-pixel-content-the-passive-tap-jitters-epoch-counts-by-about-1.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67448,6 +67458,9 @@
       "qemu-a6700"
     ],
     "9837-a6700-the-one-token-control-gpe-draw-spc-on-moves-the-co-sim-draw-lever-52-to-1637-doorbells-and-1280-real-spc-draws-the-presentation-gap-was-the-config-gate.md": [
+      "qemu-a6700"
+    ],
+    "9838-a6700-the-scanout-tap-measures-the-true-co-sim-draw-count-1452-accepted-draws-and-captures-the-pixel-content-the-passive-tap-jitters-epoch-counts-by-about-1.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

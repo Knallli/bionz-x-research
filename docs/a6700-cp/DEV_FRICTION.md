@@ -204,3 +204,26 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     checks, doorbell/zoom-spc/refusal counts, key-interval bracketing, gate counts from the gzipped
     pc_gates.log, uart/LDEC/txq health). No project tool covers either; the F-235 tool sketch would
     cover both (`a6700_run_inspect <run>` = plan+receipt in one pass).
+  - 2026-12-11 E9838 (reuse, same friction class extended to tap artifacts): `notes/e9838/scripts/`
+    holds `e9838_dryrun_check.py` (plan token check), `e9838_analyze_result.py` (verdict/checks,
+    draws.jsonl stats, capture/sha census, gate counts, uart/LDEC/txq), `e9838_fbdump.sh` (the
+    a6700_fbdump PNG conversion wrapper — the receipt's fbdump_command says `python3`, which is the
+    Microsoft Store alias in WSL; the venv interpreter runs it) and `e9838_colour_check.py` (colour
+    diversity of a raw window — no project tool covers it; a6700_fbdump's analyse reports
+    all_zero/uniform/nonzero/first_pixel only). Two environment frictions hit the same hour: wsl.exe
+    argument paths need `MSYS_NO_PATHCONV=1` or a script file (Git Bash mangles `/mnt/...` args), and
+    heredoc-stdin python is blocked by bg-guard (write the script file). The F-235 tool sketch
+    (`a6700_run_inspect <run>`) would cover the receipt/tap-artifact inspection in one pass.
+
+### F-236 The focused check sequence runs the unittest gate BEFORE the SVG re-render, so a data-changing round always fails the gate on the first pass
+- Type: friction
+- Occurrences:
+  - 2026-12-11 E9837: `tests.test_research_status_sync` failed twice on the stale
+    research-status.svg buster after the round's evidence changed the data; `render_research_status
+    --write` (run after unittest) fixed it; the second pass was OK.
+  - 2026-12-11 E9838: the identical pattern (buster f27559d09a27 -> 1e72dd50b104); first pass
+    FAILED (failures=2), render, second pass OK.
+- Idea: run the focused check set in dependency order — `a6700_summaries --write`, then
+  `render_research_status --write`, THEN the unittest gate — or add a single
+  `tools.research.a6700_roundcheck` that runs the whole set in that order and reports one summary
+  (the order is currently only implicit in the playbook §6 list and the session habit).
