@@ -96,3 +96,43 @@ receipts, before any new run.
   emulators `hw/arm/sony-a6700-cp.c` (txq struct ~L4432, `cp_link_txq_push` ~L4488,
    `cp_link_txq_drain`/`cp_link_txq_writable` ~L4510-4530, `CP_LINK_TXQ_MAX`/`CP_LINK_MAX_PAYLOAD`
    ~L4364-4398).
+
+## E9834 addendum (2026-12-11) - the drain path while paused narrows to the F-142 POLLOUT watch
+
+This addendum refines the [U] above ("why the txq backlog does not drain within 1000 polls while
+paused") to one testable sub-question, and corrects the AP-side txq code location.
+
+- [O] **Location/bound correction:** the AP-side link txq - the code that logged "peer is not taking
+  bytes" in `ap/model.log` - lives in `hw/arm/sony-a6700.c`: backlog `a6700_link_txq_buf`
+  (GByteArray; `a6700_link_txq_push` L14079, `a6700_link_txq_drain` L14111,
+  `a6700_link_txq_writable` L14133), bound `A6700_LINK_TXQ_BOUND = 8 MiB` (L5173). The Repeatability
+  section above cited the CP-side twin in `sony-a6700-cp.c` (`CP_LINK_TXQ_MAX` 8192); the AP-side
+  `txq[A6700_LINK_TXQ_MAX]` struct field is "unused struct field size (snapshot layout)" (L5163).
+  Correction of detail only; this record's mechanism and conclusions are unchanged.
+- [O] **The drain path while paused is single:** `a6700_link_txq_drain` has three call sites -
+  (1) the send path after a push (only while the vCPUs run and send), (2) `tx_timer` on
+  `QEMU_CLOCK_VIRTUAL` (L14909, 1 ms retry L5174), which is **frozen while paused**, and (3) the
+  F-142 POLLOUT watch `a6700_link_txq_writable` (armed in drain's re-arm, L14126, via
+  `qemu_chr_fe_add_watch(&l->chr, G_IO_OUT|G_IO_HUP, ...)`). During the lockstep-boundary pause (the
+  barrier polls before `cont_all`), (1) and (2) are inert, so **the POLLOUT watch is the only path
+  that can drain the backlog while paused** - by F-142 design.
+- [O] **The watch is armed correctly on paper:** the send path buffers frame 3796 (EAGAIN n=0 ->
+  whole frame, txq_frames=1), then calls drain -> EAGAIN -> re-arms `timer_mod(tx_timer)` and adds
+  the watch. The callback zeroes `a6700_link_tx_watch`, drains, and re-adds if a backlog remains.
+  The static read is sound.
+- [O] **Empirically it does not drain:** `txq_len` stays 3880 and `bridge read` stays 3795 across all
+  1000 polls (resume 46307; cold 29024 identical, 2/2). The AP socket at the boundary is empty (the
+  bridge read all 3795 frames; frame 3796 is wholly in txq) -> it should be writable -> a fired
+  watch's write should succeed.
+- [I] Therefore the watch either (a) never fires while the VM is paused, or (b) fires but its
+  `qemu_chr_fe_write` returns <= 0. Static reading cannot separate (a) from (b); the receipts carry
+  no watch/drain instrumentation. **Resolution needs an instrumented run** - this upgrades the [U]
+  above to one testable sub-question.
+- [A] Experiment plan (next round): add opt-in env-gated diagnostic logging to the AP-side txq
+  watch/drain path; build incrementally (`build_qemu.sh`, PRIVATE_DIR); run the proven resume recipe
+  with QBIN=instrumented binary. Rebind feasibility checked: `layout-rebind.json` declares fed95516
+  but the recipe runs acf6d1a6, so QBIN is free (the rebind waives the rung's original binary); a
+  logging-only instrumentation does not change the snapshot layout. Reproduce at 46307; read the
+  watch behaviour. Fallback: cold gate_run at 29024.
+- Neither playbook s2c (missing producer) nor s2d (missing model) applies: the link device and txq
+  are modelled; this is a machine-mechanism/runtime-behaviour question.
