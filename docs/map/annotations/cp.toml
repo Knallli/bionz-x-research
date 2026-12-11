@@ -2217,3 +2217,15 @@ addr = 0xBFBD54
 name = "Input_Record_Commit"
 comment = "Post-install commit: copies 0x100 bytes to 0x19D71E4 (0x612934), XOR checksum family over 0x16B1FF0..FF8, reads ExtFlMeterFeetDisp/ExtFlBacklight strings via 0xBCCB2E/0xBCCC92 into 0x19D71E8/EC. Called by Board_Records_Install 0xBFCE40 right after the template install (E9792, ic 165006313..165006389)."
 evidence = ["E9792"]
+
+[[function]]
+addr = 0xB0B682
+name = "Camera_V_Period_Mode_Table"
+comment = "Per-mode camera V period constant table: default mode returns 33366 us (= 900,900 clocks / 27 MHz); modes 1/2/3 return 40000 / 41708 / 41666 us. E9794."
+evidence = ["E9794"]
+
+[[function]]
+addr = 0xB0B746
+name = "Camera_V_Timing_Record_Init"
+comment = "Timing record initialiser: stores the camera V period from FUN_00b0b682 (Camera_V_Period_Mode_Table) at record +0x2C and derives +0x30 = period>>2 and +0x34 = period>>3 (default mode 33366 / 8341 / 4170 us, record 0x1695970). E9794."
+evidence = ["E9794"]

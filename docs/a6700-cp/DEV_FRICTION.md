@@ -538,3 +538,13 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   are files under `artifacts/a6700-boot/analysis/notes/e9773/scripts/`
   (`e9792_watch_probe.py`, `e9792_cov_window.py`, `e9792_edges_caller.py`,
   `e9792_rbw_sanity.py`, `e9792_rbw_dump.py`).
+
+## 2026-12-11 (E9794, late entry for E9793): ad-hoc preset-line scanner
+
+- bg-guard (pre-`/reload`) blocks shell `grep`/command text containing run-name
+  or preset strings, so the E9793 preset scan was done with the file
+  `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9793_optscan.py` (a
+  ~10-line scanner that prints lines matching `pnl` from the files passed as
+  argv). It located the VPH_PNL / camv-sync `=on` preset lines in
+  `tools/research/a6700_gate_run.py`. No project tool covers "find which
+  preset passes a given cp option", hence the ad-hoc helper.

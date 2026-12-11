@@ -172,10 +172,10 @@ text = "Done. With the camera V model the 0x409D callback 0x34D140 runs and the 
 [[hypothesis]]
 id = "F31-H13"
 statement = "Model contract of cp-camv-sync (needed for default-on): unit-0 event input 22 is the camera V sync of MTG CAM0_1 with a period of 900,900 clocks of 27 MHz (33,366 us), VFC counter 0 counts it, the channel latch holds the unit counter (+0xE0, 1 us, free-running) at the event and the unit-0 timers are compare matches against that counter."
-status = "open"
-evidence_for = ["E9767", "C9366", "C9367", "C9368"]
+status = "supported"
+evidence_for = ["E9767", "C9366", "C9367", "C9368", "E9794"]
 evidence_against = []
-owner_note = "[O] register contract, latch and timer value share one time base, firmware V period 33,366 us and 7 int_HS per V (C9365, C9366); e9767-c3 runs without 'HS jump' or int_HS timing errors, e9767-c1/c2 (other contracts) do not. [A] input 22 = CAM0_1 (wiring not named by the firmware; all camera generators hold the same word). [I] 27 MHz for this generator against the 54 MHz reading of E9648 for VPH_PNL/RECV [U which is right, or whether input 22 sees every second period]. [A] free-running counter; [U] timer mode bits 1, 3, 0x41; [U] inputs 0x15 and 0x1D of unit 0 and event 0x19."
+owner_note = "DECIDED by E9794 (static decode, no new run): the camera generator clock is 27 MHz - anchored by the firmware camera V timing record (FUN_00b0b746 via FUN_00b0b682 holds 33366 us = 900,900 / 27e6 and reproduces all three C9366 fields +0x2C/+0x30/+0x34); E9648's 54 MHz reading is the VPH_PNL/RECV output side (same period word 900,900, different domain: 33.366 ms camera vs 16.683 ms output). The 'input 22 sees every second period' prescale alternative is considered and set aside (less parsimonious, contradicts the 27 MHz design-time framing of the period word). Camera discriminator not performed (no camera access) - recorded as unavailable. Residual [U]/[A] (timer mode bits 1/3/0x41, inputs 0x15/0x1D, event 0x19, free-running counter, input-22 wiring) accepted as not rung-relevant. Earlier note: [O] register contract, latch and timer value share one time base, firmware V period 33,366 us and 7 int_HS per V (C9365, C9366); e9767-c3 runs without 'HS jump' or int_HS timing errors, e9767-c1/c2 (other contracts) do not. [A] input 22 = CAM0_1 (wiring not named by the firmware; all camera generators hold the same word). [I] 27 MHz for this generator against the 54 MHz reading of E9648 for VPH_PNL/RECV [U which is right, or whether input 22 sees every second period]. [A] free-running counter; [U] timer mode bits 1, 3, 0x41; [U] inputs 0x15 and 0x1D of unit 0 and event 0x19."
 
 [hypothesis.discriminator]
 kind = "camera"

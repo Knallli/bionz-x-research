@@ -8900,7 +8900,8 @@
         "C9287",
         "C9288",
         "C9365",
-        "C9366"
+        "C9366",
+        "C9404"
       ],
       "inactive_claims": [
         "C9211",
@@ -57420,6 +57421,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9794": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9404",
+        "file": "9794-a6700-the-camv-sync-27-mhz-clock-is-anchored-by-the-firmware-camera-v-record-33366-us-which-is-900900-clocks-over-27e6-and-the-54-mhz-reading-is-the-vph-pnl-recv-side.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66941,6 +66951,9 @@
       "qemu-a6700"
     ],
     "9793-a6700-the-vph-pnl-frame-contract-is-decided-i-strong-the-receipts-confirm-59-94-hz-frames-and-the-default-on-flip-is-anchored.md": [
+      "qemu-a6700"
+    ],
+    "9794-a6700-the-camv-sync-27-mhz-clock-is-anchored-by-the-firmware-camera-v-record-33366-us-which-is-900900-clocks-over-27e6-and-the-54-mhz-reading-is-the-vph-pnl-recv-side.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

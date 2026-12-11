@@ -261,6 +261,15 @@ the scanout draw count, not the ring head.
   Camera discriminator not performed (no camera access) — recorded as
   unavailable. Residual [A]/[U] items accepted as not rung-relevant; the
   physical input-15 wiring stays open at F29-H5.
+- **F31-H13 DECIDED by E9794 (static decode, no new run):** the
+  `cp-camv-sync` camera generator clock is **27 MHz** — anchored by the
+  firmware's own camera V timing record (`FUN_00b0b746` via `FUN_00b0b682`
+  holds 33366 us = 900,900 / 27e6 and reproduces all three C9366 fields).
+  E9648's 54 MHz reading is the VPH_PNL/RECV output side (same period word,
+  different domain: 33.366 ms camera vs 16.683 ms output). The input-22
+  prescale alternative was considered and set aside. Camera discriminator not
+  performed (no camera access). Emulators `da38918` upgrades the
+  `CP_CAMV_CLK_HZ` comment (comment-only). Residual [U]/[A] not rung-relevant.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
