@@ -2195,12 +2195,6 @@ comment = "Board monitor service #1 of the daemon state machine (NOT an independ
 evidence = ["E9790"]
 
 [[function]]
-addr = 0x731962
-name = "Display_Update_Req_Poll"
-comment = "Display update-request poller for queue 0x902804B7 (timeout 0; called from display vtable 0x10C77DC slots 35/54/64 = 0x731466/0x731D52): on a message sets gates 0x1A17846=1 and 0x1A17847=1 (the Display_Info_Msg_Send 0x73218C gate), copies the payload to *_DAT_016EFC0, releases. No static sender of 0x902804B7 exists - the sender side comes from the IPC/UI layer (E9791 wake boundary)."
-evidence = ["E9791"]
-
-[[function]]
 addr = 0xBFC9B8
 name = "Input_Record_Template_Install"
 comment = "Copies the firmware templates into the board RAM tables at boot: memcpy(0x16B2150, 0xCE0E80, 0x420) = slot array, memcpy(0x16B2570, 0xCE12A0, 0x1D0) = input records (0x3a entries x 8). Called by Board_Records_Install 0xBFCE40 from Board_Daemon_Init 0x58CA84 (bl 0x58CABE). E9792 watch receipt: the template bytes match the observed stores byte-exact (entry 00 = 00 01 00 01; entries 11/13/50 = 01 01 00 00; entry 50 = 0x32 = the GPIO port-1 input). The input state writer [U] of E9788 is resolved for boot: the array is template-initialized, not hardware-written; the runtime writer (setter family 0xBFCADE/0xBFCB34) never ran in the co-sim boot (0 gate hits over 34800 epochs)."
@@ -2235,3 +2229,9 @@ addr = 0x234768
 name = "Board_Cmd_Dispatch_Tbb"
 comment = "Dispatcher of the 0x23 module: copies five message words into the global buffer 0x01258C00, guards via 0x73098E/0x73001C, tbb-switches on byte [0x1258C00] (50 cases, 0..0x31; >0x31 -> the 0xF8 exit comparison at 0x234812). One case is the resolver 0x2347CE: index bytes [0x16EFDDE]/[0x16EFDFB] into the multi-level handler table 0x00D324CC (display vtable pointers at the level-1 base, interface entry 0x730BBB at 0xD324B4), blx handler. Sole caller: Board_Command_Loop 0x2341EC at 0x23423C."
 evidence = ["E9801"]
+
+[[function]]
+addr = 0x731962
+name = "Display_Update_Req_Poll"
+comment = "Display update-request poller for queue 0x902804B7 (timeout 0; called from display vtable 0x10C77DC slots 35/54/64 = 0x731466/0x731D52): on a message sets gates 0x1A17846=1 and 0x1A17847=1 (strb #1 at 0x731998/0x7319A2; the Display_Info_Msg_Send 0x73218C gate), copies the payload to *_DAT_016EFC0, releases. No static sender of 0x902804B7 exists - the sender side comes from the IPC/UI layer (E9791 wake boundary). E9804 probe gate-probe-f31h24-wake: hits=0 over epoch 36004->60000 (control 0x1E396C 4314 hits) - in co-sim the poll is on no periodic schedule and never executes without AP-side activity; the gate-byte poke anchored here is unreachable (claim C9414, lead only)."
+evidence = ["E9804"]

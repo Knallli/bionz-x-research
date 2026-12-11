@@ -1946,8 +1946,11 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   what never ran and which enabled interrupts never fired (`a6700-trace never-ran`,
   `irqs --enabled-never-raised`), and answers writer questions from a recorded window
   (`a6700-trace who-wrote`). A static writer chase (`a6700_refs writes`) only confirms a named
-  candidate. Sufficiency is tested in a fenced probe-poke fork (owner yes per probe), never by a
-  machine default.
+  candidate. Sufficiency is tested in a fenced probe-poke fork, never by a
+  machine default. The agent runs a simulator probe itself: no per-probe owner yes is needed
+  (owner decision 2026-12-11; a fork from a snapshot rung, QEMU only, a lead and never evidence).
+  A probe never touches the real camera (no USB, no `/dev/mem`, no reads); camera access keeps
+  the rules of the root `AGENTS.MD` and needs the owner's explicit per-incident go-ahead.
 - **Typed output.** Raw Thumb-2 vtable or C++ object code is read through typed decompiler
   output and the annotation ledger.
 - **Census frozen.** The CP map census and its maturity percentage are not a goal; decode device

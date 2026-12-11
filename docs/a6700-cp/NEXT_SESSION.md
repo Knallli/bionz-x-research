@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-09, consolidated through E9635)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-11, current through E9804; sections below the frame-path blocker were consolidated 2026-12-09 through E9635 and extended per round)
 
 **Read first:** [FINDINGS.md](FINDINGS.md) (the always-current hub: platform facts, opt-in table, milestone stop points,
 corrections, tooling rules, ranked open questions, E-ID index) and [INVENTORY.md](INVENTORY.md) (hardware/module table with
@@ -13,7 +13,7 @@ and maps. Edit emulator code only there, and split spanning work into two linked
 Strategy: two-process AP+CP co-sim with the critical path M0..M9 (FINDINGS section (c)). Progress metric: the M0 gate list and
 the scanout draw count, not the ring head.
 
-## Current frame-path blocker (set 2026-12-11 after E9803; read this before the sections below)
+## Current frame-path blocker (set 2026-12-11, current through E9804; read this before the sections below)
 
 **Blocker:** the co-sim AP UI stack is idle at the `/ #` prompt, so nothing ever delivers to the CP display
 update-request queue `0x902804B7` (row F31-H24; E9800 to E9802: no repository input constructs a send to
@@ -24,25 +24,36 @@ frame, only AP-only OSD frames.
 
 **What is allowed here** (see [SOLVER_PLAYBOOK.md section 2c](SOLVER_PLAYBOOK.md)):
 
-- A fenced probe (`--probe-poke`, run name `probe-*`): allowed, a lead only, never evidence, a model or a rung.
+- A fenced simulator probe (`--probe-poke`, run name `probe-*`, a fork from a snapshot rung, QEMU only): allowed
+  without a per-probe owner yes (owner decision 2026-12-11); a lead only, never evidence, a model or a rung. A
+  probe never touches the real camera; the camera rules of the root `AGENTS.MD` are unchanged.
 - An opt-in stand-in named `standin-*` with a decoded message format: allowed (root `AGENTS.MD` section 4,
   explicit opt-in policy), never default-on.
 - A default-on fabricated reply or wake: not allowed.
 
 **Next steps, in this order:**
 
-1. **Sufficiency probe (one run; the setup document asks for the owner's yes per probe).** From disasm of
-   `0x731962`, read the bytes it stores to `0x1A17846/47` on a successful receive [U until read]. Write a
-   poke file that stores them once at the poll (`side=cp at=<abs gate on 0x731962> hit=1
-   mem=0x1A17846:2=<bytes>`), keep the gates of the F31-H23 chain (wake producer `0x73218C`, board monitor
-   `0xBFC908`) in the gate file, and run
-   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e36004 --gates-cp <file>
-   --probe-poke <pokes> --name probe-f31h24-wake`.
-   Question: is the wake sufficient for the daemon to advance, and what blocks next. Result goes to a run
-   note or a probe record (E9645 pattern).
-2. **Work the AP side now (no go-ahead needed).** Open a row "what does the co-sim AP UI stack wait for":
-   `a6700-trace cov-modules` and the AP task list on the newest rung name which UI processes and
-   `av-cam.bin` producers run and where they wait; compare with the AP-only run that draws (E9444/E9445,
+1. **Sufficiency probe — RUN by E9804 (done; result below).** The gate file
+   `artifacts/a6700-boot/gates/e9804_probe_gates.txt` anchors `E9804_WAKE_POLL` at `0x731962` and keeps the
+   chain gates `0x73218C` / `0x58FD94` / `0xBFC908`; the poke file
+   `artifacts/a6700-boot/gates/e9804_wake_pokes.txt` stores `01 01` at `0x1A17846:2` once at the first poll
+   entry, the two bytes that `0x731962` stores on a successful receive (`strb #1` at `0x731998` / `0x7319A2`,
+   F31-H24 row, E9804). Run was
+   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e36004 --gates-cp
+   artifacts/a6700-boot/gates/e9804_probe_gates.txt --probe-poke artifacts/a6700-boot/gates/e9804_wake_pokes.txt
+   --name probe-f31h24-wake` (from WSL, repo root; run dir `/home/simon/a6700-runs/gate-probe-f31h24-wake`).
+   **Result (E9804, lead only):** all four chain gates hits=0 over 36004->60000 (icount 7.68e9) while the
+   control gate `0x1E396C` logged 4314 hits; the poke never fired because its anchor PC never executes —
+   the display-service chain is dormant end to end and the gate-byte poke is unreachable/insufficient (the
+   daemon waits for a MESSAGE on `0x902804B6` that only the dormant producer posts). Record:
+   [E9804](../evidence/9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md),
+   claim C9414. Playbook 2c: item 1 run; item 3 applies.
+2. **Work the AP side now (no go-ahead needed) — opened as row F31-H25.** Question: "what does the co-sim AP
+   UI stack wait for":
+   `a6700-ap-tasks --rung e9772c-e36004 --modules --write-maps` (WSL, repo root) names the loaded modules and
+   the UI processes; the AP task list names where they wait. Prescout (E9804): no stored run carries an AP
+   trace (`ap/trace`, `ap/cov.bin` empty across `~/a6700-runs`), so the coverage comparison needs a new
+   gated run with AP coverage recording, or the AP-only run that draws (E9444/E9445,
    stand-in CP replies) by `a6700-trace cov-diff`. The first module that runs there and not in co-sim names
    the missing CP reply or device.
 3. **Only if step 2 is out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the

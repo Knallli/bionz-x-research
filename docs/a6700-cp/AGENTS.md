@@ -22,7 +22,8 @@ blocker to the next (search set, gated run, contract, model, persist) is in
    - No verification runs and no cold boots.
    - A log-only plugin run without gdb counts as observer-free (E9211).
    - When forcing a value is the cheapest sufficiency test, use a fenced probe
-     (`--probe-poke`, run names `probe-*`). A probe is never evidence, a rung or a model.
+     (`--probe-poke`, run names `probe-*`, QEMU only). The agent runs it without a per-probe owner yes
+     (owner decision 2026-12-11). A probe is never evidence, a rung or a model, and never touches the real camera.
 5. **Record.**
    - Confirmed names, structs and slots go in through `annotations add`.
    - Update the hypothesis row and keep `frontier_check` passing.

@@ -7734,7 +7734,8 @@
         "C9410",
         "C9411",
         "C9412",
-        "C9413"
+        "C9413",
+        "C9414"
       ],
       "inactive_claims": [
         "C49",
@@ -57520,6 +57521,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9804": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9414",
+        "file": "9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67071,6 +67081,9 @@
       "qemu-a6700"
     ],
     "9803-a6700-f29-h1-is-not-reached-the-owner-vtable-0xd32e50-is-never-constructed-in-any-shipped-cp-image.md": [
+      "qemu-a6700"
+    ],
+    "9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

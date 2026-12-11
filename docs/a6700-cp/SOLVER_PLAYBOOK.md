@@ -79,9 +79,9 @@ first item that applies:
    (section 2; poke file and fences in [A6700_SESSION_SETUP section 3.3](../A6700_SESSION_SETUP.md)), to
    learn whether the delivery is sufficient and what blocks next. Poke the bytes that the receiver sets
    on a successful receive when building the message itself is costly: "injection is hard" is a friction
-   entry, not a boundary. The setup document asks for the owner's yes per probe; when the owner is not
-   reachable, write the poke file and the one-line command into the frontier row and NEXT_SESSION, and
-   continue with item 3.
+   entry, not a boundary. Run the probe yourself: a simulator probe needs no per-probe owner yes (owner
+   decision 2026-12-11). It is a fork from a snapshot rung in QEMU only and never touches the real camera.
+   Then continue with the item below that fits what the probe showed.
 2. **The producer is a device:** model it (section 4).
 3. **The producer is software of the other processor that is idle in co-sim:** the blocker is that
    software. Open the row on that side ("what does the AP UI stack wait for") and work it now; it is the
@@ -92,8 +92,7 @@ first item that applies:
    model. Rungs saved with it on belong to a stand-in lineage and are named so; a claim about firmware
    behaviour cannot rest on them alone.
 
-"Modelled boundary" is a valid end only after item 1 was run or was written down as a ready command for
-the owner.
+"Modelled boundary" is a valid end only after item 1 was run.
 
 ## 2b. When the stuck thing is a value: walk the chain backwards with the rung and the trace
 
@@ -211,5 +210,5 @@ frontier has one open row that states the stuck thing, the address, its content 
 next tool call, and both repositories are committed and pushed. The next agent must be able to start from
 the frontier row alone.
 
-Do not stop on a boundary row while section 2c item 1 is untried and unwritten. A boundary row names the
-probe command or the row on the other side that is worked next.
+Do not stop on a boundary row while section 2c item 1 is untried. A boundary row names the probe run and
+the row on the other side that is worked next.
