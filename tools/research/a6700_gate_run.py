@@ -2011,6 +2011,25 @@ def find_option(name: str) -> List[str]:
     """F-220: which presets pass the machine option ``name`` and the effective option string each produces,
     plus the source lines of this file that name it."""
     out: List[str] = []
+def signature_gate_lines(lib: str, addr: str, name: str, mod: Optional[str] = None) -> List[str]:
+    """F-187: the ``NAME rel ELFVA SIG`` gate line with the shortest byte window that is unique in the file,
+    walking forward from a GHIDRA address (the Rust reader ``a6700-cpdump sig`` maps it to the ELF VA by
+    the ELF type: ``.so`` +0x100000, ``im.elf`` +0; see docs/A6700_ADDRESS_MAP.md)."""
+    exe = ROOT / "tools" / "native" / "a6700-cpdump" / "target" / "release" / (
+        "a6700-cpdump.exe" if os.name == "nt" else "a6700-cpdump")
+    if not exe.is_file():
+        raise GateRunError(f"--signature: reader not built: {exe}; build it: "
+                           "cargo build --release --manifest-path tools/native/a6700-cpdump/Cargo.toml "
+                           "(on the side that runs this tool)")
+    if not Path(lib).is_file():
+        raise GateRunError(f"--signature LIB must be a path to the ELF file, not {lib!r}")
+    cmd = [str(exe), "sig", addr, "--file", lib, "--name", name] + (["--mod", mod] if mod else [])
+    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise GateRunError(f"--signature: a6700-cpdump failed: {(proc.stderr or proc.stdout).strip()}")
+    return [ln for ln in proc.stdout.splitlines() if ln.strip()]
+
+
     for key in sorted(PRESETS):
         opts = PRESETS[key].get("cp_opts", [])
         hit = [o for o in opts if o.split("=", 1)[0] == name]
@@ -2834,6 +2853,11 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help=f"with --rel-gate: signature bytes ({MIN_SIG_HEX // 2}..{MAX_SIG_HEX // 2}, "
                          f"default {REL_GATE_SIG_BYTES})")
     ap.add_argument("--list-presets", action="store_true", help="print the preset table and exit")
+    ap.add_argument("--signature", nargs=3, metavar=("LIB", "GHIDRA_ADDR", "NAME"),
+                    help="F-187: print a 'NAME rel ELFVA SIG' gate line whose signature is the shortest byte window "
+                         "unique in LIB (walks forward from the function entry; the Ghidra address is mapped to the "
+                         "ELF VA by the ELF type, no --delta); needs the a6700-cpdump binary; add --sig-mod for mod=")
+    ap.add_argument("--sig-mod", metavar="NAME", help="with --signature: append mod=NAME to the gate line")
     ap.add_argument("--until-hit", metavar="LABEL[,LABEL...]",
                     help="stop at the next epoch boundary once every label and the positive control have hit "
                          "(verdict answered, exit 0; the run is an exact prefix of the full run)")
@@ -2938,6 +2962,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             hits = find_option(args.find_option)
             print("\n".join(hits) if hits else f"no preset or line names {args.find_option!r}")
             return 0 if hits else 1
+        if args.signature:
+            print("\n".join(signature_gate_lines(*args.signature, mod=args.sig_mod)))
+            return 0
         if args.module_gate:
             if not args.rung:
                 raise GateRunError("--module-gate needs --rung (the rung whose RAM lists the loaded modules)")

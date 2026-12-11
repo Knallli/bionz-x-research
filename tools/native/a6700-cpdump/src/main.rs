@@ -9,8 +9,9 @@
 //!   ptrs    LO HI [--range LO:HI]             aligned words whose value is in [LO,HI) (F-199)
 //!   strings SUBSTR [--refs]                   NUL-terminated strings containing SUBSTR; --refs: words pointing at them (F-199)
 //!   sig     ADDR... [--name N] [--mod M]      shortest unique byte window at or after each function entry; prints a rel gate line (F-187)
+//!                                             on an ELF the Ghidra address is mapped by e_type (DYN +0x100000, EXEC +0); --elf-va: ADDR is an ELF VA
 //! Common: `--file PATH|cp` (default cp; env A6700_CP_IMAGE overrides the cp path), `--base ADDR` (raw image
-//! address of offset 0, default 0x108000 for cp), `--delta ADDR` (sig on ELF: ghidra address minus ELF VA).
+//! address of offset 0, default 0x108000 for cp), `--delta ADDR` (sig on ELF: override of the automatic ghidra address minus ELF VA).
 use std::{env, fs, path::PathBuf, process::exit};
 
 const CP_BASE: u64 = 0x108000;
@@ -19,12 +20,14 @@ struct Image {
     data: Vec<u8>,
     /// (va, file_off, size)
     segs: Vec<(u64, usize, usize)>,
+    /// ELF `e_type` (1 REL, 2 EXEC, 3 DYN); None for a raw image.
+    etype: Option<u16>,
 }
 
 impl Image {
     fn raw(data: Vec<u8>, base: u64) -> Image {
         let n = data.len();
-        Image { data, segs: vec![(base, 0, n)] }
+        Image { data, segs: vec![(base, 0, n)], etype: None }
     }
     fn from_file(data: Vec<u8>, base: Option<u64>) -> Result<Image, String> {
         if data.len() > 64 && &data[..4] == b"\x7fELF" {
@@ -47,7 +50,8 @@ impl Image {
                     segs.push((va, off, filesz));
                 }
             }
-            return Ok(Image { data, segs });
+            let etype = Some(u(0x10, 2) as u16);
+            return Ok(Image { data, segs, etype });
         }
         match base {
             Some(b) => Ok(Image::raw(data, b)),
@@ -195,11 +199,23 @@ fn unique_window(data: &[u8], start_off: usize, step: usize, max_fwd: usize, min
     None
 }
 
+/// Ghidra address minus ELF VA by the canonical address map (docs/A6700_ADDRESS_MAP.md, F-187):
+/// ET_DYN (`appFw.so`, `libObj.so`, other `.so`) is imported at 0x100000, ET_EXEC (`im.elf`, kernel and
+/// `av-cam` ELF files) at its linked base. ET_REL (`.ko`) has no VAs: refused. Raw images: no delta.
+fn map_delta(etype: Option<u16>) -> Result<u64, String> {
+    match etype {
+        None | Some(2) => Ok(0),
+        Some(3) => Ok(0x10_0000),
+        Some(1) => Err("ET_REL (.ko) has no ELF VAs; for a kernel-module symbol use `a6700-ap-tasks --rung R --modules --gate FILE.ko SYMBOL`".into()),
+        Some(t) => Err(format!("ELF e_type {t} has no entry in the address map; pass --delta")),
+    }
+}
+
 fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{x:02x}")).collect() }
 
 fn run(args: Vec<String>) -> Result<(), String> {
     let cmd = args.first().ok_or("usage: a6700-cpdump words|rows|find|ptrs|strings|sig ... (see the source header)")?.clone();
-    let (mut pos, mut file, mut base, mut delta) = (vec![], "cp".to_string(), None, 0u64);
+    let (mut pos, mut file, mut base, mut delta) = (vec![], "cp".to_string(), None, None::<u64>);
     let (mut cols, mut stride, mut count, mut rng) = (4usize, 0usize, 1usize, None);
     let (mut refs, mut name, mut module) = (false, "GATE".to_string(), None::<String>);
     let mut it = args[1..].iter();
@@ -208,7 +224,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
         match a.as_str() {
             "--file" => file = val("--file")?,
             "--base" => base = Some(num(&val("--base")?)?),
-            "--delta" => delta = num(&val("--delta")?)?,
+            "--delta" => delta = Some(num(&val("--delta")?)?),
+            "--elf-va" => delta = Some(0),
             "--cols" => cols = val("--cols")?.parse().map_err(|_| "--cols: number")?,
             "--stride" => stride = num(&val("--stride")?)? as usize,
             "--count" => count = val("--count")?.parse().map_err(|_| "--count: number")?,
@@ -253,9 +270,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
         "sig" => {
             if pos.is_empty() { return Err("sig: missing ADDR".into()); }
+            let delta = match delta { Some(d) => d, None => map_delta(img.etype)? };
             for (i, a) in pos.iter().enumerate() {
                 let va = num(a)? - delta;
-                let off = img.off(va).ok_or(format!("{a}: not inside a loaded segment (after --delta)"))?;
+                let off = img.off(va).ok_or(format!("{a}: not inside a loaded segment (after the address map / --delta)"))?;
                 match unique_window(&img.data, off, 2, 256, 4, 32) {
                     Some((o, w)) => {
                         let sva = img.va(o).unwrap_or(0);
@@ -327,8 +345,16 @@ mod tests {
     }
 
     #[test]
+    fn address_map_by_elf_type() {
+        assert_eq!(map_delta(Some(3)).unwrap(), 0x100000);
+        assert_eq!(map_delta(Some(2)).unwrap(), 0);
+        assert_eq!(map_delta(None).unwrap(), 0);
+        assert!(map_delta(Some(1)).unwrap_err().contains("--gate"));
+    }
+
+    #[test]
     fn elf_segments_map_va() {
-        let i = Image { data: vec![0; 0x100], segs: vec![(0x400000, 0x10, 0x80)] };
+        let i = Image { data: vec![0; 0x100], segs: vec![(0x400000, 0x10, 0x80)], etype: Some(2) };
         assert_eq!(i.off(0x400004), Some(0x14));
         assert_eq!(i.va(0x14), Some(0x400004));
         assert_eq!(i.off(0x500000), None);

@@ -1146,9 +1146,14 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   point at a printable string; `rows ADDR --stride B --count N` table rows; `find VALUE [--range LO:HI]`
   aligned words equal to VALUE (rows holding a pointer); `ptrs LO HI [--range LO:HI]` aligned words in
   [LO,HI); `strings SUBSTR [--refs]` strings containing SUBSTR (+ words that point at them);
-  `sig ADDR... [--name N] [--mod M] [--file ELF] [--delta D]` shortest byte window (4..32 bytes, walking
-  forward up to 256 bytes) that is unique in the file, printed as a `rel` gate line; for an AP ELF pass
-  `--file` and `--delta` (Ghidra address minus ELF VA; the tool has no address-map table). The `a6700_trace`
+  `sig ADDR... [--name N] [--mod M] [--file ELF] [--delta D] [--elf-va]` shortest byte window (4..32 bytes,
+  walking forward up to 256 bytes) that is unique in the file, printed as a `rel` gate line. ADDR is a Ghidra
+  address; for an ELF `--file` the tool maps it to the ELF VA by the ELF type (the table of
+  [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md): `.so` +0x100000, `ET_EXEC` such as `im.elf` +0), no `--delta`
+  needed (`--elf-va`: ADDR is already an ELF VA; `--delta` overrides). A `.ko` (ET_REL) has no ELF VAs and is
+  refused with the pointer to `a6700-ap-tasks --gate`. One call from the launcher (F-187):
+  `a6700_gate_run --signature LIB GHIDRA_ADDR NAME [--sig-mod MOD]` runs `a6700-cpdump sig` and prints the gate line
+  (needs the built `a6700-cpdump`; `--rel-gate` stays the fixed-length variant). The `a6700_trace`
   address-range filter and the register-name views of F-192 (`--cp-view evr|mtg`) are not part of it.
 - **Typed C from the Ghidra servers (Rust only, F-200).** `cargo build --release --manifest-path
   tools/native/a6700-decomp/Cargo.toml`; `a6700-decomp ADDR... [--out DIR] [--ports 8093,8091,8089,8090]
@@ -1683,13 +1688,29 @@ Rules from the friction log:
   - *Who sends on queue X (F-218).* `a6700-trace senders <run>/cp/trace [--queue 0xID] [--ic LO..HI] [--symbols NM] [--limit N]`
     groups `sends.bin` by CALLER FUNCTION (the return address mapped through an nm-style symbol file): sends, return sites,
     ids and send entries per function. Without `--symbols` the rows are keyed by return address.
-  - *Queue id owner (F-201).* `a6700-trace qid ID... [--thumb FILE[@BASE]]... [--a64 FILE[@BASE]]... [--symbols NM] [--cp DIR]
-    [--ap DIR] [--ic LO..HI]` decodes the id (bit 31 / bits 30..28: peer processor or local, [I] from the `osal_snd_msg`
-    decompile, E9770), scans the given code images for the construction site (Thumb-2 `movw`/`movt`, AArch64 `movz`/`movk`,
-    raw pattern search so the linear-sweep desync of F-214 cannot hide a hit) and lists the senders in CP and AP traces.
-    GIVE EVERY CODE IMAGE the processor runs (CP image, AP rootfs binaries, kernel modules, `vmlinux.bin`, `av-cam.bin`): an id
-    built only in an image that was not given is invisible (E9771). Ids below 0x10000 are not scanned (use
-    `a6700_binsearch consts`). Joining the waiting task at a rung is still `a6700_cp_waits`.
+  - *Queue id owner (F-201, F-205).* `a6700-trace qid [ID...] [--kernel-callers] [--rung R [--store DIR] [--python CMD] |
+    --waits-json FILE] [--no-auto] [--root DIR] [--repo DIR] [--thumb FILE[@BASE]]... [--a64 FILE[@BASE]]... [--symbols NM]
+    [--cp DIR] [--ap DIR] [--ic LO..HI] [--limit N]` decodes the id (bit 31 / bits 30..28: peer processor or local, [I]
+    from the `osal_snd_msg` decompile, E9770) and scans for the construction site (Thumb-2 `movw`/`movt`, AArch64
+    `movz`/`movk`, raw pattern search so the linear-sweep desync of F-214 cannot hide a hit). **The image set is
+    automatic**: every AArch64 ELF of `artifacts/a6700-boot/analysis/usr_full` (user space, libraries, the 120 kernel
+    modules), `vmlinux.bin`, `av-cam.bin` (flat, `0xffffffc001000000`) and the CP image (`cpapp-b.bin`, Thumb-2 at
+    `0x108000`, or `A6700_CP_IMAGE`); a missing input stops the tool with its path (E9771: an id built only in an image
+    that was not searched is invisible). `--root` changes the rootfs tree, `--thumb`/`--a64` add images, `--no-auto`
+    turns the automatic set off. Sites in ELF files print `ELF VA`, in kernel modules `section+off in function+off`.
+    A cold run over the whole set reads about 700 MB of rootfs (about 1 minute over `/mnt/c`, several seconds warm).
+    **Waiting task (F-201):** `--rung R` runs `python -m tools.research.a6700_cp_waits --rung R --all --no-signals
+    --json` from the repository root (use `--python` for the interpreter that has the rung store, e.g. the WSL venv;
+    `--waits-json FILE` takes a saved report) and joins the CP OSAL queue at index `id & 0xFFFF` to its waiting
+    tasks (task id, entry, name, state, saved pc, return candidates) [O, rung RAM]. The AP side has no queue
+    directory decoder: AP waiters are not joined (the CP match is a lead, not proof which processor owns the id).
+    **Kernel callers (F-205):** `--kernel-callers` lists every OSAL send (`osal_snd_msg`, `osal_snd_sync_msg`,
+    `osal_snd_sync_direct`), receive (`osal_rcv_msg_tmo`) and register (`osal_reg_msg_queue_cb`,
+    `osal_reg_sync_msg_queue_cb`) call of each kernel module in the set with its constant queue id (x0), from the
+    `R_AARCH64_CALL26` relocations plus a backward `movz`/`movk` scan in the enclosing function; with ids, only the
+    calls with those ids. Sites whose x0 is loaded, computed or passed in print `not constant` with the reason. [I]:
+    static, ignores conditional-branch joins; modules have no local symbols, so many sites show "(no symbol)" and a
+    bounded prologue guess. Tested on constructed instruction bytes and on the real `codec_drv.ko`/`dmm.ko`.
 - **Kernel module gates without hand work (Rust, F-203).** In WSL from the repository root:
   `a6700-ap-tasks --rung R --modules --gate path/osal_uipc.ko osal_snd_msg --gate path/osal_uipc.ko osal_rcv_msg_tmo+0x10
   --write-maps RUN/ap/maps.txt --avcam artifacts/a6700-boot/av-cam.bin` prints the loaded modules (name, core base, size; the

@@ -21,7 +21,7 @@
 //!                                                 backward value chain of one word: content, writers, copy source, next hop (text; F-207; see chain.rs)
 //!   a6700-trace writers   DIR LO HI [BEFORE_IC]    every distinct (pc, size, address) store in [LO, HI) from watch.bin with counts (text; F-208)
 //!   a6700-trace senders   DIR [--queue ID] [--ic LO..HI] [--symbols NM] [--limit N]   sends.bin grouped by caller function (text; F-218; senders.rs)
-//!   a6700-trace qid       ID... [--thumb F[@BASE]] [--a64 F[@BASE]] [--cp DIR] [--ap DIR] ...   id decode, construction sites, senders (text; F-201; qid.rs)
+//!   a6700-trace qid       [ID...] [--kernel-callers] [--rung R] [--no-auto] [--cp DIR] [--ap DIR] ...   id decode, construction sites in the automatic image set, waiting task, senders, kernel callers (text; F-201, F-205; qid.rs)
 //!   An argument `ic=LO..HI` (anywhere) keeps only send records in that icount window (sends, senders, qid).
 //!   a6700-trace cov-modules DIR MAPS               blocks, bytes, executions per module (text; MAPS = /proc maps style file,
 //!                                                 e.g. from `a6700-ap-tasks --modules --write-maps`)
@@ -37,8 +37,12 @@
 
 mod chain;
 mod covmod;
+mod elfx;
+mod kcalls;
 mod qid;
+mod qimg;
 mod senders;
+mod waits;
 mod writers;
 
 use std::collections::BTreeMap;
