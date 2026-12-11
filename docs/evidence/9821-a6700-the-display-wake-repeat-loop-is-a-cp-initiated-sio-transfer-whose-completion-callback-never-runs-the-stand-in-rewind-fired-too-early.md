@@ -78,7 +78,17 @@ firmware have its own repeat producer that the emulator fails to feed?
   0x579xxx/0x57Axxx ones are SIO debug-command handlers that allocate 0x40-byte messages on `0x740017`.
   [U] which site registers the RECEIVER of `0x740017` (the sync-service consumer).
 
-Next static step: identify the `0x740017` consumer among the other sites (0x1E20E4, 0x3E2B80,
+Typed-decode pass over the 12 sites [O]: `0x3E2B80` and `0x4184A4` are senders through `0xBCFBBC`; `0x1E20E4`,
+`0x6A6092`, `0x6A61A8` are clients of a request library (`0x6A642C`, `0x6A65C6`, `0x6A6398`); `0x5117FE` and `0x6A1ACE`
+only build the id in a register; the 0x579xxx/0x57Axxx sites are SIO debug commands. None registers a receiver for
+`0x740017`. [I] The id `0x74xxxxxx` is not a CP-local queue: the responder is on the far side of the SIO bus (an aux
+MCU, INVENTORY X1 Darwin / X2 Bonobo candidates), so the loop closes only with a peer RESPONSE over a CP SIO controller
+model. The request side (fields filled by `0x731D52`, callback `0x731C3D`) is firmware-derived; the response content is
+the open contract. [U] which MCU and what it returns. A stand-in answer would again be fabricated content, so the next
+step is decoding the request/response pair from the callback `0x731C3C` (what it reads from the reply buffer), not
+another wake stand-in.
+
+Next static step (partly done above): decode the reply the callback `0x731C3C` consumes; the consumer search among the other sites (0x1E20E4, 0x3E2B80,
 0x4184A4, 0x5117FE, 0x6A1ACE, 0x6A6092, 0x6A61A8) with typed decode, then one gate on its entry.
 
 ## Next boundary
