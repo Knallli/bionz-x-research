@@ -7744,7 +7744,8 @@
         "C9420",
         "C9421",
         "C9422",
-        "C9423"
+        "C9423",
+        "C9424"
       ],
       "inactive_claims": [
         "C49",
@@ -57620,6 +57621,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9814": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9424",
+        "file": "9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67201,6 +67211,9 @@
       "qemu-a6700"
     ],
     "9813-a6700-the-e9813-standin-wake-cmd-fires-and-raises-the-decoded-doorbell-line-but-the-cp-ring-scan-0xbd25ae-is-index-driven-and-does-not-consume-the-out-of-band-slot.md": [
+      "qemu-a6700"
+    ],
+    "9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

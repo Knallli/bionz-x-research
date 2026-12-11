@@ -106,17 +106,29 @@ frame, only AP-only OSD frames.
    unchanged, so the scan never sees it. Record:
    [E9813](../evidence/9813-a6700-the-e9813-standin-wake-cmd-fires-and-raises-the-decoded-doorbell-line-but-the-cp-ring-scan-0xbd25ae-is-index-driven-and-does-not-consume-the-out-of-band-slot.md),
    claim C9423.
-6. **Next action — trace the AP ring writer, then revise the stand-in to the ring index
-   protocol.** The producer/consumer roles of `[0x3F80000]`/`[0x3F80004]` and which side
-   advances which word are [U] (the scatter is verified, the update protocol is not). Name
-   who writes the slot and advances the index (AP-side ring writer, xrefs of the scatter
-   base / index words in the AP images and the CP receive path), then revise
-   `standin-wake-cmd` to write at the computed `scatter(A+1)` slot address with a matching
-   index update — or record the boundary that the ring index protocol is the model gap.
-   F31-H28 stays open (a "peer repair" has nothing to repair, E9812); the alternative is an
-   owner model decision on a NEW CP-side producer of `Display_Info_Msg_Send` or on the
-   command/response channel (queue QID 0x4C0, events 0x20000500/0x30100, handler 0x732736).
-   Rows F31-H25 (key/UI navigation) and F31-H7 (camera approval) stay open as side rows.
+6. **E9814 traced the ring scan and the E9240 protocol (claim C9424); next action — resolve
+   the scan's runtime base, then revise the stand-in to the tail-driven ring.** Static pass:
+   the scan `0xBD25AE` is confirmed on the receive path (callers `0x55F558`/`0x55FC6C` in
+   `0x55F42C`) and is a read-only getter (`base = [ring_state+4]`, `A = LE32[base+0]`,
+   `B = LE32[base+4]`, empty when `A==B`, else `*out = base + scatter(A+1)`). The scan base
+   is the runtime pointer `[r4+0x30]` (the receive thread sets `ring_state = sb = r4+0x2c`,
+   `0x55F442`), NOT the static `0x3F80000` E9813 assumed — E9813's scatter match measured
+   the AP WRITE positions, not the scan read base. Live rung `e9772c-e36004`: the
+   page+0x0/+0x4 pair (54/54) is DISTINCT from the E9240 HIGH tail `+0x2004` (26) and
+   receive index `+0x3CE4` (26). Per [E9240 §5.4](../evidence/9240-a6700-cp-ap-link.md) the
+   AP→CP ring is TAIL-DRIVEN (tail `+0x2004`, slot `+0x2020 + off(tail)`, flag `+0x3CE8 =
+   1`, then doorbell; indices mod 62). [I] The E9813 stand-in wrote a fixed-PA slot without
+   tail/flag, so the CP consumer read the slot at the current tail position and missed it.
+   Next: locate the receive context `r4` on the rung, read `[r4+0x30]`, confirm the bound
+   page/window; then revise `standin-wake-cmd` to write the tail `+0x2004`, the slot at the
+   tail's scatter position, and the flag `+0x3CE8` — or record the boundary that the ring
+   index protocol is the model gap. Record:
+   [E9814](../evidence/9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md),
+   claim C9424. F31-H28 stays open (a "peer repair" has nothing to repair, E9812); the
+   alternative is an owner model decision on a NEW CP-side producer of `Display_Info_Msg_Send`
+   or on the command/response channel (queue QID 0x4C0, events 0x20000500/0x30100, handler
+   0x732736). Rows F31-H25 (key/UI navigation) and F31-H7 (camera approval) stay open as
+   side rows.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

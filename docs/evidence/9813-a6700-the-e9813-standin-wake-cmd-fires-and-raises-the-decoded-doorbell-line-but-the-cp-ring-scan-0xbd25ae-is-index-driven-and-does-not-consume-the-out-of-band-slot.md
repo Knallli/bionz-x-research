@@ -72,6 +72,16 @@ The scatter was inverse-verified against the real AP slots the run logged
 +117 -> `0x38A0`, and the log carries `slot CP PA 0x3f83860 / 0x3f83880 / 0x3f838a0`
 (x4 each). The formula reproduces the AP's slot PAs exactly.
 
+> **Correction (E9814, 2026-12-11, in place; record not rewritten):** the scatter match
+> above measured the emulator's AP **write** positions (the `cp_peer_pull_note` log), which
+> E9814 showed are NOT the scan's **read** base. The scan base is the runtime pointer
+> `[ring_state+4] = [r4+0x30]` (the receive thread sets `ring_state = r4+0x2c` at `0x55F442`),
+> so `0x3F80000` here is an unverified assumption, not a confirmed base, and the page+0x0/+0x4
+> pair (54/54) is distinct from the E9240 HIGH tail `+0x2004` (26). The core conclusion (the
+> scan is index-driven, a fixed-PA slot is invisible to it) is unaffected; see
+> [E9814](9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md),
+> claim C9424.
+
 ## Inference [I]
 
 The stand-in wrote its slot at a fixed PA (`0x3f82420`) out of band. Because the scan
