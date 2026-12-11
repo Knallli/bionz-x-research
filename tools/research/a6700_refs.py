@@ -1224,6 +1224,9 @@ def cmd_vcalls(ix: Index, offset: int, cls: str | None, local: bool, *,
             sites = [s for s in sites if s["object_constructed_by_class_fn"]
                      or s["this_of_class_method"]]
         res["classes"] = classes
+        if not local and not narrow:
+            # F-180: --class alone only annotates the sites; say so instead of looking like a filter
+            print("note: --class does not filter the site list; add --local or --narrow", file=sys.stderr)
     groups: dict = {}
     kinds: dict = {}
     for s in sites:

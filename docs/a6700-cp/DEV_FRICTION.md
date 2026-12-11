@@ -195,14 +195,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9755 (E9749): `consts 0x149` over appFw.so gives 83 sites with no filter for "the register stored at +2" and no `--within-fn` option, so a window scan needed an ad-hoc script (`find_149_store.out`).
 - Idea: partial matches off by default (`--partial` to show); `--within-fn-of <vcalls json|function list>` for small immediates.
 
-### F-180 `a6700_refs vcalls --class` does not narrow the site list
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9750 (E9746, E9747): `vcalls --class ExecMode` lists 483 sites and the slot-7 query 941 sites (about 60 KB per call); the class only changes the header. `--narrow` returns 0 typed sites for the slot-7 enqueue wrapper. `--json` puts the useful part in `by_function`.
-- Idea: make `--class` filter the sites (or fail with "class filter not applied"), print a one-line count by default and the list only with `--sites`.
-
 ### F-181 No discoverable switch-table decoder (hand-decoded three times)
 - Type: improvement
 - Category: turn-sink
@@ -220,23 +212,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9750 (E9747): `who 0x687958` says "function entry [vtable-slot]" but not the vtable and index; the `vtable 0xCF621C` listing was needed (3 calls). Also `a6700_refs strings` on a range without ADR/LDR literals returns nothing, so gate log strings need another source (E9746), and `who 0x1BE66C` reports "hidden ... calls 1" without a hint that `--all` shows it.
   - 2026-12-10 E9755 (E9749): `a6700_refs vtable 0xCF6AB8` says "no vtable candidate" for a pointer word that `who 0x691E8A` reports (the word was an entry of a handler table, not a vtable); `who` gives only the slot, so the table had to be found with the dispatcher.
 - Idea: print "vtable 0xCF621C slot 7" in `who`; suggest `--all` when hidden calls exist.
-
-### F-184 `a6700_disasm disasm`/`xrefs` default to the file space for AP addresses
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9755 (E9749): disassembling Ghidra address 0x35AE6F0 of appFw.so without `--space ghidra` read other bytes and produced a wrong function description that had to be withdrawn; one pass lost. The header line ("file offset 0x35ae6f0") shows the mismatch but is easy to miss. The same note also wrote "file offset = VA - 0x1000000" (wrong; Ghidra - 0x100000).
-  - 2026-12-10 E9755 (p9756): the Pi note states "Ghidra = ELF + 0x10000" once and 0x100000 in its own examples.
-- Idea: for an ELF input with a known Ghidra base, refuse an address above the file size in file space, or print a one-line "space: file; Ghidra = file + 0x100000" warning; `a6700_strmap func` already prints all three columns and is the safe first call.
-
-### F-185 `a6700_strmap`: `--program` name and silent empty results
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9755 (E9749): `--program` accepts `appFw.so` but not `a6700-appfw-full`; `search` takes plain text and an alternation regex returned "no string hits" without saying it was not a regex.
-- Idea: say "search is plain text, not a regex" in the empty-result line; accept the full label.
 
 ### F-186 `a6700_disasm disasm --cp` stops at real instructions unless `--resync` is given
 - Type: improvement
@@ -306,14 +281,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9770: two failed starts: the script is not under the research checkout's `emulators/` (frozen copy hidden by the sparse checkout), and the documented base path again; 3 turns. The notes script `notes/e9770/scripts/build.sh` holds the working call.
 - Idea: let `build_qemu.sh` find the base tree itself (or print the candidates it sees) instead of a path in the rules file.
 
-### F-194 `a6700_gate_run --rel-gate` needs a real library path and appends a comment that hides `regs=`
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9767: `--rel-gate appFw.so ...` with a bare name ends in a traceback; with a path it writes `NAME rel ... # file offset`, so options appended to the line are read as comment and were ignored (fixed by hand with sed); 2 turns.
-- Idea: resolve a bare module name through the run's module list; put the comment on its own line; accept `regs=`/`max=` as arguments.
-
 ### F-195 `a6700_refs who` / `strings` take one address per call; ghidra-cp has no function at several handler entries
 - Type: improvement
 - Category: tooling
@@ -351,20 +318,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     takes an int), and `watch` failed because the run had no `watch.bin` although `--trace cp` was on. About 10 turns.
 - Idea: `a6700_disasm words/strings/ptrs` subcommands; `a6700_trace mmio --addr LO-HI`; say in the `watch` error which
   run option produces `watch.bin`.
-
-### P-004 Architecture review (notes/perf/architecture_review.md)
-- Status: closed 2026-12-10 (all owner-approved items done)
-- Done: P2 (run notes), P5 (`@doc_pin`, `a6700_tests`), R2 (typed run spec and launcher), R3 (rebind recorded
-  with the rung), E3 (machine identity), E1 (option groups, `models=`, effective-options line in
-  `harness.json`) and E2 (subsection rule, `needed` in the layout descriptor, check against every pinned
-  rung with a layout record). Details: setup section 3.2 ("Rung identity", "Option groups and `models=`",
-  "Snapshot subsections").
-- Out of a6700 scope or not approved, not done here: R1, T1 (retirement), T6, T7, P1, E5 and the safe
-  cleanups (R4 to R8, T2 to T5, T8, P3, P4, P6, E4); they stay in the review for the owner of those areas.
-- Follow-ups: drop the deprecated env input of `a6700_cosim.sh` after one release; the stand-in and
-  diagnostic fields inside the whole-struct `A6700Pciedma` blob (cp-peer, ap-send-trace, cp-link-pull,
-  E9417) and the two option mirrors in `A6700Regs` cannot move without breaking the pinned rungs; move them
-  only together with the next intentional rung break.
 
 ### F-200 Typed C from the derived Ghidra project needs an ad-hoc HTTP helper
 - Type: improvement
@@ -599,18 +552,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     string slice shows `[object Object]`; parse `JSON.parse(r.content[0].text).decompiled`.
 - Idea: a documented Ghidra fallback chain (decompile -> disassemble_bytes -> a6700_disasm) and
   a thin helper that unwraps the MCP envelope once.
-### F-227 Ledger TOML patch pitfalls in `docs/map/sources/qemu-a6700.toml` (recurring)
-- Type: bug
-- Category: docs/map
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9808: claims are `[[claim]]` array-of-tables, not a dict; a dict-shaped patch
-    broke the TOML and had to be reverted.
-  - 2026-12-12 E9810: a patch addition containing raw `"` inside an `owner_note` basic string
-    broke F31.toml twice (second time because the offending text was split across source lines
-    in the patch script and the one-line replacement missed).
-- Idea: a `tools.research.ledger_patch` helper (record + claim + frontier note appenders) that
-  validates the TOML after patching; keep patch-script literals quote-free until then.
 ### F-228 Windows/WSL path handling costs a failed call per session (recurring)
 - Type: improvement
 - Category: other
@@ -685,31 +626,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   entry's original root-cause text says base `0x3F80000`; E9814/E9815 corrected that to the
   record's HIGH-head pointer `[record+0x30]` with the two-level slot formula (claim C9425).
 
-### F-233 a6700_ram repeated --cp/--ap flags silently overwrote; only the last range was read
-- Type: bug
-- Category: tooling
-- Status: fixed
-- Occurrences:
-  - 2026-12-11 E9815: `--cp 0x016adE20 --cp 0x016adED0` read only the last range
-    (0x016ADED0) with no warning; the first table went unnoticed until a later single-flag
-    read. argparse's default store action let the second occurrence overwrite the first.
-- Fix (same round, minimal change): `--cp`/`--ap` are now `action="append"` and `main()`
-  loops `_emit` over all ranges (`--blocks` emits once); a rung re-read verified both
-  blocks print, and `tests.test_a6700_ram` is 6/6 OK. File: `tools/research/a6700_ram.py`.
-
-### F-234 shell variables inside a `wsl bash -lc '…'` string arrive EMPTY at WSL from the bash tool
-- Type: bug
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-11 E9816: `wsl -d Debian bash -lc 'R=/home/simon/…; cat $R.gate.json'` →
-    "cat: .gate.json: No such file or directory" — `$R` was empty inside WSL even though
-    the assignment travelled with the command. A first `ls -la $R/cp/ $R/ap/ 2>/dev/null`
-    failed silently the same way (output swallowed by `2>/dev/null`). Two calls lost to it
-    in one round; full absolute paths always work.
-- Idea: the variable reference is consumed by an intermediate shell layer between the bash
-  tool and WSL (single quotes do not survive it). Workaround rule for all sessions: never
-  use shell variables inside `wsl bash -lc '…'` strings from the bash tool — use full
-  absolute paths, or write a script file under `notes/eNNNN/scripts/` and execute it with
-  `wsl -d Debian bash /mnt/c/…/script.sh`. A one-line note in the WSL section of
-  CONTRIBUTING.MD or docs/HOST_SWITCHING.md would prevent the next repeat.

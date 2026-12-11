@@ -557,6 +557,10 @@ def _va_as_offset_warnings(binary: Binary, space: str, explicit_space: bool, add
     above ``--base`` is most likely a VA from Ghidra or a note: it still decodes (the file offset
     reading is valid), but the file offset used and the ``--cp`` / ``--space`` fix are named.
     """
+    if binary.elf and not explicit_space and space == "vaddr":
+        # F-184: an address copied from Ghidra is silently read as an ELF VA otherwise.
+        return [f"note: --addr 0x{addr:x} is read as an ELF VA (default space vaddr); a Ghidra "
+                "address needs --space ghidra (Ghidra = ELF VA + 0x100000 for appFw.so)"]
     if binary.elf or binary.base is None or space != "file" or explicit_space:
         return []
     hint = ("--addr is read as a FILE OFFSET (the default space of a raw blob); for the CP image "

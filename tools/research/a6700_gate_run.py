@@ -2751,8 +2751,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             return wait_run(resolve_run(args.wait), args.timeout)
         if args.rel_gate:
             lib, va_text, name = args.rel_gate
+            if not Path(lib).is_file():
+                raise GateRunError(f"--rel-gate LIB must be a path to the ELF file, not {lib!r} "
+                                   "(F-194; a bare module name is not resolved)")
             line, warns = rel_gate_line(Path(lib), va_text, name, args.sig_len)
-            print(line)
+            # F-194: the comment goes on its own line, so regs=/max= can be appended to the gate line.
+            gate_line, _, comment = line.partition("  # ")
+            print(f"# {comment}")
+            print(gate_line)
             for w in warns:
                 print(f"warning: {w}", file=sys.stderr)
             return 0

@@ -223,3 +223,6 @@ On the other machine, `git pull`, wait for **Up to Date**, then read the current
 - **Windows drives the WSL toolchain** — run `scripts/bootstrap.ps1` inside Windows and
   the repository commands through WSL where the Linux tool roots live; `project_paths`
   detects `WSL_DISTRO_NAME`.
+- **Shell variables inside `wsl bash -lc '...'` arrive empty** when the call comes from the
+  Git-Bash agent tool (an intermediate shell layer consumes them): use full absolute paths, or
+  run a script file with `wsl bash /mnt/c/.../script.sh`.

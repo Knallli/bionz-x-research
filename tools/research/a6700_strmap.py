@@ -219,7 +219,8 @@ def select(programs: list[Program], text: str | None) -> list[Program]:
     wanted = text.strip().lower()
     hits = [p for p in programs if any(s.lower() == wanted for s in p.selectors)]
     if not hits:
-        raise StrmapError(f"no strmap matches {text!r}; run `programs` to list labels")
+        raise StrmapError(f"no strmap matches {text!r}; known: "
+                          + ", ".join(sorted(p.label for p in programs)) + " (see `programs`)")
     ghidra = [p for p in hits if p.kind == "ghidra"]
     if len(hits) > 1 and len(ghidra) == 1:
         # F-047: one Ghidra strmap (project identity) and legacy copies of the same binary
@@ -805,6 +806,9 @@ def main(argv=None) -> int:
             hits, truncated = search(select(programs, args.program), args.pattern, regex=args.regex,
                                      ignore_case=args.ignore_case, limit=args.limit)
             print(format_hits(hits, compact=args.compact, truncated=truncated, limit=args.limit, kind="string"))
+            if not hits and not args.regex:
+                # F-185: an alternation or ".*" pattern silently matched nothing
+                print("note: search is plain text unless --regex is given", file=sys.stderr)
         elif args.cmd == "func":
             print(format_funcs(func(select(programs, args.program), args.query, limit=args.limit),
                                compact=args.compact))

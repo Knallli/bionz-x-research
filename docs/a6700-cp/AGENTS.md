@@ -137,6 +137,10 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   by rewriting history.
 - Probe runs get their own record (E9645 pattern): the probe stamp fences the whole file, so a
   record with static claims must not also describe probes.
+- Ledger TOML patches (`docs/map/sources/qemu-a6700.toml`, `frontier/F*.toml`): claims are
+  `[[claim]]` array-of-tables with `entities`/`status`/`text`/`evidence`; keep raw `"` out of
+  basic strings (use single-quoted literal strings or rephrase); re-run `knowledge_map check` and
+  `frontier_check` right after the patch (F-227).
 - Hypothesis rows use `not-reached` (zero hits in every run) or `implausible` (an [I] argument
   against) with a `reason` and `evidence_against`; a frontier's status and title come from its
   table, so a status change edits only `frontier/F<n>.toml` (then `a6700_summaries --write`).
