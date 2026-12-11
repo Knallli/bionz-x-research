@@ -591,3 +591,7 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   `notes/e9800/scripts/e9800_literal_table.py` (struct.unpack over the range,
   path/base taken from `a6700_address_map`). A range word-dump subcommand
   would remove this friction class.
+- Same-hour follow-up (E9800 addendum): the CP dispatcher probe needed a second
+  range read (the words around the `0x10C77DC` pointer at `0xC2A4CC`); the same
+  gap produced `notes/e9800/scripts/e9800_data_window.py` (center/span word
+  dumper). Both helpers are the same missing project-tool capability.
