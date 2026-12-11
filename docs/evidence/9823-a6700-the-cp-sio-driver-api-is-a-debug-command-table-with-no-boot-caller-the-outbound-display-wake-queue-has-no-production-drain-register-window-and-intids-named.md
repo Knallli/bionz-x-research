@@ -84,3 +84,26 @@ the register offsets' data-path roles, to finish the hardware contract.
   and `0xEE3D90`; `a6700_disasm strings-at` at `0xFC1B67..0xFC1BE9` (the command names).
 - Run side: E9821 (`gate-e9821-sio-cold`, `gate-e9821-recv-cold`) and E9822 (`gate-e9822-xfer-cold`)
   receipts under `/home/simon/a6700-runs`.
+## Addendum (E9824, 2026-12-11): no grounded stand-in injection point exists; the frame path stops at an owner model decision
+
+[O] Reply-queue receiver: `a6700_binsearch consts 0x74001C` (reply queue type 2) -> **0 construction sites**
+(one literal at `0xE7EF98` = type table `0xE7EF64` entry 2 +0xC). The reply queues `0x74001A..1E` are
+referenced ONLY by the type table; no code receives on them. [O] The completion-callback slot base
+`0x19CCA14` is RAM/.bss (outside the flat image `0x108000..0x12182B8`) - no static construction site; the
+service handler `0x5795C4` stores the callback pointer there (`msg[0x38] -> [0x19CCA14+type*4]`), and the
+invocation runs through the absent SIO RX.
+
+[I] There is **no grounded stand-in injection point** for the SIO completion: a stand-in would have to
+fabricate the entire SIO RX + peer mechanism (drain outbound, fabricate a reply, post to the reply queue,
+invoke the callback), not just a counter or a slot. That is a fabrication of protocol traffic - an owner
+decision, never a default-on reply.
+
+[I] FRAME-PATH STATUS: every firmware route to a repeated display update is dead in this generation +
+co-sim configuration - (1) vcom per-frame receiver dead, no constructor (E9812); (2) second id-1 wake
+impossible, firmware one-shot DDB 2->3 (E9820); (3) SIO id-4 driver debug-only, no boot caller, no
+production drain, no reply receiver, peer absent (E9821-E9823 + this addendum); (4) AP UI initialised/idle,
+keys drive nav but never post `0x902804B7` (E9805), playback branch structurally unreachable (E9806).
+Section 2d and section 2c item 1 are tried; three stand-ins (E9813/E9817/E9821) are negative. The stop is
+therefore: **BLOCKED - the model contract needs an owner decision** (model the SIO peer/RX or the vcom peer
+as default-off emulators hardware, or an opt-in stand-in that fabricates the SIO completion, or accept the
+boundary). Next input needed: the owner decision. No value forced; no default-on fabricated reply.

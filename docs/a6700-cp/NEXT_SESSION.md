@@ -353,6 +353,23 @@ daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decisio
     data-path/ISR for a completion model that still cannot complete without (a)+(b). Next static step if
     directed: the transfer helpers behind `0x57A42C` + the ISR for INTID 444..449 + the register offsets'
     data-path roles. Record: [E9823](../evidence/9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md).
+16. **E9824 (2026-12-11, continuation): NO grounded stand-in injection point exists; the frame path stops at an
+    owner model decision.** [O] `a6700_binsearch consts 0x74001C` (reply queue type 2): **0 construction
+    sites** (only the type-table literal `0xE7EF98`); the reply queues `0x74001A..1E` are referenced only by
+    the type table `0xE7EF64` - no code receives on them. [O] The completion-callback slot base `0x19CCA14`
+    is RAM/.bss (outside the flat image) with no static construction site; handler `0x5795C4` stores the
+    callback pointer there (`msg[0x38] -> [0x19CCA14+type*4]`) and the invocation runs through the absent SIO
+    RX. [I] A stand-in would have to fabricate the **entire SIO RX + peer mechanism** (drain outbound,
+    fabricate a reply, post to the reply queue, invoke the callback) - that is protocol-traffic fabrication,
+    an owner decision, never a default-on reply. [I] Every firmware route to a repeated display update is dead
+    in this generation + co-sim: vcom per-frame receiver dead/no constructor (E9812); second id-1 wake
+    impossible/firmware one-shot DDB 2->3 (E9820); SIO id-4 driver debug-only/no boot caller/no production
+    drain/no reply receiver/peer absent (E9821-E9823); AP UI initialised/idle, keys drive nav but never post
+    `0x902804B7` (E9805), playback branch structurally unreachable (E9806). Section 2d + 2c item 1 tried;
+    three stand-ins (E9813/E9817/E9821) negative. **STOP: blocked - the model contract needs an owner
+    decision.** Next input needed: the owner decides (a) model the SIO peer/RX or the vcom peer as default-off
+    emulators hardware, (b) build an opt-in stand-in that fabricates the SIO completion, or (c) accept the
+    boundary. Addendum folded into [E9823](../evidence/9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
