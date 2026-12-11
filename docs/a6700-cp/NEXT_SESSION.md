@@ -196,6 +196,32 @@ frame, only AP-only OSD frames.
    receive-index-driven) consumption; run — gates on SCAN `0xBD25AE` + RXPOST + a rung save
    to read back head/tail/receive-index/flag after both fires. F31-H28 stays open; the
    repeat stand-in needs the named head-advance mechanism before it can deliver.
+10. **E9818: there is NO head-advance on the CP side — the head-advance mechanism of item 9
+    is named as non-existent in every decoded CP path (claim C9428); next action — E9819:
+    name the rung-26 writer and settle the repeat protocol with a rung-save run.** The
+    full receive-thread decode (`0x55F42C..~0x560160`), the helpers `0xBD2E8C`/`0xBD2288`/
+    `0xBD22F0`, the scan wrappers `0xBD2620`/`0xBD265C` and the second ring consumer family
+    `0x55EF6C`/`0x55F07C`/`0x55E86C` contain **no store to the scan first index
+    `[0x03F82000]`** — E9240's [U] strengthened from one scan to five functions + helpers.
+    The consumer position tracker is the recv-index `+0x3CE4`, acked per entry and echoed
+    to the **AP-page LOW tail `+0x4`** by the reply frame (DMAC bank B body fetch + bank A
+    echo: slot -> shadow, recv-index -> shadow+0x4, HIGH const -> shadow+0x1ce8 + link
+    WRITE to `0x403f80c60`-ish/`+0x4`/`+0x1ce8` + CP->AP BELL P18.3). NEW from the E9817
+    receipt re-analysis: fire2's slot f(28) **was DMAC-processed** (echo frame #3245 to the
+    AP page) but the wake chain never fired on it; RXPOST#2 precedes fire2 (epoch 36004)
+    and is not f(28)'s post. Mode-0 record `0x016ADE20`: +0x30 = 0x03F82000 (scan base IS
+    the HIGH head word), +0x50 = 0x03F83CE8 (flag pointer); mode-1 window 0x03FA2000 idle.
+    Record:
+    [E9818](../evidence/9818-a6700-there-is-no-head-advance-on-the-cp-side-the-full-consumer-decode-finds-no-writer-of-the-scan-first-index-the-consumer-position-is-the-recv-index-acked-to-ap-page-low-tail.md).
+    **Next action (E9819):** static — decode the three head=26-writer candidates (ring
+    init/registration writing record+0x30; doorbell ISR INTID 290; DMAC-done ISR INTID
+    403 / fn around `0x560D74`); run — the same stand-in binary with gates on SCAN
+    `0xBD25AE`, the DMAC issue pcs `0xBD2F44`/`0xBD2F5E` and the second consumer
+    `0x55EF6C`, **plus a rung save** (`a6700_gate_run --save-tag/--save-from` ~epoch
+    40000) and a full ring-word readback (CP HIGH head/tail/const/recv/flag, slots
+    f(27)/f(28), LOW head/tail, record words, AP-page equivalents) to settle RXPOST#2,
+    the echo correspondence and the 54-vs-26 index sets at one epoch. The repeat stand-in
+    must write the scan first index itself (head = n-1) or the writer must be named first.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
