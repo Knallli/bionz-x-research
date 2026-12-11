@@ -317,11 +317,17 @@ the scanout draw count, not the ring head.
   exit 0, 0/12 checks failed) reproduce the e9797-c1 receipts byte-identically modulo ns timestamps
   (front-media arm; 29 VPH_LINE lines; VFC3 MAIN_L 1:1; period exactly 16 683 333 ns). Record:
   [E9799](../evidence/9799-a6700-the-cp-front-media-contract-tag-is-fixed-to-param-the-option-manifest-regenerates-and-the-tagfix-binary-reproduces-the-e9797-c1-receipts.md).
-- **F29 next boundary (after E9798):** the frontier statement blocker is met (E9644: AP leaves
-  AWAIT<1> with `cp-vph-pnl-frame`); open rows are F29-H1 (readiness reset — not needed if H2 holds),
-  F29-H5 (input-15 physical mux wiring — narrowed by E9796, pin naming not gating) and F29-H7 (a
-  CP-side K = 3 producer — AP writes K = 0 in every mode, E9622). Cheapest discriminator per the row
-  table; no run is implied by any of them today.
+- **F29 next boundary (after E9803):** the frontier statement blocker is met (E9644: AP leaves
+  AWAIT<1> with `cp-vph-pnl-frame`); **F29-H1 is closed `not-reached` by E9803** (static: the
+  owner vtable `0xD32E50` of the four `+0x5C` readiness stores is never constructed or stored in
+  any shipped CP image — 0 movw/movt pairs, 0 whole-file LE literals in `cpapp-b.bin` and 9
+  siblings, 0 ghidra-space xrefs; the nearby `0xD32E04`/`0xD32E2C` constants are table
+  dispatches — so the stores are statically unreachable and no rebuilt accessor exists; with H2
+  held and sufficiency shown, no progress depends on H1. Record:
+  [E9803](../evidence/9803-a6700-f29-h1-is-not-reached-the-owner-vtable-0xd32e50-is-never-constructed-in-any-shipped-cp-image.md)).
+  Remaining open rows are F29-H5 (input-15 physical mux wiring — narrowed by E9796, pin naming
+  not gating) and F29-H7 (a CP-side K = 3 producer — AP writes K = 0 in every mode, E9622).
+  No run is implied by any of them today.
 - **F31-H24 OPENED by E9800 (static, no run): the display update-request producer is scoped
   outside the scanned AP set.** Whole-tree `a6700_binsearch qid` of `usr_full`: 0 pairs of
   `0x902804B7` (appFw.so's 22 lone low halves stay unpaired at window 32); `av-cam.bin`: 0 sites —

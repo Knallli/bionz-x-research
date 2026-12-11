@@ -19,10 +19,11 @@ resolution = "The blocker named in the statement (the channel-2 counter model) i
 [[hypothesis]]
 id = "F29-H1"
 statement = "Readiness reset (H-restart): on a real camera the readiness word Z+0x5C returns to 0 after the park (one of the four stores 0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A, or a rebuilt accessor), so the next execute zeroes the flag and runs the tag-2 walk."
-status = "open"
+status = "not-reached"
+reason = "E9643 gates e9643-sa/na (window 32900..36000): none of the four stores or their callers ever executes and readiness stays 0; E9803 statics: the owner vtable 0xD32E50 is never constructed or stored in any shipped CP image, so the stores are statically unreachable and no rebuilt accessor exists in the shipped inputs."
 evidence_for = ["E9636", "E9639"]
-evidence_against = ["E9639", "E9643"]
-owner_note = "Verdict (E9643): not reached. None of the four stores runs in e9643-sa or e9643-na (32900 to 36000), and in the run without the stand-in the flag and readiness stay 0 throughout (C9270). A forced reset releases the entry (probe, sufficiency only, E9645 C9282), but it does not give a reply, so H1 is not needed if H2 holds. Status stays open: the checker has no not-reached status."
+evidence_against = ["E9639", "E9643", "E9803"]
+owner_note = "Verdict (E9643): not reached. None of the four stores runs in e9643-sa or e9643-na (32900 to 36000), and in the run without the stand-in the flag and readiness stay 0 throughout (C9270). A forced reset releases the entry (probe, sufficiency only, E9645 C9282), but it does not give a reply, so H1 is not needed if H2 holds. Decided by E9803: the owner vtable 0xD32E50 is never constructed or stored anywhere in any shipped CP image (0 movw/movt pairs, 0 LE literals across cpapp-b.bin and 9 siblings, 0 ghidra-space xrefs), so the four stores are statically unreachable and a rebuilt accessor has no write source; with H2 held and sufficiency shown, no progress depends on H1. Row closed not-reached."
 
 [hypothesis.discriminator]
 kind = "trace-query"

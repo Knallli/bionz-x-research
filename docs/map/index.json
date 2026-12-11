@@ -7733,7 +7733,8 @@
         "C9409",
         "C9410",
         "C9411",
-        "C9412"
+        "C9412",
+        "C9413"
       ],
       "inactive_claims": [
         "C49",
@@ -57510,6 +57511,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9803": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9413",
+        "file": "9803-a6700-f29-h1-is-not-reached-the-owner-vtable-0xd32e50-is-never-constructed-in-any-shipped-cp-image.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67058,6 +67068,9 @@
       "qemu-a6700"
     ],
     "9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md": [
+      "qemu-a6700"
+    ],
+    "9803-a6700-f29-h1-is-not-reached-the-owner-vtable-0xd32e50-is-never-constructed-in-any-shipped-cp-image.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
