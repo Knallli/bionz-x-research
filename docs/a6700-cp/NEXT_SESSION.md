@@ -238,6 +238,20 @@ the scanout draw count, not the ring head.
   vtable `0xE82790`. Note: the RAM watch cannot see `address_space_rw` writes by
   construction — an observation gap, not a failure proof. QBIN for the contract:
   `/home/simon/qemu-a6700-build/fm-e9789/qemu-11.1.4/build/qemu-system-aarch64`.
+- **F31-H23 progressed (E9790, committed):** the E9789 scheduling [U] is
+  **dissolved** — `Board_Monitor_Task 0xBFC908` is **service #1** of the
+  receive-driven `Board_Daemon_Task 0x58FD94` (static task-table entry
+  `0xE906CC` in `0xE9049C`; `osal_rcv_msg_tmo(0x902804B6, buf, -1)`; state word
+  `0x19D7244` indexes the 16-entry table `0xE82790`, #0 = panel update).
+  `0x58FD38` (init's `blx` target) is **ARM-mode** readiness code — mixed-mode
+  firmware, the E9789 "undecodable region" was a Thumb misread. Sole wake
+  producer `Display_Info_Msg_Send 0x73218C` (callers vcom-init `0x2343E8`,
+  display interface `0x730BBA`, callback `0x731F68`) ran **once** (boot info
+  message): e9789-c1 coverage shows the state machine ran exactly one cycle
+  then blocked — the contract armed slot bytes but **never woke the daemon**.
+  Single remaining link: the hardware wake trigger behind `0x730BBA`/`0x731F68`
+  and the hardware-faithful wake delivery for contract v2 (osal queue internals
+  vs. the real firmware trigger path).
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

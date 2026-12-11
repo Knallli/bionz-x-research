@@ -2177,7 +2177,19 @@ comment = "Board daemon init (called on the boot chain): posts Board_Event_Post(
 evidence = ["E9789"]
 
 [[function]]
+addr = 0x58FD94
+name = "Board_Daemon_Task"
+comment = "Board daemon task (static task-table entry 0xE906CC in table 0xE9049C): posts Board_Event_Post(2,0,0x22,0xAC) at start, clears 0x16B28BC/0x16B28C4, state gate [0x19D7244]<=2, then loops osal_rcv_msg_tmo(0x902804B6, buf, -1); per message posts (0x22,0xAD), picks the mount variant from ([0x1ACDD9C]&3) (slot base 0x16B29D0/0x16B28D0), copies/releases, and dispatches the state machine: state word 0x19D7244 indexes the 16-entry table 0xE82790 (blx r0 with (0x1ACDD88, buf)); return <=1 becomes the next state, else the 0xBFD7B4 snapshot copy. Timestamp/counter maintenance over 0x19D724C/0x19D7258/0x19D725C/0x19D7264 and 0x16B28B8/0x16B28C8. Run e9789-c1: executed once, one cycle (boot info message -> service #0 panel update), then blocked again."
+evidence = ["E9790"]
+
+[[function]]
+addr = 0x73218C
+name = "Display_Info_Msg_Send"
+comment = "Sole producer for daemon queue 0x902804B6: gate 0x1A17847==1; alloc 0x100 (0x559190), copy from *_DAT_016EF8D0 (pointer; vcom init 0x2343E8 defaults it to 0x19EA380), osal_snd_msg 0x558AC4; success clears the gate; error paths post (0x1E/0x1F, 2, code) via 0x72FCC8(0x10,...). Callers: vcom init 0x2343E8 (one boot info message), 0x730BBA (interface slot 1 of table 0xD324B0), 0x731F68 (callback slot 56 of table 0x10C77DC; sets 0x16EFDB=3). Run e9789-c1: executed once (the boot message)."
+evidence = ["E9790"]
+
+[[function]]
 addr = 0xBFC908
 name = "Board_Monitor_Task"
-comment = "Periodic board monitor task: FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10). E9789: entry 0xBFC909 is vtable slot 1 of interface table 0xE82790 (no direct caller; the object instantiation path runs through the undecodable 0x58FD38 region called by Board_Daemon_Init 0x58CA84); run e9789-c1 coverage shows the body is NEVER scheduled in the co-sim boot even though the daemon init completes - the task creator/scheduler is the open link."
-evidence = ["E9789"]
+comment = "Board monitor service #1 of the daemon state machine (NOT an independently scheduled task - E9790 corrects the E9787 reading; entry 0xBFC909 = slot 1 of the 16-entry state-to-handler table 0xE82790, dispatched by Board_Daemon_Task 0x58FD94 when a wake message arrives on queue 0x902804B6 while state word 0x19D7244 == 1): FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10). Run e9789-c1: never executed - no wake arrived after the single boot message."
+evidence = ["E9790"]
