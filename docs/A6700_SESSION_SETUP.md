@@ -137,6 +137,8 @@ tree and runs past the tool timeout (F-109).
    sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/qemu-11.1.4 ~/qemu-a6700-build/<id>
    QBIN=~/qemu-a6700-build/<id>/qemu-11.1.4/build/qemu-system-aarch64 venv/bin/python -m tools.research.a6700_run ...
    ```
+   `build_qemu.sh` finds the F-060 base tree itself (`A6700_BASE_TREE`, else `<build root>/{q11.1.4/,}qemu-11.1.4`)
+   and lists the trees it sees when the path argument is wrong (F-193).
 
    **WSL host (2026-12-09, F-060, F-085):** the canonical base tree is
    `~/qemu-a6700-build/q11.1.4/qemu-11.1.4`. Since F-085 it holds the E9613 core patches
@@ -262,6 +264,9 @@ slides and drift check are in [A6700_ADDRESS_MAP.md](A6700_ADDRESS_MAP.md).
 appFw.so sites are Ghidra - `0x100000`). The `xrefs` header names the space; add
 `--print-space ghidra` to get a Ghidra column per site (for example `xrefs appFw.so 0x34bca4c
 --space vaddr --print-space ghidra` prints `ghidra 0x03593dec  vaddr 0x03493dec`).
+An `xrefs` call with no `--space` that finds nothing says so when the address may be a Ghidra address (F-188:
+`a6700_strmap callers` prints Ghidra addresses, so `xrefs appFw.so 0x35D2190` reads another function; add
+`--space ghidra`).
 For an AArch64 ELF, calls into the PLT print the import (`bl #0x28a0  ; <osal_lock@plt>`), named
 from `.rela.plt` through each `adrp x16 / ldr x17 / br x17` stub (F-101).
 
@@ -1389,7 +1394,8 @@ Rules from the friction log:
   of the full run (`p003a-until1`: 6771 sample rows byte-identical to the full runs). A zero-hit row of
   an answered run only covers epochs up to the stop.
 - **AP processes, threads and VMAs of a rung (F-171):** `tools/native/a6700-ap-tasks` (Rust, build like the
-  index: `cargo build --release --manifest-path tools/native/a6700-ap-tasks/Cargo.toml`; run from the
+  index: `cargo build --release --manifest-path tools/native/a6700-ap-tasks/Cargo.toml`; `target/` is git-ignored,
+  so rebuild after every pull that touches `src/` (F-223: a stale binary lacks newer options such as `--modules`); run from the
   repository root in WSL): `a6700-ap-tasks --rung R --store ~/a6700-store [--pid N] [--threads]
   [--show-offsets] [--json] [--kallsyms FILE] [--raw FILE --raw-base PA]`. Lists tasks with state, syscall
   hint (futex address) and kernel frames; `--pid` adds that process's VMA table. It reads through
@@ -1734,6 +1740,8 @@ python -m tools.research.a6700_trace insn --pc 0x1E396C [--limit 20] --run e9641
 python -m tools.research.a6700_trace slice r0 --at 0x1E396C --run e9641-w1                # full chain
 python -m tools.research.a6700_trace callers 0x1E396C --run e9641-w1      # observed indirect edges
 python -m tools.research.a6700_trace never-ran 0x754CAA 0x75D890-0x75D900 [--file fns.txt] --run e9641-w1
+# a hit lists the translated blocks behind it (F-191): "block start here xN" = runs that entered AT the address;
+# "inside block VA+SIZE xN" = a block that only contains it (the address ran only when that block ran from its start)
 python -m tools.research.a6700_trace read-never-written --top 50 --run e9641-w1
 python -m tools.research.a6700_trace irqs --enabled-never-raised --run e9641-w1 [--rung R] [--window-only]
 python -m tools.research.a6700_trace watch --limit 100 --run e9641-w1

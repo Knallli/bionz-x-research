@@ -61,6 +61,7 @@ fn rec_size(kind: &str, version: u32) -> Option<usize> {
 const STREAMS: [&str; 4] = ["irq", "watch", "insn", "sends"];
 /// Largest translated block the plugin can record (TCG caps a block at 512 instructions).
 const MAX_TB_BYTES: u64 = 4096;
+const RAN_BLOCKS_MAX: usize = 8; // F-191: blocks listed per range by `ran` (`tbs` stays the full count)
 
 struct Table {
     data: Vec<u8>,
@@ -221,10 +222,14 @@ fn ran(dir: &Path, ranges: &[(u64, u64)], proc: Option<u64>) -> Result<String, S
     for &(lo, hi) in ranges {
         let mut i = t.lower_bound(0, lo.saturating_sub(MAX_TB_BYTES));
         let (mut tbs, mut count, mut first, mut last) = (0u64, 0u64, u64::MAX, 0u64);
+        let mut blocks: Vec<String> = Vec::new();
         while i < t.n && t.u64(i, 0) < hi {
             let (va, size) = (t.u64(i, 0), t.u32(i, 8));
             if va + size > lo && keep(proc, t.proc_at(i, 40)) {
                 tbs += 1;
+                if blocks.len() < RAN_BLOCKS_MAX {
+                    blocks.push(obj(&[("va", va), ("size", size), ("count", t.u64(i, 16))]));
+                }
                 count += t.u64(i, 16);
                 first = first.min(t.u64(i, 24));
                 last = last.max(t.u64(i, 32));
@@ -236,7 +241,10 @@ fn ran(dir: &Path, ranges: &[(u64, u64)], proc: Option<u64>) -> Result<String, S
             f.push(("first_ic", first));
             f.push(("last_ic", last));
         }
-        out.push(obj(&f));
+        let mut row = obj(&f);
+        row.pop();
+        row.push_str(&format!(",\"blocks\":{}}}", arr(&blocks)));
+        out.push(row);
     }
     Ok(format!("{{\"ranges\":{}}}", arr(&out)))
 }

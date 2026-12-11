@@ -327,6 +327,20 @@ class MainTests(_FixtureCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out.getvalue())["matches"][0]["kind"], "call")
 
+    def test_empty_xrefs_name_the_ghidra_space_mixup(self):
+        # F-188: strmap/Ghidra addresses read in the default vaddr space find nothing; say why
+        import contextlib
+        import io
+        for argv, expect in ((["xrefs", str(self.elf), "0x400020"], True),
+                             (["xrefs", str(self.elf), "0x400040"], False),
+                             (["xrefs", str(self.elf), "0x400020", "--space", "vaddr"], False)):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(d.main(argv), 0)
+            text = out.getvalue()
+            self.assertEqual("--space ghidra" in text, expect, text)
+            self.assertEqual("no matches" in text, argv[2] == "0x400020", text)
+
 
 class RawBlobXrefTests(unittest.TestCase):
     """Raw blobs (e.g. cpapp-b.bin) have no section table; xrefs must scan the whole file."""

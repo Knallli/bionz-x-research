@@ -56,6 +56,7 @@ PLUGIN_NAME = "window_trace"
 PLUGIN_OUT_ROOT = REPO_ROOT / "artifacts" / "a6700-boot" / "plugins"
 MAGIC = b"A6700TR1"
 MAX_TB_BYTES = 4096
+RAN_BLOCKS_MAX = 8      # F-191: translated blocks listed per range by ``ran`` (``tbs`` is the full count)
 SLICE_MAX_STEPS = 200
 #: CP GICv2 bases (emulators sony-a6700-cp.c CP_GIC_DIST / CP_GIC_CPU)
 CP_GICD, CP_GICC = 0xF13A1000, 0xF13A2000
@@ -507,14 +508,17 @@ class PyEngine:
             i = bisect.bisect_left(keys, max(lo - MAX_TB_BYTES, 0))
             tbs = count = 0
             first, last = 2 ** 64 - 1, 0
+            blocks = []
             while i < len(recs) and recs[i][0] < hi:
                 va, size, _n, cnt, fic, lic = recs[i]
                 if va + size > lo:
                     tbs += 1
+                    if len(blocks) < RAN_BLOCKS_MAX:
+                        blocks.append({"va": va, "size": size, "count": cnt})
                     count += cnt
                     first, last = min(first, fic), max(last, lic)
                 i += 1
-            row = {"lo": lo, "hi": hi, "tbs": tbs, "count": count}
+            row = {"lo": lo, "hi": hi, "tbs": tbs, "count": count, "blocks": blocks}
             if tbs:
                 row.update(first_ic=first, last_ic=last)
             out.append(row)
@@ -1246,6 +1250,27 @@ def parse_addr_len(text: str) -> Tuple[int, int]:
     return lo, lo + (int(ln, 0) if ln else 4)
 
 
+def describe_ran_blocks(row: dict) -> str:
+    """F-191: say which translated blocks make a ``never-ran`` hit. A block that merely contains the range
+    ran the address only when execution fell into it from before (a block start elsewhere), so a range
+    inside a block is shown with its block, and the number of runs that entered AT the range."""
+    lo, hi = row["lo"], row["hi"]
+    blocks = row.get("blocks") or []
+    if not blocks:
+        return ""
+    starts = [b for b in blocks if lo <= b["va"] < hi]
+    inside = [b for b in blocks if b["va"] < lo]
+    parts = []
+    if starts:
+        parts.append("block start here x" + str(sum(b["count"] for b in starts)))
+    if inside:
+        parts.append("inside block " + ", ".join(f"0x{b['va']:x}+0x{b['size']:x} x{b['count']}" for b in inside)
+                     + " (address is mid-block there; entered at the block start, not at the address)")
+    if row.get("tbs", 0) > len(blocks):
+        parts.append(f"{row['tbs'] - len(blocks)} more blocks not listed")
+    return "; " + "; ".join(parts)
+
+
 def parse_range(text: str) -> Tuple[int, int]:
     if "-" in text:
         lo, hi = (int(x, 16) for x in text.split("-", 1))
@@ -1585,7 +1610,8 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
             res = eng.ran(ranges, proc)
             for r, s in zip(res["ranges"], specs):
                 out(f"{s}: " + ("NEVER RAN" if not r["tbs"] else
-                                f"ran x{r['count']} ({r['tbs']} blocks) {ep(r['first_ic'])}..{ep(r['last_ic'])}"))
+                                f"ran x{r['count']} ({r['tbs']} blocks) {ep(r['first_ic'])}..{ep(r['last_ic'])}"
+                                + describe_ran_blocks(r)))
         never = [r for r in res["ranges"] if not r["tbs"]]
         out(f"{len(never)} of {len(specs)} never ran in this window")
         return res

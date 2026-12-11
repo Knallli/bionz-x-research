@@ -40,7 +40,10 @@ def build_fixture(d: Path) -> None:
     (d / "meta.json").write_text('{"complete": true, "total_icount": 1000, "lastw": {"lo": 0, "hi": 268435456},'
                                  ' "watch": [{"id": 0, "spec": "cp:1000+8:rw"}], "devices": ["RAM", "unimp-x"]}')
     table(d / "cov.bin", "cov", 40, [struct.pack("<QIIQQQ", 0x100, 0x20, 8, 3, 10, 50),
-                                     struct.pack("<QIIQQQ", 0x200, 0x10, 4, 1, 60, 60)])
+                                     struct.pack("<QIIQQQ", 0x200, 0x10, 4, 1, 60, 60),
+                                     # F-191: block 0x300 never entered at 0x308, which is also a block start
+                                     struct.pack("<QIIQQQ", 0x300, 0x10, 4, 0, 0, 0),
+                                     struct.pack("<QIIQQQ", 0x308, 0x8, 2, 7, 70, 90)])
     table(d / "edges.bin", "edges", 40, [struct.pack("<QQIIQQ", 0x110, 0x200, 1, 2, 1, 55),
                                          struct.pack("<QQIIQQ", 0x150, 0x300, 2, 2, 4, 70)])
     table(d / "lastw.bin", "lastw", 56, [struct.pack("<QQQQQQIBBH", 0x1000, 0x106, 0x1239, 40, 0x104, 20, 2, 4, 0, 0),
@@ -107,6 +110,20 @@ class TraceFixture(unittest.TestCase):
         r = self.both(lambda e: e.ran([(0x118, 0x11A), (0x120, 0x122), (0x400, 0x402)]))["ranges"]
         self.assertEqual([x["tbs"] for x in r], [1, 0, 0])
         self.assertEqual(r[0]["first_ic"], 10)
+
+    def test_ran_reports_blocks_and_mid_block_addresses(self):
+        # F-191: the address is covered by an overlapping block (0x300, never entered) and a block that
+        # starts at it (0x308, 7 runs); the tool must say so, in both engines
+        row = self.both(lambda e: e.ran([(0x308, 0x30A), (0x304, 0x306)]))["ranges"]
+        self.assertEqual([(b["va"], b["size"], b["count"]) for b in row[0]["blocks"]],
+                         [(0x300, 0x10, 0), (0x308, 0x8, 7)])
+        text = tr.describe_ran_blocks(row[0])
+        self.assertIn("block start here x7", text)
+        self.assertIn("inside block 0x300+0x10 x0", text)
+        mid = tr.describe_ran_blocks(row[1])
+        self.assertNotIn("block start here", mid)
+        self.assertIn("mid-block", mid)
+        self.assertEqual(tr.describe_ran_blocks({"lo": 0, "hi": 2, "tbs": 0, "blocks": []}), "")
 
     def test_rnw_irqs_watch_mmio(self):
         r = self.both(lambda e: e.rnw(1))

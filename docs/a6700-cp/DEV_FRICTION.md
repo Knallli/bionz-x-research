@@ -229,14 +229,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9755 (E9749): the 24-byte entry window of AP functions is not unique (bl offsets repeat; counts 568 and 928), so `notes/e9749/scripts/signatures.py` walks forward to a unique window and prints a gate line (`rel`, hex, count).
 - Idea: `a6700_gate_run` (or `a6700_gates`) gets `--signature ADDR` that prints a unique-window gate line for a function; AP gate files already use ELF VA (`rel`), so the tool should accept Ghidra addresses and convert.
 
-### F-188 `a6700_disasm xrefs` finds no callers where the strmap `callers` has some
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9755 (E9749): `xrefs` returned "no matches" for 0x35D2190 which `a6700_strmap callers` shows with 9 edges (also with `--engine capstone`); `callers` was needed.
-- Idea: make `xrefs --space ghidra` agree with the strmap call graph or print "use a6700_strmap callers" when it finds nothing for an AArch64 `bl` target.
-
 ### F-189 `annotations add label` on a data table is rejected as "undecodable"
 - Type: improvement
 - Category: tooling
@@ -255,14 +247,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9770: same refusal for the MTG page; `--top 5000` to a notes file and a filter script; 2 turns.
 - Idea: accept `LO-HI` (or `ADDR --len N`) in both subcommands.
 
-### F-191 `a6700_trace never-ran` on an address inside a block reports the block count
-- Type: bug
-- Category: tooling
-- Status: proposed
-- Occurrences:
-  - 2026-12-10 E9767: `never-ran 0x4CED98` printed "ran x609" although the call before it never ran (the address is also a branch target); `0x4CED66` right before it "never ran". One wrong lead, 3 turns.
-- Idea: print whether the address is a block start in the trace and name the block that contained it; warn for a mid-block address.
-
 ### F-192 Timer and event-unit registers are read one helper call at a time
 - Type: improvement
 - Category: turn-sink
@@ -271,15 +255,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-10 E9767: reading the three event units (0xF4830000/0xF4840000/0xF4850000), the slot tables 0x17059EC / 0x1705D4C and the MTG generators at two rungs took about 10 `a6700_ram` calls with hand-made scripts (`mtg4.py`, word dumps).
 - Steps (turn-sink only): `a6700_ram --mmio` per unit, per rung; decode channel select / enable / input by hand; map MTG offsets to the firmware's generator names; about 10 turns.
 - Tool sketch (turn-sink only): `a6700_ram --rung R --cp-view evr|mtg` -> per unit: channels (input, enabled, handler from the slot table), timers (mode, value, handler), MTG generators by name with on/off and period.
-
-### F-193 Build command in `emulators/qemu-a6700/AGENTS.md` names a base tree path that this host does not have
-- Type: bug
-- Category: build
-- Status: partly done (emulators 0724702: the rules file notes the `q11.1.4/` location); open: the script does not find the tree itself
-- Occurrences:
-  - 2026-12-10 E9767: the documented base tree is not present on the WSL host (the pristine tree sits one directory deeper, under `q11.1.4/`); the first build failed with exit 2; one turn plus a search.
-  - 2026-12-10 E9770: two failed starts: the script is not under the research checkout's `emulators/` (frozen copy hidden by the sparse checkout), and the documented base path again; 3 turns. The notes script `notes/e9770/scripts/build.sh` holds the working call.
-- Idea: let `build_qemu.sh` find the base tree itself (or print the candidates it sees) instead of a path in the rules file.
 
 ### F-195 `a6700_refs who` / `strings` take one address per call; ghidra-cp has no function at several handler entries
 - Type: improvement
@@ -509,14 +484,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-11 E9801: `check_pi_goal_extension.mjs` loads an edited extension through the same
     jiti loader pi uses and checks the default factory still exports (host-side; kept under
     `notes/e9801/scripts/`).
-### F-223 The checked-in `a6700-ap-tasks` release binary predates `src/` (`--modules` missing)
-- Type: bug
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9805: the checked-in `target/release` binary lacks the `--modules` option that
-    `src/` has; rebuild needed (`cargo build --release` with a non-drvfs `CARGO_TARGET_DIR`).
-- Idea: a build-check test (or a CI pin) so the committed binary cannot lag its sources.
 ### F-224 Machine-option combinations fail only at QEMU startup; no plan-time preflight in `a6700_gate_run`
 - Type: improvement
 - Category: tooling

@@ -69,7 +69,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator, Sequence
 
-import capstone
+try:
+    import capstone
+except ImportError as _exc:  # F-178: say which interpreter to use instead of a bare traceback
+    raise SystemExit(f"a6700_disasm: {_exc} (interpreter {sys.executable}). Use the repository venv: "
+                     "./venv/Scripts/python.exe on Windows, the WSL venv python in WSL.") from None
 from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
@@ -1083,6 +1087,13 @@ def format_strings_at(result: dict) -> str:
     return "\n".join(lines)
 
 
+# F-188: `a6700_strmap callers`, `a6700_refs` and Ghidra print Ghidra addresses, while an ELF defaults to the
+# vaddr space here; the same number then names a different function (appFw.so: Ghidra = ELF VA + 0x100000).
+XREFS_SPACE_NOTE = ("note: 0x{target:x} was read as an ELF VA (default space vaddr). An address copied from "
+                    "a6700_strmap, a6700_refs or Ghidra is a Ghidra address: rerun with --space ghidra "
+                    "(Ghidra = ELF VA + 0x100000 for appFw.so); the two spaces name different functions")
+
+
 def format_xrefs(result: dict) -> str:
     space, pspace = result["space"], result.get("print_space", result["space"])
     lines = [f"{result['file']}: xrefs to 0x{result['target']:x} (space {space}, "
@@ -1096,6 +1107,7 @@ def format_xrefs(result: dict) -> str:
                      "absence of matches is not a complete result")
     if not result["matches"]:
         lines.append("no matches")
+    lines.extend(result.get("notes", ()))
     for match in result["matches"]:
         lead = ""
         if pspace != space:
@@ -1129,7 +1141,8 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
     sub.add_argument("--json", action="store_true", help="print JSON instead of text")
     sub.add_argument("--cp", action="store_true",
                      help="the CP image: file cpapp-b.bin, --base 0x108000 --arch thumb --space ghidra "
-                          "(also when the file is given as 'cp')")
+                          "(also when the file is given as 'cp'). Needed for CP addresses such as "
+                          "0x1BE59C: without it the file-space decode fails as undecodable (F-178)")
 
 
 CP_ALIAS = {"base": 0x108000, "arch": "thumb", "space": "ghidra"}
@@ -1282,6 +1295,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = find_xrefs(args.file, args.target, space=space, arch=args.arch,
                                 base=args.base, max_bytes=args.max_bytes,
                                 engine=args.engine, print_space=args.print_space)
+            if space is None and not result["matches"] and result["space"] == "vaddr" and load_binary(args.file, args.base).elf:
+                result["notes"] = [XREFS_SPACE_NOTE.format(target=args.target)]
             text = format_xrefs(result)
     except DisasmError as exc:
         print(f"error: {exc}", file=sys.stderr)
