@@ -53,3 +53,18 @@ mapping. Sole caller `FUN_004D8004`.
   `Slot_Retry_Clear 0xBFCBC2`, `Slot_Retry_Increment 0xBFCB9E`, `Route_A_Guard
   0xBFCA2E`, `Route_B_Guard 0xBFCC1A`, `Input_Enable_Reader 0xBFCB1C`,
   `Hw_Resource_Mode_Set 0x590784`.
+## Addendum (E9792, 2026-12-11)
+
+The input-state-writer half of the section-2 [U] is **resolved for boot** by
+E9792: finding run e9792-c1 (watch on 0x16B2570+0x1D0) shows the array is
+template-initialized by the board daemon, not hardware-written -
+`Board_Daemon_Init 0x58CA84` -> `Board_Records_Install 0xBFCE40` ->
+`Input_Record_Template_Install 0xBFC9B8` copies the image templates
+(slot array `0x16B2150` <- `0xCE0E80` 0x420; input records `0x16B2570` <-
+`0xCE12A0` 0x1D0), then `Input_Record_Commit 0xBFBD54`. The watch values match
+the template byte-exact; entries 11/13/50 start state=1 (entry 50 = 0x32 = the
+GPIO port-1 input). The runtime writer (setter family `0xBFCADE`/`0xBFCB34`)
+never ran in the co-sim boot (0 gate hits over 34800 epochs) and stays [U],
+sharply scoped. The 0x1A11Exx shadow words are written by the monitor's own
+input scan (E9787), which never ran (no wake, E9790/E9791). The arming-setter
+half of the [U] stands as recorded.

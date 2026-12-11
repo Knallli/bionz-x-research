@@ -524,3 +524,17 @@ only true stdin-waiters are still blocked. Verified standalone (fast path mirror
 exit code; slow path survives the tool call and the watcher reports the real code).
 Needs `/reload` to take effect in a running session. Until then the interim workaround
 for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_check_gate_run_tests.py`.
+
+## 2026-12-11 (E9792): trace-file mix-up rbw.bin vs watch.bin; watch LEN syntax
+
+- E9789/E9790 read `rbw.bin` as the watch stream; it is the read-before-write
+  table (RbwRec 32 B). The watch stream is `watch.bin` (WatchRec 48 B: range,
+  flags, addr, pc, value, ic, proc — layouts in
+  `emulators/qemu-a6700/tools/window_trace.c`). The E9789 record is corrected
+  in place; E9792 carries the resolution.
+- `--watch cp:ADDR+LEN:w` requires LEN as decimal or `0x`-hex (bare `1D0` is
+  rejected). Gate-file addresses must be single lowercase hex tokens.
+- bg-guard (pre-`/reload`) still blocks `python -` heredocs; the E9792 probes
+  are files under `artifacts/a6700-boot/analysis/notes/e9773/scripts/`
+  (`e9792_watch_probe.py`, `e9792_cov_window.py`, `e9792_edges_caller.py`,
+  `e9792_rbw_sanity.py`, `e9792_rbw_dump.py`).

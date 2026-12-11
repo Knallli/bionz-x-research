@@ -7723,7 +7723,8 @@
         "C9398",
         "C9399",
         "C9400",
-        "C9401"
+        "C9401",
+        "C9402"
       ],
       "inactive_claims": [
         "C49",
@@ -57400,6 +57401,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9792": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9402",
+        "file": "9792-a6700-the-input-state-writer-is-resolved-the-board-daemon-installs-the-arrays-from-firmware-templates-and-the-watch-stream-lives-in-watch-bin.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66915,6 +66925,9 @@
       "qemu-a6700"
     ],
     "9791-a6700-the-wake-plumbing-is-named-the-input-record-is-complete-and-the-daemon-wake-is-recorded-as-the-modelled-boundary-of-the-front-media-chain.md": [
+      "qemu-a6700"
+    ],
+    "9792-a6700-the-input-state-writer-is-resolved-the-board-daemon-installs-the-arrays-from-firmware-templates-and-the-watch-stream-lives-in-watch-bin.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

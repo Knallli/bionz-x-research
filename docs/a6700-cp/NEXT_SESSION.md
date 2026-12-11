@@ -265,6 +265,18 @@ the scanout draw count, not the ring head.
   wakes come from UI operations; the co-sim AP UI stack is idle (L3 producers
   not connected) — contract v2 needs a real hardware trigger (input
   writer/ISR), AP-side UI activity (L3 frontier), or stays bounded.
+- **F31-H23 progressed (E9792, committed):** the input-state-writer [U] is
+  **resolved for boot** — finding run `e9792-c1` (watch `0x16B2570+0x1D0`,
+  34800 epochs): the array is template-initialized by the board daemon,
+  `Board_Daemon_Init 0x58CA84` → `Board_Records_Install 0xBFCE40` →
+  `Input_Record_Template_Install 0xBFC9B8` (slot array `0x16B2150` ←
+  `0xCE0E80` 0x420; input records `0x16B2570` ← `0xCE12A0` 0x1D0), then
+  `Input_Record_Commit 0xBFBD54`. Watch values match the template byte-exact;
+  entries 11/13/50 start state=1 (50 = 0x32 GPIO port-1). Runtime setter
+  family: 0 hits, stays [U]. **Correction:** the watch stream is `watch.bin`
+  (WatchRec 48 B), not `rbw.bin` — E9789 corrected in place; contract
+  `address_space_rw` writes still bypass the TB hooks. The E9791 wake boundary
+  stands.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

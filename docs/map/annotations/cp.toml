@@ -2199,3 +2199,21 @@ addr = 0x731962
 name = "Display_Update_Req_Poll"
 comment = "Display update-request poller for queue 0x902804B7 (timeout 0; called from display vtable 0x10C77DC slots 35/54/64 = 0x731466/0x731D52): on a message sets gates 0x1A17846=1 and 0x1A17847=1 (the Display_Info_Msg_Send 0x73218C gate), copies the payload to *_DAT_016EFC0, releases. No static sender of 0x902804B7 exists - the sender side comes from the IPC/UI layer (E9791 wake boundary)."
 evidence = ["E9791"]
+
+[[function]]
+addr = 0xBFC9B8
+name = "Input_Record_Template_Install"
+comment = "Copies the firmware templates into the board RAM tables at boot: memcpy(0x16B2150, 0xCE0E80, 0x420) = slot array, memcpy(0x16B2570, 0xCE12A0, 0x1D0) = input records (0x3a entries x 8). Called by Board_Records_Install 0xBFCE40 from Board_Daemon_Init 0x58CA84 (bl 0x58CABE). E9792 watch receipt: the template bytes match the observed stores byte-exact (entry 00 = 00 01 00 01; entries 11/13/50 = 01 01 00 00; entry 50 = 0x32 = the GPIO port-1 input). The input state writer [U] of E9788 is resolved for boot: the array is template-initialized, not hardware-written; the runtime writer (setter family 0xBFCADE/0xBFCB34) never ran in the co-sim boot (0 gate hits over 34800 epochs)."
+evidence = ["E9792"]
+
+[[function]]
+addr = 0xBFCE40
+name = "Board_Records_Install"
+comment = "Board RAM-table installer called by Board_Daemon_Init 0x58CA84 (bl 0x58CABE): runs Input_Record_Template_Install 0xBFC9B8 (template copies) then Input_Record_Commit 0xBFBD54 (E9792)."
+evidence = ["E9792"]
+
+[[function]]
+addr = 0xBFBD54
+name = "Input_Record_Commit"
+comment = "Post-install commit: copies 0x100 bytes to 0x19D71E4 (0x612934), XOR checksum family over 0x16B1FF0..FF8, reads ExtFlMeterFeetDisp/ExtFlBacklight strings via 0xBCCB2E/0xBCCC92 into 0x19D71E8/EC. Called by Board_Records_Install 0xBFCE40 right after the template install (E9792, ic 165006313..165006389)."
+evidence = ["E9792"]
