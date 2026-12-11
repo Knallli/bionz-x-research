@@ -125,15 +125,17 @@ the scanout draw count, not the ring head.
   behaviour. Ledger: `Board_Config_Load`, `Board_Event_Post`, `Board_PinState_Handler`, `LIF_State_Clear_Init`.
 - **Current stop (row F31-H21, static first):** the transport is named — `0x008F013A` is local **QID
   `0x013A`** via `osal_snd_msg 0x558AC4`, and it is the busiest queue of the run (35886 telemetry
-  records, 84 producers) — but **`Board_Event_Post` never fires** (board-word bit 1 set by `0x6122A4`
-  only after its boot attempt; its 80 callers are board ops an empty stable mount never triggers;
-  E9776). **Next step (static):** the 80 callers of `Board_Event_Post` grouped by family
-  (`a6700_refs who 0xBF2A46`), the receiver of the CA power-request send (queue `0x92870849`, E9773),
-  and the `0xE82270`-table consumer via the config blob `0x11C6BD0`; then the model decision in the
-  `emulators` checkout: one default-on contract for a lens-mount board event, no value forced — or
-  record the modelled stop as the boundary. Optional bounded cold run only if the static pass leaves
-  the trigger ambiguous (gate `0xBF2A46 regs=r0,r1,r2,r3,r14`).
-  Ledger since E9776: `osal_snd_msg`, `osal_rcv_msg_tmo`, `Status_Record_Send`, `Status_Snapshot_Send`.
+  records, 84 producers) — but **`Board_Event_Post` never fires** (E9776). The CA power chain is fully
+  wired: queue `0x92870849` receiver = `CA_Power_Request_Handler 0xBF1E0A`, registered by
+  `Board_Services_Register 0xBF2288` (site `0xBF248C`, buf `0x1ACEB0C`); the poster's callers split
+  into the AP-side OptionInstall family (0x58/0x59, incl. `0x590498`) and ~38 board-internal ops.
+  **Next step (static):** the ~38 `0xBF`-internal `Board_Event_Post` callers grouped by their own
+  triggers, and the `0xE82270`-table consumer (pin-family dispatcher, table `0xE82450-58`);
+  then the model decision in the `emulators` checkout: one default-on contract for a lens-mount board
+  event, no value forced — or record the modelled stop as the boundary. Optional bounded cold run only
+  if the static pass leaves the trigger ambiguous (gate `0xBF2A46 regs=r0,r1,r2,r3,r14`).
+  Ledger since E9776: `osal_snd_msg`, `osal_rcv_msg_tmo`, `Status_Record_Send`, `Status_Snapshot_Send`,
+  `Board_Services_Register`, `Board_Services_Unregister`, `CA_Power_Request_Handler`.
 
 Earlier state (E9767):
 

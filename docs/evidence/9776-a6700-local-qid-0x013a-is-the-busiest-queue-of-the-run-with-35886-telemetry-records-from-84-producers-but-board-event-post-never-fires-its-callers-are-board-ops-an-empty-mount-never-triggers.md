@@ -51,16 +51,40 @@
   the correct behaviour of the modelled environment. E9775's conclusion stands; its wording is
   corrected in place with this record cited.
 
-## 5. Next boundary (row F31-H21, refined)
+## 5. Addendum (same day): the CA-power receiver is named, and the poster's caller families split AP/board
+
+Static follow-up (notes §16.1, tools `a6700_refs who`, `a6700_disasm disasm`, `a6700_binsearch consts`):
+
+- `Board_Event_Post` has 153 call sites in ~50 functions in two families: the **0x58/0x59 command-server
+  family** (12 functions, including `0x590498` = OptionInstall/request A from E9437 and its boot
+  bootstrap `0x58CA84`) and the **0xBF board internals** (~38). The AP can therefore trigger the
+  poster through OptionInstall commands. [O]
+- Queue `0x92870849` (the CA power request of `FUN_004001B4`) has exactly three construction sites:
+  the LIF sender `0x40020C`, the **board registration at `0xBF248C`** (r0 = 0x92870849, r1 = buffer
+  `0x1ACEB0C`, r2 = `0xBF1E0B` — handler **`FUN_00BF1E0A`**, sync reg `0x558884`), and the matching
+  unregistration at `0xBF270C`. E9772's chain is now fully wired: `FUN_004001B4` -> queue
+  `0x92870849` -> `FUN_00BF1E0A` -> `FUN_00730C30` -> queue `0x901502C7`. [O]
+- `FUN_00BF2288` is the **board-daemon registration** (~17 queues; pattern r0 = queue id, r1 = buffer
+  `0x1ACExxx`, r2 = handler `0xBFxxxx|1`; e.g. `0x90280132`->`0x58B6E5`, `0x90000140`->`0xBF29CD`,
+  `0x92870849`->`0xBF1E0A`); `FUN_00BF2596` is its unregistration twin (`bl 0x5589AC` =
+  `osal_unreg_msg_queue_cb`). The pin family `0xBF3B9A/0xBF3C4A/0xBF2EF2` is NOT in this list — it
+  belongs to the separate table-dispatch route (table `0xE82450-58`, base `0xE82270`), whose consumer
+  stays **[U]**. [O]
+- Consistency check (whole-run sends.bin): **zero** sends on `0x92870849`, `0x928708A9` and
+  `0x901502C7` — exactly as expected while the flag never sets (`FUN_004001B4` returns 0 before its
+  send). [O-neg]
+
+## 6. Next boundary (row F31-H21, refined)
 
 - One bounded cold run with a gate at `Board_Event_Post` entry (`0xBF2A46 regs=r0,r1,r2,r3,r14`) would
   confirm "never called" versus "called but guard-returned" — the sends evidence already implies the
   former, so the run is optional, not required for the next decision.
-- The decision-relevant unknown is the **trigger**, not the transport: which board op (power sequence,
-  mount IRQ, or the LIF-side CA power request `FUN_004001B4`'s own send to queue `0x92870849`) calls
-  `Board_Event_Post` with a pin payload on real hardware. Static next step: the 80 callers of
-  `Board_Event_Post` grouped by family, and the receiver of the CA power-request send (queue
-  `0x92870849`, decoded in E9773 as the CA power path) — then the single model contract for a
+- The decision-relevant unknown is now narrower: the **pin-family dispatcher** (who calls the
+  `0xE82450-58` table handlers with the board struct) and which board op calls `Board_Event_Post`
+  with a pin payload on real hardware — the AP-side OptionInstall route is named, so the remaining
+  question is whether a lens-mount CA pin event enters through an OptionInstall command or through an
+  unmodelled CP GPIO interrupt. Static next step: the 0xBF-internal `Board_Event_Post` callers
+  (`0xBF17DE..0xBFAEAE`) grouped by their own triggers. Then the single model contract for a
   lens-mount board event in the `emulators` checkout (default on, no value forced).
 - Repeatability: `h21_sends_queues.py` / `h21_sends_by_lr.py` re-run offline against
   `~/a6700-runs/e9773-h19/cp/trace`; no new run was made.

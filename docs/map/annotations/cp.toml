@@ -1911,3 +1911,21 @@ addr = 0xB7ED80
 name = "Status_Snapshot_Send"
 comment = "Sends the 12-byte status snapshot (params parked at 0x16ABC08..10) to QID 0x013A as class 0x289; telemetry family (E9776)."
 evidence = ["E9776"]
+
+[[function]]
+addr = 0xBF2288
+name = "Board_Services_Register"
+comment = "Board-daemon service-queue registration: ~17 queues via osal_reg_sync_msg_queue_cb (0x558884) plus one plain reg (0x5586A4 at 0xBF23E0); pattern r0=queue id, r1=buffer 0x1ACExxx, r2=handler 0xBFxxxx|1. Includes 0x92870849 (CA power) -> handler FUN_00BF1E0A with buffer 0x1ACEB0C (site 0xBF248C). Twin: Board_Services_Unregister 0xBF2596."
+evidence = ["E9776"]
+
+[[function]]
+addr = 0xBF2596
+name = "Board_Services_Unregister"
+comment = "Board-daemon unregistration twin of 0xBF2288: per queue ldr r1,[0x1ACExxx] then bl 0x5589AC (osal_unreg_msg_queue_cb); includes queue 0x92870849 at 0xBF270C."
+evidence = ["E9776"]
+
+[[function]]
+addr = 0xBF1E0A
+name = "CA_Power_Request_Handler"
+comment = "Registered handler of CP queue 0x92870849 (CA power request; buffer 0x1ACEB0C, registration site 0xBF248C in Board_Services_Register). E9772's chain hop: FUN_004001B4 send -> 0x92870849 -> this -> FUN_00730C30 -> queue 0x901502C7."
+evidence = ["E9776"]
