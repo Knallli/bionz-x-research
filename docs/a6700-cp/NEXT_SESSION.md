@@ -176,6 +176,26 @@ frame, only AP-only OSD frames.
    to confirm the monitor dispatch and the key-state refresh (E9807 chain: per-key handlers
    -> `0x016B2150`). F31-H28 stays open; its old criterion 'monitor hits > 1' mis-states
    the state machine (monitor is a second-wake event by construction).
+9. **E9817: the second-fire stand-in was injected exactly but the guest NEVER consumed it —
+   consumption leaves the HIGH head +0x2000 at 26, so the scan stays pinned at n = head+1
+   (claim C9427); next action — E9818: name the head-advance mechanism.** The new option
+   `standin-wake-cmd2` (emulators, default off) re-arms the guard pair `0x01A17846/47` to 1
+   (the B7 receiver `0x731962` success shape — forcing the state the missing vcom producer
+   would produce, 2c item 1 inside the item 4 lineage) and fires one more tail-driven slot.
+   Run `gate-standin-e9817-wake-c1` (verdict reached, CONTROL 5752 identical =
+   deterministic): fire 1 unchanged; fire 2's producer side exact (not-idle warning
+   `head 26 != tail 27` — consumption never advanced the head; slot f(28) = `0x3f82c80`,
+   tail -> 28, flag + doorbell) but **no chain hit after seq 12** — the scan (pinned at
+   n = 27, consumed) never looks at f(28). New facts: the B7 receiver IS called once in the
+   window (icount 294314, epoch 36010; result not gated — partial E9816 [U] answer) and
+   RXPOST hit a second time (icount 143917, NOT the wake path; identity [U]). Record:
+   [E9817](../evidence/9817-a6700-the-second-standin-fire-was-injected-exactly-but-the-guest-never-consumed-it-the-high-head-word-stays-at-26-and-the-scan-is-pinned-to-head-plus-1.md),
+   claim C9427. **Next action (E9818):** static — `a6700_binsearch consts --cp` for the
+   0x03F82000 construction pattern + typed decode of the ack path `0x55F5AA..0x55F5B6` /
+   scan call sites `0x55F558`/`0x55FC6C` / empty path `0x55FC86` for the head-advance (or
+   receive-index-driven) consumption; run — gates on SCAN `0xBD25AE` + RXPOST + a rung save
+   to read back head/tail/receive-index/flag after both fires. F31-H28 stays open; the
+   repeat stand-in needs the named head-advance mechanism before it can deliver.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

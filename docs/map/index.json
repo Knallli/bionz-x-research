@@ -7747,7 +7747,8 @@
         "C9423",
         "C9424",
         "C9425",
-        "C9426"
+        "C9426",
+        "C9427"
       ],
       "inactive_claims": [
         "C49",
@@ -57650,6 +57651,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9817": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9427",
+        "file": "9817-a6700-the-second-standin-fire-was-injected-exactly-but-the-guest-never-consumed-it-the-high-head-word-stays-at-26-and-the-scan-is-pinned-to-head-plus-1.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67240,6 +67250,9 @@
       "qemu-a6700"
     ],
     "9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md": [
+      "qemu-a6700"
+    ],
+    "9817-a6700-the-second-standin-fire-was-injected-exactly-but-the-guest-never-consumed-it-the-high-head-word-stays-at-26-and-the-scan-is-pinned-to-head-plus-1.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
