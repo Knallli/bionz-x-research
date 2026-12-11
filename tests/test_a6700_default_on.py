@@ -50,6 +50,7 @@ CP_HW_ON = {
     "cp-link-dram-write": "cp_link_dram_write", "cp-mtg-status": "mtg_status",
     # owner decision 2026-12-10: models are integrated default on from one firmware-derived contract
     "cp-vph-pnl-frame": "vph_pnl_frame",    # E9644
+    "cp-vph-line-frame": "vph_line_frame",  # E9797
     "cp-camv-sync": "camv_sync",            # E9767
     "cp-mtg-ref-tick": "mtg_ref_tick",      # E9770
 }

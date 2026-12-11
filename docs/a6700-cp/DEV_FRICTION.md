@@ -548,3 +548,20 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   argv). It located the VPH_PNL / camv-sync `=on` preset lines in
   `tools/research/a6700_gate_run.py`. No project tool covers "find which
   preset passes a given cp option", hence the ad-hoc helper.
+
+## 2026-12-11 (E9797): the option-manifest generator rejects the cp-front-media [contract] tag; cp-vph-line-frame waits for the next regeneration
+
+- `emulators/qemu-a6700/options_manifest.py` allows only the group tags
+  `model`, `stand-in`, `diagnostic`, `param`, `harness` (the first token of a
+  property description). The `cp-front-media` description (introduced by
+  `1aadf24`/E9789 without regenerating `a6700_options.json`) starts with
+  `[contract]` - an invalid tag - so `python3 options_manifest.py` aborts with
+  `unknown group tag(s) ['contract']` and the generator has been broken since
+  E9789 (the committed manifest already lags the source). The E9797
+  `cp-vph-line-frame` model (a valid `[model]` tag) therefore cannot enter the
+  manifest this round. The `[contract]`->`[param]` fix touches another
+  feature's property and needs a rebuild + re-run for source/binary/receipt
+  consistency, so it is deferred to a dedicated round; `cp-vph-line-frame`
+  enters the manifest at the next regeneration. The research-side consumers
+  (`a6700_layout.option_groups`, `test_a6700_layout`) use synthetic fixtures,
+  so the focused checks are unaffected.

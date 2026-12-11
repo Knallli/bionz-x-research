@@ -270,7 +270,7 @@ the scanout draw count, not the ring head.
   prescale alternative was considered and set aside. Camera discriminator not
   performed (no camera access). Emulators `da38918` upgrades the
   `CP_CAMV_CLK_HZ` comment (comment-only). Residual [U]/[A] not rung-relevant.
-- **F29-H10 progressed by E9795 (static decode, no new run, row stays open):**
+- **F29-H10 progressed by E9795 (static decode, no new run; row later decided by E9797):**
   the unit-2 router walker `FUN_006A78A6` reads each 5-word header as
   `(A, B, C, record_ptr)` — records bind by the ptr field, not index — so
   **input 16 ↔ record `0x16E7088` ↔ sys-event 1** (stub `0x6A789A`) on unit-2
@@ -295,6 +295,7 @@ the scanout draw count, not the ring head.
   and the input-15 source is a **hardware mux config, not a table lookup** (why
   E9779 found no reader). [U] narrowed (source is one of eight G13_VPH pins;
   tables located; link is a mux) not resolved. Pin naming, not gating.
+- **F29-H10 DECIDED by E9797 (model implemented default-on + e9797-c1 discovery run, `RUN_EXIT=0`; supersedes the E9795 deferral):** the `cp-vph-line-frame` model is implemented in `sony-a6700-cp.c` (emulators, default-on, `CP_DEFON_VPH_LINE_FRAME = 1<<6`) and the run receipt confirms the contract end to end — it advances MTG **VFC3 MAIN_L `0xF54114BC`** (low 24 bits) and pulses **unit-2 input 16** per VPH_LINE tick, riding the shared `cp-vph-sync` tick [A] (VPH_LINE shares VPH_PNL's period word 0x800DBF23). e9797-c1 (`--preset e9772-head`, `--epoch 34800`, QBIN `fm-e9789` sha `dbbf7561…`, `--cold`; `--gates-cp`/`--trace` omitted per F-100 — the model self-logs to CP stderr): `VFC_EN 0x28d` bit 3 set (matching the boot-init enable at `0x671C5E`), **VFC3 counts 1:1 with frames** (frame 2000 → `0x7d0`), frame period exactly **16 683 333 ns = 59.94 Hz = 54 MHz / 900 900 clocks** (E9648 clock model receipt-confirmed), **input 16 raised every frame** (channels 0x20 = channel 5, status 0x60 then 0x64) per E9795. Row → `supported`. Reverses the E9795 deferral under the owner model-contract pre-authorization + emulators AGENTS.md section 10. Physical wiring behind input 16 (exact VPH_LINE source pin, DevPanel-row-1 consumer) stays open at F29-H5. **Option manifest not regenerated** — `options_manifest.py` is pre-existingly broken by `cp-front-media`'s invalid `[contract]` tag (E9789); the `[contract]`→`[param]` fix is deferred to a dedicated round.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are

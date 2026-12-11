@@ -7727,7 +7727,8 @@
         "C9402",
         "C9403",
         "C9405",
-        "C9406"
+        "C9406",
+        "C9407"
       ],
       "inactive_claims": [
         "C49",
@@ -57450,6 +57451,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9797": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9407",
+        "file": "9797-a6700-the-cp-vph-line-frame-model-is-implemented-default-on-and-the-e9797-c1-receipt-confirms-vfc3-counts-vph-line-frames-1-1-at-59-94-hz-and-unit-2-input-16-is-raised-per-frame.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66980,6 +66990,9 @@
       "qemu-a6700"
     ],
     "9796-a6700-the-pbl-aic-port-name-table-is-located-258-debug-name-pointers-the-eight-vph-pins-are-g13-vph-r1-r3-r4-r5-r7-r8-r9-r10-and-the-router-input-numbering-is-separate.md": [
+      "qemu-a6700"
+    ],
+    "9797-a6700-the-cp-vph-line-frame-model-is-implemented-default-on-and-the-e9797-c1-receipt-confirms-vfc3-counts-vph-line-frames-1-1-at-59-94-hz-and-unit-2-input-16-is-raised-per-frame.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
