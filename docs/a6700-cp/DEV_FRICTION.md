@@ -579,3 +579,15 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   in its strings; the consistency run e9799-c1 reproduces the e9797-c1 receipts.
 - No new tool was needed; the recipe reused the saved `e9797_run.sh` with the
   QBIN swapped (`notes/e9799/scripts/e9799_c1_run.sh`).
+
+## 2026-12-11 (E9800): no word-dump mode for a raw literal cluster; 20-line dumper written
+
+- The E9800 CP-side check needed to read the literal cluster at cpapp-b.bin
+  file offsets `0xCD1C30..0xCD2CB8` as 32-bit words to decide whether the
+  `0x4B7` hits form a queue-registration table (they do not - a sorted ID data
+  table). `a6700_disasm strings-at` reads NUL-terminated strings and words at
+  one address but has no `--count`/range word-dump mode, and `a6700_binsearch`
+  reports literal offsets without their contents. The gap was filled with
+  `notes/e9800/scripts/e9800_literal_table.py` (struct.unpack over the range,
+  path/base taken from `a6700_address_map`). A range word-dump subcommand
+  would remove this friction class.

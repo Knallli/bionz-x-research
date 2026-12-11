@@ -486,3 +486,27 @@ name = "str_front_resource_mp_names"
 data = true
 comment = "'Front Resource MP Initialize\\0Front Resource MP Exit\\0ResHW: [Stop...' at file 0x458C91."
 evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x133980
+name = "Msg_Record_Pack_8Field"
+comment = "Packs (w0..w7) into a 16-byte stack record (byte, byte, half, half, half, word, half, half) and tail-sends via stub 0x33818(w0, rec); 599 xref call sites - the generic AP-side message builder. E9800."
+evidence = ["E9800"]
+
+[[program.av_cam.function]]
+addr = 0x133818
+name = "Board_Queue_Post_0x8F013A"
+comment = "(type, rec16): builds literal qid 0x008F013A (movk pair), allocates via stub 0x2F028(0x8F013A, buf, 0x30, 0), header {2, 0x283, type, 0x10}, service 0x910042 via stub 0x2EFC4, memcpy 16 B, release via 0x2F0A0; the AP-local board/telemetry queue post. E9800."
+evidence = ["E9800"]
+
+[[program.av_cam.function]]
+addr = 0x133D40
+name = "Key_Family_Sender_4A7_4B7"
+comment = "Query chain 0x36818 / 0x371E0 / stub 0x2F078(0x2A, 0x283, out) then posts key family 0x4A7/0x4A8/0x4B7 (shape {0x40|0x80, 0, 0x8000, 0x34, 6, payload}) via packer 0x33980 + post 0x33818; NOT the CP display update-request producer (0x902804B7 never built here). Single caller wrapper 0x133CCC. E9800."
+evidence = ["E9800"]
+
+[[program.av_cam.function]]
+addr = 0x31A190
+name = "Key_Family_Sender_2A6_4B7"
+comment = "Repeated block sender: key family 0x2A6/0x2AA/.../0x4B7 (shape {0x68, 2, 3, 3, obj, string-ptr}) through packer 0x33980 + post 0x33818 to 0x8F013A; single caller 0x31A090. E9800."
+evidence = ["E9800"]

@@ -312,3 +312,16 @@ owner_note = "DECIDED at the E9792 follow-through (modelled boundary, no value f
 kind = "static"
 tool = "static first: check the lineage binary (bins/lensdet-1521a1ee) machine options for sd-slot/sd-card-detect/cp-front-media (emulators checkout hw/arm/sony-a6700.c) and the M0/E9461 fixture recipe; then a bounded cold gate run with the E9782 gate file plus card-insert timing; no host-written navigation - the card fixture is a hardware model, not an AP command"
 text = "Exercise the front-command chain once in co-sim: card activation makes the AP issue the command, the CP landing runs, and the run receipt names the first exercised link. No value is forced."
+
+[[hypothesis]]
+id = "F31-H24"
+statement = "Opened by E9800 (the E9791 wake boundary, AP side searched): no AP image constructs the display update-request qid 0x902804B7 - the whole usr_full tree has 0 literals and 0 movz/movk pairs (appFw.so's 22 lone low halves stay unpaired even at window 32), av-cam.bin has 0 sites although it builds the sibling CP relay qids 0x902808AD/0x902808C1 as constants (E9780 relay/handler sites), and vmlinux.bin has 0 construction sites. The av-cam 0x4B7 key sites (0x1033D40 family 0x4A7/0x4A8/0x4B7; 0x21A190 family 0x2A6..0x4B7) post AP-local report records to 0x8F013A via packer 0x1033980 + post helper 0x1033818 (header {2, 0x283, type, 0x10}, service 0x910042) - a different ID space. The CP wake producer's caller 0x730BBA is a bare display-service vtable entry (0x73218C + CA task 0x73225C, no message args), so display operations enter the CP through the service dispatch as commands. [I] The producer is scoped outside the scanned AP set: sub-micro (the L3 lineage names sub-micro ObjPower 0x0059000E as an external producer class; no sub-micro firmware is a repository input), or a run-time-built AP qid, or a CP-internal relay."
+status = "open"
+evidence_for = ["E9800"]
+evidence_against = []
+owner_note = "[O] static only (E9800): the full AP sweep is negative and av-cam is excluded by its own sibling-qid constants. Next: name the CP-side dispatch that invokes the display-service vtable entries (which router/service id maps to the 0x730BBA family - CA_Service_Vtable_Build 0xAF7E88 / the 0x47->0x49 router is the family precedent), check whether that router's registrations name an AP-side command family, then choose between an AP osal send-waist run gate and the sub-micro boundary. No value is forced."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "static: xrefs/disasm of the display-service vtable registrations in cpapp-b.bin (the 0x730BBA family's interface table and its registering builder), then the router that dispatches into it; a6700_refs who on the interface table address; bounded run with a gate on the AP osal send waist (av-cam 0x1033818-shaped sender or the AP uipc send) only if the static pass leaves the stimulus family ambiguous"
+text = "Name the CP-side command router behind the display-service vtable entries and the external producer family it serves (AP command id vs sub-micro), or record the boundary that the wake source is outside the simulated AP+CP images."

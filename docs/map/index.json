@@ -7730,7 +7730,8 @@
         "C9406",
         "C9407",
         "C9408",
-        "C9409"
+        "C9409",
+        "C9410"
       ],
       "inactive_claims": [
         "C49",
@@ -57480,6 +57481,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9800": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9410",
+        "file": "9800-a6700-every-ap-image-is-negative-for-the-display-update-request-qid-0x902804b7-and-av-cam-is-excluded-by-its-own-sibling-qid-constants.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67019,6 +67029,9 @@
       "qemu-a6700"
     ],
     "9799-a6700-the-cp-front-media-contract-tag-is-fixed-to-param-the-option-manifest-regenerates-and-the-tagfix-binary-reproduces-the-e9797-c1-receipts.md": [
+      "qemu-a6700"
+    ],
+    "9800-a6700-every-ap-image-is-negative-for-the-display-update-request-qid-0x902804b7-and-av-cam-is-excluded-by-its-own-sibling-qid-constants.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

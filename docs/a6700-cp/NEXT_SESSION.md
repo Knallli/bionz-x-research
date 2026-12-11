@@ -322,6 +322,21 @@ the scanout draw count, not the ring head.
   F29-H5 (input-15 physical mux wiring — narrowed by E9796, pin naming not gating) and F29-H7 (a
   CP-side K = 3 producer — AP writes K = 0 in every mode, E9622). Cheapest discriminator per the row
   table; no run is implied by any of them today.
+- **F31-H24 OPENED by E9800 (static, no run): the display update-request producer is scoped
+  outside the scanned AP set.** Whole-tree `a6700_binsearch qid` of `usr_full`: 0 pairs of
+  `0x902804B7` (appFw.so's 22 lone low halves stay unpaired at window 32); `av-cam.bin`: 0 sites —
+  and av-cam is **excluded** because it builds the sibling CP relay qids `0x902808AD`/`0x902808C1`
+  as constants (the E9780 relay/handler sites); `vmlinux.bin`: 0 sites. The av-cam `0x4B7` key
+  sites (families `0x4A7/0x4A8/0x4B7` at `0x1033D40`, `0x2A6..0x4B7` at `0x21A190`) post AP-local
+  report records to `0x8F013A` (packer `0x1033980`, post helper `0x1033818`, header `{2, 0x283,
+  type, 0x10}`, service `0x910042`) — a different ID space. The CP wake producer's caller
+  `0x730BBA` is a bare display-service vtable entry, so display operations enter the CP as
+  dispatched commands. Ranked candidates [I]: sub-micro (the L3 lineage names sub-micro `ObjPower`
+  `0x0059000E` as an external producer class; no sub-micro firmware is a repository input), a
+  run-time-built AP qid (needs an AP osal send-waist gate), or a CP-internal relay. Next:
+  name the CP-side router behind the display-service vtable (`CA_Service_Vtable_Build 0xAF7E88` /
+  the 0x47->0x49 router is the family precedent). Record:
+  [E9800](../evidence/9800-a6700-every-ap-image-is-negative-for-the-display-update-request-qid-0x902804b7-and-av-cam-is-excluded-by-its-own-sibling-qid-constants.md).
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
