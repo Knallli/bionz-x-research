@@ -7758,7 +7758,8 @@
         "C9434",
         "C9435",
         "C9436",
-        "C9437"
+        "C9437",
+        "C9438"
       ],
       "inactive_claims": [
         "C49",
@@ -57760,6 +57761,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9832": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9438",
+        "file": "9832-a6700-the-co-sim-resume-gpe0-draws-are-window-limited-30-to-55-and-the-window-crashes-at-boundary-46307-on-the-same-3880-byte-stuck-frame-as-the-cold-path.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67383,6 +67393,9 @@
       "qemu-a6700"
     ],
     "9831-a6700-the-co-sim-resume-silence-is-a-launch-configuration-confound-not-binary-opts-or-barrier-the-env-file-recipe-executes-the-ap-today-e9829-and-e9830-corrected.md": [
+      "qemu-a6700"
+    ],
+    "9832-a6700-the-co-sim-resume-gpe0-draws-are-window-limited-30-to-55-and-the-window-crashes-at-boundary-46307-on-the-same-3880-byte-stuck-frame-as-the-cold-path.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
