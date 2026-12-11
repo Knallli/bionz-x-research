@@ -308,6 +308,34 @@ daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decisio
     over epochs 36010..41007; model decision after that (CP SIO completion, default-on with `=off`, RX = idle
     level as an explicit assumption). Record: [E9821](../evidence/9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md).
 
+14. **E9822: the `0x740017` receiver IS named (a CP-local radix-dispatched SIO service that runs in co-sim) and
+    the id-4 timeout mechanism is explained (row F31-H31, claim C9432); E9821's "far side" reading is corrected
+    in place.** Static init fn `0xBDC424` registers service `0x740017` via `Osal_RegSyncMsgQueueCb 0x558884`
+    (KEY 0x17 into radix `0xBCEF53A`, dispatcher `0xBCF7D5`, handler `0x5795C4` = the `[SIO]` service handler,
+    context base `0x19CC890`); the registration ran in co-sim (`gate-e9821-reg-cold` hit=30). Run
+    `gate-e9822-xfer-cold` (cold, epoch 12000): 702 sync sends to `0x740017` (`0x701FFB` x699 fn `0x701EC6`,
+    `0x3E2B93` x2, id-4 `0x731EEF` x1, all `r2=r3=0`); handler `0x5795C4` called 702x all via radix `0xBCF7F3`,
+    exactly one carrying the id-4 msg (`r0=0x1E1D358`); id-4 send ic 357410883 -> return status 3 at ic
+    590340514 (~5000 epochs); callback `0x731C3C` hits=0. Handler semantics: copy `0x30` B to context slot
+    `0x19CC894+type*0x40`, `msg[0x38]` -> `[0x19CCA14+type*4]`, post outbound queue (type table `0xE7EF64`:
+    type 0..4 -> `0x74007F..83`, reply `0x74001A..1E`) via `0x557294`, free msg, ret 2. The sync send dispatches
+    LOCALLY via radix (the transport branch `0x558DD4`/`0x55E924` is the other qid range: XFER 358 hits from
+    `0x347F2D`/`0x6A7F79`, none on `0x740017`). **The id-4 request is posted to an outbound queue that has no
+    consumer** (`pbl_sio_start 0x578C14` never runs) -> ~5000-epoch timeout; the wake never fires because the
+    transfer never leaves the CP. Static register window: driver family `0x578900..0x57A620` builds
+    `0xF1005000/5008/5100/6004/7000/8004/9000/A004` (movw+movt; `0x578C74` inside `pbl_sio_start`);
+    `INT_NO_SIO0..4` strings at `0x5792CC/0x5798EC/0x579934/0x579D68/0x579DA8`; transfer fn `0x57A42C`
+    ('send sio packet'/'callback wait'/'ch%d timeout'/'ret (%d) response %llu[us]') has no MMIO. **Correction:**
+    dispatch is CP-local; the far side (INVENTORY X2 Bonobo / X1 Darwin) is the SIO-bus peer for transfer
+    completion, not dispatch; the vcom region peer (F31-H28) and the SIO bus peer are distinct. Ledger: add
+    `Osal_RegSyncMsgQueueCb`, `Sio_Service_Register`, `Sio_Service_Handler`, `Pbl_Sio_Start`,
+    `Sio_Packet_Send_Wait`. **Next action (E9823):** one static pass - decode the SIO channel/ISR functions
+    (`pbl_sio_open 0x5789xx`, the `ena_int`/`dis_int` family, `0xBDC212`) for per-register semantics of the
+    `0xF1005000` window, the `INT_NO_SIO0..4` -> GIC mapping and the start order; then the model decision (CP SIO
+    completion, default-on with `=off`; the SIO peer X1/X2 is absent from every input, so the reply stays `[A]`
+    (idle level) or an opt-in stand-in - owner decision). Record:
+    [E9822](../evidence/9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md).
+
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
 ## F31 live-view path (E9768..E9770, 2026-12-10): current stop and next step

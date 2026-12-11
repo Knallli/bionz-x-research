@@ -7752,7 +7752,8 @@
         "C9428",
         "C9429",
         "C9430",
-        "C9431"
+        "C9431",
+        "C9432"
       ],
       "inactive_claims": [
         "C49",
@@ -57700,6 +57701,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9822": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9432",
+        "file": "9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67305,6 +67315,9 @@
       "qemu-a6700"
     ],
     "9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md": [
+      "qemu-a6700"
+    ],
+    "9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
