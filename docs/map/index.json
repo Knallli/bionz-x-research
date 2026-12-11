@@ -7720,7 +7720,8 @@
         "C9394",
         "C9395",
         "C9396",
-        "C9398"
+        "C9398",
+        "C9399"
       ],
       "inactive_claims": [
         "C49",
@@ -57370,6 +57371,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9789": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9399",
+        "file": "9789-a6700-the-front-media-contract-fires-and-the-board-daemon-init-runs-but-the-monitor-task-is-never-scheduled-the-vtable-slot-1-creator-stays-the-single-link.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66876,6 +66886,9 @@
       "qemu-a6700"
     ],
     "9788-a6700-the-slot-and-input-byte-contracts-are-decoded-route-guards-read-slot-bytes-1-3-and-the-arming-setter-plus-input-writer-stay-the-single-remaining-link.md": [
+      "qemu-a6700"
+    ],
+    "9789-a6700-the-front-media-contract-fires-and-the-board-daemon-init-runs-but-the-monitor-task-is-never-scheduled-the-vtable-slot-1-creator-stays-the-single-link.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

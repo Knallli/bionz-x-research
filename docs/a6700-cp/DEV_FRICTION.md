@@ -510,3 +510,17 @@ No project tool answers "which caller functions send on queue X" over a run's
 drove the E9786 correction (zero sends on 0x92A2482F). A generic
 `--queue 0x...` flag on the h21 script (or a tools.research sender-stats tool) would
 retire the helper.
+
+## 2026-12-11 (E9789) — bg-guard pattern blocking replaced by auto-backgrounding (user-authorized)
+
+The harness-side bg-guard blocked every bash command whose text merely *mentioned* the
+gate-run tool (even `grep`), and killed long commands at the 300 s limit. User
+authorization 2026-12-11: adapt the plugin. `~/.pi/agent/extensions/bg-guard.ts` now
+wraps every bash call: the command runs in the foreground and, if still running after
+~120 s (override `PI_BG_GRACE_S`), is **moved to the background - never killed** -
+with the job id reported (a detached supervisor keeps the log and appends the exit
+marker; `bash_bg_status` handles the pid-null jobs). No process-name filtering remains;
+only true stdin-waiters are still blocked. Verified standalone (fast path mirrors the
+exit code; slow path survives the tool call and the watcher reports the real code).
+Needs `/reload` to take effect in a running session. Until then the interim workaround
+for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_check_gate_run_tests.py`.

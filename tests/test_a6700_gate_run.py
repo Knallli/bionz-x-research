@@ -593,19 +593,22 @@ class MachineOptTests(unittest.TestCase):
 
     def test_sd_card_inputs(self):
         # E9783: --sd-card sets A6700_SD (AP runner overlay + drive) and adds the AP machine options.
+        # E9789: it also returns the CP front media contract option (caller dedupes).
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             fixture = Path(d) / "card.raw"
             fixture.write_bytes(b"\x00" * 16)
-            env, add, notes = gr.sd_card_inputs(str(fixture), [])
+            env, add, cp_add, notes = gr.sd_card_inputs(str(fixture), [])
             self.assertEqual(env, {"A6700_SD": str(fixture.resolve())})
             self.assertEqual(add, ["sd-slot=on", "sd-card-detect=on"])
+            self.assertEqual(cp_add, [f"cp-front-media={gr.SD_FRONT_MEDIA_MS}"])
             self.assertTrue(any("A6700_SD=" in n for n in notes))
+            self.assertTrue(any("cp-front-media" in n for n in notes))
             # options the caller already gave are not duplicated
-            env, add, _ = gr.sd_card_inputs(str(fixture), ["sd-card-detect=on", "x=1"])
+            env, add, _, _ = gr.sd_card_inputs(str(fixture), ["sd-card-detect=on", "x=1"])
             self.assertEqual(add, ["sd-slot=on"])
             # no --sd-card: nothing
-            self.assertEqual(gr.sd_card_inputs(None, []), ({}, [], []))
+            self.assertEqual(gr.sd_card_inputs(None, []), ({}, [], [], []))
             # a missing fixture is a named error
             with self.assertRaises(gr.GateRunError):
                 gr.sd_card_inputs(str(Path(d) / "missing.raw"), [])

@@ -396,6 +396,8 @@ records = [
   "E9787",
   # E9788 (static, 2026-12-11): slot/input byte contracts decoded - slot +0/+1/+2/+3/+0x0C/+0x0D, input record +0/+1/+2; arming setter + input writer stay the single link (claim C9398).
   "E9788",
+  # E9789 (contract + finding run, 2026-12-11): co-sim front-media contract (emulators 1aadf24, cp-front-media=16000 via --sd-card) fires with a receipt in run e9789-c1; coverage shows daemon init ran (Config_Load/Services_Register x1, Event_Post x12) but Board_Monitor_Task 0xBFC908 is never scheduled - vtable-slot-1 creator is the new single link (claim C9399).
+  "E9789",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -6616,3 +6618,10 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9788 [O static, 2026-12-11]: the slot and input byte contracts of the E9787 dispatcher are decoded. Slot array 0x16B2150 (stride 0x10, 0x42 entries): +0 pending (set by Front_Event_Slot_Set 0xBFC9EE under guard +2==0; 20 callers incl. the RM-hold family 0x58BC78/0x58BCB0/0x58BD68), +1 route-A guard (0xBFCA2E), +2 slot-free guard, +3 route-B guard (0xBFCC1A; media pair index 6 -> byte 0x16B21B3), +0x0C retry counter (saturating increment 0xBFCB9E, clear 0xBFCBC2), +0x0D event state (0xBFCC66). Input array 0x16B2570 (stride 8, 0x3a entries): +0 state (0xBFCAC8), +1 clear gate (0xBFCAA4 clears +0 only when +1==0), +2 enable (0xBFCB1C); the 0x1458A8.. binsearch hits are misalignment FPs. Incidental: FUN_00590784 = Hw_Resource_Mode_Set (mode 0..5, table 0xE827C8, current mode = blob+0x18) - the blob's 7 records are mode records, not a slot mapping. Single remaining link for F31-H23: the arming setter for slot bytes +1/+3 and the writer of the input state (no direct constant writers; setters compute through entry pointers)."
 evidence = ["E9788"]
+
+[[claim]]
+id = "C9399"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9789 [A contract + O run/static, 2026-12-11]: the co-sim front-media model contract is implemented and fires. Emulators 1aadf24 adds CP machine property cp-front-media (uint32 ms, 0 = off); at fire time the machine writes the bytes a hardware input writer would leave - slot 6 pending 0x16B21B0=1, route-B guard 0x16B21B3=1, event state 0x16B21BD=1, route-B buffer 0x10BA3C0..C3 = {02 00 02 00} - plus an error_printf receipt; the harness --sd-card passes cp-front-media=16000 (card-present default semantics). Finding run e9789-c1 (34800 epochs): the receipt lands in cp/stderr.log; coverage shows the daemon init ran to completion (Board_Config_Load x1, Board_Services_Register x1, Board_Event_Post x12 at boot) but NO block of Board_Monitor_Task 0xBFC908, routes A/B, Board_Input_Scan, Front_Media_Event_Handler or Front_Media_Notify_Send ever executes (4/4 gates zero, control 6198 hits); the AP sees no front event (expected). Statics: Route B's only caller is the monitor task (E9787 holds); 0xBFC909 is vtable slot 1 of interface table 0xE82790 (no direct caller); daemon init 0x58CA84 (posts 0x9F/0xA0 around the service registrations) calls the undecodable 0x58FD38 region via blx - the task-creation candidate. New single link for F31-H23: what creates/schedules the board monitor task (created suspended? capability flag?). The RAM watch cannot see address_space_rw writes by construction - noted as an observation gap, not a failure proof."
+evidence = ["E9789"]

@@ -2105,12 +2105,6 @@ comment = "Board-state query SERVICE on sync mailbox 0x92A2482F (registered at 0
 evidence = ["E9786"]
 
 [[function]]
-addr = 0xBFC908
-name = "Board_Monitor_Task"
-comment = "Periodic board monitor task (zero static callers = registered entry): FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10)."
-evidence = ["E9787"]
-
-[[function]]
 addr = 0x58C2B0
 name = "Board_Input_Scan"
 comment = "Board input scan/diff machine (called by Board_Monitor_Task with the 0xE820A0 pair table): current input words 0x1A11E08../0x1A11E44..59 vs previous words 0x1A11F5E../0x1A11F60..90; on change FUN_00BFCAA4 (clear) / FUN_00BFCBC2 (set) on the slot family + Board_Event_Post codes 0x95..0x9A; guard (_DAT_01ACDD9C & 3) selects the mount variant; pair dispatch over 0xE820A0 (guard 0xBFCB1C, loop 1..0x39)."
@@ -2175,3 +2169,15 @@ addr = 0x590784
 name = "Hw_Resource_Mode_Set"
 comment = "HW-resource mode switch (mode 0..5): record groups from table 0xE827C8 (stride 0xC), register specs from 0x1A12250-2; current mode word = blob+0x18 (0x11C6BE8); strings ResHW__NmlBwlimitSel get/set/restore_err; sole caller FUN_004D8004. The blob's 7 records are mode records, not a slot mapping."
 evidence = ["E9788"]
+
+[[function]]
+addr = 0x58CA84
+name = "Board_Daemon_Init"
+comment = "Board daemon init (called on the boot chain): posts Board_Event_Post(2,0,0x1D,0x9F), registers via 0x58BBF0(0,&0x50), Board_Config_Load 0xBF17DE, 0x58C9C8, 0xBFD84E, 0x58C8A4, Board_Services_Register 0xBF2288, 0xBFCE40, 0xBFB6BC, 0xBFDB40, blx to the undecodable 0x58FD38 region (task-creation candidate for the monitor task), 0xBFD6EE, 0xBFDABE, posts (2,0,0x1D,0xA0), tail-call 0x58BBF0(1,&0x50). Run e9789-c1 coverage: executed (Config_Load x1, Services_Register x1, Event_Post x12 at boot)."
+evidence = ["E9789"]
+
+[[function]]
+addr = 0xBFC908
+name = "Board_Monitor_Task"
+comment = "Periodic board monitor task: FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10). E9789: entry 0xBFC909 is vtable slot 1 of interface table 0xE82790 (no direct caller; the object instantiation path runs through the undecodable 0x58FD38 region called by Board_Daemon_Init 0x58CA84); run e9789-c1 coverage shows the body is NEVER scheduled in the co-sim boot even though the daemon init completes - the task creator/scheduler is the open link."
+evidence = ["E9789"]

@@ -1224,9 +1224,13 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     cp_opts = check_opts([o for o in preset.get("cp_opts", []) if o.split("=", 1)[0] not in given_names] + given,
                          "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
-    sd_env, sd_add, sd_notes = sd_card_inputs(getattr(args, "sd_card", None), ap_opts)
+    sd_env, sd_add, sd_cp_add, sd_notes = sd_card_inputs(getattr(args, "sd_card", None), ap_opts)
     if sd_add:
         ap_opts = ap_opts + check_opts(sd_add, "--sd-card")
+    cp_have = {o.split("=", 1)[0] for o in cp_opts}
+    sd_cp_new = [o for o in sd_cp_add if o.split("=", 1)[0] not in cp_have]
+    if sd_cp_new:
+        cp_opts = cp_opts + check_opts(sd_cp_new, "--sd-card")
     environ.update(sd_env)
     notes += sd_notes
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts,
@@ -1862,7 +1866,10 @@ def cp_opt_tokens(opts: List[str]) -> List[str]:
     return [t for o in opts for t in ("--qemu-arg=-machine", f"--qemu-arg={o}")]
 
 
-def sd_card_inputs(sd_card: Optional[str], ap_opts: List[str]) -> Tuple[Dict[str, str], List[str], List[str]]:
+SD_FRONT_MEDIA_MS = 16000  # E9789: CP front media contract fire time (guest ms) default with --sd-card
+
+
+def sd_card_inputs(sd_card: Optional[str], ap_opts: List[str]) -> Tuple[Dict[str, str], List[str], List[str], List[str]]:
     """``--sd-card`` (E9783): the AP runner's ``A6700_SD`` input plus the machine options it needs.
 
     The AP-side runner (a6700_run) reads ``A6700_SD``, creates the per-run ``sd.qcow2`` overlay
@@ -1871,19 +1878,25 @@ def sd_card_inputs(sd_card: Optional[str], ap_opts: List[str]) -> Tuple[Dict[str
     through ``--ap-opt`` (AP_STANDINS -> the harness base ``--machine-opts``), never through
     CP_MORE - the CP machine would refuse the unknown properties at startup. ``A6700_SD`` is not
     one of the managed/legacy variables, so it reaches the harness and the AP runner by
-    inheritance. Returns (env additions, new AP options not already given, notes).
+    inheritance. E9789: a present card also arms the CP-side front media contract (CP machine
+    property ``cp-front-media``, default fire time :data:`SD_FRONT_MEDIA_MS` guest ms after CP
+    init) through the returned CP additions - the caller dedupes against ``--cp-opt``/preset
+    options, so an explicit value wins. Returns (env additions, new AP options not already
+    given, new CP options, notes).
     """
     if not sd_card:
-        return {}, [], []
+        return {}, [], [], []
     path = Path(sd_card).expanduser()
     if not path.is_file():
         raise GateRunError(f"--sd-card: fixture image not found: {sd_card}")
     resolved = path.resolve()
     have = {o.split("=", 1)[0] for o in ap_opts}
     add = [o for o in ("sd-slot=on", "sd-card-detect=on") if o.split("=", 1)[0] not in have]
+    cp_add = [f"cp-front-media={SD_FRONT_MEDIA_MS}"]
     notes = [f"--sd-card: A6700_SD={resolved} (AP runner overlay + drive); machine options added: "
-             + (", ".join(add) if add else "none (already given)")]
-    return {"A6700_SD": str(resolved)}, add, notes
+             + (", ".join(add) if add else "none (already given)")
+             + f"; CP contract: cp-front-media={SD_FRONT_MEDIA_MS} (E9789, caller dedupes)"]
+    return {"A6700_SD": str(resolved)}, add, cp_add, notes
 
 
 def _recorded_identity(manifest: Path) -> dict:

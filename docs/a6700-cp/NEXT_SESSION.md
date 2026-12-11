@@ -221,6 +221,23 @@ the scanout draw count, not the ring head.
   input `0x16B2570`: +0/+1/+2 (`0xBFCAC8`/`0xBFCAA4`/`0xBFCB1C`). Blob 7 records =
   HW-resource **mode** records (`0x590784`), not slot mapping. Remaining: arming
   setter for +1/+3 + input-state writer (pointer-computed, no constant sites).
+- **F31-H23 progressed (E9789, committed):** the model contract is **implemented and
+  fires** — emulators `1aadf24` adds CP property `cp-front-media` (ms; slot-6 bytes
+  `0x16B21B0`/`B3`/`BD` + route-B buffer `0x10BA3C0` + `error_printf` receipt);
+  `--sd-card` passes `cp-front-media=16000`. Finding run `e9789-c1` (34800 epochs):
+  receipt lands; coverage shows the daemon init ran to completion (`Board_Config_Load`
+  ×1, `Board_Services_Register` ×1, `Board_Event_Post` ×12 at boot) **but no block of
+  `Board_Monitor_Task 0xBFC908` ever executes — the task body is never scheduled** in
+  the co-sim boot (4/4 gates zero, control 6198). Statics: Route B's only caller is the
+  monitor task; `0xBFC909` = **vtable slot 1** of interface table `0xE82790`; daemon
+  init `0x58CA84` (named `Board_Daemon_Init`, posts 0x9F/0xA0) calls the undecodable
+  `0x58FD38` region via `blx` = the task-creation candidate. Single remaining link
+  (supersedes the E9788 setter [U]): **what creates/schedules the monitor task**
+  (created suspended and message-woken? capability flag?). Next probe: gate the
+  interface-query region (`0x58FD94`/`0x58FEA8`) at boot, or trace which object owns
+  vtable `0xE82790`. Note: the RAM watch cannot see `address_space_rw` writes by
+  construction — an observation gap, not a failure proof. QBIN for the contract:
+  `/home/simon/qemu-a6700-build/fm-e9789/qemu-11.1.4/build/qemu-system-aarch64`.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =
