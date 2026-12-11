@@ -7726,7 +7726,8 @@
         "C9401",
         "C9402",
         "C9403",
-        "C9405"
+        "C9405",
+        "C9406"
       ],
       "inactive_claims": [
         "C49",
@@ -57440,6 +57441,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9796": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9406",
+        "file": "9796-a6700-the-pbl-aic-port-name-table-is-located-258-debug-name-pointers-the-eight-vph-pins-are-g13-vph-r1-r3-r4-r5-r7-r8-r9-r10-and-the-router-input-numbering-is-separate.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66967,6 +66977,9 @@
       "qemu-a6700"
     ],
     "9795-a6700-the-vph-line-input-16-contract-is-decoded-input-16-binds-record-0x16e7088-to-sys-event-1-on-armed-channel-5-and-the-model-stays-deferred.md": [
+      "qemu-a6700"
+    ],
+    "9796-a6700-the-pbl-aic-port-name-table-is-located-258-debug-name-pointers-the-eight-vph-pins-are-g13-vph-r1-r3-r4-r5-r7-r8-r9-r10-and-the-router-input-numbering-is-separate.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

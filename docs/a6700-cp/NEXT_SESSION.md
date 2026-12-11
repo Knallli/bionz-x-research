@@ -284,6 +284,17 @@ the scanout draw count, not the ring head.
   row depends on input 16; the sys-event-1 effect is inert in co-sim). Implement
   mirroring `cp-vph-pnl-frame` (second VPH tick on `0xF54109A8`, VFC3 MAIN_L
   increment, `cp_vphs_set_status(vph,16)`) when a row needs input 16.
+- **F29-H5 progressed by E9796 (static decode, no new run, row stays open):**
+  the PBL AIC port-name tables behind input 15 are **located** — a chip-wide
+  debug string table (VA `0xFA3B53..`) plus a **258-entry pointer table**
+  (VA `0x10E50D4..0x10E54DC`). The eight VPH pins are
+  **G13_VPH_R{1,3,4,5,7,8,9,10}** (indices 233-240) plus a DCD_IP_VPH_R set.
+  The router addresses input 15 as **(group 2, channel 15)** (B=0x4F=2·32+15)
+  while the VPH pins are group **G13** and the table has 258 entries vs 32
+  router inputs, so [I] the router numbering is **separate** from the AIC index
+  and the input-15 source is a **hardware mux config, not a table lookup** (why
+  E9779 found no reader). [U] narrowed (source is one of eight G13_VPH pins;
+  tables located; link is a mux) not resolved. Pin naming, not gating.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
