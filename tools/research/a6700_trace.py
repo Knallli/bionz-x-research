@@ -67,7 +67,7 @@ SIDES = ("cp", "ap")
 REC_BY_VERSION = {
     1: {"cov": 40, "edges": 40, "lastw": 56, "rbw": 32, "mmio": 88, "irq": 40, "watch": 40, "insn": 288},
     2: {"cov": 64, "edges": 48, "lastw": 56, "rbw": 32, "mmio": 88, "irq": 40, "watch": 48, "insn": 288,
-        "sends": 48},
+        "sends": 48, "writers": 48},
 }
 REC = REC_BY_VERSION[2]
 STREAMS = ("irq", "watch", "insn", "sends")
@@ -245,8 +245,28 @@ def parse_window(text: str) -> Tuple[int, int]:
     return int(m.group(1)), int(m.group(2))
 
 
+def trace_extra_args(side: str, environ=None) -> List[str]:
+    """Opt-in plugin arguments from the environment (log-only recording options, F-204, F-208):
+
+    * ``A6700_TRACE_WRITERS=1``: ``writers=on`` (up to 8 distinct writers per word in ``writers.bin``).
+    * ``A6700_TRACE_AP_LASTW_PHYS=LO-HI`` (hex physical RAM range, AP side only): ``lastw_phys=LO-HI``, the
+      last-writer table of AP kernel, module and ``av-cam.bin`` stores keyed by physical address.
+    """
+    env = os.environ if environ is None else environ
+    out: List[str] = []
+    phys = (env.get("A6700_TRACE_AP_LASTW_PHYS") or "").strip()
+    if phys and side == "ap":
+        if not re.fullmatch(r"(?:0x)?[0-9a-fA-F]+-(?:0x)?[0-9a-fA-F]+", phys):
+            raise TraceError(f"A6700_TRACE_AP_LASTW_PHYS={phys!r}: expected hex LO-HI (physical addresses)")
+        out.append("lastw_phys=" + phys.replace("0x", ""))
+    if (env.get("A6700_TRACE_WRITERS") or "").strip() in ("1", "on", "true", "yes"):
+        out.append("writers=on")
+    return out
+
+
 def plugin_args(side: str, out_dir: Path, watches: Sequence[str] = (), insn: Optional[Tuple[int, int]] = None,
-                window: Optional[Tuple[int, int]] = None, dump_every: int = 0) -> List[str]:
+                window: Optional[Tuple[int, int]] = None, dump_every: int = 0,
+                extra: Sequence[str] = ()) -> List[str]:
     args = [f"out={out_dir.as_posix()}", f"side={side}"]
     if dump_every:
         args += [f"dump_every={dump_every}"]
@@ -254,9 +274,10 @@ def plugin_args(side: str, out_dir: Path, watches: Sequence[str] = (), insn: Opt
         args += [f"send={a:x}" for a in send_entries()]
     if side == "cp":
         args += [f"gicc={CP_GICC:x}", f"gicd={CP_GICD:x}"]
-    elif not watches:
-        args += ["mem=off"]          # AP: coverage and edges only unless a watch needs the memory callback
+    elif not watches and not any(e.startswith("lastw_phys=") for e in extra):
+        args += ["mem=off"]          # AP: coverage and edges only unless a watch or lastw_phys needs the memory callback
     args += [f"watch={w}" for w in watches]
+    args += list(extra)
     if insn:
         args += [f"insn={insn[0]:x}-{insn[1]:x}"]
         if window:
@@ -303,7 +324,7 @@ def gate_run_env(args, run_dir: Path, environ: dict) -> Tuple[Dict[str, str], Li
     notes = [f"trace plugin {plugin} sha256 {hashlib.sha256(plugin.read_bytes()).hexdigest()[:16]} (log-only)"]
     for side in sorted(sides):
         pargs = plugin_args(side, run_dir / side / "trace", watches[side], insn if side == "cp" else None, window,
-                            dump_every)
+                            dump_every, trace_extra_args(side, environ))
         toks = runner_tokens(plugin, pargs, side)
         key = f"{side.upper()}_MORE"
         out[key] = f"{environ[key]} {toks}" if (environ.get(key) or "").strip() else toks
@@ -581,19 +602,21 @@ class PyEngine:
     def diff(self, other: Path, limit: int = 0, ignore_proc: bool = False) -> dict:
         return diff_dirs(self.d, Path(other), limit, ignore_proc)
 
-    def sends(self, ident: int = -1, limit: int = 0) -> dict:
+    def sends(self, ident: int = -1, limit: int = 0, ic: Optional[Tuple[int, int]] = None) -> dict:
         t = Table(self.d, "sends").need()
         groups: Dict[Tuple[int, int], list] = {}
         total = 0
         for i in range(t.n):
-            entry, lr, r0, r1, ic, ns = t.unpack("<QQQQQQ", i)
+            entry, lr, r0, r1, i_c, ns = t.unpack("<QQQQQQ", i)
             if ident >= 0 and r0 != ident and (r0 & 0xFFFF) != ident:
+                continue
+            if ic is not None and not ic[0] <= i_c <= ic[1]:
                 continue
             total += 1
             g = groups.setdefault((entry, r0), [[0, UMAX64, 0, UMAX64, 0, 0], {}])
             v = g[0]
             v[0] += 1
-            v[1], v[2] = min(v[1], ic), max(v[2], ic)
+            v[1], v[2] = min(v[1], i_c), max(v[2], i_c)
             if ns != UMAX64:
                 v[3], v[4] = min(v[3], ns), max(v[4], ns)
             v[5] = r1
@@ -716,8 +739,8 @@ class NativeEngine:
     def diff(self, other, limit=0, ignore_proc=False):
         return self._q("diff", other, limit, int(bool(ignore_proc)))
 
-    def sends(self, ident=-1, limit=0):
-        return self._q("sends", ident, limit)
+    def sends(self, ident=-1, limit=0, ic=None):
+        return self._q("sends", ident, limit, *([f"ic={ic[0]}..{ic[1]}"] if ic is not None else []))
 
 
 def engine_for(d: Path, engine: str = "auto"):
@@ -1244,7 +1267,38 @@ def epoch_mapper(run_dir: Optional[Path], side: str, total: Optional[int]):
 
 # ---- CLI ---------------------------------------------------------------------------------------
 
+def parse_hex_range(text: str) -> Tuple[int, int]:
+    """``LO-HI`` (hex, HI exclusive) for an address range filter (F-190)."""
+    lo_s, _, hi_s = text.partition("-")
+    try:
+        lo, hi = int(lo_s, 16), int(hi_s, 16)
+    except ValueError:
+        raise TraceError(f"{text!r}: expected LO-HI in hex") from None
+    if hi <= lo:
+        raise TraceError(f"{text!r}: HI must be above LO")
+    return lo, hi
+
+
+def parse_ic_window(text: Optional[str]) -> Optional[Tuple[int, int]]:
+    """``LO..HI`` icount window (decimal or 0x-hex, either side may be empty), F-213."""
+    if text is None:
+        return None
+    lo_s, sep, hi_s = text.partition("..")
+    if not sep:
+        raise TraceError(f"--ic {text!r}: expected LO..HI (plugin icounts)")
+    try:
+        lo = int(lo_s, 0) if lo_s else 0
+        hi = int(hi_s, 0) if hi_s else UMAX64
+    except ValueError:
+        raise TraceError(f"--ic {text!r}: expected LO..HI (plugin icounts)") from None
+    if hi < lo:
+        raise TraceError(f"--ic {text!r}: HI below LO")
+    return lo, hi
+
+
 def parse_addr_len(text: str) -> Tuple[int, int]:
+    if "-" in text:
+        return parse_hex_range(text)
     a, _, ln = text.partition("+")
     lo = int(a, 16)
     return lo, lo + (int(ln, 0) if ln else 4)
@@ -1310,6 +1364,21 @@ def parse_proc(text: Optional[str]) -> Optional[int]:
         raise TraceError(f"--proc {text!r}: the process key in hex (from `modules` or meta procs)") from None
 
 
+def writers_rows(d: Path, lo: int, hi: int) -> Optional[List[dict]]:
+    """Rows of ``writers.bin`` (plugin ``writers=on``) whose stored bytes overlap [lo, hi); None without the table
+    (F-198, F-208). Record: word addr, pc, last value, first ic, last ic, count u32, size u8, byte offset u8."""
+    t = Table(d, "writers")
+    if t.data is None:
+        return None
+    rows = []
+    for i in range(t.n):
+        word, pc, val, fic, lic, cnt, size, off = t.unpack("<QQQQQIBB", i)
+        if word + off < hi and word + off + max(size, 1) > lo:
+            rows.append({"word": word, "pc": pc, "last_val": val, "first_ic": fic, "last_ic": lic, "count": cnt,
+                         "size": size, "off": off})
+    return rows
+
+
 def hx(v: Optional[int]) -> str:
     return "-" if v is None else f"0x{v:x}"
 
@@ -1318,7 +1387,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="a6700_trace", description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=["who-wrote", "callers", "never-ran", "read-never-written", "irqs", "watch",
                                     "mmio", "slice", "diff", "modules", "sends", "meta", "setup", "insn"])
-    ap.add_argument("--value", help="who-wrote without targets (F-128): words whose last stored value is V (hex)")
+    ap.add_argument("--value", help=("who-wrote without targets (F-128): words whose last stored value is V (hex); with "
+                                     "targets (F-213): keep only lastw and watch rows that stored V (comma list ok)"))
     ap.add_argument("--pc", help="insn: records at this PC (hex) or LO-HI; who-wrote --value: last writer pc in LO-HI")
     ap.add_argument("targets", nargs="*", help="diff: RUN_A RUN_B (runs or trace directories)")
     ap.add_argument("--run")
@@ -1333,7 +1403,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         "slice: PC (hex, the last traced execution) or ic:N"))
     ap.add_argument("--file", help="never-ran: one address or LO-HI per line (first token)")
     ap.add_argument("--top", type=int, default=50)
-    ap.add_argument("--range", type=int, default=-1)
+    ap.add_argument("--range", default="-1", help="watch: range index (decimal); mmio: address range LO-HI (hex, F-190)")
+    ap.add_argument("--addr", help="mmio: only registers in this address range LO-HI (hex); same as --range LO-HI")
+    ap.add_argument("--ic", help="sends: only records inside this icount window LO..HI (plugin icounts, F-213)")
     ap.add_argument("--limit", type=int, default=100, help="rows shown (watch, diff lists; 0 = all)")
     ap.add_argument("--enabled-never-raised", action="store_true",
                     help="irqs: INTIDs enabled at the window start (the run's rung GIC state) or in the window, "
@@ -1468,7 +1540,7 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
         return meta
     if args.cmd == "sends":
         ident = int(args.queue, 16) if args.queue else -1
-        res = eng.sends(ident, 0)
+        res = eng.sends(ident, 0, parse_ic_window(args.ic))
         names = {e: n for n, e in (("osal_snd_msg", 0x558AC4), ("osal_snd_sync_direct", 0x558F38),
                                    ("set_flg", 0x5DD6B4), ("wup_tsk", 0x5E7094), ("iwup_tsk", 0x5E7294))}
         for g in res["groups"]:
@@ -1510,7 +1582,7 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
             out(f"{hc(r['pc'])} at {ep(r['ic'])}: {regs}" + (f"  {mems}" if mems else ""))
         out(f"{len(recs)} record(s) at {args.pc}" + (f", {len(shown)} shown (--limit)" if len(shown) < len(recs) else ""))
         return {"records": shown, "total": len(recs)}
-    if args.cmd == "who-wrote" and args.value is not None:
+    if args.cmd == "who-wrote" and args.value is not None and not args.targets:
         # F-128: value search over the last-writer table (last stored value only)
         val = int(args.value, 16)
         plo, phi = (parse_range(args.pc) if args.pc else (0, 2 ** 64))
@@ -1539,6 +1611,12 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
                 raise TraceError("--at EPOCH needs --run (the timebase maps epochs to icounts)")
             before = to_ic(int(args.at))
         res = eng.who_wrote(lo, hi, before, proc)
+        if args.value is not None:
+            # F-213: value filter; the lastw table keeps only the last value of a word, watch rows keep every store
+            vals = {int(x, 16) for x in args.value.split(",") if x}
+            res["lastw"] = [w for w in res["lastw"] if w["last_val"] in vals]
+            res["watch"] = [w for w in res["watch"] if w["value"] in vals]
+        res["writers"] = writers_rows(d, lo, hi)
         for w in res["lastw"]:
             line = (f"0x{w['addr']:x}: last pc {hc(w['last_pc'])} value {hx(w['last_val'])} size {w['last_size']} "
                     f"at {ep(w['last_ic'])}; first pc {hc(w['first_pc'])} at {ep(w['first_ic'])}; {w['count']} stores")
@@ -1550,7 +1628,17 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
                 else:
                     line += (f"  [--at {args.at}: stored before and after; the writer at that epoch is not in the "
                              "table: --watch the word, or slice]")
+            if hi - lo < 4 and not (w["last_off"] <= (lo & 3) < w["last_off"] + max(w["last_size"], 1)):
+                # F-198: lastw is word granular; the last store may not have touched the asked byte
+                line += (f"  [byte 0x{lo:x} not covered by the last store (size {w['last_size']} at +{w['last_off']}): "
+                         "the writer of this byte is not the one above; see the writers.bin rows below, or record with "
+                         "A6700_TRACE_WRITERS=1]")
             out(line)
+        if res["writers"] is not None:
+            out(f"  writers.bin: {len(res['writers'])} distinct writer(s) overlapping the asked bytes")
+            for e in res["writers"]:
+                out(f"    pc {hc(e['pc'])} size {e['size']} bytes 0x{e['word'] + e['off']:x}..0x{e['word'] + e['off'] + max(e['size'], 1):x} "
+                    f"x{e['count']} first {ep(e['first_ic'])} last {ep(e['last_ic'])} value {hx(e['last_val'])}")
         if not res["lastw"]:
             out(f"no CPU store to 0x{lo:x}..0x{hi:x} in the window (the range may be outside lastw "
                 f"{hx(meta['lastw']['lo'])}-{hx(meta['lastw']['hi'])}; DMA and device writes are not CPU stores)")
@@ -1650,11 +1738,17 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
     if args.cmd == "watch":
         if args.module:
             segs = module_ranges(build_modules(d), args.module)
-            res = eng.watch(args.range, 0, proc)
+            res = eng.watch(int(args.range), 0, proc)
             keep = [w for w in res["records"] if any(p == w["proc"] and lo <= w["pc"] < hi for p, _b, lo, hi in segs)]
             res = {"total": len(keep), "records": keep if args.limit == 0 else keep[:args.limit]}
         else:
-            res = eng.watch(args.range, args.limit, proc)
+            try:
+                res = eng.watch(int(args.range), args.limit, proc)
+            except TraceError as exc:
+                if "watch.bin missing" in str(exc):
+                    raise TraceError(f"{exc}; watch.bin exists only when the run was started with "
+                                     "a6700_gate_run --watch SIDE:ADDR+LEN:r|w|rw (--trace alone does not write it)") from None
+                raise
         specs = {w["id"]: w["spec"] for w in meta.get("watch", [])}
         for w in res["records"]:
             out(f"[{specs.get(w['range'], w['range'])}] {'W' if w['flags'] & 1 else 'R'}{(w['flags'] >> 8) & 0xFF} "
@@ -1666,6 +1760,11 @@ def _dispatch(args, d, run, meta, eng, ep, to_ic) -> dict:
         res = eng.mmio()
         devs = meta.get("devices", [])
         rows = res["regs"]
+        rng = args.addr or (args.range if args.range != "-1" else None)
+        if rng:
+            mlo, mhi = parse_hex_range(rng)
+            rows = [r for r in rows if mlo <= r["addr"] < mhi]
+            out(f"{len(rows)} register(s) in 0x{mlo:x}..0x{mhi:x}")
         for r in rows:
             r["device"] = devs[r["dev"]] if r["dev"] < len(devs) else "?"
         if args.unmodelled:

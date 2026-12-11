@@ -84,7 +84,8 @@ All commands are `python -m tools.research.<tool>`.
 | Gates, traces, watches, probes | `a6700_gate_run` (setup sections 3.2 and 3.3) |
 | Does an edited pi extension still load (outside the host process)? | `pi-ext-check EXT_FILE` (Rust, `tools/native/pi-ext-check`; F-222) |
 | Which kernel module / `av-cam.bin` ran in a window; what differs between two AP runs by module (needs `cov.bin` only) | `a6700-trace cov-modules DIR MAPS`, `a6700-trace cov-diff DIR_A DIR_B MAPS` (Rust; MAPS from `a6700-ap-tasks --modules --write-maps`) |
-| Every distinct writer (pc, size, byte) of a word range, not only first and last | `a6700-trace writers DIR LO HI` (Rust; reads `watch.bin`, so the range must have been watched) |
+| Every distinct writer (pc, size, byte) of a word range, not only first and last | `a6700-trace writers DIR LO HI` (Rust; reads `writers.bin` (record with `A6700_TRACE_WRITERS=1`) and `watch.bin`) |
+| Which caller functions send on queue X; who owns a queue id (decode, construction sites in every code image, senders) | `a6700-trace senders DIR --queue ID --symbols NM`, `a6700-trace qid ID --thumb FILE --a64 FILE [--cp DIR] [--ap DIR]` (Rust; F-218, F-201) |
 | Loaded kernel modules of a rung (base, size); `abs` gate line for a kernel-module symbol; `maps.txt` that names kernel `x30` | `a6700-ap-tasks --rung R --modules [--gate FILE.ko SYMBOL[+OFF]] [--write-maps RUN/ap/maps.txt --avcam av-cam.bin]` (Rust) |
 | Run any `tools.research` CLI that needs WSL (rung RAM, trace) from the Windows shell, no script file | `a6700-wsl a6700_ram --rung R ...` (Rust; paths are converted) |
 | First difference between two runs' gate hit sequences | `a6700-gatelog diff RUN_A RUN_B --side ap --regs x0,x30` (Rust) |

@@ -336,6 +336,42 @@ class TraceV2(unittest.TestCase):
         self.assertIsNone(cw.traced_senders({"sends": None}, [0x5DD6B4], 0x4D))
         self.assertEqual(tr.send_entries()[:2], [0x558AC4, 0x558F38])
 
+    def test_sends_icount_window_and_helpers(self):
+        # F-213: ic window on both engines (dump cap leaves records at ic 5..8)
+        r = self.both(lambda e: e.sends(0x3E, 0, (6, 8)))
+        self.assertEqual((r["total"], r["groups"][0]["id"], r["groups"][0]["first_ic"]), (2, 0x1003E, 8))
+        self.assertEqual(tr.parse_ic_window("5.."), (5, UMAX))
+        self.assertEqual(tr.parse_ic_window("0x10..32"), (16, 32))
+        self.assertIsNone(tr.parse_ic_window(None))
+        with self.assertRaises(tr.TraceError):
+            tr.parse_ic_window("9..3")
+        # F-190: LO-HI address ranges
+        self.assertEqual(tr.parse_hex_range("f0000000-f0000100"), (0xF0000000, 0xF0000100))
+        self.assertEqual(tr.parse_addr_len("1000-1008"), (0x1000, 0x1008))
+        self.assertEqual(tr.parse_addr_len("1000+8"), (0x1000, 0x1008))
+        with self.assertRaises(tr.TraceError):
+            tr.parse_hex_range("20-10")
+
+    def test_trace_extra_args_are_opt_in(self):
+        self.assertEqual(tr.trace_extra_args("ap", {}), [])
+        env = {"A6700_TRACE_AP_LASTW_PHYS": "0x80000000-0xC0000000", "A6700_TRACE_WRITERS": "1"}
+        self.assertEqual(tr.trace_extra_args("ap", env), ["lastw_phys=80000000-C0000000", "writers=on"])
+        self.assertEqual(tr.trace_extra_args("cp", env), ["writers=on"])        # phys range is AP only
+        args = tr.plugin_args("ap", Path("/r/ap/trace"), extra=["lastw_phys=1000-2000"])
+        self.assertNotIn("mem=off", args)
+        self.assertIn("mem=off", tr.plugin_args("ap", Path("/r/ap/trace")))
+        with self.assertRaises(tr.TraceError):
+            tr.trace_extra_args("ap", {"A6700_TRACE_AP_LASTW_PHYS": "zz"})
+
+    def test_writers_bin_rows_by_byte(self):
+        d = V2.parent / "a6700_trace_writers"
+        d.mkdir(exist_ok=True)
+        self.assertIsNone(tr.writers_rows(d, 0x1000, 0x1004))
+        wr = lambda pc, size, off: struct.pack("<QQQQQIBBH", 0x1000, pc, 7, 1, 9, 2, size, off, 0)
+        table(d / "writers.bin", "writers", 48, [wr(0x10, 1, 3), wr(0x20, 2, 0)], version=2)
+        self.assertEqual([r["pc"] for r in tr.writers_rows(d, 0x1003, 0x1004)], [0x10])
+        self.assertEqual([r["pc"] for r in tr.writers_rows(d, 0x1000, 0x1004)], [0x10, 0x20])
+
     def test_dump_every_and_versions(self):
         ns = argparse.Namespace
         self.assertEqual(tr.trace_dump_every(ns()), tr.DUMP_EVERY_DEFAULT)

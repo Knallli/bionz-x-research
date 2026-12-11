@@ -108,14 +108,14 @@ fn in_mmio(dir: &std::path::Path, addr: u64) -> Result<bool, String> {
     Ok((0..t.n).any(|i| t.u64(i, 0) == addr & !3 || t.u64(i, 0) == addr))
 }
 
-/// Registers r0..r2 at the last execution of `fn_start` at or before `ic`.
-fn entry_regs(dir: &std::path::Path, fn_start: u64, ic: u64) -> Result<Option<[u32; 3]>, String> {
+/// Registers r0..r3 at the last execution of `fn_start` at or before `ic`.
+fn entry_regs(dir: &std::path::Path, fn_start: u64, ic: u64) -> Result<Option<[u32; 4]>, String> {
     let Some(t) = Table::load(dir, "insn")? else { return Err("insn.bin missing (run with insn recording to see copy sources)".into()) };
-    let mut best: Option<(u64, [u32; 3])> = None;
+    let mut best: Option<(u64, [u32; 4])> = None;
     for i in 0..t.n {
         let (pc, rec_ic) = (t.u64(i, 0) & !1, t.u64(i, 8));
         if pc == fn_start && rec_ic <= ic && best.map_or(true, |(b, _)| rec_ic >= b) {
-            best = Some((rec_ic, [t.u32(i, 24) as u32, t.u32(i, 28) as u32, t.u32(i, 32) as u32]));
+            best = Some((rec_ic, [t.u32(i, 24) as u32, t.u32(i, 28) as u32, t.u32(i, 32) as u32, t.u32(i, 36) as u32]));
         }
     }
     Ok(best.map(|b| b.1))
@@ -154,7 +154,14 @@ pub fn walk(inp: &mut Inputs, start: u64, o: &Opts) -> Result<String, String> {
             pcs.iter().any(|p| p & !1 == pc & !1).then(|| format!("0x{pc:x}"))
         };
         if let Some(n) = name_hit(&o.stop_names, &o.stop_pcs, last_pc) {
-            out.push_str(&format!("  end: written by {n} (an input or a message: Backup item or receive; read its arguments at the call site)\n"));
+            out.push_str(&format!("  end: written by {n} (an input or a message: Backup item or receive)\n"));
+            // F-207 (2): the call arguments are the Backup item id / receive queue id (AAPCS r0..r3 at the entry)
+            let start_fn = inp.syms.near(last_pc).map(|x| x.1).unwrap_or(last_pc & !1);
+            match entry_regs(inp.dir, start_fn, last_ic) {
+                Err(e) => out.push_str(&format!("  call arguments unknown: {e}\n")),
+                Ok(None) => out.push_str(&format!("  call arguments unknown: no call of 0x{start_fn:x} before ic {last_ic} in insn.bin\n")),
+                Ok(Some(r)) => out.push_str(&format!("  call arguments at the last entry of {n} (0x{start_fn:x}) before ic {last_ic}: r0=0x{:x} r1=0x{:x} r2=0x{:x} r3=0x{:x} (item id or queue id is one of them; [I] which register by the callee's signature)\n", r[0], r[1], r[2], r[3])),
+            }
             return Ok(out);
         }
         let Some(copy) = name_hit(&o.copy_names, &o.copy_pcs, last_pc) else {
@@ -165,7 +172,7 @@ pub fn walk(inp: &mut Inputs, start: u64, o: &Opts) -> Result<String, String> {
         match entry_regs(inp.dir, start_fn, last_ic) {
             Err(e) => { out.push_str(&format!("  end: copy routine {copy}, source unknown: {e}\n")); return Ok(out); }
             Ok(None) => { out.push_str(&format!("  end: copy routine {copy}, but no call of it before ic {last_ic} in insn.bin\n")); return Ok(out); }
-            Ok(Some([dst, src, len])) => {
+            Ok(Some([dst, src, len, _])) => {
                 out.push_str(&format!("  copy {copy}: dst 0x{dst:x} src 0x{src:x} len 0x{len:x} (r0..r2 at its entry)\n"));
                 let (a, d, l) = (addr, dst as u64, len as u64);
                 if a < d || a >= d + l { out.push_str("  end: the address is outside the copy's destination range (a later copy or a different call wrote it)\n"); return Ok(out); }

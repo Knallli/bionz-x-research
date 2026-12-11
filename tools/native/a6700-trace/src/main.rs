@@ -20,6 +20,9 @@
 //!   a6700-trace chain     DIR ADDR [--rung R [--store S] [--ap] | --raw FILE [--raw-base PA]] [--symbols NMFILE] [--depth N] ...
 //!                                                 backward value chain of one word: content, writers, copy source, next hop (text; F-207; see chain.rs)
 //!   a6700-trace writers   DIR LO HI [BEFORE_IC]    every distinct (pc, size, address) store in [LO, HI) from watch.bin with counts (text; F-208)
+//!   a6700-trace senders   DIR [--queue ID] [--ic LO..HI] [--symbols NM] [--limit N]   sends.bin grouped by caller function (text; F-218; senders.rs)
+//!   a6700-trace qid       ID... [--thumb F[@BASE]] [--a64 F[@BASE]] [--cp DIR] [--ap DIR] ...   id decode, construction sites, senders (text; F-201; qid.rs)
+//!   An argument `ic=LO..HI` (anywhere) keeps only send records in that icount window (sends, senders, qid).
 //!   a6700-trace cov-modules DIR MAPS               blocks, bytes, executions per module (text; MAPS = /proc maps style file,
 //!                                                 e.g. from `a6700-ap-tasks --modules --write-maps`)
 //!   a6700-trace cov-diff DIR_A DIR_B MAPS [LIMIT]   blocks only in A / only in B grouped by module; needs cov.bin only (text)
@@ -34,6 +37,8 @@
 
 mod chain;
 mod covmod;
+mod qid;
+mod senders;
 mod writers;
 
 use std::collections::BTreeMap;
@@ -55,6 +60,7 @@ fn rec_size(kind: &str, version: u32) -> Option<usize> {
         "irq" => 40,
         "insn" => 288,
         "sends" if v2 => 48,
+        "writers" if v2 => 48,
         _ => return None,
     })
 }
@@ -460,7 +466,7 @@ fn slice(dir: &Path, decode: &Path, target: &str, at: usize) -> Result<String, S
 
 // ---- send log (F-117) ------------------------------------------------------------------------
 
-fn sends(dir: &Path, id: i64, limit: usize) -> Result<String, String> {
+fn sends(dir: &Path, id: i64, limit: usize, win: Option<(u64, u64)>) -> Result<String, String> {
     let t = need(Table::load(dir, "sends"), "sends.bin")?;
     // (entry, r0) -> [count, first_ic, last_ic, first_ns, last_ns, last_r1], callers lr -> count
     let mut g: BTreeMap<(u64, u64), ([u64; 6], BTreeMap<u64, u64>)> = BTreeMap::new();
@@ -468,6 +474,9 @@ fn sends(dir: &Path, id: i64, limit: usize) -> Result<String, String> {
     for i in 0..t.n {
         let (entry, lr, r0, r1, ic, ns) = (t.u64(i, 0), t.u64(i, 8), t.u64(i, 16), t.u64(i, 24), t.u64(i, 32), t.u64(i, 40));
         if id >= 0 && r0 != id as u64 && (r0 & 0xFFFF) != id as u64 {
+            continue;
+        }
+        if !senders::in_window(ic, win) {
             continue;
         }
         total += 1;
@@ -586,12 +595,25 @@ fn cov_blocks(dir: &Path, proc: Option<u64>) -> Result<Vec<covmod::Block>, Strin
     Ok((0..t.n).filter(|&i| keep(proc, t.proc_at(i, 40))).map(|i| (t.u64(i, 0), t.u32(i, 8) as u32, t.u64(i, 16))).collect())
 }
 
+fn load_sends(t: &Table) -> Vec<senders::Send> {
+    (0..t.n).map(|i| senders::Send { entry: t.u64(i, 0), lr: t.u64(i, 8), r0: t.u64(i, 16), ic: t.u64(i, 32) }).collect()
+}
+
 fn run(args: &[String]) -> Result<String, String> {
     let mut proc = None;
     let mut args: Vec<String> = args.to_vec();
     if let Some(i) = args.iter().position(|a| a.starts_with("proc=")) {
         proc = Some(num(&args[i][5..])?);
         args.remove(i);
+    }
+    // `ic=LO..HI` keeps only send records inside that icount window (sends, senders, qid; F-213)
+    let mut ic = None;
+    if let Some(i) = args.iter().position(|a| a.starts_with("ic=")) {
+        ic = Some(senders::parse_window(&args[i][3..])?);
+        args.remove(i);
+    }
+    if args.first().map(String::as_str) == Some("qid") {
+        return qid::cli(&args[1..]);
     }
     if args.len() < 2 {
         return Err("usage: a6700-trace CMD DIR ...".into());
@@ -619,7 +641,24 @@ fn run(args: &[String]) -> Result<String, String> {
         }
         "sends" if rest.len() == 2 => {
             let id: i64 = rest[0].parse().or_else(|_| num(&rest[0]).map(|v| v as i64))?;
-            sends(dir, id, num(&rest[1])? as usize)
+            sends(dir, id, num(&rest[1])? as usize, ic)
+        }
+        "senders" => {
+            // a6700-trace senders DIR [--queue ID] [--ic LO..HI] [--symbols NM] [--limit N]  (text; F-218)
+            let (mut id, mut syms, mut limit) = (None::<u64>, None::<String>, 20usize);
+            let mut i = 0;
+            while i < rest.len() {
+                let v = rest.get(i + 1).ok_or_else(|| format!("{} needs a value", rest[i]))?;
+                match rest[i].as_str() {
+                    "--queue" => id = Some(num(v)?), "--symbols" => syms = Some(v.clone()), "--limit" => limit = num(v)? as usize,
+                    "--ic" => ic = Some(senders::parse_window(v)?),
+                    x => return Err(format!("unknown option {x}")),
+                }
+                i += 2;
+            }
+            let syms = chain::Syms::parse(&match syms { Some(f) => fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?, None => String::new() });
+            let t = need(Table::load(dir, "sends"), "sends.bin")?;
+            Ok(senders::text(&load_sends(&t), id, ic, &syms, limit).trim_end().to_string())
         }
         "diff" if rest.len() == 3 => diff(dir, Path::new(&rest[0]), num(&rest[1])? as usize, num(&rest[2])? == 1),
         "chain" if !rest.is_empty() => {
@@ -671,7 +710,17 @@ fn run(args: &[String]) -> Result<String, String> {
                     }
                 }
             }
-            Ok(writers::text(&words, &stores, lo, hi, wt.is_some()).trim_end().to_string())
+            let mut ents = Vec::new();
+            let wr = Table::load(dir, "writers")?;
+            if let Some(t) = &wr {
+                let mut i = t.lower_bound(0, lo & !3);
+                while i < t.n && t.u64(i, 0) < hi {
+                    ents.push(writers::Ent { word: t.u64(i, 0), pc: t.u64(i, 8), last_val: t.u64(i, 16), first_ic: t.u64(i, 24), last_ic: t.u64(i, 32),
+                                             count: t.u32(i, 40), size: t.u8(i, 44), off: t.u8(i, 45) });
+                    i += 1;
+                }
+            }
+            Ok(writers::text_ext(&words, &stores, &ents, lo, hi, wt.is_some(), wr.is_some()).trim_end().to_string())
         }
         "cov-modules" if rest.len() == 1 => {
             let maps = covmod::parse_maps(&fs::read_to_string(&rest[0]).map_err(|e| format!("{}: {e}", rest[0]))?);

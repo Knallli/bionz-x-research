@@ -1610,7 +1610,9 @@ Rules from the friction log:
   `r0..r2` at its entry and the next hop is `src + (ADDR - dst)`. It ends, with the reason printed, at an `mmio.bin` address,
   a writer named `Backup` / `rcv_msg` (or pc `0xBCCE8C`; `--stop-fn`, `--stop-pc`), a writer that computes the value (then use
   `a6700_trace slice`), a missing table, or the depth. Not done: disassembly of the getter that returns the object (use
-  `a6700_disasm`), the Backup item id and the message queue id at the stop (read them at the call site). [I] until run on a
+  `a6700_disasm`; the getter hop is still open). At a `Backup` / `rcv_msg` stop it prints `r0..r3` at the last entry of the
+  stop function before the writer's icount (the Backup item id or receive queue id is one of them; which one follows from the
+  callee's signature, [I]); that needs `insn.bin` (`--trace-insn`), else the line says so. [I] until run on a
   real rung and trace: tested on constructed tables only.
 - **Layout check before a model build (Rust, F-206).** `a6700-layout-src check-source [--tree <emulators>/qemu-a6700] [--base REV]`
   compares the working tree with REV (default HEAD) for the machine sources `build_info.py` hashes and reports changed or
@@ -1624,6 +1626,42 @@ Rules from the friction log:
   did not record kernel code shows empty module rows instead of a wrong attribution. `a6700-trace writers DIR LO HI [BEFORE_IC]`
   groups every watched store in the range by (pc, size, address) with counts and first/last value, next to the `lastw` row.
   [I] until run on a real AP trace: tested on constructed tables only.
+- **Trace queries added for the friction batch C (F-190, F-198, F-199, F-201, F-204, F-208, F-213, F-218).**
+  - *Address ranges (F-190, F-199).* `a6700_trace mmio --addr LO-HI` (or `--range LO-HI`; for `watch`, `--range N` stays the watch
+    range index) keeps the registers in the range; `who-wrote LO-HI` takes a hex range as well as `ADDR+LEN`. A `watch` on a run
+    without `watch.bin` now says that the file exists only when the run started with `a6700_gate_run --watch SIDE:ADDR+LEN:r|w|rw`.
+  - *Value and icount filters (F-213).* `a6700_trace who-wrote ADDR[+LEN] --value V[,V...]` keeps the `lastw` rows whose last value
+    is V and the `watch` stores of value V (watch keeps every store, `lastw` only the last). `a6700_trace sends --ic LO..HI`
+    (plugin icounts; also `a6700-trace sends|senders|qid ... ic=LO..HI`) keeps the send records inside the window (the retry
+    window). Edge coverage: `edges.bin` holds INDIRECT branches only (`blx rM`, `bx rM`, `ldr pc`, `tbb/tbh`, AArch64 `blr/br`);
+    a direct `bl` to a helper never appears in `callers`. For direct callers use `a6700_refs who`; to learn whether a helper ran,
+    `a6700_trace never-ran`; extending the plugin to direct `bl` targets was not done.
+  - *Distinct writers (F-208, F-198).* The plugin option `writers=on` writes `writers.bin` (kind `writers`, version 2, 48-byte
+    records: word address, pc, last value, first ic, last ic, count u32, size u8, byte offset u8, pad) with up to 8 distinct writers
+    per last-writer word (`writers_cap=N` words, default 2000000; overflow is counted in `meta.json` `lastw.writers_overflow`).
+    `lastw.bin` is unchanged (so old readers and old runs keep working; `writers.bin` is optional everywhere). Enable it for a
+    gate run with `A6700_TRACE_WRITERS=1` in the environment of `a6700_gate_run`. `a6700-trace writers DIR LO HI` and
+    `a6700_trace who-wrote` print the rows that overlap the asked bytes, so a byte field (`strb`) is told from its neighbours;
+    `who-wrote` also warns when the single last store of a word does not cover the asked byte. The refs-index half of F-198 (a
+    `movw #imm` plus register-offset `strb`) is not part of `a6700-trace`; it stays with `a6700_refs`.
+  - *AP last-writer table (F-204).* `lastw=` is a virtual range sized for CP DRAM; for the AP the plugin option
+    `lastw_phys=LO-HI` keys the table by the physical RAM address of each access (`qemu_plugin_hwaddr_phys_addr`), which covers
+    kernel, module and `av-cam.bin` stores. Set `A6700_TRACE_AP_LASTW_PHYS=LO-HI` (hex) for `a6700_gate_run --trace ap`; the
+    AP trace then also records memory callbacks (cost: every AP RAM access). `lastw.bin` `addr` is then PHYSICAL (`meta.json`
+    `lastw.phys` is true); `a6700_trace diff --side ap` and `who-wrote --side ap` work with it. `sends.bin` on the AP needs
+    `a6700_gate_run --send ap:ADDR` (F-211) with the kernel VAs from `a6700-ap-tasks --modules --gate`. [A] the physical
+    address of RAM is `mr->addr + offset` of the RAM block (QEMU 11.1 plugin API); the plugin compiles, an AP recording
+    with it has not been run.
+  - *Who sends on queue X (F-218).* `a6700-trace senders <run>/cp/trace [--queue 0xID] [--ic LO..HI] [--symbols NM] [--limit N]`
+    groups `sends.bin` by CALLER FUNCTION (the return address mapped through an nm-style symbol file): sends, return sites,
+    ids and send entries per function. Without `--symbols` the rows are keyed by return address.
+  - *Queue id owner (F-201).* `a6700-trace qid ID... [--thumb FILE[@BASE]]... [--a64 FILE[@BASE]]... [--symbols NM] [--cp DIR]
+    [--ap DIR] [--ic LO..HI]` decodes the id (bit 31 / bits 30..28: peer processor or local, [I] from the `osal_snd_msg`
+    decompile, E9770), scans the given code images for the construction site (Thumb-2 `movw`/`movt`, AArch64 `movz`/`movk`,
+    raw pattern search so the linear-sweep desync of F-214 cannot hide a hit) and lists the senders in CP and AP traces.
+    GIVE EVERY CODE IMAGE the processor runs (CP image, AP rootfs binaries, kernel modules, `vmlinux.bin`, `av-cam.bin`): an id
+    built only in an image that was not given is invisible (E9771). Ids below 0x10000 are not scanned (use
+    `a6700_binsearch consts`). Joining the waiting task at a rung is still `a6700_cp_waits`.
 - **Kernel module gates without hand work (Rust, F-203).** In WSL from the repository root:
   `a6700-ap-tasks --rung R --modules --gate path/osal_uipc.ko osal_snd_msg --gate path/osal_uipc.ko osal_rcv_msg_tmo+0x10
   --write-maps RUN/ap/maps.txt --avcam artifacts/a6700-boot/av-cam.bin` prints the loaded modules (name, core base, size; the
