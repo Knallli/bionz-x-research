@@ -208,6 +208,13 @@ the scanout draw count, not the ring head.
   open link: the `0x8F013A` consumer / `0xE82270` table dispatcher and the media-message
   source (`msg[0x10..0x13]` to `0xBFABAA`). User authorization 2026-12-11: model
   contracts may be implemented directly, **default-on allowed**.
+- **F31-H23 progressed (E9787, committed):** the dispatcher [U2] is closed —
+  `Board_Monitor_Task 0xBFC908` (periodic) runs `Board_Input_Scan 0x58C2B0` (diffs
+  input words `0x1A11Exx` vs `0x1A11Fxx` → slot events + `Board_Event_Post`
+  0x95..0x9A) and pair-table dispatch routes A `0xBFC306` / B `0xBFC644` over
+  `0xE82270`; `Front_Media_Event_Handler 0xBFABAA` = **route-B entry at pair index
+  6**. Single remaining link: which input word carries the media/card state and
+  what hardware writes it.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

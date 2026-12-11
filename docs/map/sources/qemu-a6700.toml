@@ -392,6 +392,8 @@ records = [
   "E9785",
   # E9786 (telemetry + static correction, 2026-12-11): 0x92A2482F is a sync board-state query mailbox (no osal_snd_msg; zero sends in c2 telemetry), FUN_00BF12CA copies board state OUT to queriers (LIF 0x3FD7BC among them); E9784 tags corrected to 0x920111/114/125 descriptor pointers (claims C9394 corrected, C9396).
   "E9786",
+  # E9787 (static, 2026-12-11): board dispatcher named - monitor task 0xBFC908, input scan 0x58C2B0 (diff 0x1A11Exx vs 0x1A11Fxx -> slot events), pair-table dispatch routes A 0xBFC306/B 0xBFC644; Front_Media_Event_Handler = route-B entry 6 (claim C9397).
+  "E9787",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).

@@ -66862,6 +66862,9 @@
     "9786-a6700-queue-0x92a2482f-is-a-sync-board-state-query-mailbox-not-a-media-transport-and-the-e9784-tag-reading-is-corrected.md": [
       "qemu-a6700"
     ],
+    "9787-a6700-the-board-dispatcher-is-named-monitor-task-0xbfc908-scans-inputs-and-dispatches-the-0xe82270-pair-table-the-front-media-handler-is-route-b-entry-6.md": [
+      "qemu-a6700"
+    ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
     ],

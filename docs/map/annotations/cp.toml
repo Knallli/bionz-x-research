@@ -2103,3 +2103,27 @@ addr = 0xBF12CA
 name = "Board_State_Query_Service"
 comment = "Board-state query SERVICE on sync mailbox 0x92A2482F (registered at 0x58B48C via osal_reg_sync_msg_queue_cb, ctx 0x19D7168): descriptor-pointer commands 0x920111 (full 40 B from board state 0x1ACDD3C..), 0x920114 (partial + FUN_005DA9C4(0x2D)), 0x920125 (single word); copies FROM board state INTO the response buffer. Corrected by E9786: E9784 read the movw/movt tags as 0x9200111-family queue tags and the copy direction reversed (was named Board_Front_Transport_Copier)."
 evidence = ["E9786"]
+
+[[function]]
+addr = 0xBFC908
+name = "Board_Monitor_Task"
+comment = "Periodic board monitor task (zero static callers = registered entry): FUN_00BFD7F2 tick; once (flag 0x1A69416) Board_Event_Post(2,0,0x1E,0xA3); then input scan Board_Input_Scan 0x58C2B0(&blob+8=0xE820A0) and dispatch routes B 0xBFC644/A 0xBFC306 over the pair table 0xE82270 (blob+0x10); panel updates 0xBFC416/0xBFC4CE over buffer 0x19D71E4 (0x100 B, checksums via 0xBFCF10)."
+evidence = ["E9787"]
+
+[[function]]
+addr = 0x58C2B0
+name = "Board_Input_Scan"
+comment = "Board input scan/diff machine (called by Board_Monitor_Task with the 0xE820A0 pair table): current input words 0x1A11E08../0x1A11E44..59 vs previous words 0x1A11F5E../0x1A11F60..90; on change FUN_00BFCAA4 (clear) / FUN_00BFCBC2 (set) on the slot family + Board_Event_Post codes 0x95..0x9A; guard (_DAT_01ACDD9C & 3) selects the mount variant; pair dispatch over 0xE820A0 (guard 0xBFCB1C, loop 1..0x39)."
+evidence = ["E9787"]
+
+[[function]]
+addr = 0xBFC306
+name = "Board_Dispatch_Route_A"
+comment = "Board dispatch route A over the 0xE82270 pair table (8-byte pairs {h0,h1}): guard FUN_00BFCA2E(i), handler at pair word +0, call (i, state, 0x1A11DF4); NULL posts (0,1,0x1B,0x94) or (0,1,0x1B,0x96,i); entries 0xBFA37A(2) 0xBFA3A0(3) 0xBF8B18(4) 0xBFA9C0(7) 0xBFA9E8(8) 0xBFAA0C(9) 0xBF96AC(10)..."
+evidence = ["E9787"]
+
+[[function]]
+addr = 0xBFC644
+name = "Board_Dispatch_Route_B"
+comment = "Board dispatch route B over the 0xE82270 pair table: guard FUN_00BFCC1A(i) (slot-family checker), handler at pair word +4, call (i, &0x10BA3B0); NULL posts (0,1,0x1C,0x9E); entries 0xBF8C92(5), Front_Media_Event_Handler 0xBFABAB(6), 0xBF92EC(11), 0xBF6686(12), 0xBF796E(13)..."
+evidence = ["E9787"]
