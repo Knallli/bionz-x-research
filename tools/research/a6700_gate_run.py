@@ -1892,7 +1892,11 @@ def _binary_has_properties(qbin: Path, names: List[str]) -> Optional[List[str]]:
         with open(qbin, "rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
             if mm.find(b"\0sony-a6700\0") < 0:
                 return None
-            return [n for n in names if mm.find(b"\0" + n.encode() + b"\0") < 0]
+            # A name of exactly 16 characters sits unterminated in the fixed 16-byte model-name table
+            # (E9821: cp-vph-pnl-frame), so the right NUL is not required for such a name.
+            return [n for n in names
+                    if mm.find(b"\0" + n.encode() + b"\0") < 0
+                    and not (len(n) == 16 and mm.find(b"\0" + n.encode()) >= 0)]
     except (OSError, ValueError):
         return None
 

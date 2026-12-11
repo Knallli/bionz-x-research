@@ -2247,3 +2247,9 @@ addr = 0x730D80
 name = "Display_Cmd_Default_Handler"
 comment = "Default/unsupported-command handler of the display descriptor vtable (0x730D81 filler appears in ~10 slots; rows 0/1/3 byte0=1 and row 3 other columns route here): reads the message context via 0x73098E, reports unsupported-command id 0x15E via 0x72FCC8, returns 0xFF. E9820: the CA id-1 stand-in fire2 (after the wake handler advanced DDB 2->3) is routed here instead of the wake slot 0x731F68 - the second wake is firmware one-shot semantics, not a model defect."
 evidence = ["E9820"]
+
+[[function]]
+addr = 0x731D52
+name = "Display_Id4_SioRequest_Handler"
+comment = "Display-table id-4 handler (rows 1/3 of DDA=4): polls B7 (0x731962), builds a request for service 0x740017 (callback 0x731C3D), sends it synchronously via 0xBCFBBC (0x731EEA), reports status byte !=0 as 0x20F, frees the message and writes DDB [0x16EFDDB]=2 (0x731F62). The completion callback 0x731C3C is the id-1 producer for the wake slot 0x731F68. E9821."
+evidence = ["E9821"]

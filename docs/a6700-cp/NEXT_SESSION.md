@@ -293,6 +293,21 @@ daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decisio
     emulators checkout) or the boundary record. [U]: whether the daemon B7 send is a frame driver or
     event reporting (static xref of the daemon's B7 handle / the `0x559190` receive source pending).
 
+13. **E9821: the display-wake repeat loop is a CP-initiated SIO transfer, not an external vcom push
+    (row F31-H31, claim C9431); the E9820 "one-shot" reading is half right.** Handler `0x731D52`
+    (display-table id 4) polls B7, builds a request for service `0x740017` and sends it synchronously via
+    `0xBCFBBC` (`0x731EEA`); after the return it reports status `0x20F`, frees the message and writes DDB
+    `[0x016EFDDB]=2` (`0x731F62`) itself. The completion callback `0x731C3C` (the id-1 producer for the wake
+    slot) never ran in the E9820 receipt [agent trace, re-query before relying on it]; the emulator has no CP
+    SIO model. The Board daemon answers every B6 wake with one B7 post (`0x58FFF2`), so the loop is
+    self-sustaining once the transfer completes. The opt-in `standin-wake-rewind` (default off) gave no second
+    wake in run `gate-standin-e9821-rewind-c1` (both ring messages are consumed after both fires). **Next
+    action:** static `a6700_refs find INT_NO_SIO` / MMIO refs on the driver behind queue `0x740017`
+    (`pbl_sio_start 0x578C14`), then one log-only gate run from rung `e9772c-e36004` with gates
+    `0x731EE8/0x731F36/0x731C3C/0x578C14` and `a6700_trace mmio --unmodelled` + `irqs --enabled-never-raised`
+    over epochs 36010..41007; model decision after that (CP SIO completion, default-on with `=off`, RX = idle
+    level as an explicit assumption). Record: [E9821](../evidence/9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md).
+
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
 ## F31 live-view path (E9768..E9770, 2026-12-10): current stop and next step

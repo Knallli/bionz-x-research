@@ -7751,7 +7751,8 @@
         "C9427",
         "C9428",
         "C9429",
-        "C9430"
+        "C9430",
+        "C9431"
       ],
       "inactive_claims": [
         "C49",
@@ -57690,6 +57691,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9821": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9431",
+        "file": "9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67292,6 +67302,9 @@
       "qemu-a6700"
     ],
     "9820-a6700-the-second-wake-is-firmware-one-shot-semantics-the-wake-slot-handler-0x731f68-advances-the-descriptor-index-ddb-2-to-3-at-0x731f7a-so-ca-id-1-is-unsupported-after-the-first-wake.md": [
+      "qemu-a6700"
+    ],
+    "9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
