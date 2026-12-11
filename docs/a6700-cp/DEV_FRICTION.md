@@ -181,3 +181,11 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-11 E9821: `--like gate-standin-e9813-wake-c2` on a fresh build was refused with "option cp-vph-pnl-frame is not a property of the pinned binary" although the option exists; the name is exactly 16 characters and has no trailing NUL in the fixed 16-byte table.
 - Idea: Done. Open: none.
+
+### F-234 ripgrep has no `--binary-files` flag: firmware-image string searches fail silently into "not found"
+- Type: bug
+- Category: tooling
+- Status: done (use `rg -a`/`--text`; never suppress rg stderr on a search)
+- Occurrences:
+  - 2026-12-11 E9828: `rg --binary-files=text` (GNU grep syntax) over vmlinux.bin / av-cam.bin / initrd.img / usr_full / emmc-full.img for `UDTR_MEDIA` and `udtr`; ripgrep rejects the flag, and with `2>/dev/null` the error looked like a legitimate negative. The redo with `rg -a` gave the real answer (genuinely absent from the AP images; the usr_full hits were coincidental bytes in `.uxc` resources). The raw emmc search additionally failed its control string (`nondev`): a compressed or proprietary root filesystem hides strings from any raw scan.
+- Idea: For any negative raw-image string search: (1) use `rg -a`, (2) do not redirect rg's stderr away, (3) include a control string known to be inside the image so "not found" is distinguishable from "search invalid".
