@@ -7757,7 +7757,8 @@
         "C9433",
         "C9434",
         "C9435",
-        "C9436"
+        "C9436",
+        "C9437"
       ],
       "inactive_claims": [
         "C49",
@@ -57750,6 +57751,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9831": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9437",
+        "file": "9831-a6700-the-co-sim-resume-silence-is-a-launch-configuration-confound-not-binary-opts-or-barrier-the-env-file-recipe-executes-the-ap-today-e9829-and-e9830-corrected.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67370,6 +67380,9 @@
       "qemu-a6700"
     ],
     "9830-a6700-the-rendering-opts-break-ap-guest-execution-on-the-co-sim-resume-path-refuting-the-content-draw-hypothesis.md": [
+      "qemu-a6700"
+    ],
+    "9831-a6700-the-co-sim-resume-silence-is-a-launch-configuration-confound-not-binary-opts-or-barrier-the-env-file-recipe-executes-the-ap-today-e9829-and-e9830-corrected.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

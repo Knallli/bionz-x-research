@@ -123,3 +123,16 @@ absent from every input - record that as the open peer question, do not fabricat
   e9772c-e36004 --cp` at `0x19CC890`, `0x1D08C40`, `0xE7EF64`, `0x11A726C`, `0x19CCA14`;
   `a6700_refs strings/find` for the `[SIO_DEBUG]`/`INT_NO_SIO` strings; register-window scan over
   `0x578900..0x57A620` for movw+movt `#0xF100` pairs.
+
+## Addendum (E9831, 2026-12-11, receipt re-verification - observations unchanged)
+
+The `gate-e9821-reg-cold` receipt was re-verified against the carried round item: the `E9821_REG` gate
+(`abs 558884 regs=r0,r1,r2,r14 max=3000`, source `artifacts/a6700-boot/gates/e9821_reg_gates.txt`)
+logged **123 total hits** (`gate-e9821-reg-cold.gate.json` row: hits=123, epochs 309..5342; `cp/pc_gates.log`:
+123 HIT + 123 REGS lines). The `0x740017` registration is **hit #30 of 123** (REGS line 60:
+`hit=30 r0=0x740017 r1=0x19cc890 r2=0x5795c5 r14=0xbdc48b`; HIT line: seq=29, icount=163149207,
+wall_ns=2186394201) - the register set matches observation 1 verbatim, and `0x740017` appears exactly
+once. `0x558884` is therefore the **general** OSAL service-register entry: 123 cold-boot calls across
+distinct qids (hit #1: `r0=0x910042 r1=0x19ca50c r2=0xbd1905 r14=0xbd18a3`; hit #123:
+`r0=0x80a20249 r1=0x1803ef8 r2=0x976bcf r14=0x131a7f`). "hit=30" in observation 1 is the cumulative
+hit number, not 30 registrations. No observation or inference changes.

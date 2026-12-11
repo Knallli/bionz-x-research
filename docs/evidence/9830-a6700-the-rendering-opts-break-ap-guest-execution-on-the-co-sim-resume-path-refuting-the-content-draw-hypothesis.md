@@ -68,3 +68,15 @@ declared-in-spec; `added_ap_opts` applied). exit 0, verdict `reached`, epoch 329
   (`--epoch 50000`) and count `a6700-gpe0` - window-limited (accumulates past 40000) vs activity-
   limited (stays ~30). Alternatives: the cold media-detection link exchange (E9828 s15); the F31-H28
   owner decision (frame path). F31 open rows (H7/H25/H28/H31) are unchanged by this finding.
+
+## Addendum (E9831, in-place correction - the 2x2 collapses; the confound is the launch configuration)
+
+E9831 (evidence 9831, claim C9437) refutes this record's conclusion: the no-opts cell (`e9644-m2`)
+differs from the silent gate_run cells by launch configuration (env-file path + plugin set), not only
+by the opts. `gate-e9831`/`gate-e9832` (acf6d1a6, no opts) are silent identically to the `1075b4b1`
+runs, and `e9833-m2-repro` (env path, plugins, same binary/rung) executes the AP today. The 2x2
+table's attribution (binary / opts) collapses; the rendering opts are neither proven nor exonerated
+for the resume path, and this record's refutation of "co-sim + rendering opts -> content draws"
+loses its support (the gate-e9830 silent cell is configuration-driven). The barrier is exonerated in
+both directions (repro works with it off; gate-e9832 was silent with it on). See evidence 9831 and
+notes/e9821 s18.2 for the full picture and the corrected next runs.

@@ -74,3 +74,15 @@ rendering opts" holds for the `1075b4b1` binary hang specifically (it hangs with
 but the rendering opts are **independently harmful to resume on any binary**, and the "co-sim +
 rendering opts -> content draws" hypothesis (E9827 s13/s14) is refuted. See evidence 9830 and
 notes/e9821 s17.
+
+## Addendum (E9831, in-place correction - observations stand, attribution refuted)
+
+E9831 (evidence 9831, claim C9437) refutes the attribution in this record's title and body: the
+resume silence is a launch-configuration confound, not binary-specific. `gate-e9831-resume-e9644-long`
+(`acf6d1a6`, no opts) and `gate-e9832-resume-e9644-barrier` (+ barrier) are silent at the identical
+point (`dma_start`, pc 0xffffff8008321f04, vcpu 2, guest_ns 32901314536) as the `1075b4b1` runs, while
+`e9833-m2-repro` (env-file path with the plugin set, same rung/binary/backup) executes the AP today
+with byte-identical uart to e9644-m2. The "attributable to binary 1075b4b1, not the rendering opts"
+conclusion is withdrawn; the observation facts (0-byte uart, runctl +1.3 ms, e9644-m2 contrast)
+stand. The working resume path is the env-file recipe; gate_run resume runs are unusable for
+AP-execution questions until the plugin/spec-path discriminator is isolated.
