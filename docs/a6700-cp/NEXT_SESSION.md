@@ -222,6 +222,36 @@ frame, only AP-only OSD frames.
     f(27)/f(28), LOW head/tail, record words, AP-page equivalents) to settle RXPOST#2,
     the echo correspondence and the 54-vs-26 index sets at one epoch. The repeat stand-in
     must write the scan first index itself (head = n-1) or the writer must be named first.
+11. **E9819: the head-advance mechanism is caught live — the consumption helper `0xBD24F2`
+    advances head mod-62 at `0xBD259C`; both fire slots WERE consumed (stamps 0); only the
+    first produced a wake chain (claim C9429). Item 10's "non-existent" is corrected in
+    place.** The watched run `gate-standin-e9819-wake-c1` (rung `e9772c-e36004`, binary
+    `cc1e9159`, watch `0x3F82000+8`/`0x3F83CE0+8`) catches `W1 0x3f82000 = 0x1b/0x1c pc
+    0xbd259c` + recv acks 27/28 (`0x55f5ac`): **both** stand-in fire slots were consumed
+    (ack + head advance). The writer is the consumption helper `0xBD24F2` (wrapper
+    `0xBD24EC` forces r2=1): `head := (head+1) mod 62` (magic `0x84210843`), byte-wise
+    store `0xBD259C..A6`, called from the receive-thread post-success path `0x55FAD8`
+    (after the `slot+0x14` stamp) and from fn `0x5607E8` at `0x560848`. E9814's `0xBD25AE`
+    label is the getter (a separate function) — E9818's sweep started there and never
+    entered the advance helper (root cause of the wrong "no head-advance"). Boot story:
+    head starts 0, 26 boot consumptions -> rung 26 = "all consumed". E9817 corrected:
+    f(28) **was** consumed (the warning was read at injection time; fire2 precedes all
+    consumption DMAC activity per the stderr order). Rung `e9819-head` (epoch 40000,
+    stand-in line): HIGH 28/28, recv 28, flag 0, stamps `slot+0x14` = 0 (success) on BOTH
+    slots, AP-page `+0x4` = 28 (echoed recv-index). Gates: SCAN 3, RXPOST 2, DMAC_FETCH 2
+    (one per slot), CONSUMER2 0, wake/daemon chain 1 (fire1 only), CONTROL 5752 identical.
+    **The remaining blocker is the missing second wake chain — R1 vs R2:** R1: RXPOST#2
+    (icount 143917, after fire2 and fetch#2) is f(28)'s post but the CA-queue handler never
+    routed it to dispatcher case 1; R2: RXPOST#2 is unrelated and the post branch (behind
+    the state-word check `0x019CA550` at `0x55F888..96`) was skipped while ack+advance ran
+    unconditionally. Record:
+    [E9819](../evidence/9819-a6700-the-head-advance-mechanism-is-caught-live-the-consumption-helper-0xbd24f2-advances-head-mod-62-at-0xbd259c-both-fire-slots-were-consumed-but-only-the-first-posted.md).
+    **Next action (E9820):** the R1/R2 discriminator — gate `0x55F890` (post-branch entry)
+    + the state-word stores `0x55F7F6`/`0x55F948`/`0x55FA42`/`0x55FA68`/`0x55FC00`, watch
+    `0x019CA550` rw, and gate the CA-queue handler side (dispatcher `0x234768` + the
+    case-1 entry toward `0x731F68`). R1 predicts the dispatcher dequeues message #2 without
+    reaching case 1; R2 predicts no post-branch entry after fetch#2. The rung-readback
+    baseline is pinned (28/28/28, stamps 0/0), so one gated warm fork settles it.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

@@ -131,3 +131,21 @@ gates on SCAN 0xBD25AE, the DMAC issue pcs 0xBD2F44/0xBD2F5E and the second cons
 after both fires), then `a6700_ram` readback of ALL ring words (CP HIGH
 head/tail/const/recv/flag, slots f(27)/f(28), LOW head/tail, record words, AP-page
 equivalents) to settle [U] (b), (c), (d) at one epoch.
+> **CORRECTION (E9819, in place; this record is not rewritten).** The headline claim
+> "there is NO head-advance on the CP side" is REFUTED by direct watch evidence from run
+> `gate-standin-e9819-wake-c1`: the head word `0x3F82000` IS written — `W1 0x3f82000 =
+> 0x1b (27) pc 0xbd259c` and a second advance to `0x1c (28) pc 0xbd259c` — by the
+> consumption helper **`0xBD24F2`** (reached via wrapper `0xBD24EC`, which forces the
+> advance argument to 1), called from the receive thread's post-success path at
+> **`0x55FAD8`** (right after the per-slot result stamp `slot+0x14`) and from fn
+> `0x5607E8` at `0x560848`. The advance computes `head := (head+1) mod 62` (magic
+> `0x84210843`) and stores it byte-wise at `0xBD259C..0xBD25A6`, gated by `cbz r6`.
+> Root cause of this record's error: E9814 labelled the ring helper family at
+> `0xBD25AE`, which is the GETTER (function B: byte reads of head/tail, slot math); the
+> head-advance helper occupies `0xBD24F2..0xBD25AD` — a separate function that E9818's
+> sweep never entered because it started at `0xBD25AE`. The receive-thread conclusion
+> (no ring-word store inside fn `0x55F42C` itself) remains true — the store is in the
+> callee — and the recv-index-ack conclusions (`+0x3CE4` acked to the AP-page LOW tail)
+> remain true. The boot value head=26 is now explained: 26 boot consumptions through
+> `0xBD24F2` (head 0 -> 26), not a mirror and not an unnamed writer. Claim C9428 is
+> superseded in part; see claim C9429 (E9819).

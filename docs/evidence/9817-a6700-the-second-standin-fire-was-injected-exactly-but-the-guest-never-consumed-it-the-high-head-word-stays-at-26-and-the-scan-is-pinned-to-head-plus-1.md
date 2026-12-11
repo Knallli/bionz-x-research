@@ -110,3 +110,17 @@ consumption/ack path (0x55F42C loop, scan call sites 0x55F558/0x55FC6C, acks
 proof that consumption is receive-index-driven and the scan's pending test differs from
 head+1. (b) Run: gates on SCAN 0xBD25AE + RXPOST + the B7 receiver internals, and a rung
 save (or mid-run RAM read) to capture head/tail/receive-index/flag after both fires.
+> **CORRECTION (E9819, in place; this record is not rewritten).** The headline claim
+> "the guest never consumed it" is REFUTED by watch evidence from run
+> `gate-standin-e9819-wake-c1`: slot f(28) WAS consumed — the recv-index was acked to
+> 28 (`W1 0x3f83ce4 = 0x1c pc 0x55f5ac`) and the head word advanced 27 -> 28
+> (`W1 0x3f82000 = 0x1c pc 0xbd259c`, consumption helper `0xBD24F2`). The
+> "head 26 != tail 27" warning in this record's receipt was read at injection time,
+> before the consumption bookkeeping ran; the bookkeeping (ack + head advance) runs
+> after both fires. What is genuinely missing for the second fire is the **POST**: the
+> RXPOST branch (`0x55F8BE`, `osal_snd_msg`) did not execute in the fire2 era (RXPOST#2
+> at icount 143917 precedes fire2), so no wake chain ran on f(28). The RXPOST#2
+> identity stays [U]; the post-branch condition (state word `0x019CA550` check at
+> `0x55F888..0x55F896` inside the post state machine) is the named candidate, deferred
+> to the next row. E9817's injection-exactness result (tail-driven slot, guard re-arm,
+> echo frame #3245 via DMAC bank A) stands.
