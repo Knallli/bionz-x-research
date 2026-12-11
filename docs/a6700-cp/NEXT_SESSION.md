@@ -160,6 +160,17 @@ the scanout draw count, not the ring head.
   `Front_Event_Slot_Set`. Remaining F31-H22 `[U]`: whether the co-sim AP stage starts
   `InfraMediaDetectThreadRM` and issues `SetRMDATAHold` (run question: gate av-cam
   `0x2FB2B0` or CP `0xBF21C6`).
+- **F31-H22 decided (E9782, receipt-backed bounded cold run + static, committed):** the
+  Board_Services_Register table (0xBF2288, 28 registrations) maps **all five** av-cam relay
+  queues onto board-daemon handlers (C2 `0xBF2A22`, C3 `0xBF1D7A` shared with `0x90280312`
+  + `Board_Event_Post(2,0,3,0xB)`, C4 `0xBF219E`, ADC `0xBF2066`; four of five call
+  `Front_Event_Slot_Set`) — the C-family slot map is closed. Cold gate run **e9782-c1**
+  (epoch 34800, verdict reached, icount 1.9e9): **0 hits** at `0xBF21C6`/`0x58BCB0`/
+  `0xBF3C4A`, BOARD_POST 12 boot-only hits, control 6198 hits; the AP app stack runs without
+  an SD fixture — **the co-sim AP never issues SetRMDATAHold in its boot window** (bounded
+  negative). Chain structurally complete, no model needed; boundary recorded.
+  **New row F31-H23 (open):** SD/media-detect activation run (sd-slot + fixture à la M0/E9461,
+  same gates) would exercise the chain for the first time.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

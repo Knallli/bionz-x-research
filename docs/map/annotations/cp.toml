@@ -2049,3 +2049,27 @@ addr = 0xBFC9EE
 name = "Front_Event_Slot_Set"
 comment = "Event slot setter on the 0x16B2150 array (0x42 entries of 0x10 bytes): +0 := 1 when +2 == 0 and n < 0x42; 20 callers across the front-resource family (RM-hold uses 7/8/9)"
 evidence = ["E9781"]
+
+[[function]]
+addr = 0xBF2A22
+name = "Front_SubCmd2_Handler"
+comment = "Queue 0x902808C2 handler (Board_Services_Register table 0xBF2288): mode 1 -> lock 0xBFCB92 -> FUN_00BFBCF2 (a Front_Event_Slot_Set caller) -> unlock; status [2]=0"
+evidence = ["E9782"]
+
+[[function]]
+addr = 0xBF1D7A
+name = "Front_SubCmd3_Handler"
+comment = "Queue 0x902808C3 handler, shared with 0x90280312 (param2 = registration flag): mode 0/sub 1 -> 0xBF3AF0; mode 1/sub 1 -> 0xBF3A82 (+0xBF3AAA when param2=1); on success Board_Event_Post(2,0,3,0xB,{p2,msg[3]},2)"
+evidence = ["E9782"]
+
+[[function]]
+addr = 0xBF219E
+name = "Front_SubCmd4_Handler"
+comment = "Queue 0x902808C4 handler: mode 1 -> lock -> FUN_00BFA258 (a Front_Event_Slot_Set caller) -> unlock; status [2]=1 for other modes"
+evidence = ["E9782"]
+
+[[function]]
+addr = 0xBF2066
+name = "Front_ADC_Query_Handler"
+comment = "Queue 0x902802CB handler: ADC dispatcher on msg[1] (0/1/0x20/0x40/0x80 x mode 0/1); state bytes 0xBFC69E/0xBFC6FA +0x136..+0x13A; mode-1 branches 0xBF4976/49F8/4A1A/4A8E (all Front_Event_Slot_Set callers)"
+evidence = ["E9782"]

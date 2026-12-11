@@ -7714,7 +7714,8 @@
         "C9388",
         "C9389",
         "C9390",
-        "C9391"
+        "C9391",
+        "C9392"
       ],
       "inactive_claims": [
         "C49",
@@ -57310,6 +57311,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9782": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9392",
+        "file": "9782-a6700-all-five-av-cam-front-relay-queues-land-in-the-cp-board-daemon-family-and-a-bounded-cold-gate-run-shows-the-cosim-ap-never-issues.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66795,6 +66805,9 @@
       "qemu-a6700"
     ],
     "9781-a6700-the-cp-front-subcmd1-handler-is-decoded-the-rm-hold-set-writes-the-state-block-and-sets-event-slots-7-8-9-which-the-board.md": [
+      "qemu-a6700"
+    ],
+    "9782-a6700-all-five-av-cam-front-relay-queues-land-in-the-cp-board-daemon-family-and-a-bounded-cold-gate-run-shows-the-cosim-ap-never-issues.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
