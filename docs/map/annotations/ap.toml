@@ -510,3 +510,17 @@ addr = 0x31A190
 name = "Key_Family_Sender_2A6_4B7"
 comment = "Repeated block sender: key family 0x2A6/0x2AA/.../0x4B7 (shape {0x68, 2, 3, 3, obj, string-ptr}) through packer 0x33980 + post 0x33818 to 0x8F013A; single caller 0x31A090. E9800."
 evidence = ["E9800"]
+
+[[program.av_cam.label]]
+addr = 0x100020
+name = "LIRO_Import_Table_Base"
+data = true
+comment = "Base of the LIRO import table: av-cam osal stubs (0x2F028 alloc-wait, 0x2EFC4 service, 0x2F0A0 release/send family, 0x2F014 register, ...) are indirect tail-jumps adrp base; ldr x8,[x8,#0x20]; ldr fn,[x8,#off]; br fn - implementations are loader-resolved host-side (appFw osal_snd_msg per E9416/E9422 -> pcie-if.ko slot writer). Queue ops of the E9780/E9800 families execute in host code; the link slot dst is written host-side (E9802)."
+evidence = ["E9802"]
+
+[[program.appfw.function]]
+addr = 0x2D0D4DC
+name = "scr7251_0005_controller_open_screen"
+prototype = "void scr7251_0005_controller_open_screen(void *controller, int *screen_a, int *screen_b, int *screen_c)"
+comment = "Name recovered from the C++ assert strings inside the function (cons/create_controller_prop.h): scr7251_0005_controller::open_screen(const ds_screen_id& x3); a screen-controller opener switching on ds_screen_id; 0x4B7 is passed as a ds_screen_id argument (the E9800 lone-0x4B7 candidates), NOT as a queue key. Callee twin FUN_02d0c7d4 same shape/size. Call-site clusters 0x23554D0/E8/F0 and 0x2D34F84/9C/AC pass 0x4B7 here and into infra_wrapper_mpr::detail::set_ftp_transfer_target (0x36180D4)."
+evidence = ["E9802"]

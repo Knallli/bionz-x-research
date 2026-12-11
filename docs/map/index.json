@@ -7732,7 +7732,8 @@
         "C9408",
         "C9409",
         "C9410",
-        "C9411"
+        "C9411",
+        "C9412"
       ],
       "inactive_claims": [
         "C49",
@@ -57500,6 +57501,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9802": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9412",
+        "file": "9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67045,6 +67055,9 @@
       "qemu-a6700"
     ],
     "9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md": [
+      "qemu-a6700"
+    ],
+    "9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

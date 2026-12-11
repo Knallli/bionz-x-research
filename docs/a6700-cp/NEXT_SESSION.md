@@ -351,6 +351,29 @@ the scanout draw count, not the ring head.
   `[0x19CA468]` is the lead) and the AP-side display command family carrying
   destination key `0x04B7` (module `0x028`). Record:
   [E9801](../evidence/9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md).
+- **F31-H24 DECIDED by E9802 (static, no run; boundary branch of the
+  discriminator satisfied, row -> `supported`):** the delivery mechanism is
+  named and every candidate is eliminated. (1) Delivery (E9425 re-cited,
+  CP-side consistency checked): the CP receive thread `0x55F42C` posts from
+  the AP slot `dst` field (`+0xC`) into a queue **lazily created** by
+  `0xBCF53A` - no CP-side registration exists or is needed. (2) Typed decode
+  (Ghidra assert-string recovery): appFw.so's 22 lone `0x4B7` sites are a
+  `ds_screen_id` (`scr7251_0005_controller::open_screen`, clusters
+  `0x23554D0/E8/F0` + `0x2D34F84/9C/AC`) or FTP ids
+  (`infra_wrapper_mpr::set_ftp_transfer_target`) - **not queue keys**; the
+  CP's two lone sites are an id switch/lookup (`0x20F7BE` -> `0x6DE39A`) and
+  a log id (`0x2B0BC6`). (3) No data literal `B7 04 28 90` exists in the SD
+  fixture, cp-fw overlays, av-cam.bin or vmlinux.bin (control consistent). (4)
+  av-cam's osal stubs are load-time-resolved LIRO imports (`br x2` via the
+  table at `[base+0x20]`) - the transport is host-side (appFw `osal_snd_msg`
+  -> pcie-if.ko, E9416/E9422). No repository input constructs a send to
+  `0x902804B7`; the producer lies outside the scanned inputs (AP kernel UIPC /
+  host osal run-time routing [U], sub-micro firmware, or run-time config).
+  Advancing the wake needs sub-micro firmware, a kernel UIPC routing decode
+  (new frontier), or a camera observation; fabrication stays rejected
+  (E9791). Ledger: `LIRO_Import_Table_Base` (ap:av_cam),
+  `scr7251_0005_controller_open_screen` (ap:appfw). Record:
+  [E9802](../evidence/9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md).
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
