@@ -7764,7 +7764,9 @@
         "C9440",
         "C9441",
         "C9442",
-        "C9443"
+        "C9443",
+        "C9444",
+        "C9445"
       ],
       "inactive_claims": [
         "C49",
@@ -57820,6 +57822,22 @@
         "status": "verified-offline"
       }
     ],
+    "E9839": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9444",
+        "file": "9839-a6700-the-h25-executor-start-static-answers-the-successor-the-daemon-starts-at-boot-one-cycle-then-blocks-and-the-wake-is-blocked-upstream-by-h28-h31.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9445",
+        "file": "9839-a6700-the-h25-executor-start-static-answers-the-successor-the-daemon-starts-at-boot-one-cycle-then-blocks-and-the-wake-is-blocked-upstream-by-h28-h31.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67461,6 +67479,9 @@
       "qemu-a6700"
     ],
     "9838-a6700-the-scanout-tap-measures-the-true-co-sim-draw-count-1452-accepted-draws-and-captures-the-pixel-content-the-passive-tap-jitters-epoch-counts-by-about-1.md": [
+      "qemu-a6700"
+    ],
+    "9839-a6700-the-h25-executor-start-static-answers-the-successor-the-daemon-starts-at-boot-one-cycle-then-blocks-and-the-wake-is-blocked-upstream-by-h28-h31.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

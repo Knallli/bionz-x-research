@@ -136,3 +136,20 @@ and the key schedule are pinned paths; the run name is used once (the harness re
 harness directory; delete the dry-run directory first, F-235). Determinism within this receipt: one
 observation (the 130k window with keys); the e9835/e9836 draw-start agreement (35637) is the
 determinism evidence for the boot phase.
+---
+
+**Addendum (E9839, claim C9445, 2026-12-11):** the "executor never starts" reading of section 3.3
+(and of the title) is corrected by the static discriminator this record's successor question named.
+The ledger (cp.toml:2182/2188/2192, E9789/E9790) already carried the resolving observation: run
+e9789-c1 shows Board_Daemon_Task "executed once, one cycle (boot info message -> service #0 panel
+update), then blocked again" — the task is a boot-cycle-then-block loop (`osal_rcv_msg_tmo
+0x559334(0x902804B6, buf, -1)` INSIDE the function), so the entry gate at 0x58FD94 can hit only at
+task creation, and HIT=0 in a resume window (rung e9590 @32900; boot before the rung) is the
+expected signature of a LIVING blocked task, not of a never-started one. Board_Monitor_Task is not
+periodic either: E9790 corrected it to "service #1 of the daemon state machine" (vtable 0xE82790
+slot 1, dispatched on a wake message while state word 0x19D7244 == 1). The wake never arrives
+because the sole producer 0x73218C has only two non-boot callers, both blocked by existing rows
+(0x730BBA = the dead vcom receiver, H28; 0x731F68 = the id-1 wake needing the SIO request 0x740017
+completion that times out, H31/E9821). Details: the E9839 evidence record and notes/e9839/notes.md
+section 2.2. The dormancy FACTS of this record stand (all four gates HIT=0; no post to 0x902804B7);
+only the "never started"/"periodic" interpretation is superseded.

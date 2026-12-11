@@ -134,3 +134,18 @@ from the repository root in WSL (`/home/simon/venvs/bionz-x/bin/python`); env, g
 schedule are pinned paths; dry-run first and delete the dry-run harness dir (F-235). Helpers:
 `notes/e9837/scripts/e9837_dryrun_check.py`, `e9837_analyze_result.py` (the F-235 friction class:
 no project tool inspects a run receipt or dry-run plan offline).
+---
+
+**Addendum (E9839, claim C9445, 2026-12-11):** the section-5 F31-H25 bullet's parenthetical
+"(executor never starts)" is corrected: the static discriminator (refs who/tree + vtable + ledger
+contract + disasm, no run) shows Board_Daemon_Task starts from the static task table 0xE9049C
+(record 0xE906CC; creator [U]) and runs one boot cycle before blocking in `osal_rcv_msg_tmo
+0x559334(0x902804B6, buf, -1)` — ledger e9789-c1 [O]: "executed once, one cycle ... then blocked
+again"; the entry-gate HIT=0 of the resume runs is the expected signature of a living blocked task.
+Board_Monitor_Task is vtable 0xE82790 slot 1 (service #1 of the daemon state machine, not a task;
+E9790), dispatched on a wake message; the chain drives panel updates (A36-supported). The successor
+question "who starts the executor / what the chain is FOR" is ANSWERED; "the executor is dormant
+while the UI actively presents content" stands as an observation (no wake ever arrives: the sole
+producer 0x73218C's non-boot callers are the dead vcom receiver 0x730BBA (H28) and the id-1 wake
+0x731F68 whose SIO request 0x740017 times out (H31/E9821)). Details: the E9839 evidence record,
+notes/e9839/notes.md section 2.2, and the in-place addendum in the e9836 record.

@@ -227,3 +227,17 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   `render_research_status --write`, THEN the unittest gate — or add a single
   `tools.research.a6700_roundcheck` that runs the whole set in that order and reports one summary
   (the order is currently only implicit in the playbook §6 list and the session habit).
+
+### F-237 Appending prose with quoted phrases to a TOML basic string via the edit tool needs `\\\"` (JSON) to land `\"` (file) — bare quotes break the parse
+- Type: friction
+- Occurrences:
+  - 2026-12-11 E9839: the F31-H25 owner_note append carried 10 quoted phrases; the edit tool's
+    JSON `\"` decodes to a bare `"` in the file, which is invalid inside a TOML basic string ->
+    `tomllib` failed at line 335 col 5427. Fixed with a line-scoped escape script
+    (`notes/e9839/scripts/e9839_fix_toml_quotes.py`: escape every `"` except the opening/closing
+    one, after asserting no pre-existing backslash escapes). This is the fifth distinct
+    hand-edit failure mode on the tracked TOML files (the other four: dropped `  "E98xx",` entry
+    line, lost closing `"`, stray trailing `]`, missing `[[claim]]` header).
+- Idea: after ANY edit that appends prose to a TOML string, run `tomllib.load` on the file before
+  the other checks (the round habit already does this — it caught the break immediately); prefer
+  single quotes `'...'` for quoted phrases inside TOML string values, which need no escaping.
