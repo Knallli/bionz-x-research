@@ -7762,7 +7762,8 @@
         "C9438",
         "C9439",
         "C9440",
-        "C9441"
+        "C9441",
+        "C9442"
       ],
       "inactive_claims": [
         "C49",
@@ -57800,6 +57801,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9837": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9442",
+        "file": "9837-a6700-the-one-token-control-gpe-draw-spc-on-moves-the-co-sim-draw-lever-52-to-1637-doorbells-and-1280-real-spc-draws-the-presentation-gap-was-the-config-gate.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67435,6 +67445,9 @@
       "qemu-a6700"
     ],
     "9836-a6700-the-co-sim-ui-responds-to-ap-keys-and-navigates-but-the-gpe-presentation-stops-at-41349-and-the-cp-display-executor-never-starts.md": [
+      "qemu-a6700"
+    ],
+    "9837-a6700-the-one-token-control-gpe-draw-spc-on-moves-the-co-sim-draw-lever-52-to-1637-doorbells-and-1280-real-spc-draws-the-presentation-gap-was-the-config-gate.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

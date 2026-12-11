@@ -80,3 +80,12 @@ for the resume path, and this record's refutation of "co-sim + rendering opts ->
 loses its support (the gate-e9830 silent cell is configuration-driven). The barrier is exonerated in
 both directions (repro works with it off; gate-e9832 was silent with it on). See evidence 9831 and
 notes/e9821 s18.2 for the full picture and the corrected next runs.
+
+## Addendum (E9837, 2026-12-11): positive confirmation of the E9831 correction
+
+E9837 (run `e9837-m2-keys-spc-130k`, claim C9442, evidence 9837) ran `gpe-draw-spc=on` on the
+corrected env-file recipe (f142-2c928aee, rung e9590 resume, ap-keys schedule, 130000-epoch window;
+f142 also has `pl330_dmaend_flush` DEFAULT-ON) with **exit 0, 0 of 10 checks failed, `failures: []`**
+and the draw lever moved (1637 doorbells, >=1280 real SPC draws). The rendering options do NOT break
+AP guest execution on the resume path; this record's original attribution stays corrected (E9831) and
+is now positively confirmed from the working side.

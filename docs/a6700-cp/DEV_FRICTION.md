@@ -198,3 +198,9 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-11 E9836: the E9835 question "when did the 55 draws happen and what did the receipt contain" had no tool: `a6700_trace` needs a trace dir (the e9835 receipt has none - the window-trace tokens produced no output), `a6700_summaries`/`a6700_gate_hits` do not cover per-line draw epochs in `ap/model.log`, gate counts in `cp/pc_gates.log`, or the dry-run plan `harness.json`. Four ad-hoc scripts were written (e9836_inspect_receipt.py, e9836_draw_timeline.py, e9836_baseline_detail.py, e9836_dryrun_plan.py).
   - 2026-12-11 E9836: `a6700_cosim.sh ... --dry-run` writes the plan INTO `<run>/harness.json` (creating the run directory), but the real harness refuses an existing directory (`a6700_link_harness.py:542` "refusing to reuse a harness directory"). The `<name>.runspec.json` sibling IS reused by identical content, so the fix is: save the plan (notes/), `rm -rf <run dir>`, relaunch with the same name and env.
 - Idea: One `a6700_receipt` tool (inspect a run dir: verdict/checks, option identity, draw/gate timelines with epochs, trace-dir presence) would remove this whole helper class; until then, keep the four e9836 scripts as the pattern. For dry runs: either use a throwaway name or delete the plan directory before the real launch.
+  - 2026-12-11 E9837 (reuse, same friction class): `notes/e9837/scripts/e9837_dryrun_check.py`
+    (dry-run plan inspection: option token present in machine_opts/added_ap_opts, validation and
+    failures empty) and `notes/e9837/scripts/e9837_analyze_result.py` (result analysis: verdict +
+    checks, doorbell/zoom-spc/refusal counts, key-interval bracketing, gate counts from the gzipped
+    pc_gates.log, uart/LDEC/txq health). No project tool covers either; the F-235 tool sketch would
+    cover both (`a6700_run_inspect <run>` = plan+receipt in one pass).
