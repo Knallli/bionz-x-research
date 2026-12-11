@@ -7724,7 +7724,8 @@
         "C9399",
         "C9400",
         "C9401",
-        "C9402"
+        "C9402",
+        "C9403"
       ],
       "inactive_claims": [
         "C49",
@@ -57410,6 +57411,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9793": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9403",
+        "file": "9793-a6700-the-vph-pnl-frame-contract-is-decided-i-strong-the-receipts-confirm-59-94-hz-frames-and-the-default-on-flip-is-anchored.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66928,6 +66938,9 @@
       "qemu-a6700"
     ],
     "9792-a6700-the-input-state-writer-is-resolved-the-board-daemon-installs-the-arrays-from-firmware-templates-and-the-watch-stream-lives-in-watch-bin.md": [
+      "qemu-a6700"
+    ],
+    "9793-a6700-the-vph-pnl-frame-contract-is-decided-i-strong-the-receipts-confirm-59-94-hz-frames-and-the-default-on-flip-is-anchored.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

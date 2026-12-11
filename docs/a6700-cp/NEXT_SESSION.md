@@ -252,6 +252,15 @@ the scanout draw count, not the ring head.
   Single remaining link: the hardware wake trigger behind `0x730BBA`/`0x731F68`
   and the hardware-faithful wake delivery for contract v2 (osal queue internals
   vs. the real firmware trigger path).
+- **F31-H6 DECIDED by E9793 (receipts + code reads, no new run):** the
+  `cp-vph-pnl-frame` contract accepted at [I-strong]; e9792-c1 receipts show
+  constant 16.683 ms frames (59.94 Hz = 54 MHz / 900 900 — the E9648 clock
+  model receipt-confirmed end to end), VFC2 counting one per frame, unit-2
+  input 15 set. The default-on flip is anchored in `instance_init` (owner
+  decision 2026-12-10) and the DEFON drop never fires with the defaults.
+  Camera discriminator not performed (no camera access) — recorded as
+  unavailable. Residual [A]/[U] items accepted as not rung-relevant; the
+  physical input-15 wiring stays open at F29-H5.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
