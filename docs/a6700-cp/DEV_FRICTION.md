@@ -604,3 +604,16 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   process, so `notes/e9801/scripts/check_pi_goal_extension.mjs` loads the edited
   file through the same jiti loader pi uses (with the renamed peer packages
   aliased) and checks the default factory still exports. Result: LOADED OK.
+
+## 2026-12-12 (E9805)
+- `a6700-ap-tasks`: the checked-in `target/release` binary predates the `--modules` option in
+  `src/` (its `--help` lacks it); rebuild needed (`CARGO_TARGET_DIR=/tmp/... cargo build --release`
+  to avoid drvfs-slow builds). Also `--store` must point at the store root (`~/a6700-store`), the
+  tool appends `cosim/` itself. Documented in notes/e9805 §1; no repo change made.
+- `a6700_gate_run --ap-opt` with a param-group machine option on a rung fork: refused by the
+  pair-identity fence with a clear message (P-004 waives diagnostic-group only). Worked as intended;
+  the cold route is the designed alternative. No friction beyond the discovery cost.
+- Ghidra MCP on the shared instance: `get_functions` needs `program` when several programs are
+  open; the osal_uipc.ko ioctl-dispatch blob has no created functions - decoded via
+  `disassemble_bytes` instead. The gate-merge helper that built `e9805_ap_gates.txt` lives in
+  `notes/e9805/scripts/` (a one-off shell pipeline, not committed tooling).

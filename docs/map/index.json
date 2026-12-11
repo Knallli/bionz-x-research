@@ -7735,7 +7735,8 @@
         "C9411",
         "C9412",
         "C9413",
-        "C9414"
+        "C9414",
+        "C9415"
       ],
       "inactive_claims": [
         "C49",
@@ -57530,6 +57531,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9805": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9415",
+        "file": "9805-a6700-f31-h25-key-input-drives-ui-navigation-on-the-real-cp-but-no-ui-activity-ever-posts-the-display-wake-0x902804b7.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67084,6 +67094,9 @@
       "qemu-a6700"
     ],
     "9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md": [
+      "qemu-a6700"
+    ],
+    "9805-a6700-f31-h25-key-input-drives-ui-navigation-on-the-real-cp-but-no-ui-activity-ever-posts-the-display-wake-0x902804b7.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -48,15 +48,24 @@ frame, only AP-only OSD frames.
    daemon waits for a MESSAGE on `0x902804B6` that only the dormant producer posts). Record:
    [E9804](../evidence/9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md),
    claim C9414. Playbook 2c: item 1 run; item 3 applies.
-2. **Work the AP side now (no go-ahead needed) — opened as row F31-H25.** Question: "what does the co-sim AP
-   UI stack wait for":
-   `a6700-ap-tasks --rung e9772c-e36004 --modules --write-maps` (WSL, repo root) names the loaded modules and
-   the UI processes; the AP task list names where they wait. Prescout (E9804): no stored run carries an AP
-   trace (`ap/trace`, `ap/cov.bin` empty across `~/a6700-runs`), so the coverage comparison needs a new
-   gated run with AP coverage recording, or the AP-only run that draws (E9444/E9445,
-   stand-in CP replies) by `a6700-trace cov-diff`. The first module that runs there and not in co-sim names
-   the missing CP reply or device.
-3. **Only if step 2 is out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
+2. **Work the AP side — DONE by E9805 (row F31-H25; result below).** Question was "what does the co-sim AP
+   UI stack wait for". `a6700-ap-tasks` (rebuilt; `--store ~/a6700-store`) named 49 modules and the full
+   im.elf thread set (~1100 threads): every UI thread parks in `osal_rcv_msg_tmo` (uipc ioctl) or a futex
+   wait — the stack is initialised and idle, not stuck. The decisive experiment was a COLD run with the
+   opt-in `ap-keys` schedule (`gate-e9805-apkeys-c2`; the warm rung fork is refused by the identity fence,
+   P-004 waives diagnostic-group options only): **keys drive UI navigation on the real CP** (ENTER
+   dismisses the NTSC notice, LEFT opens the drive-mode menu `scr7036_0009` — the E9450 behaviour, no
+   stand-in) while the AP keeps sending (kernel osal SND 82749 hits; destinations `0x8f013a`/`0x910043`/
+   `0x80c2019f`/`0x807a0020`; the only `0x9028xxxx` send is the E9780 relay `0x902808ad`) and **never posts
+   `0x902804B7`**; the CP wake chain runs only its single boot cycle. [I] The wake producer is not the UI
+   reacting to keys in this stack state. Record: [E9805](../evidence/9805-a6700-f31-h25-key-input-drives-ui-navigation-on-the-real-cp-but-no-ui-activity-ever-posts-the-display-wake-0x902804b7.md),
+   claim C9415.
+3. **Next experiment (named in F31-H25):** the E9451/E9452 recipe on this lineage — `ap-keys-menu.txt` +
+   `cp-front-key=on` + `A6700_BACKUP=artifacts/a6700-boot/keys/Backup-keys-overlay-e9451.bin` — driving PLAY
+   into playback, CP gates `e9804_probe_gates.txt`, asking whether ANY UI state posts `0x902804B7` (cold run).
+   A negative there leaves the sub-micro ObjPower producer class / a camera observation as the only remaining
+   boundary (owner go-ahead for the camera route).
+4. **Only if steps 2-3 are out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
    receiver decode (E9801), trigger [A], stand-in rung lineage.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
