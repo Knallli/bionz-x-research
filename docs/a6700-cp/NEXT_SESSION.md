@@ -29,6 +29,20 @@ A CP-internal runtime B7 producer DOES exist (the Board daemon event loop via a 
 E9802 corrected in place), though the per-frame display-update driver is still the vcom peer. The path to
 daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decision) or the boundary.
 
+**E9825 update (2026-12-11): the C13/SIO model is INERT for the draw metric; do NOT spend a round on the SIO
+wake chain for the co-sim frame.** [O] FINDINGS (c) M0 row: the shooting OSD already draws; PLAYBACK is the
+hard boundary ("no OSD draws at all" - the AP has no JPEG decoder, pixels come from the CP hardware JPEG codec,
+"the path is M6 co-sim plus a CP JPEG device model"); "the panel image is the av-cam vdt_flow_osd_mix of OSD +
+YC plane (VFX), not modelled." [O] INVENTORY: C13 (CP SIO) missing but its own row says "a register model
+alone is inert"; A36 (Display output / scan-out VPH/VFXMIX, "first content frame") missing but "model only
+after M6 co-sim stops UNMAPPED on 0xF42A...."; there is NO vcom-peer INVENTORY row. [I] The co-sim frame path
+is blocked by (1) the absent vcom peer (per-frame display-update driver, E9812; no firmware contract, no
+INVENTORY row -> owner fabrication decision) and (2) the unmapped CP scan-out pages (A36, gated on M6). The
+SIO id-4 wake-repeat (F31-H31/C13) is downstream of B7 (never posted) and debug-only, so a C13 SIO model
+cannot move the co-sim scanout draw count. Next input needed: the owner decision on the vcom peer (model it
+default-off with [A] peer behaviour, or accept the boundary), or a directive to build the gated A36 scan-out
+model / the inert C13 model anyway.
+
 **What is allowed here** (see [SOLVER_PLAYBOOK.md section 2c](SOLVER_PLAYBOOK.md)):
 
 - A fenced simulator probe (`--probe-poke`, run name `probe-*`, a fork from a snapshot rung, QEMU only): allowed
