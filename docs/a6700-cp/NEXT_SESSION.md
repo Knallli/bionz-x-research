@@ -171,6 +171,17 @@ the scanout draw count, not the ring head.
   negative). Chain structurally complete, no model needed; boundary recorded.
   **New row F31-H23 (open):** SD/media-detect activation run (sd-slot + fixture à la M0/E9461,
   same gates) would exercise the chain for the first time.
+- **F31-H23 progressed (E9783, runs e9783-c1/c2 + static, committed):** the M0 SD contract
+  was activated in co-sim — still 0 hits at the C1 landing. Root cause: the
+  `cp-front-media` stand-in lives in the **cp-peer stub path** and is inert in co-sim
+  (cp-peer off, real CP; stage gate 2<3). The **real CP trigger is decoded**:
+  `Front_Media_Event_Handler 0xBFABAA` (registered callback) copies `msg[0x10..0x13]`
+  (EnFlag, rm1..rm3) into media state `0x19D71D4..DA`, switches on the slot-family event
+  state (1/2/3) and sends via `Front_Media_Notify_Send 0xBFACAC` (AP qid `0x8028017C`,
+  then `Board_Event_Post` op 0x13). Tool fix (user-authorized): `a6700_gate_run --sd-card`
+  (+test). Open: the CP hardware source behind the media event (sensor GPIO/register) —
+  model it in the CP machine, or record the boundary; the AP-side fixture alone cannot
+  fire a CP-originated notify.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

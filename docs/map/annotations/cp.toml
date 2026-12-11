@@ -2073,3 +2073,15 @@ addr = 0xBF2066
 name = "Front_ADC_Query_Handler"
 comment = "Queue 0x902802CB handler: ADC dispatcher on msg[1] (0/1/0x20/0x40/0x80 x mode 0/1); state bytes 0xBFC69E/0xBFC6FA +0x136..+0x13A; mode-1 branches 0xBF4976/49F8/4A1A/4A8E (all Front_Event_Slot_Set callers)"
 evidence = ["E9782"]
+
+[[function]]
+addr = 0xBFACAC
+name = "Front_Media_Notify_Send"
+comment = "Front-media notify sender (the emulator comment's 'FUN_00af2cac' mislabels it): 7 bytes {2,0,0,b3..b6} to AP queue 0x8028017C via osal_snd_msg 0x558AC4, then Board_Event_Post op 0x13; last notify pointer 0x19D71C8"
+evidence = ["E9783"]
+
+[[function]]
+addr = 0xBFABAA
+name = "Front_Media_Event_Handler"
+comment = "Media event handler (zero static callers - registered callback, board/pin family): copies msg[0x10..0x13] (EnFlag, rm1..rm3 hold/port_state/RemoveCnt) into media state 0x19D71D4..DA, switches on the slot-family event state (FUN_00BFCC66, 1/2/3), sends Front_Media_Notify_Send and clears the slot"
+evidence = ["E9783"]

@@ -591,6 +591,25 @@ class MachineOptTests(unittest.TestCase):
         self.assertEqual(env["AP_STANDINS"], "cp-front-key=on,x=on,y=2")
         self.assertEqual(env["A6700_REBIND_AP_OPTS"], "x=on,y=2")
 
+    def test_sd_card_inputs(self):
+        # E9783: --sd-card sets A6700_SD (AP runner overlay + drive) and adds the AP machine options.
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            fixture = Path(d) / "card.raw"
+            fixture.write_bytes(b"\x00" * 16)
+            env, add, notes = gr.sd_card_inputs(str(fixture), [])
+            self.assertEqual(env, {"A6700_SD": str(fixture.resolve())})
+            self.assertEqual(add, ["sd-slot=on", "sd-card-detect=on"])
+            self.assertTrue(any("A6700_SD=" in n for n in notes))
+            # options the caller already gave are not duplicated
+            env, add, _ = gr.sd_card_inputs(str(fixture), ["sd-card-detect=on", "x=1"])
+            self.assertEqual(add, ["sd-slot=on"])
+            # no --sd-card: nothing
+            self.assertEqual(gr.sd_card_inputs(None, []), ({}, [], []))
+            # a missing fixture is a named error
+            with self.assertRaises(gr.GateRunError):
+                gr.sd_card_inputs(str(Path(d) / "missing.raw"), [])
+
     def test_bad_and_duplicate_opts_rejected(self):
         for bad in (["noval"], ["a=1,b=2"], ["a=1", "a=2"]):
             with self.assertRaises(gr.GateRunError):

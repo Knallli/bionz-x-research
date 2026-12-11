@@ -304,9 +304,9 @@ text = "Name the AP op that issues the first mount/CA command to CP queue 0x9015
 id = "F31-H23"
 statement = "Opened by E9782: the AP->CP front-command chain (SetRMDATAHold -> 0x82C40153 -> av-cam Front Resource MP -> 0x902808C1 -> CP board daemon -> event slots -> pin handler -> CA notify) is structurally complete but never exercised, because the F31-lineage configuration carries no SD-card fixture and the RM (media detect) thread has no card state to hold. The run that would exercise it for the first time needs SD/media-detect activation in the lineage (sd-slot + sd-card-detect + the M0/E9461 card fixture, if available under the lineage binary), then the same E9782 gates from a bounded cold boot."
 status = "open"
-evidence_for = ["E9782"]
+evidence_for = ["E9782", "E9783"]
 evidence_against = []
-owner_note = "[O-neg] run e9782-c1 (E9782): bounded cold window, 0 hits at the C1 landing, no SD fixture in the configuration. The question is a run question: does the lineage binary carry the M0 sd options, does card insertion make the RM thread issue SetRMDATAHold (mode 1), and does the landing then move the event slots and the pin handler (gates 0xBF21C6/0x58BCB0/0xBF3C4A from e9782_cold_gates.txt)?"
+owner_note = "[O-neg] run e9782-c1 (E9782): bounded cold window, 0 hits at the C1 landing, no SD fixture in the configuration. Progress (E9783): the M0 SD contract was activated in co-sim (run e9783-c2 receipt; tool fix --sd-card in a6700_gate_run) - still 0 hits at the C1 landing; root cause (emulators read-only): the cp-front-media stand-in lives in the cp-peer STUB path (a6700_cp_peer_page) and is inert in co-sim (cp-peer off, real CP machine; stage gate 2<3). The REAL CP trigger is decoded: Front_Media_Event_Handler 0xBFABAA (registered callback, zero static callers) copies msg[0x10..0x13] (EnFlag, rm1..rm3 hold/port_state/RemoveCnt) into media state 0x19D71D4..DA, switches on the slot-family event state (FUN_00BFCC66, 1/2/3) and sends via Front_Media_Notify_Send 0xBFACAC (AP qid 0x8028017C, then Board_Event_Post op 0x13). The open question is the CP hardware source behind that event state (card/media sensor GPIO/register) - model it in the CP machine, or record the boundary. The AP-side SD fixture alone cannot fire a CP-originated notify."
 
 [hypothesis.discriminator]
 kind = "static"

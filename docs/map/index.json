@@ -7715,7 +7715,8 @@
         "C9389",
         "C9390",
         "C9391",
-        "C9392"
+        "C9392",
+        "C9393"
       ],
       "inactive_claims": [
         "C49",
@@ -57320,6 +57321,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9783": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9393",
+        "file": "9783-a6700-the-front-media-stand-in-only-runs-in-cp-peer-lookahead-mode-and-the-real-cp-trigger-is-the-media-event-handler-0xbfabaa.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66808,6 +66818,9 @@
       "qemu-a6700"
     ],
     "9782-a6700-all-five-av-cam-front-relay-queues-land-in-the-cp-board-daemon-family-and-a-bounded-cold-gate-run-shows-the-cosim-ap-never-issues.md": [
+      "qemu-a6700"
+    ],
+    "9783-a6700-the-front-media-stand-in-only-runs-in-cp-peer-lookahead-mode-and-the-real-cp-trigger-is-the-media-event-handler-0xbfabaa.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -493,3 +493,10 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   found" partials as separate noise; the real construction site (libInfraMediaDetect.so
   0x10608) was found but coverage of av-cam.bin/im.elf/ELFs is not stated. Whole-tree
   sweeps take >300 s per ID (ran in background).
+- 2026-12-11 (E9783): the gate-run tool's `--cp-opt` hardcodes the `-machine` prefix
+  (`cp_opt_tokens`), so a per-run SD drive token can only be passed through the deprecated
+  `CP_MORE` environment variable (the tool merges and accepts it with a deprecation
+  notice). A `--qemu-arg` passthrough for non-machine tokens (or an A6700_SD-style option
+  like the plain runner has) would remove the friction. **Fixed for SD by E9783:** the
+  gate-run tool gained `--sd-card PATH` (sets A6700_SD, adds the AP machine options);
+  the general non-machine passthrough is still open.

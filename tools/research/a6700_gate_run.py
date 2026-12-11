@@ -1224,6 +1224,11 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     cp_opts = check_opts([o for o in preset.get("cp_opts", []) if o.split("=", 1)[0] not in given_names] + given,
                          "--cp-opt")
     ap_opts = check_opts(getattr(args, "ap_opt", None) or [], "--ap-opt")
+    sd_env, sd_add, sd_notes = sd_card_inputs(getattr(args, "sd_card", None), ap_opts)
+    if sd_add:
+        ap_opts = ap_opts + check_opts(sd_add, "--sd-card")
+    environ.update(sd_env)
+    notes += sd_notes
     opt_env, opt_notes = machine_opt_env(environ, cp_opts, ap_opts,
                                          recorded=_recorded_identity(manifest) if manifest else None)
     notes += opt_notes
@@ -1855,6 +1860,30 @@ def check_opts(opts: List[str], flag: str) -> List[str]:
 def cp_opt_tokens(opts: List[str]) -> List[str]:
     """CP runner tokens for machine options, the form a6700_cosim.sh documents for CP_MORE."""
     return [t for o in opts for t in ("--qemu-arg=-machine", f"--qemu-arg={o}")]
+
+
+def sd_card_inputs(sd_card: Optional[str], ap_opts: List[str]) -> Tuple[Dict[str, str], List[str], List[str]]:
+    """``--sd-card`` (E9783): the AP runner's ``A6700_SD`` input plus the machine options it needs.
+
+    The AP-side runner (a6700_run) reads ``A6700_SD``, creates the per-run ``sd.qcow2`` overlay
+    from the raw fixture and adds ``-drive if=sd,index=1,format=qcow2``; the machine options
+    ``sd-slot`` and ``sd-card-detect`` are properties of the AP machine (sony-a6700), so they go
+    through ``--ap-opt`` (AP_STANDINS -> the harness base ``--machine-opts``), never through
+    CP_MORE - the CP machine would refuse the unknown properties at startup. ``A6700_SD`` is not
+    one of the managed/legacy variables, so it reaches the harness and the AP runner by
+    inheritance. Returns (env additions, new AP options not already given, notes).
+    """
+    if not sd_card:
+        return {}, [], []
+    path = Path(sd_card).expanduser()
+    if not path.is_file():
+        raise GateRunError(f"--sd-card: fixture image not found: {sd_card}")
+    resolved = path.resolve()
+    have = {o.split("=", 1)[0] for o in ap_opts}
+    add = [o for o in ("sd-slot=on", "sd-card-detect=on") if o.split("=", 1)[0] not in have]
+    notes = [f"--sd-card: A6700_SD={resolved} (AP runner overlay + drive); machine options added: "
+             + (", ".join(add) if add else "none (already given)")]
+    return {"A6700_SD": str(resolved)}, add, notes
 
 
 def _recorded_identity(manifest: Path) -> dict:
@@ -2606,6 +2635,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--ap-opt", action="append", default=[], metavar="NAME=VALUE",
                     help="AP machine option (repeatable): added to AP_STANDINS, declared in "
                          "A6700_REBIND_AP_OPTS and checked on the started AP QEMU command line")
+    ap.add_argument("--sd-card", metavar="PATH",
+                    help="E9783: raw SD fixture image for the AP-side runner - sets A6700_SD (a6700_run "
+                         "creates the per-run sd.qcow2 overlay and the -drive if=sd,index=1 token) and "
+                         "adds the AP machine options sd-slot=on and sd-card-detect=on; the options "
+                         "belong to the AP machine, never to CP_MORE (the CP QEMU would refuse them)")
     ap.add_argument("--new-gates", metavar="PATH",
                     help="create a gate file from stdin (or a template when stdin is a terminal); "
                          "refuses an existing file (F-062)")
