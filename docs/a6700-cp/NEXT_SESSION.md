@@ -182,6 +182,15 @@ the scanout draw count, not the ring head.
   (+test). Open: the CP hardware source behind the media event (sensor GPIO/register) —
   model it in the CP machine, or record the boundary; the AP-side fixture alone cannot
   fire a CP-originated notify.
+- **F31-H23 progressed (E9784, static, committed):** the board-event dispatch furniture is
+  named: `Front_Media_Event_Handler 0xBFABAA` = table entry `0xE822A4` of the handler
+  table `0xE82270` (blob `0x11C6BD0`: op masks, 7 records); event rides transport queue
+  `0x92A2482F` (copier `0xBF12CA` registered at `0x58B48C`, tags
+  `0x9200111/0x9200114/0x9200125` -> board state `0x1ACDD3C..` -> re-post `0x8F013A`);
+  event state = slot byte `+0x0D` (reader `0xBFCC66`); RM-hold guard `0x1ACDE30` from
+  config key `0x28001F==3`. Remaining links (next round): the hardware source posting the
+  tagged messages (22 candidate sites of `0x92A2482F`) and the `0x8F013A` consumer
+  dispatching via the `0xE82270` table.
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =

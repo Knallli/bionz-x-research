@@ -2085,3 +2085,21 @@ addr = 0xBFABAA
 name = "Front_Media_Event_Handler"
 comment = "Media event handler (zero static callers - registered callback, board/pin family): copies msg[0x10..0x13] (EnFlag, rm1..rm3 hold/port_state/RemoveCnt) into media state 0x19D71D4..DA, switches on the slot-family event state (FUN_00BFCC66, 1/2/3), sends Front_Media_Notify_Send and clears the slot"
 evidence = ["E9783"]
+
+[[function]]
+addr = 0xBFCC66
+name = "Front_Slot_State_Reader"
+comment = "Reads slot[n*0x10+0x16B215D] = byte +0x0D of entry n of the 0x16B2150 slot array (the event state 1/2/3 consumed by Front_Media_Event_Handler and the pin family; 9 callers)"
+evidence = ["E9784"]
+
+[[function]]
+addr = 0xBF1120
+name = "Board_Event_Poster_B"
+comment = "Second board poster beside Board_Event_Post 0xBF2A46: gate (1<<op & [0x11C6BD0] & 0x1F) on mask word +0x00, queue label word 0x2A2, queue 0x8F013A via osal_snd_msg"
+evidence = ["E9784"]
+
+[[function]]
+addr = 0xBF12CA
+name = "Board_Front_Transport_Copier"
+comment = "Registered at 0x58B48C via osal_reg_sync_msg_queue_cb(qid 0x92A2482F, ctx 0x19D7168, cb 0xBF12CA): compares msg queue-tag against 0x9200111/0x9200114/0x9200125, copies payload into board state 0x1ACDD3C.., re-posts to 0x8F013A"
+evidence = ["E9784"]
