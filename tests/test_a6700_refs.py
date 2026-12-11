@@ -395,6 +395,37 @@ class RegisterBuiltTest(unittest.TestCase):
         self.assertEqual([(b["site"] - BASE, b["kind"]) for b in r], [(0x0C, "movw-index")])
 
 
+    def test_native_pairs_are_verified_by_decode(self) -> None:
+        # F-198: pairs from a6700-xref field are confirmed by a Capstone decode; a pair whose
+        # register is rewritten in between (0x0E -> 0x14) or that is not an instruction start is dropped.
+        data = struct.pack(f"<{len(self.CODE)}H", *self.CODE) + bytes(0x40)
+        ix = refs.Index(refs.build_index_python(data, BASE), data)
+        pairs = [{"site": BASE + 0x06, "built_at": BASE + 0x02, "kind": "add", "width": 4, "imm": 0x40},
+                 {"site": BASE + 0x14, "built_at": BASE + 0x0E, "kind": "add", "width": 4, "imm": 0x40},
+                 {"site": BASE + 0x07, "built_at": BASE + 0x02, "kind": "add", "width": 4, "imm": 0x40}]
+        with mock.patch.object(refs, "native_field_pairs", return_value=pairs):
+            res = refs.cmd_fields(ix, 0x5C, store=True, built=True)
+        self.assertEqual([(b["site"] - BASE, b["kind"], b["built_at"] - BASE, b["engine"]) for b in res["built"]],
+                         [(0x06, "add", 0x02, "native")])
+        self.assertEqual(res["built_progress"]["engine"], "native")
+
+    def test_native_field_scan_matches_the_python_pass(self) -> None:
+        binary = refs.xref_binary()
+        if binary is None:
+            self.skipTest("a6700-xref not built")
+        data = struct.pack(f"<{len(self.CODE)}H", *self.CODE) + bytes(0x40)
+        with tempfile.TemporaryDirectory() as td:
+            img = Path(td) / "img.bin"
+            img.write_bytes(data)
+            ix = refs.Index(refs.build_index_python(data, BASE), data)
+            ix.image = img
+            native = refs.cmd_fields(ix, 0x5C, store=False, built=True)["built"]
+            ix.image = None
+            python = refs.cmd_fields(ix, 0x5C, store=False, built=True)["built"]
+        key = lambda rows: [(b["site"], b["kind"], b["built_at"]) for b in rows]
+        self.assertEqual(key(native), key(python))
+        self.assertEqual(len(native), 1)
+
     def test_built_budget_truncates(self) -> None:
         # F-225: an exhausted time budget is reported, never silent.
         data = struct.pack(f"<{len(self.CODE)}H", *self.CODE) + bytes(0x40)

@@ -751,6 +751,14 @@ python -m tools.research.a6700_refs build                 # rebuild and print ro
   and 8-byte words (arm64 LIRO images). Hits are independent decodes and may fall in data; the
   raw encoding site is printed. It is a static census: "who touched this RAM word at run time"
   stays with `a6700_trace` and rung reads (F-229).
+- **Register-built field accesses (F-198).** `a6700-xref field --image <cpapp-b.bin> --base 0x108000 --offset 0x64
+  [--window 12]` (Rust, same crate as above) lists Thumb `movw`/`movs rX,#OFF` followed by `ldr/str{b,h} rt,[rB,rX]` (no
+  shift) and `add{w} rD,rN,#K` followed by `[rD,#OFF-K]`, within the window and with no branch or call in between, over the
+  whole image in milliseconds. `a6700_refs writes/reads` now runs it by default whenever the binary is built (build line above;
+  `A6700_XREF_BIN` overrides the path): each hit is confirmed by a Capstone decode from the builder (same function, no branch,
+  the register not rewritten) and printed in the "register-built [I]" list, so `strb r,[base,rOff]` stores show up without
+  `--built` (about 0.5 s for `writes --offset 0x64 --width 1` on `cpapp-b.bin`). `--no-built` skips the pass; without the
+  binary `--built` keeps the slow Python pass and its `--budget`. Leads only [I]: no data flow past the window.
 - `writes`/`reads` at offset 0 print which `[rN]` forms are indexed (F-096): immediate forms with
   offset 0, stm/ldm register 0 and post-indexed `[rN],#imm` (form `post`); register-offset and
   helper stores (memset, setters) are not, so 0 sites is not a negative. A recorded window answers
@@ -1619,11 +1627,16 @@ Rules from the friction log:
   (`--copy NAMES`, default the memcpy family, or `--copy-pc`) and `insn.bin` has its call, destination, source and length are
   `r0..r2` at its entry and the next hop is `src + (ADDR - dst)`. It ends, with the reason printed, at an `mmio.bin` address,
   a writer named `Backup` / `rcv_msg` (or pc `0xBCCE8C`; `--stop-fn`, `--stop-pc`), a writer that computes the value (then use
-  `a6700_trace slice`), a missing table, or the depth. Not done: disassembly of the getter that returns the object (use
-  `a6700_disasm`; the getter hop is still open). At a `Backup` / `rcv_msg` stop it prints `r0..r3` at the last entry of the
-  stop function before the writer's icount (the Backup item id or receive queue id is one of them; which one follows from the
-  callee's signature, [I]); that needs `insn.bin` (`--trace-insn`), else the line says so. [I] until run on a
-  real rung and trace: tested on constructed tables only.
+  `a6700_trace slice`), a missing table, or the depth. At a `Backup` / `rcv_msg` stop it prints `r0..r3` at the last entry
+  of the stop function before the writer's icount (the Backup item id or receive queue id is one of them; which one follows
+  from the callee's signature, [I]); that needs `insn.bin` (`--trace-insn`), else the line says so.
+  **Getter hop (F-207):** with `--code FILE --code-base HEX` (a flat Thumb image such as `cpapp-b.bin`, base `0x108000`) and
+  `--symbols`, a last writer that is not a copy routine is decoded back from its store (at most 10 instructions, through
+  plain `mov`s). When the stored register came from `bl G` and `G` is `movw`/`movt`/`bx lr` or `ldr r0,[pc]`/`bx lr` returning
+  the stored value, the walk continues at that object address [I]; otherwise the line says why not. Run on the real rung
+  `e9772c-e34002` and trace `e9772-c1/cp/trace` (store pc `0x6b11f6` after `bl 0x6b98fc`: object `0x10C3AB0`, then its vtable
+  word `0xD04838`); the constructed-table tests stay in `cargo test`. A writer pc that no decode from the function start or a
+  resync within 40 bytes reaches is reported as such, not guessed.
 - **Layout check before a model build (Rust, F-206).** `a6700-layout-src check-source [--tree <emulators>/qemu-a6700] [--base REV]`
   compares the working tree with REV (default HEAD) for the machine sources `build_info.py` hashes and reports changed or
   removed `struct`/`union` definitions (rung identity), changed `DEFINE_PROP_*` entries (qdev field list) and changed `VMSTATE_*`

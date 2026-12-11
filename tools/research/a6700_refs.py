@@ -702,6 +702,7 @@ class Index:
             raise RefsError(f"not an a6700 refs index (magic {bytes(blob[:8])!r}, expected {MAGIC!r})")
         self.base, self.size, nsec = struct.unpack_from("<III", blob, 8)
         self.data = data
+        self.image: Path | None = None   # set by load(); the native field scan reads it
         if len(data) != self.size:
             raise RefsError("index and image sizes differ")
         mv = memoryview(blob)
@@ -722,7 +723,9 @@ class Index:
 
     @classmethod
     def load(cls, path: Path, image: Path) -> "Index":
-        return cls(path.read_bytes(), image.read_bytes())
+        ix = cls(path.read_bytes(), image.read_bytes())
+        ix.image = image
+        return ix
 
     # -- primitives
     def word(self, addr: int) -> int | None:
@@ -1740,7 +1743,7 @@ FIELD_LIMITS = ("direct accesses with an immediate offset (FACC index rows): 16-
                 "ia (register i at 4*i); sp- and pc-based accesses are not indexed. "
                 "Post-indexed `[rN],#imm` forms (str/ldr and strd/ldrd) are rows at offset 0 "
                 "(form 'post'); a plain `[rN]` is the immediate form with offset 0. Register-offset "
-                "forms and a base advanced by add before the access are not matched. Listed sites are decoded by the boundary sweep and "
+                "forms and a base advanced by add before the access are not matched here (the register-built list below covers them when a6700-xref is built, F-198). Listed sites are decoded by the boundary sweep and "
                 "pass a Capstone decode from their function entry. Base provenance looks back "
                 "within the basic block only (direct branch and table targets, branches, calls).")
 
@@ -1941,6 +1944,81 @@ def _add_imm_sites(ix: "Index", max_imm: int):
             yield ix.base + p, rd, rn, imm
 
 
+XREF_CRATE = REPO_ROOT / "tools" / "native" / "a6700-xref"
+XREF_BUILD_HINT = "cargo build --release --manifest-path tools/native/a6700-xref/Cargo.toml"
+_XREF_FIELD = re.compile(r"^\s+0x([0-9A-Fa-f]+)\s+field 0x([0-9A-Fa-f]+) (\S+) (store|load) (\d+) 0x([0-9A-Fa-f]+)$")
+
+
+def xref_binary() -> Path | None:
+    override = os.environ.get("A6700_XREF_BIN")
+    if override:
+        return Path(override) if Path(override).is_file() else None
+    exe = "a6700-xref.exe" if os.name == "nt" else "a6700-xref"
+    path = XREF_CRATE / "target" / "release" / exe
+    return path if path.is_file() else None
+
+
+def native_field_pairs(ix: "Index", offset: int, store: bool, window: int = BUILT_WINDOW) -> list[dict] | None:
+    """F-198: builder/access pairs from ``a6700-xref field`` (Rust, whole image in milliseconds), or
+    None when the binary is not built or the index has no image file."""
+    binary = xref_binary()
+    if binary is None or ix.image is None:
+        return None
+    proc = subprocess.run([str(binary), "field", "--image", str(ix.image), "--base", hex(ix.base),
+                           "--offset", hex(offset), "--window", str(window)],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RefsError(f"a6700-xref field failed ({proc.returncode}): {proc.stderr.strip()}")
+    out = []
+    for line in proc.stdout.splitlines():
+        m = _XREF_FIELD.match(line)
+        if m and (m.group(4) == "store") == store:
+            out.append({"site": int(m.group(1), 16), "built_at": int(m.group(2), 16),
+                        "kind": m.group(3), "width": int(m.group(5)), "imm": int(m.group(6), 16)})
+    return out
+
+
+def _verify_built_pair(ix: "Index", ids: dict, pair: dict) -> dict | None:
+    """Confirm one native pair with a Capstone decode from the builder: both addresses are
+    instruction starts of one function, no branch or call between them, and the built register
+    is not rewritten before the access."""
+    from capstone import arm, CsError
+    f = ix.function_of(pair["built_at"])
+    if f is None or f.get("far"):
+        return None
+    insns = list(decode(ix, pair["built_at"], pair["site"] + 4))
+    if len(insns) < 2 or insns[0].address != pair["built_at"] or insns[-1].address != pair["site"]:
+        return None
+    first, ins = insns[0], insns[-1]
+    if len(first.operands) < 2 or first.operands[0].type != arm.ARM_OP_REG:
+        return None
+    rd = ids.get(first.operands[0].reg)
+    for mid in insns[1:-1]:
+        if _is_flow(mid) or mid.mnemonic.split(".")[0] in ("bl", "blx"):
+            return None
+        try:
+            _r, w = mid.regs_access()
+        except CsError:
+            w = ()
+        if rd in {ids[x] for x in w if x in ids}:
+            return None
+    mem = next((o for o in ins.operands if o.type == arm.ARM_OP_MEM), None)
+    if mem is None:
+        return None
+    if pair["kind"] == "movw-index":
+        if not mem.mem.index or ids.get(mem.mem.index) != rd or mem.mem.lshift:
+            return None
+        rec = {"kind": "movw-index"}
+    else:
+        if mem.mem.index or ids.get(mem.mem.base) != rd:
+            return None
+        rn = ids.get(first.operands[1].reg) if first.operands[1].type == arm.ARM_OP_REG else None
+        rec = {"kind": "add", "add_imm": pair["imm"], "base_reg": f"r{rn}" if rn is not None else "?"}
+    rec.update(site=ins.address, built_at=pair["built_at"], function=f["entry"], width=pair["width"],
+               insn=f"{ins.mnemonic} {ins.op_str}", engine="native")
+    return rec
+
+
 BUILT_BUDGET = 120.0   # F-225: default seconds for the --built pass; 0 = unlimited
 
 
@@ -1953,6 +2031,18 @@ def register_built_accesses(ix: "Index", offset: int, store: bool, budget: float
     the window or a branch, and a bare ``[rD]`` (displacement 0) counts as ``offset == K``."""
     from capstone import arm, CsError
     ids = _reg_ids()
+    pairs = native_field_pairs(ix, offset, store)
+    if pairs is not None:   # F-198: the Rust scan finds the pairs, Capstone confirms each
+        if stats is not None:
+            stats.update(total=len(pairs), done=len(pairs), truncated=False, engine="native")
+        seen, found = set(), []
+        for pair in pairs:
+            rec = _verify_built_pair(ix, ids, pair)
+            if rec is not None and (rec["site"], rec["built_at"]) not in seen:
+                seen.add((rec["site"], rec["built_at"]))
+                found.append(rec)
+        found.sort(key=lambda r: r["site"])
+        return found
     sizes = _STORE_SIZES if store else _LOAD_SIZES
     out = []
     t0 = time.perf_counter()
@@ -2596,6 +2686,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                        help="site counts per function instead of the site list")
         p.add_argument("--budget", type=float, default=BUILT_BUDGET, metavar="SECONDS",
                        help="time limit of the --built pass, 0 = unlimited (default 120)")
+        p.add_argument("--no-built", action="store_true",
+                       help="skip the register-built pass that is on by default when "
+                            "a6700-xref is built (F-198)")
         p.add_argument("--built", action="store_true",
                        help="also list accesses whose offset is built in registers: add rD,rN,#K "
                             "then [rD,#OFF-K], or movw rX,#OFF then [rB,rX] (F-172, [I] leads)")
@@ -2691,7 +2784,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                                  value=getattr(args, "value", None),
                                  via_slot=getattr(args, "via_slot", None),
                                  all_conf=args.all_conf, base_field=args.base_field,
-                                 summary=args.summary, built=args.built,
+                                 summary=args.summary,
+                                 built=args.built or (xref_binary() is not None and not args.no_built),
                                  built_budget=args.budget)
             elif args.cmd == "chain":
                 res = cmd_chain(ix, args.addrs, args.depth, args.disasm, all_conf=args.all_conf)

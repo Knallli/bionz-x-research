@@ -17,7 +17,7 @@
 //!   a6700-trace sends     DIR ID LIMIT            send-log groups per (entry, r0) with callers; ID -1 =
 //!                                                 all, else r0 == ID or r0 & 0xFFFF == ID (OSAL qid)
 //! An argument `proc=N` (anywhere after DIR) keeps only records of process key N (cov, edges, watch;
-//!   a6700-trace chain     DIR ADDR [--rung R [--store S] [--ap] | --raw FILE [--raw-base PA]] [--symbols NMFILE] [--depth N] ...
+//!   a6700-trace chain     DIR ADDR [--rung R [--store S] [--ap] | --raw FILE [--raw-base PA]] [--symbols NMFILE] [--code FILE --code-base HEX] [--depth N] ...
 //!                                                 backward value chain of one word: content, writers, copy source, next hop (text; F-207; see chain.rs)
 //!   a6700-trace writers   DIR LO HI [BEFORE_IC]    every distinct (pc, size, address) store in [LO, HI) from watch.bin with counts (text; F-208)
 //!   a6700-trace senders   DIR [--queue ID] [--ic LO..HI] [--symbols NM] [--limit N]   sends.bin grouped by caller function (text; F-218; senders.rs)
@@ -664,6 +664,7 @@ fn run(args: &[String]) -> Result<String, String> {
         "chain" if !rest.is_empty() => {
             let mut o = chain::Opts::default();
             let (mut rung, mut store, mut ap, mut raw, mut raw_base, mut syms) = (None::<String>, None::<String>, false, None::<String>, 0u64, None::<String>);
+            let (mut code_file, mut code_base) = (None::<String>, 0u64);
             let hexl = |v: &str| -> Result<Vec<u64>, String> { v.split(',').filter(|x| !x.is_empty()).map(num).collect() };
             let strl = |v: &str| v.split(',').filter(|x| !x.is_empty()).map(String::from).collect::<Vec<_>>();
             let mut i = 1;
@@ -675,11 +676,13 @@ fn run(args: &[String]) -> Result<String, String> {
                     "--raw-base" => raw_base = num(v)?, "--symbols" => syms = Some(v.clone()), "--depth" => o.depth = num(v)? as usize,
                     "--copy" => o.copy_names = strl(v), "--copy-pc" => o.copy_pcs = hexl(v)?,
                     "--stop-fn" => o.stop_names = strl(v), "--stop-pc" => o.stop_pcs = hexl(v)?,
+                    "--code" => code_file = Some(v.clone()), "--code-base" => code_base = num(v)?,
                     x => return Err(format!("unknown option {x}")),
                 }
                 i += 2;
             }
             let syms = match syms { Some(f) => chain::Syms::parse(&fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?), None => chain::Syms::parse("") };
+            if let Some(f) = code_file { o.code = Some(chain::Code { data: fs::read(&f).map_err(|e| format!("{f}: {e}"))?, base: code_base }); }
             let mut mem: Box<dyn chain::Mem> = match (rung, raw) {
                 (Some(r), None) => Box::new(chain::Helper::spawn(if cfg!(windows) { "python" } else { "python3" }, &r, store.as_deref(), ap)?),
                 (None, Some(f)) => Box::new(chain::Raw { data: fs::read(&f).map_err(|e| format!("{f}: {e}"))?, base: raw_base }),

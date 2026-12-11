@@ -6,7 +6,13 @@
 //! ```text
 //! a6700-xref thumb --image FILE --base 0x108000 --addr 0x11C6BD0 [--span N]
 //! a6700-xref a64   --image FILE --base 0x0      --addr 0x4F1230  [--span N]
+//! a6700-xref field  --image FILE --base 0x108000 --offset 0x64 [--window 12]
 //! ```
+//!
+//! `field` (F-198) lists Thumb accesses whose displacement is built in a register: `movw`/`movs
+//! rX,#OFF` then `ldr/str{b,h} rt,[rB,rX]` (no shift), and `add{w} rD,rN,#K` then `[rD,#OFF-K]`,
+//! within `--window` instructions and with no branch in between. The register being rewritten in
+//! between is not checked here; `a6700_refs writes/reads` verifies each hit with a decode.
 //!
 //! Every position is decoded independently (every 2 bytes for Thumb, every 4 for AArch64), so a
 //! data block or an unaligned region cannot desynchronise the scan and hide a hit (F-214). The
@@ -208,6 +214,140 @@ fn a64_scan(d: &[u8], base: u64, lo: u64, span: u64) -> Vec<Hit> {
     hits
 }
 
+/// One register-built field access (F-198): a builder instruction (`movw`/`movs rX,#OFF`, or
+/// `add rD,rN,#K`) and the load/store within `window` instructions that uses the built register.
+#[derive(Debug, PartialEq, Eq)]
+struct FieldHit {
+    site: u64,
+    built_at: u64,
+    kind: &'static str, // "movw-index" or "add"
+    store: bool,
+    width: u32,
+    base: Option<u32>, // add: rN of the add
+    imm: u64,          // movw/movs: the offset; add: K
+}
+
+fn is_t32(h: u16) -> bool {
+    matches!(h >> 11, 0x1D | 0x1E | 0x1F)
+}
+
+/// Branches, calls and returns end the window (a leads-only pass: no data flow across them).
+fn is_flow(h: u16, h2: Option<u16>) -> bool {
+    if is_t32(h) {
+        let h2 = h2.unwrap_or(0);
+        return (h & 0xF800 == 0xF000 && h2 & 0x8000 != 0) || (h & 0xFFF0 == 0xE8D0 && h2 & 0xFFE0 == 0xF000);
+    }
+    h & 0xF800 == 0xE000 || h & 0xF000 == 0xD000 || h & 0xF500 == 0xB100 || h & 0xFF00 == 0x4700 || h & 0xFF00 == 0xBD00
+}
+
+/// Register-offset load/store with no shift: (is_store, width, base, index, rt).
+fn reg_offset_access(h: u16, h2: Option<u16>) -> Option<(bool, u32, u32, u32)> {
+    if h >> 12 == 5 {
+        // T16 `op rt,[rn,rm]`: str strh strb ldrsb ldr ldrh ldrb ldrsh
+        let (st, w) = [(true, 4), (true, 2), (true, 1), (false, 1), (false, 4), (false, 2), (false, 1), (false, 2)][((h >> 9) & 7) as usize];
+        return Some((st, w, ((h >> 3) & 7) as u32, ((h >> 6) & 7) as u32));
+    }
+    let h2 = h2?;
+    if !is_t32(h) || h2 & 0x0FF0 != 0 || h & 0xF == 15 {
+        return None;
+    }
+    let (st, w) = match h & 0xFFF0 {
+        0xF840 => (true, 4), 0xF820 => (true, 2), 0xF800 => (true, 1),
+        0xF850 => (false, 4), 0xF830 => (false, 2), 0xF810 => (false, 1), 0xF910 => (false, 1), 0xF930 => (false, 2),
+        _ => return None,
+    };
+    Some((st, w, (h & 0xF) as u32, (h2 & 0xF) as u32))
+}
+
+/// Immediate-offset load/store: (is_store, width, base, disp). Thumb T16 imm5 and T32 imm12.
+fn imm_access(h: u16, h2: Option<u16>) -> Option<(bool, u32, u32, u64)> {
+    let imm5 = ((h >> 6) & 31) as u64;
+    let b16 = ((h >> 3) & 7) as u32;
+    match h & 0xF800 {
+        0x6000 => return Some((true, 4, b16, imm5 * 4)),
+        0x6800 => return Some((false, 4, b16, imm5 * 4)),
+        0x7000 => return Some((true, 1, b16, imm5)),
+        0x7800 => return Some((false, 1, b16, imm5)),
+        0x8000 => return Some((true, 2, b16, imm5 * 2)),
+        0x8800 => return Some((false, 2, b16, imm5 * 2)),
+        _ => {}
+    }
+    let h2 = h2?;
+    if !is_t32(h) || h & 0xF == 15 || h & 0xF == 13 {
+        return None;
+    }
+    let (st, w) = match h & 0xFFF0 {
+        0xF8C0 => (true, 4), 0xF8A0 => (true, 2), 0xF880 => (true, 1),
+        0xF8D0 => (false, 4), 0xF8B0 => (false, 2), 0xF890 => (false, 1), 0xF990 => (false, 1), 0xF9B0 => (false, 2),
+        _ => return None,
+    };
+    Some((st, w, (h & 0xF) as u32, (h2 & 0xFFF) as u64))
+}
+
+fn field_scan(d: &[u8], base: u64, offset: u64, window: usize) -> Vec<FieldHit> {
+    let mut hits = Vec::new();
+    let mut p = 0;
+    while p + 2 <= d.len() {
+        let h1 = u16le(d, p).unwrap();
+        let h2 = u16le(d, p + 2);
+        // builder: (register, kind, K, length)
+        let mut b: Option<(u32, &'static str, u64, usize)> = None;
+        if h1 & 0xF800 == 0x2000 && ((h1 & 0xFF) as u64) == offset && offset != 0 {
+            b = Some((((h1 >> 8) & 7) as u32, "movw-index", offset, 2)); // movs rd,#imm8
+        } else if let Some(h2) = h2 {
+            if is_t32(h1) && h2 & 0x8000 == 0 {
+                let (i, imm3, imm8) = (((h1 >> 10) & 1) as u64, ((h2 >> 12) & 7) as u64, (h2 & 0xFF) as u64);
+                let rd = ((h2 >> 8) & 0xF) as u32;
+                let rn = (h1 & 0xF) as u32;
+                if h1 & 0xFBF0 == 0xF240 && rd != 15 {
+                    let v = (((h1 & 0xF) as u64) << 12) | (i << 11) | (imm3 << 8) | imm8;
+                    if v == offset && offset != 0 {
+                        b = Some((rd, "movw-index", v, 4));
+                    }
+                } else if h1 & 0xFBF0 == 0xF200 && rn != 15 && rd != 15 {
+                    let k = (i << 11) | (imm3 << 8) | imm8; // addw rd,rn,#imm12
+                    if k != 0 && k <= offset {
+                        b = Some((rd, "add", k, 4));
+                    }
+                } else if h1 & 0xFBE0 == 0xF100 && rn != 15 && rd != 15 && (h2 & 0x0F00) != 0x0F00 {
+                    // add{s}.w rd,rn,#modified-immediate (small immediates only: imm8 form)
+                    if i == 0 && imm3 == 0 && imm8 != 0 && imm8 <= offset {
+                        b = Some((rd, "add", imm8, 4));
+                    }
+                }
+            }
+        }
+        if let Some((rd, kind, k, blen)) = b {
+            let add_rn = if kind == "add" { Some(((h1 & 0xF) as u32, rd)) } else { None };
+            let mut q = p + blen;
+            for _ in 0..window {
+                let (Some(a1), a2) = (u16le(d, q), u16le(d, q + 2)) else { break };
+                let len = if is_t32(a1) { 4 } else { 2 };
+                if is_flow(a1, a2) {
+                    break;
+                }
+                if kind == "movw-index" {
+                    if let Some((st, w, bs, ix)) = reg_offset_access(a1, a2) {
+                        if ix == rd && bs != rd {
+                            hits.push(FieldHit { site: base + q as u64, built_at: base + p as u64, kind, store: st, width: w, base: None, imm: k });
+                            break;
+                        }
+                    }
+                } else if let Some((st, w, bs, disp)) = imm_access(a1, a2) {
+                    if bs == rd && k + disp == offset {
+                        hits.push(FieldHit { site: base + q as u64, built_at: base + p as u64, kind, store: st, width: w, base: add_rn.map(|x| x.0), imm: k });
+                        break;
+                    }
+                }
+                q += len;
+            }
+        }
+        p += 2;
+    }
+    hits.sort_by_key(|h| (h.site, h.built_at));
+    hits
+}
+
 fn num(s: &str) -> Result<u64, String> {
     let t = s.trim();
     let r = if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) { u64::from_str_radix(h, 16) } else { t.parse() };
@@ -215,12 +355,13 @@ fn num(s: &str) -> Result<u64, String> {
 }
 
 fn run(args: &[String]) -> Result<(), String> {
-    let usage = "usage: a6700-xref thumb|a64 --image FILE --base ADDR --addr ADDR [--span N]";
+    let usage = "usage: a6700-xref thumb|a64 --image FILE --base ADDR --addr ADDR [--span N] | field --image FILE --base ADDR --offset N [--window N]";
     let mode = args.first().ok_or(usage)?.as_str();
-    if mode != "thumb" && mode != "a64" {
+    if mode != "thumb" && mode != "a64" && mode != "field" {
         return Err(usage.into());
     }
     let (mut image, mut base, mut addr, mut span) = (None, 0u64, None, 1u64);
+    let mut window = 12usize;
     let mut i = 1;
     while i < args.len() {
         let val = args.get(i + 1).ok_or(format!("{} needs a value", args[i]))?;
@@ -229,6 +370,8 @@ fn run(args: &[String]) -> Result<(), String> {
             "--base" => base = num(val)?,
             "--addr" => addr = Some(num(val)?),
             "--span" => span = num(val)?.max(1),
+            "--offset" => addr = Some(num(val)?),
+            "--window" => window = num(val)? as usize,
             o => return Err(format!("unknown option {o}; {usage}")),
         }
         i += 2;
@@ -236,6 +379,14 @@ fn run(args: &[String]) -> Result<(), String> {
     let image = image.ok_or("--image is required")?;
     let addr = addr.ok_or("--addr is required")?;
     let d = fs::read(&image).map_err(|e| format!("cannot read {image}: {e}"))?;
+    if mode == "field" {
+        let hits = field_scan(&d, base, addr, window);
+        println!("field accesses at offset {:#X} built in registers in {image} (base {:#X}, window {window}): {} hit(s)", addr, base, hits.len());
+        for h in &hits {
+            println!("  {:#X}  field {:#X} {} {} {} {:#X}", h.site, h.built_at, h.kind, if h.store { "store" } else { "load" }, h.width, h.imm);
+        }
+        return Ok(());
+    }
     let hits = if mode == "thumb" { thumb_scan(&d, base, addr, span) } else { a64_scan(&d, base, addr, span) };
     println!("{mode} references to {:#X}..{:#X} in {image} (base {:#X}, {} bytes): {} hit(s)", addr, addr + span, base, d.len(), hits.len());
     for h in &hits {
@@ -275,6 +426,43 @@ mod tests {
         assert_eq!(hits.len(), 1, "{hits:?}");
         assert_eq!(hits[0].kind, "movw/movt");
         assert_eq!(hits[0].site, 0x1004);
+    }
+
+    #[test]
+    fn field_movw_register_offset_store_and_add_form() {
+        // movw r3,#0x64 ; strb r1,[r0,r3]  -> store, width 1
+        let mut d = Vec::new();
+        put16(&mut d, 0xF240); put16(&mut d, 0x0300 | 0x64);
+        put16(&mut d, 0x54C1); // strb r1,[r0,r3]: 0101 010 011 000 001
+        // add.w r2,r0,#0x60 ; ldr r1,[r2,#4] -> offset 0x64 load
+        put16(&mut d, 0xF200); put16(&mut d, 0x0200 | 0x60);
+        put16(&mut d, 0x6851); // ldr r1,[r2,#4]
+        let hits = field_scan(&d, 0x1000, 0x64, 12);
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert_eq!((hits[0].site, hits[0].built_at, hits[0].kind, hits[0].store, hits[0].width), (0x1004, 0x1000, "movw-index", true, 1));
+        assert_eq!((hits[1].site, hits[1].kind, hits[1].store, hits[1].width, hits[1].imm), (0x100A, "add", false, 4, 0x60));
+    }
+
+    #[test]
+    fn field_stops_at_branch_and_ignores_other_offsets_and_shifts() {
+        let mut d = Vec::new();
+        put16(&mut d, 0xF240); put16(&mut d, 0x0300 | 0x64);
+        put16(&mut d, 0xE7FE); // b . ends the window
+        put16(&mut d, 0x54C1);
+        // movw r3,#0x65 ; strb r1,[r0,r3] (other offset)
+        put16(&mut d, 0xF240); put16(&mut d, 0x0300 | 0x65);
+        put16(&mut d, 0x54C1);
+        // movw r3,#0x64 ; str.w r1,[r0,r3,lsl #2] (shifted: not offset 0x64)
+        put16(&mut d, 0xF240); put16(&mut d, 0x0300 | 0x64);
+        put16(&mut d, 0xF840); put16(&mut d, 0x1020 | 3);
+        assert!(field_scan(&d, 0x2000, 0x64, 12).is_empty());
+        // wide store without shift: str.w r1,[r0,r3]
+        let mut e = Vec::new();
+        put16(&mut e, 0xF240); put16(&mut e, 0x0300 | 0x64);
+        put16(&mut e, 0xF840); put16(&mut e, 0x1000 | 3);
+        let h = field_scan(&e, 0x2000, 0x64, 12);
+        assert_eq!(h.len(), 1);
+        assert_eq!((h[0].width, h[0].store), (4, true));
     }
 
     #[test]

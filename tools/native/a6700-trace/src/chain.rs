@@ -15,6 +15,12 @@
 //! `Backup`, `rcv_msg`: an input or a message from the other processor), a writer that computes
 //! the value (use `a6700_trace slice` there), a missing call record, a copy whose source is
 //! outside the call's range, a repeated address, or `--depth` (default 8).
+//! Getter hop (F-207): with `--code FILE --code-base HEX` (a flat Thumb image, e.g. `cpapp-b.bin`),
+//! a last writer that is not a copy routine is decoded back from its store: when the stored
+//! register came from `bl G` (through plain `mov`s) and `G` is a getter (`movw`/`movt`/`bx lr` or
+//! `ldr r0,[pc]`/`bx lr`) that returns the stored value, the value is an object address and the
+//! walk continues at that object, [I] (the decode is bounded to 10 instructions before the store
+//! and stops at anything it cannot classify).
 //! Nothing is guessed: a hop with missing data says which table is missing.
 use crate::{Table, writers};
 use std::io::{BufRead, BufReader, Write};
@@ -83,12 +89,113 @@ impl Syms {
     }
 }
 
-pub struct Opts { pub depth: usize, pub copy_names: Vec<String>, pub copy_pcs: Vec<u64>, pub stop_names: Vec<String>, pub stop_pcs: Vec<u64> }
+/// A flat Thumb code image (F-207 getter hop).
+pub struct Code { pub data: Vec<u8>, pub base: u64 }
+impl Code {
+    fn h(&self, a: u64) -> Option<u16> {
+        let o = a.checked_sub(self.base)? as usize;
+        self.data.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]))
+    }
+    fn w(&self, a: u64) -> Option<u32> {
+        let o = a.checked_sub(self.base)? as usize;
+        self.data.get(o..o + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+}
+
+fn t32(h: u16) -> bool { matches!(h >> 11, 0x1D | 0x1E | 0x1F) }
+fn imm16(h1: u16, h2: u16) -> u32 { (((h1 & 0xF) as u32) << 12) | ((((h1 >> 10) & 1) as u32) << 11) | ((((h2 >> 12) & 7) as u32) << 8) | (h2 & 0xFF) as u32 }
+
+/// The constant a getter returns in r0, when `f` is `movw r0[,movt r0]; bx lr` or `ldr r0,[pc,#]; bx lr`.
+pub fn getter_value(c: &Code, f: u64) -> Option<u32> {
+    let f = f & !1;
+    let (h1, h2) = (c.h(f)?, c.h(f + 2)?);
+    if h1 & 0xFBF0 == 0xF240 && h2 & 0x8F00 == 0 {
+        let lo = imm16(h1, h2);
+        let (t1, t2) = (c.h(f + 4)?, c.h(f + 6)?);
+        if t1 & 0xFBF0 == 0xF2C0 && t2 & 0x8F00 == 0 && c.h(f + 8)? == 0x4770 { return Some((imm16(t1, t2) << 16) | lo); }
+        if t1 == 0x4770 { return Some(lo); }
+        return None;
+    }
+    if h1 & 0xF800 == 0x4800 && h1 & 0x0700 == 0 && h2 == 0x4770 {
+        return c.w(((f + 4) & !3) + 4 * (h1 & 0xFF) as u64);
+    }
+    None
+}
+
+pub struct GetterHop { pub call_pc: u64, pub target: u64, pub value: u32 }
+
+fn bl_target(pc: u64, h1: u16, h2: u16) -> Option<u64> {
+    if h1 & 0xF800 != 0xF000 || h2 & 0xD000 != 0xD000 { return None; }
+    let (s, j1, j2) = (((h1 >> 10) & 1) as i64, ((h2 >> 13) & 1) as i64, ((h2 >> 11) & 1) as i64);
+    let (i1, i2) = (1 - (j1 ^ s), 1 - (j2 ^ s));
+    let imm = (s << 24) | (i1 << 23) | (i2 << 22) | (((h1 & 0x3FF) as i64) << 12) | (((h2 & 0x7FF) as i64) << 1);
+    let imm = (imm << 39) >> 39;
+    Some((pc as i64 + 4 + imm) as u64)
+}
+
+/// Does this instruction leave every register unchanged (stores, compares, nop)?
+fn writes_no_register(h: u16, h2: u16) -> bool {
+    if t32(h) {
+        let store = matches!(h & 0xFFF0, 0xF8C0 | 0xF8A0 | 0xF880 | 0xF840 | 0xF820 | 0xF800);
+        let cmp_imm = h & 0xFFF0 == 0xF1B0 && h2 & 0x8F00 == 0x0F00;
+        return store || cmp_imm;
+    }
+    let imm_store_or_cmp = matches!(h & 0xF800, 0x6000 | 0x7000 | 0x8000 | 0x9000 | 0x2800);
+    let reg_store = h >> 12 == 5 && (h >> 9) & 7 < 3;
+    imm_store_or_cmp || reg_store || h & 0xFFC0 == 0x4280 || h == 0xBF00
+}
+
+/// F-207 getter hop: the call that produced the register stored by the instruction at `store_pc`.
+pub fn getter_hop(c: &Code, syms: &Syms, store_pc: u64) -> Result<Option<GetterHop>, String> {
+    let store_pc = store_pc & !1;
+    let Some((_, fs, _)) = syms.near(store_pc) else { return Err("no symbol for the writer's function (give --symbols)".into()) };
+    // Decode forward from the function start; a literal pool inside the function can desync it,
+    // so a failed alignment retries from up to 20 halfwords before the store (resync, [I]).
+    let decode_to = |from: u64| -> Result<Vec<(u64, u16, u16)>, String> {
+        let mut ins = vec![];
+        let mut a = from;
+        while a <= store_pc {
+            let h = c.h(a).ok_or(format!("0x{a:x} is outside the code image"))?;
+            let h2 = if t32(h) { c.h(a + 2).unwrap_or(0) } else { 0 };
+            ins.push((a, h, h2));
+            a += if t32(h) { 4 } else { 2 };
+        }
+        Ok(ins)
+    };
+    let mut ins = decode_to(fs)?;
+    if ins.last().map(|x| x.0) != Some(store_pc) {
+        let from_fs = ins.last().map(|x| x.0);
+        ins = (1..=20u64).rev().filter_map(|k| store_pc.checked_sub(2 * k)).filter(|s| *s >= fs)
+            .find_map(|s| decode_to(s).ok().filter(|v| v.last().map(|x| x.0) == Some(store_pc)))
+            .ok_or(format!("the writer pc 0x{store_pc:x} is not an instruction start from 0x{fs:x} (ends at {:?}) and no resync start within 40 bytes fits", from_fs))?;
+    }
+    let Some(&(_, h, h2)) = ins.last() else { return Ok(None) };
+    let mut reg = if h & 0xF800 == 0x6000 { (h & 7) as u16 } else if matches!(h & 0xFFF0, 0xF8C0 | 0xF840) { h2 >> 12 } else { return Ok(None) };
+    for &(pc, h, h2) in ins.iter().rev().skip(1).take(10) {
+        if let Some(t) = bl_target(pc, h, h2) {
+            if reg == 0 {
+                let Some(v) = getter_value(c, t) else { return Ok(None) };
+                return Ok(Some(GetterHop { call_pc: pc, target: t, value: v }));
+            }
+            if matches!(reg, 1 | 2 | 3 | 12) { return Ok(None); }
+            continue;
+        }
+        if h & 0xFF00 == 0x4600 && !t32(h) {
+            if ((h & 7) | ((h >> 4) & 8)) == reg { reg = (h >> 3) & 0xF; }
+            continue;
+        }
+        if writes_no_register(h, h2) { continue; }
+        return Ok(None);
+    }
+    Ok(None)
+}
+
+pub struct Opts { pub depth: usize, pub copy_names: Vec<String>, pub copy_pcs: Vec<u64>, pub stop_names: Vec<String>, pub stop_pcs: Vec<u64>, pub code: Option<Code> }
 impl Default for Opts {
     fn default() -> Self {
         let s = |l: &[&str]| l.iter().map(|x| x.to_string()).collect();
         Opts { depth: 8, copy_names: s(&["memcpy", "memmove", "__aeabi_memcpy", "__aeabi_memcpy4", "__aeabi_memcpy8", "__rt_memcpy"]),
-               copy_pcs: vec![], stop_names: s(&["Backup", "rcv_msg"]), stop_pcs: vec![0xBCCE8C] }
+               copy_pcs: vec![], stop_names: s(&["Backup", "rcv_msg"]), stop_pcs: vec![0xBCCE8C], code: None }
     }
 }
 
@@ -165,6 +272,18 @@ pub fn walk(inp: &mut Inputs, start: u64, o: &Opts) -> Result<String, String> {
             return Ok(out);
         }
         let Some(copy) = name_hit(&o.copy_names, &o.copy_pcs, last_pc) else {
+            if let Some(c) = &o.code {
+                match getter_hop(c, inp.syms, last_pc) {
+                    Ok(Some(g)) if g.value == last_val as u32 => {
+                        out.push_str(&format!("  getter hop: the stored value 0x{:x} is returned by {} (called at 0x{:x}); continuing at that object address [I]\n", g.value, inp.syms.fmt(g.target), g.call_pc));
+                        addr = g.value as u64;
+                        continue;
+                    }
+                    Ok(Some(g)) => out.push_str(&format!("  getter seen: {} (called at 0x{:x}) returns 0x{:x}, but the stored value is 0x{last_val:x}; not followed\n", inp.syms.fmt(g.target), g.call_pc, g.value)),
+                    Ok(None) => out.push_str("  getter hop: no `bl` getter feeds the stored register within 10 instructions (or an unclassified instruction came first)\n"),
+                    Err(e) => out.push_str(&format!("  getter hop unavailable: {e}\n")),
+                }
+            }
             out.push_str("  end: the last writer computes the value (not a copy routine); continue with `a6700-trace slice` or `a6700_trace slice` at that pc\n");
             return Ok(out);
         };
@@ -220,6 +339,24 @@ mod tests {
         assert!(t.contains("copy memcpy: dst 0x2000 src 0x3010 len 0x10"), "{t}");
         assert!(t.contains("hop 1: 0x3014") && t.contains("written by Backup_nread"), "{t}");
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn getter_hop_follows_a_bl_getter_to_the_object_address() {
+        // 0x1000: fn writer { bl 0x2000 ; mov r4,r0 ; str r4,[r1,#8] }    0x2000: movw r0,#0x1234 ; movt r0,#0x20 ; bx lr
+        fn put(img: &mut [u8], a: usize, hs: &[u16]) { for (i, h) in hs.iter().enumerate() { img[a + 2 * i..a + 2 * i + 2].copy_from_slice(&h.to_le_bytes()); } }
+        let mut img = vec![0u8; 0x2100];
+        // bl from 0x1000 to 0x2000: offset 0xFFC, imm11 = 0x7FE, S=0, J1=J2=1
+        put(&mut img, 0x1000, &[0xF000, 0xF800 | 0x7FE, 0x4604, 0x608C]); // mov r4,r0 ; str r4,[r1,#8]
+        put(&mut img, 0x2000, &[0xF241, 0x2034, 0xF2C0, 0x0020, 0x4770]); // movw r0,#0x1234 ; movt r0,#0x20 ; bx lr
+        let mut c = Code { data: img, base: 0 };
+        assert_eq!(getter_value(&c, 0x2000), Some(0x0020_1234));
+        let syms = Syms::parse("1000 T writer\n2000 T get_obj\n");
+        let h = getter_hop(&c, &syms, 0x1006).unwrap().expect("getter");
+        assert_eq!((h.call_pc, h.target, h.value), (0x1000, 0x2000, 0x0020_1234));
+        // a getter that does not feed the store (r1 stored instead) is not reported
+        put(&mut c.data, 0x1004, &[0x4604, 0x600B]); // mov r4,r0 ; str r3,[r1]
+        assert!(getter_hop(&c, &syms, 0x1006).unwrap().is_none());
     }
 
     #[test]
