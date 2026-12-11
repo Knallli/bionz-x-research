@@ -728,6 +728,29 @@ python -m tools.research.a6700_refs find 'dmm_module'     # strings by regex and
 python -m tools.research.a6700_refs build                 # rebuild and print row counts and timing
 ```
 
+- Friction batch B (F-182, F-195, F-212, F-225): `who` and `strings` take several addresses in
+  one call (`who 0x4CAB38 0x4CDF60`; the index needs no Ghidra function, so handler entries that
+  Ghidra lacks still answer; a single address keeps the old JSON shape, several give
+  `{"multi": [...]}`). A pointer word inside a run of consecutive code pointers that is not a
+  vtable prints `code-pointer table BASE slot N of M`. `writes --json` always carries the base
+  and value provenance (`base_src`, `value_src`) and a numeric `value` for constants. `--built`
+  stops after `--budget SECONDS` (default 120, 0 = unlimited), prints a progress line to stderr
+  every 500 candidates and says `partial` in the result (`built_progress`) when it was cut.
+- `a6700_disasm disasm --cp` now defaults to `--resync` (undecodable units become `.data` rows);
+  `--no-resync` restores the stop (F-186).
+- `annotations add ... label --data` accepts data tables and RAM objects whose address the code
+  index calls `undecodable`, `mid-instruction` or `outside-image` (F-189); a note is printed.
+- **`a6700-xref` (F-214, F-215, F-229; Rust crate, no Python wrapper).** Who references an address
+  without a linear sweep, so data blocks cannot desynchronise it. Build:
+  `cargo build --release --manifest-path tools/native/a6700-xref/Cargo.toml`; test with
+  `cargo test --manifest-path ...`. Inputs: a flat image file and its load base.
+  `a6700-xref thumb --image <cpapp-b.bin> --base 0x108000 --addr 0x11C6BD0 [--span 0x20]` lists
+  aligned words (struct holders with neighbouring words), `ldr rt,[pc]` literals, `adr.w` and
+  `movw`+`movt` pairs whose value is in `[addr, addr+span)`. `a6700-xref a64 --image <av-cam.bin>
+  --base <ORIL base> --addr A` lists `bl`/`b`, `adr`, `adrp`+`add`, `adrp`+`ldr/str`, `ldr xt,=lit`
+  and 8-byte words (arm64 LIRO images). Hits are independent decodes and may fall in data; the
+  raw encoding site is printed. It is a static census: "who touched this RAM word at run time"
+  stays with `a6700_trace` and rung reads (F-229).
 - `writes`/`reads` at offset 0 print which `[rN]` forms are indexed (F-096): immediate forms with
   offset 0, stm/ldm register 0 and post-indexed `[rN],#imm` (form `post`); register-offset and
   helper stores (memset, setters) are not, so 0 sites is not a negative. A recorded window answers

@@ -1,0 +1,12 @@
+[package]
+name = "a6700-xref"
+version = "0.1.0"
+edition = "2021"
+description = "Data and PC-relative references to an address in flat Thumb or AArch64 images (F-214, F-215, F-229)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

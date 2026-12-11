@@ -1060,7 +1060,40 @@ def _outside(ix: Index, addr: int) -> dict:
             "hint": GATE_HINT}
 
 
+def word_table(ix: Index, addr: int, limit: int = 512) -> dict | None:
+    """F-182: the run of consecutive in-image Thumb code pointers (odd words) around the word at
+    ``addr``: ``{"base", "slot", "count"}``. Covers handler tables that are not vtables."""
+    def ok(a: int) -> bool:
+        w = ix.word(a)
+        return w is not None and (w & 1) == 1 and ix.in_image(w & ~1)
+    if addr % 4 or not ok(addr):
+        return None
+    lo = addr
+    while lo - 4 >= ix.base and addr - lo < 4 * limit and ok(lo - 4):
+        lo -= 4
+    hi = addr
+    while hi + 4 < ix.base + ix.size and hi - addr < 4 * limit and ok(hi + 4):
+        hi += 4
+    return {"base": lo, "slot": (addr - lo) // 4, "count": (hi - lo) // 4 + 1}
+
+
+def _annotate_word_tables(ix: Index, refs: dict) -> None:
+    for w in refs.get("words", ()):
+        if not w.get("vtable"):
+            t = word_table(ix, w["addr"])
+            if t:
+                w["table"] = t
+
+
 def cmd_who(ix: Index, addr: int, *, data: bool = False, all_conf: bool = False) -> dict:
+    res = _who(ix, addr, data=data, all_conf=all_conf)
+    for key in ("refs", "refs_to_query"):
+        if key in res:
+            _annotate_word_tables(ix, res[key])
+    return res
+
+
+def _who(ix: Index, addr: int, *, data: bool = False, all_conf: bool = False) -> dict:
     if not ix.in_image(addr & ~1):
         return _outside(ix, addr)
     res: dict = {"query": addr}
@@ -1908,7 +1941,11 @@ def _add_imm_sites(ix: "Index", max_imm: int):
             yield ix.base + p, rd, rn, imm
 
 
-def register_built_accesses(ix: "Index", offset: int, store: bool) -> list[dict]:
+BUILT_BUDGET = 120.0   # F-225: default seconds for the --built pass; 0 = unlimited
+
+
+def register_built_accesses(ix: "Index", offset: int, store: bool, budget: float = BUILT_BUDGET,
+                            stats: dict | None = None) -> list[dict]:
     """F-172: accesses at ``offset`` whose displacement is assembled in registers, found within
     ``BUILT_WINDOW`` instructions of the building instruction and before the register is rewritten:
     ``add rD, rN, #K`` then ``[rD, #offset-K]`` (kind ``add``), or ``movw rX, #offset`` then
@@ -1918,10 +1955,19 @@ def register_built_accesses(ix: "Index", offset: int, store: bool) -> list[dict]
     ids = _reg_ids()
     sizes = _STORE_SIZES if store else _LOAD_SIZES
     out = []
-    for site, rd, rn, imm in _add_imm_sites(ix, offset):
+    t0 = time.perf_counter()
+    cands = [c for c in _add_imm_sites(ix, offset) if c[2] is not None or c[3] == offset]
+    stats = stats if stats is not None else {}
+    stats.update(total=len(cands), done=0, truncated=False)
+    for n, (site, rd, rn, imm) in enumerate(cands):
+        if budget and time.perf_counter() - t0 > budget:
+            stats["truncated"] = True
+            break
+        stats["done"] = n + 1
+        if n and n % 500 == 0:
+            print(f"a6700_refs: --built {n}/{len(cands)} candidates, {len(out)} hit(s), "
+                  f"{time.perf_counter() - t0:.0f} s", file=sys.stderr, flush=True)
         movw = rn is None
-        if movw and imm != offset:
-            continue
         f = ix.function_of(site)
         if f is None or f.get("far"):
             continue
@@ -1963,7 +2009,8 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
                in_function: int | None = None, base_from: bool = False,
                value: int | None = None, via_slot: int | None = None,
                all_conf: bool = False, base_field: int | None = None,
-               summary: bool = False, built: bool = False) -> dict:
+               summary: bool = False, built: bool = False,
+               built_budget: float = BUILT_BUDGET) -> dict:
     """Direct loads or stores at immediate ``offset`` (and, for stores with ``via_slot``,
     virtual setter calls through that vtable slot offset)."""
     cands = field_accesses(ix, offset, store)
@@ -2016,6 +2063,10 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
                     rec["base_src"] = block_reg_source(ix, det, jj, c["rn"], ent, labels)
                     rec["value_src"] = block_reg_source(ix, det, jj, c["rt"], ent, labels)
             sites.append(rec)
+    for s_ in sites:   # F-212: structured constant next to the text form
+        m_ = re.fullmatch(r"0x([0-9A-Fa-f]+)", s_.get("value_src") or "")
+        if m_:
+            s_["value"] = int(m_.group(1), 16)
     if value is not None:
         sites = [s for s in sites if s.get("value_src") == f"0x{value:X}"]
     if base_field is not None:
@@ -2028,7 +2079,9 @@ def cmd_fields(ix: "Index", offset: int, *, store: bool, width: int | None = Non
     if offset == 0:
         res["note"] = OFFSET0_NOTE
     if built:
-        bs = register_built_accesses(ix, offset, store)
+        bstats: dict = {}
+        bs = register_built_accesses(ix, offset, store, built_budget, bstats)
+        res["built_progress"] = bstats
         if width:
             bs = [b for b in bs if b["width"] == width]
         if want_fn is not None:
@@ -2194,7 +2247,10 @@ def _fmt_refs(refs: dict, lines: list[str], indent: str = "  ") -> None:
             lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}  vtable {_h(vt['base'])} "
                          f"slot {vt['slot']} (+0x{vt['slot_offset']:X}) {name}{note}")
         else:
-            lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}{note}")
+            t = w.get("table")
+            tab = (f"  code-pointer table {_h(t['base'])} slot {t['slot']} of {t['count']} "
+                   f"(+0x{4 * t['slot']:X}; not a vtable)") if t else ""
+            lines.append(f"{indent}  {_h(w['addr'])} = {_h(w['value'])}{note}{tab}")
     hid = refs.get("hidden", {})
     if any(hid.values()):
         lines.append(f"{indent}hidden (not on a decoded instruction boundary, or failed the Capstone check; --all lists "
@@ -2217,6 +2273,8 @@ def _fmt_fn(fn: dict) -> str:
 
 def format_result(cmd: str, res: dict) -> str:
     lines: list[str] = []
+    if "multi" in res:
+        return "\n".join(format_result(cmd, r) for r in res["multi"])
     if cmd == "chain":
         for block in res["chains"]:
             lines.append(f"=== chain {_nm(block['query'])}")
@@ -2224,6 +2282,7 @@ def format_result(cmd: str, res: dict) -> str:
             lines.append(format_result("tree", block["tree"]))
             for d in block.get("disasm", []):
                 lines.append(f"  {_h(d['addr'])}  {d['text']}")
+        lines.append("tip: `switch ADDR` decodes the TBB/TBH case-to-target tables of a function (F-181)")
         return "\n".join(lines)
     if "outside_image" in res:
         o = res["outside_image"]
@@ -2251,6 +2310,9 @@ def format_result(cmd: str, res: dict) -> str:
         if "refs_to_query" in res:
             lines.append(f"  references to the interior address {_h(res['query'] & ~1)}:")
             _fmt_refs(res["refs_to_query"], lines, "    ")
+        if fn:
+            lines.append(f"  tip: `switch {_h(fn['entry'])}` decodes the TBB/TBH case-to-target tables of this "
+                         "function (do not decode them by hand, F-181)")
     elif cmd == "tree":
         b = res.get("boundary")
         lines.append(f"tree {_nm(res['query'])} -> fn {_nm(res['root'])} depth {res['depth']}"
@@ -2282,7 +2344,6 @@ def format_result(cmd: str, res: dict) -> str:
         for s in res["slots"]:
             other = [f for f in s.get("entry", ()) if f != "vtable-slot"]
             ent = (", ".join(other) if other else
-        lines.append("tip: `switch ADDR` decodes the TBB/TBH case-to-target tables of a function (F-181)")
                    "no function record: vtable slot only, no call or prologue (F-038)")
             lines.append(f"  [{s['slot']:3}] +0x{s['offset']:03X} {_h(s['addr'])}: "
                          f"{_h(s['raw'])} -> {_h(s['target'])}  ({ent})")
@@ -2310,9 +2371,6 @@ def format_result(cmd: str, res: dict) -> str:
             for row in res["summary"]:
                 lines.append(f"  fn {_h(row['function'])}  {row['sites']} site(s)")
         for s in ([] if "summary" in res else res["sites"]):
-        if fn:
-            lines.append(f"  tip: `switch {_h(fn['entry'])}` decodes the TBB/TBH case-to-target tables of this "
-                         "function (do not decode them by hand, F-181)")
             extra = ""
             if "base_src" in s:
                 extra = f"  base r{s['rn']}={s['base_src']}"
@@ -2321,6 +2379,11 @@ def format_result(cmd: str, res: dict) -> str:
             lines.append(f"  {_h(s['site'])}  fn {_h(s.get('function'))}  "
                          f"{s['insn'] or s['family'] + ' (' + s['conf'] + ')'}{extra}")
         if "built" in res:
+            bp = res.get("built_progress", {})
+            if bp.get("truncated"):
+                lines.append(f"  WARNING: --built stopped at its time budget after {bp['done']} of "
+                             f"{bp['total']} candidates; the list is partial (raise --budget, "
+                             "0 = unlimited, or narrow with --in/--width)")
             lines.append(f"  register-built [I] ({len(res['built'])}; add/movw within "
                          f"{BUILT_WINDOW} insns, leads only):")
             for b in res["built"]:
@@ -2454,6 +2517,13 @@ def format_result(cmd: str, res: dict) -> str:
 
 # ---- CLI ---------------------------------------------------------------------
 
+def _multi(cmd: str, addrs: Sequence[int], fn) -> dict:
+    """F-195: one call for several addresses; a single address keeps the old result shape."""
+    if len(addrs) == 1:
+        return fn(addrs[0])
+    return {"multi": [fn(a) for a in addrs]}
+
+
 def _int(text: str) -> int:
     try:
         return int(text, 0)
@@ -2500,7 +2570,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("who", parents=[common],
                        help="callers and references of the function containing ADDR")
-    p.add_argument("addr", type=_int)
+    p.add_argument("addr", type=_int, nargs="+", help="one or more addresses (F-195)")
     p.add_argument("--data", action="store_true", help="exact value, no function snapping")
     p = sub.add_parser("tree", parents=[common], help="walk callers upward")
     p.add_argument("addr", type=_int)
@@ -2524,6 +2594,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                        help="only sites whose base register was loaded from [rX,#N] (F-095)")
         p.add_argument("--summary", action="store_true",
                        help="site counts per function instead of the site list")
+        p.add_argument("--budget", type=float, default=BUILT_BUDGET, metavar="SECONDS",
+                       help="time limit of the --built pass, 0 = unlimited (default 120)")
         p.add_argument("--built", action="store_true",
                        help="also list accesses whose offset is built in registers: add rD,rN,#K "
                             "then [rD,#OFF-K], or movw rX,#OFF then [rB,rX] (F-172, [I] leads)")
@@ -2553,7 +2625,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--case", type=_int, help="print only this case index")
     p = sub.add_parser("strings", parents=[common],
                        help="strings referenced by the function containing ADDR")
-    p.add_argument("addr", type=_int)
+    p.add_argument("addr", type=_int, nargs="+", help="one or more addresses (F-195)")
     p = sub.add_parser("chain", parents=[common],
                        help="per address: check line, caller tree with vtable slots, optional disasm (F-097)")
     p.add_argument("addrs", type=_int, nargs="+")
@@ -2606,24 +2678,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             ix = Index.load(path, image)
             if args.cmd == "who":
-                res = cmd_who(ix, args.addr, data=args.data, all_conf=args.all_conf)
+                res = _multi("who", args.addr, lambda a: cmd_who(
+                    ix, a, data=args.data, all_conf=args.all_conf))
             elif args.cmd == "tree":
                 res = cmd_tree(ix, args.addr, args.depth, all_conf=args.all_conf)
             elif args.cmd == "vtable":
                 res = cmd_vtable(ix, args.addr, args.disasm)
             elif args.cmd in ("writes", "reads"):
                 res = cmd_fields(ix, args.offset, store=args.cmd == "writes", width=args.width,
-                                 in_function=args.in_fn, base_from=args.base_from,
+                                 in_function=args.in_fn,
+                                 base_from=args.base_from or args.json,   # F-212
                                  value=getattr(args, "value", None),
                                  via_slot=getattr(args, "via_slot", None),
                                  all_conf=args.all_conf, base_field=args.base_field,
-                                 summary=args.summary, built=args.built)
+                                 summary=args.summary, built=args.built,
+                                 built_budget=args.budget)
             elif args.cmd == "chain":
                 res = cmd_chain(ix, args.addrs, args.depth, args.disasm, all_conf=args.all_conf)
             elif args.cmd == "switch":
                 res = cmd_switch(ix, args.addr, args.count, args.case)
             elif args.cmd == "strings":
-                res = cmd_strings(ix, args.addr)
+                res = _multi("strings", args.addr, lambda a: cmd_strings(ix, a))
             elif args.cmd == "check":
                 res = cmd_check(ix, args.addrs)
             elif args.cmd == "find":

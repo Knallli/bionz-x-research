@@ -362,6 +362,8 @@ class FieldAccessTest(unittest.TestCase):
         self.assertEqual(by[0x06]["value_src"], "0x3")
         self.assertEqual(by[0x0C]["base_src"], "r4 at entry")
         self.assertEqual(by[0x10]["value_src"], "arg r3")
+        self.assertEqual(by[0x06]["value"], 3)   # F-212: structured value next to value_src
+        self.assertNotIn("value", by[0x10])
         only3 = refs.cmd_fields(self.ix, 0x5C, store=True, value=3)["sites"]
         self.assertEqual([s["site"] - BASE for s in only3], [0x06, 0x14])
 
@@ -391,6 +393,29 @@ class RegisterBuiltTest(unittest.TestCase):
                          [(0x06, "add", 0x02)])
         r = refs.cmd_fields(ix, 0x5C, store=False, built=True)["built"]
         self.assertEqual([(b["site"] - BASE, b["kind"]) for b in r], [(0x0C, "movw-index")])
+
+
+    def test_built_budget_truncates(self) -> None:
+        # F-225: an exhausted time budget is reported, never silent.
+        data = struct.pack(f"<{len(self.CODE)}H", *self.CODE) + bytes(0x40)
+        ix = refs.Index(refs.build_index_python(data, BASE), data)
+        res = refs.cmd_fields(ix, 0x5C, store=True, built=True, built_budget=1e-12)
+        self.assertTrue(res["built_progress"]["truncated"])
+        self.assertEqual(res["built"], [])
+        res = refs.cmd_fields(ix, 0x5C, store=True, built=True)
+        self.assertFalse(res["built_progress"]["truncated"])
+        self.assertEqual(len(res["built"]), 1)
+
+
+class WordTableTest(unittest.TestCase):
+    def test_run_of_code_pointers_gets_a_slot_index(self) -> None:
+        # F-182: three odd in-image words form a table; slot 1 is reported for the middle one.
+        words = [BASE + 0x21, BASE + 0x31, BASE + 0x39, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        data = struct.pack(f"<{len(words)}I", *words)
+        ix = refs.Index(refs.build_index_python(data, BASE), data)
+        self.assertEqual(refs.word_table(ix, BASE + 4), {"base": BASE, "slot": 1, "count": 3})
+        self.assertIsNone(refs.word_table(ix, BASE + 12))
+        self.assertEqual(refs._multi("who", [1, 2], lambda a: {"q": a}), {"multi": [{"q": 1}, {"q": 2}]})
 
 
 class FieldFilterTest(unittest.TestCase):
