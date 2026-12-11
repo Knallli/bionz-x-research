@@ -1929,3 +1929,51 @@ addr = 0xBF1E0A
 name = "CA_Power_Request_Handler"
 comment = "Registered handler of CP queue 0x92870849 (CA power request; buffer 0x1ACEB0C, registration site 0xBF248C in Board_Services_Register). E9772's chain hop: FUN_004001B4 send -> 0x92870849 -> this -> FUN_00730C30 -> queue 0x901502C7."
 evidence = ["E9776"]
+
+[[function]]
+addr = 0xBF3D9E
+name = "CA_Notify_Send"
+comment = "Sends the 26-byte CA-notify {word0=2, byte3=value>>24, byte4=op} from buffer 0x1ACEB30 to the LIF notify queue 0x928708A9 via 0x559190, commits via 0xBCFBBC, mirrors board telemetry 0x12/0x6E-0x71 via Board_Event_Post. Fed by Board_PinState_Handler 0xBF3C4A and CA_Accumulator_Notify 0xBF3E5A."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0xBF3E5A
+name = "CA_Accumulator_Notify"
+comment = "Sets 0x19D7198=1, shifts the byte into the second pin accumulator 0x19D7194 (sibling of 0xBF3C4A's 0x19D718C), calls CA_Notify_Send(acc, 1). Single caller CA_Task_Board_Handler 0x73225C."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x73225C
+name = "CA_Task_Board_Handler"
+comment = "CA task body step: receives 4 B on queue 0x901502C7 (0x506B1C); on success diffs board word [0x16EFD14+7] bit 1 vs 0x1A17858/59 and on change calls CA_Accumulator_Notify 0xBF3E5A; fills lens table 0x16EFD08 from 0x16EF8D0 descriptors via 0x612240. Called by CA_Task_Loop 0x732136."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x732136
+name = "CA_Task_Loop"
+comment = "Registered CA task body (caller_count 0, indirect): per iteration CA_Task_Board_Handler 0x73225C then dispatches pending command slot 0x1258BE8 via FUN_00233E00 (ops 0x10-0x16)."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x730C30
+name = "CA_Power_Request_Send"
+comment = "Sole caller CA_Power_Request_Handler 0xBF1E0A; sends the CA power request into CP queue 0x901502C7 (E9772 chain hop confirmed)."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x2341EC
+name = "Board_Command_Loop"
+comment = "0x23 module task loop: polls FUN_007308F8 (state step, always 0xFF), blocking recv FUN_00559334(0x901502C7, -1), 20-byte messages dispatched via FUN_00234768 (fills lens block 0x16EF8D0), exits on op byte 0xF8."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x72FAB8
+name = "CA_Command_Send_A"
+comment = "Sender into CP queue 0x901502C7: takes a 0x14-byte slot via 0x506B1C, fills [0]=op/[4..8]=0, sends via 0x558AC4. Callers FUN_0072FAA0/FUN_0072FB56 from FUN_00465978 (0x46/0x49 AP-command family). Twin FUN_0072FBDC (CA_Command_Send_B) fed by the 0x23 receive dispatch and an indirect handler."
+evidence = ["E9777"]
+
+[[function]]
+addr = 0x72FBDC
+name = "CA_Command_Send_B"
+comment = "Twin of CA_Command_Send_A into queue 0x901502C7 (slot 0x14, op at [0], send 0x558AC4); callers FUN_00233F4C (0x23 receive dispatch) and FUN_0072FC7A (indirect handler)."
+evidence = ["E9777"]

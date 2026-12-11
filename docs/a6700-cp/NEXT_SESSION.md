@@ -123,19 +123,23 @@ the scanout draw count, not the ring head.
   `0xE82270`), handler `FUN_00BF3C4A` diffs the pin byte against snapshot `0x1A69195..99` and posts the CA-notify
   to queue `0x928708A9` on change. In co-sim the daemon is silent after boot — the park is correct modelled
   behaviour. Ledger: `Board_Config_Load`, `Board_Event_Post`, `Board_PinState_Handler`, `LIF_State_Clear_Init`.
-- **Current stop (row F31-H21, static first):** the transport is named — `0x008F013A` is local **QID
-  `0x013A`** via `osal_snd_msg 0x558AC4`, and it is the busiest queue of the run (35886 telemetry
-  records, 84 producers) — but **`Board_Event_Post` never fires** (E9776). The CA power chain is fully
-  wired: queue `0x92870849` receiver = `CA_Power_Request_Handler 0xBF1E0A`, registered by
-  `Board_Services_Register 0xBF2288` (site `0xBF248C`, buf `0x1ACEB0C`); the poster's callers split
-  into the AP-side OptionInstall family (0x58/0x59, incl. `0x590498`) and ~38 board-internal ops.
-  **Next step (static):** the ~38 `0xBF`-internal `Board_Event_Post` callers grouped by their own
-  triggers, and the `0xE82270`-table consumer (pin-family dispatcher, table `0xE82450-58`);
-  then the model decision in the `emulators` checkout: one default-on contract for a lens-mount board
-  event, no value forced — or record the modelled stop as the boundary. Optional bounded cold run only
-  if the static pass leaves the trigger ambiguous (gate `0xBF2A46 regs=r0,r1,r2,r3,r14`).
-  Ledger since E9776: `osal_snd_msg`, `osal_rcv_msg_tmo`, `Status_Record_Send`, `Status_Snapshot_Send`,
-  `Board_Services_Register`, `Board_Services_Unregister`, `CA_Power_Request_Handler`.
+- **Current stop (row F31-H21 decided by E9777, boundary recorded):** the CA-notify chain is fully
+  named — `CA_Notify_Send 0xBF3D9E` sends 26 B `{2, value>>24, op}` from `0x1ACEB30` to the LIF
+  notify queue `0x928708A9` (handler `0x3FD4C8` sets `0x1A64467`), fed by the pin handler `0xBF3C4A`
+  and by `CA_Task_Board_Handler 0x73225C` (board word `[0x16EFD14+7]` bit-1 diff vs `0x1A17858/59`,
+  via `0xBF3E5A`); the CA task's first wake of queue `0x901502C7` on real hardware is an
+  **AP-issued command** (senders `0x72FAB8/0x72FBDC` fed by the `0x46/0x49` AP-command family;
+  no CP-native GPIO wake — `0x7308F8` is a state step). Simulating the wake CP-side would fabricate
+  an AP command = host-written navigation (forbidden), so the stop is the documented boundary and no
+  emulator contract is forced. **Next step (row F31-H22, static):** name the AP-side firmware op
+  that issues the first mount/CA command into the CP command path (CP endpoint family `0x46/0x49`;
+  AP images `usr_full/{bin,lib}`, `vmlinux.bin` at `0xffffffc001000000`); bounded AP-side gate run
+  only if the static pass is ambiguous.
+  Ledger since E9776/E9777: `osal_snd_msg`, `osal_rcv_msg_tmo`, `Status_Record_Send`,
+  `Status_Snapshot_Send`, `Board_Services_Register`, `Board_Services_Unregister`,
+  `CA_Power_Request_Handler`, `CA_Notify_Send`, `CA_Accumulator_Notify`, `CA_Task_Board_Handler`,
+  `CA_Task_Loop`, `CA_Power_Request_Send`, `Board_Command_Loop`, `CA_Command_Send_A`,
+  `CA_Command_Send_B`.
 
 Earlier state (E9767):
 

@@ -277,12 +277,25 @@ text = "Decide the empty-mount LIF semantics: does FD49=0 (no CA monitored) make
 [[hypothesis]]
 id = "F31-H21"
 statement = "Current stop (E9775/E9776, no probe): the transport is named - 0x008F013A is local QID 0x013A via osal_snd_msg 0x558AC4, the busiest queue of the run (35886 telemetry records, 84 producers) - but Board_Event_Post never fires: its board-word bit 1 is set by the LIF area (0x6122A4) only after its boot attempt, and its 80 callers are board ops an empty stable mount never triggers. The receiver of board records (table 0xE82270 dispatch) and the trigger op on real hardware are unnamed. The co-sim stop is correct modelled behaviour; to advance past module 3 a lens-mount board event would be modelled as one contract in the emulators checkout."
-status = "open"
-evidence_for = ["E9775", "E9776"]
+status = "supported"
+evidence_for = ["E9775", "E9776", "E9777"]
 evidence_against = []
-owner_note = "[O] E9776: QID 0x013A alive with telemetry only (zero lrs in Board_Event_Post whole-run); guards armed ([0x19D7184]=1 by 0xBF2BCC ic 164599977; board word 0x00330003 last store 0x6122A4 ic 164613687 AFTER the BF17DE window); no osal registration for the 0xBF handler family. Addendum: Board_Event_Post callers split into the 0x58/0x59 command-server family (AP OptionInstall route named, incl. 0x590498) and ~38 0xBF-internal ops; queue 0x92870849 receiver = FUN_00BF1E0A registered by Board_Services_Register 0xBF2288 (site 0xBF248C, buf 0x1ACEB0C) - E9772's chain fully wired; zero sends on 0x92870849/0x928708A9/0x901502C7 whole-run. [U] the pin-family dispatcher (table 0xE82450-58 / base 0xE82270 consumer) and which board op calls Board_Event_Post with a pin payload on real hardware."
+owner_note = "DECIDED by E9777 (modelled boundary recorded, no contract forced): the CA-notify chain is fully named - CA_Notify_Send 0xBF3D9E sends 26 B {2, value>>24, op} from 0x1ACEB30 to the LIF notify queue 0x928708A9 (handler 0x3FD4C8 sets 0x1A64467); it is fed by the pin handler 0xBF3C4A and by the CA task 0x73225C (board word [0x16EFD14+7] bit-1 diff vs 0x1A17858/59, via 0xBF3E5A accumulator 0x19D7194); the CA task's first wake of queue 0x901502C7 on real hardware is an AP-command-family message (0x46/0x49 -> 0x72FAB8/0x72FBDC senders; producers/consumers mapped, 0x44Dxxx/0xACxxxx sites are error-log context); no CP-native GPIO wake exists (0x7308F8 is a state step, always 0xFF). Simulating the wake CP-side would fabricate an AP command = host-written navigation (forbidden), so the stop is recorded as the boundary and the AP-side producer becomes row F31-H22. [U] kept but non-gating: the pin-table dispatcher consumer of 0xE82270 (secondary trigger route)."
 
 [hypothesis.discriminator]
 kind = "static"
 tool = "static: the ~38 0xBF-internal Board_Event_Post callers grouped by their own triggers (a6700_refs who 0xBF2A46, then typed C per family), and the 0xE82270-table consumer via the config blob 0x11C6BD0; optional bounded cold run with gate 0xBF2A46 regs=r0,r1,r2,r3,r14 only if the static pass leaves the trigger ambiguous"
 text = "Name the board op that calls Board_Event_Post with a pin payload on real hardware and the pin-family dispatcher, then decide the single model contract for a lens-mount board event (default on, no value forced) or record the modelled stop as the boundary."
+
+[[hypothesis]]
+id = "F31-H22"
+statement = "Opened by E9777: the CP CA-notify chain is fully named and needs no model, but its first wake on real hardware is an AP-issued mount/CA command on CP queue 0x901502C7 (CP endpoint family 0x46/0x49, senders 0x72FAB8/0x72FBDC fed by FUN_00465978 and the 0x23 receive dispatch; consumers FUN_0073225C board-word diff and FUN_002341EC lens-block fill). The co-sim AP stage never reaches that command issue, so LIF stays in 0xB. The next frontier is the AP side: which AP firmware op issues the first mount/CA command into the CP command path."
+status = "open"
+evidence_for = ["E9777"]
+evidence_against = []
+owner_note = "[O] static (E9777): CP-side producers/consumers of 0x901502C7 mapped end to end; the AP-side counterpart op is unnamed. The AP images run usr_full/{bin,lib}, kmods and vmlinux.bin; the CP IPC/syscall interface is the bridge."
+
+[hypothesis.discriminator]
+kind = "static"
+tool = "static: find the AP-side sender of the CP command stream that reaches CP 0x46/0x49 (AP IPC send syscall/ioctl site building the CP queue command word), in the AP images (usr_full/{bin,lib}, vmlinux.bin at 0xffffffc001000000); bounded run with an AP-side gate on the IPC send only if the static pass is ambiguous"
+text = "Name the AP op that issues the first mount/CA command to CP queue 0x901502C7, or record where the AP co-sim frontier stops before it. No value is forced."
