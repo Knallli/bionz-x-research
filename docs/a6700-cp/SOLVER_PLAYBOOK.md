@@ -52,7 +52,7 @@ Rules for the search:
 
 One static pass over the full search set (section 1) is the budget, and it gets one record. A second
 static record on the same negative is not allowed. The next step is a gated run; if the run shows no such
-traffic either, go to section 2c in the same session. Ask the running system, with gates on the narrow
+traffic either, run the missing-model check (section 2d) and then go to section 2c, in the same session. Ask the running system, with gates on the narrow
 waist that every candidate must pass. For messages the waist is the OSAL send / receive layer:
 
 - CP: `osal_snd_msg 0x558AC4` and the dispatcher of the receiving task.
@@ -69,11 +69,81 @@ If the traffic does not exist in a normal run, a **fenced probe** may force the 
 where to read code. It is never evidence, never a model, never a rung. Write it as a run note, and expect
 side effects that are not firmware behaviour (in E9771 the forced state made an interrupt storm).
 
+## 2d. Missing-model check: before any stand-in, boundary or "external peer" conclusion
+
+A producer that "no image contains" is very often the firmware's own driver waiting for a device that the
+emulator does not model. Run this check before section 2c and before writing "external peer", "external
+producer", "one-shot" or "by design" into a record or a row. It is static plus offline trace queries; it
+costs no run unless step (c) says so.
+
+**(a) Classify the stuck wait.** Any one of these four signs means "suspect a missing model":
+
+| Sign | How to see it |
+|---|---|
+| A synchronous send or wait returns by timeout, not by completion | gate the call and the instruction after it: the return comes thousands of epochs later with a non-zero status or an error report; `a6700_cp_waits --rung R --run RUN` names the wait |
+| A driver or task entry never runs | `a6700_trace never-ran ADDR... --run RUN` on the driver start, its ISR and the completion callback |
+| The firmware polls registers that have no model | `a6700_trace mmio --unmodelled --run RUN` (rows near the stuck window) |
+| An interrupt is enabled and never raised | `a6700_trace irqs --enabled-never-raised --run RUN --rung R` |
+
+A timeout return is a failure path of the firmware. Do not read the code after it as the normal flow.
+
+**(b) Look the driver family up.** Take the family name from the strings and symbols of the stuck code
+(`a6700_refs strings ADDR`, `a6700_refs find "REGEX"`). Then read every row marked **missing** or **stub**
+in [INVENTORY.md](INVENTORY.md) for that side and match by name, base and INTID; run
+`knowledge_map query <family>` and `knowledge_map query 0x<register or queue>`. A matching **missing** row
+is the blocker from this moment on, whatever its "Needed for" and "Next action" columns say.
+
+**(c) Name the three facts a model needs,** each with its tool:
+
+1. **What starts the driver or task:** `a6700_refs who ADDR` and `a6700_refs tree ADDR` on the start function
+   and on the service queue's receiver; `a6700_trace never-ran` tells whether it started at all. When the
+   start lies before every rung, one bounded log-only cold gate run is allowed
+   (`a6700_gate_run --cold REASON` with gates on the start, the ISR and the callback).
+2. **Which registers and INTIDs complete the transfer:** `a6700_refs mmio BASE` and `a6700_refs find "INT_NO_..."`
+   for the static side, `a6700_trace mmio --unmodelled` and `irqs --enabled-never-raised` for the run side,
+   `a6700_disasm` typed decode of the ISR for the status bits it tests and clears.
+3. **What the firmware does with the result:** `a6700_disasm` typed decode of the completion callback and of
+   the code after the synchronous call; `a6700_refs writes --offset OFF --base-from` for the state it stores.
+
+**(d) Decide.**
+
+- A hardware completion or status model whose contract is fully firmware-derived (registers, bits, INTID,
+  order) is built now, default-on with an `=off` control (section 4; [AGENTS.md](AGENTS.md) loop item 7,
+  low bar). It is a hardware model, not an opt-in stand-in.
+- Data content that no firmware contract defines (for example the RX bytes of an unknown peer) is one
+  explicit documented [A] assumption: the idle level of the bus. Never fabricate protocol traffic.
+- Then one run forward (section 5).
+
+**(e) Only if the contract cannot be derived** (the registers or the INTID stay [U] after step (c)): record
+the boundary, and in the same change set the matching INVENTORY row's "Next action" to the blocker with
+the E-id and the frontier row. Then section 2c applies.
+
+**Citation rule.** A boundary, an "external producer" or an "external peer" conclusion must cite the result
+of this check: the four signs of (a) with their tool output, the **missing** rows that were considered,
+and why each does not apply. A conclusion without that citation is not recorded.
+
+**Re-arm rule.** Before a state machine is called "one-shot" or "by design", find every writer of its
+guard or index with `a6700_refs writes --offset OFF --base-from` (the store usually goes through a base
+register, so a search for the absolute address alone misses it), and check whether the firmware's own
+re-arm path is blocked by a missing completion.
+
+**Worked case (F31-H28 to F31-H31, E9808 to E9821).** E9808 named the display-wake repeat producer an
+"external sub-micro vcom peer"; E9812 found no receiver; E9820 concluded "firmware one-shot semantics"
+because the wake handler `0x731F68` writes the descriptor index DDB := 3 at `0x731F7A`. The inventory
+listed CP SIO (row C13, `INT_NO_SIO0..5`, `pbl_sio_*`) as **missing** the whole time, and nobody connected
+it. E9821 (claim C9431): the firmware's own id-4 handler `0x731D52` sends a synchronous request
+(`0xBCFBBC` -> `osal_snd_sync_msg 0x558CEC`) to service queue `0x740017` and gets only a timeout about
+5000 epochs later (non-zero status byte, report `0x20F`). The API entry `pbl_sio_start 0x578C14` (a code-pointer table entry, not a task) is never invoked, even
+in a 42000-epoch cold boot (run `gate-e9821-sio-cold`), and the completion callback `0x731C3C` never
+runs; the receiver of queue `0x740017` is still [U]. The re-arm exists: `0x731D52` writes DDB := 2 at `0x731F62`. The timeout return and the never-running
+callback were already in the E9820 receipt; the SIO registers and INTID are still [U] (F31-H31).
+
 ## 2c. When the producer is absent from every image
 
 This is the case of queue `0x902804B7` (F31-H24, E9800 to E9802): the full search set is negative and no
-run shows the traffic. Recording a boundary is not the next step. Work down this list and stop at the
-first item that applies:
+run shows the traffic. Recording a boundary is not the next step. First run the missing-model check
+(section 2d); if it matches, build the model and skip this list. Otherwise work down this list and stop
+at the first item that applies:
 
 1. **Test sufficiency with one fenced probe.** Force the state that the missing delivery would produce
    (section 2; poke file and fences in [A6700_SESSION_SETUP section 3.3](../A6700_SESSION_SETUP.md)), to
@@ -90,9 +160,18 @@ first item that applies:
    section 4: contracts are added through explicit opt-in policies). Label its message format [O] from the
    receiver's decode and its trigger and timing [A]. It is never default-on, and it is not a hardware
    model. Rungs saved with it on belong to a stand-in lineage and are named so; a claim about firmware
-   behaviour cannot rest on them alone.
+   behaviour cannot rest on them alone. A stand-in has one purpose: to find the next real blocker behind
+   the missing delivery. It is allowed only together with the missing-model check (section 2d), whose
+   result the stand-in's record cites. A second stand-in on the same loop is not allowed before that
+   check is repeated on the new stop.
 
-"Modelled boundary" is a valid end only after item 1 was run.
+   Counter-example (F31-H28): three stand-in rounds for a loop that the firmware closes itself.
+   `standin-wake-cmd` (E9813 to E9815) delivered one wake; `standin-wake-cmd2` (E9817, analysed in E9818
+   to E9820) re-armed the guard and delivered a second slot, with no second wake;
+   `standin-wake-rewind` (E9821) rewound the descriptor index, with no second wake. The cause was the
+   missing CP SIO completion (section 2d, worked case), which the check would have named after round one.
+
+"Modelled boundary" is a valid end only after section 2d and item 1 were run.
 
 ## 2b. When the stuck thing is a value: walk the chain backwards with the rung and the trace
 
@@ -115,7 +194,7 @@ pattern that solved it, one hop at a time:
 5. **Repeat from step 1 for that byte.** Each hop is: address, rung content, writer. Stop when the chain
    reaches one of five ends: a device register (model question), a Backup item (input question), a message
    from the other processor (section 2), a state machine that waits (new blocker row, worked next and not
-   handed over), or a producer that no image contains (section 2c).
+   handed over), or a producer that no image contains (section 2d first, then section 2c).
 
 Steps 1 to 3 are automated by `a6700-trace chain <run>/cp/trace ADDR --rung R --symbols NM` (it follows copy
 routines to their source and stops at MMIO, Backup reads and receives); it does not disassemble getters, decompile or
@@ -202,6 +281,11 @@ ledger names (`annotations add`); NEXT_SESSION with the one-line command for the
 - Reading a pointer or an object address from memory of an earlier session instead of from the rung.
 - Treating `0xFFFFFFFF` configuration words as a missing device instead of a missing Backup item.
 - Loading an old rung after a boot-time input changed.
+- Treating a timeout return of a synchronous send as a normal return.
+- Concluding "external peer" without checking the INVENTORY **missing** rows (section 2d).
+- Building stand-ins for a loop that the firmware closes itself.
+- Reading a state-machine guard as one-shot without finding its re-arm writers (use
+  `a6700_refs writes --offset .. --base-from`, not only a search for the absolute address).
 
 ## When to stop and hand over
 
@@ -210,5 +294,7 @@ frontier has one open row that states the stuck thing, the address, its content 
 next tool call, and both repositories are committed and pushed. The next agent must be able to start from
 the frontier row alone.
 
-Do not stop on a boundary row while section 2c item 1 is untried. A boundary row names the probe run and
-the row on the other side that is worked next.
+Do not stop on a boundary row while the missing-model check (section 2d) or section 2c item 1 is untried.
+A boundary row names the result of the check (the **missing** INVENTORY rows considered and why they do
+not apply), the probe run and the row on the other side that is worked next. A stop with a matching
+**missing** row is not a boundary: the next step is the model.

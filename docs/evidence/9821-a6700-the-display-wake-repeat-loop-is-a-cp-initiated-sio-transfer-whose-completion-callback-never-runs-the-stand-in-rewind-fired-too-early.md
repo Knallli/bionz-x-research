@@ -60,6 +60,27 @@ firmware have its own repeat producer that the emulator fails to feed?
 - The stand-in run (4) is a probe: it shows the rewind alone is insufficient; it does not show what
   the firmware would do with a completed transfer.
 
+## Addendum (cold run `gate-e9821-sio-cold`, preset e9772-head, epoch 42000, gates `e9821_sio_gates.txt`) [O]
+
+- `0x731EE8` (id-4 send) hits=1 at epoch ~5348; `0x731F36` (status path after the send returns)
+  hits=1 at ~10326: the boot-time send returns after ~5000 epochs with a non-zero status byte, i.e. a
+  TIMEOUT, in a cold boot too (not an artefact of the E9820 fork).
+- `pbl_sio_start 0x578C14` hits=0 over all 42000 epochs; completion callback `0x731C3C` hits=0.
+- Correction [O]: `0x578C14` is not a task entry. Its only reference is the code-pointer table
+  `0x11A7E2C` (`{name, fn, text}` triples: `pbl_sio_close` 0x578B58, `pbl_sio_start` 0x578C14,
+  `pbl_sio_write_buffer` 0x578EB4, ...), an API/debug table. "SIO task start never runs" is therefore
+  NOT established; what is established is that no client invoked the start API and the request on
+  service `0x740017` got no answer. [agent]'s "SIO driver task" wording is corrected accordingly.
+- Static, in the E9820 receipt window: no access at all to `0xF1005000..0xF1008000` (`a6700_trace mmio
+  --range`), so the transfer never reached an SIO register block.
+- `a6700_binsearch consts --cp --only-hits 0x740017` lists 12 sites (0x1E20E4, 0x3E2B80, 0x4184A4,
+  0x5117FE, 0x579754, 0x579E62, 0x57A396, 0x57A3F8, 0x57A470, 0x6A1ACE, 0x6A6092, 0x6A61A8). The
+  0x579xxx/0x57Axxx ones are SIO debug-command handlers that allocate 0x40-byte messages on `0x740017`.
+  [U] which site registers the RECEIVER of `0x740017` (the sync-service consumer).
+
+Next static step: identify the `0x740017` consumer among the other sites (0x1E20E4, 0x3E2B80,
+0x4184A4, 0x5117FE, 0x6A1ACE, 0x6A6092, 0x6A61A8) with typed decode, then one gate on its entry.
+
 ## Next boundary
 
 Static first: `a6700_refs find "INT_NO_SIO"` / MMIO refs on the driver behind queue `0x740017`; then one

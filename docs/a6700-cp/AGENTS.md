@@ -44,6 +44,10 @@ blocker to the next (search set, gated run, contract, model, persist) is in
 7. **Model missing hardware.** A missing hardware model becomes a `[model]` option in the
    emulators repo.
    - Every value comes from a contract with evidence.
+   - Before a stand-in, a boundary or an "external peer" conclusion, run the missing-model check
+     ([SOLVER_PLAYBOOK.md section 2d](SOLVER_PLAYBOOK.md)): a sync send that returns by timeout, a
+     driver entry that never runs, unmodelled MMIO polls or a never-raised enabled IRQ, matched
+     against the **missing** rows of [INVENTORY.md](INVENTORY.md), is a model to build.
    - **Low bar, integrated directly (owner decision 2026-12-10, early-development phase).** A
      hardware model may be implemented as soon as one firmware-derived contract names its
      registers and values. It does not need repeated proof or extra verification runs first.

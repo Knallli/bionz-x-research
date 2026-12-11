@@ -87,7 +87,7 @@ AP_UNCHANGED_ON = {"scanout-console"}
 CP_OPT_IN = {
     "cp-loader": "alternative", "cp-loader-exec": "alternative", "mmio-stop": "alternative",
     "mmio-trace": "debug", "cp-dma330": "alternative", "adam-stub": "alternative",
-    "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed",
+    "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed", "standin-wake-rewind": "stand-in",
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
 AP_MODEL_DEFAULT_OFF_MUST_STAY = {"cp-stub", "cp-peer", "cp-front-key", "gpe-draw-spc", "ap-send-trace",
