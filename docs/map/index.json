@@ -7725,7 +7725,8 @@
         "C9400",
         "C9401",
         "C9402",
-        "C9403"
+        "C9403",
+        "C9405"
       ],
       "inactive_claims": [
         "C49",
@@ -57430,6 +57431,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9795": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9405",
+        "file": "9795-a6700-the-vph-line-input-16-contract-is-decoded-input-16-binds-record-0x16e7088-to-sys-event-1-on-armed-channel-5-and-the-model-stays-deferred.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66954,6 +66964,9 @@
       "qemu-a6700"
     ],
     "9794-a6700-the-camv-sync-27-mhz-clock-is-anchored-by-the-firmware-camera-v-record-33366-us-which-is-900900-clocks-over-27e6-and-the-54-mhz-reading-is-the-vph-pnl-recv-side.md": [
+      "qemu-a6700"
+    ],
+    "9795-a6700-the-vph-line-input-16-contract-is-decoded-input-16-binds-record-0x16e7088-to-sys-event-1-on-armed-channel-5-and-the-model-stays-deferred.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

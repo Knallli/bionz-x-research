@@ -270,6 +270,20 @@ the scanout draw count, not the ring head.
   prescale alternative was considered and set aside. Camera discriminator not
   performed (no camera access). Emulators `da38918` upgrades the
   `CP_CAMV_CLK_HZ` comment (comment-only). Residual [U]/[A] not rung-relevant.
+- **F29-H10 progressed by E9795 (static decode, no new run, row stays open):**
+  the unit-2 router walker `FUN_006A78A6` reads each 5-word header as
+  `(A, B, C, record_ptr)` — records bind by the ptr field, not index — so
+  **input 16 ↔ record `0x16E7088` ↔ sys-event 1** (stub `0x6A789A`) on unit-2
+  **channel 5** (A&7=5), enabled by unit-2 enable 0x7D bit 5 → **armed at boot**
+  (confirms E9644 [O] at the record/channel level; input 15 ↔ `0x16E7074` ↔
+  sys-event 0 unchanged from E9779, only the header word-order description is
+  corrected). Firmware enables VPH_LINE with the same period word 0x800DBF23 as
+  VPH_PNL (e9792-c1 receipt `+0x9a8 = 0x800dbf23`); the model logs it "log only".
+  [I-strong] contract: VFC3 counts VPH_LINE frames, input 16 raised per tick
+  (E9644 s2). **Model NOT implemented** — deferred by the row's discriminator (no
+  row depends on input 16; the sys-event-1 effect is inert in co-sim). Implement
+  mirroring `cp-vph-pnl-frame` (second VPH tick on `0xF54109A8`, VFC3 MAIN_L
+  increment, `cp_vphs_set_status(vph,16)`) when a row needs input 16.
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
   `supported`):** the chain is structurally complete and contract-armed;
   every CP-side link is named (E9782-E9790); the hardware-side bytes are
