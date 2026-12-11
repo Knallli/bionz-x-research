@@ -3,6 +3,7 @@
 //! Usage: a6700-gatelog LABEL [LOG|-]   (tabulate; JSON)
 //!        a6700-gatelog diff RUN_A RUN_B [--side ap|cp] [--regs x0,x30] [--context N]   (F-205)
 //!        a6700-gatelog any-reg RUN VALUE [--side ap|cp]                                 (F-205)
+//!        a6700-gatelog ring RUN [--side cp] [--scan LABEL] [--slot LABEL]               (F-232)
 //!
 //! The JSON written to stdout is the contract shared with the pure-Python fallback
 //! (`tools/research/a6700_gate_hits.py`, `tabulate_lines`); both must give the same result.
@@ -14,6 +15,7 @@
 //! * the GATE line (plugin exit, authoritative hit count) and the EXIT `total_icount`.
 //! The hit icounts are binned into HIST_BINS equal bins between the first and last icount.
 
+mod ringscan;
 mod seqlog;
 
 use std::collections::BTreeMap;
@@ -51,6 +53,12 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     if matches!(args.get(1).map(String::as_str), Some("diff" | "any-reg")) {
         return match seqlog::run(&args[1..]) {
+            Ok(t) => { print!("{t}"); ExitCode::SUCCESS }
+            Err(e) => { eprintln!("a6700-gatelog: {e}"); ExitCode::from(2) }
+        };
+    }
+    if args.get(1).map(String::as_str) == Some("ring") {
+        return match ringscan::run(&args[1..]) {
             Ok(t) => { print!("{t}"); ExitCode::SUCCESS }
             Err(e) => { eprintln!("a6700-gatelog: {e}"); ExitCode::from(2) }
         };

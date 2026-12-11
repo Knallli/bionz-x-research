@@ -1,0 +1,12 @@
+# CP ring-scan diagnostic (F-232). Log-only pc_gate_trace gates, CP side; never changes guest state and
+# is off unless this file is passed as --gates-cp. Decode with: a6700-gatelog ring RUN [--side cp]
+#
+# CP_RING_SCAN: entry of the ring scan 0xBD25AE (Thumb; r0 = ring_state, r1 = out slot pointer).
+#   deref=r0+0x4:4   -> LE32 ring base pointer [ring_state+4] (a runtime pointer, E9814)
+#   deref2=+0x0:8    -> [base+0] = A (scan first index) and [base+4] = B (E9813, E9814, E9818)
+#   The scan computes the slot for A+1 only when A != B (E9814).
+# CP_RING_SLOT: 0xBD2616 `str r2,[r1]`, reached only for a non-empty ring; r2 = the slot address the
+#   firmware computed, which the decoder checks against its own scatter(A+1) of the preceding scan.
+# max=100000 raises the default 64-dump limit (the E9815 scan gate used the same cap).
+CP_RING_SCAN abs BD25AE max=100000 regs=r0,r1,r14 deref=r0+0x4:4 deref2=+0x0:8
+CP_RING_SLOT abs BD2616 max=100000 regs=r1,r2

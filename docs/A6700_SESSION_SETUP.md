@@ -1481,6 +1481,16 @@ Rules from the friction log:
   [--regs x0,x30] [--context N]` compares the HIT sequence (label plus the chosen registers) of two
   runs and prints the first divergence; `a6700-gatelog any-reg RUN VALUE [--side ap|cp]` lists every
   hit, of any label, whose logged registers hold VALUE. RUN is a run directory or a log file.
+- **CP ring-scan diagnostic (F-232, default off).** No plugin or machine change: the existing
+  `pc_gate_trace` `regs`/`deref`/`deref2` gates already express it. Pass the preset
+  `tools/research/gate_presets/cp_ring_scan.gates.txt` as `--gates-cp` (alone, or merged into your CP gate
+  file). It gates the ring scan `0xBD25AE` (`r0` = ring_state; `deref=r0+0x4:4` is the runtime ring base,
+  `deref2=+0x0:8` the index pair `[base+0]`/`[base+4]`) and `0xBD2616` (`str r2,[r1]`, the slot address the
+  firmware stored). Log-only, so a run without the file is unchanged. Decode with
+  `a6700-gatelog ring RUN [--side cp]`: per scan it prints base, A, B, empty/ready, `scatter(A+1)`
+  (`slot = base + (((t<<2 & 0x07FFFFE0) | (t & 7)) << 5)`, `t = A+1`; the `movt r4,#0x7ff` at `0xBD2604`
+  makes the mask `0x07FFFFE0`, not the `0x7FFE0` of the E9813 text) and the logged slot, and flags a
+  mismatch. Hits past the gate's `max=` carry no values.
 - **One label's hits (F-093, F-092):** `python -m tools.research.a6700_gate_hits RUN LABEL
   [--comp ap|cp] [--deref] [--group-by REG] [--maps FILE]` prints the count, first/last icount and
   ~epoch, an epoch histogram and the distinct values per register. The log (plain or `.gz`) is
