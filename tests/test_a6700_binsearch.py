@@ -157,6 +157,18 @@ if __name__ == "__main__":
 
 
 class OnlyHitsTests(unittest.TestCase):
+    def test_within_filters_sites_and_parses_ranges(self):
+        """F-179: --within keeps sites inside LO:HI and drops literal-only rows."""
+        row = {"file": "a", "literal_offsets": ["0x4"],
+               "matches": [{"va": "0x1000"}, {"va": "0x2000"}], "partial": [{"va": "0x1800"}, {"va": "0x9000"}]}
+        out = bs.filter_within([row], bs.parse_within("0x1000:0x1900"))
+        self.assertEqual([m["va"] for m in out[0]["matches"]], ["0x1000"])
+        self.assertEqual([m["va"] for m in out[0]["partial"]], ["0x1800"])
+        self.assertEqual(out[0]["literal_offsets"], [])
+        self.assertEqual(bs.filter_within([row], [(0x5000, 0x6000)]), [])
+        with self.assertRaises(bs.BinsearchError):
+            bs.parse_within("0x1000")
+
     def test_only_hits_filters_rows(self):
         consts = [{"file": "a", "matches": [], "literal_offsets": [], "partial": [{}]},
                   {"file": "b", "matches": [{}], "literal_offsets": [], "partial": []}]

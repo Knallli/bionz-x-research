@@ -1,0 +1,12 @@
+[package]
+name = "a6700-cpdump"
+version = "0.1.0"
+edition = "2021"
+description = "Read-only word/string/pointer-table dumps of cpapp-b.bin and unique byte signatures for rel gates (F-187, F-199, F-221)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

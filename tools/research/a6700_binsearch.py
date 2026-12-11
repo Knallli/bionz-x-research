@@ -29,6 +29,13 @@ half is not built by a move in the window (marked ``(MOVT)``; its ``implied`` va
 forms with the nearest low half). That MOVT-only list is the census to use when the low half is loaded
 or computed. A sweep-based census (Capstone over the image) silently misses sites after a data block.
 
+Cost and mode (F-216): ``--cp`` or ``--file`` scans one image and answers in seconds; use it for
+``cpapp-b.bin`` constants. A whole-tree scan (no ``--file``/``--cp``) reads every ELF of the tree and can
+take minutes (run it in the background). Partial rows are only counted per file unless ``--partial`` is
+given (F-179); ``--within LO:HI`` restricts sites to address ranges (e.g. one function) so a common small
+immediate does not flood. The tree mode scans ELF files only; ``cpapp-b.bin``, ``av-cam.bin`` and other
+raw images need ``--cp`` or ``--file ... --arch``.
+
 Engines: the Rust crate ``tools/native/a6700-binsearch`` (built on first use, ``--engine auto``) and the
 pure-Python functions here (``--engine python``), which give the same JSON.
 
@@ -506,6 +513,35 @@ def tree_file_stats(root: Path) -> tuple:
     return n_elf, n_other
 
 
+def parse_within(text: str) -> List[tuple]:
+    """F-179: ``LO:HI[,LO:HI...]`` address ranges (hex or decimal, HI exclusive)."""
+    out = []
+    for part in text.split(","):
+        lo, sep, hi = part.strip().partition(":")
+        if not sep:
+            raise BinsearchError(f"--within {part!r}: expected LO:HI")
+        try:
+            out.append((int(lo, 0), int(hi, 0)))
+        except ValueError:
+            raise BinsearchError(f"--within {part!r}: LO and HI must be integers") from None
+    return out
+
+
+def filter_within(rows: list, ranges: Sequence[tuple]) -> list:
+    """Keep only matches and partials whose address lies in a range; literals (file offsets) are
+    dropped because they have no code address. Rows left empty are removed."""
+    def inside(va: str) -> bool:
+        v = int(va, 16)
+        return any(lo <= v < hi for lo, hi in ranges)
+    out = []
+    for r in rows:
+        m = [x for x in r["matches"] if inside(x["va"])]
+        pt = [x for x in r["partial"] if inside(x["va"])]
+        if m or pt:
+            out.append({**r, "matches": m, "partial": pt, "literal_offsets": []})
+    return out
+
+
 def only_hits(rows: list, cmd: str) -> list:
     """Rows with at least one real hit (F-173): consts = construction site or literal; qid = literal or pair."""
     if cmd == "consts":
@@ -521,7 +557,8 @@ def main(argv=None) -> int:
     q = sub.add_parser("qid", help="literal and movz/movk sites of a 32-bit queue id")
     q.add_argument("qid", type=lambda s: int(s, 0))
     q.add_argument("--window", type=int, default=8)
-    c = sub.add_parser("consts", help="movz/movk and movw/movt sites (and the literal) of a constant")
+    c = sub.add_parser("consts", help="movz/movk and movw/movt sites (and the literal) of a constant; --cp/--file: seconds, "
+                      "whole tree: minutes")
     c.add_argument("value", type=lambda s: int(s, 0))
     c.add_argument("--window", type=int, default=8, help="instructions between the halves (default 8)")
     c.add_argument("--file", type=Path, help="one ELF or raw image instead of the tree")
@@ -529,6 +566,10 @@ def main(argv=None) -> int:
     c.add_argument("--arch", choices=("a64", "thumb", "arm", "arm+thumb"), help="raw image: instruction set")
     c.add_argument("--cp", action="store_true",
                    help="the CP image cpapp-b.bin (ARM with Thumb functions: --arch arm+thumb, base 0x108000)")
+    c.add_argument("--partial", action="store_true",
+                   help="list the partial rows (one half only); default: one count per file (F-179)")
+    c.add_argument("--within", help="LO:HI[,LO:HI...] keep only sites inside these address ranges, e.g. a "
+                   "function's bounds; drops literal offsets (F-179)")
     for x in (q, c):
         x.add_argument("--only-hits", action="store_true",
                        help="drop files without a hit (partial / low-half-only rows count as no hit)")
@@ -546,6 +587,8 @@ def main(argv=None) -> int:
                 args.arch = args.arch or "arm+thumb"
             rows = consts_search(args.value, root=args.root, file=args.file, base=args.base, arch=args.arch,
                                  window=args.window, engine=args.engine)
+            if args.within:
+                rows = filter_within(rows, parse_within(args.within))
             if args.only_hits:
                 rows = only_hits(rows, "consts")
             if args.json:
@@ -558,7 +601,10 @@ def main(argv=None) -> int:
                     if r["literal_offsets"]:
                         print(f"{r['file']}: literal at file offsets {', '.join(r['literal_offsets'][:8])}"
                               + (" ..." if len(r["literal_offsets"]) > 8 else ""))
-                    if r["partial"] and not args.only_hits:
+                    if r["partial"] and not args.only_hits and not args.partial:
+                        print(f"{r['file']}: {len(r['partial'])} partial (one half only) not listed; "
+                              "--partial lists them")
+                    elif r["partial"] and not args.only_hits:
                         print(f"{r['file']}: {len(r['partial'])} partial (one half only; none builds "
                               f"0x{args.value:X}):")
                         for p in r["partial"][:PARTIAL_LINES]:

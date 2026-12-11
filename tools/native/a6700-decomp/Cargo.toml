@@ -1,0 +1,12 @@
+[package]
+name = "a6700-decomp"
+version = "0.1.0"
+edition = "2021"
+description = "Typed C of functions from the Ghidra servers (derived project first), one file per function (F-200)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+debug = false

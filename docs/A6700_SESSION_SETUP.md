@@ -1114,13 +1114,40 @@ python -m tools.research.a6700_binsearch qid 0x003E014D [--window 8] [--json]   
   register in the window" (F-159). A64 partials have no `implied` key. A MOVT of the high half whose
   low half no move builds in the window is also a partial (`"anchor": "high"`, text `(MOVT)`): the
   census to use when the low half is loaded or computed. The scan reads raw encodings, so data blocks
-  cannot hide a site (a Capstone sweep census can); text mode prints 25 partials per file, `--json` all.
+  cannot hide a site (a Capstone sweep census can). Text mode only counts the partials per file; add
+  `--partial` to list them (25 per file; `--json` has all). `--within LO:HI[,LO:HI...]` keeps only sites
+  inside those address ranges (a function's bounds), so a common small immediate does not flood (F-179).
+  Cost (F-216): `--cp` or `--file` answers in seconds; a whole-tree scan reads every ELF and can take
+  minutes (background it); it skips non-ELF images, so `cpapp-b.bin`/`av-cam.bin` need `--cp`/`--file`.
   Example: `a6700_binsearch consts 0x19DA1B8 --cp`.
 - **Raw image helpers (Rust only, F-205).** Build: `cargo build --release --manifest-path
   tools/native/a6700-binsearch/Cargo.toml`; run the binary directly (no Python wrapper):
   `a6700-binsearch ptr FILE VALUE... [--base B] [--json]` lists every little-endian 64-bit
   occurrence (any alignment) with file offset and VA; `a6700-binsearch table FILE --off O --size S
   --count N [--base B] [--json]` dumps fixed-size records as 32-bit words.
+- **Raw-image dump, table, string and signature helper (Rust only, F-187, F-199, F-221).** Inputs and
+  setup: `cpapp-b.bin` under `artifacts/a6700-boot/cp-fw/` (or `A6700_CP_IMAGE`; base `0x108000`),
+  `cargo` for `cargo build --release --manifest-path tools/native/a6700-cpdump/Cargo.toml`; tests:
+  `cargo test` in the crate. Run the binary directly; addresses are Ghidra addresses, hex.
+  `a6700-cpdump words LO HI [--cols 4]` word dump of a literal cluster, with string peeks for words that
+  point at a printable string; `rows ADDR --stride B --count N` table rows; `find VALUE [--range LO:HI]`
+  aligned words equal to VALUE (rows holding a pointer); `ptrs LO HI [--range LO:HI]` aligned words in
+  [LO,HI); `strings SUBSTR [--refs]` strings containing SUBSTR (+ words that point at them);
+  `sig ADDR... [--name N] [--mod M] [--file ELF] [--delta D]` shortest byte window (4..32 bytes, walking
+  forward up to 256 bytes) that is unique in the file, printed as a `rel` gate line; for an AP ELF pass
+  `--file` and `--delta` (Ghidra address minus ELF VA; the tool has no address-map table). The `a6700_trace`
+  address-range filter and the register-name views of F-192 (`--cp-view evr|mtg`) are not part of it.
+- **Typed C from the Ghidra servers (Rust only, F-200).** `cargo build --release --manifest-path
+  tools/native/a6700-decomp/Cargo.toml`; `a6700-decomp ADDR... [--out DIR] [--ports 8093,8091,8089,8090]
+  [--program P] [--print]` asks `force_decompile` of each running server in turn (derived project
+  first; port 8089 needs `--program`) and writes one `<addr>_<name>.c` per function, or says what each
+  server answered. It never starts or changes a server (`ghidra_mcp status --all`).
+- **Link log filter (Rust only, F-205).** `cargo build --release --manifest-path
+  tools/native/a6700-linklog/Cargo.toml`; `a6700-linklog RUN_DIR_OR_FILE... [--queue 0x80C2019F]
+  [--len 0x10] [--epoch A..B] [--ext out,log,txt]` prints the log lines naming a queue id (whole hex
+  token) and/or a length, with the epoch of the line (`~N` = carried from an earlier line). The match is
+  format-agnostic over the model log shapes. The kernel-callers part (every OSAL send/receive of each
+  `.ko` with its constant queue id) is not built; it belongs to the F-201 queue-id tool.
 - Engines: the Rust crate `tools/native/a6700-binsearch` (built on first use; `--engine auto`, the
   default) and the pure-Python reference (`--engine python`), which give the same JSON
   (`tests/test_a6700_rootfs_index.py` compares them).
