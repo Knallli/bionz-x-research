@@ -252,6 +252,19 @@ the scanout draw count, not the ring head.
   Single remaining link: the hardware wake trigger behind `0x730BBA`/`0x731F68`
   and the hardware-faithful wake delivery for contract v2 (osal queue internals
   vs. the real firmware trigger path).
+- **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
+  `supported`):** the chain is structurally complete and contract-armed;
+  every CP-side link is named (E9782-E9790); the hardware-side bytes are
+  written by the implemented `cp-front-media` contract (E9789, emulators
+  `1aadf24`); the input arrays are template-initialized by the board daemon
+  at boot (E9792). The daemon advance is a display-service stimulus: the wake
+  producer `0x73218C` is gated by `0x1A17847`, whose setter `0x731962` is fed
+  from the IPC/UI layer (queue `0x902804B7` has no static sender, E9791);
+  on real hardware that activity accompanies UI operations, and the co-sim
+  AP UI stack is idle at the `/ #` prompt (L3 producers not connected), so no
+  wake ever arrives. osal injection is rejected; fabricating a wake would be
+  a stand-in without a contract. The exercise run is blocked pending L3 AP
+  UI activity (a different frontier).
 - **F31-H23 progressed (E9791, committed):** the wake plumbing is named —
   `0x902804B7` is the display update-request queue (receiver
   `Display_Update_Req_Poll 0x731962` sets the producer gates `0x1A17846/47`;
