@@ -7753,7 +7753,8 @@
         "C9429",
         "C9430",
         "C9431",
-        "C9432"
+        "C9432",
+        "C9433"
       ],
       "inactive_claims": [
         "C49",
@@ -57710,6 +57711,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9823": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9433",
+        "file": "9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67318,6 +67328,9 @@
       "qemu-a6700"
     ],
     "9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md": [
+      "qemu-a6700"
+    ],
+    "9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

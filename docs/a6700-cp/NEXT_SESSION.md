@@ -335,6 +335,24 @@ daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decisio
     completion, default-on with `=off`; the SIO peer X1/X2 is absent from every input, so the reply stays `[A]`
     (idle level) or an opt-in stand-in - owner decision). Record:
     [E9822](../evidence/9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md).
+15. **E9823 (2026-12-11, section 2d(c) static pass): the start question of F31-H31 is resolved - the ENTIRE
+    `pbl_sio_*` driver API is a DEBUG COMMAND TABLE with no boot-path caller.** [O] `pbl_sio_set_func/close/start/write_buffer/read_buffer/get_status/clear_buffer` +
+    the `send data & interrupt` test cmd `0x579194` form a command/debug table at `0x11A7E08` (name/fn/text
+    triples); `a6700_refs who` on `pbl_sio_start 0x578C14` and `pbl_sio_open 0x578A04`: **0 direct calls,
+    0 b.w/movw-movt/ldr literal, 1 pointer word each** (the table) - no boot-path caller in `cpapp-b.bin`;
+    the command shell never runs in co-sim, so the SIO driver never starts. [O] `pbl_sio_start` initialises
+    6 channel register blocks `0xF1005000..0xF100A000` (stride `0x1000`) via `0x579318(addr,4)` + channel
+    registration `0xBDC212`; `ena_int 0x579194` maps `INT_NO_SIO0..5` -> GIC INTID 444..449 via `0x5D8C0C`.
+    [O] The SIO service queue ids (`0x74007F..83`, `0x74001A..1E`) are referenced ONLY by the type table
+    `0xE7EF64` (binsearch: 0 construction sites); the outbound display-wake queue has **no production drain**.
+    [I] The wake cannot complete: no drain + absent SIO peer (X2 Bonobo / X1 Darwin) -> the request is never
+    transmitted, sync send returns by timeout. [I] MODEL GATE: hardware contract partly derived (data-path/ISR
+    `[U]`); a register model alone is INERT (start unreachable + peer absent). **Owner decision required:**
+    (a) start the SIO driver at boot in co-sim or is the start debug-only/chain dead, (b) absent peer (model
+    peer MCU / `[A]` idle-level stand-in / boundary - never default-on fabricated reply), (c) decode
+    data-path/ISR for a completion model that still cannot complete without (a)+(b). Next static step if
+    directed: the transfer helpers behind `0x57A42C` + the ISR for INTID 444..449 + the register offsets'
+    data-path roles. Record: [E9823](../evidence/9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
