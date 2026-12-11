@@ -395,3 +395,94 @@ addr = 0x360278C
 name = "infra_wrapper_imaging::detail::capcon_request_3003"
 comment = "synchronous request {u16 type 0, u16 id 0x3003, arg} to CP queue 0x90030001 through 0x35F2360; CP side: capcon businessif 0x4AA3AC event code 2. Name descriptive, the firmware name is unknown."
 evidence = ["E9767"]
+
+# ================================================================ av-cam.bin (LIRO)
+# Raw LIRO image (ORIL magic, no relocations), AArch64; runtime load VA 0xffffffc001000000.
+# Ledger convention: addr = 0x100000 + file offset. Ghidra imports live as
+# artifacts/tools/ghidra-mcp/av-cam-a6700{,-v2}.elf (analysis is partial in that region).
+[program.av_cam]
+image = "artifacts/a6700-boot/av-cam.bin"
+image_sha256 = "d31bdf03e736da47a1195170e8a72a00a3559ee594ac99799e070d5fa30080ad"
+base = 0x100000
+language = "AARCH64:LE:64:v8A"
+arch = "aarch64"
+description = "av-cam.bin LIRO image: the Front Resource MP command family (six 0x82C4xxxx ids) relaying AP front/mount sub-commands into CP queues 0x902808C1..C4 and 0x902802CB"
+
+[[program.av_cam.function]]
+addr = 0x3FB160
+name = "Front_Resource_MP_Initialize"
+comment = "Name from its own strings at 0x458C91: 'Front Resource MP Initialize'/'Front Resource MP Exit'; setup/teardown flag w0=0/1; calls Front_Resource_MP_Register_Handlers; sole caller: LIRO init entry 0x72388 at 0x723A8 between module markers FUN_0x733A0(1,0,2,0x4C,0x93)/(0x4F,0x2C4)."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3FB1B8
+name = "Front_Resource_MP_Queue_Wrapper"
+comment = "(mode, name): valloc_msg_wait on queue 0x8F013A (len 0x34, wait 1) through stub 0x2F028; the telemetry-queue wrapper around the module init."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9268
+name = "Front_Resource_MP_Register_Handlers"
+comment = "Six registration calls (stub 0x2F014) with (id, bss slot @0xB9EDB8+8k, handler, 0): 0x82C40153->0x2F9B78, 0x82C404D3->0x2F9D18, 0x82C4046F->0x2F9C00, 0x82C408C5->0x2F9DA0, 0x82C402E1->0x2F9AE4, 0x82C408B0->0x2F9A50; ids on base 0x82C40000 (movz upper half + add lower half). No bl/pointer-word refs to the handlers: pointers built pc-relative (adrp+add at 0x2F9274..0x2F92DC), LIRO carries no relocations."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3FB2B0
+name = "Front_SubCmd_Relay_Send"
+comment = "(queue, payload, len): builds the 36-byte envelope (osal_valloc_msg_wait, payload copy, sub-command id at +0x20, osal_snd_msg, src poison 0xA5A5A5A5); E9216 relay. Exactly five call sites: the sub-command handlers below."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F8CC8
+name = "Front_SubCmd_Reply_Status"
+comment = "Local (non-relay) path filler: writes the reply status bytes incl. [msg+2]; the AP caller (MWF SendAndRecv) waits for this reply."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9B78
+name = "Front_SubCmd_C1_Handler"
+comment = "Command 0x82C40153 (InfraMediaDetectThreadRM::SetRMDATAHold via MWF EventWrapper): mode byte [x0]; mode 1 relays len 4 to CP queue 0x902808C1 (CP Front_SubCmd1_Handler 0xBF21C6), else local reply path."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9D18
+name = "Front_SubCmd_C2_Handler"
+comment = "Command 0x82C404D3: mode 1 relays len 8 to CP queue 0x902808C2."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9C00
+name = "Front_SubCmd_C3_Handler"
+comment = "Command 0x82C4046F: mode 1 relays len 4 to CP queue 0x902808C3."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9AC8
+name = "Front_SubCmd_C4_Handler"
+comment = "Command 0x82C402E1 (registered handler inner label 0x2F9AE4): mode 1 relays len 0xC to CP queue 0x902808C4; param-driven on-demand path (clears 0x1b9ef00/02, sets 0x1d26b6c=3), not boot init (E9778 addendum)."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9DA0
+name = "Front_SubCmd_ADC_Handler"
+comment = "Command 0x82C408C5: mode 1 relays len 6 to CP queue 0x902802CB (ADC query)."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F9A50
+name = "Front_SubCmd_08B0_Handler"
+comment = "Command 0x82C408B0 (pre-F1 region); relay target queue not decoded yet [U]."
+evidence = ["E9780"]
+
+[[program.av_cam.function]]
+addr = 0x3F93BC
+name = "Front_Resource_MP_Post_Init"
+comment = "Called right after the registrations from Front_Resource_MP_Initialize; builds 0x02C40003 and calls 0x2F1CC(id, bss slot @0xBC2452, 0x10)."
+evidence = ["E9780"]
+
+[[program.av_cam.label]]
+addr = 0x1258C91
+name = "str_front_resource_mp_names"
+data = true
+comment = "'Front Resource MP Initialize\\0Front Resource MP Exit\\0ResHW: [Stop...' at file 0x458C91."
+evidence = ["E9780"]

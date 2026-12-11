@@ -7713,7 +7713,8 @@
         "C9387",
         "C9388",
         "C9389",
-        "C9390"
+        "C9390",
+        "C9391"
       ],
       "inactive_claims": [
         "C49",
@@ -57300,6 +57301,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9781": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9391",
+        "file": "9781-a6700-the-cp-front-subcmd1-handler-is-decoded-the-rm-hold-set-writes-the-state-block-and-sets-event-slots-7-8-9-which-the-board.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66782,6 +66792,9 @@
       "qemu-a6700"
     ],
     "9780-a6700-the-ap-side-issuer-is-named-front-resource-mp-registers-six-0x82c4xxxx-command-handlers-in-av-cam-and-inframediadetectthreadrm-setrmdatap.md": [
+      "qemu-a6700"
+    ],
+    "9781-a6700-the-cp-front-subcmd1-handler-is-decoded-the-rm-hold-set-writes-the-state-block-and-sets-event-slots-7-8-9-which-the-board.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

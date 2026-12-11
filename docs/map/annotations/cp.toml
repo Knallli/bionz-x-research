@@ -2031,3 +2031,21 @@ addr = 0x270E94
 name = "Frc_Input_Enable_Write"
 comment = "Switch table: writes DAT_00D4E3EC[port]+0x60+4*sel (input enable, 32 cases)"
 evidence = ["E9779"]
+
+[[function]]
+addr = 0x58BCB0
+name = "Front_RM_Hold_Dispatch"
+comment = "RM-hold dispatcher inside Front_SubCmd1_Handler 0xBF21C6 (lock 0xBFCB92/unlock 0xBFCB98 around it): switch on msg[1] (hold kind 0..3), writes hold bits into [Front_Resource_State_Block+0x14], calls Front_Event_Slot_Set(7/8/9); default sets error status 2"
+evidence = ["E9781"]
+
+[[function]]
+addr = 0xBFC6FA
+name = "Front_Resource_State_Block"
+comment = "Accessor returning &0x10B9E88 (front/RM state block; state bytes +0x10..+0x14); 24 callers in the 0xBF/0x58 front-resource family. Name descriptive."
+evidence = ["E9781"]
+
+[[function]]
+addr = 0xBFC9EE
+name = "Front_Event_Slot_Set"
+comment = "Event slot setter on the 0x16B2150 array (0x42 entries of 0x10 bytes): +0 := 1 when +2 == 0 and n < 0x42; 20 callers across the front-resource family (RM-hold uses 7/8/9)"
+evidence = ["E9781"]

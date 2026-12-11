@@ -147,6 +147,19 @@ the scanout draw count, not the ring head.
   answers with the status byte at `[msg+2]`. `RM::Init` sends `0x80CF016D` instead, not
   constructed in av-cam (routes elsewhere, `[U]`). Remaining `[U]`: senders of the other five
   ids, MWF routing, and whether the co-sim AP stage starts the RM thread (run question).
+- **F31-H22 progressed (E9781, static, no run):** the **CP landing is decoded** —
+  `Front_SubCmd1_Handler 0xBF21C6` mode 1 (SET; `SetRMDATAHold` always sends mode 1:
+  `mov w2,#1` + `strb`) locks `0xBFCB92`, dispatches `Front_RM_Hold_Dispatch 0x58BCB0`
+  (hold kind `msg[1]` 0..3 → bits into `[0x10B9E88+0x14]`; `Front_Event_Slot_Set
+  0xBFC9EE(7/8/9)` on the `0x16B2150` array), unlocks, posts
+  `Board_Event_Post(2,0,4,0xC,msg+3,1)`; the slot checkers (14 sites in `0xBFCCxx`) have
+  9 callers incl. `Board_PinState_Handler 0xBF3C4A` (E9777 CA-notify feeder) — **the
+  AP→CP→board-pin chain is structurally complete and needs no model**. New ledger program
+  **`ap:av_cam`** (user-authorized 2026-12-11): Front Resource MP family + six sub-command
+  handlers named; CP ledger: `Front_RM_Hold_Dispatch`, `Front_Resource_State_Block`,
+  `Front_Event_Slot_Set`. Remaining F31-H22 `[U]`: whether the co-sim AP stage starts
+  `InfraMediaDetectThreadRM` and issues `SetRMDATAHold` (run question: gate av-cam
+  `0x2FB2B0` or CP `0xBF21C6`).
 - **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
   decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
   `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =
