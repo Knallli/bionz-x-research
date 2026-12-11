@@ -62,3 +62,15 @@ Two candidate threads, neither a re-run of this one (the `1075b4b1` resume hang 
 investigate why `rep_shooting` yields only ~30 GPE events and no content draws (the nearest face to an
 actual draw count); (b) the cold media-detection link exchange (E9828 §15 next step). F31 open rows
 (H7/H25/H28/H31) are unchanged by this finding; it resolves an E9827 `[U]`, not a frontier row.
+
+---
+
+**Addendum (E9830, 2026-12-11).** The `acf6d1a6`+rendering-opts cell of the evidence table above is now
+filled. Run `gate-e9830-resume-e9644-opts` (e9644-m2's exact rebind config plus
+`gpe-draw-spc=on,pl330-dmaend-flush=on`, `--epoch 40000`) shows the rendering opts **break AP guest
+execution on resume on `acf6d1a6`**: `ap/uart0.log` 0 bytes, 0 `a6700-gpe0` doorbells, no `rep_shooting`
+- where resume without the opts works (e9644-m2: uart 892 bytes, GPE 30, `rep_shooting`). So "not the
+rendering opts" holds for the `1075b4b1` binary hang specifically (it hangs with or without the opts),
+but the rendering opts are **independently harmful to resume on any binary**, and the "co-sim +
+rendering opts -> content draws" hypothesis (E9827 s13/s14) is refuted. See evidence 9830 and
+notes/e9821 s17.

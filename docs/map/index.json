@@ -7756,7 +7756,8 @@
         "C9432",
         "C9433",
         "C9434",
-        "C9435"
+        "C9435",
+        "C9436"
       ],
       "inactive_claims": [
         "C49",
@@ -57740,6 +57741,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9830": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9436",
+        "file": "9830-a6700-the-rendering-opts-break-ap-guest-execution-on-the-co-sim-resume-path-refuting-the-content-draw-hypothesis.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67357,6 +67367,9 @@
       "qemu-a6700"
     ],
     "9829-a6700-the-e9590-resume-hang-is-attributable-to-binary-1075b4b1-not-the-rendering-opts-both-co-sim-paths-are-blocked-on-the-current-preset-native-build.md": [
+      "qemu-a6700"
+    ],
+    "9830-a6700-the-rendering-opts-break-ap-guest-execution-on-the-co-sim-resume-path-refuting-the-content-draw-hypothesis.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
