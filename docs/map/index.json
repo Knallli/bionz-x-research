@@ -7750,7 +7750,8 @@
         "C9426",
         "C9427",
         "C9428",
-        "C9429"
+        "C9429",
+        "C9430"
       ],
       "inactive_claims": [
         "C49",
@@ -57680,6 +57681,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9820": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9430",
+        "file": "9820-a6700-the-second-wake-is-firmware-one-shot-semantics-the-wake-slot-handler-0x731f68-advances-the-descriptor-index-ddb-2-to-3-at-0x731f7a-so-ca-id-1-is-unsupported-after-the-first-wake.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67279,6 +67289,9 @@
       "qemu-a6700"
     ],
     "9819-a6700-the-head-advance-mechanism-is-caught-live-the-consumption-helper-0xbd24f2-advances-head-mod-62-at-0xbd259c-both-fire-slots-were-consumed-but-only-the-first-posted.md": [
+      "qemu-a6700"
+    ],
+    "9820-a6700-the-second-wake-is-firmware-one-shot-semantics-the-wake-slot-handler-0x731f68-advances-the-descriptor-index-ddb-2-to-3-at-0x731f7a-so-ca-id-1-is-unsupported-after-the-first-wake.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -30,3 +30,31 @@ The av-cam stub family used by the post helper `0x33818` and the E9780 relay (`0
 ## 5. Repeatability
 
 - Statics only; project tools (`a6700_binsearch`, `a6700_disasm`), Ghidra MCP read-only typed decode, one `rg --binary` literal sweep. No ad-hoc helper script was needed this round.
+
+## 6. Correction (E9820, in place): a CP-internal runtime producer of 0x902804B7 exists
+
+E9820 (run `gate-standin-e9820-post-c1`, `a6700_trace sends`, claim C9430) records
+`osal_snd_msg(0x902804b7) x1` at ic 109121 with caller context lr `0x58fff6` — inside the
+Board daemon task region. Typed decode of `0x58FFA0..0x590040`: the daemon event loop calls
+`bl 0x558AC4` at `0x58fff2` (r0 = fp+1, a **resolved queue handle**; r1 = [sp+8]) and on
+success calls `Board_Event_Post(0, 1, 0x22, 0xAF, ...)` via `0xBF2A46`. `0x558AC4` is the
+osal send helper this record already named (section 1: "post osal_snd_msg(dst, buf)
+(0x558AC4, mode 0)").
+
+- **Section 4 item 2 ([O]) stands:** no repository input contains a *constant, pair,
+  typed-decoded or data-literal* construction of a send to `0x902804B7`. The daemon's send
+  was missed by that sweep because the qid rides a **resolved queue handle**, not a literal
+  at the send site — the handle is held in a daemon local, so no `movw/movt` or data literal
+  for `0x902804B7` exists at the call.
+- **Section 4 item 3 ([I]) is corrected in place:** "the producer is therefore outside the
+  scanned inputs" is incomplete. A CP-internal runtime producer **does** exist inside
+  cpapp-b.bin — the Board daemon event loop — posting event reports to `0x902804B7`. This
+  send fired **once** in the window (event reporting, `Board_Event_Post` 0x22 family ids
+  0xAE/0xAF), **not per-frame**; the per-frame display-update driver remains the vcom peer
+  (E9808/E9816). The F31-H24 frame-path boundary is therefore **not overturned** (the
+  frame-cadence producer is still the external vcom peer), but the strong claim "no sender
+  exists in any scanned input" is corrected to "a CP-internal runtime event-reporting
+  sender exists; the per-frame driver is still the vcom peer."
+- [U] (E9820, open): whether the daemon B7 send is a frame driver or pure event reporting —
+  a future static pass (xrefs of the daemon's B7 handle / the 0x559190 receive source) can
+  settle it. It fired once, not per-frame, so the frame-path conclusion is unaffected.

@@ -22,6 +22,13 @@ wake gates `0x1A17846/47`, the wake producer `0x73218C` stays gated, and the boa
 (E9782 to E9792) does not advance. This is the frame path, not a side frontier: there is still no co-sim
 frame, only AP-only OSD frames.
 
+**E9820 update (item 12):** the AP-command wake path is now CLOSED as one-shot per display state - the
+wake-slot handler `0x731F68` advances the descriptor index DDB 2->3 at `0x731F7A`, so CA id-1 after the
+first wake is unsupported (default handler `0x730D80`); a second id-1 wake is impossible by firmware design.
+A CP-internal runtime B7 producer DOES exist (the Board daemon event loop via a resolved queue handle -
+E9802 corrected in place), though the per-frame display-update driver is still the vcom peer. The path to
+daemon re-dispatch is unchanged: the vcom peer model (default-off, owner decision) or the boundary.
+
 **What is allowed here** (see [SOLVER_PLAYBOOK.md section 2c](SOLVER_PLAYBOOK.md)):
 
 - A fenced simulator probe (`--probe-poke`, run name `probe-*`, a fork from a snapshot rung, QEMU only): allowed
@@ -252,6 +259,39 @@ frame, only AP-only OSD frames.
     case-1 entry toward `0x731F68`). R1 predicts the dispatcher dequeues message #2 without
     reaching case 1; R2 predicts no post-branch entry after fetch#2. The rung-readback
     baseline is pinned (28/28/28, stamps 0/0), so one gated warm fork settles it.
+
+12. **E9820: the second wake is firmware one-shot semantics - the wake-slot handler `0x731F68`
+    advances the descriptor index DDB 2->3 at `0x731F7A`, so CA id-1 is unsupported (default handler
+    `0x730D80`) after the first wake; E9819's R1/R2 are both superseded and E9802's "no sender" is
+    corrected in place (claim C9430).** The run `gate-standin-e9820-post-c1` (verdict reached, epoch
+    60000, 0/10 checks failed, rung `e9820-post`) + trace watch/sends + rung readback + static decode
+    settle the R1/R2 discriminator. **R2 refuted:** the post ran (RXPOST/SLCHK/POSTRES hits=2, path
+    P-A `sl==0` -> `osal_snd_msg`; the sends log shows `osal_snd_msg(0x901502c7) x2` from `0x55f8c2` =
+    fire1+fire2). **R1 refined:** the dispatcher dequeued message #2 as id-1 (context write `0x234782`
+    ic 154407 word0=1, TBB byte0=1 ic 154573) but routed it to the **default handler `0x730D80`** (the
+    second `0x73099E` read ic 154593 is the handler's context read via `0x73098E`, then report id `0x15E`
+    via `0x72FCC8`, return 0xFF; WAKE_SLOT/WAKE_ENTRY stayed 1). **Root cause:** the descriptor index
+    byte `[0x16EFDDB]` changed 2 -> 3 between fire1 (ic 48035) and fire2 (ic 154573) - the dispatcher
+    `0x234768` routes `handler = LE32[LE32[0xD324CC + [0x16EFDDA]*4] + [0x16EFDDB]*0x14 + byte0*4]`; the
+    wake slot `0x731F68` exists only in row 2 (DDB=2, `LE32[0x10C78BC]=0x731F69`); in row 3 (DDB=3)
+    byte0=1 is the default (`LE32[0x10C78D0]=0x730D81`). **The wake-slot handler `0x731F68` ITSELF
+    writes DDB:=3 at `0x731F7A`** (`strb r1,#3,[r0,#0xf]`, r0=0x016EFdcc) straight after `bl 0x73218C`
+    (Display_Info_Msg_Send), conditionally clearing gate byte `0x01A17841` - processing the CA id-1 wake
+    in row 2 advances the display descriptor index to row 3 (one-shot per state). The descriptor table
+    is static (`0x10C7890+0xA0` byte-identical across rungs); the wake family exists only in row 2
+    byte0=1 (only `0x731F68` calls `0x73218C`; `0x731F94`/`0x732136` are different handlers) - after the
+    advance no CA id in row 3/4 wakes. **The second id-1 wake is impossible after the state advance -
+    firmware design, not a model defect.** Steady state: the display service periodically sends CA id-4
+    (`0x73036a x719`; 719+2 = 721 dispatcher hits, fully accounted). **New fact correcting E9802:** the
+    Board daemon event loop is a runtime CP-internal producer to `0x902804B7` (`osal_snd_msg x1` ic
+    109121, call site `0x58fff2 bl 0x558AC4` with a RESOLVED queue handle - not a literal, why E9802's
+    sweep missed it - then `Board_Event_Post(0,1,0x22,0xAF)`); event reporting (once per window), not a
+    per-frame driver; the per-frame driver is still the vcom peer. Record:
+    [E9820](../evidence/9820-a6700-the-second-wake-is-firmware-one-shot-semantics-the-wake-slot-handler-0x731f68-advances-the-descriptor-index-ddb-2-to-3-at-0x731f7a-so-ca-id-1-is-unsupported-after-the-first-wake.md).
+    **Next action (E9821):** the AP-command wake path is CLOSED as one-shot per display state; the path
+    to daemon re-dispatch is unchanged - the owner model decision (vcom peer contract, default-off,
+    emulators checkout) or the boundary record. [U]: whether the daemon B7 send is a frame driver or
+    event reporting (static xref of the daemon's B7 handle / the `0x559190` receive source pending).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
