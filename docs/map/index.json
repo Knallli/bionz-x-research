@@ -7711,7 +7711,8 @@
         "C9385",
         "C9386",
         "C9387",
-        "C9388"
+        "C9388",
+        "C9389"
       ],
       "inactive_claims": [
         "C49",
@@ -57280,6 +57281,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9779": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9389",
+        "file": "9779-a6700-the-unit-2-router-record-table-is-decoded-both-sides-of-the-device-contract-match-register-by-register-input-15-arms-channel-select-u2-40-for-sys-event-0.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66756,6 +66766,9 @@
       "qemu-a6700"
     ],
     "9778-a6700-the-ap-side-mount-ca-command-family-is-named-and-the-cp-command-router-to-the-ca-task-is-mapped-end-to-end.md": [
+      "qemu-a6700"
+    ],
+    "9779-a6700-the-unit-2-router-record-table-is-decoded-both-sides-of-the-device-contract-match-register-by-register-input-15-arms-channel-select-u2-40-for-sys-event-0.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

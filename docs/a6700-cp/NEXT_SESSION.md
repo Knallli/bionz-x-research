@@ -136,6 +136,19 @@ the scanout draw count, not the ring head.
   `CA_Task_Loop`, `CA_Power_Request_Send`, `Board_Command_Loop`, `CA_Command_Send_A/B`,
   `CA_Command_Dispatch`, `Front_Key_Relay_Loop`, `CA_Service_Vtable_Build`,
   `Front_SubCmd1_Handler`.
+- **F29-H5 progressed (E9779, static, no run):** the unit-2 router record table of cpapp-b.bin is
+  decoded — init `FUN_006A7FE0` (six 0x14-byte records at `0x16E7038..0x16E709C`), record
+  `0x16E7074` (input 15) header `(0x16, 0x4F, 1)` with handler stub `0x6A7894` =
+  `VDF_SysEventNotifyIsr(0)` — sys-event 0 confirmed at handler level (E9626 beam holds);
+  walker `FUN_006A78A6` arms records via `FUN_00795736`/`FUN_00795698`, which write
+  `DAT_00D4E3EC[port]`: channel select `+0x40+4*ch := B%32` (**15 exactly**), input enable
+  `+0x60+4*sel`, mask `+0xc` / enable `+0x10`. The emulator `cp_vphs_set_status` tests exactly
+  `u2[0x10]/u2[0x40+ch]/u2[0x60+in]` — the device contract is verified register by register on
+  both sides (claim C9389); the model needs no change. Remaining `[U]`: the physical PBL AIC
+  port name behind input 15 (name-table reader not found; `0xDE5xxx` literal hits are an
+  unanalysed data region — FP pattern); pin naming is not gating for co-simulation.
+  Ledger since E9779: `Unit2_Router_Record_Init`, `Unit2_Router_Record_Arm`,
+  `Unit2_Irq_Controller_Program`, `Frc_Channel_Select_Write`, `Frc_Input_Enable_Write`.
 
 Earlier state (E9767):
 

@@ -2001,3 +2001,33 @@ addr = 0xBF21C6
 name = "Front_SubCmd1_Handler"
 comment = "Registered handler of front sub-command queue 0x902808C1 (registration r8 built at 0xBF22E8, buffer 0x1ACEB70); calls FUN_0058BCB0, Board_Event_Post, 0xBFC69E, 0xBFCB92/98."
 evidence = ["E9778"]
+
+[[function]]
+addr = 0x6A7FE0
+name = "Unit2_Router_Record_Init"
+comment = "Static initializer of the unit-2 router record table: six 0x14-byte records at 0x16E7038..0x16E709C with 5-word headers {record_ptr, A, B, C, 1}; record 0x16E7074 (input 15) -> VDF_SysEventNotifyIsr(0)"
+evidence = ["E9779"]
+
+[[function]]
+addr = 0x6A78A6
+name = "Unit2_Router_Record_Arm"
+comment = "Walker arming the six router records via FUN_00795736(A,B); caller FUN_001E3258 (VDF region)"
+evidence = ["E9779"]
+
+[[function]]
+addr = 0x795698
+name = "Unit2_Irq_Controller_Program"
+comment = "Programs the unit-2 interrupt controller via DAT_00D4E3EC[port]: channel select/enable writers + mask clear +0xc / enable set +0x10 (bit 1<<ch)"
+evidence = ["E9779"]
+
+[[function]]
+addr = 0x270E00
+name = "Frc_Channel_Select_Write"
+comment = "Switch table: writes DAT_00D4E3EC[port]+0x40+4*ch (channel input select, 8 cases)"
+evidence = ["E9779"]
+
+[[function]]
+addr = 0x270E94
+name = "Frc_Input_Enable_Write"
+comment = "Switch table: writes DAT_00D4E3EC[port]+0x60+4*sel (input enable, 32 cases)"
+evidence = ["E9779"]
