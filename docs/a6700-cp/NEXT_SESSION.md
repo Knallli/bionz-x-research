@@ -13,6 +13,43 @@ and maps. Edit emulator code only there, and split spanning work into two linked
 Strategy: two-process AP+CP co-sim with the critical path M0..M9 (FINDINGS section (c)). Progress metric: the M0 gate list and
 the scanout draw count, not the ring head.
 
+## Current frame-path blocker (set 2026-12-11 after E9803; read this before the sections below)
+
+**Blocker:** the co-sim AP UI stack is idle at the `/ #` prompt, so nothing ever delivers to the CP display
+update-request queue `0x902804B7` (row F31-H24; E9800 to E9802: no repository input constructs a send to
+it [O-neg, static]). Without that delivery the receiver `Display_Update_Req_Poll 0x731962` never sets the
+wake gates `0x1A17846/47`, the wake producer `0x73218C` stays gated, and the board daemon chain of F31-H23
+(E9782 to E9792) does not advance. This is the frame path, not a side frontier: there is still no co-sim
+frame, only AP-only OSD frames.
+
+**What is allowed here** (see [SOLVER_PLAYBOOK.md section 2c](SOLVER_PLAYBOOK.md)):
+
+- A fenced probe (`--probe-poke`, run name `probe-*`): allowed, a lead only, never evidence, a model or a rung.
+- An opt-in stand-in named `standin-*` with a decoded message format: allowed (root `AGENTS.MD` section 4,
+  explicit opt-in policy), never default-on.
+- A default-on fabricated reply or wake: not allowed.
+
+**Next steps, in this order:**
+
+1. **Sufficiency probe (one run; the setup document asks for the owner's yes per probe).** From disasm of
+   `0x731962`, read the bytes it stores to `0x1A17846/47` on a successful receive [U until read]. Write a
+   poke file that stores them once at the poll (`side=cp at=<abs gate on 0x731962> hit=1
+   mem=0x1A17846:2=<bytes>`), keep the gates of the F31-H23 chain (wake producer `0x73218C`, board monitor
+   `0xBFC908`) in the gate file, and run
+   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e36004 --gates-cp <file>
+   --probe-poke <pokes> --name probe-f31h24-wake`.
+   Question: is the wake sufficient for the daemon to advance, and what blocks next. Result goes to a run
+   note or a probe record (E9645 pattern).
+2. **Work the AP side now (no go-ahead needed).** Open a row "what does the co-sim AP UI stack wait for":
+   `a6700-trace cov-modules` and the AP task list on the newest rung name which UI processes and
+   `av-cam.bin` producers run and where they wait; compare with the AP-only run that draws (E9444/E9445,
+   stand-in CP replies) by `a6700-trace cov-diff`. The first module that runs there and not in co-sim names
+   the missing CP reply or device.
+3. **Only if step 2 is out of scope:** an opt-in `standin-*` delivery to `0x902804B7`, format [O] from the
+   receiver decode (E9801), trigger [A], stand-in rung lineage.
+
+Not a next step: a further static sender search for `0x902804B7` (three records exist).
+
 ## F31 live-view path (E9768..E9770, 2026-12-10): current stop and next step
 
 - F31-H14 is decided (E9768): the capcon request 0x3003 got no reply because the CP mode-sequencer table had no
@@ -376,8 +413,9 @@ the scanout draw count, not the ring head.
   `0x902804B7`; the producer lies outside the scanned inputs (AP kernel UIPC /
   host osal run-time routing [U], sub-micro firmware, or run-time config).
   Advancing the wake needs sub-micro firmware, a kernel UIPC routing decode
-  (new frontier), or a camera observation; fabrication stays rejected
-  (E9791). Ledger: `LIRO_Import_Table_Base` (ap:av_cam),
+  (new frontier), or a camera observation; a default-on fabrication stays
+  rejected (E9791), a fenced probe and an opt-in `standin-*` do not (see
+  "Current frame-path blocker" at the top). Ledger: `LIRO_Import_Table_Base` (ap:av_cam),
   `scr7251_0005_controller_open_screen` (ap:appfw). Record:
   [E9802](../evidence/9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md).
 - **F31-H23 DECIDED at the E9792 follow-through (modelled boundary, status
@@ -390,15 +428,22 @@ the scanout draw count, not the ring head.
   from the IPC/UI layer (queue `0x902804B7` has no static sender, E9791);
   on real hardware that activity accompanies UI operations, and the co-sim
   AP UI stack is idle at the `/ #` prompt (L3 producers not connected), so no
-  wake ever arrives. osal injection is rejected; fabricating a wake would be
-  a stand-in without a contract. The exercise run is blocked pending L3 AP
-  UI activity (a different frontier).
+  wake ever arrives. Corrected 2026-12-11: three things were conflated here.
+  A default-on fabricated wake or reply is not allowed. A fenced probe that
+  forces the wake gates once is allowed (a lead only, never evidence). An
+  opt-in `standin-*` delivery with the decoded message format is allowed
+  (root `AGENTS.MD` section 4), never default-on. Building a full osal
+  message on the host is costly (E9791), which is a cost and not a
+  boundary: the probe pokes the gate bytes instead. The idle AP UI stack is
+  the current frame-path blocker, not a different frontier (see "Current
+  frame-path blocker" at the top of this file).
 - **F31-H23 progressed (E9791, committed):** the wake plumbing is named —
   `0x902804B7` is the display update-request queue (receiver
   `Display_Update_Req_Poll 0x731962` sets the producer gates `0x1A17846/47`;
   **no static sender** — the IPC/UI layer feeds it; UI resolver `0x2347CE`).
-  osal injection is **rejected** (dynamic heap + radix registry `0x11DF8D0` +
-  locks = deep OS emulation). Input record `0x16B2570` complete: +0 state
+  osal injection as a model is **rejected** (dynamic heap + radix registry
+  `0x11DF8D0` + locks = deep OS emulation); a fenced probe on the gate bytes
+  and an opt-in `standin-*` stay allowed (corrected 2026-12-11). Input record `0x16B2570` complete: +0 state
   (reader `0xBFCAC8`, clear `0xBFCAA4` gated +1), +2 enable (setter
   `0xBFCADE`/clear `0xBFCAFC` gated +3), +3 operating gate, +4 flag
   (`0xBFCB34`/`0xBFCB52`/search `0xBFCB6C`); the +0 state writer stays [U].

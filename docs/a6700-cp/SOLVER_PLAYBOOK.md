@@ -4,6 +4,12 @@ This is the working pattern that solved F31-H16 (E9771, a missing message) and F
 that was never produced), written so that any agent can follow it step by step. It adds to [AGENTS.md](AGENTS.md) (the loop, the tool table, the hard rules); it does not replace
 them. Each step names the tool, what to look for, and when to stop.
 
+**Goal.** The target is the first co-sim frame. The progress metric is the M0 gate list and the co-sim
+scanout draw count (FINDINGS section (c)), not the number of rows closed. A round that ends with no model
+change, no finding run and no moved gate is not progress, however many rows it closes. Pick the open row
+whose resolution is nearest to a draw. Do not spend a round on closing side rows (`not-reached`, refuted)
+while the frame path has an open row.
+
 ## 0. Before anything else
 
 1. Read the frontier row (`frontier/F<n>.toml`) and the last record it cites. Write down, in one sentence
@@ -44,8 +50,10 @@ Rules for the search:
 
 ## 2. When the static search is empty: let one run name the code
 
-Do not keep scanning. Ask the running system instead, with gates on the narrow waist that every candidate
-must pass. For messages the waist is the OSAL send / receive layer:
+One static pass over the full search set (section 1) is the budget, and it gets one record. A second
+static record on the same negative is not allowed. The next step is a gated run; if the run shows no such
+traffic either, go to section 2c in the same session. Ask the running system, with gates on the narrow
+waist that every candidate must pass. For messages the waist is the OSAL send / receive layer:
 
 - CP: `osal_snd_msg 0x558AC4` and the dispatcher of the receiving task.
 - AP user space: `libosal_uipc.so` entry points (`gates/e9771_ap_gates.txt`).
@@ -60,6 +68,32 @@ If the traffic does not exist in a normal run, a **fenced probe** may force the 
 (`--probe-poke`, run name `probe-*`) so that the other side shows its reaction. A probe is a lead: it tells
 where to read code. It is never evidence, never a model, never a rung. Write it as a run note, and expect
 side effects that are not firmware behaviour (in E9771 the forced state made an interrupt storm).
+
+## 2c. When the producer is absent from every image
+
+This is the case of queue `0x902804B7` (F31-H24, E9800 to E9802): the full search set is negative and no
+run shows the traffic. Recording a boundary is not the next step. Work down this list and stop at the
+first item that applies:
+
+1. **Test sufficiency with one fenced probe.** Force the state that the missing delivery would produce
+   (section 2; poke file and fences in [A6700_SESSION_SETUP section 3.3](../A6700_SESSION_SETUP.md)), to
+   learn whether the delivery is sufficient and what blocks next. Poke the bytes that the receiver sets
+   on a successful receive when building the message itself is costly: "injection is hard" is a friction
+   entry, not a boundary. The setup document asks for the owner's yes per probe; when the owner is not
+   reachable, write the poke file and the one-line command into the frontier row and NEXT_SESSION, and
+   continue with item 3.
+2. **The producer is a device:** model it (section 4).
+3. **The producer is software of the other processor that is idle in co-sim:** the blocker is that
+   software. Open the row on that side ("what does the AP UI stack wait for") and work it now; it is the
+   frame path, not a different frontier to hand over.
+4. **Only when item 3 is out of scope:** build an opt-in stand-in named `standin-*` (root `AGENTS.MD`
+   section 4: contracts are added through explicit opt-in policies). Label its message format [O] from the
+   receiver's decode and its trigger and timing [A]. It is never default-on, and it is not a hardware
+   model. Rungs saved with it on belong to a stand-in lineage and are named so; a claim about firmware
+   behaviour cannot rest on them alone.
+
+"Modelled boundary" is a valid end only after item 1 was run or was written down as a ready command for
+the owner.
 
 ## 2b. When the stuck thing is a value: walk the chain backwards with the rung and the trace
 
@@ -80,8 +114,9 @@ pattern that solved it, one hop at a time:
 4. **Decompile only the function that the watch named** (typed C, derived Ghidra). A long `switch` on the
    command word is the answer table: read the one case of the stuck command and note the byte it tests.
 5. **Repeat from step 1 for that byte.** Each hop is: address, rung content, writer. Stop when the chain
-   reaches one of four ends: a device register (model question), a Backup item (input question), a message
-   from the other processor (section 2), or a state machine that waits (new blocker row).
+   reaches one of five ends: a device register (model question), a Backup item (input question), a message
+   from the other processor (section 2), a state machine that waits (new blocker row, worked next and not
+   handed over), or a producer that no image contains (section 2c).
 
 Steps 1 to 3 are automated by `a6700-trace chain <run>/cp/trace ADDR --rung R --symbols NM` (it follows copy
 routines to their source and stops at MMIO, Backup reads and receives); it does not disassemble getters, decompile or
@@ -141,6 +176,10 @@ Label each line: [O] read from code or seen in a run, [I] follows from [O], [A] 
   next (the gates that keep repeating to the end of the window).
 - Save rolling rungs (`--save-tag`, `--save-every`) and pin the one the next step continues from.
 - Do not run again to confirm. The next run is for the next blocker.
+- This does not conflict with the observer-free rule (root `AGENTS.MD` section 4, E9211). A log-only gate
+  run (gate plugin, no gdbstub, no single-stepping) is observer-free, so the finding run itself is the
+  control for a "stops here" claim. A second run is needed only when the stop was seen under gdb or
+  single-stepping, or in a probe.
 
 ## 6. Persist before continuing
 
@@ -155,6 +194,8 @@ ledger names (`annotations add`); NEXT_SESSION with the one-line command for the
 - Searching one encoding of a constant.
 - Reading "zero xrefs" or "function not found" as "not called".
 - Scanning for hours when one gated run would name the code.
+- Writing a second and a third static record on the same negative, then a boundary, with no probe tried.
+- Counting closed rows as progress while the gate list and the draw count did not move.
 - Treating what a probe showed as firmware behaviour.
 - Changing a device struct for a derived output and losing every rung.
 - Re-running to verify instead of moving to the next blocker.
@@ -169,3 +210,6 @@ Stop at a clean boundary, not in the middle of a hop: the last finding is in a r
 frontier has one open row that states the stuck thing, the address, its content in a pinned rung and the
 next tool call, and both repositories are committed and pushed. The next agent must be able to start from
 the frontier row alone.
+
+Do not stop on a boundary row while section 2c item 1 is untried and unwritten. A boundary row names the
+probe command or the row on the other side that is worked next.
