@@ -7710,7 +7710,8 @@
         "C9384",
         "C9385",
         "C9386",
-        "C9387"
+        "C9387",
+        "C9388"
       ],
       "inactive_claims": [
         "C49",
@@ -57270,6 +57271,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9778": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9388",
+        "file": "9778-a6700-the-ap-side-mount-ca-command-family-is-named-and-the-cp-command-router-to-the-ca-task-is-mapped-end-to-end.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -66743,6 +66753,9 @@
       "qemu-a6700"
     ],
     "9777-a6700-the-ca-notify-chain-is-fully-named-26b-to-0x928708a9-from-the-ca-task-board-word-diff-the-first-wake-of-0x901502c7-is-an-ap-command.md": [
+      "qemu-a6700"
+    ],
+    "9778-a6700-the-ap-side-mount-ca-command-family-is-named-and-the-cp-command-router-to-the-ca-task-is-mapped-end-to-end.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

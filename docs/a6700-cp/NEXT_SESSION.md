@@ -123,23 +123,19 @@ the scanout draw count, not the ring head.
   `0xE82270`), handler `FUN_00BF3C4A` diffs the pin byte against snapshot `0x1A69195..99` and posts the CA-notify
   to queue `0x928708A9` on change. In co-sim the daemon is silent after boot — the park is correct modelled
   behaviour. Ledger: `Board_Config_Load`, `Board_Event_Post`, `Board_PinState_Handler`, `LIF_State_Clear_Init`.
-- **Current stop (row F31-H21 decided by E9777, boundary recorded):** the CA-notify chain is fully
-  named — `CA_Notify_Send 0xBF3D9E` sends 26 B `{2, value>>24, op}` from `0x1ACEB30` to the LIF
-  notify queue `0x928708A9` (handler `0x3FD4C8` sets `0x1A64467`), fed by the pin handler `0xBF3C4A`
-  and by `CA_Task_Board_Handler 0x73225C` (board word `[0x16EFD14+7]` bit-1 diff vs `0x1A17858/59`,
-  via `0xBF3E5A`); the CA task's first wake of queue `0x901502C7` on real hardware is an
-  **AP-issued command** (senders `0x72FAB8/0x72FBDC` fed by the `0x46/0x49` AP-command family;
-  no CP-native GPIO wake — `0x7308F8` is a state step). Simulating the wake CP-side would fabricate
-  an AP command = host-written navigation (forbidden), so the stop is the documented boundary and no
-  emulator contract is forced. **Next step (row F31-H22, static):** name the AP-side firmware op
-  that issues the first mount/CA command into the CP command path (CP endpoint family `0x46/0x49`;
-  AP images `usr_full/{bin,lib}`, `vmlinux.bin` at `0xffffffc001000000`); bounded AP-side gate run
-  only if the static pass is ambiguous.
-  Ledger since E9776/E9777: `osal_snd_msg`, `osal_rcv_msg_tmo`, `Status_Record_Send`,
-  `Status_Snapshot_Send`, `Board_Services_Register`, `Board_Services_Unregister`,
-  `CA_Power_Request_Handler`, `CA_Notify_Send`, `CA_Accumulator_Notify`, `CA_Task_Board_Handler`,
-  `CA_Task_Loop`, `CA_Power_Request_Send`, `Board_Command_Loop`, `CA_Command_Send_A`,
-  `CA_Command_Send_B`.
+- **Current stop (row F31-H22, progressed by E9778):** the AP-side mount/CA command family is
+  **named** — the av-cam.bin front/CA key relay (`0x2FB2B0` -> queue `0x902808AD`; five senders:
+  sub-commands `0x902808C1..C4` + ADC query `0x902802CB`) — and the CP command router is mapped end
+  to end: `CA_Service_Vtable_Build 0xAF7E88` -> 0x47 router -> registered 0x49 handlers ->
+  `CA_Command_Dispatch 0x465978` -> `CA_Command_Send_A/B` -> queue `0x901502C7` -> CA task (E9777
+  chain). `Front_Key_Relay_Loop 0x5903D4` receives the relay on CP (telemetry only).
+  **Next step (run question):** which of the five front sub-commands (or OptionInstall A/B) is the
+  first in time on real hardware — a bounded run with a gate on av-cam `0x2FB2B0` (AP side) or CP
+  `0x5903FE` (CP side) settles it; the per-slot command ids of the 0x47 router stay `[U]` until then.
+  Ledger since E9777/E9778: `CA_Notify_Send`, `CA_Accumulator_Notify`, `CA_Task_Board_Handler`,
+  `CA_Task_Loop`, `CA_Power_Request_Send`, `Board_Command_Loop`, `CA_Command_Send_A/B`,
+  `CA_Command_Dispatch`, `Front_Key_Relay_Loop`, `CA_Service_Vtable_Build`,
+  `Front_SubCmd1_Handler`.
 
 Earlier state (E9767):
 

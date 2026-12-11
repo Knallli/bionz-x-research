@@ -1977,3 +1977,27 @@ addr = 0x72FBDC
 name = "CA_Command_Send_B"
 comment = "Twin of CA_Command_Send_A into queue 0x901502C7 (slot 0x14, op at [0], send 0x558AC4); callers FUN_00233F4C (0x23 receive dispatch) and FUN_0072FC7A (indirect handler)."
 evidence = ["E9777"]
+
+[[function]]
+addr = 0x465978
+name = "CA_Command_Dispatch"
+comment = "CA command dispatcher: 17 callers (14 registered 0x49 handlers 0x4914D8..0x492700 + 3 0xAF-family 0xAFC7C4/0xAFCA52/0xAFCC92); calls CA_Command_Send_A/B (0x72FAA0/0x72FB56) and the 0x72Exx helpers, posting into CP queue 0x901502C7."
+evidence = ["E9778"]
+
+[[function]]
+addr = 0x5903D4
+name = "Front_Key_Relay_Loop"
+comment = "CP-side front-key relay receive loop (sole 0x902808AD construction, site 0x5903DE): blocking osal_rcv_msg_tmo(0x902808AD, -1), sub-command from msg[0x20], payload copy via 0x612240, telemetry only via Board_Event_Post(0,1,0x25,0xB3/0xB4). No send to 0x901502C7."
+evidence = ["E9778"]
+
+[[function]]
+addr = 0xAF7E88
+name = "CA_Service_Vtable_Build"
+comment = "Service vtable builder: stores handler pointers (0x4774Dx/0x47779x/0x477C1x/0x47815x/0x4775Fx/0xAFxxxx/0x4777Dx) into slots +0xD0..+0x13C of the 0xAF service module (disasm 0xAF8160..0xAF81D2)."
+evidence = ["E9778"]
+
+[[function]]
+addr = 0xBF21C6
+name = "Front_SubCmd1_Handler"
+comment = "Registered handler of front sub-command queue 0x902808C1 (registration r8 built at 0xBF22E8, buffer 0x1ACEB70); calls FUN_0058BCB0, Board_Event_Post, 0xBFC69E, 0xBFCB92/98."
+evidence = ["E9778"]
