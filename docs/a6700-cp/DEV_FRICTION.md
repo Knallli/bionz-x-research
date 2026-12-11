@@ -684,3 +684,15 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   file (twice this round - second time because the offending text was split across source lines in
   the patch script and the one-line replacement missed). Keep patch-script literals quote-free or
   escape them; `git checkout --` + rerun is the recovery.
+
+## 2026-12-12 (E9811)
+- **BSS pointer words defeat image scans**: `0x16EFxxxx` globals live past cpapp-b.bin EOF
+  (0x11102B8), so data-word scans and refs reads find nothing for `[0x16EF8D0]` etc. Use the
+  decompiler's global names + `a6700_ram` rung reads instead; `a6700_refs reads/writes --offset`
+  only matches immediate-offset accesses with proven bases (0 sites for BSS globals).
+- The radix-tree walk in `FUN_00BCF53A` indexes `(qid & 0x7FFF) >> 9` / `(qid & 0x1FF) >> 6` /
+  `qid & 7` — first-pass arithmetic grabbed the wrong level (read 0x01CF7AD0 as level-2 instead
+  of `level1[4]`). Re-derive from the decompiler expression each time; the entry found this way
+  still needs the decompiler's field map for semantics.
+- Ghidra `force_decompile` returns `{content:[{type:text,text:json}]}` through the MCP wrapper —
+  parse `JSON.parse(r.content[0].text).decompiled`; a bare string slice shows `[object Object]`.

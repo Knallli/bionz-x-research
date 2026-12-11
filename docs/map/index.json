@@ -7741,7 +7741,8 @@
         "C9417",
         "C9418",
         "C9419",
-        "C9420"
+        "C9420",
+        "C9421"
       ],
       "inactive_claims": [
         "C49",
@@ -57590,6 +57591,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9811": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9421",
+        "file": "9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67162,6 +67172,9 @@
       "qemu-a6700"
     ],
     "9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md": [
+      "qemu-a6700"
+    ],
+    "9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
