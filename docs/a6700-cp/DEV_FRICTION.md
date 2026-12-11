@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-234
+Next free id: F-235
 
 Entry format:
 
@@ -696,3 +696,20 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Fix (same round, minimal change): `--cp`/`--ap` are now `action="append"` and `main()`
   loops `_emit` over all ranges (`--blocks` emits once); a rung re-read verified both
   blocks print, and `tests.test_a6700_ram` is 6/6 OK. File: `tools/research/a6700_ram.py`.
+
+### F-234 shell variables inside a `wsl bash -lc '…'` string arrive EMPTY at WSL from the bash tool
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-11 E9816: `wsl -d Debian bash -lc 'R=/home/simon/…; cat $R.gate.json'` →
+    "cat: .gate.json: No such file or directory" — `$R` was empty inside WSL even though
+    the assignment travelled with the command. A first `ls -la $R/cp/ $R/ap/ 2>/dev/null`
+    failed silently the same way (output swallowed by `2>/dev/null`). Two calls lost to it
+    in one round; full absolute paths always work.
+- Idea: the variable reference is consumed by an intermediate shell layer between the bash
+  tool and WSL (single quotes do not survive it). Workaround rule for all sessions: never
+  use shell variables inside `wsl bash -lc '…'` strings from the bash tool — use full
+  absolute paths, or write a script file under `notes/eNNNN/scripts/` and execute it with
+  `wsl -d Debian bash /mnt/c/…/script.sh`. A one-line note in the WSL section of
+  CONTRIBUTING.MD or docs/HOST_SWITCHING.md would prevent the next repeat.

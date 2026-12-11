@@ -7746,7 +7746,8 @@
         "C9422",
         "C9423",
         "C9424",
-        "C9425"
+        "C9425",
+        "C9426"
       ],
       "inactive_claims": [
         "C49",
@@ -57640,6 +57641,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9816": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9426",
+        "file": "9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67227,6 +67237,9 @@
       "qemu-a6700"
     ],
     "9815-a6700-the-tail-driven-standin-fix-delivers-the-wake-chain-through-display-info-msg-send-the-daemon-redispatch-stays-dead.md": [
+      "qemu-a6700"
+    ],
+    "9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

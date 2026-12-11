@@ -154,6 +154,28 @@ frame, only AP-only OSD frames.
    a NEW CP-side producer of `Display_Info_Msg_Send` in the emulators checkout
    (default-off contract, never a fabricated B6 message per E9791) or decide the boundary
    stands. Also landed this round: the F-233 fix (`a6700_ram --cp/--ap` is repeatable now).
+8. **E9816: the E9815 daemon boundary is REFUTED — the stand-in wake WAS delivered to the
+   daemon (claim C9426); next action — observe the SECOND wake (monitor dispatch + key-state
+   refresh).** E9815's DAEMON/MONITOR gates were misplaced: the entry gate `0x58FD94`
+   cannot count internal-loop wakes (the task blocks and loops INSIDE the function,
+   `rcv(B6, timeout -1)`), and MONITOR `0xBFC908` is `table[1]` only (state-dependent).
+   The corrected-gate re-run of the same stand-in (`gate-standin-e9816-wake-c1`, verdict
+   reached, CONTROL 5752 identical to E9815) shows the full chain at epoch 36004:
+   GUARD_PASS -> ALLOC_OK -> POST_TRY -> POST_OK (B6 post SUCCEEDED; guard byte
+   `0x01A17847` cleared — one-shot wake semantics confirmed at runtime) -> RCV_RET ->
+   RCV_OK -> DISPATCH -> DISP_T0 (`table[0]` `0xBFC8E0` at state 0); no failure path ran.
+   The decoded state machine: `table[0]` is a readiness check returning the next state;
+   state -> 1 is the DEFAULT (mode word `[0x01ACDD9C]&3`, any mode except 2-with-busy) ->
+   the NEXT wake dispatches Board_Monitor_Task. The B7 receiver `0x731962` (poll timeout 0)
+   re-arms the guard ([46]=[47]=1) — this closes E9809's [U] and keeps the vcom frame as
+   the REPEAT source (E9808/E9810 unchanged). Record:
+   [E9816](../evidence/9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md),
+   claim C9426; the E9815 record is corrected in place (blockquote). **Next action:**
+   observe the SECOND wake — a stand-in extension in the emulators checkout (guard re-arm +
+   re-fire; an owner-pre-authorized model decision) with gates on MONITOR/DISP_T0/DISPATCH
+   to confirm the monitor dispatch and the key-state refresh (E9807 chain: per-key handlers
+   -> `0x016B2150`). F31-H28 stays open; its old criterion 'monitor hits > 1' mis-states
+   the state machine (monitor is a second-wake event by construction).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

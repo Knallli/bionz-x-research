@@ -72,6 +72,19 @@ control `E9815_CONTROL`), epoch 60000, 583.2 s wall, verdict **reached**.
   unnamed vcom peer (E9811) / an owner model decision (E9812: the repeat entry paths are
   unfed in this generation). F31-H28's pass criterion (monitor hits > 1) is NOT met.
 
+> **Correction (E9816, 2026-12-11, in place; record not rewritten):** the second bullet
+> above is REFUTED in its daemon half. E9816 re-ran the same stand-in with corrected gates
+> (the DAEMON gate at the entry `0x58FD94` cannot count internal-loop wakes — the task
+> blocks and loops INSIDE the function — and MONITOR `0xBFC908` is `table[1]`, reached only
+> at daemon state 1). Run `gate-standin-e9816-wake-c1` shows the wake WAS delivered to the
+> daemon: POST_OK (B6 post succeeded, guard `0x01A17847` cleared — one-shot semantics),
+> RCV_RET/RCV_OK/DISPATCH 1 each, and `table[0]` = `0xBFC8E0` dispatched at state 0. The
+> daemon re-dispatch needs no vcom peer for its first hop; monitor is a SECOND-wake event
+> (state machine: state 0 -> readiness check -> state 1 by default -> `table[1]` next wake).
+> The first bullet (the stand-in delivers through `Display_Info_Msg_Send`) and all [O]
+> findings stand; see [E9816](9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md),
+> claim C9426.
+
 ## Limits and stand-in lineage
 
 - This run belongs to the **stand-in lineage** (playbook §2c item 4): the message format is
