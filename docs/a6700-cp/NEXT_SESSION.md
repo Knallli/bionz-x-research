@@ -68,19 +68,24 @@ frame, only AP-only OSD frames.
    candidate list closes as "unreachable in co-sim without a model decision" (also: `--sd-card`
    `cp-front-media` is not in the pinned `lensdet-1521a1ee` binary). Records: [E9806](../evidence/9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md),
    claim C9416.
-4. **Next row: F31-H29 (static first) — name the AP-side op that issues CA command id 1.** E9809
-   (static + run `gate-e9809-dispatch-c1`) armed the wake path end to end: dispatcher cases 0..4
-   route `byte0=1` to the wake slot `0x731F68` under the rung index state 4/2; gate bytes
-   `0x1A17846/47 = 1/1` are runtime values (a successful B7 poll happened before 36004 — the
-   receive-thread translation delivers). The run shows 240 dispatcher hits with zero `byte0=1`
-   messages: **the single missing stimulus is a CA command id 1 from the AP side** (CA family
-   0x46/0x49, pcie-if.ko service routing, AP images `usr_full/{bin,lib}` + kmods). F31-H28 (model
-   decision) stays open but narrows: if the AP owns id 1, no vcom peer model is needed for the
-   daemon wake. Records: [E9808](../evidence/9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md),
+4. **Next row: F31-H28 — MODEL DECISION (owner), now the ONLY producer path.** E9810 refuted
+   F31-H29 statically: no shipped producer (cpapp-b.bin, av-cam.bin, AP rootfs lib/bin, AP kmods)
+   sends any CA id 0..4 into 0x901502C7 — the CAIF-Com family sends fixed ids >= 0x20, the queue
+   constant is absent everywhere. The armed byte0=1 routing of E9809 is real but unfed, so the
+   alternative "the AP command path already delivers" is closed: the daemon wake on real hardware
+   comes only from the sub-micro vcom peer frame (E9808, vtable 0xD324B0 slot 1 / 0x730BBA).
+   The owner decision is therefore: model the vcom peer contract (regions 0x80000001/0x80000002,
+   channel 0x15, 256-B frame at region end − 0x180, gate 0x1A17847, region map 0xCD09E0,
+   default-off in the emulators checkout) — or the opt-in `standin-*` fallback (playbook §2c item
+   4, format [O] from the E9801/E9804 receiver decode, stand-in rung lineage).
+   Records: [E9808](../evidence/9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md),
    [E9809](../evidence/9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md),
-   claims C9417/C9418/C9419.
-5. **Only if F31-H29 is exhausted:** the F31-H28 model decision (sub-micro vcom peer contract) or
-   the opt-in `standin-*` fallback with the E9801/E9804-decoded format.
+   [E9810](../evidence/9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md),
+   claims C9417–C9420.
+5. **While the decision is pending:** no agent-actionable wake work remains — the statics are
+   exhausted (H27 supported, H28 open model decision, H29 refuted). Optional bounded follow-ups:
+   the `[U]` indirect-writer census for 0x1A17846/47 (boot-window run with gates on 0x731962/
+   0x55F42C), or the E9801 §4 resolver-table decode (2-D table 0xD324CC entry points).
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 

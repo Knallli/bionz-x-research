@@ -7740,7 +7740,8 @@
         "C9416",
         "C9417",
         "C9418",
-        "C9419"
+        "C9419",
+        "C9420"
       ],
       "inactive_claims": [
         "C49",
@@ -57580,6 +57581,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9810": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9420",
+        "file": "9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67149,6 +67159,9 @@
       "qemu-a6700"
     ],
     "9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md": [
+      "qemu-a6700"
+    ],
+    "9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

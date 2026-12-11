@@ -670,3 +670,17 @@ for test runs stays `artifacts/a6700-boot/analysis/notes/e9773/scripts/e9789_che
   items); byte-level index bytes must be found via the decompiler's global names or
   `a6700_binsearch` construction sites. Address-digit transposition (0x16EFDBB vs 0x16EFDDB)
   wasted one binsearch round — copy addresses from the decompiler output, not from memory.
+
+## 2026-12-12 (E9810)
+- No project tool covers a **multi-image constant-construction scan over the AP rootfs**:
+  `a6700_binsearch consts` is cpapp-scoped (`--cp`), so the AP-side negatives (av-cam.bin Thumb
+  movw/movt, AP kmods aarch64 adrp+add, 254 AP userland files) needed ad-hoc capstone scripts
+  (`notes/e9810/scripts/e9810_ap_const_scan.py` + inline lib/bin variant). A
+  `a6700_binsearch consts --file <rootfs-glob> --arch thumb|arm64` mode would close this.
+- `frontier_check` requires `evidence_against` non-empty on a `refuted` row AND an existing
+  `docs/evidence/<id>-*.md` for every cited record - patch order matters: write the evidence
+  record before flipping the status.
+- TOML basic strings again: a patch addition containing raw `"` inside an `owner_note` broke the
+  file (twice this round - second time because the offending text was split across source lines in
+  the patch script and the one-line replacement missed). Keep patch-script literals quote-free or
+  escape them; `git checkout --` + rerun is the recovery.
