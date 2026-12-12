@@ -51,7 +51,8 @@
           "E0874",
           "E0880",
           "E0886",
-          "E9634"
+          "E9634",
+          "E9642"
         ],
         "goal": "Name the registers on 0xf3811000 and the write order the block needs.",
         "note": "E0874 decodes 0xf3811200/1280/1300 as 0x80-spaced AIF DMA channel control blocks paired with aif_drv channels 0x33/0x35/0x34 in 0x63a1b284..0x63a1b55e. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -87,7 +88,8 @@
           "E0874",
           "E0880",
           "E0886",
-          "E9634"
+          "E9634",
+          "E9642"
         ],
         "goal": "Name the registers on 0xf3911000 and the write order the block needs.",
         "note": "E0874 decodes 0xf3911200/1280/1300 as 0x80-spaced AIF DMA channel control blocks paired with aif_drv channels 0x36/0x38/0x37 in 0x63a1b284..0x63a1b55e. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."

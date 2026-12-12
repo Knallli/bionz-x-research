@@ -89,7 +89,8 @@
           "E2128",
           "E0880",
           "E0886",
-          "E9637"
+          "E9637",
+          "E9642"
         ],
         "goal": "Confirm the consumer that receives the formatted line at 0x6393f794.",
         "note": "exact text and arguments verified; native buffer compared (E2128). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -105,7 +106,8 @@
           "E2128",
           "E0880",
           "E0886",
-          "E9637"
+          "E9637",
+          "E9642"
         ],
         "goal": "Where do the staged zoom, noiseY and count values come from?",
         "note": "binary32 count*scale then binary64 widening, six decimals (E1816/E2128). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -122,7 +124,8 @@
           "E0874",
           "E0880",
           "E0886",
-          "E9637"
+          "E9637",
+          "E9642"
         ],
         "goal": "Which message class reaches the consumer, and is the line rate limited?",
         "note": "E1816/E2128/E0874: vsnprintf into 0x81-B stack buffer, clamps len<=0x80, emits class 1 unconditionally to 0x6393f794 and class 3 while [0x6435c268] < 0x9ff0 - len (+len+0x10). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -155,7 +158,8 @@
         "state": "SPEC_READY",
         "evidence": [
           "E0874",
-          "E9637"
+          "E9637",
+          "E9642"
         ],
         "note": "Computes zoom=[r0+0x768]/[r0+0x76c] vs zoom_th=[GOT[0x9a34]+0x11c]*0.015625f, sets tap_step 1/2, logs TapStep/Zoom/ZoomTH when gate==0xb, copies dualrec tap paths."
       },
@@ -164,7 +168,8 @@
         "state": "SPEC_READY",
         "evidence": [
           "E0874",
-          "E9637"
+          "E9637",
+          "E9642"
         ],
         "note": "Computes normalized blend factor between 1.0/zoom_th/2.0, reads noiseY/noiseC counts via 0x63d40d20+0x63948988, logs zoom/noiseY/noiseC when gate==0xb."
       }
