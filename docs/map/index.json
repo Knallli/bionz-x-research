@@ -7805,7 +7805,10 @@
         "C9481",
         "C9482",
         "C9483",
-        "C9484"
+        "C9484",
+        "C9485",
+        "C9486",
+        "C9487"
       ],
       "inactive_claims": [
         "C49",
@@ -45473,6 +45476,13 @@
         "id": "C9483",
         "file": "9233-a6700-cp-backup-generation.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9485",
+        "file": "9233-a6700-cp-backup-generation.md",
+        "status": "verified-offline"
       }
     ],
     "E9235": [
@@ -58259,6 +58269,20 @@
         "id": "C9484",
         "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9486",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9487",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
+        "status": "verified-offline"
       }
     ],
     "E9871": [
@@ -58281,6 +58305,50 @@
         "kind": "claim",
         "id": "C9484",
         "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9485",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9486",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9487",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9872": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9485",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9486",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9487",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
         "status": "verified-offline"
       }
     ],
@@ -68024,6 +68092,9 @@
       "qemu-a6700"
     ],
     "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md": [
+      "qemu-a6700"
+    ],
+    "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

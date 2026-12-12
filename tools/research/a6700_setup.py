@@ -141,30 +141,45 @@ def step_cp_map(root: Path) -> str:
 
 
 def step_cp_backup(root: Path) -> str:
-    """The default co-sim CP Backup overlay (``ms-lg``, owner decision 2026-12-10): present and pinned, or
-    rebuilt from the pinned ``6cB`` overlay with ``make-mapb`` (E9768, E9772). The proprietary bytes are never committed."""
+    """The default co-sim CP Backup overlay (``ms-lg-ring`` since E9871; ``ms-lg`` before, owner decision
+    2026-12-10): present and pinned, or rebuilt from the pinned ``6cB`` overlay with ``make-mapb`` (E9768, E9772)
+    and, for the ring variant, ``cp_volume slot ring`` (E9871). The proprietary bytes are never committed."""
     from tools.research import a6700_cp_backup_overlay as ov
     from tools.research import a6700_runspec as rs
-    rec = rs.BACKUPS[rs.DEFAULT_BACKUP]
-    out = rs.backup_path(rs.DEFAULT_BACKUP, root)
-    if out.is_file():
+    from tools.research import cp_volume
+
+    def ensure(name: str) -> str:
+        rec = rs.BACKUPS[name]
+        out = rs.backup_path(name, root)
+        if out.is_file():
+            label, sha = rs.backup_identity(out)
+            if sha != rec["sha256"]:
+                raise RuntimeError(f"{out.name} has sha256 {sha}, the pin is {rec['sha256']}: remove it and rerun")
+            return f"present, pinned: {out.name} sha256 {sha[:16]}.."
+        if rec.get("ring_of"):
+            ensure(rec["ring_of"])
+            vol = cp_volume.Volume.load(rs.backup_path(rec["ring_of"], root))
+            data = cp_volume.slot_bytes(vol, "ring")
+            with open(out, "xb") as fh:
+                fh.write(data)
+            base_name = rs.backup_path(rec["ring_of"], root).name
+        else:
+            base = rs.backup_path("6cB", root)
+            if not base.is_file():
+                raise Blocked(f"{out.name} is missing and its base {base.name} is absent too; rebuild the chain: "
+                              f"{rs.BACKUPS['6cB']['rebuild']}, then {rec['rebuild']}")
+            code = ov.main(["make-mapb", "--base", str(base), "--ids", rec.get("ids") or ",".join(f"{i:x}" for i in ov.CAPCON_MODE_SEQ_IDS),
+                            "--grow-block0", "--out", str(out)])
+            if code not in (0, None):
+                raise RuntimeError(f"make-mapb exited {code}")
+            base_name = base.name
         label, sha = rs.backup_identity(out)
         if sha != rec["sha256"]:
-            raise RuntimeError(f"{out.name} has sha256 {sha}, the pin is {rec['sha256']}: remove it and rerun")
-        return f"present, pinned: {out.name} sha256 {sha[:16]}.."
-    base = rs.backup_path("6cB", root)
-    if not base.is_file():
-        raise Blocked(f"{out.name} is missing and its base {base.name} is absent too; rebuild the chain: "
-                      f"{rs.BACKUPS['6cB']['rebuild']}, then {rec['rebuild']}")
-    code = ov.main(["make-mapb", "--base", str(base), "--ids", rec.get("ids") or ",".join(f"{i:x}" for i in ov.CAPCON_MODE_SEQ_IDS),
-                    "--grow-block0", "--out", str(out)])
-    if code not in (0, None):
-        raise RuntimeError(f"make-mapb exited {code}")
-    label, sha = rs.backup_identity(out)
-    if sha != rec["sha256"]:
-        out.unlink()
-        raise RuntimeError(f"rebuilt overlay has sha256 {sha}, the pin is {rec['sha256']}; removed")
-    return f"built {out.name} sha256 {sha[:16]}.. from {base.name}"
+            out.unlink()
+            raise RuntimeError(f"rebuilt overlay has sha256 {sha}, the pin is {rec['sha256']}; removed")
+        return f"built {out.name} sha256 {sha[:16]}.. from {base_name}"
+
+    return ensure(rs.DEFAULT_BACKUP)
 
 
 STEPS: tuple[Step, ...] = (
@@ -176,7 +191,7 @@ STEPS: tuple[Step, ...] = (
          "derived Ghidra projects, strmaps and the CP reference index (needs Ghidra)"),
     Step("symreach", ("cpapp",), step_symreach, "check angr + CP image for a6700_symreach"),
     Step("knowledge-map", (), step_knowledge_map, "check docs/map and warm its cache"),
-    Step("cp-backup", (), step_cp_backup, "default co-sim CP Backup overlay `ms-lg` (pinned; rebuilt with make-mapb)"),
+    Step("cp-backup", (), step_cp_backup, "default co-sim CP Backup overlay `ms-lg-ring` (pinned; rebuilt with make-mapb + cp_volume slot ring)"),
     Step("cp-map", ("cpapp",), step_cp_map, "CP census database (cpmap_indexer --index-only)",
          ("derived-ghidra",)),
 )

@@ -544,6 +544,8 @@ records = [
   "E9870",
   # E9871 (2026-12-12): static decode of the Bnb_DwnldReq key 0xFA0009 source (C9482-C9484).
   "E9871",
+  # E9872 (2026-12-12): Backup ms-lg-ring default, bonobo.bin preload, run gate-e9871-cold (C9485-C9487).
+  "E9872",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7358,3 +7360,24 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9871 [I disassembly; static; corrects the 'checksum loop' wording of E9870]: 0xA50832 IS AN SIO FRAME BUILDER, NOT A CHECKSUM VERIFIER: it writes frame bytes 39 0F, copies words*4 source bytes, folds even and odd bytes into two XOR parity bytes appended after the payload and accumulates a 16-bit sum in [0x1A0A7F0]; it has no expected value and no mismatch branch (zero source gives a zero frame with parity 0x36/0x00, no abort). The abort of E9870 is the read of the frame source at base 0x29070 after r5 = 0. The only static writer of [0x1944130] (base override, effective only if byte 0x193EDB5 != 0) is setter 0xA502BA (debug job job_tc_set_Debug_Bonobo_dynamic_update). PROPOSAL, NOT IMPLEMENTED AND UNTESTED: an opt-in Backup slot choice (cp-backup-slot or a slot-ring overlay) plus a harness cp-preload of bonobo.bin at 0x9108000, no memory mapped, abort behaviour unchanged. [U] real-loader block selection, 0x605A10 result for 0x09108000, CP reaction to a missing Bonobo reply, other writers of 0x193EDB5."
 evidence = ["E9871", "E9870"]
+
+[[claim]]
+id = "C9485"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9872 [O firmware + bytes, A decision; static plus the E9871 note]: THE BACKUP MAPS ARE POSITIONAL AND THE FIRMWARE HAS NO BLOCK-SELECTION RULE. 0x551C50 mounts map A = the BK4 block at CP PA 0x04000000 and map B = the block after it; no code reads header +0x08, +0x14, +0x20, +0x24 or +0x2C as a selector (no sequence, checksum or generation check); the loader that places the volume is in no available image [U]. Stock block 0 is the written block (write counter 0x10F4) but fails the firmware window check for 0xFA0009 (all-ones); block 1 is unwritten and consistent with the placement manifest. DECISION [A] (coordinator, 2026-12-12, delegated by the owner; not a claim about the real loader): Backup ms-lg-ring (slot-ring layout of ms-lg, sha256 fa09b0141e09b4399dada2226ab75955119230a34c302e0235c62126e960a337) is the new default, ms-lg stays selectable, preset e9871-head, bonobo.bin preloaded at CP PA 0x09108000 through the run-spec field cp_preloads (size and sha256 checked, overlap with idt_cam refused).'
+evidence = ["E9872", "E9871", "E9233"]
+
+[[claim]]
+id = "C9486"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9872 [O cold run gate-e9871-cold, binary e9870-cp-ports-e9b8b45e, 60000 epochs, 415.8 s]: WITH ms-lg-ring AND THE bonobo.bin PRELOAD THE Bnb_DwnldReq ABORT AT 0xA5089A IS GONE. Window match 0x3E885A 1 hit (r0 = 0x09108000), error site 0x3E8774 0; 0xA50318 132 packets, 0xA50832 102 data frames, 133 SIO sends; the SIO model returns 8 x 0x00 (absent peer), the download restarts from packet 0 six times (0xA50692 x6) then gives up at 0xA50718 with [0x1944100] = 6; no unbounded wait, boot continues (BOOT_CB 0xA47BB8 1, daemon 0x58FD94 1). The absent Bonobo peer itself is not modelled [I].'
+evidence = ["E9872", "E9871", "E9870"]
+
+[[claim]]
+id = "C9487"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9872 [O same run; I disassembly; cause U]: THE DISPLAY ID-4 CHAIN RUNS FOR THE FIRST TIME: 0x731D52, 0x731C3C, 0x731F62 121 hits each (epochs 408..4418), wake slot 0x731F68 121, producer 0x73218C 122, VPH dispatch 0xBCC544 118, frame apply 0xBCC2C2 120 (all 0 in E9870); OSD post 0xBA525A and GO 0xB44A36 0 hits; AP 374 uart lines, stops at [UDTR_MEDIA] end; the draw census was NOT obtained (analyze_e9859.py ignores its run argument). NEW COLD BLOCKER: a deliberate NULL store (movs r0,#0; str r0,[r0]) at pc 0x411FD2 at epoch 4418 (icount 507233420), abort handler 0x625C00 1 hit, exception monitor 0x5F4E74 at epoch 4483. Condition [I]: countdown [0x10D81A4] (121 decrements, one per id-4 chain hit) reaches 0 while byte [0x1955C31] != 0xFF. The cause (what writes 0xFF there; any tie to the failed Bonobo download, error 6) is [U]; next boundary = static analysis of the function around 0x411BEA..0x411FDA. Rungs e9871c-* are all post-abort and must not be pinned.'
+evidence = ["E9872", "E9871", "E9870"]

@@ -1627,8 +1627,9 @@ Rules from the friction log:
   (`A6700_REBIND_QEMU=<rung qemu sha256>` in the environment; the report then says `ACCEPTED via declared-in-spec`).
   `e9772-head` = binary `bins/lensdet-1521a1ee` (emulators `e072020`, `cp-lens-detect-open` default on) with the
   named CP Backup `ms-lg` (`ms` plus the map-B lens GPIO items `0xF90AA0`, `0xF90AA3..0xF90AAF`, E9772; pinned in
-  `a6700_runspec.BACKUPS`; the default since the owner decision of 2026-12-10, so `ms` rungs e9768k-*, e9770r-*
-  and e9771r-* need their preset or `--cp-backup ms`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
+  `a6700_runspec.BACKUPS`; selectable with `--cp-backup ms-lg`; the default is now `ms-lg-ring`, the slot-ring layout
+  of `ms-lg`, since the coordinator decision of 2026-12-12 (E9872, preset `e9871-head`), so `ms` and `ms-lg` rungs
+  (e9768k-*, e9770r-*, e9771r-*, e9772c-*) need their preset or `--cp-backup ms` / `ms-lg`), for the cold lineage `e9772c-e34002` / `e9772c-e36004`:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>`.
 - **Value chain walk (Rust, F-207).** `a6700-trace chain <run>/cp/trace 0xADDR --rung e9772c-e34002 --symbols cp-symbols.nm [--depth 8]`
   (from the repository root; `--ap` for AP RAM, `--raw FILE --raw-base PA` for a flat image; `--symbols` is an nm-style

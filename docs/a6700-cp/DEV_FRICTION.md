@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-271
+Next free id: F-273
 
 Entry format:
 
@@ -294,6 +294,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-12 E9870: the abort-time registers were not captured by the `--trace cp` run; the exception frame was recovered from the `stm` stores in the stack (`who-wrote --value`). Idea: capture the register file at a data-abort vector entry in the plugin.
+  - 2026-12-12 E9872: without `--trace-insn` there is no instruction trace, so the abort pc `0x411FD2` was read from the exception frame in a rung (`e9871c-e60000`).
 
 ### F-268 two cold runs lost to model bugs that a hand trace of the firmware write sequence would have caught (process)
 - Type: improvement
@@ -316,6 +317,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-12 E9866, E9868: `never-ran` prints block-start counts and is used as the hit counter; ranges count all blocks; `never-ran` takes only addresses (no function labels).
+
+### F-272 `analyze_e9859.py` ignores its run argument for the census block
+- Type: bug
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9872: given the run directory of `gate-e9871-cold` it printed the e9866 census values (accepted 9236), so no draw census was obtained for the run. Idea: read the run directory or promote the census to a project tool.
 
 ### F-271 `cp_volume` lookup assumes the stock block-b offset
 - Type: improvement
@@ -368,6 +376,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-11 E9821: `--like gate-standin-e9813-wake-c2` on a fresh build was refused with "option cp-vph-pnl-frame is not a property of the pinned binary" although the option exists; the name is exactly 16 characters and has no trailing NUL in the fixed 16-byte table.
   - 2026-12-12 E9865, E9870: the F-224 preflight rejected `cp-vph-pnl-frame` again on the new binaries (b14390cf, e2a7ed13, e9b8b45e); three gate runs needed the `gate_run_wrap.py` stub that disables the property check. The recorded fix (16-character name needs only the leading NUL) does not hold for these binaries; entry reopened by this occurrence.
+  - 2026-12-12 E9872: the `gate_run_wrap.py` wrapper was needed again for `gate-e9871-cold` (preset `e9871-head`).
 - Idea: Done. Open: none.
 
 ### F-234 ripgrep has no `--binary-files` flag: firmware-image string searches fail silently into "not found"

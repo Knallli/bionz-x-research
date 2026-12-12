@@ -10,9 +10,11 @@ from tools.research import a6700_runspec as rs
 
 
 class BackupDefaultTest(unittest.TestCase):
-    def test_default_is_ms_lg_and_old_stays_selectable(self):
-        self.assertEqual(rs.DEFAULT_BACKUP, "ms-lg")
-        self.assertTrue(rs.default_inputs(Path("/r"))["cp_backup"].endswith("-6cB-ms-lg.bin"))
+    def test_default_is_ms_lg_ring_and_old_stays_selectable(self):
+        self.assertEqual(rs.DEFAULT_BACKUP, "ms-lg-ring")
+        self.assertTrue(rs.default_inputs(Path("/r"))["cp_backup"].endswith("-6cB-ms-lg-ring.bin"))
+        self.assertEqual(rs.BACKUPS["ms-lg-ring"]["sha256"][:8], "fa09b014")
+        self.assertTrue(str(rs.backup_path("ms-lg", Path("/r"))).endswith("-6cB-ms-lg.bin"))
         self.assertTrue(str(rs.backup_path("ms", Path("/r"))).endswith("-6cB-ms.bin"))
         self.assertEqual(rs.BACKUPS["ms-lg"]["sha256"][:8], "942a3723")
         self.assertTrue(str(rs.backup_path("6cB", Path("/r"))).endswith("-ld-6cB.bin"))
@@ -68,7 +70,25 @@ class BackupDefaultTest(unittest.TestCase):
         # hermetic: the refusal is by rung name; require=False does not hash a missing file
         with self.assertRaisesRegex(gr.GateRunError, "--cp-backup ms"):
             gr.select_backup(SimpleNamespace(cp_backup=None, rung="e9771r-e37000"), {}, {})
-        self.assertEqual(gr.PRESETS["e9772-head"]["cp_backup"], rs.DEFAULT_BACKUP)
+        self.assertEqual(gr.PRESETS["e9772-head"]["cp_backup"], "ms-lg")
+        self.assertEqual(gr.PRESETS["e9871-head"]["cp_backup"], rs.DEFAULT_BACKUP)
+
+    def test_e9871_preload_is_pinned_and_clear_of_idt_cam(self):
+        pl = gr.BONOBO_PRELOAD
+        self.assertEqual(pl["addr"], 0x9108000)
+        self.assertLessEqual(pl["addr"] + pl["size"], gr.IDT_CAM_PRELOAD_ADDR)
+        self.assertEqual(gr.PRESETS["e9871-head"]["cp_preloads"], [pl])
+        self.assertEqual(gr.PRESETS["e9772-head"].get("cp_preloads"), None)
+        with self.assertRaisesRegex(gr.GateRunError, "overlaps idt_cam"):
+            bad = dict(pl, addr=0x9138FFF)
+            old = gr.ROOT
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "x.bin").write_bytes(b"abc")
+                gr.ROOT = Path(d)
+                try:
+                    gr.preload_env({}, [dict(bad, file="x.bin", size=3, sha256=hashlib.sha256(b"abc").hexdigest())])
+                finally:
+                    gr.ROOT = old
 
 
 if __name__ == "__main__":

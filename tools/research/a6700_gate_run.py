@@ -107,6 +107,14 @@ HEX_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{1,16}")
 #: ``artifacts/a6700-boot``.  A preset is a binary plus its plugin pin and control gate (P-004 R3): the rebind
 #: of a rung to that binary is recorded with the rung (``<rung>/layout-rebind.json``), never here.
 #: Add a row for a new binary instead of copying a launcher.
+#: E9871: the loader-placed \bonobo.bin (volume manifest record 0, 0x8_09108000 = CP PA 0x09108000; 0x2A070 bytes
+#: ending at 0x09132070, below idt_cam at 0x09139000). Hash-pinned; the CP runner gets ``--preload ADDR=PATH``.
+BONOBO_PRELOAD = {"addr": 0x9108000,
+                  "file": "artifacts/a6700-boot/analysis/cp-sa-block-9313/extract/bonobo.bin",
+                  "size": 0x2A070,
+                  "sha256": "7d4e82856c57fef760e2254b194d0330a38180bdd397b4d3a19442243623d9e9"}
+IDT_CAM_PRELOAD_ADDR = 0x9139000
+
 PRESETS: Dict[str, dict] = {
     "e9590": {
         "summary": "rung e9590 (epoch 32900) under the mtgst-e9607eq-fed95516 binary (declared in the "
@@ -203,6 +211,22 @@ PRESETS: Dict[str, dict] = {
         "machine_barrier": "optional",
         "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
         "cp_backup": "ms-lg",
+    },
+    # E9871: the same lineage and binary as e9772-head with the CP Backup in the slot-ring layout (ms-lg-ring, map A =
+    # the volume's consistent block b) and bonobo.bin preloaded at its manifest address 0x09108000 (cp_preloads:
+    # hash-pinned input files, passed to the CP runner as --preload ADDR=PATH). Cold lineage e9871c-*.
+    "e9871-head": {
+        "summary": "F31 lineage (E9871): rungs e9871c-e.. under bins/lensdet-1521a1ee, CP Backup ms-lg-ring "
+                   "(slot-ring layout, [A]), bonobo.bin preloaded at 0x09108000",
+        "qemu": "bins/lensdet-1521a1ee/qemu-system-aarch64",
+        "plugin": "plugins/camvirq-f078a560/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "f31camv/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on"],
+        "cp_backup": "ms-lg-ring",
+        "cp_preloads": [BONOBO_PRELOAD],
     },
     # The same binary loading rung f142-e80000 (saved by f142-2c928aee): the recorded rebind.
     "f142-on-f085": {
@@ -1242,6 +1266,9 @@ def build_plan(args, environ: Optional[dict] = None) -> Plan:
     qa_env, qa_notes = qemu_arg_env(environ, list(getattr(args, "qemu_arg", None) or []))
     environ.update(qa_env)
     notes += qa_notes
+    pl_env, pl_notes = preload_env(environ, list(preset.get("cp_preloads") or []))
+    environ.update(pl_env)
+    notes += pl_notes
     # F-224: refuse impossible machine-option sets now, not as an exit-40 startup refusal after a launch.
     pre = machine_opt_preflight(cp_opts, ap_opts, paths.get("qbin"),
                                 {o.split("=", 1)[0]: "--sd-card" for o in sd_cp_new + list(sd_add or [])})
@@ -2119,6 +2146,32 @@ def rung_preflight(recorded: dict, cp_more: str, emmc: Path, dropped_cp_args: Op
                             f"{back.get('mtime_ns')}) but this run uses {emmc} (size {st.st_size}, mtime_ns "
                             f"{st.st_mtime_ns}); set A6700_EMMC={rec_path} (or `emmc` in the run spec)")
     return problems
+
+
+
+def preload_env(environ: Dict[str, str], preloads: List[dict]) -> Tuple[Dict[str, str], List[str]]:
+    """E9871: a preset's ``cp_preloads`` as CP runner words ``--preload ADDR=PATH`` appended to ``CP_MORE``.
+    Each file must exist with the pinned size and SHA-256 (fail closed) and must not overlap idt_cam."""
+    out: Dict[str, str] = {}
+    notes: List[str] = []
+    toks: List[str] = []
+    for pl in preloads:
+        path = ROOT / pl["file"]
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise GateRunError(f"cp_preloads: cannot read {path}: {exc}") from None
+        if len(data) != pl["size"] or hashlib.sha256(data).hexdigest() != pl["sha256"]:
+            raise GateRunError(f"cp_preloads: {path} is not the pinned input (size {len(data):#x}, "
+                               f"sha256 {hashlib.sha256(data).hexdigest()}; pin {pl['size']:#x} {pl['sha256']})")
+        if not (pl["addr"] + len(data) <= IDT_CAM_PRELOAD_ADDR or pl["addr"] >= IDT_CAM_PRELOAD_ADDR + 0x100000):
+            raise GateRunError(f"cp_preloads: {path} at {pl['addr']:#x} overlaps idt_cam at {IDT_CAM_PRELOAD_ADDR:#x}")
+        toks += ["--preload", f"{pl['addr']:#x}={path.as_posix()}"]
+        notes.append(f"CP preload {pl['addr']:#x}..{pl['addr'] + len(data):#x} <- {pl['file']} sha256 {pl['sha256'][:12]}")
+    if toks:
+        old = environ.get("CP_MORE")
+        out["CP_MORE"] = f"{old} {' '.join(toks)}" if (old or "").strip() else " ".join(toks)
+    return out, notes
 
 
 def machine_opt_env(environ: Dict[str, str], cp_opts: List[str], ap_opts: List[str],

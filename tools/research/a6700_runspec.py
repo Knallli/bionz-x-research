@@ -98,11 +98,21 @@ BACKUPS = {
                          "--ids 300a5,300a6,300a7,300a8,30101,3015e,f90aa0,f90aa3,f90aa4,f90aa5,f90aa6,"
                          "f90aa7,f90aa8,f90aa9,f90aaa,f90aab,f90aac,f90aad,f90aae,f90aaf --grow-block0 "
                          "--out <...-6cB-ms-lg.bin> (E9772)"},
+    # E9871 [A]: ms-lg in the slot-ring layout (map A = the volume's block b, which is byte-identical to the stock
+    # block 1; map B = the ms-lg block a). The firmware has no block-selection rule (E9233 section 4); only this
+    # layout makes map A agree with the volume's own placement manifest (0xFA0009 = 0x8_09108000 = bonobo.bin).
+    # Every id the ms-lg block a took from map B is native in block b (E9871 blockdiff). Cold lineage e9871c-*.
+    "ms-lg-ring": {"file": "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms-lg-ring.bin",
+                   "ring_of": "ms-lg",
+                   "sha256": "fa09b0141e09b4399dada2226ab75955119230a34c302e0235c62126e960a337",
+                   "rebuild": "python -m tools.research.cp_volume slot <...-6cB-ms-lg.bin> ring --out "
+                              "<...-6cB-ms-lg-ring.bin> (E9871)"},
     "6cB": {"file": "Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB.bin",
             "sha256": "a8736fb2bf47d847371db95742e47d877b78179a9e01583374e71eb92d301056",
             "rebuild": "python -m tools.research.a6700_cp_backup_overlay repin-mapb --base <...-l5-ld.bin> (E9513)"},
 }
-DEFAULT_BACKUP = "ms-lg"
+#: E9871: the default is ms-lg in the slot-ring layout (the cold lineage e9871c-*); ms-lg stays selectable.
+DEFAULT_BACKUP = "ms-lg-ring"
 #: Rung name prefixes saved with the previous Backup (``6cB``); with ``ms`` they are refused by name.
 OLD_BACKUP_RUNG_PREFIXES = ("e9590", "f085-", "f142-", "e9768-e")
 #: Rung name prefixes saved with the Backup ``ms``; with another Backup they are refused by name.
