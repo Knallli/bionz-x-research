@@ -20,7 +20,7 @@ For subject lookups (an address, symbol, device, or "is E0xxx still valid?") use
 
 | Document | Purpose |
 | --- | --- |
-| [CURRENT_STATE.md](CURRENT_STATE.md) | Active checkpoint across all four tracks (L2 Boot, L3 App/GUI, Track B UVC/PTP, Multi-Device) |
+| [CURRENT_STATE.md](CURRENT_STATE.md) | Dated checkpoints for L2 boot, L3 user space, physical UVC/PTP, QEMU and multi-device research |
 | [AVCAM_RESEARCH_MAP.md](AVCAM_RESEARCH_MAP.md) | `av-cam.bin` Phase 0 output: measured ORIL profile, ten domain shards, and the deep research required per area (`E0759`) |
 | [DFEOUT_RESEARCH_MAP.md](DFEOUT_RESEARCH_MAP.md) | DFE output-path (formatter → Mwrap → RdcW0) static mass research: register-site census over `av-cam.bin`, nine domain shards, 21 research contracts and the per-area next phases |
 | [A6700_CP_RESEARCH_MAP.md](A6700_CP_RESEARCH_MAP.md) | ILCE-6700 CP (`cpapp-b.bin`) static mass research: 13 domain shards over device pages, registers, accessor functions, INTIDs, tasks and 22 contracts with a fail-closed dashboard, verifier marks, simulator-priority classes and a ranked list of the next unmodelled stops (`E9510`, `E9520`) |

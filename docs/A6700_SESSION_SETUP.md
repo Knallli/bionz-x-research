@@ -52,14 +52,12 @@ they are.
 
 **Keeping the boundary.** While upstream `prism-research` still tracks `emulators/`, its
 `emulators/qemu-a6700/` is a frozen pre-split copy that nothing builds or tests once the emulators
-checkout is found. Hide it from the working tree so it cannot be edited or read by mistake; the
-index keeps tracking it, so merges from upstream are unaffected:
+checkout is found. To hide that copy in a full checkout, use the following command. It replaces
+existing sparse-checkout rules, so preserve any custom patterns first.
 
 ```sh
-git sparse-checkout init --no-cone
-echo '/*' > .git/info/sparse-checkout
-echo '!/emulators/qemu-a6700/' >> .git/info/sparse-checkout
-git sparse-checkout reapply            # undo: git sparse-checkout disable
+git sparse-checkout set --no-cone '/*' '!/emulators/qemu-a6700/'
+# Undo with git sparse-checkout disable
 ```
 
 After that a tool that finds no emulators checkout fails on the missing path instead of silently
@@ -90,12 +88,16 @@ resolver and skip when only the frozen pre-split copy is available, so run this 
 workspace layout after an emulator change and before either pull request. Decompiled output and raw
 evidence never go to the emulators repository.
 
-**Reproducing from inputs.** Inputs, their identities and the one bootstrap command:
-[REPRODUCE_A6700.md](REPRODUCE_A6700.md). `scripts/bootstrap` ends with
-`python -m tools.research.a6700_setup` (flags: `--list`, `--only <steps>`, `--skip <steps>`,
-`--verify`; env `BOOTSTRAP_SKIP_SETUP`, `BOOTSTRAP_SETUP_ARGS`), which runs each tool's
-`ensure_ready()` in dependency order. `python -m tools.research.a6700_inputs [--verify]` checks the
-inputs against `tools/research/a6700_inputs.toml`.
+**Reproducing from inputs.** [REPRODUCE_A6700.md](REPRODUCE_A6700.md) lists the
+input identities and the host bootstrap steps. Check the inputs separately.
+
+**Tool availability.** This guide also records workflows from research checkouts
+with additional tools. This tree lacks `a6700_gate_run`, `a6700_runspec`, `a6700_trace`,
+`a6700_refs`, `a6700_cp_waits`, `a6700_symreach`, `a6700_binsearch`, `a6700_layout`,
+`a6700_ram`, `derived_ghidra` and `annotations`. Treat examples using those modules
+as historical. Check `tools/research/` and the installed module’s `--help` before
+using a recorded command. The tracked `a6700_cosim.sh` calls `a6700_link_harness`
+directly and does not implement the run-spec workflow in section 3.2.
 
 ## 1. Checklist
 
@@ -1490,25 +1492,25 @@ Rules from the friction log:
   `declared-in-spec`), both binary hashes and the machine identity. The decision covers binary and layout
   identity; every other pair identity key (runner arguments, inputs, RTC) is still compared by the harness
   at load time. `python -m tools.research.a6700_runspec show SPEC` prints a spec.
-- **CP Backup input (owner decision 2026-12-10, F-197):** the default co-sim Backup is the hash-pinned overlay
+- **CP Backup history (F-197).** The `e9772-head` preset uses `ms-lg` (see below). E9768 used the overlay
   `Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms.bin` (`ms`, sha256 `e6229f49...40aa1d1c9`; the six
   capcon mode-sequencer items added to map A, E9768), declared in the run spec as `inputs.cp_backup` and shown in
-  the dry run as `CP Backup: ms sha256 ...`. `--cp-backup NAME|FILE` selects another one: `6cB` is the previous
+  the dry run as `CP Backup: ms sha256 ...`. `--cp-backup NAME|FILE` selects another one. `6cB` is an earlier
   default (sha256 `a8736fb2...`), kept for the old rungs (`e9590`, `f085-*`, `f142-*`, `e9768-e*`), which were
   saved with it; with the default those rungs are refused by name with a message that points at `--cp-backup 6cB`
   (history) or the current lineage. A named Backup that exists must match its pin; a missing one is a launch
   error that prints the rebuild command. The deprecated `CP_BACKUP` variable still overrides, with a notice.
-  The `a6700_setup` step `cp-backup` (run by bootstrap) verifies the pin and rebuilds `ms` from the pinned `6cB`
+  The earlier `a6700_setup` step `cp-backup` verified the pin and rebuilt `ms` from the pinned `6cB`
   file with `a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> --ids 300a5,300a6,300a7,300a8,30101,3015e
   --grow-block0` (reproduces the pin byte for byte); `6cB` itself comes from `repin-mapb` (E9513). The Backup bytes
   are proprietary and never committed.
-- **Current lineage preset `e9768k-head` (F31 path):** binary `bins/camv-d6ea5f05` (emulators `0724702`), options
+- **Earlier F31 preset `e9768k-head` (E9768).** binary `bins/camv-d6ea5f05` (emulators `0724702`), options
   `cp-vph-pnl-frame=on` and `cp-camv-sync=on` added automatically (an explicit `--cp-opt` of the same name wins),
   Backup `ms`. A finding run from the pinned rung is
   `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
   (rungs `e9768k-e33001` before the 0x3003 request, `e9768k-e34002` after it). The older rungs and presets
   (`e9590`, `f085-head`, ...) stay as history: load them with `--cp-backup 6cB`.
-- **Presets `e9770r-head` and `e9771-head` (F31 path, newest last):** `e9770r-head` = binary
+- **F31 presets `e9770r-head`, `e9771-head` and `e9772-head` (newest last).** `e9770r-head` = binary
   `bins/mtgref-d9570cc1` (emulators `d27de0c`) with `cp-vph-pnl-frame=on`, `cp-camv-sync=on`, `cp-mtg-ref-tick=on`,
   for rung `e9770r-e35000`. `e9771-head` = binary `bins/camvirq-f078a560` (emulators `8198e43`), where these three
   and the AP model `sysv-camv-irq` are defaults, for rungs `e9771r-e36000` / `e9771r-e37000` (E9771):
@@ -1846,14 +1848,13 @@ Tracked:
 - [emulators/qemu-a6700/README.md](https://github.com/AlphaPrism-dev/emulators/blob/main/emulators/qemu-a6700/README.md)
   in the emulators checkout (section 0): machine build and device-model options.
 
-Generated summaries: the a6700 update and index blocks of
-[a6700-cp/FINDINGS.md](a6700-cp/FINDINGS.md), the AGENTS.md checkpoint line and the
-[CURRENT_STATE.md](CURRENT_STATE.md) a6700 paragraph sit between `<!-- generated:... -->`
-markers and are rendered from the evidence records (title, date) and the map sources (claims,
-frontier items). Do not edit them by hand; edit the record or `docs/map/sources/*.toml`, then
-run `python -m tools.research.a6700_summaries --write` (CI runs `--check`). The few hand-set
-parameters (first record of the current batch, frontier ids, checkpoint wording) are in
-[a6700-cp/summary.toml](a6700-cp/summary.toml).
+**Generated summaries.** Preserve the update and index between `<!-- generated:... -->` markers in
+[a6700-cp/FINDINGS.md](a6700-cp/FINDINGS.md) and the related checkpoint text in
+AGENTS and [CURRENT_STATE.md](CURRENT_STATE.md). Do not edit them by hand. The recorded generator
+`a6700_summaries` is absent from this tree. Its parameters are in
+[a6700-cp/summary.toml](a6700-cp/summary.toml). For changes to map sources,
+run `python -m tools.research.knowledge_map build` and `check`. The map builder
+does not regenerate those summaries.
 
 Two record tiers:
 
@@ -1866,14 +1867,17 @@ Two record tiers:
   write a full record citing its receipt.
 
 Test loop: the default `python -m unittest discover -s tests -q` skips doc and source-text
-pin tests (`@doc_pin`, `tests/doc_pins.py`). Before committing doc changes, and in CI, run
+pin tests (`@doc_pin`, `tests/doc_pins.py`). Before committing doc changes, run
 them with `PRISM_DOC_TESTS=1` (PowerShell: `$env:PRISM_DOC_TESTS = "1"`).
 
-a6700 behaviour subset: `python -m tools.research.a6700_tests` runs `tests/test_a6700_*.py`,
-`tests/test_cp_*.py` and `tests/test_frontier_check.py` with the pins skipped (`--with-pins`
-runs them too, `--list` prints the files). Only pins on emulator-source text are tagged in
-that subset; pins that protect a safety property (for example the loader source in
-`test_a6700_jiritsu_dump.py`) or a policy classification stay untagged and always run.
+Run the tracked ILCE-6700 and CP tests from the repository root. Include the
+separate status module to exercise the doc pins.
+
+```sh
+python -m unittest discover -s tests -p "test_a6700_*.py" -q
+python -m unittest discover -s tests -p "test_cp_*.py" -q
+PRISM_DOC_TESTS=1 python -m unittest tests.test_research_status_sync -q
+```
 
 Git-ignored (local only, under `artifacts/a6700-boot/analysis/`; the preflight lists the
 newest five):
@@ -1932,7 +1936,7 @@ that exists only in a git-ignored file does not survive a fresh checkout.
   become a proposal at 3 occurrences and go to an implementer at 5 (see the promotion rule in that file).
 
 - **Briefs are posed against the frontier's hypothesis table** (`docs/a6700-cp/frontier/<F-id>.toml`,
-  checked by `python -m tools.research.frontier_check`; RE pipeline review recommendation 5). The
+  review rows manually here because `frontier_check` is absent). The
   coordinator owns the table, picks the next task by cheapest discriminator first, and each brief
   names the row ids it should support, refute or split. A record that confirms or refutes a row
   updates its status and evidence in the same change; a refuted row keeps its line.

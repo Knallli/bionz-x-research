@@ -1,5 +1,9 @@
 # Mod files -- SD card layout (`PRIVATE/SMOD/`)
 
+This proposed layout assumes a separate payload. Mod Loader v2 currently scans
+`mods/` directories or `/tmp_bt/mods/` (`tools/native_camera/mlv2/core.c`).
+The three-state flag below belongs to the proposal.
+
 Everything specific to `payload.elf` being a mod loader lives here, separate
 from the generic SD ELF Loader (`PRIVATE/SBOOT/`, `0_sd_layout.md`).
 

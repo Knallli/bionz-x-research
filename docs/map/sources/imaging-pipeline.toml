@@ -134,6 +134,7 @@ records = [
   "E0824:ilce-7m3",
   "E0825:ilce-7m3",
   "E0826:ilce-7m3",
+  "E0902",
   "notes/zve10-color-pipeline/zve10-four-stage-color-pipeline.md",
   "notes/zve10-color-pipeline/zve10-native-color-porting-reference.md",
   "notes/zve10-color-pipeline/zve10-offline-look-model-and-fitting.md",
@@ -782,6 +783,7 @@ records = [
   "E2668",
   "E2669",
 ]
+deep_reviewed = ["E0902"]
 
 [[entity]]
 id = "img.color-q18"
@@ -4051,7 +4053,9 @@ evidence = ["E0894:a6400", "E0893:a6400"]
 [[claim]]
 id = "C0895"
 entities = ["img.opengate-user-space-gates", "img.recording-paths"]
-status = "verified-physical"
+status = "retracted"
+superseded_by = "C8170"
+note = "The clip counts stand. The estimate rounds to 1970.6 rows. C8171 separates the calculation and QEMU checks from the physical test."
 text = "Physical ILCE-6400 2.00 (8.2.6.0, dd8f8d0c.../bb31351c...) testing passed HD Mode 10 Full-FOV (C0295.MP4 1920x1280 DAR 3:2, C0298.MP4 4,198,024 B, hd_ab_1 tear-free 3:2 LiveView, 21/21 apply/restore, monotonic uptime) and achieved a 4K Patch B v2 silicon milestone (C0302.MP4 8,392,328 B 3840x2160, 176/176 restore, zero reboot) whose 1969-px VBLANK wrap (3392-312=3080 lines -> 1970.8 px) was root-caused offline (125-row IMX284 REGLIST_1 diff with zero missing vertical regs, zero runtime 3396 clamps) to live /dev/mem apply without mode re-entry (RTOS Cortex-A5 L1 D/I-cache coherency) plus missing SyncRCCalc (site #177: PA 0x0392F93E/0x03920BEE 0xD01E->0xBF00, Unicorn + QEMU 4K 24p Patch B v3 177/177 -> in_h=4016, v_step_q12=6888, Lost CAMOUT_V=0). Independently, 5.1K-Safe v2 (28-site horizontal 3:2 crop 6000x3376->5064x3376->3840x2160, in_w=2624, h_step_q12=5301, h_phase_q12=0/10200, stock FE<=3445, QEMU 28/28 Lost CAMOUT_V=0) enables dar_4k_active=1 (tkhd 3840x2560). Rebuilt OpenGate.mod (265 sites including PAL 25p OG_GRP_HD_M10_25P_TIME 8 sites, 8,216 B, fb468c31... / edc9f7ee..., reloc_words=1) passes 67/67 unit/Unicorn tests, kit selftest, QEMU MLv2 SMNU live tier switching (dar4k=1 on 5.1K-Safe, x=0 all steps, STOCK on OFF), and QEMU MLv2 closed C0001_v3.MP4 (4,197,521 B, tkhd 1920x1280, ffprobe display_aspect_ratio=3:2, Lost CAMOUT_V=0)."
 evidence = ["E0895:a6400", "E0894:a6400"]
 
@@ -6646,3 +6650,24 @@ entities = ["img.recording-paths"]
 status = "verified-offline"
 text = "Five direct calls locate three DVD I-picture writer imports. On successful preceding setup, the aspect setter takes zero at 0x39618e, r5 at 0x396378, and a frame byte at +0x2d at 0x396e16. Eight bounded caller replays verify the aspect arguments and bypass branches plus still and menu argument assembly. Aspect enum values and XAVC S reachability remain open."
 evidence = ["E2880"]
+
+[[claim]]
+id = "C8169"
+entities = ["img.cc-lut"]
+status = "verified-offline"
+text = "Three ZV-E10 2.02 grid calls target offset 0x539280 (VA 0x63AFF280). The axes, 405-node permutation and chroma tables match the ILCE-6400 2.00 updater. Both pairs of readers passed 1,286 cases per build in Unicorn. Mode selection and effects on camera pixels remain open."
+evidence = ["E0902"]
+
+[[claim]]
+id = "C8170"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-physical"
+text = "E0895 records ILCE-6400 2.00 build 8.2.6.0 HD Mode 10 with 1920x1080 coded video and a 1920x1280 track header (C0295.MP4) and 4K Patch B v2 at 3840x2160 (C0302.MP4). The 4K comparison with stock C0301.MP4 found 1969 matching rows, 30 black rows and 161 wrapped rows. The final check found all 176 sites back at stock values."
+evidence = ["E0895:a6400"]
+
+[[claim]]
+id = "C8171"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-offline"
+text = "The E0895 estimate for 3080 active lines is 3080 × 2160 / 3376 ≈ 1970.6 output rows. The separate Patch B v3 QEMU test used 177 sites and reported in_h=4016 and v_step_q12=6888. The 28-site 5.1K-Safe v2 configuration specifies 3840x2160 coded video with a 3840x2560 track header. The closed QEMU clip was HD. E0896 records the later 4K camera clip C0310.MP4."
+evidence = ["E0895:a6400", "E0896:a6400"]

@@ -102,8 +102,8 @@ The `0x424`-byte shadow struct built by `0x63CD0EF0` / `0x63CD1002` is committed
 `[OFFLINE]` Because `0x635C8518` and `0x6375F740` parameterize horizontal and vertical `Q14` steps **independently**, a full-gate `3:2` sensor image maps into a stock `1920x1080` (`16:9`) container in two ways (`[INFERENCE]` `pre_bin_h` and `PAR 27:32` solver derived from the observed `hsiz_nr <= 2240` gate and independent `Q14` H/V step formulas):
 
 1. **Anamorphic 3:2 in `1920x1080` (`PAR = 27:32 = 0.84375`, `DAR = 3:2`):**
-   - Full `3:2` FOV is retained (`6000x4000` or `1996x1332` uncropped; or `5064x3376` / `4140x2760` horizontal 3:2 crop from 16:9 readout).
-   - `h_step_q14` and `v_step_q14` are decoupled (`v_step / h_step = (16/9) / (3/2) = 32/27`):
+   - The solver keeps `6000x4000` and `1996x1332` uncropped. From `6000x3376` it selects `5064x3376`. For `4896x2760` the ideal width is 4140 pixels, which the solver rounds up to 4144 for eight-pixel alignment.
+   - For an exact 3:2 crop, account for horizontal pre-binning when comparing the independent Q14 steps. The ideal ratio `v_step / (pre_bin_h * h_step)` is `32/27` before rounding.
      - `1996x1332 -> 1920x1080`: `pre_bin_h = 1`, `h_step_q14 = 17032` (`1.0396x`), `v_step_q14 = 20206` (`1.2333x`).
      - `6000x4000 -> 1920x1080`: `pre_bin_h = 3` (`rsz_in = 2000x4000 <= 2240`), `h_step_q14 = 17066` (`1.0416x`), `v_step_q14 = 60681` (`3.7037x`).
 2. **Native Square-Pixel 3:2 (`1620x1080` / `3240x2160`, `PAR = 1:1`):**

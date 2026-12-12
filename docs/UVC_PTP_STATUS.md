@@ -1,5 +1,22 @@
 # UVC + PTP: Consolidated Status and Continuation Plan
 
+**Physical checkpoint.** [Run B25](evidence/0471-b25-status-out-hang-forensics-status-handshake-window.md)
+recorded a five-second control-transfer timeout. The
+[status pre-arm candidate](evidence/0476-status-prearm-fix-build-audit-unicorn.md)
+passed static checks and Unicorn tests offline. Its effect on the camera is unknown.
+[Run B26](map/usb-ep0.md) requires explicit owner approval.
+
+## Earlier runs
+
+The next steps and candidate details below belong to their original runs.
+
+**Timing note.** Subtracting the logged class-entry times gives 5.005165 s
+for B5 (E0360) and 5.008 s for B8 (E0363).
+The B18 ring in E0392/E0393 gives 5.0111275 s between
+class entries and 5.0101815 s from GET completion to the next setup.
+E0396 gives 5.0090795 s and 5.0081945 s respectively. The distinction
+does not change the five-second timeout finding.
+
 **E0398 — Run B21: status OUT still 5.011 s; disconnect hook fired but synchronous restore hung:** [Record](evidence/0398-runb21-status-stage-and-disconnect-verdict.md). Early ring: GET data 138.358552 act=26, SET_CUR class 143.369746 (**5.011194 s later**) act=0; GET_DESCRIPTOR and GET_CUR have the same flg=02, so the difference is only status OUT. ev/trb fields still zero; no status-stage records. Disconnect hook ran (`DISCONNECT restore trigger started=0 in_flight=1`) but synchronous restore hung (battery pull). Next: deferred workqueue restore (wait `in_flight==0` in process context) and a real status-stage hook. B21 ETL 158,793,728 B saved. Suite 1312 OK.
 
 **E0395 — Run B19 reqflags fix: req+0x1a bit1 is read, but 5 s status wait remains; fix rejected:** [Record](evidence/0395-runb19-reqflags-fix-verdict.md). e0395 set `req+0x1a |=0x02` before class queue (Unicorn PASS); DWC3 complete_data 0x3180 reads bit1, but B19 ring: GET data actual=26 at 215.306000, SET class 220.313199 (**5.007199 s later**), SET actual=0. 5 s wait unchanged. 0x602b8ac8 is standard config/interface handling (wIndex1..3, gc+0x81), not GET status; clear_halt_ep0 only gc+0x83. Final MSC again required battery pull because rmmod/restore is not possible before switch. Flag fix is not carried forward; next: status-stage ring (0x29c/0x2a0, do_control_status, ep0state/next/TRB). Suite 1312 OK.
@@ -189,7 +206,12 @@
 
 **E0280 — F9-0: kernel map setup_req/gcw (offline+MSC):** [Record](evidence/0280-f9-0-kernel-symbols-setup-req-gcw.md): MSC `/proc/kallsyms` maps `0x602b95cc`=**`setup_req+0x128`** (shim BL patch), `0x602bbc54`=`make_config_desc`, `0x602b9464`=`setup_disconnect`, `0x602bd834`=`usb_gcw_stop`, `0x602bd7f8`=`usb_gcw_start`. App stillimage gadget create → `usb_gcw_stop/start`/`setup_disconnect` = UDC restart; config descriptor is patched, but PTP child is missing → fail is in gadget/function registration or enumeration timing.
 
-**E0279 — F9-0: stillimage gadget through gadgetcore ioctl (offline):** [Record](evidence/0279-f9-0-gadgetcore-create-ioctl.md): `CUsbGadgetStill::on_create` (`0xe874`) builds create-info struct (event callback pointers `proc_start_event`/`proc_stop_event`/`proc_set_halt_event`/`proc_clr_halt_event`/`proc_class_event`/`proc_vendor_event`) and calls `ioctl(fd=[svc+0x8c], cmd=0x403800e0, &creinfo)`.
+<a id="e0279-correction"></a>
+
+**[E0279](evidence/0279-f9-0-gadgetcore-create-ioctl.md) correction (offline).**
+In packaged `libInfraUsbCmn.so` (SHA-256 prefix `5338bafb`), `CUsbGadgetStill::on_create`
+at `0xe874` builds the callback structure. The load at `0xe8dc` reads the little-endian word
+`0x4038e000` from file offset `0xe900` for `ioctl`. This also corrects the value repeated in E0280.
 
 **E0278 — F9-0: liveview start gadget path (offline):** [Record](evidence/0278-f9-0-liveview-start-gadget-path.md): `actionSicdStart` (`0xae78`) calls `PTP_init` (`libptp 0xb9a6`) — ptpm monitor, without UDC; USB gadget framework in `libInfraUsbCmn.so`: `CUsbGadget::createGadget`/`CUsbGadgetStill::on_create` etc.
 
@@ -207,17 +229,22 @@
 
 **E0271 — F7: LCD liveview YES, PTP frame no; teardown stuck (physical):** [Record](evidence/0271-f7-liveview-active-no-ptp-frame.md): fixed probe `no_frame` (device_count1), but **camera LCD showed liveview** → app liveview state active, yet still no PTP frame → **gate is downstream** (PTP/Mtp `GetObject` reply or message dispatch). Teardown **stuck** (`DebuggerError -2`, no receipt); recovery battery; MSC healthy. PTP-probe teardown fails **2/3** vs **3/3 clean without PTP** → intermittent race.
 
-**E0270 — flag is set by internal param 0x1300; ready for final test (offline):** [Record](evidence/0270-liveview-flag-internal-param.md): `actionSetLiveViewStatus` (`0xb466`) reads MWF `ObjMsg` param **`0x1300`** (byte) via `GetParam`/`GetValue` and tail-calls `SetLiveViewStatus` → `s_LiveViewStatus`. Flag is an app-internal message parameter, not directly writable from host over USB; `GetLiveViewStatus` (event 17) only reads/reports.
+**E0270 — flag is set by internal param 0x1300; ready for final test (offline):** [Record](evidence/0270-liveview-flag-internal-param.md): `actionSetLiveViewStatus` (`0xb466`) reads MWF `ObjMsg` param **`0x1300`** (byte) via `GetParam`/`GetValue` and tail-calls `SetLiveViewStatus` → `s_LiveViewStatus`. Flag is an app-internal message parameter, not directly writable from host over USB; `GetLiveViewStatus` (dispatcher slot 24) only reads/reports.
 
 **E0269 — liveview gate flag (offline):** [Record](evidence/0269-liveview-gate-flag.md): `MrpwDeviceManager::GetLiveViewStatus` (`0xcd68`) returns GOT-indirect byte **`s_LiveViewStatus`**; writer `SetLiveViewStatus` (`0xccf4`): semaphore, stores flag, walks table step `0x668` for code `0xd221`, unlock; FSM action `actionSetLiveViewStatus` (`0xb466`).
 
-**E0268 — event table: liveview = event 17 (offline):** [Record](evidence/0268-dispatcher-event-table-liveview-17.md): `OsalSyncRcvMsgCb` calls `Msg2InfraRemoteEvent` (`0x9660`), `cmp#24`, then **`tbh` table at `0xa8b6`** (25 halfwords); decoded: **ev17→`0xa9ee` `GetLiveViewStatus` (case E)**, ev6→`GetPredictedMaxFileSize`, ev7→`ReqFileTransfer`, ev13→`actionControlDevice`, ev14→param check, ev16→`SetCapturedInfo`, rest exit.
+**[E0900](evidence/0900-infraremote-live-view-dispatcher-slot.md) correction to E0268 (offline).** In the ILCE-6400 2.00 updater’s
+`libInfraRemote.so` (`5e4685fb…`), the 25 halfwords at `0xa8b6` select
+`0xa8b6 + 2 × table[index]`. Slots 20–24 reach the five handlers labelled
+13–17 in [the original table](evidence/0268-dispatcher-event-table-liveview-17.md).
+Slot 17 exits at `0xaa4e`. Slot 24 reaches `0xa9ee` and calls `GetLiveViewStatus`
+at `0xaa06`. This alone does not establish which incoming request selects that slot.
 
 **E0267 — dispatcher switch and liveview case (offline):** [Record](evidence/0267-dispatcher-switch-and-liveview-case.md): `OsalSyncRcvMsgCb` (`0xa888`) selects branch via jump table; case A `0xa904` `GetCameraStatusAndMakeMsg`; B `0xa922` `actionControlDevice`; C `0xa93a` param check; D `0xa9d0` `GetPredictedMaxFileSize`; **E `0xa9ee` `GetLiveViewStatus` (`0xa2f6`)**.
 
 **E0266 — app dispatcher itself issues liveview GetObject (offline):** [Record](evidence/0266-app-dispatcher-issues-liveview-getobject.md): path `PTP queue[this+0x1c]` → `OsalSyncRcvMsgCbUsb` → `ObjMsg` → `SndASyncMsgToMe` (`0x9e74`) → `osal_snd_msg(sync queue[this+0x18])`; sync callback (GOT slot `0x19954`) = **`InfraRemoteUsb::OsalSyncRcvMsgCb`** (`0xa888`).
 
-**E0265 — PTP queue callback → async FSM (offline):** [Record](evidence/0265-ptp-queue-callback-forwards-to-fsm.md): `osal_reg_sync_msg_queue_cb` at `0x9d74` registers PTP queue `[this+0x1c]` with context `&this+0x10` and GOT callback `0x19924` → relocation `_ZN14InfraRemoteUsb19OsalSyncRcvMsgCbUsbEPvS0_` (`OsalSyncRcvMsgCbUsb`, `0xaa60`). Callback builds `MWF::ObjMsg` and tail-calls `SndASyncMsgToMe` (`0x8c74`) → app async message/FSM dispatcher.
+**E0265 — PTP queue callback → async FSM (offline):** [Record](evidence/0265-ptp-queue-callback-forwards-to-fsm.md): `osal_reg_sync_msg_queue_cb` at `0x9d80` registers PTP queue `[this+0x1c]` with context `&this+0x10` and GOT callback `0x19924` → relocation `_ZN14InfraRemoteUsb19OsalSyncRcvMsgCbUsbEPvS0_` (`OsalSyncRcvMsgCbUsb`, `0xaa60`). Callback builds `MWF::ObjMsg` and tail-calls `SndASyncMsgToMe` (`0x8c74`) → app async message/FSM dispatcher.
 
 **E0264 — InfraRemoteUsb queue lifecycle (offline):** [Record](evidence/0264-infraremoteusb-queue-lifecycle.md): ctor registers sync queue `[this+0x18]` (`osal_reg_sync_msg_queue_cb(...,&this+0xc,this)`) and PTP member `[this+0x1c]` (PTPT_register_callback). Destructor: `osal_unreg_msg_queue_cb([this+0x1c],[this+0x10])`, `osal_dynamic_id(0x49,0,[this+0x1c])`, drain `osal_rcv_msg_tmo` (0x9f6c = drain, not consumer), `PTPT_unregister_callback`. `setTimer` 0xa13c registers `OsalTimerCb` (timer, not PTP).
 
@@ -331,7 +358,7 @@
 
 **Cutover: November 8, 2026, up to E0207.** This is the starting point for continuing UVC/PTP work. Detailed sources, constraints, and physical records are in the linked evidence.
 
-## Goal and Current Boundary
+## Goal and E0207 boundary
 
 The goal is for Windows to recognize the a6400 as a UVC camera, with simultaneous Sony PTP/PC Remote control from our future programs. Sony's programs are not a requirement. We want real sensor video, with original camera decisions and behavior preserved.
 
@@ -345,7 +372,7 @@ By aligning the 56-byte `struct uvc_user_probe_info` ABI structure and introduci
 | [E0205](evidence/0205-physical-entry-hook-lifecycle-verified.md) | Safe install/retirement of native hook under stop scope on 4 cores | Activation of shared USB session |
 | [E0207](evidence/0207-first-physical-composite-pcremote-enumeration.md) | **First physical composite enumeration in PC Remote (`054C:0CAA`) as `USB Composite Device` with clean return** | Persistent installation of Windows drivers on composite children and sensor feeder |
 
-## Last Recorded Camera State
+## Camera state at E0207
 
 - Camera returned to **Mass Storage**. Debugger PID 791 responds.
 - Sony's `im.elf` is PID 149; pre/post checks find an identical set of **181 threads**, `TracerPid=0`, no crashes or kernel errors.
@@ -369,13 +396,15 @@ By aligning the 56-byte `struct uvc_user_probe_info` ABI structure and introduci
 | Physical entry hook and sync | Physically verified branch instruction placement at 0x602b8844, four-core cache sync, restoration of original `mov ip,sp`, standalone pinning and unpinning (1418 ms) without crash. [E0205](evidence/0205-physical-entry-hook-lifecycle-verified.md) |
 | **First composite enumeration in PC Remote** | **Fixed 56-byte descriptor ABI; runner survived warmboot, placed hook on 181 threads, activated `IOCTL_UVC_INIT` (ret=0); Windows recognized camera as `USB Composite Device (054C:0CAA)`; 30s session cleanly stopped and retired with zero side effects.** [E0207](evidence/0207-first-physical-composite-pcremote-enumeration.md) |
 
-## Latest Candidate and Checks
+## E0206 candidate and checks
 
-- Module: [usbg_video_a6400_shared_candidate.ko](../artifacts/native/uvc-ptp-module-e0206/usbg_video_a6400_shared_candidate.ko), **70,996 bytes**, SHA-256: `7adc42e6e981270860e4c383368d2df87a3851aa775f150792610d320aa49a6e`
-- Runner: [uvc_ptp_session_runner.elf](../artifacts/native/uvc-ptp-runner-e0206/uvc_ptp_session_runner.elf), **11,532 bytes**, SHA-256: `5afb579491907b0aa7e4ae3db1b09acd170b5207635b326e1e86b92d2850463d`
-- **605 project tests** pass in **15.605 s**.
+The paths below refer to local build outputs from E0206.
 
-## What Comes Next
+- Module: `artifacts/native/uvc-ptp-module-e0206/usbg_video_a6400_shared_candidate.ko`, **70,996 bytes**, SHA-256: `7adc42e6e981270860e4c383368d2df87a3851aa775f150792610d320aa49a6e`
+- Runner: `artifacts/native/uvc-ptp-runner-e0206/uvc_ptp_session_runner.elf`, **11,532 bytes**, SHA-256: `5afb579491907b0aa7e4ae3db1b09acd170b5207635b326e1e86b92d2850463d`
+- **605 project tests** passed in **15.605 s**.
+
+## Original follow-up plan
 
 1. **Aligning Windows Host drivers for composite sub-devices (`usbccgp.sys`)**:
    Since Windows binds `wpdmtp.inf` to `054C:0CAA` when the camera is non-composite, on composite enumeration Windows loads the Generic Parent Driver (`usbccgp.sys`), which creates two children:

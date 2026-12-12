@@ -1,5 +1,8 @@
 # SD ELF Loader -- SD card layout (`PRIVATE/SBOOT/`)
 
+This is the proposed SD ELF Loader layout. The current Mod Loader v2 card reader
+looks for `MLV2.TAR` and `MLV2.OFF` at the card root (`tools/native_camera/mlv2/card_read.c`).
+
 This folder holds the SD ELF Loader's *data*, not its code -- the loader
 itself (hook + `sd_elf_loader_core.sh` + ELF/note helper) lives on the
 camera's NAND; see `1_sd_elf_loader.md`. No mod-specific concepts live here

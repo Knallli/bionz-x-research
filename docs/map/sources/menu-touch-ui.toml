@@ -51,7 +51,7 @@ kind = "process"
 name = "ViewSettingMenu and .uxc menu containers"
 aliases = ["uxc", "CmnViewSettingNode", "Mode 67"]
 inventory = ["firmware.elf:nflasha15_unpacked/lib/viewUnified2.so"]
-summary = "Offline ViewSettingMenu/CmnViewSettingNode architecture, the uxc container format, the reconstructed node tree and the complete menu tree for mode 67 (ILCE-6400)."
+summary = "Offline ViewSettingMenu/CmnViewSettingNode architecture, the uxc container format and the reconstructed mode 67 tree. Its identification as the ILCE-6400 menu is inferred."
 
 [[entity]]
 id = "mod.mtf2-touch"
@@ -98,9 +98,25 @@ evidence = ["E0127", "E0128", "E0130", "E0131"]
 [[claim]]
 id = "C06"
 entities = ["ui.uxc-menu"]
-status = "verified-offline"
+status = "retracted"
 text = "The ViewSettingMenu/CmnViewSettingNode binary layout, the uxc container format and string resolution give a complete menu tree for mode 67 (ILCE-6400) with runtime limits and modification contracts."
 evidence = ["E0511", "E0512", "E0513", "E0514", "E0515"]
+superseded_by = "C0515"
+note = "E0515 section 3 labels the body identification as an inference."
+
+[[claim]]
+id = "C0515"
+entities = ["ui.uxc-menu"]
+status = "verified-offline"
+text = "The reconstructed mode 67 menu tree at 0x00b0fcec has six tabs and 188 leaf references. Mode 75 has six tabs and 186 leaf references."
+evidence = ["E0511", "E0512", "E0513", "E0514", "E0515"]
+
+[[claim]]
+id = "I0515"
+entities = ["ui.uxc-menu"]
+status = "inference"
+text = "The feature mix suggests that mode 67 is the ILCE-6400 main menu. E0515 did not observe the camera selecting that tree."
+evidence = ["E0515"]
 
 [[claim]]
 id = "C07"

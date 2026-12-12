@@ -6,13 +6,9 @@ Goal: run the official, unmodified α7C firmware from your own camera's flash du
 Built on the `sony-a6400` machine from *sony-a6400-research* (same BIONZ X /
 ARM-CXD900X0 SoC family) and the boot-flow lessons of *a5000-emulator*.
 
-**Status: Milestone 2: the stock camera app runs; there's a screen window, but it's still black.**
-The stock A7C kernel and all its drivers come up, av-cam (the camera core) runs, the camera
-application `im.elf` initialises every one of its ~40 subsystems, and there is a **root shell and live
-kernel console on UART0**. The emulator opens a 640×480 screen that follows the frames the UI sends to
-the GPU. It stays black for now: once init is done, the app decides the **power switch is OFF** and
-starts suspending, before it draws its first view. The power switch is reported by the power/front
-sub-microcontroller over a serial link that isn't emulated yet. See [Where it stops](#where-it-stops).
+**Status.** `./run.sh` defaults to full mode (`A7C_FULL=1`). The stock app reaches
+the shooting screen. The earlier black screen and power-off apply to the minimal
+boot (`A7C_FULL=0`). See [Where it stops](#where-it-stops) for the later camera error.
 
 ## What works (from the stock kernel's and app's own logs)
 | Stage | Result |
@@ -71,12 +67,11 @@ The terminal running `run.sh` is the camera's UART0: kernel messages, then a roo
 `A7C_STOCK_CONSOLE=1 ./run.sh` keeps it that way.
 
 ## Where it stops
-**Windows, one click: `start_a7c_full.bat`** (rebuild, memory card, start).
-`A7C_FULL=1 ./run.sh` (Windows: `run_emulator_wsl.bat A7C_FULL=1`) takes the camera app to its own
+On Linux or WSL2, `./run.sh` takes the camera app to its own
 screen: after about 20 s of emulated time (a few minutes on a PC) the firmware draws **"NO CARD"**
 and the focus-area marks, and stays on. That mode uses instruction-counted time (`-icount shift=2`),
 the frame-event model (evsel), the power micro's third status frame (slot C) and a memory-card
-reader on PCIe (no card inserted). Without `A7C_FULL` the app still powers itself off
+reader on PCIe (no card inserted). With `A7C_FULL=0` the app still powers itself off
 (`OFF_BY_KEY`) after its start-up, as before.
 
 Buttons (click into the emulator window first, hold each key about a second):
@@ -84,13 +79,12 @@ M = MENU, arrow keys = up/down/left/right, Enter = centre button, P = playback, 
 Delete = delete, R = movie, H = shutter half press, Space = shutter full press, [ and ] = control
 wheel, = and - = exposure compensation dial, C = C1, A = AEL, Up = DISP. Mode dial: 1 AUTO, 2 P,
 3 A, 4 S, 5 M, 6 MR1, 7 MR2, 8 MR3, 9 movie, 0 S&Q. MENU opens the camera's own menus.
-Memory card: `A7C_SD_IMAGE=out/sdcard.img` (create it with `create_sdcard_wsl.bat`, or `truncate -s 4G out/sdcard.img`);
-the camera detects it and offers to format it (formatting does not finish yet). Windows:
-`run_emulator_wsl.bat "A7C_FULL=1 A7C_SD_IMAGE=out/sdcard.img"`.
+For a blank virtual card, use a new image. Run `truncate -s 4G out/sdcard.img` only if that path is unused.
+Run `A7C_SD_IMAGE=out/sdcard.img ./run.sh`. The camera offers to format it, but formatting does not finish.
 Card with pictures (v1.20, experimental): `python3 tools/make_sdcard.py out/sdcard_photo.img` (FAT32,
 one test picture or `--image my.jpg`); the camera reads it but does not reach its first screen yet.
-Web panel (v1.17): `start_a7c_panel.bat` starts everything and opens http://localhost:8642 with the
-camera screen and its buttons (a click is a short press; also `python3 tools/a7c_panel.py` in WSL; `--card none`, `--env A7C_MODE_DIAL=A`).
+For the web panel, run `python3 tools/a7c_panel.py` and open http://localhost:8642.
+Use `--card none` to omit the card or `--env A7C_MODE_DIAL=A` to set the dial.
 
 3D camera: http://localhost:8642/3d draws a GLB model of the camera with the live screen on its rear
 LCD; MENU, Fn, AF-ON, the control wheel, ▶, 🗑, the shutter (press = half, hold = full) and the
@@ -107,10 +101,10 @@ assert at ~68 s are gone (`F304` stop rule, IIF0 SGC3, VPH AIF busy time, 43.157
 switches `A7C_SGC3=0`, `A7C_VPH_AIF_BUSY_US=0`, `A7C_SG_CLOCK_HZ=36000000` restore the old models).
 The shooting screen (P mode, battery, grid) now appears; a few seconds later «Camera Error» follows (cause open).
 Next: the Camera Error, the stock Drive Mode screen, card writes.
-On Windows: `rebuild_qemu_wsl.bat` builds (first time) or updates the WSL copy in `~/a7c-emulator`, and `run_emulator_wsl.bat` starts it. Details and next steps: `docs/A7C_BRINGUP.md` §7–8.
+See [bring-up notes](docs/A7C_BRINGUP.md) §§7–8 and the separate FW 2.03 Fn menu result in [E0889](../../docs/evidence/0889-ilce-7c-203-fn-shutter-and-capture-admission.md).
 
-Machine options: `submicro=FILE` (set by `run.sh`), `evsel=on` (frame events + timers; frame events
-currently fault), `evsel-sources=MASK` (which timing sources fire; `0` = timers only), `bootloader=off`.
+Machine options include `submicro=FILE` (set by `run.sh`), `evsel=on` (frame events and
+timers), `evsel-sources=MASK` (`0` for timers only) and `bootloader=off`.
 `units=off` (ADC, SA DSP cores and P2S are on by default). `run.sh` appends `A7C_MACHINE_OPTS` to `-M`; `A7C_ICOUNT=N` adds `-icount shift=N`. `-global cxd90014-evsel.start-ms=N` holds back frame events.
 Experimental: `handoff=FILE` / `A7C_HANDOFF_FILE=dump/live-mem-<time>/pa_20021000_handoff.bin` writes a
 captured bootloader hand-off page to PA 0x20021000 at reset; `A7C_SUBMICRO_FILE=FILE` uses other

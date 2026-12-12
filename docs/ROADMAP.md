@@ -102,6 +102,10 @@ but automatic shutdown save is still open
 ([E0573](evidence/0573-qemu-a6400-rear-panel-controls.md),
 [E0652](evidence/0652-qemu-a6400-late-black-screen-scanout-capture.md)).
 
+**Packaged inputs (2026-11-28).** [E0786](evidence/0786-qemu-f01-packaged-fsys-media-flows.md) verified playback and
+a new 6000×4000 JPEG after reopening virtual storage. The earlier capture
+limits above apply to the configurations described there.
+
 Unicorn updater and main-firmware boot (2026-11-19..20, [E0653](evidence/0653-unicorn-updater-child-cow-and-hwcap.md), [E0656](evidence/0656-unicorn-main-firmware-boot.md)):
 building on [E0533](evidence/0533-unicorn-native-thumb-userspace-continuation.md),
 `nflasha1` completes post-`uname` child/COW roundtrips and reconciles D16

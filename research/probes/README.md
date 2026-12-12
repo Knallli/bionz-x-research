@@ -27,10 +27,9 @@ The probe is a **reader**, with three separate levels:
    process metadata of PID 149, plus one bounded forward read of
    `/proc/osal/uipc`. It never opens a device node for I/O, never mmaps
    `/dev/mem`, never writes anything except `--out`, and issues no ioctl.
-2. **`--devmem PA LEN`** â€” compiled out by default (`PROBE_ENABLE_DEVMEM 0`).
-   When built in, it performs exactly **one** read of at most **4096** bytes.
-   There is no loop and no scan: a 16 MiB `/dev/mem` chunk read dropped USB and
-   rebooted the camera (AGENTS.MD, E0454), so bulk sweeps are banned outright.
+2. **Legacy `--devmem` option (disabled).** Its `read()` access is forbidden under
+   [current policy](../../tools/devmem_policy.py), even for one page. Do not enable it.
+   See [AGENTS.MD](../../AGENTS.MD) and [E0314](../../docs/evidence/0314-gpes-bar-irq-contract-engine-model.md) for the bulk-read reboot.
 3. **`--poll-get-jpeg N`** â€” an opt-in *camera-side transaction*, see the
    authorization caveat below.
 
@@ -140,6 +139,8 @@ limit, so a long poll sequence should be backgrounded
 (`exec "cd /tmp_bt && ./run_probe.sh --poll-get-jpeg 20 --i-understand-foreign-get-jpeg >/dev/null 2>&1 &"`)
 and the report fetched afterwards with `read`. The default observational run
 reads a few hundred kilobytes and normally finishes well inside the deadline.
+
+**SD mirroring requires separate authorization.** It writes to the card and falls outside standing read-only permission.
 `run_probe.sh --sd` mirrors the JSON and log to a writable vfat mount among
 `/mnt/sd`, `/mnt`, `/media/sd`, refuses any mount backed by `/dev/nflasha*`
 (internal flash) or `/setting`, and prints the mirror receipt with a read-back
@@ -151,7 +152,7 @@ comparison.
 
 | JSON field | What it answers |
 | --- | --- |
-| `identity.uptime` | reboot detection for the session; a reset after a read means the read was not safe [Â§3.5, E0297/E0454] |
+| `identity.uptime` | A reset after a read indicates an unsafe observation (E0297, E0314). |
 | `identity.version`, `cmdline` | kernel/ABI baseline for the `stat64` layout and syscall availability; `im.elf debug s g r u l i a lazy-global` style argv is *not* re-derived here |
 | `identity.devices` | character/block major names as the kernel currently reports them |
 | `modules[].name/size/refcount/state/address` | loaded-module surface: `dma330`, `usbg_cmn`, `osal_uipc` present; `usbg_video`/`usbg_audio` expected absent [Â§5.7, 0316] |
@@ -167,7 +168,7 @@ comparison.
 | `get_jpeg_polls[]` | per poll `{err, ready, size_shift, handle1, handle2}`: is the Scalar ring live and does a foreign poll see it â€” the decisive Â§5.1 question |
 | `get_jpeg_frame` | the one reply that reported ready: DMM `phys`/`size` from `OpenUnit` (bounded capacity evidence for Â§5.10) and every cleanup status |
 | `bounds` | the caps actually in force, the byte counts observed, and two provenance flags: `bulk_devmem_scan` (always `false` â€” no sweep ever happens) and `device_node_opened_for_io` (`false` in the default run; `true` only when `--devmem` or `--poll-get-jpeg` actually opened a device node) |
-| `devmem` (opt-in build) | one bounded â‰¤4096-byte `/dev/mem` window: `pa`, `len`, `bytes_read`, first bytes, errno. Never a sweep |
+| `devmem` (historical) | Records the requested range and any refusal. Current policy forbids the legacy read path. |
 | `notes` | free-text qualifiers: truncation, refusals, ambiguity, and the "authored offline, not run on hardware" statement |
 
 ### What this probe cannot answer

@@ -31,6 +31,7 @@ records = [
   "E0874",
   "E0880",
   "E0886",
+  "E0901",
   "E1816",
   "E1931",
   "E2128",
@@ -48,6 +49,7 @@ deep_reviewed = [
   "E0874",
   "E0880",
   "E0886",
+  "E0901",
   "E1816",
   "E2128",
 ]
@@ -392,9 +394,18 @@ evidence = ["E0869:spica"]
 [[claim]]
 id = "SPC26"
 entities = ["spica.unit"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "SPC35"
+note = "E0901 pairs each logged label with its original argument setup and corrects E0869 and E0880."
 text = """Disassembly of P2A diagnostic routines 0x63951538..0x639515c4 and 0x63951650..0x639516dc (format strings 0x63f20c38..0x63f20d05) proves 0xf301118c..0xf3011198 is the 4-word left-stripe 'YC: NR_STL0 CLAMP' register bank and 0xf311118c..0xf3111198 is the right-stripe 'YC: NR_STL1 CLAMP' bank (alongside YC: ARC0/1 Offset 0xf3000880/0xf3100880, NR_STL0/1 Offset 0xf3014a00..0c/0xf3114a00..0c, and SIG_STL0/1 Offset 0xf3000684/0xf3100684)."""
 evidence = ["E0869:spica"]
+
+[[claim]]
+id = "SPC35"
+entities = ["spica.unit"]
+status = "verified-offline"
+text = "In both P2A diagnostic routines the ARC clamp arguments are words loaded from 0xf301118c..0xf3011198 and 0xf311118c..0xf3111198. NR_STL clamp uses 0xf3014a00..0xf3014a0c and 0xf3114a00..0xf3114a0c. NR_STL offset uses 0xf3000684 and 0xf3100684. These are logger inputs only."
+evidence = ["E0901"]
 
 [[claim]]
 id = "SPC27"
@@ -420,9 +431,18 @@ evidence = ["E0874"]
 [[claim]]
 id = "SPC30"
 entities = ["spica.unit"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "SPC36"
+note = "E0901 corrects the attribution of the clamp values in E0874."
 text = """Disassembly of 0x6395103a identifies it as the dual-stripe 'YC: HEAD' diagnostic dumper (SNR_0/1, OPB_0/1, DCL_0/1 Clamp, ZDL_0/1 Offset, CHO_0/1) logging via 0x6393ff0c. A full 32-bit literal scan of av-cam.bin finds zero literal loads of 0xf3011204 or 0xf3111204; only 0xf301118c/1198 and 0xf311118c/1198 (NR_STL0/1 CLAMP) appear."""
 evidence = ["E0874"]
+
+[[claim]]
+id = "SPC36"
+entities = ["spica.unit"]
+status = "verified-offline"
+text = "The YC HEAD diagnostic at 0x6395103a logs via 0x6393ff0c. E0874 found no literal loads of 0xf3011204 or 0xf3111204. The words at 0xf301118c..0xf3011198 and 0xf311118c..0xf3111198 feed the ARC clamp diagnostics (E0901)."
+evidence = ["E0874", "E0901"]
 
 [[claim]]
 id = "SPC31"
@@ -476,8 +496,8 @@ id = "F03"
 title = "4K 3:2 Open Gate YC_PIN handoff"
 state = "in-progress"
 entities = ["spica.yc-pin", "spica.unit"]
-evidence = ["E0604", "E0605", "E0845:avcam", "E0846:avcam", "E0863", "E0869:spica"]
-next = """E0869 decodes all 3 P2B YC_PIN functions (0x6369ffcc, 0x636a9900, 0x6371483c) and proves 0xf301118c..198 / 0xf311118c..198 are NR_STL0/NR_STL1 CLAMP banks. Next: trace the indirect caller/vtable behind VphUpdateYuvCall 0x6371483c, ApiYcPinNoBase reply [sp+0x10], and the ENC_WAIT_ENCODE advance trigger."""
+evidence = ["E0604", "E0605", "E0845:avcam", "E0846:avcam", "E0863", "E0869:spica", "E0901"]
+next = """E0869 decodes all 3 P2B YC_PIN functions (0x6369ffcc, 0x636a9900, 0x6371483c) and E0901 corrects the ARC and NR_STL clamp labels. Trace the indirect caller/vtable behind VphUpdateYuvCall 0x6371483c, ApiYcPinNoBase reply [sp+0x10], and the ENC_WAIT_ENCODE advance trigger."""
 
 [[frontier]]
 id = "F04"

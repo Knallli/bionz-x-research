@@ -43,14 +43,9 @@ push) is the shortest way to sub-35 ms. The evidence says something more precise
    incomplete (see Â§8.2). It is the right **second** track because its ceiling is
    higher (removes the per-frame request entirely, gives a standard UVC device for any
    host), not the right **first** track.
-3. **Sub-35 ms glass-to-glass is not achievable by any transport choice.**
-   Every known producer is frame-based MJPEG at â‰30 fps (33.3 ms frame period;
-   descriptor interval 333,333 Ă— 100 ns). Realistic end-to-end is **â‰40â€“55 ms**.
-   The honest target is "â‰¤1.5 frame periods, â‰45 ms typical, measured p95". If
-   <35 ms is a hard requirement, it is a **producer-format research question**
-   (is there a non-frame-based liveview path on this SoC?), not a USB question.
-   The three levers that actually matter are host-only: pipeline the requests,
-   remove the client's 200 ms control settle, shorten decode/present.
+3. **Sub-35 ms glass-to-glass latency remains unproven.** At 30 fps a frame takes
+   33.3 ms. Transport alone cannot guarantee the target. Section 7 separates
+   assumptions about frame timing, transfer, decode and presentation.
 
 **Decision:**
 
@@ -73,7 +68,7 @@ control semantics, so the host app does not fork when B lands.
 | **Never crash `scalar`/`im.elf`** | Track A touches only stock PTP property/GetObject operations. Track B keeps the entry-hook publish/retire and verified-stop attestation protocol; USB mode is never switched while an overlay is active (E0340 reboot hazard). |
 | **No fabricated addresses** | Every constant is a message-ABI value from physically run code (feeder/runner) or a symbol confirmed live via `/proc/kallsyms` this round (Â§3.2). Nothing is hardcoded as a memory location; all buffers are discovered per session. |
 | **No placeholders/mock success** | Every offline component fails closed with explicit status codes. Camera-setting opcodes that have no decoded internal contract answer `ROUTE_PTP_HOST`/`CONTRACT_UNKNOWN`, never "applied". |
-| **<35 ms glass-to-glass** | Re-scoped honestly (Â§7): target â‰¤1.5 frame periods â‰45 ms typical p95. This is stated as a constraint on the *producer*, not something the transport can promise. |
+| **<35 ms glass-to-glass** | Section 7 models a target of at most 1.5 frame periods (50 ms at 30 fps). End-to-end p95 remains unmeasured. |
 
 ---
 
@@ -297,18 +292,15 @@ Measured/known terms, provenance in USB_GADGET.md Â§5.4:
 
 | Term | Value | Basis |
 | --- | --- | --- |
-| Frame quantisation (wait for the next complete frame) | 0â€“33.3 ms, avg â‰17 ms | 30 fps producer (descriptor interval 333,333; 24.6â€“30.8 fps measured) |
-| Camera-side encode/copy | unknown, assumed 2â€“8 ms | no repo measurement; encoder limits explicitly not claimed (E0144:25) |
-| Transport (140 KB over HS bulk) | 3â€“5 ms | 4.2 MB/s average need; bulk 512 B packets |
-| Host JPEG decode | 3â€“8 ms | assumption for SD 8 Gen 3 / libjpeg-turbo (not measured in repo) |
-| Host compose/present | 8â€“16 ms | 60 Hz display pipeline assumption |
+| Frame quantisation (wait for the next complete frame) | 0–33.3 ms, average about 17 ms | 30 fps producer (descriptor interval 333,333 × 100 ns, 24.6–30.8 fps measured) |
+| Camera-side encode/copy | assumed 2–8 ms | no repo measurement (E0144:25) |
+| Transport (140 KB over HS bulk) | 3–5 ms | 4.2 MB/s average need, bulk 512 B packets |
+| Host JPEG decode | 3–8 ms | assumption for SD 8 Gen 3 / libjpeg-turbo |
+| Host compose/present | 8–16 ms | 60 Hz display pipeline assumption |
 
-**Sum â‰33â€“70 ms, typical â‰40â€“55 ms.** A 33.3 ms frame period leaves ~1.7 ms of a
-35 ms budget for encode + USB + decode + present, which no transport change removes.
-The honest commitment is **â‰¤1.5 frame periods, â‰45 ms typical, measured p95**, with
-the host pipeline (pipelining, decode, present) as the only levers. If <35 ms is a hard
-requirement, the next research question is **producer format** (is there a
-non-frame-based liveview path on the CXD90045 SoC?), not USB.
+Adding these ranges gives **16–70.3 ms**. Fixing the frame wait at 17 ms gives
+**33–54 ms**. The design target of 1.5 frame periods equals 50 ms at 30 fps.
+The 45 ms figure was an estimate of typical latency. End-to-end p95 remains unmeasured.
 
 ---
 
@@ -405,7 +397,7 @@ camera responsiveness check, and any reboot recorded as a failure (not as a limi
 | P6 | internal `0x3A4A` setting route receiver unknown | static RE + read-only `/proc/osal/uipc` diff around a host control |
 | P7 | AF/touch/REC have no contract at all | untried Sony opcodes + UI-key table decode; explicit authorization |
 | P8 | Android UVC child claimability unknown | on-device descriptor/claim test |
-| â€” | `<35 ms` unreachable | re-scope to â‰¤1.5 frame periods; producer-format study if hard requirement |
+| — | `<35 ms` unverified | Compare measured latency with the 1.5-frame target. |
 | â€” | camera can hang/reboot on overlay teardown (E0296/E0277/E0340 history) | stage-gated teardown with attestation, receipts, battery-pull recovery |
 
 ---
@@ -435,5 +427,4 @@ camera responsiveness check, and any reboot recorded as a failure (not as a limi
 - **What is built and honestly unverified:** Track B â€” a camera-side daemon that can
   push MJPEG over composite UVC with a depth-1 queue, gated on one decisive probe
   (P1), one bridge defect (B3), one audit gap (B5) and explicit authorization.
-- **What is not promised:** <35 ms glass-to-glass. The evidence supports â‰45 ms typical
-  with a measured p95; anything better is a producer-format question.
+- **Glass-to-glass latency** remains a model estimate. The p95 still needs measurement.

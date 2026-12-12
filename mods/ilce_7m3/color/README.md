@@ -23,7 +23,7 @@ python mods/ilce_7m3/color/film_sims_3d/build_film_sims_3d.py   # -> film_sims_3
 python mods/ilce_7m3/color/recipe_lab/build_recipe_lab.py       # -> recipe_lab/build/RecipeLab.mod
 ```
 
-The builds are reproducible. Expected SHA-256 (E0869):
+E0869 recorded these reproducible builds before the later picker and movie changes.
 
 - `FilmSims3D.mod`: `da467de1fe9003fb21d0a9e664cd37b01241f0120c85a0c1f6a4e15578d7bfa0` (179,568 B)
 - `RecipeLab.mod`: `aa3d15f5c03b155d9c454864b03c9e454245c88e89b48dc128a67a6a5a245baa` (28,184 B)
@@ -65,19 +65,18 @@ on the host, use `banner/preview_compose.py`.
 - The owner saw ERR 22 in v3 and v4. With this recovery build it is gone on the camera (owner observation,
   E0867); it is also covered in Unicorn (I4b).
 
-## Preset key (E0869)
+## Preset key (E0869, updated in E0873)
 
 The carousel can be reopened from live view while the mod stays ON, without going through MENU:
 
-- Default preset key: **C1**. Pressing it reopens the carousel and applies nothing. OK (Center) fixes the
-  preset as before, and so does pressing the preset key again.
-- To change the preset key, open the carousel and press **C1, C2, C3 or AEL**: that key becomes the preset key,
-  and the caption shows `PRESET KEY · C2`. **Fn** in the open carousel sets it to **OFF**. The setting lives in
-  the mod's RAM state: it survives OFF/ON and is reset to C1 at camera power-off.
+- The default is **C1 DOBLE** ([E0873](../../../docs/evidence/0873-ilce-7m3-404-arrivederci-full-colour-matrix.md) §8). Press C1 twice within 600 ms to reopen the carousel.
+  OK (Center) confirms the preset.
+- In the carousel, choose C1 DOBLE, C2, C3, AEL or C4 LARGO. Fn selects OFF.
+  The selection survives a mod OFF/ON cycle and resets to C1 DOBLE at power-off.
 - While the carousel is closed, the preset key's press and release are swallowed only in live view. After
   MENU, Fn or Playback the key keeps its stock function, until a shutter half/full press, or a second press of
   the same MENU/Playback key.
-- **C1 DOBLE** is the default preset key: the first C1 press keeps its stock action (it reaches the camera
+- With **C1 DOBLE**, the first C1 press keeps its stock action (it reaches the camera
   unchanged); a second C1 press within 600 ms of the first becomes a shutter half-press (`0x15010022`, its release
   `0x15010021`), which leaves the screen the first press opened, and the carousel opens. The other id of that press
   and its last release are swallowed. A slower second press is a new first press; another key in between cancels;
@@ -121,3 +120,7 @@ mods now read the Picture Profile number with the stock viewUnified2 sequence (`
   They are not proven to be the movie path, so nothing hooks them. `hits_mask` (live and cap entries that ran)
   is logged every 3 s while the mod is armed, so a movie-mode log will show it.
 - Static only. A `film_sims_3d.log` / `recipe_lab.log` from movie mode, with PP Off, is still needed.
+
+**Later result.** The [E0870](../../../docs/evidence/0870-ilce-7m3-404-film-sims-3d-movie-colour-path.md) QEMU addendum traced Film Sims 3D pack v6 through
+table B state 4 during Movie REC with PP Off. The look reached `cc_out`. The emulator
+does not encode those pixels, so recorded color on a camera remains open.

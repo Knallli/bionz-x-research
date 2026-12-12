@@ -4,7 +4,7 @@ Use this four-pillar workflow instead of iterative cold-boot trial-and-error, ha
 
 ## 1. QEMU Snapshot / Instant-Resume (`savevm` / `loadvm`)
 
-Every `sony-a6400` peripheral device model implements deterministic `VMStateDescription` serialization. Capture booted machine + device state once (supporting `--env KEY=VAL` overrides and `--wait-for-log` for packaged boots on macOS and WSL2), then iterate in `< 1-2 s`:
+Snapshot coverage depends on the enabled devices. [E0791](evidence/0791-qemu-peripherals-vmstate-five-devices.md) verifies save and restore for five `PERIPHERALS=1` models. Other devices need their own round-trip checks. Capture booted machine + device state once (supporting `--env KEY=VAL` overrides and `--wait-for-log` for packaged boots on macOS and WSL2), then iterate in `< 1-2 s`:
 
 - **Capture a snapshot bundle (WSL2):**
   ```bash

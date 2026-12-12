@@ -26,11 +26,14 @@ Inventories of Sony binaries, not Sony binaries:
 ```
 research/firmware/elf_catalog.json     648 ELFs: name, size, e_type, DT_NEEDED
 research/firmware/prop_table.tsv       property keys -> type
-research/firmware/app_manifest.txt     the 174-library load order
-research/firmware/im_runtime_manifest.txt  the 97 libraries actually resident in im.elf
+research/firmware/app_manifest.txt     excerpt with 27 distinct library names
+research/firmware/im_runtime_manifest.txt  97 captured path strings, including a truncated libstdc
 research/firmware/tmonitor_trace.txt   the /proc/tmonitor RTOS trace
 research/firmware/libobj_exports.txt   520 export names
 ```
+
+See [the manifest comparison](02-service-shell.md#libimdbso-is-the-application-manifest)
+for the scope of the static and runtime lists.
 
 Filenames, sizes, symbol names, offsets and table geometry are facts about a
 program. The analysis scripts that generate them are tracked too, so every table

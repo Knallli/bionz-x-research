@@ -2,9 +2,9 @@
 
 This directory holds the packages built for the **public updater** build of
 `ILCE-6400` firmware `2.00` (`Update_ILCE6400V200.exe`, Sony CE Linux `8.2.5.7`). Sony shows this
-build as firmware 2.00, like the captured `8.2.6.0` build that `mods/open_gate/` targets, but its
-`av-cam.bin` and `libmpr.so` differ, so every hard-coded address moved. On this build the
-`ilce_6400` packages fail closed with `err=oril_hdr` and write nothing.
+build as firmware 2.00, like the captured `8.2.6.0` build. The two builds have different
+`av-cam.bin` and `libmpr.so` images. Check each mod's target. A mismatched ORIL header
+causes `err=oril_hdr` in mods that check it. See the shared-file exceptions below.
 
 | File | Menu name | Size (B) | SHA-256 |
 | :--- | :--- | ---: | :--- |
@@ -14,17 +14,15 @@ build as firmware 2.00, like the captured `8.2.6.0` build that `mods/open_gate/`
 | `MovieNR.mod` | `Movie NR` | `4,564` | `bbb0f391a3e147fd64d645087e163b4c317429cab3f8c5ee4524d465c0936f92` |
 | `DcvSoft.mod` | `DCV Soft 50%` | `2,344` | `481713ef0cf26278024125bd6a6a093a398564972813caed7a6595a55dca49c0` |
 | `SLog3Ext.mod` | `S-Log3 Ext` | `1,624` | `d7df39d4d9482d9d091527b3ccb6a1d788e08903222f4bf4ee0d70b073ba1f8b` |
+| `MenuTouchFull.mod` | `Menu Touch Full` (SMOD v2) | `3,856` | `c409e6a9456d4103cc0f324f05b57470c4adc36e00b2b9431996075d0c9f67c4` |
 | `ModsTabLook.mod` | `Mods Tab Look` | `2,000` | `72c981e1b1749b9364166278f919c2a81c96cc26fe7b2d45de0b3af397894f34` |
 | `ModsUI.mod` | `Mods UI` | `30,856` | `54da1513288111d73bf71b45d0d1298754cde9fb52641da6befc1e0b0cf2836e` |
 | `Cine422.mod` | `Cine422` | `8,160` | `89d94cbdf56bd9957b9ff33887ce0cc7d9c37b9bbf8b6757826fcf2fa5931ff2` |
 | `SilentShutterUnlock.mod` | `Silent Unlock` | `2,092` | `f7be17059c3e6cc0cacd7a13393d2fec9d0fd19113c8073e269ba486fcc61fd3` |
 | `Arrivederci.mod` | `Arrivederci` (tone curve only) | `1,692` | `a34256b880d2d798d33e3c2765c665149490764e85bb62ee996091a9d2b0ca13` |
-| [`WiFiSync.mod`](../wifisync/WiFiSync.mod) (in `mods/wifisync/`, one package for every body) | `WiFiSync` | `85,936` | `306b36dfc022e591464d4d751886fc02034307d0ac2a3330c17e40876b2d6c33` |
 
-`WiFiSync.mod` is not a port for this build: the one package carries a camera profile per body
-and build, this build's among them, and it ran on one ILCE-6400 `8.2.5.7` (owner's observation;
-[its README](../wifisync/README.md#install-ram-only)). The inputs and rebuild lines below are
-for the other files.
+[WiFiSync](../wifisync/README.md#install-ram-only) ships separately. Its shared package
+includes this build's profile. The owner's `8.2.5.7` observations cover earlier test builds.
 
 Inputs: `av-cam.bin` `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`,
 `libmpr.so` `40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12`.

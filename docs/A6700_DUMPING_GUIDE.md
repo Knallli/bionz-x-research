@@ -698,7 +698,7 @@ output as a text file:
 - `/proc/version`, `/proc/cmdline`, `/proc/cpuinfo`, `/proc/modules`, `/proc/iomem`, `/proc/mounts`,
   the kernel log (`dmesg`, not cleared), one status line per task;
 - the vendor directory `/proc/udm`: its listing, `gpio` (port registers) and `input` (key table);
-- for each user process: command line, status, memory map and one line per thread.
+- for up to 96 user processes, the command line, status, memory map and one line per thread.
 
 The list is fixed in the tool and each command is checked before it is sent. The mode reads no
 process memory, no `/dev/mem`, no device node and no debugfs file.
@@ -725,7 +725,9 @@ per query with `"rc": 0`.
 **Exit code 1 is expected** when the cleanup check fails (step 9). Judge the run by the query
 entries, not by the exit code.
 
-**Status:** VERIFIED twice on one body (E9566 sections 6 and 7).
+**Status:** VERIFIED on one body (E9566 sections 6–7). Queries succeeded in both runs.
+The first used the wrong process filter and exhausted the 96-PID limit on kernel threads.
+Only the corrected run captured application maps. Neither run confirmed its own cleanup.
 
 ### 6.3 Compare with an emulator boot
 

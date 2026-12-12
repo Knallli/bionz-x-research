@@ -20,8 +20,8 @@ Before working on a subject, query the knowledge map:
 ## The two emulators
 
 - **QEMU ([`emulators/qemu-a6400/`](../emulators/qemu-a6400/README.md)): full virtual camera.**
-  Boots all 4 CPU cores, eMMC partitions, 40 Linux kernel modules, `av-cam.bin` and the real camera
-  menu (`im.elf`) across the 8 modeled `CXD90045` bodies (`sony-a6400`, `sony-a6400a`, `sony-zve10`,
+  Boot and menu coverage varies by firmware and input set. The machine tests
+  check body traits across eight `CXD90045` models (`sony-a6400`, `sony-a6400a`, `sony-zve10`,
   `sony-a6100`, `sony-a6600`, `sony-a7c`, `sony-a7m3`, `sony-a7rm4a`). It has a live browser rear
   screen (`rear_panel.py`), a clickable virtual touchscreen, opt-in `BCM4339` Wi-Fi/Bluetooth,
   HDMI/CEC output, `AudioIp` DMA I/O, E-mount lens motors and mod hot-reload

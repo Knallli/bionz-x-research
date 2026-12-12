@@ -51,10 +51,9 @@ item.
 ## `libIMDB.so` is the application manifest
 
 `libIMDB.so` (37,044 B) exports only `IMDB_find_entry`, `IMDB_get_entries`,
-`IMDB_find_target_bit` and one data symbol, `imdb_raw`. It is not a settings
-database — its string table is **the complete load manifest for the camera
-application**: **174 libraries, 16 kernel modules, 22 paths**, in boot order,
-each with its `init`/`exit`/`sus`/`res`/`inact`/`act` entry points.
+`IMDB_find_target_bit` and one data symbol, `imdb_raw`. The [static inventory](02-service-shell.md#libimdbso-is-the-application-manifest)
+distinguishes the 174 bare `lib*.so` names from other shared objects, module
+names and paths. These counts do not measure runtime loading.
 
 `imdb_raw` is 132 bytes — 66 `u16`, of which nine are offsets into `.rodata`
 naming the modes:
@@ -69,7 +68,7 @@ naming the modes:
 there yields `LF`.) Decoding the table settles the mode-selection question with
 no camera involved.
 
-Head of the manifest:
+Examples from the static inventory
 
 ```
 libIMDB.so            the manifest itself
@@ -80,7 +79,6 @@ libInfraInterchipDatatrans.so
 libNVM.so             NVM_Initialize          <- the settings store
 libbackup.so          libSaveLoadSettings.so  libbkdmn.so
 libOnDemandLoader.so  odl_init                <- the plugin loader
-... 160 more
 ```
 
 Two application entry points appear: **`appFw.so` →

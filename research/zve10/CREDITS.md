@@ -25,7 +25,9 @@ contribution.
 © 2015 ma1co. This repository is a fork of it, and `LICENSE.txt` is theirs
 unchanged. They authored **260 of the 368 commits** here.
 
-Carried over from upstream:
+The original project included the following upstream material. This research
+import excludes the updater inputs and the legacy development certificate
+fixture. See the [handoff](docs/COLLABORATION_HANDOFF.md).
 
 | | |
 |---|---|

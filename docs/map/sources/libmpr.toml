@@ -593,9 +593,18 @@ evidence = ["E9569", "E0855"]
 [[claim]]
 id = "MPR22"
 entities = ["libmpr.m2d", "libmpr.get-picture-size"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "MPR186"
+note = "E2917 corrects the claim that every gate failure returns 5."
 text = "M2D's GetPictureSize +0x87F6AC is a 13-entry tbb: enums 0..12 map to 1280x720, 1440x1080, 1920x1080, 3840x2160, error, 720x480, 720x576, 640x480, 800x480, 640x360, error, error and 480x270; success returns 1 after writing both u16 outputs, and an enum above 12 logs and returns 0 without writing either. CnvRecQualityMBtoMPR +0x8B7B38 maps modes 1..12 through a 12-byte table to 0x36, 0x38, no store, 0x34, no store, no store, 0xC2, 0xC3, 0xBD, 0xBE, 0xC5 and 0xC5, with overrides (r4,mode)=(8,8) to 0xC4, a quality source in {0xE,0xF} with mode 4 or 7 to 0x33 or 0x31, and (r4,source,mode,r8)=(7,0xF,9,7) to 0xC1; modes 3, 5 and 6 clear the flag and leave the out word unwritten. EncOpen +0x87FAB0 runs six gates in order - GetPictureSize, +0x87F5F4, +0x87F64C, +0x87F5D8, +0x87F474 and +0x35F450 - writes [param+0x28] and [param+0x38] to the .bss globals 0xCEEBF4 and 0xCEEFE8, and returns 0 on success or 5 on any gate failure."
 evidence = ["E9570"]
+
+[[claim]]
+id = "MPR186"
+entities = ["libmpr.m2d", "libmpr.get-picture-size"]
+status = "verified-offline"
+text = "GetPictureSize at +0x87f6ac handles 13 enum slots and leaves both outputs untouched for values above 12. CnvRecQualityMBtoMPR at +0x8b7b38 leaves modes 3, 5 and 6 unwritten. The geometry helper at +0x35f450 is the last of six EncOpen calls. Its normal return value is discarded at +0x87fbb6 (MPR78)."
+evidence = ["E9570", "E2917"]
 
 [[claim]]
 id = "MPR23"
@@ -614,9 +623,18 @@ evidence = ["E0848"]
 [[claim]]
 id = "MPR25"
 entities = ["libmpr.m2d"]
-status = "verified-offline"
+status = "retracted"
+superseded_by = "MPR187"
+note = "The shared call order does not imply a common failure return on every path."
 text = "MprLibCore::EncOpen runs the same 6-gate order across ILCE-6400 2.00 (+0x87FAB0), ILCE-7M3 4.04 (+0x85DB9C) and ZV-1 2.01 (+0x8A3990), returning 0 on pass or 5 on any failure. Gates 2..4 are identical across all three bodies (Gate 2: {0:0, 1:1, 2:3, 3:2}; Gate 3: 15-entry tbb 0..14; Gate 4: 0->2, 1->3, else 0), while Gate 5 validates 21 discrete u32 selectors on ILCE-6400 2.00 and ZV-1 2.01 ({0x6..0x400000}) and 20 on ILCE-7M3 4.04 ({0x6..0x200000}, omitting 0x400000)."
 evidence = ["E0848", "E2882"]
+
+[[claim]]
+id = "MPR187"
+entities = ["libmpr.m2d"]
+status = "verified-offline"
+text = "EncOpen uses the same six-call order in ILCE-6400 2.00, ILCE-7M3 4.04 and ZV-1 2.01. Gate 5 accepts 21 selectors on the ILCE-6400 and ZV-1 and 20 on the ILCE-7M3, which omits 0x400000. E2917 checks the final return handling on the ILCE-6400 only."
+evidence = ["E0848", "E2882", "E2917"]
 
 [[claim]]
 id = "MPR26"

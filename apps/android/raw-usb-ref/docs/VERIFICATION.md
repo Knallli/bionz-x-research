@@ -106,6 +106,10 @@ and ≈1400 inserted lines written concurrently by other workstreams, and no fil
 `tests/` and no import into the Python package, so it cannot move that number in either
 direction.
 
+**Current JNI signatures.** `nativeRender` returns JNI `jlong` (Kotlin `Long`).
+Zero means a draw, one means no new frame, and negative values indicate errors.
+The counter at index 5 still signals new frames.
+
 ### 2.4 Read-only cross-check against the native JNI implementation
 
 The native workstream's `app/src/main/cpp/jni_bridge.cpp` appeared while this client was being
@@ -305,7 +309,7 @@ the path is selectable, labelled UNVERIFIED, and never presents a black surface 
 After any change to this tree, run both:
 
 ```powershell
-.\venv\Scripts\python.exe android\raw-usb-ref\tools\verify_structure.py
+.\venv\Scripts\python.exe apps\android\raw-usb-ref\tools\verify_structure.py
 .\venv\Scripts\python.exe -m unittest discover -s tests -q
 ```
 

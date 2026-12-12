@@ -80,7 +80,11 @@ Optional but relevant:
 * `--producer-admission` — adds the opt-in `0x4008f004` admission ioctl. The
   daemon does **not** use it (it validates in userspace and then calls UPDATE).
 
-## 3. Open boundary B5 — transport builds cannot be audited
+## 3. Historical B5 audit limitation
+
+**Superseded.** `resolve_audit_mode` now distinguishes enumeration and transport
+manifests. [E0350](../../../docs/evidence/0350-trackb-transport-enumerates-but-renderstream-fails.md) records a transport audit with 117 checks, eight skips and
+no failures. Sections 3 and 4 below preserve the original diagnosis as historical context.
 
 This is the first blocker, and it is offline.
 
@@ -107,7 +111,11 @@ argument validation, START-bridge target, ENABLE→UPDATE ordering) has to be
 written and pass offline first. The daemon in this directory does not change
 that; it only removes the *userspace* excuse.
 
-## 4. Open boundary B3 — the ENDPOINT defect that stops the stream
+## 4. Historical B3 endpoint mismatch
+
+**Superseded.** The shim now derives the bulk-IN address from the active descriptor.
+The selector passed 15/15 offline cases in E0350. The camera enumerated without
+delivering samples. The later [E0476](../../../docs/evidence/0476-status-prearm-fix-build-audit-unicorn.md) candidate was verified offline only.
 
 The transport builds **bind but produce no samples**. The best-supported cause is
 a descriptor/bridge mismatch:
@@ -151,11 +159,10 @@ Rules that follow, and that the daemon is built around:
    Mass Storage only after the module is unloaded and the receipt is read.
 2. **`/tmp_bt` does not survive a reboot.** The receipt must be written and read
    back before any step that can lose enumeration.
-3. **The daemon never changes mode, never writes flash, never touches SD.**
-   Its only write scope is `/tmp_bt` (the log enforces the prefix) plus the
-   in-RAM device node it may create.
-4. **A stop attestation failure parks the process** instead of retrying
-   cleanup; a blind retry is how an unknown kernel state becomes a crash.
+3. The daemon does not change modes or write flash. Its default write scope is `/tmp_bt`. Optional SD logging is a separate write and
+   requires explicit authorization.
+4. A failed stop attestation triggers bounded recovery, then parking if the
+   state remains unresolved ([E0358](../../../docs/evidence/0358-offline-ep0-queue-target-and-park-recovery.md)).
 
 ## 6. RAM-only deployment and the mandatory receipt protocol
 
@@ -180,9 +187,8 @@ commands and verifies the binary hash, but never executes anything.
 
 ## 7. Module identity discipline
 
-Never invent a module hash. The only transport hash retained in the evidence
-base is `9a79fd2ee305640b732e10422f14b91f4f6fdb35161a4be83d3e4cf1b4fd940b`
-(73,052 B, `USB_GADGET.md` §4.3) — and that build is precisely one of the
-unauditable `start_probe_only: false` artifacts discussed in §3. Treat any
-module whose audit hash is missing or mismatched as **not deployable**, and
-record the hash you actually pushed in the session receipt.
+The original `USB_GADGET.md` §4.3 example (73,052 B,
+`9a79fd2ee305640b732e10422f14b91f4f6fdb35161a4be83d3e4cf1b4fd940b`)
+predates the audited transport builds. Each module needs its own matching audit.
+A missing or mismatched audit blocks deployment. Keep the actual module identity
+in the session receipt.

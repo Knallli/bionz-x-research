@@ -9,7 +9,7 @@ than leaving one out.
 | | Source build | Target build |
 | :--- | :--- | :--- |
 | Model / firmware | <e.g. ILCE-6400 2.00> | <e.g. ILCE-6100 3.00> |
-| `TargetProfile` | `src/a6400/targets/<id>` | `src/a6400/targets/<id>` |
+| `TargetProfile` | `src/a6400/targets/bodies/<target_id>.py` | `src/a6400/targets/bodies/<target_id>.py` |
 | Files the mod touches (path, size, SHA-256) | | |
 
 The kit or mod must refuse to run when the target files do not match these hashes.

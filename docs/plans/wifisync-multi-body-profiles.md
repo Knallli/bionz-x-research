@@ -1,13 +1,15 @@
 # Plan: one WiFiSync mod for several bodies and builds (camera profiles)
 
-Status: proposal, for discussion before any code PR. Feedback welcome on every point below.
+This is the original proposal. WiFiSync now selects from generated camera profiles
+at runtime. See the [porting guide](../WIFISYNC_PORTING.md) for current behavior.
+
 Plans are not evidence: every fact below is in an existing record, in a record proposed alongside
 this plan (E2763 to E2766), or in the record that comes with the WiFiSync suspend fix (E2760). Each
 record says how the fact was checked.
 
 ## Why
 
-Today WiFiSync's per-body values are compile-time constants in the `TARGET_*` blocks of
+When this plan was written, per-body values were compile-time constants in the `TARGET_*` blocks of
 [`mods/wifisync/wifisync_mod.c`](../../mods/wifisync/wifisync_mod.c). They cover:
 
 - the library sizes and first-4-KiB FNV pins;

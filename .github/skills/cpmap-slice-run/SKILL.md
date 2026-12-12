@@ -66,8 +66,9 @@ firmware byte, string text or disassembly listing.
    python -m tools.research.ci_check --summary
    ```
 
-6. **Record and ship.** Write or extend an evidence record (`docs/evidence/95xx-*.md`: inputs and identities, exact
-   commands, [O]/[I]/[U] labels, failures kept, next boundary), update `docs/map/sources/qemu-a6700.toml` for new
-   claims, then update the hub's progress table and resume list. Commit on a branch and open a pull request that
-   states the slice, the verifier result and the new percentage. Changes to files shared with other projects
+6. **Record and ship.** Use an available evidence ID under `docs/evidence/`. Record input identities,
+   commands, [O]/[I]/[U] labels, failures and the next boundary. Add static census claims to
+   `docs/map/sources/a6700-cp.toml` and QEMU execution claims to `docs/map/sources/qemu-a6700.toml`.
+   Update the hub and rerun the map build and check. Report the slice, verifier result and new
+   percentage in the PR. Changes to files shared with other projects
    (`README.md`, `docs/INDEX.md`, `.github/workflows/`, `AGENTS.md`) go in a separate pull request.

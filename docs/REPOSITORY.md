@@ -1,13 +1,15 @@
 # Repository layout
 
-The root holds standard project files and ten directories. Each directory answers one
+The root holds standard project files and twelve directories. Each directory answers one
 question: *what is it for?*
 
 ```text
 .github/     CI, release workflows, issue/PR templates
 apps/        programs people run: Look Lab, LUT converter, Android clients, camera daemon
+containers/  optional Linux research tools and wrappers
 docs/        guides, knowledge map, dated evidence records
 emulators/   QEMU machines (sony-a6400 family, a6700, a6000)
+installer/   desktop packaging and installer scripts
 mods/        camera mods and the Mod Loader v2 payloads
 research/    preserved prototypes, read-only probes, telemetry captures
 scripts/     launchers and build scripts (.bat/.ps1 with .sh twins)
@@ -82,7 +84,7 @@ environment variables. See [HOST_SWITCHING.md](HOST_SWITCHING.md).
 
 ## Verification scope
 
-`tests/test_repository_layout.py` enforces this layout: the ten top-level directories exist, no
+`tests/test_repository_layout.py` enforces this layout: the twelve top-level directories exist, no
 moved directory is tracked at its old place, no forwarding shims or launchers return to the root,
 the moved assets live under `docs/`, and the launchers keep their `%~dp0..` /
 `$PSScriptRoot`-parent resolution. `tests/test_target_profiles.py` and

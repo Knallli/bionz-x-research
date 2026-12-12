@@ -16,8 +16,8 @@ after generating the inventory and guest-layout reports, using the project envir
   VFAT/EXT2 metadata, threads/TLS and the syscall layer. Every contract is opt-in and
   fails closed at its evidence boundary.
 - `targets/`: `TargetProfile` schema, fail-closed evidence validation and the multi-device
-  registry (`ilce_6400` verified, `zv_e10` reference chain, explicit stubs for other
-  bodies). See [ADDING_A_BIONZX_CAMERA](../../docs/ADDING_A_BIONZX_CAMERA.md).
+  registry (`ilce_6400` verified and seven reference profiles, including `zv_e10`).
+  The default registry has no unverified stubs. See [ADDING_A_BIONZX_CAMERA](../../docs/ADDING_A_BIONZX_CAMERA.md).
 - `visualization/`: the treemap status renderer and its data provider.
 - `images/`: immutable input inventory and patch overlays.
 - `machine/`: evidence-backed platform configuration.

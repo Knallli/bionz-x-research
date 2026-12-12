@@ -2,11 +2,11 @@
 
 | | |
 | :--- | :--- |
-| **Status** | **Verified on camera (device tested, Flagship):** `ILCE-6400` 2.00 (`8.2.5.7`, Mod Loader v2 — `FilmSimulations.mod` 13 looks + `KEY_POWER_OFF` H01 auto-restore + `FilmPost.mod` Follow-mode single-shot / RAW+JPEG burst / detach in [E0822](../../docs/evidence/0822-a6400-8257-physical-hardware-filmsims-and-mlv2-post-menu-fix.md), Movie `PP8` 13 looks in [E0823](../../docs/evidence/0823-a6400-8257-physical-hardware-movie-film-sims.md)). **Emulator only:** `ILCE-6400` 2.00 (`8.2.6.0`, Unicorn + packaged QEMU Follow-mode IPC [E9316](../../docs/evidence/9316-m4-filmsims-round4-hardening-and-qemu-follow-ipc.md)), `ILCE-6400A` 1.01 (`FilmPost_ilce6400a.mod`), `ILCE-7C` 2.03 (`mods/ilce_7c_203/FilmSimulations.mod`, Unicorn [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)), `ILCE-7M3` 4.04 (`mods/ilce_7m3/FilmSimulations.mod`, Unicorn [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)) |
-| **Tested on** | `ILCE-6400` 2.00 (`8.2.5.7`, `oril_id 644d3380`), 2026-12-02 ([E0822](../../docs/evidence/0822-a6400-8257-physical-hardware-filmsims-and-mlv2-post-menu-fix.md), [E0823](../../docs/evidence/0823-a6400-8257-physical-hardware-movie-film-sims.md)) |
+| **Status** | FilmSimulations has camera results on three bodies. FilmPost Follow mode was tested on ILCE-6400 `8.2.5.7`. See [Supported Targets](#supported-targets) for the tested builds and modes. |
+| **Tested on** | ILCE-6400 2.00 (`8.2.5.7`), ILCE-7C 2.03 and ILCE-7M3 4.04 (stills only for LCC1) |
 | **Author** | [taylptrsn](https://github.com/taylptrsn) |
-| **Known issues** | `FilmSimulations.mod` hooks `EventManager::push` so it cannot be ON alongside another `EventManager::push` mod (`tgl_err 2`); Movie `PP8` recorded MP4 color parity and Movie `PP Off` hardware verification remain open ([E0823](../../docs/evidence/0823-a6400-8257-physical-hardware-movie-film-sims.md)) |
-| **Not tested yet** | Physical camera runs on `ILCE-6400` `8.2.6.0`, `ILCE-6400A` 1.01, `ILCE-6100` 1.00, `ILCE-7C` 2.03, and `ILCE-7M3` 4.04; recorded MP4 parity in Movie `PP8` on `ILCE-6400` `8.2.5.7` |
+| **Known issues** | Enabling a second `EventManager::push` hook alongside `FilmSimulations.mod` gives `tgl_err 2`. Live-view checks do not establish recorded MP4 color parity. |
+| **Not tested yet** | Physical runs on ILCE-6400 `8.2.6.0`, ILCE-6400A 1.01 and ILCE-6100 1.00. The ILCE-7M3 LCC1 movie path remains open. |
 | **How to revert** | Toggle OFF in `MENU → Mods`, or power off (RAM-only; automatically restores stock Photo `COLOR_A0_PA` and Movie tables on `OFF` and `KEY_POWER_OFF`, hazard H01) |
 | **What to send back** | Camera model/firmware, `/tmp_bt/mods/film_sim_live.log` (and `film_post.log`), and paired Stock vs Look `.ARW`/`.JPG` captures via a [physical test report](../../.github/ISSUE_TEMPLATE/physical-test-report.yml) |
 
@@ -29,13 +29,15 @@
 
 ## Supported Targets
 
+These results apply to the builds in the cited records. The current 103,144-byte full-frame files differ from those builds.
+
 | Target | Build | Status |
 | :--- | :--- | :--- |
-| `ILCE-6400` 2.00 (`8.2.5.7`) | `mods/film_sims/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Verified on camera (device tested)** ([E0822](../../docs/evidence/0822-a6400-8257-physical-hardware-filmsims-and-mlv2-post-menu-fix.md), [E0823](../../docs/evidence/0823-a6400-8257-physical-hardware-movie-film-sims.md)) |
-| `ILCE-6400` 2.00 (`8.2.6.0`) | `mods/film_sims/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** (Unicorn + QEMU Follow-mode IPC, [E9316](../../docs/evidence/9316-m4-filmsims-round4-hardening-and-qemu-follow-ipc.md)) |
+| `ILCE-6400` 2.00 (`8.2.5.7`) | `mods/film_sims/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Verified on camera** for 13 still looks, power-off restore and FilmPost Follow mode ([E0822](../../docs/evidence/0822-a6400-8257-physical-hardware-filmsims-and-mlv2-post-menu-fix.md)). [E0823](../../docs/evidence/0823-a6400-8257-physical-hardware-movie-film-sims.md) covers the separate `MovieFilmSims.mod` PP8 build. [E9316](../../docs/evidence/9316-m4-filmsims-round4-hardening-and-qemu-follow-ipc.md) tested Follow-mode IPC in QEMU. |
+| `ILCE-6400` 2.00 (`8.2.6.0`) | `mods/film_sims/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** ([Unicorn target selection](live_picker/test_mod_v2_unicorn.py)) |
 | `ILCE-6400A` 1.01 | `mods/film_sims/film_post_mod/FilmPost_ilce6400a.mod` | **Emulator only** |
-| `ILCE-7C` 2.03 | `mods/ilce_7c_203/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** (Unicorn, [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)) |
-| `ILCE-7M3` 4.04 | `mods/ilce_7m3/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** (Unicorn, [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)) |
+| `ILCE-7C` 2.03 | `mods/ilce_7c_203/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **FilmSimulations on camera** in stills and Movie live view with PP Off and PP8 ([E0888](../../docs/evidence/0888-ilce-7c-203-automated-filmsims-verification.md) §5). FilmPost has offline checks ([E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md)). |
+| `ILCE-7M3` 4.04 | `mods/ilce_7m3/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **FilmSimulations on camera** for LCC1 stills only ([multi-body results §6](../../docs/evidence/notes/2026-12-08-multibody-liro-cc-and-zerotouch-learnings.md#6-remaining-open-items)). Movie LCC1 remains open. FilmPost has offline checks ([E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md)). |
 | `ILCE-7RM4A` 1.13 | ISP Studio `--targets a7rm4a_113` (with `MenuTouchFull`) | **Verified on camera (device tested):** all 13 looks selectable in live view over the USB-chunk volatile route ([E0904](../../docs/evidence/0904-ilce-7rm4a-113-filmsimulations-on-hardware.md)) |
 
 ## Install & Usage

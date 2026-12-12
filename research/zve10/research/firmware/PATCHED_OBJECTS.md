@@ -101,5 +101,5 @@ Sony's expression, and they are the actual output of the work:
 
 Anything that is Sony's *code* or Sony's *data* stays out.
 
-See [`docs/reference/09-provenance.md`](docs/reference/09-provenance.md) for the full boundary,
+See [`docs/reference/09-provenance.md`](../../docs/reference/09-provenance.md) for the full boundary,
 including the upstream material that was already published before this work.

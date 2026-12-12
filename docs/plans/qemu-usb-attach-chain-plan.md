@@ -5,7 +5,11 @@
 
 ---
 
-## Current Baseline & Exact Stopping Boundary
+## Historical baseline and stopping boundary
+
+[E0818](../evidence/0818-qemu-stock-pc-remote-ptp-session-on-packaged-inputs.md) later verified the stock PC Remote gadget with packaged
+ILCE-6400 inputs and `IDT_CAM` in QEMU. The host opened a PTP session and
+read back a white-balance change. MSC and full detach coverage remain separate.
 
 1. **Already working in QEMU (`E0580`–`E0588`):**
    - QMP `usb-vbus=true` (`USB_VBUS_TEST=1`, `USB_CID_HIGH=1` in `emulators/qemu-a6400/qemu-overlay/hw/arm/sony_a6400.c`) updates `0xF2920010` (`0x2 -> 0x3`) and pulses `IRQ 230`.

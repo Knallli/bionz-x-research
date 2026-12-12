@@ -5023,11 +5023,11 @@ next = "Not on the hang path: E9622 shows the AP writes K = 0 for every panel mo
 
 [[frontier]]
 id = "F31"
-title = "With cp-vph-pnl-frame=on the co-sim stops at the first large Icdt OSD transfer on link transport capacity (harness errors at epochs 40703 without a barrier and 40715 with one; E9646). The osdTrans hand-off (F31-H2) and the doorbell line contract (F31-H7) stay open (E9647). Notes and commits call this frontier F30; the map's F30 is the older panel-reverse item."
+title = "F31-H18 remains open. In the e9772-c1 co-simulation the lens interface reached state 0x13 with sub-state 0xB. Rung e9772c-e36004 shows module 3 answering 0x320 to 0x323. The earlier E9646 link backlog was fixed. The notes, commits and gate file cited in E9646 and E9647 called this frontier F30."
 state = "open"
-entities = ["qemu.a6700-cp-link-transport", "qemu.a6700-pciedma", "qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-cp-vph", "qemu.a6700-cp-vdf"]
-evidence = ["E9644", "E9646", "E9647"]
-next = "Transport flow control in the emulator and harness: drain or pace the link queue while paused, never drop or reorder frames (F31-H1, friction F-142). Then one finding run past epoch 40715 on the E9647 gates (F31-H2 discriminators D1 to D4). F31-H6 (rate conflict, C9307) and F31-H7 (hardware stage) stay open."
+entities = ["qemu.a6700-cp-link-transport", "qemu.a6700-pciedma", "qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-cp-vph", "qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
+evidence = ["E9644", "E9646", "E9647", "E9768", "E9769", "E9770", "E9771", "E9772"]
+next = "H16 and H17 are decided. Capture status byte 2 can also be set by pending flags (E9772 section 2). Trace the writers of 0x194FD18 with the ms-lg overlay and modelled empty mount. For event 1 at 0x3FD7BC, sub-state 8 also requires 0x194FD49 = 1 and a return of 2 from 0x3FE3C0 to advance."
 
 [[hazard]]
 id = "H28"
@@ -6385,7 +6385,9 @@ evidence = ["E9767"]
 [[claim]]
 id = "C9369"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9371"
+note = "E9768 decided F31-H14. C9370 identifies the store and C9372 records the result with the ms overlay."
 text = "E9767 next blocker [O, run e9767-c3; U where marked]: after 0x409D the AP step continues (ELF return sites 0x33F68E4, 0x33F690C ran; CP dispatches 0x4000 with a deferred reply at ~35333 and 0x4072 at ~35340) and then blocks in 0x3598A84 -> 0x360278C, a synchronous request {type 0, id 0x3003, arg} to CP queue 0x90030001 sent at ~35342: its return site ELF 0x33F6920, the 'EV CamReady' log and the await return ELF 0x3402650 never ran to epoch 38000 [O-neg]. CP: ReceiverTaskFunc 0x4A7DC4 routes type 0 to the capcon businessif 0x4AA3AC ('CapconExec'), id 0x3003 -> event code 2 (0x4AA460) posted to queue 0x900302D9; tsk_capcon_sequence 0x4AA9E0 -> event dispatcher 0x4A81D8 -> handler 0xB03D54 took its accepted path (0xB03DB6, 0xB03DD6, 0xB03E18) at ~35344. CapconReply 0x4AA6C4 never ran; its caller in the per-HS reply step 0xB03798 runs only when 0xB03036() returns a pending id, and the blocks 0xB037A6..0xB037BA never ran in 152 calls [O-neg]. [U] the meaning of request 0x3003, what the capcon sequence does for event code 2 and what makes a reply pending; the unit-0 event 0x19 handler 0x4CB300, the unit-1 input-23 handler 0x4CB4A8 and the unit-2 input-0x13 handler 0x4D07E8 have 0 hits (those inputs are not modelled)."
 evidence = ["E9767"]
 
@@ -6427,7 +6429,9 @@ evidence = ["E9769"]
 [[claim]]
 id = "C9375"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9376"
+note = "E9770 corrected the register attribution. E9771 identified the SYS_EVENT sender in C9378."
 text = "E9769 [O; U where marked]: mailbox 0xC001BD is subscribed at SYS_EVENT class 7 (0x16E7458). The dispatcher 0x1E3494 sends class-7 events to 0xC001BD (and 0x90C00857) only while byte 0x1A16D46 is 2 or 3 (set by op 3 / op 4 messages); the byte has no store in the run. This corrects E9550, which read the byte as a log selector only. Class 7 comes from event ids 7 / 8 = ISR stubs 0x6A7A4E / 0x6A7A9A = INTID 0xCA (REF_HD_X2) / 0xCD (REF_24_X2) (INTNO rows 0xE8B768 / 0xE8B74C); neither ran [O-neg]. The REFHD generator registers (+0x840..+0x854 [I by name order]) are never accessed and the enable accessor 0xB7F5AA has only debug-command callers [O]. [U] the hardware source and period of INTID 0xCA / 0xCD and the sender of op 3 / op 4. No model exists."
 evidence = ["E9769"]
 
@@ -6441,7 +6445,9 @@ evidence = ["E9770"]
 [[claim]]
 id = "C9377"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9378"
+note = "The E9770 search missed av-cam.bin. E9771 decided F31-H16. The e9770-r1 observations still apply to that run."
 text = "E9770 [O, run e9770-r1 from rung e9768k-e34002, epochs 34002..37000, cp-mtg-ref-tick=on; U where marked]: both reference ISR stubs run (0x6A7A4E x179, 0x6A7A9A x143; the firmware had enabled both INTIDs), class 7 is dispatched and reaches genlock 0x2283F0 and MTG::FinishChangeClock x179. [O-neg] the MTG mailbox 0xC001BD is not served: the state-byte test 0x1E3728 is reached x179 with no send, byte 0x1A16D46 has no store, dispatcher ops 3 / 4 and the time-stamp sender 0x6A7EC4 never run, and module 1 still answers 0x100. The byte belongs to a time-stamp exchange: op 3 = start (0 -> 1), ISR then sends time stamps to the remote queue 0x80C2019F, op 4 = acknowledge (-> 2). [O-neg static] no retail CP or AP code sends op 3 / 4 by a constant queue id. [U] the first sender of op 3 (F31-H16). A fenced probe (never evidence) with the byte at 2 schedules the clock change and receives one op 4 from the AP."
 evidence = ["E9770"]
 
@@ -6462,7 +6468,9 @@ evidence = ["E9771"]
 [[claim]]
 id = "C9380"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9381"
+note = "E9772 decided F31-H17. The e9771-r2 counts still apply to the earlier run."
 text = "E9771 [O, run e9771-r2, epochs 35000..37200, no probe]: after the MTG clock change the CP mode sequencer advances three steps (0xB0314E sends 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282 at 35076..35143); CheckReturnAllModlueResponse 0x4A6EE0 then fails 61 times from ~35172 on module index 2 (response 0x320, request 0x323). [U] which module is index 2 and what its response for command 0x23 waits for (F31-H17). Rungs e9771r-e36000 / -e37000 are pinned."
 evidence = ["E9771"]
 

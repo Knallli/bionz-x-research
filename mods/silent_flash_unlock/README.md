@@ -1,5 +1,11 @@
 # SilentFlashUnlock (`SMOD v2`, experimental)
 
+**Historical experiment.** The opening description covers v1. Later builds changed
+the menu inhibition logic. [SilentShutterUnlock](../silent_shutter_unlock/README.md)
+incorporates the v12 gate ([E0871](../../docs/evidence/0871-ilce-7m3-404-video-unlock-mods.md)). Do not load both mods together.
+The dated v12 entry below ends at the offline check. The later [combined mod guide](../silent_shutter_unlock/README.md)
+reports a standalone `1/20 s` result without a separate camera log.
+
 RAM-only **Mod Loader v2** module for **Sony ILCE-6400 (`2.00` captured layout)**. It hooks the `ExcMgr` exclusion evaluator in `libObj.so` (`+0x00c708a0`, ref VA `0x069888a0`) and returns "no exclusion" for pairs between Silent Shooting (`0x9983`, `0xa013`) and the user-settable strobe parameters (`0x956e..0x9571`, `0x95f7..0x95fc`, `0x95ff..0x9604`, `0x96f0..0x96f2`, `0x972a`, `0x972c..0x972f`, `0x978f..0x9791`, `0x9925..0x9927`, `0x9f62..0x9f64`), in both directions.
 
 - **Same hook target as `SilentShutterUnlock`:** do not load both mods together.

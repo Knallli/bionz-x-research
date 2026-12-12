@@ -1,5 +1,9 @@
 # Sony ILCE-6400: Continuing the Native JPEG → UVC Stream
 
+> **Historical handover through E0144.** [E0143](evidence/0143-uvc-720p-test-transport-and-30fps-verified.md) used synthetic UVC frames.
+> [E0151](evidence/0151-pc-remote-liveview-and-uvc-verified.md) later captured real 1024×680 JPEGs over PTP. Sensor video over UVC
+> remains open. See [Track B](map/usb-ep0.md) for E0476 and the pending B26 authorization.
+
 ## Goal and Constraints
 
 Connect original sensor frames to the already-confirmed UVC Bulk IN transport for CinemaHUD: MJPEG 1280×720 at 30 FPS.
@@ -12,12 +16,12 @@ Connect original sensor frames to the already-confirmed UVC Bulk IN transport fo
 
 ## Required Reading
 
-1. `AGENTS.MD` — the latest E0144 record takes precedence over historical states.
+1. `AGENTS.MD` for current hardware limits. E0144 is the baseline for this handover.
 2. `docs/evidence/0144-native-jpeg-receiver-ownership-and-dma-allocation.md`.
 3. `docs/evidence/0143-uvc-720p-test-transport-and-30fps-verified.md`.
 4. For reference producer and earlier boundaries: E0134 and E0133.
 
-## Last Verified Physical State
+## Physical state recorded at E0144
 
 - Mass Storage debugger PID703 available; re-check state first.
 - Experimental UVC module **removed**, no active UVC session, observer, or hook.

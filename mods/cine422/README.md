@@ -6,7 +6,7 @@ RAM-only `SMOD v2` mod with an `SMNU` submenu (`MENU -> Mods -> Cine422 >`) comb
 
 | Option | Values (default first) | Effect |
 | :--- | :--- | :--- |
-| `Video Mode` | `4K 10b 422 I` / `4K 10b 420` / `4K 8b 422` / `6K-1080 10b` / `Stock 420` | `4K 10b 422 I`: High 4:2:2 L5.1 10-bit 4:2:2 with `PredMode=0` (All-Intra `M=1, N=1`) and `EbcMode=(6,6)` (clean up to `200 Mbps`). `4K 10b 420`: High 10 L5.1 4:2:0 10-bit with `PredMode=1` and `EbcMode=(4,6)` (clean up to `240 Mbps`). `4K 8b 422`: High 4:2:2 L5.1 4:2:2 8-bit with `PredMode=1` and `EbcMode=(5,7)` (capped at `100M`). `6K-1080 10b`: bypasses `APL0` into `0x2d9` (`InputFormat = 4`) for 6K-oversampled 1080p 10-bit 4:2:2 (`C0067` path). In modes 0..3, HD 50M rows 10..14 are upgraded to 1080p 10-bit 4:2:2 @ 100M. |
+| `Video Mode` | `4K 10b 420` / `4K 10b 422 I` / `4K 8b 422` / `6K-1080 10b` / `Stock 420` | `4K 10b 422 I`: High 4:2:2 L5.1 10-bit 4:2:2 with `PredMode=0` (All-Intra `M=1, N=1`) and `EbcMode=(6,6)` (clean up to `200 Mbps`). `4K 10b 420`: High 10 L5.1 4:2:0 10-bit with `PredMode=1` and `EbcMode=(4,6)` (clean up to `240 Mbps`). `4K 8b 422`: High 4:2:2 L5.1 4:2:2 8-bit with `PredMode=1` and `EbcMode=(5,7)` (capped at `100M`). `6K-1080 10b`: bypasses `APL0` into `0x2d9` (`InputFormat = 4`) for 6K-oversampled 1080p 10-bit 4:2:2 (`C0067` path). In modes 0..3, HD 50M rows 10..14 are upgraded to 1080p 10-bit 4:2:2 @ 100M. |
 | `4K Bitrate` | `200 Mbps` (default) / `Stock 100M` / `150 Mbps` / `240 Mbps` | Target / Peak / CPB tiers on 4K 100M rows `0, 1, 4` (`4K 10b 422 I` is clamped to `<= 200 Mbps`; `4K 8b 422` is clamped to `100M`; `4K 10b 420` supports up to `240 Mbps`). |
 | `GOP` | `Short no-B` / `Short` / `Stock` | `Short no-B` (default): `M = 1` (IPPP), `N = 6` (24-30p) / `12` (50p) / `15` (59.94p); `Short`: same `N` with `M = 3`. |
 | `Debayer` | `Soft 50%` / `Stock` | Scales `/usr/sabin/dcv_psf_table_movie*.bin` deconvolution kernels by `1/2` via tmpfs bind-mounts (leaves non-matching files untouched). |
@@ -34,7 +34,7 @@ Same mod built with `--target ilce_7m3` for `av-cam.bin` `e1b0f84e...` (`ORIL_DA
 | Option | Values (default first) | ILCE-7M3 effect |
 | :--- | :--- | :--- |
 | `Video Mode` | `4K 422` / `HD 422 unc` / `Stock 420` | `4K 422`: 4K rows `0..5` and HD rows `10..14` in High 4:2:2 (same row and `create_ch` bytes as the a6400 build; the 4K part matches clip `C0136` from an external fork). `HD 422 unc`: 1080p 24/25/30p uncompressed (`comp=0`) 4:2:2 instead of the a6400 6K-1080 bypass: YC mode pool/comp words, VFX src/dst formats, AIC enables, SAIC port counts, IMOLA `input_image_chroma = 1`, `InputBufferWidth x2`, APL0 bypass ([E0822](../../docs/evidence/0822-ilce-7m3-hd-comp0-422-1080p-port-three-missing-imola-patches.md), clip `C0169`). |
-| `4K Bitrate` | as above | Same rows and words (`config_start_param_avc` row 0 at PA `0x03E34054`, identical layout; 200M matches clip `C0171`). |
+| `4K Bitrate` | `Stock 100M` / `150 Mbps` / `200 Mbps` / `240 Mbps` | Same rows and words (`config_start_param_avc` row 0 at PA `0x03E34054`, identical layout; 200M matches clip `C0171`). |
 | `GOP` | as above | Same rows and words. |
 | `Debayer` | as above | Same algorithm; the ILCE-7M3 tables have the a6400 layout, new FNV-1a fingerprints. |
 

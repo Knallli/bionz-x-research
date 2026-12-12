@@ -3,11 +3,11 @@
 - **Scope (`[OFFLINE]`):** Exhaustive 125-row `IMX284 REGLIST_1` diff across all columns and builds, static Thumb-2 disassembly of `REGLIST_APPLY_FN`, `RT_T14_POPULATE_FN` (+ 3 sibling table populators), `C_ImagerCtrl_IMX284::SetMode`, and `SyncRCCalc`, Unicorn Cortex-A5 Thumb-2 verification of `SyncRCCalc` (`dd8f8d0c` & `90d515cf`), dual-build stock-byte verification of Patch B v3 (`177` sites), and full-system `sony-a6400` QEMU 4K 24p TCG MMIO + HMP verification. Zero physical camera, USB, Wi-Fi, or SD hardware was accessed.
 - **Physical camera build (`dd8f8d0c` / 8.2.6.0):** `artifacts/hardware/av-cam-camera-original.bin` (`SHA-256: dd8f8d0cc74ad4b70100e5728cf8b159b5155e7fb50eaf1147b99c9054740209`, ORIL `0x035C6000 0x644F1000 0x000D0798`, `PA = VA - 0x60000000`).
 - **Retail / QEMU map build (`90d515cf` / 8.2.5.7):** `artifacts/qemu-a6400/capture-20261117/run/av-cam.bin` (`SHA-256: 90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e`, ORIL `0x035C6000 0x644D3380 0x000CEE64`, `PA = VA - 0x60000000`).
-- **Receipts & scripts (`artifacts/tests/og-v3-fix-s1/`):**
-  - 125-row table dump: [`reglist1_125rows.json`](../../artifacts/tests/og-v3-fix-s1/reglist1_125rows.json) ([`dump_reglist1.py`](../../artifacts/tests/og-v3-fix-s1/dump_reglist1.py), [`analyze_imager_fns.py`](../../artifacts/tests/og-v3-fix-s1/analyze_imager_fns.py))
-  - Unicorn `SyncRCCalc` receipt: [`unicorn_syncrccalc_receipt.json`](../../artifacts/tests/og-v3-fix-s1/unicorn_syncrccalc_receipt.json) ([`test_unicorn_syncrccalc.py`](../../artifacts/tests/og-v3-fix-s1/test_unicorn_syncrccalc.py))
-  - Verified Patch B v3 specs (`177` sites): [`patch_b_v3_dd8f8d0c.spec`](../../artifacts/tests/og-v3-fix-s1/patch_b_v3_dd8f8d0c.spec), [`patch_b_v3_90d515cf.spec`](../../artifacts/tests/og-v3-fix-s1/patch_b_v3_90d515cf.spec)
-  - Full-system QEMU 4K 24p (`dd8f8d0c`) A/B receipts: [`qemu_patch_b_v2/receipt.json`](../../artifacts/tests/og-v3-fix-s1/qemu_patch_b_v2/receipt.json) (`176` sites), [`qemu_patch_b_v3/receipt.json`](../../artifacts/tests/og-v3-fix-s1/qemu_patch_b_v3/receipt.json) (`177` sites)
+- **Local receipts and scripts under `artifacts/tests/og-v3-fix-s1/` (untracked)**
+  - 125-row table dump: `reglist1_125rows.json` (`dump_reglist1.py`, `analyze_imager_fns.py`)
+  - Unicorn `SyncRCCalc` receipt: `unicorn_syncrccalc_receipt.json` (`test_unicorn_syncrccalc.py`)
+  - Verified Patch B v3 specs (`177` sites): `patch_b_v3_dd8f8d0c.spec`, `patch_b_v3_90d515cf.spec`
+  - Full-system QEMU 4K 24p (`dd8f8d0c`) A/B receipts: `qemu_patch_b_v2/receipt.json` (`176` sites), `qemu_patch_b_v3/receipt.json` (`177` sites)
 
 ---
 
@@ -16,7 +16,10 @@
 In the physical ILCE-6400 test of Patch B v2 (`176` sites, `C0302.MP4`), the camera recorded cleanly without rebooting, but quantitative frame comparison against stock `C0301.MP4` showed:
 - Rows `0..1968`: 1:1 vertical match with stock (`MAE = 5.22`, `dy = +4 px` -> `RSZ6K v_step_q12` remained at stock 16:9 `5818`, not `6888`).
 - Rows `1969..1998`: `30` solid-black VBLANK rows (`mean < 8`).
-- Rows `1999..2159`: `161` wrapped top-of-frame rows (showing the upper subject from `Y_START = 30`), matching `3392 - (342 - 30) = 3080` active lines -> `3080 * (2160 / 3376) = 1970.8 px ~= 1969 px`.
+- Rows `1999..2159` contain `161` wrapped rows from the top of the frame (`Y_START = 30`).
+
+The estimate for [E0895](../evidence/0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md) is
+`3392 - (342 - 30) = 3080` active lines, or `3080 × 2160 / 3376 ≈ 1970.6` output rows.
 
 Offline investigation rules out any hidden sensor register or runtime height clamp and isolates the exact mechanisms:
 
