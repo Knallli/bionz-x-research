@@ -266,3 +266,31 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   `read_memory`; the disasm already prints the computed file offset - use it as a sanity
   check (off = addr − 0x108000). When a decode contradicts a ledger contract, suspect the
   address space first, then the contract.
+
+### F-239: the co-sim launch OMITTED `--stop-at-epoch 130000` - the run kept simulating the idle AP past the window and had to be killed manually (no harness verdict)
+- Type: process/recipe friction (launch command).
+- Occurrences:
+  - 2026-12-12 E9851: the launch passed only `NAME BUDGET_GUEST_S` and OMITTED the
+    `--stop-at-epoch 130000` harness arg the proven E9847 baseline used (`a6700_cosim.sh
+    --env-file <env> m2-keys-130k 3000 --stop-at-epoch 130000`). Without the stop-epoch the AP
+    runner never reached its end-of-run state: no `harness.json` verdict, no `ap/gates.json`, and
+    the run had to be killed by hand at ~guest 137 s (107 s past the 130000-epoch window). The
+    in-window draw census was unaffected (window filter + plateau check: every draw < 128500 ms),
+    but the round lost its clean verdict receipt and fell back on the offline trace query.
+- Idea: treat `--stop-at-epoch <window>` as a REQUIRED part of the co-sim launch recipe, copied
+  verbatim from the prior round's documented command (every evidence record §3 has it). Cheap
+  pre-flight: the intended launch command must contain `--stop-at-epoch`. Better: let
+  `a6700_runspec from-env` default the stop-epoch from an env var (e.g. `RUN_STOP_EPOCH`) so a
+  launch cannot silently skip it.
+
+### F-240: passing the run NAME with the RUNPFX prefix double-prefixes the run dir (`e9851-e9851-m2-keys-130k`)
+- Type: naming friction (launch command).
+- Occurrences:
+  - 2026-12-12 E9851: the launch passed `e9851-m2-keys-130k` as NAME while the env already set
+    `RUNPFX=e9851`; `a6700_runspec.py:491` builds `rd = runs / f"{prefix}-{name}"`, so the run dir
+    came out `e9851-e9851-m2-keys-130k` while the trace plugin still wrote to the single-prefix
+    `e9851-m2-keys-130k/{ap,cp}/trace` - the receipts split across two dirs. The proven recipe
+    (E9847) passes the UNPREFIXED name (`m2-keys-130k`) and lets RUNPFX add the prefix.
+- Idea: pass NAME WITHOUT the RUNPFX prefix (`a6700_cosim.sh --env-file <env> m2-keys-130k 3000
+  --stop-at-epoch 130000`), matching the prior round. A guard in `a6700_runspec from-env` could
+  detect `name.startswith(prefix)` and strip it (or warn) so the double-prefix cannot happen.

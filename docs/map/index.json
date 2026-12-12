@@ -7777,7 +7777,8 @@
         "C9453",
         "C9454",
         "C9455",
-        "C9456"
+        "C9456",
+        "C9457"
       ],
       "inactive_claims": [
         "C49",
@@ -57948,6 +57949,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9851": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9457",
+        "file": "9851-a6700-the-densified-ap-keys-schedule-45-pairs-at-2000-ms-raises-the-co-sim-draw-census-to-2961-accepted-draws-34-pct-over-e9847.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67625,6 +67635,9 @@
       "qemu-a6700"
     ],
     "9850-a6700-the-co-sim-gate-track-makes-the-M0-gate-list-applicable-in-co-sim-replay-reaches-all-three-milestones-on-real-e9848-data.md": [
+      "qemu-a6700"
+    ],
+    "9851-a6700-the-densified-ap-keys-schedule-45-pairs-at-2000-ms-raises-the-co-sim-draw-census-to-2961-accepted-draws-34-pct-over-e9847.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
