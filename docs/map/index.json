@@ -7786,7 +7786,8 @@
         "C9462",
         "C9463",
         "C9464",
-        "C9465"
+        "C9465",
+        "C9466"
       ],
       "inactive_claims": [
         "C49",
@@ -58038,6 +58039,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9860": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9466",
+        "file": "9860-a6700-the-duration-extension-is-guard-aborted-by-the-stderr-log-64-mib-host-cap-at-267-s-guest-with-sustained-high-draws-and-no-floor-exhaustion.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67742,6 +67752,9 @@
       "qemu-a6700"
     ],
     "9859-a6700-the-700-ms-reproducibility-re-run-measures-11676-accepted-15-pct-over-e9856-exposing-a-host-timing-error-bar-and-a-clean-boundary.md": [
+      "qemu-a6700"
+    ],
+    "9860-a6700-the-duration-extension-is-guard-aborted-by-the-stderr-log-64-mib-host-cap-at-267-s-guest-with-sustained-high-draws-and-no-floor-exhaustion.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
