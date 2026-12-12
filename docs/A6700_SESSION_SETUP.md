@@ -2213,9 +2213,12 @@ that exists only in a git-ignored file does not survive a fresh checkout.
 E-id: gate files `gates/eNNNN_{cp,ap}[_gK]_gates.txt`, runs `eNNNN-gK`, notes `notes/eNNNN/`.
 Do not start a separate counter for gate sets or runs; mismatched numbers (run `e9633-g1`
 belonging to record E9637) made cross-reading error-prone.
-The coordinator allocates the E-id before the brief: take the highest id used anywhere
+The coordinator allocates the E-id before the brief with `python -m tools.research.knowledge_map
+next-ids`: a lane id `E67NNNNN` (names `e67NNNNN...`), one past the highest lane number used anywhere
 (`docs/evidence/`, `artifacts/a6700-boot/gates/`, `artifacts/a6700-boot/analysis/notes/` and the WSL
-run directory `~/a6700-runs/`) plus 1. Implementer and test runs use their own prefixes
+run directory `~/a6700-runs/`). Do not continue the four-digit numbers (`E9884`): `knowledge_map
+check` refuses a new one ([docs/map/README.md](map/README.md#ids)). Names of existing runs, gates
+and notes (`e9883-*`) stay as they are. Implementer and test runs use their own prefixes
 (`det-*`, `mb-*`, `lay-*`, `p003*`), never a bare E-id (F-089).
 
 ### 5.1 Agent rules moved from `emulators/qemu-a6700/AGENTS.md` (full text; the AGENTS file links here)

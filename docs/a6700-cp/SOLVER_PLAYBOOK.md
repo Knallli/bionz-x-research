@@ -68,9 +68,11 @@ Rules for the cycle:
 2. Write down, in one sentence each: **what is stuck** (a function, a wait, a byte), **what would move
    it** (a message, an interrupt, a register value), and **who should produce that** (unknown is a valid
    answer).
-3. Get the E-id with `knowledge_map next-ids`. The printed id is not a reservation: if a notes folder
-   `notes/eNNNN/` with that number already exists (another agent took it), use the next number that has
-   neither a record nor a notes folder. Open `artifacts/a6700-boot/analysis/notes/eNNNN/notes.md`
+3. Get the E-id with `knowledge_map next-ids`. It is a lane id (`E67NNNNN`, for example `E6700001`);
+   never continue the four-digit numbers, `knowledge_map check` refuses a new one. The printed id is
+   not a reservation: if a notes folder `notes/e67NNNNN/` with that number already exists (another
+   agent took it), use the next number that has neither a record nor a notes folder. Open
+   `artifacts/a6700-boot/analysis/notes/e67NNNNN/notes.md`
    and write the three sentences into it. Add to it after every finding. A session can be cut off at any
    time; a finding that is only in your context is lost.
 4. Use the project tools first (table in [AGENTS.md](AGENTS.md)). When a tool is missing or fails, write
@@ -473,7 +475,8 @@ In this order, so an interruption loses little:
 4. Frontier rows in `frontier/F<n>.toml`, then `frontier_check`. A decided row is `supported` or
    `refuted`; a new blocker is a new open row that states the stuck thing, the address, its content in a
    rung and the next tool call.
-5. Map claims in `docs/map/sources/qemu-a6700.toml` (next free C id), then `knowledge_map build` and
+5. Map claims in `docs/map/sources/qemu-a6700.toml` (the C id that `knowledge_map next-ids` prints,
+   `C67NNNNN`; count up from it for further claims), then `knowledge_map build` and
    `check`.
 6. Ledger names with `annotations add ... --evidence E#### [--no-apply]` for every function, field and
    slot you decoded with confidence. Uncertain names are not added.
@@ -980,7 +983,7 @@ quick index; this section is the full list. Read it when you need a tool the qui
 
 | Tool | Answers or does | Subcommands and flags | Notes |
 |---|---|---|---|
-| `knowledge_map` | what is known about a term, address, entity or E-id | `query`, `find`, `next-ids`, `build`, `check`, `todo`, `debt`; `--short` | `next-ids` is not a reservation; run `build` and `check` after a source edit |
+| `knowledge_map` | what is known about a term, address, entity or E-id | `query`, `find`, `next-ids`, `renumber`, `lanes`, `build`, `check` (`--base <ref>`), `todo`, `debt`; `--short` | `next-ids` prints lane ids (`E67NNNNN`, `C67NNNNN`) and is not a reservation inside the area; `renumber` converts a new four-digit id; run `build` and `check` after a source edit |
 | `frontier_check` | fail-closed check of `frontier/F*.toml` | `--dir` | run after every frontier edit |
 | `claim_coverage` | delivery verdict per backlog row (`docs/map/coverage.toml`) | `--check`, `--self-test` | "mapped" is not "delivered" |
 | `a6700_summaries` | renders the generated regions of FINDINGS, AGENTS, CURRENT_STATE | `--check`, `--write`, `--stdout` | run `--write` after record changes |

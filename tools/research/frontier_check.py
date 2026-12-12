@@ -51,7 +51,8 @@ STATUSES = ("open", "supported", "refuted", "superseded", "not-reached", "implau
 # (resolved_by lists the evidence or claims that show it; resolution says for which blocker).
 FRONTIER_STATUSES = ("open", "resolved")
 DISCRIMINATOR_KINDS = ("static", "symbolic", "trace-query", "probe-run", "camera")
-REF_RE = re.compile(r"^(note:)?([EC])(\d{4})$")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py).
+REF_RE = re.compile(r"^(note:)?([EC])([1-9]\d{6}|\d{4})$")
 
 
 @dataclass

@@ -46,9 +46,10 @@ SCRIPT_DIR_REL = Path("tools") / "research" / "ghidra"
 SCRIPT_NAME = "ApplyAnnotations.java"
 SCHEMA = 1
 
-EVIDENCE_RE = re.compile(r"^E(\d{4})$")
-CLAIM_RE = re.compile(r"^C(\d{4})$")
-NOTE_RE = re.compile(r"^note:E(\d{4})$")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py).
+EVIDENCE_RE = re.compile(r"^E([1-9]\d{6}|\d{4})$")
+CLAIM_RE = re.compile(r"^C([1-9]\d{6}|\d{4})$")
+NOTE_RE = re.compile(r"^note:E([1-9]\d{6}|\d{4})$")
 NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_~][A-Za-z0-9_]*)*$")
 TYPE_RE = re.compile(r"^(?P<base>[A-Za-z_][A-Za-z0-9_]*)\s*(?P<ptr>\**)\s*(\[(?P<n>0x[0-9A-Fa-f]+|\d+)\])?$")
 PROTO_RE = re.compile(r"^(?P<ret>[^()]+?)\s*\((?P<args>[^()]*)\)$")
@@ -98,9 +99,9 @@ class Report:
 def evidence_ids(root: Path) -> set[str]:
     out = set()
     for path in (root / EVIDENCE_DIR_REL).glob("*.md"):
-        m = re.match(r"^(\d{4})[a-z0-9]*-", path.name)
+        m = re.match(r"^(?:([1-9]\d{6})(?=-)|(\d{4})[a-z0-9]*)-", path.name)
         if m:
-            out.add(f"E{m.group(1)}")
+            out.add(f"E{m.group(1) or m.group(2)}")
     return out
 
 

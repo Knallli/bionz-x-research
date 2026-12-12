@@ -38,9 +38,10 @@ MAP_SOURCES = ("docs/map/sources/qemu-a6700.toml", "docs/map/sources/a6700-cp.to
 FIRST_A6700_RECORD = 9201
 WITHDRAWN = ("retracted", "refuted")
 
-_EID = re.compile(r"^E(\d{4})")
-_RECORD_FILE = re.compile(r"^(\d{4})-a6700-.*\.md$")
-_TITLE = re.compile(r"^#\s+E\d{4}\s*[-:–—]\s*(.+?)\s*$")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py).
+_EID = re.compile(r"^E([1-9]\d{6}|\d{4})(?!\d)")
+_RECORD_FILE = re.compile(r"^([1-9]\d{6}|\d{4})-a6700-.*\.md$")
+_TITLE = re.compile(r"^#\s+E(?:[1-9]\d{6}|\d{4})\s*[-:–—]\s*(.+?)\s*$")
 _DATE = re.compile(r"\*\*Date:\*\*\s*(\d{4}-\d{2}-\d{2})")
 
 

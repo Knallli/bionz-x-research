@@ -133,8 +133,13 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
 - A ledger comment or note that says a branch is taken ("logs the error and returns 0") cites a
   `a6700_trace never-ran` or run count for that branch; without one, write it as [I] and say the
   branch was not checked (F-150).
-- E-ids are allocated centrally (one session per round): `knowledge_map next-ids` prints the next
-  number after the highest one used in `docs/evidence`, the gates, the `eNNNN` notes and the runs
+- New E-ids and C-ids are lane ids: `knowledge_map next-ids` prints them (`E67NNNNN`, file
+  `docs/evidence/67NNNNN-a6700-<slug>.md`, claim `C67NNNNN`; lane 67 is the `qemu-a6700` map area,
+  [docs/map/README.md](../map/README.md#ids)). Never continue the old four-digit numbers
+  (`E9884`, `C9508`): `knowledge_map check` refuses them and `knowledge_map renumber` converts
+  them. Records up to E9883 and claims up to C9507 keep their ids. Inside this area ids are still
+  allocated centrally (one session per round): the printed number is one past the highest lane
+  number used in `docs/evidence`, the gates, the `eNNNNNNN` notes and the runs
   (`A6700_RUNS`, default `~/a6700-runs`; run it in WSL or set it). `knowledge_map find <E-id|run>`
   lists every receipt, gate file, note and run whose name holds the id (names only, seconds).
 - A note that cites a receipt names its path; check it with `knowledge_map find` before a record
