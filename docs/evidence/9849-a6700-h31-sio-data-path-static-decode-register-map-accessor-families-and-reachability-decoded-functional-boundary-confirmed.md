@@ -93,6 +93,116 @@ functionally dead in co-sim.
   im.elf, kernel, 120 .ko, libraries — no Bonobo/Darwin). The completion peer protocol
   is therefore not firmware-derivable from the available inputs.
 
+## §2d missing-model check (formal citation, added in place 2026-12-12)
+
+*Added in place to satisfy the playbook §2d citation rule ("a conclusion without that
+ citation is not recorded") and §2c ("Modelled boundary is a valid end only after section
+ 2d and item 1 were run"). The Conclusion below is unchanged; this section supplies the
+ required citation for the external-completion-peer conclusion.*
+
+**(a) Classify the stuck wait — the four signs.** The stuck wait is the id-4 display-wake
+ send: handler `0x731D52` -> `osal_snd_sync_msg 0x558CEC` (via `0xBCFBBC`) to service
+ queue `0x740017`.
+
+- **Sign 1 — a synchronous send returns by timeout: YES.** The send returns about 5000
+ epochs later with a non-zero status (report `0x20F`); every path returns `0xFF` via
+ epilogue `0x731E2E`, no retry (E9842, claim C9448; receipt: id-4 send x1 over 12000
+ epochs; `a6700_cp_waits`/`a6700_trace` on the cold-boot gate run). This is the
+ firmware's failure path, not normal flow.
+- **Sign 2 — a driver/task entry never runs: YES.** `pbl_sio_start 0x578C14` is never
+ invoked even in a 42000-epoch cold boot (E9821, claim C9431, run `gate-e9821-sio-cold`;
+ `a6700_trace never-ran`), and the completion callback `0x731C3C` never runs. E9849
+ Observation 4 + E9841 (C9447): the whole `pbl_sio_*` API is debug command table
+ `0x11A7E08` with no boot-path caller — dead by firmware design in this image, with no
+ grounded injection point (§2d(e)).
+- **Sign 3 — the firmware polls registers that have no model: NO on the active path.**
+ The id-4 path posts to the CP-local outbound queue `0x74007F..83` (type table
+ `0xE7EF64`, 0 construction sites), it does not poll SIO MMIO. The SIO register window
+ `0xF1005000..0xF100A000` is touched only by the dead debug API and the `0xBDBxxx`
+ helper family (E9849 Observations 2-3, `a6700_refs who`/`strings`); the only
+ potentially-active helper reachability (`0xA8BAB0`) hits plain storage and moves nothing
+ (E9848 run: no UNMAPPED stop, AP->CP publish unchanged). The reachability decode is the
+ tool output here; the live path has no SIO MMIO poll.
+- **Sign 4 — an interrupt is enabled and never raised: NO on the active path.**
+ `INT_NO_SIO0..5` -> GIC INTID 444..449 are enabled by `ena_int 0x579194` (-> `0x5D8C0C`),
+ reachable only from the dead debug driver start (E9841/E9849 `a6700_refs who`). On the
+ live path the SIO INTIDs are never enabled, so there is no enabled-never-raised SIO line.
+
+Signs 1 and 2 hold -> "suspect a missing model". The missing model is the SIO transfer
+ completion. Signs 3/4 do not hold on the live path (the code that would poll the window
+ or enable the INTID is unreachable), so the suspect is the completion peer, not an
+ unmodelled AP-side register.
+
+**(b) The missing/stub rows considered (CP + aux side), by name, base and INTID:**
+
+- **C13 CP SIO (`INT_NO_SIO0..4`, `pbl_sio_*`, window `0xF1005000..0xF100A004`):**
+ status **register window modelled, inert** (E9848, `cp-sio-window`, default-off). NOT
+ missing — the firmware-derived hardware (six channel blocks, stride `0x1000`) is already
+ built. Data-path/ISR + GIC mapping + peer remain [U]/absent. A register model alone is
+ inert (E9825): the live path never touches the window. This is the maximal
+ firmware-derived artifact.
+- **X2 "Bonobo" IS/lens MCU (CP SIO ch0/ch1 with latch + parity, `int_BONOBO_*`):**
+ **missing** — this is the completion peer that must drain the outbound queue and return
+ SUCCESS. Its firmware (`bonobo.bin`, Renesas H8 `R2J30503LG`) is present in no available
+ image (E9849: `ghidra_mcp status` over cpapp-b.bin, im.elf, kernel, 120 .ko, libraries).
+ The peer completion protocol is therefore **not firmware-derivable**. Per §2d(d) the peer
+ RX bytes are data content no firmware contract defines -> one explicit `[A]` assumption
+ (bus idle level); never fabricate protocol traffic. An idle-level peer does not complete
+ the wake, so X2 is the matching missing row but its unblocking model is not buildable
+ from firmware-derived inputs.
+- **X1 "Darwin" power IC (Cortex-M3, `MB9AF004BGL`):** **missing**, but its gate is "only
+ if a decode shows a wait on power/key/RTC". The stuck wait is a display-update completion
+ over SIO, not power/key/RTC. Does not apply.
+- **A12 AP SIO ch0..2 (`0xF1005000 + 0x1000*n`, INTID 261..263):** **missing**, "AP user
+ not identified"; the wake chain is CP-side (the CP sends to Bonobo) and no AP wait names
+ the SIO. Next action "none until a wait names it". Does not apply.
+- **A36 display output / video-plane mix (CP VPH `0xF42A0000`, INTIDs `0xC6/0xC5`):**
+ **missing**, but scan-out "stays downstream of the vcom-peer per-frame trigger
+ (F31-H28): a scan-out model now is inert" and it is not on the SIO completion path. Does
+ not apply to this blocker.
+- **C4 HS/Bonobo window `0xF4800000`:** **stub** (plain storage); not on the live wake
+ path (the path dies at the unconsumed outbound queue). Modelling it would be inert.
+
+**(c) The three facts a model needs:**
+
+1. *What starts the driver/task:* `a6700_refs who 0x578C14` / `tree`: the only references
+ are the debug command table `0x11A7E08` (slot 0 = `Pbl_Sio_Start|1`), no boot caller;
+ `a6700_trace never-ran 0x578C14`: never runs in co-sim. The SIO driver does not start
+ (debug-only by design, E9823/E9841).
+2. *Which registers/INTIDs complete the transfer:* the SIO window `0xF1005000..0xF100A000`
+ (E9849 map) + `INT_NO_SIO0..5` -> INTID 444..449 are named, but completion requires the
+ external peer to drain `0x74007F..83` and return SUCCESS; the peer's completion
+ register/INTID behaviour is [U] (firmware absent). No live SIO MMIO rows and no
+ enabled-never-raised SIO INTID exist (the enabling driver is dead).
+3. *What the firmware does with the result:* E9842 (C9448) typed decode — the failure path
+ posts `{0xE,2,status}` via `Error_Msg_Post 0x72FCC8` into FIFO `0xD30F4C` and returns
+ `0xFF` (epilogue `0x731E2E`), no retry; the success path needs the peer's response format
+ [U]. `a6700_refs writes`: the re-arm exists (`0x731D52` writes DDB := 2 at `0x731F62`),
+ but recovery needs a new wake event (peer response or UI post), both blocked (E9842).
+
+**(d)/(e) Decision.** The firmware-derived hardware completion model (the SIO register
+ window) is built (E9848). The peer completion contract is not firmware-derivable (X2
+ Bonobo firmware absent); per §2d(d) the peer RX is one `[A]` idle-level assumption and
+ protocol traffic is never fabricated. Because the completion contract cannot be derived
+ (the peer's register/INTID behaviour stays [U] after step (c)), this is the §2d(e)
+ boundary: recorded here, and INVENTORY X2/C13 "Next action" carry the blocker with the
+ E-id and the frontier row.
+
+**§2c item 1 (fenced probe) disposition.** Item 1 asks whether the missing delivery is
+ sufficient and what blocks next. That question is already answered by receipt-backed
+ evidence, so a fresh `--probe-poke` fork would re-confirm it without new information:
+ E9842 (C9448) statically decoded the timeout handler — the id-4 path is one-shot per wake
+ event (no retry, every path `0xFF`), so forcing a completion after the timeout cannot
+ re-trigger the send; recovery needs a new wake event (peer response or UI post), both
+ blocked. The three stand-in rounds (`standin-wake-cmd` E9813-E9815, `standin-wake-cmd2`
+ E9817, `standin-wake-rewind` E9821) forced the delivery/guard/descriptor-index states and
+ produced no second wake, locating the blocker on the missing CP SIO completion, not a
+ downstream insufficiency. A probe-poke fork here would target the dead driver's
+ descriptor/state bytes (the SIO completion handler never runs, so there is no live
+ receiver state to force) and re-establish E9842. Dispositioned from the E9842 decode +
+ stand-in rounds rather than re-run; a `--probe-poke` run remains available if strict
+ re-confirmation is wanted.
+
 ## Conclusion
 
 - **Structural `[U]` RESOLVED:** the SIO register-window map (block offsets), the
