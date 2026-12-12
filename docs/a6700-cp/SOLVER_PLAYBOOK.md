@@ -67,7 +67,9 @@ Rules for the cycle:
 2. Write down, in one sentence each: **what is stuck** (a function, a wait, a byte), **what would move
    it** (a message, an interrupt, a register value), and **who should produce that** (unknown is a valid
    answer).
-3. Get the E-id with `knowledge_map next-ids`. Open `artifacts/a6700-boot/analysis/notes/eNNNN/notes.md`
+3. Get the E-id with `knowledge_map next-ids`. The printed id is not a reservation: if a notes folder
+   `notes/eNNNN/` with that number already exists (another agent took it), use the next number that has
+   neither a record nor a notes folder. Open `artifacts/a6700-boot/analysis/notes/eNNNN/notes.md`
    and write the three sentences into it. Add to it after every finding. A session can be cut off at any
    time; a finding that is only in your context is lost.
 4. Use the project tools first (table in [AGENTS.md](AGENTS.md)). When a tool is missing or fails, write
@@ -95,7 +97,7 @@ monitor makes every later sign meaningless.
 | A10 | The AP stalls | AP uart line count below the baseline (411 lines for the current lineage), no `rep_shooting`, a command the CP expects is never sent | 7.6 |
 | A11 | The other processor never sends what this one needs | the CP-internal state is set only by an AP command (or the reverse) and a run shows no such traffic | 7.6, then 2c item 3 |
 | A12 | A count dropped after a change | draw census or gate count lower than the previous run with no explanation | 7.7 |
-| A13 | The transport between the machines loses or reorders something | bells, pulls or frames differ between the two sides' counters | 7.8 |
+| A13 | The transport between the machines loses, reorders or refuses something | bells, pulls or frames differ between the two sides' counters; `link REFUSE` lines in the AP `model.log`; `PCIeDMAC transfer fail` in the AP uart; harness verdict `no-dma-fail` | 7.8 |
 | A14 | None of the above fits | | 2 (let one gated run name the code), then classify again |
 
 A blockage has exactly one class at a time. When a procedure ends in "new blocker row", classify the new
@@ -430,6 +432,7 @@ Which kind of thing you are building decides the default:
 |---|---|---|---|
 | Controller or SoC block, contract from firmware, sibling or GPL kernel | `cp-adc`, `cp-vph-u2-compare` | on, with `=off` | `cp-<block>` / `<block>` |
 | Plain register storage for pages the firmware reads back | `cp-reg-store` | on, with `=off` | `cp-reg-store` (add the page to the list) |
+| Correction of a fence or limit inside an existing model, proven by an offline replay | `cp-link-pull-slots` | on, with `=off` | `<model>-<what>` |
 | Controller whose data path returns the idle level for an absent peer | `cp-sio-xfer` | opt-in until a healthy rung of the new lineage is pinned, then on | `cp-<block>` |
 | Peer chip protocol derived from the CP's own parser | `cp-sio-peer-bonobo` | opt-in | `cp-<bus>-peer-<chip>` |
 | Stand-in for software of the other processor | `standin-wake-cmd` | opt-in, own rung lineage | `standin-*` |
@@ -633,7 +636,27 @@ separate thing.
    problem. Record it as such and work the stall.
 4. Work the AP stall with the same classes of section A on the AP side (a wait on a CP reply is A3 on the
    AP; a device poll is A6).
-5. Only if the sender is out of reach: 2c item 4 (stand-in).
+5. If the existing run has no gates on the side in question, you cannot tell "never ran" from "ran and
+   returned early". Do not guess. Do all static work first, then write the gate list for the one next
+   run so that it separates the cases, and say in the notes what each count pattern means:
+   - the sequence's `run()` method: 0 hits = nobody requested the sequence;
+   - the command wrapper it calls: `run()` above 0 and wrapper 0 = `run()` returned early (read its early
+     returns before the run and gate the tested values);
+   - the OSAL send set (`gates/e9771_ap_gates.txt`): wrapper above 0 and no arrival at the receiver = lost
+     on the way;
+   - the receiver's entry, its accept test with the tested register, and the first instruction after the
+     accept: arrival above 0 and the accept path 0 = the receiver rejects (read the tested word).
+   AP user-space gates need signatures that are unique in the library (`--signature LIB GHIDRA_ADDR
+   NAME`); drop an entry whose signature occurs more than once.
+6. A C++ sequence class that has no direct callers: its methods are reached through the vtable, and the
+   object is created by a factory keyed by a sequence id. Find the request side, not the constructor:
+   search for the function-name strings of the class (`'void model::sequence_x::run()'`), read `run()`
+   for the conditions it tests, and gate `run()` in the next run. Tables of `sequence_*` name strings are
+   logging tables, not factories.
+7. A receiver that rejects a command usually tests a mode word that an earlier command or the boot
+   sequence set (E9874: `SetOsdLayout` arrives, and `IsOutSel` rejects it because the boot sequence
+   selected output 5). Walk that word back with section 2b.
+8. Only if the sender is out of reach: 2c item 4 (stand-in).
 
 ### 7.7 A count dropped after a change (A12)
 
@@ -650,11 +673,28 @@ separate thing.
 The two machines are the right base (E9869): the real AP and CP have separate RAM, interrupt controllers
 and timers and share only a PCIe link. Problems caused by the split are transport problems.
 
-1. Compare the two sides' counters at exit (bells sent and received, pulls, ring heads, `bell_line_edges`).
-   `a6700-linklog` reads the link log.
-2. A mismatch is a harness or `cp-link` bug: fix it in the transport, not in a device model. A match
-   means the transport is not the cause: classify again.
-3. Do not merge the machines or add shared memory to fix one symptom.
+1. Search the AP `model.log` of the run for `link REFUSE`. Each line names the fence that refused and
+   why. A refusal is the AP machine's own validator speaking, not the guest: the guest only sees the
+   failed transfer afterwards (`PCIeDMAC transfer fail` from `pcie-if.ko`).
+2. Compare the two sides' counters at exit (bells sent and received, pulls, ring heads, `bell_line_edges`).
+   `a6700-linklog` reads the link log (build it first: `cargo build --release` in
+   `tools/native/a6700-linklog`).
+3. Decide:
+
+| Finding | Meaning | Action |
+|---|---|---|
+| Counters differ between the sides | the harness or `cp-link` lost something | fix the transport, not a device model |
+| Counters match, refusals exist | a fence in the link model is stricter than the real link (a table too small, a lifetime rule too short) | 4 |
+| Counters match, no refusal | the transport is not the cause | classify again |
+
+4. For a refusing fence: collect the refused requests and the announcements from the log, write the
+   lifetime or size rule the real link has (from the firmware of the announcing side), and **replay the
+   log offline** under the new rule in a script: every refused request must be accepted and nothing that
+   was never announced may pass. Only then change the model. The fence stays a real check; it is
+   corrected, never removed. New state goes into a new struct with its own blob (section 8). Worked case
+   E9874: the 64-entry pull-descriptor ring evicted announcements before the AP drained its backlog;
+   61 legitimate pulls were refused.
+5. Do not merge the machines or add shared memory to fix one symptom.
 
 ## 8. Implementing a model: fixed steps
 
@@ -675,6 +715,11 @@ Machine code is in the `emulators` checkout (`emulators/qemu-a6700/hw/arm/sony-a
      line on that write.
    Then walk forward: what does the firmware do after completion, for 2 to 3 conditions. Write this as the
    prediction.
+   **Replay before building.** When an existing run log or trace holds the inputs your model will see
+   (TX frames, announcements, register write sequences), apply the planned rule to them offline in a
+   script and check the outcome the firmware needs (the accept branch, zero refusals). Use the real
+   firmware code in Unicorn when the arithmetic is not trivial. A rule that cannot be made to pass
+   offline is not built.
 3. **Write the model.** New state lives in a new struct. Its vmstate blob is registered only when the
    option is on. The option is a bool in `SonyA6700MachineState` / `SonyA6700CpState`. Derive outputs from
    state that is already saved where possible. Add an exit line with counters (`a6700-cp-counters: ...`)
@@ -815,6 +860,9 @@ disassembly and has an evidence record.
 - Silencing an assert through its budget byte instead of fixing the failure it reports.
 - Putting peer reply data into a default-on controller model.
 - Pinning a rung that was saved after an abort.
+- Reading a `transfer fail` line of the guest as a guest problem without searching the model log for
+  the refusing fence.
+- Guessing between "never sent" and "sent and rejected" when the run had no gates on the sender.
 - Trusting an analyzer that ignores its run argument.
 - Asking the owner a firmware-internal question instead of deriving or choosing with an [A] label.
 
