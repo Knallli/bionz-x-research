@@ -982,7 +982,15 @@
         "DMM2797",
         "DMM2798",
         "DMM2799",
-        "DMM2800"
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1078,7 +1086,15 @@
         "DMM2797",
         "DMM2798",
         "DMM2799",
-        "DMM2800"
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": []
     },
@@ -1181,7 +1197,15 @@
         "DMM2797",
         "DMM2798",
         "DMM2799",
-        "DMM2800"
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": [
         "DMM40",
@@ -38886,6 +38910,78 @@
         "status": "verified-offline"
       }
     ],
+    "E2801": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2801",
+        "file": "2801-idtdmm-d2b-avcam-sync-allocnew-builders-0x63c16054-0x63c13d48.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2802": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2802",
+        "file": "2802-idtdmm-d2b-avcam-direct-allocnewwait-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2803": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2803",
+        "file": "2803-idtdmm-d2b-avcam-rendezvous-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2804": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2804",
+        "file": "2804-idtdmm-d2b-avcam-unit-switch-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2805": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2805",
+        "file": "2805-idtdmm-d2b-libobj-allocunit-builder-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2806": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2806",
+        "file": "2806-idtdmm-d2b-libobj-chain-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2807": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2807",
+        "file": "2807-idtdmm-d2b-avcam-register-site-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2808": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2808",
+        "file": "2808-idtdmm-d2b-missed-userspace-builder-grants.md",
+        "status": "verified-offline"
+      }
+    ],
     "E2830": [
       {
         "area": "imaging-pipeline",
@@ -67201,6 +67297,30 @@
       "dmm-idt"
     ],
     "2800-idtdmm-d2b-userspace-own-builder-grants.md": [
+      "dmm-idt"
+    ],
+    "2801-idtdmm-d2b-avcam-sync-allocnew-builders-0x63c16054-0x63c13d48.md": [
+      "dmm-idt"
+    ],
+    "2802-idtdmm-d2b-avcam-direct-allocnewwait-grants.md": [
+      "dmm-idt"
+    ],
+    "2803-idtdmm-d2b-avcam-rendezvous-grants.md": [
+      "dmm-idt"
+    ],
+    "2804-idtdmm-d2b-avcam-unit-switch-grants.md": [
+      "dmm-idt"
+    ],
+    "2805-idtdmm-d2b-libobj-allocunit-builder-grants.md": [
+      "dmm-idt"
+    ],
+    "2806-idtdmm-d2b-libobj-chain-grants.md": [
+      "dmm-idt"
+    ],
+    "2807-idtdmm-d2b-avcam-register-site-grants.md": [
+      "dmm-idt"
+    ],
+    "2808-idtdmm-d2b-missed-userspace-builder-grants.md": [
       "dmm-idt"
     ],
     "2810-avcam-2e-audioip-9e64-span-and-page-coverage.md": [
