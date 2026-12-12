@@ -19,6 +19,7 @@ records = [
   "E2948",
   "E2949",
   "E2950",
+  "E2951",
   "E2917",
   "E2918",
   "E2919",
@@ -1857,3 +1858,6 @@ evidence = ["E2949"]
 id = "MPR195"
 text = "AudioDecOpen, AudioDecStart, AudioDecStop and AudioDecClose forward the supplied parameter pointer to 0x8803cc, 0x8803d8, 0x8803f0 and 0x8803fc respectively. A null parameter produces status 5. A zero backend status returns zero directly."
 evidence = ["E2950"]
+id = "MPR196"
+text = "AVCHD reads its metadata backend from receiver +0x3c and M2PS from +0x44. Each GPS accessor copies the six-word entry ID to entry SP minus 48 and forwards both output pointers. Folder date lookup passes only the ID words at +4 and +16."
+evidence = ["E2951"]
