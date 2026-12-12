@@ -2431,3 +2431,33 @@ addr = 0x6BFA1E
 name = "VDF::DevCmdSetPanelOutSequencer::HandleType21"
 comment = "Sub-step of sequencer 0x1F98C8 (type index 1): type 0x21 -> SetOutSel(0) then SetOutSel(5) (5 is a constant here); type 0x22 -> 0x6BFAC8 [O]"
 evidence = ["E9879"]
+
+[[function]]
+addr = 0x1D9A84
+name = "channel_driver_task_body"
+comment = "Generic channel driver task body of the five PanelEvf channels (tasks 0x2C..0x30): 7-state event machine, 10-event table 0xCF7710, receive step 0x1D93AC, per-channel device flag obj+0x138; touches no MMIO itself [O/I]"
+evidence = ["E9882"]
+
+[[function]]
+addr = 0x1D9558
+name = "channel_driver_vdds_notify_handler"
+comment = "Device-event handler of a channel driver: case 0x30000001 sets the device-flag bit by payload (1 -> 0x40, 4 -> 0x8) through SetFlag 0x69C0F6 (set_flg 0x5DD46C); called from the vph_dds notify 0x5452A0 via 0x69BD62 [O]"
+evidence = ["E9882"]
+
+[[function]]
+addr = 0x72494E
+name = "display_mode_change"
+comment = "Display output block 0xF1250000 mode change: copies register rows, writes +0x004 := 1, polls +0x0B0 bit 0 (10 reads, timeout returns 1) then bit 2 (timeout returns 2), RMW +0x094, returns 0; called by mode manager task 0x49 case 3 [O]"
+evidence = ["E9882"]
+
+[[function]]
+addr = 0x1FE578
+name = "VDF::PanelEvfInfraCmdComp::Execute"
+comment = "Execute of PanelEvfInfraCmdComp {0x2001,0xF015} (vtable 0xD069D8): payload +4 == 0x10000000 walks pool tag 0x2F, == 0x20000000 tag 0x30; 0 hits before cp-disp-latch, x4 after [O]"
+evidence = ["E9881", "E9882"]
+
+[[function]]
+addr = 0xBAE05A
+name = "vdds_notify_channel"
+comment = "vph_dds device layer notify: posts 0x30000001 {payload} for a DDS channel through 0x5452A0 and 0x69BD62 (direct call); runs when the DDS bring-up state machine 0x02268F7C reaches 7 or when 0xBADF48 sees state pair 4/3 [O/I]"
+evidence = ["E9882"]

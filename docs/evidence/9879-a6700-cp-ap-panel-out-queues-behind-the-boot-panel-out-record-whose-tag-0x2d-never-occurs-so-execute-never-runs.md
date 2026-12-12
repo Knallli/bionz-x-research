@@ -59,3 +59,5 @@ Both runs reached their stop epoch (exit 0; exception monitor 0, abort handler 0
 ## Next boundary
 
 Frontier F31-H35 stays open: the boot panel-out VDF record with tag `0x2D` never executes and the emitter of tag `0x2D` is unknown. Next tool call: a static search for the callers of `walkPoolByTag` `0x6D138C` through the thunk `0x6CEF34` (indirect calls, vtable slot `+0x34` of the factory) and for the creator of tag-`0x2D` records (in progress as notes `e9881`; not part of this record).
+
+**Note 2026-12-12 (E9881, E9882):** the open question "who emits tag 0x2D" is answered: tag 0x2D is a Trigger sent by the two child sequencers of the boot record, which wait on tag 0x2F (`PanelEvfInfraCmdComp`), see E9881. The boot record finishes once the display output block status `0xF1250000 +0x0B0` is modelled (`cp-disp-latch`), see E9882. The sentence "the emitter of tag 0x2D is unknown" above is superseded.

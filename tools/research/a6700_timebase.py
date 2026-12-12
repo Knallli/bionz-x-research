@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import select
 import socket
 import time
@@ -74,6 +75,13 @@ MAX_BARRIER_POLLS = 1000
 
 #: The link endpoint counters of a machine (``hw/arm/sony-a6700*.c`` ``*_link_status_json``).
 LINK_STATUS_CMD = ("qom-get", {"path": "/machine", "property": "cp-link-status"})
+#: E9880: the whole boundary sample (run state, vclock-ns, icount, cp-link-status) as one read-only
+#: JSON property, one QMP command instead of four (each command is a 0.26..0.5 ms round trip per
+#: machine on the WSL host).  Machine binaries from emulators E9880 on have it; older ones answer
+#: with an error and the four-command path stays in use.
+BOUNDARY_CMD = ("qom-get", {"path": "/machine", "property": "timebase-boundary"})
+#: ``A6700_TB_BOUNDARY_PROP=0`` keeps the four-command boundary sample (the A/B control).
+BOUNDARY_PROP_ENV = "A6700_TB_BOUNDARY_PROP"
 
 #: Upper bound for one QMP reply wait.  A reply is waited for with select() on the socket
 #: (it wakes on the reply, not on a timer); this only bounds a machine that hangs.
@@ -639,6 +647,11 @@ class LockstepClock:
         self.barrier_polls: dict = {}
         #: Opt-in machine-side barrier (:class:`MachineBarrier`); armed by the first ``cont_all``.
         self.machine_barrier: Optional[MachineBarrier] = None
+        #: E9880: None = not probed yet; True = both machines have ``timebase-boundary`` and its
+        #: first reading equalled the four-command sample; False = four commands per poll.
+        self.boundary_prop: Optional[bool] = (
+            False if os.environ.get(BOUNDARY_PROP_ENV, "").strip().lower() in ("0", "off", "no", "false")
+            else None)
 
     def _note_stop(self, name: str, count: int) -> None:
         if count:
@@ -792,8 +805,60 @@ class LockstepClock:
         """
         return self._add_sample(self._both(self.SAMPLE_CMDS), epoch)
 
+    @staticmethod
+    def _split_boundary(name: str, raw) -> Tuple[list, dict]:
+        """``timebase-boundary`` JSON -> (the three sample replies in their QMP shape, link status)."""
+        try:
+            obj = json.loads(raw) if isinstance(raw, str) else raw
+            replies = [{"status": obj["status"]}, int(obj["vclock_ns"]), {"icount": int(obj["icount"])}]
+            link = obj["link"]
+        except (TypeError, ValueError, KeyError) as exc:
+            raise TimebaseError(f"{name}: timebase-boundary is not the expected JSON: {raw!r}") from exc
+        return replies, link
+
+    def _probe_boundary_prop(self) -> bool:
+        """Once per run, both machines paused: read ``timebase-boundary`` and the four commands and
+        compare them (run state, clock and icount by value, the link object by its fields).  An
+        error reply means an older binary (four commands stay); a reading that differs from the
+        four commands is a machine defect and fails the run."""
+        new = self._both([BOUNDARY_CMD])
+        if any(isinstance(replies[0], TimebaseError) for replies in new.values()):
+            self._log("boundary sample: four QMP commands per poll (no timebase-boundary property "
+                      "on this binary)")
+            return False
+        old = self._both(self.SAMPLE_CMDS + [LINK_STATUS_CMD])
+        for name in self.clients:
+            replies, link = self._split_boundary(name, new[name][0])
+            ref = old[name]
+            if any(isinstance(item, TimebaseError) for item in ref):
+                raise TimebaseError(f"{name}: boundary sample commands failed in the property check: {ref}")
+            ref_link = json.loads(ref[3]) if isinstance(ref[3], str) else ref[3]
+            # The link counters may move between the two readings (a frame released just before
+            # is applied by the paused machine's main loop), so the link object is compared by its
+            # fields; run state, clock and icount cannot move while paused and must be equal.
+            same = (replies[0]["status"] == ref[0].get("status") and replies[1] == int(ref[1])
+                    and replies[2]["icount"] == int(ref[2]["icount"])
+                    and isinstance(link, dict) and isinstance(ref_link, dict)
+                    and set(link) == set(ref_link))
+            if not same:
+                raise TimebaseError(f"{name}: timebase-boundary {new[name][0]!r} differs from the "
+                                    f"four-command sample {ref!r}")
+        self._log("boundary sample: one QMP command per poll (timebase-boundary; first reading checked "
+                  "against the four-command sample on both machines)")
+        return True
+
     def _read_boundary(self) -> Tuple[dict, dict]:
-        """One round trip: the sample commands plus ``cp-link-status`` of both machines."""
+        """One round trip: the sample commands plus ``cp-link-status`` of both machines (E9880: as
+        the single ``timebase-boundary`` property where both machines have it)."""
+        if self.boundary_prop is None:
+            self.boundary_prop = self._probe_boundary_prop()
+        if self.boundary_prop:
+            got, status = {}, {}
+            for name, replies in self._both([BOUNDARY_CMD]).items():
+                if isinstance(replies[0], TimebaseError):
+                    raise replies[0]
+                got[name], status[name] = self._split_boundary(name, replies[0])
+            return got, status
         got = self._both(self.SAMPLE_CMDS + [LINK_STATUS_CMD])
         status = {}
         for name, replies in got.items():
@@ -976,6 +1041,7 @@ class LockstepClock:
             "epochs": self.epochs,
             "boundary_rounds_max": self.rounds_max,
             "delivery_barrier": self.delivery is not None,
+            "boundary_sample": ("timebase-boundary" if self.boundary_prop else "four-commands"),
             "barrier_polls": {str(k): v for k, v in sorted(self.barrier_polls.items())},
             "errors": list(self.errors) + [
                 f"{n}: deferred QMP error {e}" for n, c in self.clients.items()

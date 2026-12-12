@@ -7819,7 +7819,12 @@
         "C9495",
         "C9496",
         "C9497",
-        "C9498"
+        "C9498",
+        "C9499",
+        "C9500",
+        "C9501",
+        "C9502",
+        "C9503"
       ],
       "inactive_claims": [
         "C49",
@@ -58539,6 +58544,68 @@
         "id": "C9498",
         "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9499",
+        "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9501",
+        "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
+        "status": "inference"
+      }
+    ],
+    "E9880": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9499",
+        "file": "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9500",
+        "file": "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9881": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9501",
+        "file": "9881-a6700-cp-vdf-pool-tag-0x2d-is-a-trigger-sent-by-the-two-child-sequencers-which-wait-on-tag-0x2f-panelevfinfracmdcomp.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9502",
+        "file": "9881-a6700-cp-vdf-pool-tag-0x2d-is-a-trigger-sent-by-the-two-child-sequencers-which-wait-on-tag-0x2f-panelevfinfracmdcomp.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9882": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9502",
+        "file": "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9503",
+        "file": "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -68299,6 +68366,15 @@
       "qemu-a6700"
     ],
     "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md": [
+      "qemu-a6700"
+    ],
+    "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md": [
+      "qemu-a6700"
+    ],
+    "9881-a6700-cp-vdf-pool-tag-0x2d-is-a-trigger-sent-by-the-two-child-sequencers-which-wait-on-tag-0x2f-panelevfinfracmdcomp.md": [
+      "qemu-a6700"
+    ],
+    "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

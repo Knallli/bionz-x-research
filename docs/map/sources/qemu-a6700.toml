@@ -556,6 +556,12 @@ records = [
   "E9877",
   # E9879 (2026-12-12): AP panel-out cmd 0x0118 queued behind the pending boot panel-out record (tag 0x2D), Execute never runs; value 5 is a type-0x21 constant (C9496-C9498).
   "E9879",
+  # E9880 (2026-12-12): why the runs got slow: the saturated CP after epoch 30250, trace cost, one-command boundary poll (C9499, C9500).
+  "E9880",
+  # E9881 (2026-12-12): VDF pool tag 0x2D is a Trigger of the child sequencers that wait on tag 0x2F (C9501).
+  "E9881",
+  # E9882 (2026-12-12): PanelEvf channel drivers, display output block 0xF1250000 status, cp-disp-latch, cold run (C9502, C9503).
+  "E9882",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7468,3 +7474,38 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = 'E9879 [O refs and gate counts; I meaning]: THE OUT-SELECT VALUE 5 IS A CONSTANT OF THE TYPE-0x21 HANDLER 0x6BFA1E (CORRECTS E9877 AND C9493, WHICH NAMED CASE 0x14 AT 0x1F9C56). a6700_refs vcalls --offset 0x408 --arg1 5 lists three movs r1,#5 sites: 0x1F9C5C (0 hits), 0x6BE78C (0 hits) and 0x6BFA5E (2 hits, the boot calls at epochs 377 and 379). Sequencer 0x1F98C8 selects the sub-step from the command type byte (index 1 = 0x6BFA1E); type 0x21 gives SetOutSel(0) then SetOutSel(5). IsOutSel 0x6CFA9E treats the low byte of [[this+8]+0x70] as an enumerated mode, so mode 5 fails every test of 0x6B9968. No device input decides the value; it is the CP boot default for an all-zero payload. The notes e9878 reading that the AP panel-out stops at IsOutSel is superseded (it concerns the SetOsdLayout receive 0x6BF5A0); only its evidence table (hit counts, word 0x012146C8 = 5, last writer pc 0x6CFA9A) is cited.'
 evidence = ["E9879", "E9877"]
+
+[[claim]]
+id = "C9499"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9880 [O run table, coverage dumps and A/B runs; I attribution; U cause]: FROM EPOCH ~30250 THE CP EXECUTES ITS WHOLE INSTRUCTION BUDGET IN EVERY EPOCH AND THIS SETS THE RUN TIME. gate-e9873-cold and gate-e9874-cold run at 6 to 9 ms per epoch before the step and 15 to 21 after it (CP budget use 18 % before, 100 % from epoch 30399). Of 20.4 ms per epoch (epochs 40000..43000, --trace cp, old boundary poll): 44 % guest work (the CP needs about 15 ns per instruction), 32 % the trace plugin callback on every CP memory access, 6 % CP gates, 18 % boundary polls. About 53 % of the CP instructions are the OSAL critical-section pair 0xBCF37C / 0xBCF3D8 behind the mutex lock 0x557028 and unlock 0x557294 (about 189 calls per ms each, 2.2 before the step); about 82 % of the lock calls come from one driver (code 0xBE2AE8..0xBEF61A, worker loop 0xBE6714 about 10 times per ms, tasks 0xEC..0xEF, object 0x01ACDB88) that polls the cp-reg-store plain-storage page 0xF4810000 (status word +0x94 reads 0) [I]. Whether this is a retry storm caused by a missing model or work the real camera also does is [U] (F31-H37). Not causes: model timers, rolling saves, filesystem, host load. The saturated phase is nondeterministic: two unchanged-path runs of the 40000..43000 window have different gate logs.'
+evidence = ["E9880", "E9879"]
+
+[[claim]]
+id = "C9500"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9880 [O A/B runs and equality checks]: THE BOUNDARY SAMPLE IS ONE QMP COMMAND PER POLL (MACHINE PROPERTY timebase-boundary, emulators d39046a, LOCAL). The read-only property returns run state, vclock_ns, icount and the link status object as one JSON object; tools/research/a6700_timebase.py uses it when present, compares it with the four old commands at the first boundary and fails the run on a difference; A6700_TB_BOUNDARY_PROP=0 forces the old path. Measured in 3000-epoch windows with gates: 9.37 -> 7.04 ms per epoch (epochs 20000..23000) and 13.87 -> 10.46 (40000..43000); with --trace cp 10.14 -> 8.18 and 20.39 -> 16.12. timebase-samples.jsonl and the CP and AP gate logs of the 20000..23000 window are identical between the variants (host field wall_ns excluded); the 40000..43000 gate logs differ between all runs, so no equality statement exists there. The plugin option mem=off cuts the trace cost from 5.7 to 0.9 ms per epoch on the saturated CP and loses who-wrote, mmio, irqs and slice.'
+evidence = ["E9880"]
+
+[[claim]]
+id = "C9501"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9881 [O static decode, call-site list and rung pool reads; I Trigger mechanism]: VDF POOL TAG 0x2D IS A TRIGGER THAT THE TWO CHILD SEQUENCERS OF THE BOOT PANEL-OUT RECORD SEND, AND THE CHILDREN WAIT ON TAG 0x2F = PanelEvfInfraCmdComp. A tag is the wait kind (byte rec+8) of a pooled VDF record; walkPoolByTag 0x6D138C is reached through forwardWalk 0x6CEF26 (thunk 0x6CEF34 is its tail bx r3). The boot record 0x012016E8 is the parent: its Execute at 0x6B4B9C parks it on kind 0x2D after posting the children DevPanelCmdSetPanelOutSequencer {0x2001,0xF00A} and the EVF sequencer {0x2001,0xF00C} (kind 0x2F, type 0x22) with 0x6B50B0. Kind 0x2D is sent by the children as Trigger {0x2001,0xF002} (OtherBlockAccessor::send 0x1FE904, payload {stage id, 5}); kind 0x2F has no constant sender and comes from PanelEvfInfraCmdComp Execute 0x1FE578 (payload +4 == 0x10000000 -> 0x2F, 0x20000000 -> 0x30), which the DataflowInfra receive loop builds from a reply with id 0x027D0727..2B of one of five channel objects (0x01200030, 0x01200190, 0x012002F0, 0x01200450, 0x012005B0, driver tasks 0x2C..0x30). In gate-e9874-cold and gate-e9880-r1 that reply never arrives (0x1FE578 0 hits). Tag 0x0B has three emitters (0x6D0CC4, 0x1FC8D0, 0x6C7C58) and is a separate mechanism; whether 0x0B arrives with the boot record cleared is [U]. Answers the E9879 question for the emitter of tag 0x2D.'
+evidence = ["E9881", "E9879"]
+
+[[claim]]
+id = "C9502"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9882 [O static decode, coverage and mmio of gate-e9874-cold; I missing-model class]: THE PanelEvf CHANNEL REPLY WAITED FOR BIT 0 OF 0xF1250000 +0x0B0, WHICH THE PLAIN-STORAGE PAGE KEPT AT 0. The five channels run one generic driver task body 0x1D9A84 (7 states, event table 0xCF7710, receive 0x1D93AC, per-channel device flag obj+0x138). The Panel task waits flag 0xF bit 0x40, set by 0x1D9558 case 0x30000001 payload 1 through set_flg 0x5DD46C; the notify is posted by the vph_dds layer 0xBAE05A -> 0x5452A0 -> 0x69BD62 when the DDS bring-up state machine (0x02268F7C, 0xBAE896) reaches 7. The machine stays at 6 because the mode-3 request is answered by mode manager task 0x49 with error -6: the hardware mode change 0x0072494E writes +0x004 := 1 on the display output block 0xF1250000 and polls +0x0B0 bit 0 (10 reads, then bit 2), and cp-reg-store (plain storage) kept +0x0B0 at 0. a6700_trace mmio --unmodelled counts a plain-storage page as modelled and did not list it. The earlier set_flg gate watched iset_flg 0x5DD6B4 only (set_flg is 0x5DD46C). The EVF task 0x2C wait on flag 0x11 is a five-bit barrier that depends on the Panel wait [I].'
+evidence = ["E9882", "E9881"]
+
+[[claim]]
+id = "C9503"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9882 [O run gate-e9882-cold to epoch 2500, binary e9882-disp-latch-0c6162af, emulators c381ddc (local); A model; I completion; U new blocker cause]: WITH THE DEFAULT-ON MODEL cp-disp-latch THE MODE CHANGE RETURNS 0 AND THE BOOT PANEL-OUT RECORD FINISHES; THE NEXT BLOCKER IS THE EVF CHANNEL NOTIFICATION {4}. Model [A]: +0x0B0 reads {0x14, 0x94, 0xA94} by +0x0A4 & 3, OR bit 0 as a one-read pulse after a +0x004 write with bit 0 set (pulse nature not decided by any code). Observed: MODE_CB status 0, VDDS_NOTIFY x2, DDS state word 7, PanelEvfInfraCmdComp 0x1FE578 x4 (tag 0x2F), Trigger 0x2D sent (0x6BFF06 x2, 0x1F9882, 0x6BCD78), parent re-entry 0x6B4BA6..0x6B4C10 ran, Execute 0x1F2838 x7 and sequencer 0x1F98C8 x8, SetOutSel values 5, 5, 0, 0, 4. Tag 0x2D occurrence and parent completion are inferred from caller coverage, not from a record-state read. OSD post 0xBA525A, GO 0xB44A36 and OSD builder 0x1F71FC still 0. New first blockage at epoch 2300: EVF task 0x2C waits flag 0xD pattern 0x8 for notification 0x30000001 {4} of vph_dds channel 2; its state pair (+0x6C, +0x70) at 0x2268C40 + 2*0xA8 is 1/1 and 0xBADF48 needs 4/3; twelve BAE05A callers in 0x546xxx and 0xBAxxxx never ran. The rungs e9882c-* are not pinned; old rungs are not inert under cp-disp-latch.'
+evidence = ["E9882"]

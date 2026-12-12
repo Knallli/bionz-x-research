@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-287
+Next free id: F-298
 
 Entry format:
 
@@ -681,3 +681,91 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-12 E9879: `vcalls --offset 0x408 --arg1 5` found the three `movs r1,#5` sites, but a call whose object (or argument) comes from a register or a callee result is not listed; the 0x6BFA5E site was found only because r1 was an immediate.
 - Idea: report vtable-slot calls with an unresolved argument as their own list so that they are not read as "none".
+
+### F-287 no tool lists the call sites of a vtable-slot forwarder with the tag argument
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9881: finding every caller of `walkPoolByTag` took static scans (`scan_r1.py`, `senders.py`) because the thunk 0x6CEF34 is a `bx r3` inside `forwardWalk` 0x6CEF26; only `a6700_trace callers 0x6CEF26` (observed calls) gave the full site list, and it does not show the tag. E9880_EVT logged r0..r2 without r14, so no tag-to-caller table existed.
+- Idea: `a6700_refs vcalls --offset 0x78 --arg1` listing with the immediate r1 per site, and a gate-file default of `r14` for every `regs=` gate.
+
+### F-288 `a6700_trace who-wrote` on a word reports the last store of any width
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9881: `who-wrote 0x12016F0` returned a 1-byte store of 0 (pc 0x6d1530, a flag clear in a neighbouring byte), so the writer of the kind byte (+8) was not visible; the kind writer was found only by scanning for `vt+0x80(0x2D)`.
+- Idea: `who-wrote --byte` (per-byte last writer) or print the byte offset of the last store.
+
+### F-289 no name for the generic driver-task framework (task body 0x1D9A84)
+- Type: improvement
+- Category: knowledge
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9881: five tasks (0x2C..0x30) run `0x1D9A84` with channel objects 0x01200030/0x01200190/0x012002F0/0x01200450/0x012005B0; neither the cp-map nor INVENTORY names them, and `cpmap_query fn:0x1d9a84` says "not in the map".
+- Idea: annotate the framework and the five channels (mailbox 0x027D0727..2B) in the ledger once the device behind them is known.
+
+### F-290 `a6700_cp_waits --all` output is 3100 lines and truncates queue ids to 12 bits
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9881: finding the receiver of mailbox 0x91010227 / 0x027D0727 needed a grep for `queue 0x227` / `0x727`; ids print as `0x227` without the class prefix.
+- Idea: print the full mailbox id and accept `--queue ID` to filter.
+
+### F-291 gate hits do not say which instruction operand is a message payload
+- Type: improvement
+- Category: playbook
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9881: the rung pool walk (`notes/e9881/scripts/pool.sh`, head `[sub+0x3EE0]`, next `[rec+0x138]`) was ad-hoc; the pool list layout is not in any tool, so every pool question needs a hand-written walker.
+- Idea: `a6700_ram --vdf-pools` printing every subsystem pool with kind, type, header and next pointer.
+
+### F-292 `a6700_gate_run --trace-insn` keeps only the last range given
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9882: a second `--trace-insn` range (the driver body) was silently dropped by the launcher; only `cp:69dc64+0x3c0` was kept.
+- Idea: accept several ranges or fail when more than one is given.
+
+### F-293 `--preset` with `--qbin` takes the preset's plugin and there is no `--plugin`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9882: a freshly built binary needed `--qbin` on the preset `e9874-head`; the run printed the F-090 warning and used the preset's gate and trace plugins, so the plugin directory of the new binary stayed unused. E9880 hit the same with its binary and passed the plugin override by hand.
+- Idea: `--plugin DIR`, or a preset form that names the binary and its plugin directory together.
+
+### F-294 rolling rungs land in the repository snapshots folder when `--like` is not given
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9882: the rungs `e9882c-*` (1.3 GB each) were written under the repository's `artifacts/a6700-boot/snapshots/cosim` instead of `~/a6700-store/cosim`; `a6700_cp_waits` then needed `--store <repo>/artifacts/a6700-boot/snapshots`.
+- Idea: default the store to the pair root, or refuse a cold run with saves and no store.
+
+### F-295 `a6700_trace mmio --unmodelled` counts a `cp-reg-store` page as modelled
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9882: `0xF1250000` is plain storage of `cp-reg-store`; the mode change polled `+0x0B0` bit 0 ten times and the page did not appear in `--unmodelled`, so the E9881 list missed the blocker.
+- Idea: print the plain-storage pages as their own list (`--storage-only`) with the read counts and the polled offsets.
+
+### F-296 a per-gate `max=` cap hides later hits of a periodic function
+- Type: improvement
+- Category: playbook
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9882: the `forwardWalk` and `walkPoolByTag` gates (`max=400`) filled with tags 2 and 0x25 before epoch ~1876, so the tag 0x2F walk was not in their r1 histogram; `a6700_trace callers` showed it.
+- Idea: playbook section 10: gate a rare call site or use `a6700_trace callers` for periodic functions (added).
+
+### F-297 no `a6700_gate_run` flag for the light trace form (`mem=off`)
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9880: the trace plugin with `mem=off` costs 0.9 ms per epoch on the saturated CP instead of 5.7; it was passed by hand (`series4.sh`).
+- Idea: `--trace cp-light` that sets the plugin option.

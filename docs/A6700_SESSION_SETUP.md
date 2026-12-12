@@ -1552,6 +1552,14 @@ Rules from the friction log:
   (`tx_seq`); bytes left in a machine's own outbound queue end the run. The old sync (two `query-status`
   round trips) was not a delivery proof and diverged under parallel load. `harness.json`
   `timebase.barrier_polls` counts boundaries by polls needed.
+- **One-command boundary sample (E9880):** binaries from emulators `d39046a` on have the read-only
+  machine property `timebase-boundary` (run state, `vclock-ns`, icount and `cp-link-status` as one
+  JSON object). The harness probes it at the first boundary, checks that reading against the four
+  commands (`query-status`, `qom-get vclock-ns`, `query-replay`, `qom-get cp-link-status`) and then
+  sends one QMP command per poll instead of four; an older binary keeps the four commands. A QMP
+  command costs 0.26 to 0.5 ms per machine on the WSL host, so a poll drops from about 1.8 ms to
+  about 0.7 ms. `harness.json` `timebase.boundary_sample` names the path (`timebase-boundary` or
+  `four-commands`); `A6700_TB_BOUNDARY_PROP=0` forces the four commands (the A/B control).
 - **Doorbell counters (F-149):** an AP machine started with `cp-link` prints one line at exit,
   `a6700-cp-counters: pulses .. raises .. latched .. reraised .. latch_clear .. bell_in .. bell_out ..
   bell_out_dropped ..` (log only, emulators commit named F-149). The `bell pulse` and `doorbell P17.4

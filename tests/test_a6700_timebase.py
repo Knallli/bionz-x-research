@@ -416,3 +416,63 @@ class MachineBarrierPlanTest(unittest.TestCase):
                    dict(until=("link-first-ap-publish",))):
             with self.assertRaises(harness.HarnessError, msg=kw):
                 self._plan(**kw)
+
+
+class BoundaryPropTest(unittest.TestCase):
+    """E9880: the boundary sample as one ``timebase-boundary`` qom-get, with a checked fallback."""
+
+    class Machine(FakeMachine):
+        has_prop = True
+        prop_icount_delta = 0
+
+        def send_requests(self, cmds, expect_reply=True):
+            link = {"link": True, "failed": False, "rx_seq": 0, "tx_seq": 0, "rx_len": 0, "txq_len": 0}
+            for name, args in cmds:
+                self.cmds.append((name, (args or {}).get("property")))
+                prop = (args or {}).get("property")
+                if name == "query-status":
+                    self.replies.append({"status": self.state, "running": False})
+                elif name == "query-replay":
+                    self.replies.append({"icount": self.i})
+                elif prop == "vclock-ns":
+                    self.replies.append(self.v)
+                elif prop == "cp-link-status":
+                    self.replies.append(json.dumps(link))
+                elif prop == "timebase-boundary" and self.has_prop:
+                    self.replies.append(json.dumps({"status": self.state, "vclock_ns": self.v,
+                                                    "icount": self.i + self.prop_icount_delta,
+                                                    "link": link}))
+                else:
+                    self.replies.append(tb.TimebaseError("no such property"))
+
+    def _clock(self, **kw):
+        ap, cp = self.Machine(1000, 500), self.Machine(1000, 300)
+        for k, v in kw.items():
+            setattr(cp, k, v)
+        return tb.LockstepClock(ap, cp, 1000), ap, cp
+
+    def test_one_command_per_poll_after_a_checked_first_reading(self):
+        clock, ap, _ = self._clock()
+        got, status = clock._read_boundary()
+        self.assertTrue(clock.boundary_prop)
+        self.assertEqual(got["cp"], [{"status": "paused"}, 1000, {"icount": 300}])
+        self.assertTrue(status["ap"]["link"])
+        ap.cmds.clear()
+        got2, _ = clock._read_boundary()
+        self.assertEqual(ap.cmds, [("qom-get", "timebase-boundary")])
+        self.assertEqual(got2, got)
+        self.assertEqual(clock.summary("lockstep")["boundary_sample"], "timebase-boundary")
+
+    def test_old_binary_keeps_the_four_commands(self):
+        clock, _, cp = self._clock(has_prop=False)
+        got, status = clock._read_boundary()
+        self.assertIs(clock.boundary_prop, False)
+        self.assertEqual(got["cp"], [{"status": "paused", "running": False}, 1000, {"icount": 300}])
+        cp.cmds.clear()
+        clock._read_boundary()
+        self.assertEqual(len(cp.cmds), 4)
+
+    def test_a_property_that_differs_from_the_commands_fails_the_run(self):
+        clock, _, _ = self._clock(prop_icount_delta=1)
+        with self.assertRaises(tb.TimebaseError):
+            clock._read_boundary()

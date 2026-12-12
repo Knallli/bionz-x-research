@@ -90,7 +90,7 @@ monitor makes every later sign meaningless.
 | A3 | A task waits for a message that never comes | `a6700_cp_waits` names a receive wait; gate on the dispatcher shows no traffic for the id | 1, 2, then 2d |
 | A4 | A synchronous call returns by timeout | the return comes thousands of epochs after the call with a non-zero status or an error report | 2d |
 | A5 | A value is wrong or never produced | a reader gets a constant, zero or all-ones word; no message is missing | 2b |
-| A6 | A device is polled, or an enabled interrupt never fires | `a6700_trace mmio --unmodelled`, `a6700_trace irqs --enabled-never-raised` | 2d, 3, 3a, 4 |
+| A6 | A device is polled, or an enabled interrupt never fires | `a6700_trace mmio --unmodelled`, `a6700_trace irqs --enabled-never-raised`; a page served by `cp-reg-store` (plain storage) counts as modelled there but can hide a polled status bit (2d (a)) | 2d, 3, 3a, 4 |
 | A7 | A model runs but its rate or order is wrong | the handler runs, but far too rarely or too often compared with the frame rate; a callback fires once where the firmware expects one per frame | 7.4 |
 | A8 | An external chip (MCU, panel, lens, codec) does not answer | the firmware sends frames on SIO or I2C, gets idle bytes, restarts, gives up | 7.5 |
 | A9 | A boot-time input is missing or inconsistent | all-ones config word, a window or range check on a Backup value fails, a file expected in RAM is absent | 7.3 |
@@ -99,6 +99,7 @@ monitor makes every later sign meaningless.
 | A12 | A count dropped after a change | draw census or gate count lower than the previous run with no explanation | 7.7 |
 | A13 | The transport between the machines loses, reorders or refuses something | bells, pulls or frames differ between the two sides' counters; `link REFUSE` lines in the AP `model.log`; `PCIeDMAC transfer fail` in the AP uart; harness verdict `no-dma-fail` | 7.8 |
 | A14 | None of the above fits | | 2 (let one gated run name the code), then classify again |
+| A15 | The run is slow | ms per epoch rises at some epoch; the CP uses its whole budget per epoch; harness wall time is far above the earlier runs | 7.9 |
 
 A blockage has exactly one class at a time. When a procedure ends in "new blocker row", classify the new
 row from the top.
@@ -177,6 +178,8 @@ costs no run unless step (c) says so.
 | An interrupt is enabled and never raised | `a6700_trace irqs --enabled-never-raised --run RUN --rung R` |
 
 A timeout return is a failure path of the firmware. Do not read the code after it as the normal flow.
+
+A page served by `cp-reg-store` (plain storage) counts as modelled in `a6700_trace mmio --unmodelled`, but plain storage can hide a polled status bit. When a wait returns by timeout, list the registers that the timed-out function polls from its disassembly and check each against the list of plain-storage pages (the `cp-reg-store` page list in `sony-a6700-cp.c` and `a6700_options.json`). A polled bit that lies in such a page is a missing model. Worked case E9882: the mode change `0x72494E` polled `0xF1250000 +0x0B0` bit 0, the page was plain storage, the list of unmodelled registers did not show it, and the whole display bring-up waited for the timeout.
 
 **(b) Look the driver family up.** Take the family name from the strings and symbols of the stuck code
 (`a6700_refs strings ADDR`, `a6700_refs find "REGEX"`). Then read every row marked **missing** or **stub**
@@ -715,6 +718,17 @@ and timers and share only a PCIe link. Problems caused by the split are transpor
    61 legitimate pulls were refused.
 5. Do not merge the machines or add shared memory to fix one symptom.
 
+### 7.9 The run is slow (A15)
+
+Method of E9880:
+
+1. Read the per-phase timers in the harness log (`harness.json` `timebase.wall_s`: run, sample, sync) and the ms per epoch in 1000-epoch blocks of `harness.log`. Find the epoch where the rate steps.
+2. Read the CP budget use per epoch (coverage dumps, `busy.py` style): a CP that uses its whole instruction budget (500000 per 1 ms epoch) is the long pole of every epoch.
+3. Measure short A/B windows (3000 epochs) from a rung before and after the step, with and without gates and `--trace cp`, one change at a time; the run-to-run spread is 1 to 1.5 ms per epoch.
+4. Query the hot blocks of the saturated window (coverage dump differences, call counts per ms of the hot functions and their callers).
+
+Findings of E9880: after the AP's first screen (epoch ~30250) the CP saturates; `--trace cp` costs about a third of the epoch there (a callback per CP memory access); the boundary poll cost four QMP commands per machine and is one command with the machine property `timebase-boundary`. A CP that burns its whole budget in lock and unlock calls of one driver is a sign of a retry storm. Treat it as a blockage lead (class A6 or A4: which status does the driver poll, and does a model hold it), not only as a speed problem. Worked case: the driver `0xBE2AE8..0xBEF61A` polling the plain-storage page `0xF4810000` (F31-H37). Gate logs of the saturated phase are not repeatable between runs; do not compare them.
+
 ## 8. Implementing a model: fixed steps
 
 Machine code is in the `emulators` checkout (`emulators/qemu-a6700/hw/arm/sony-a6700.c` for the AP,
@@ -806,6 +820,12 @@ A run is launched only when sections 3 to 9 left nothing that could be decided w
    `--save-every 10000`, `--name <eNNNN-what>`. Add `--trace-insn cp:LO-HI` around code where you may need
    the exact pc, `--watch` for a value walk. Validate with `--dry-run` first. Launch from a script file in
    the background and wait with a polling script; never a foreground `sleep`.
+   - Use `--trace cp` on short finding runs or windows, not on full 60000-epoch runs unless the tables are needed (7.9).
+   - Pass `--like RUN` so that the rolling rungs go to the store and not into the repository's `artifacts/a6700-boot/snapshots/cosim`.
+   - `--trace-insn` keeps only the last range given.
+   - A per-gate `max=` cap hides later hits of periodic functions: gate a rare call site instead, or use `a6700_trace callers`.
+   - `set_flg` has two entry points: task context `0x5DD46C` and ISR context `iset_flg` `0x5DD6B4`; gate both.
+   - A freshly built binary needs a preset (or `--qbin` plus the plugin override). When a default-on option is not inert for the pinned rungs, the old rungs do not load as a lineage: make a cold run and a new lineage.
 4. **One run.** Relaunch only for a tooling failure (7.1).
 5. **Read the result in this order:** verdict and harness failures; health gates (if the monitor loop hit,
    everything after that epoch is void); the old blocker's gates; your predicted gates against the
@@ -888,6 +908,8 @@ disassembly and has an evidence record.
 - Guessing between "never sent" and "sent and rejected" when the run had no gates on the sender.
 - Trusting an analyzer that ignores its run argument.
 - Taking a deferred-type marker (type `0x90`) for the cause instead of asking why the execute phase never runs.
+- Trusting `mmio --unmodelled` when the polled register lies in a plain-storage page.
+- Gating only one of two entry points of an OSAL service.
 - Asking the owner a firmware-internal question instead of deriving or choosing with an [A] label.
 
 ## When to stop and hand over
