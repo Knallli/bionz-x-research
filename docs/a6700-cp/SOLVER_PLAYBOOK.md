@@ -105,6 +105,10 @@ is the blocker from this moment on, whatever its "Needed for" and "Next action" 
 3. **What the firmware does with the result:** `a6700_disasm` typed decode of the completion callback and of
    the code after the synchronous call; `a6700_refs writes --offset OFF --base-from` for the state it stores.
 
+**(c2) Cross-check the contract against the other simulators and the vendor kernel** (section 3a) before
+the model is written. It is one read-only pass and it settles bit positions and [A] choices that the
+disassembly alone leaves open.
+
 **(d) Decide.**
 
 - A hardware completion or status model whose contract is fully firmware-derived (registers, bits, INTID,
@@ -236,6 +240,38 @@ Once the code is named, read only that function and its direct callers:
 Label each line: [O] read from code or seen in a run, [I] follows from [O], [A] chosen without evidence,
 [U] unknown. The source of a signal and its timing are usually [A]; say so.
 
+## 3a. Cross-check with the other simulators and the vendor kernel
+
+Sony reuses IP blocks across camera generations, so a register contract that was decoded from the
+ILCE-6700 firmware often already exists as a model for another body. Before a new device model is written
+(and whenever a contract has [A] or [U] items), run one read-only survey and compare offset by offset:
+
+| Source | Where | What it gives |
+|---|---|---|
+| Sibling machines in the emulators checkout | `emulators/qemu-a6400/qemu-overlay/hw/misc/` (`cxd90014_sio.c`, `cxd90014_evsel.c`, `cxd90014_vph.c`, `cxd90014_gpio.c`), the `qemu-a7c` and `qemu-a7rm3a` overlays and their `docs/` (`A7C_BRINGUP.md`, `CHANGES.md`) | a working model of the same IP family: start, done, ack and enable bits, strobe versus stored bits, what a missing peer returns |
+| The Unicorn machine of this repository | `src/a6400/devices/cxd90045_peripherals.py` and its evidence ids | the same contracts, checked against a live ILCE-6400 |
+| The Sony GPL kernel | `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (`drivers/udif/mach-cxd900xx/`, `include/mach/`, `drivers/misc/`) | vendor code: block bases, strides, IRQ numbers, GPIO-to-IRQ mapping, timer semantics |
+| Upstream projects | [RELATED_REPOSITORIES.md](../RELATED_REPOSITORIES.md) | leads, pinned to a commit |
+| Upstream QEMU | `hw/ssi`, `hw/char`, `hw/timer` of the build tree | structure for a device of the same shape, as a pattern only |
+
+Rules:
+
+- Judge "same IP" by offsets and bit positions, not by name. A match on every decoded offset is the same
+  family; say so in the record and cite the file.
+- A sibling model is another project's reverse engineering, not vendor truth: it confirms or corrects an
+  [I] or [A], and it is cited as an independent same-family reference. Only the GPL tree is vendor code.
+- Where the sibling and the ILCE-6700 firmware disagree, the firmware decode wins and the disagreement is
+  recorded.
+- Shared guesses count once: if both models rest on the same constant, that is one inference, not two.
+- Record what no source has (the survey's negative list), so the next session does not repeat it.
+
+Worked case (E9865 to E9867): the CP SIO controller was specified from disassembly with the interrupt
+enable at `B+0x10` bit 0 and stored ack bits. The first cold run completed the block and raised nothing.
+The a6400 model `cxd90014_sio.c` already had `+0x10 = 0x01000000` and write-only ack strobes for the same
+block, and the a7c notes already recorded that echoing the TX data as the reply of an absent peer ends in
+an error. `cxd90014_evsel.c` had the unit-2 compare-against-counter timer contract offset for offset, and
+the kernel `hwtimer.c` confirmed the compare semantics. The survey would have saved the first run.
+
 ## 4. Model only the gap
 
 - The model does what the contract names and nothing more: no reply, no memory write, no status bit that
@@ -284,6 +320,8 @@ ledger names (`annotations add`); NEXT_SESSION with the one-line command for the
 - Treating a timeout return of a synchronous send as a normal return.
 - Concluding "external peer" without checking the INVENTORY **missing** rows (section 2d).
 - Building stand-ins for a loop that the firmware closes itself.
+- Writing a device model from disassembly alone when a sibling machine or the GPL kernel already models
+  the same IP block (section 3a).
 - Reading a state-machine guard as one-shot without finding its re-arm writers (use
   `a6700_refs writes --offset .. --base-from`, not only a search for the absolute address).
 
