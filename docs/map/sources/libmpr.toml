@@ -21,6 +21,7 @@ records = [
   "E2950",
   "E2951",
   "E2952",
+  "E2953",
   "E2917",
   "E2918",
   "E2919",
@@ -1865,3 +1866,6 @@ evidence = ["E2951"]
 id = "MPR197"
 text = "DcfChpList, McfChpList and XavcChpList read a pointer at object +0xcc and then read its first word. If either pointer is null, UpdateDubbingEndPosition returns 10. Otherwise the first word becomes the backend receiver. Status zero sets the first flag, status 11 sets the second, and all other tested statuses clear both."
 evidence = ["E2952"]
+id = "MPR198"
+text = "GetMovieFaceRemain, GetStillRemain and GetRemain preserve the caller-supplied handle through two preliminary calls. Their tail destinations are 0x543fc6, 0x543ac0 and 0x543730. A null handle returns 5 there. A non-null handle becomes the virtual receiver, with slot offsets +0x19c, +0x170 and +0x160 respectively."
+evidence = ["E2953"]
