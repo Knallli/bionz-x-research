@@ -7784,7 +7784,8 @@
         "C9460",
         "C9461",
         "C9462",
-        "C9463"
+        "C9463",
+        "C9464"
       ],
       "inactive_claims": [
         "C49",
@@ -58018,6 +58019,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9858": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9464",
+        "file": "9858-a6700-the-duration-probe-reaches-18634-accepted-draws-84-pct-over-the-peak-and-shows-the-issuance-plateau-is-phase-structured-the-density-duration-lever-is-exhausted-with-receipts.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67716,6 +67726,9 @@
       "qemu-a6700"
     ],
     "9857-a6700-the-ap-keys-cap-raise-256-to-1024-events-admits-the-500-ms-step-which-measures-9320-accepted-draws-guest-issuance-plateaus-and-the-density-ladder-is-exhausted-with-receipts.md": [
+      "qemu-a6700"
+    ],
+    "9858-a6700-the-duration-probe-reaches-18634-accepted-draws-84-pct-over-the-peak-and-shows-the-issuance-plateau-is-phase-structured-the-density-duration-lever-is-exhausted-with-receipts.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

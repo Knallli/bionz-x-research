@@ -339,6 +339,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   is rotated to `run.out.gz` (the ap/ dir shows `run.out.gz`, `model.log.gz`).
   The empty result reads like "no events fired", which is the opposite of the
   truth (350/350 had fired). Related known trap: `model.log.gz` needs `zcat`.
+- 2026-12-12 E9858 (complementary direction, DURING the run): the same rotation
+  bites pre-run queries - while the run is live the logs are still PLAIN
+  (`run.out`, `model.log`), and `zcat <plain-file>` fails SILENTLY (it expects
+  gzip), so a mid-run poll (`zcat model.log* | grep ...`) returns empty and
+  reads like "no events yet". Fix: `zcat -f` (reads plain files too) or
+  `cat file 2>/dev/null; zcat file.gz 2>/dev/null`. The reliable live progress
+  signal is the `draws.jsonl` line count + the last record's guest_time_ns.
 - Idea: the run-receipt README (or a6700_cosim.sh's closing output) should name
   the post-exit log layout (run.out.gz, model.log.gz) and the zcat-based query
-  pattern, so the first post-run query does not guess.
+  pattern, so the first post-run query does not guess; it should also name the
+  mid-run (plain-log) direction (`zcat -f`) so a pre-run poll does not guess.
