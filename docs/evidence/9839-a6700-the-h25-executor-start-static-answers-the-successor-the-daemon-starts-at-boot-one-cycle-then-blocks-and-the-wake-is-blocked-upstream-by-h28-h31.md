@@ -160,3 +160,13 @@ pre-created fresh (exclusive create); dry-run first and delete the dry-run harne
 Helpers: `notes/e9839/scripts/` (`e9839_dryrun_check.py`, `e9839_analyze_result.py` — F-235 class).
 Note the tap-I/O perturbation (section 3.2): cross-run count comparisons require equal
 `scanout-max-frames`.
+
+## Addendum (E9840, 2026-12-11): the [I] liveness claim is confirmed [O]
+
+The documented cold discriminator ran as `gate-e9840-cold-daemon` (current lineage
+f142-2c928aee + 6cB + cp-vph-pnl-frame=on, cold, 42000 epochs, exit 0, 0/12 checks,
+305.2 s): E9804_DAEMON_TASK hit=1 at epoch 339 (entered exactly once = created at boot,
+one cycle, then blocked), E9804_WAKE_PRODUCER hit=1 at epoch 331 (the single boot info
+message, before the daemon entry), MONITOR_TASK and WAKE_POLL zero, control 2498 hits.
+The correction "starts at boot, one cycle, blocks; no wake ever arrives" is receipt-backed
+[O] on the current lineage (claim C9446, evidence 9840). No rewrite of the above.
