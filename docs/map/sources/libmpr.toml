@@ -20,6 +20,7 @@ records = [
   "E2949",
   "E2950",
   "E2951",
+  "E2952",
   "E2917",
   "E2918",
   "E2919",
@@ -1861,3 +1862,6 @@ evidence = ["E2950"]
 id = "MPR196"
 text = "AVCHD reads its metadata backend from receiver +0x3c and M2PS from +0x44. Each GPS accessor copies the six-word entry ID to entry SP minus 48 and forwards both output pointers. Folder date lookup passes only the ID words at +4 and +16."
 evidence = ["E2951"]
+id = "MPR197"
+text = "DcfChpList, McfChpList and XavcChpList read a pointer at object +0xcc and then read its first word. If either pointer is null, UpdateDubbingEndPosition returns 10. Otherwise the first word becomes the backend receiver. Status zero sets the first flag, status 11 sets the second, and all other tested statuses clear both."
+evidence = ["E2952"]
