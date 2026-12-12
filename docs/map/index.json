@@ -7780,7 +7780,8 @@
         "C9456",
         "C9457",
         "C9458",
-        "C9459"
+        "C9459",
+        "C9460"
       ],
       "inactive_claims": [
         "C49",
@@ -57978,6 +57979,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9854": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9460",
+        "file": "9854-a6700-clean-boundary-the-ap-keys-draw-lever-is-exhausted-density-at-its-floor-e9853-key-set-hardware-bounded-five-adc-keys-share-one-port-front-keys-need-cp-front-key.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67664,6 +67674,9 @@
       "qemu-a6700"
     ],
     "9853-a6700-the-1000-ms-densification-step-lifts-the-co-sim-draw-census-to-4244-accepted-draws-12-pct-over-e9852-as-the-acceptance-rate-collapses-to-44-pct.md": [
+      "qemu-a6700"
+    ],
+    "9854-a6700-clean-boundary-the-ap-keys-draw-lever-is-exhausted-density-at-its-floor-e9853-key-set-hardware-bounded-five-adc-keys-share-one-port-front-keys-need-cp-front-key.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
