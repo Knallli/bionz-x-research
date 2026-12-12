@@ -25,6 +25,14 @@ class GuardPolicyTests(unittest.TestCase):
                     "/exit_ghidra", "/delete_project"):
             self.assertIn("read-only guard", gg.refusal(bad, allowed) or "", bad)
 
+    def test_scripts_forwarded_only_on_opt_in(self):
+        from tools.research.ghidra_guard import Guard, refusal
+        for flag in (False, True):
+            guard = Guard(1, allow_scripts=flag)
+            guard._allowed = {"/list_functions"}
+            self.assertEqual(refusal("/run_script_inline", guard.allowed()) is None, flag)
+            self.assertIsNotNone(refusal("/save_program", guard.allowed()))
+
     def test_shared_ports_guarded(self):
         for port in (8089, 8090, 8091, 8092):
             self.assertTrue(gm.is_guarded_port(port))

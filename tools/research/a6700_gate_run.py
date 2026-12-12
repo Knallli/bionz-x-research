@@ -62,6 +62,7 @@ import project_paths  # noqa: E402
 from tools.research import log_store  # noqa: E402
 from tools.research import a6700_probe_poke as probe_poke  # noqa: E402
 from tools.research import a6700_runspec as runspec  # noqa: E402
+from tools.research import a6700_store_gc as store_gc  # noqa: E402
 
 BOOT_ART = ROOT / "artifacts" / "a6700-boot"
 SCHEMA = "a6700-gate-run"
@@ -1064,7 +1065,11 @@ def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = No
                            "bins/, or QBIN to the binary)")
     plugin = Path(os.path.expanduser(environ["A6700_GATE_PLUGIN"])) if environ.get("A6700_GATE_PLUGIN") \
         else BOOT_ART / preset["plugin"]
+    # Store first (A6700_PAIR_ROOT, else <store>/cosim when it exists); the checkout's directory only as the
+    # last resort, and writing rungs there is refused on a Windows drive (project_paths.check_rung_write_root).
     pair_root = project_paths.a6700_pair_root(ROOT, environ)
+    if pair_root == ROOT / project_paths.A6700_REPO_RUNG_REL:
+        pair_root = Path(os.path.expanduser(DEFAULT_PAIR_ROOT))
     if not pair_root.is_dir():
         raise GateRunError(f"pair rung root not found: {pair_root} (set A6700_PAIR_ROOT to the rung store)")
     emmc = Path(os.path.expanduser(environ.get("A6700_EMMC") or DEFAULT_EMMC))
@@ -3128,6 +3133,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     print(f"  {p.side}: {p.plugin_line()}")
             print("dry run: nothing launched")
             return 0
+        store_gc.auto_retention(runs=plan.run_dir.parent, pair_root=plan.pair_root)   # never fails the run
         try:
             runspec.require_backup(plan.run_spec)
         except runspec.SpecError as exc:

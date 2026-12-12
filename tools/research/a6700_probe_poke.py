@@ -261,6 +261,13 @@ def tree_from_bin_manifest(qbin: Path, environ: Optional[Dict[str, str]] = None)
         root = exe.parent.parent.parent              # <build root>/bins/<id>/qemu-system-aarch64
         tree = (root / rel).resolve()
         if not (tree / "include" / "plugins" / "qemu-plugin.h").is_file():
+            # The tree was removed by a6700_store_gc --trees: any kept tree with the same plugin header
+            # builds the same plugin (the manifest records the header hash).
+            want = data.get("qemu_plugin_h_sha256")
+            for cand in sorted(root.glob("*/qemu-*")) + sorted(root.glob("*/tree/qemu-*")):
+                header = cand / "include" / "plugins" / "qemu-plugin.h"
+                if want and header.is_file() and _file_sha(header) == want:
+                    return cand.resolve()
             raise ProbeError(f"{manifest} names tree {rel!r} (resolved {tree}), which has no "
                              "include/plugins/qemu-plugin.h; restore that tree or set " + TREE_ENV)
         return tree

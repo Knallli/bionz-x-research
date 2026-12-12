@@ -354,13 +354,15 @@ def start(args) -> int:
                             program=args.program, port=java_port, bind=java_bind, heap=args.heap)
     # The derived port's backend (127.0.0.1 only) runs scripts for `annotations add/apply/drift`;
     # agents reach it only through the read-only guard, which refuses script and edit paths.
-    extra_env = {"GHIDRA_MCP_ALLOW_SCRIPTS": "1"} if args.port == DERIVED_PORT else None
+    scripts = getattr(args, "allow_scripts", False)
+    extra_env = {"GHIDRA_MCP_ALLOW_SCRIPTS": "1"} if args.port == DERIVED_PORT or scripts else None
     process = _spawn(command, log_file, extra_env)
     pid_file.write_text(f"{process.pid}\n", encoding="utf-8")
     print(f"started pid {process.pid} on {java_bind}:{java_port}")
     if guarded:
         guard = _spawn([sys.executable, "-m", "tools.research.ghidra_guard", "--listen", str(args.port),
-                        "--backend", str(java_port), "--bind", args.bind], log_file)
+                        "--backend", str(java_port), "--bind", args.bind]
+                       + (["--allow-scripts"] if scripts and args.port != DERIVED_PORT else []), log_file)
         guard_pid_file(args.port).write_text(f"{guard.pid}\n", encoding="utf-8")
         print(f"read-only guard pid {guard.pid} on {args.bind}:{args.port} -> {java_port} (F-118: saves and "
               "edits refused)")
@@ -747,6 +749,10 @@ def main(argv=None) -> int:
         if name == "start":
             child.add_argument("--writable", action="store_true",
                                help="no read-only guard; refused on the shared ports 8089-8092 (F-118)")
+            child.add_argument("--allow-scripts", action="store_true",
+                               help="enable run_script_inline / run_ghidra_script on this server and "
+                                    "forward them through the guard; saves and edit tools stay refused. "
+                                    "For query scripts only (batch xrefs, listings); not for port 8093")
         if name in ("start", "status"):
             child.add_argument("--all", action="store_true",
                                help="every shared A6700 server (8089 headless, 8090 appFw, "

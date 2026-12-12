@@ -98,7 +98,7 @@ import traceback
 from pathlib import Path
 from typing import Callable, Optional
 
-from project_paths import PROJECT_ROOT
+from project_paths import PROJECT_ROOT, check_rung_write_root, RungRootError
 from tools.research import a6700_cosim_snapshot as pairsnap
 from tools.research import a6700_cp_run
 from tools.research import a6700_layout
@@ -3113,6 +3113,10 @@ def main(argv=None) -> int:
             qemu_timeout = RUNCTL_GUARD_S if runctl else DEFAULT_QEMU_TIMEOUT
         pair_save = None
         if args.pair_save:
+            try:
+                check_rung_write_root(Path(args.pair_root))
+            except RungRootError as exc:
+                raise HarnessError(f"--pair-save: {exc}") from exc
             try:
                 tag = pairsnap.snapshots.validate_tag(args.pair_save)
             except pairsnap.snapshots.SnapshotError as exc:

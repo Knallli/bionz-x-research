@@ -30,6 +30,11 @@ BACKEND_OFFSET = 1000
 ALLOW_EXTRA = frozenset({"/open_program", "/close_program", "/switch_program"})
 #: Pure address or name lookups that some schemas mark ``read_only`` wrongly or omit (F-148).
 ALLOW_LOOKUPS = frozenset({"/get_function_containing", "/get_function_by_address"})
+#: Script tools, forwarded only with ``--allow-scripts`` (``ghidra_mcp start --allow-scripts``).
+#: A script can change the program in the server's memory; ``save_program`` stays refused, so the
+#: guard still keeps the project on disk unchanged unless the script itself saves. Scripts on a
+#: shared port must therefore be queries (batch xrefs, listings), never edits or saves.
+SCRIPT_PATHS = frozenset({"/run_script_inline", "/run_ghidra_script"})
 #: Meta paths the bridge needs before it knows the schema.
 ALLOW_META_PREFIX = ("/mcp/",)
 ALLOW_META = frozenset({"/check_connection", "/list_projects", "/"})
@@ -58,8 +63,9 @@ def refusal(path: str, allowed: Iterable[str]) -> Optional[str]:
 
 
 class Guard:
-    def __init__(self, backend_port: int, backend_host: str = "127.0.0.1"):
+    def __init__(self, backend_port: int, backend_host: str = "127.0.0.1", allow_scripts: bool = False):
         self.backend = (backend_host, backend_port)
+        self.allow_scripts = allow_scripts
         self._allowed: Optional[set] = None
         self._lock = threading.Lock()
 
@@ -70,7 +76,7 @@ class Guard:
                 if status != 200:
                     return set()          # not loaded yet: only meta paths pass, retry next request
                 self._allowed = read_only_paths(json.loads(body.decode("utf-8", errors="replace")))
-            return self._allowed
+            return self._allowed | SCRIPT_PATHS if self.allow_scripts else self._allowed
 
     def forward(self, method: str, path: str, body: bytes, headers: dict):
         conn = http.client.HTTPConnection(*self.backend, timeout=3600)
@@ -123,9 +129,13 @@ def main(argv=None) -> int:
     parser.add_argument("--listen", type=int, required=True)
     parser.add_argument("--backend", type=int, required=True)
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--allow-scripts", action="store_true",
+                        help="also forward run_script_inline and run_ghidra_script (query scripts only)")
     args = parser.parse_args(argv)
-    server = ThreadingHTTPServer((args.bind, args.listen), make_handler(Guard(args.backend)))
-    print(f"ghidra_guard: {args.bind}:{args.listen} -> 127.0.0.1:{args.backend} (read-only)", flush=True)
+    server = ThreadingHTTPServer((args.bind, args.listen),
+                                 make_handler(Guard(args.backend, allow_scripts=args.allow_scripts)))
+    print(f"ghidra_guard: {args.bind}:{args.listen} -> 127.0.0.1:{args.backend} (read-only"
+          f"{', scripts forwarded' if args.allow_scripts else ''})", flush=True)
     server.serve_forever()
     return 0
 
