@@ -7768,7 +7768,8 @@
         "C9444",
         "C9445",
         "C9446",
-        "C9447"
+        "C9447",
+        "C9448"
       ],
       "inactive_claims": [
         "C49",
@@ -57858,6 +57859,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9842": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9448",
+        "file": "9842-a6700-the-h31-timeout-handler-decode-classifies-the-display-wake-boundary-hard-one-shot-per-wake-event-no-internal-retry-all-paths-return-0xff.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67508,6 +67518,9 @@
       "qemu-a6700"
     ],
     "9841-a6700-the-h31-2d-static-discriminator-names-the-registration-chain-a-service-init-walk-0x153354-with-sio-as-index-0x92-and-verifies-both-sio-driver-tables-dead.md": [
+      "qemu-a6700"
+    ],
+    "9842-a6700-the-h31-timeout-handler-decode-classifies-the-display-wake-boundary-hard-one-shot-per-wake-event-no-internal-retry-all-paths-return-0xff.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

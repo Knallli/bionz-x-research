@@ -2249,12 +2249,6 @@ comment = "Default/unsupported-command handler of the display descriptor vtable 
 evidence = ["E9820"]
 
 [[function]]
-addr = 0x731D52
-name = "Display_Id4_SioRequest_Handler"
-comment = "Display-table id-4 handler (rows 1/3 of DDA=4): polls B7 (0x731962), builds a request for service 0x740017 (callback 0x731C3D), sends it synchronously via 0xBCFBBC (0x731EEA), reports status byte !=0 as 0x20F, frees the message and writes DDB [0x16EFDDB]=2 (0x731F62). The completion callback 0x731C3C is the id-1 producer for the wake slot 0x731F68. E9821."
-evidence = ["E9821"]
-
-[[function]]
 addr = 0x558884
 name = "Osal_RegSyncMsgQueueCb"
 comment = "Sync service register: allocates a record (0x55847C), sets +8 = dispatcher 0xBCF7D5, +0x14 handler, +0x18 arg3, stores the record ptr at [r1], inserts KEY into radix 0xBCEF53A, counter [0x1A6A308] += 1. Registers service 0x740017 (r0=0x740017, r1=0x19CC890, r2=0x5795C5) from Sio_Service_Register 0xBDC424 (E9822; registration ran in co-sim, hit=30)."
@@ -2289,3 +2283,15 @@ addr = 0x153354
 name = "Service_Init_Walk"
 comment = "Sequential service-init walk: prologue push {r4,r6,r7,lr}; repeating pattern movs r0,#N + bl 0x1535bc + bl <service_init> for indices 0x80, 0x91..0x9c+ (SIO service = index 0x92, bl 0xBDC424 at 0x1533EA); 0x1535bc builds a 0x40-byte stack buffer via OSAL primitives 0x612934/0x612c9c ([I] message/record builder-poster). Materialized through record-table record 0xE91700 (stride-0x14 {ptr|1,-4,1,..} class, cf. daemon task table 0xE9049C); walker unindexed OSAL mechanism [U]; execution receipt-proven (E9822: registration ran, hit=30 at 0x558884). E9841."
 evidence = ["E9841", "C9447"]
+
+[[function]]
+addr = 0x72FCC8
+name = "Error_Msg_Post"
+comment = "Bounded error-message post: dest arg (0x10 from the display paths), validated dest>>4 <= 0x18, FIFO table 0xD30F4C (stride 12 -> slot 0xD3100C for dest 0x10), per-slot count byte, capacity bound count+2 <= 0x14 (20). Error posts: Display_Info_Msg_Send 0x73218C posts (0x1E/0x1F, 2, code) (E9820); Display_Id4_SioRequest_Handler 0x731D52 posts {0xE, 2, status} on SIO send failure and {0xF, 2, status} (= the 0x20F report) on a non-zero status byte (E9842). Consumer NOT indexed: reads 0xD30F4C width 4 = 0 sites; owner fn 0xD30950 indirect (pointer word 0xD2FA88, 0 direct calls) [U]. E9842."
+evidence = ["E9820", "E9842"]
+
+[[function]]
+addr = 0x731D52
+name = "Display_Id4_SioRequest_Handler"
+comment = "Display-table id-4 handler (rows 1/3 of DDA=4): polls B7 (0x731962), builds a request for service 0x740017 (callback 0x731C3D), sends it synchronously via 0xBCFBBC (0x731EEA), reports status byte !=0 as 0x20F, frees the message and writes DDB [0x16EFDDB]=2 (0x731F62). The completion callback 0x731C3C is the id-1 producer for the wake slot 0x731F68. E9821. E9842 (timeout-handler decode): the post-send is ONE-SHOT per wake event - send FAILURE (non-zero status) posts {0xE, 2, status} via 0x72FCC8(0x10,...) + frees + returns 0xFF (NO retry; receipt E9822: id-4 send x1 over 12000 epochs, each send blocking ~5000 epochs); non-zero status byte posts {0xF, 2, status} (= 0x20F); clean success frees + DDB=2 only; single epilogue 0x731E2E returns 0xFF on every path (the return value does not distinguish outcomes). HARD boundary: recovery needs a new wake event (SIO peer response via wake slot 0x731F68 -> 0x73218C, or a UI post to 0x902804B7), both blocked. E9841/E9842."
+evidence = ["E9821", "E9841", "E9842"]
