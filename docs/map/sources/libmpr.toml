@@ -18,6 +18,7 @@ records = [
   "E2947",
   "E2948",
   "E2949",
+  "E2950",
   "E2917",
   "E2918",
   "E2919",
@@ -1853,3 +1854,6 @@ evidence = ["E2948"]
 id = "MPR194"
 text = "GetTotalPbTimeInFolder, GetFolderDate and GetContentsCountInFolder pass a 24-byte EntryId by value. Its first two words arrive in r2 and r3. The wrappers copy the remaining four from entry SP to outgoing SP, 40 bytes below the entry value. The content type stays in r1, and interface +0x2c supplies the manager in r0."
 evidence = ["E2949"]
+id = "MPR195"
+text = "AudioDecOpen, AudioDecStart, AudioDecStop and AudioDecClose forward the supplied parameter pointer to 0x8803cc, 0x8803d8, 0x8803f0 and 0x8803fc respectively. A null parameter produces status 5. A zero backend status returns zero directly."
+evidence = ["E2950"]
