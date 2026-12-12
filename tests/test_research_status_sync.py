@@ -29,9 +29,10 @@ STATUS_SVG = ROOT / "docs" / "images" / "research-status.svg"
 GROWTH_SVG = ROOT / "docs" / "images" / "test-growth.svg"
 EVIDENCE_DIR = ROOT / "docs" / "evidence"
 
-EVIDENCE_ID_RE = re.compile(r"\bE(\d{4})\b")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py).
+EVIDENCE_ID_RE = re.compile(r"\bE([1-9]\d{6}|\d{4})\b")
 TEST_COUNT_RE = re.compile(r"([\d][\d,]*)\s+tests?\b")
-EVIDENCE_FILE_RE = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
+EVIDENCE_FILE_RE = re.compile(r"^([1-9]\d{6}|\d{4})-[a-z0-9-]+\.md$")
 
 
 def _normalized_text(path):
@@ -184,7 +185,7 @@ class TestResearchStatusSync(unittest.TestCase):
     @doc_pin
     def test_readme_evidence_links_resolve(self):
         readme = _normalized_text(README)
-        links = re.findall(r"\]\((docs/evidence/[0-9]{4}-[a-z0-9-]+\.md)\)", readme)
+        links = re.findall(r"\]\((docs/evidence/(?:[1-9][0-9]{6}|[0-9]{4})-[a-z0-9-]+\.md)\)", readme)
         self.assertTrue(links, "README.md links no evidence record")
         for link in links:
             self.assertTrue((ROOT / link).is_file(), f"README.md links a missing record: {link}")

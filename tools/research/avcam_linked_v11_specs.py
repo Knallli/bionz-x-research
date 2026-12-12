@@ -199,14 +199,14 @@ def strict_s9r_function_cited_addresses_v11(
     ):
         rp = repo_root / rec_rel
         if rp.is_file():
-            for m in re.finditer(r"\bE(\d{4})\b", rp.read_text(encoding="utf-8", errors="replace")):
+            for m in re.finditer(r"\bE([1-9]\d{6}|\d{4})\b", rp.read_text(encoding="utf-8", errors="replace")):
                 num = m.group(1)
                 if num not in lv9.NON_FUNCTION_EIDS:
                     for ep in (repo_root / "docs/evidence").glob(f"{num}-*.md"):
                         strict_files.add(ep.relative_to(repo_root).as_posix())
 
     fn_added_blob = "\n".join(fn_commit_added_lines)
-    for m in re.finditer(r"\bE(\d{4})\b", fn_added_blob):
+    for m in re.finditer(r"\bE([1-9]\d{6}|\d{4})\b", fn_added_blob):
         num = m.group(1)
         if num not in lv9.NON_FUNCTION_EIDS:
             for ep in (repo_root / "docs/evidence").glob(f"{num}-*.md"):

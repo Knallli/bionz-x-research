@@ -124,14 +124,59 @@ every record in full and verify it claim by claim. Progress is tracked per area 
 Pass an area name, such as `todo l3-userspace`, to limit the report to that area.
 The [historical overview](OVERVIEW.md) preserves an earlier curation snapshot.
 
+## Ids
+
+New evidence records and claims use lane ids. Run
+
+```powershell
+.\venv\Scripts\python.exe -m tools.research.knowledge_map next-ids --area libmpr
+```
+
+It prints the next evidence id (for example `E2300001`, file
+`docs/evidence/2300001-<slug>.md`) and the next claim id (`C2300001`). The id is `E` or `C`
+plus seven digits: the two-digit lane of the map area, then a five-digit sequence. Every map
+area has its own lane in [`id-lanes.toml`](id-lanes.toml), so two people who work in
+different areas, in different checkouts, cannot get the same id. Nobody registers anything:
+the lane comes from the area. A new map area adds one `[[lane]]` row with the lowest free
+number.
+
+Four-digit ids (`E0468`, `C9383`) are the legacy form. Every legacy id that existed when the
+lanes were introduced stays valid in every tool and is never renamed. `id-lanes.toml`
+freezes that set: the legacy record numbers in use (`legacy_records`), the numbers that
+already named more than one record (`legacy_shared_records`) and each area's highest numeric
+claim (`legacy_claim_max`). `check` refuses:
+
+- a legacy record number that is not in `legacy_records` (a new record with an old-style id);
+- a legacy number that names a second record, unless `legacy_shared_records` lists it;
+- a numeric legacy claim above its area's `legacy_claim_max`;
+- a lane id that names two records, sits in another area's lane or uses an unknown lane.
+
+Claim ids with an area prefix of their own (`MPR108`, `UXC12`) are not affected.
+
+A branch or fork that still carries new four-digit ids converts them with one command:
+
+```powershell
+.\venv\Scripts\python.exe -m tools.research.knowledge_map renumber --base upstream/main
+.\venv\Scripts\python.exe -m tools.research.knowledge_map build
+```
+
+`renumber` renames each such record to the next lane id of its area and rewrites the
+citations (`--dry-run` prints the plan). Where the old number also names a record on the base
+branch, only the area's own map source is rewritten and the other citations are listed for
+review. `check --base <ref>` reports ids that the branch adds and the base already uses.
+
+Two people working in the same map area in separate checkouts can still take the same lane
+id. `check` then fails on the merged tree (a lane id never names two records), and
+`renumber --base` fixes the newer one.
+
 ## Maintenance rules
 
 1. When a new evidence record changes what is known, update the area source in the same
    change, then run `build`.
 2. Do not edit a claim in place when it turns out to be wrong. Add the new claim, set the
    old one to `retracted` or `refuted`, and point `superseded_by` at the new one.
-3. Cite E-IDs. Where two records share a number, qualify the reference with a filename
-   fragment, such as `E0386:retraction` or `E0386:runb16`.
+3. Cite E-IDs. Where two legacy records share a number, qualify the reference with a
+   filename fragment, such as `E0386:retraction` or `E0386:runb16`. Lane ids never need one.
 4. `python -m tools.research.knowledge_map check` (also run by
    `tests/test_knowledge_map.py` in the guardrail job) fails on unknown or ambiguous
    evidence, dangling entity links, broken supersession chains, entities with no claim,

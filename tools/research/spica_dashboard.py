@@ -50,7 +50,7 @@ CREDIT_FIELDS = {"LOCATED": "located", "DECOMPILED": "decompiled",
 #   handoff:open-gate#2            - a numbered row in a handoff document
 #   index:avcam_map                - a measured index fact
 EVIDENCE_PATTERN = re.compile(
-    r"^(?:E\d{4}"
+    r"^(?:E(?:[1-9]\d{6}|\d{4})"
     r"|(?:map|handoff):[a-z0-9][a-z0-9._-]*#[A-Za-z0-9][A-Za-z0-9._-]*"
     r"|index:[a-z0-9][a-z0-9._-]*)$")
 ADDRESS_PATTERN = re.compile(r"^0x[0-9a-f]{8}$")

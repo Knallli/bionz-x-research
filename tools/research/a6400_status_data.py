@@ -1174,7 +1174,7 @@ CELL_BOUNDARY = "boundary"
 CELL_UNMAPPED = "unmapped"
 CELL_STATES = (CELL_VERIFIED, CELL_DECODED, CELL_BOUNDARY, CELL_UNMAPPED)
 
-EVIDENCE_RECORD_RE = re.compile(r"^(\d{4})-[^/]+\.md$")
+EVIDENCE_RECORD_RE = re.compile(r"^([1-9]\d{6}|\d{4})-[^/]+\.md$")
 
 
 def status_categories() -> dict[str, "Category"]:

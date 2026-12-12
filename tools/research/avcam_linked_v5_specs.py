@@ -151,12 +151,12 @@ def s9r_credited_addresses(repo_root: Path, revision: str, low: int, high: int) 
     extra_eids: set[str] = {"2155", "2362", "6011", "2860", "2865"}
     shard_path = repo_root / "docs/avcam-map/shards/S9R_residue.json"
     so = json.loads(shard_path.read_text(encoding="utf-8"))
-    for m in re.finditer(r"\bE(\d{4})\b", json.dumps(so.get("notes", []))):
+    for m in re.finditer(r"\bE([1-9]\d{6}|\d{4})\b", json.dumps(so.get("notes", []))):
         extra_eids.add(m.group(1))
     for rec_rel in ("docs/evidence/2155-avcam-s9r-accounting-reconciliation.md", "docs/evidence/2362-avcam-batch13-function-accounting.md"):
         rp = repo_root / rec_rel
         if rp.is_file():
-            for m in re.finditer(r"\bE(\d{4})\b", rp.read_text(encoding="utf-8", errors="replace")):
+            for m in re.finditer(r"\bE([1-9]\d{6}|\d{4})\b", rp.read_text(encoding="utf-8", errors="replace")):
                 extra_eids.add(m.group(1))
     for num in extra_eids:
         for ep in (repo_root / "docs/evidence").glob(f"{num}-*.md"):

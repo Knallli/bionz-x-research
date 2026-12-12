@@ -50,7 +50,7 @@ SHARDS = {
     "D2C": "D2C_dmm_handle_abi.json",
     "D9R": "D9R_residue.json",
 }
-EVIDENCE = re.compile(r"^E\d{4}(:[A-Za-z0-9._-]+)?$")
+EVIDENCE = re.compile(r"^E(?:[1-9]\d{6}|\d{4})(:[A-Za-z0-9._-]+)?$")
 REQUIRED = ("schema_version", "domain", "slug", "title", "phase", "owner",
             "status", "scope_open", "item_set_complete", "denominators",
             "items", "summary")

@@ -70,8 +70,9 @@ All flasher work is isolated on one feature branch, separate from general resear
 - **Keeping current:** merge `origin/main` into the branch regularly. Expect conflicts in shared files
   (`camera_service.py`, `camera_debugger.py`, `opengate_a6400.py`, `usb_debugger_compat.py`,
   `docs/map/sources/*.toml`); resolve them on the branch, never by editing `main`.
-- **Evidence IDs:** check the next free `E` number at merge time, since general work allocates IDs
-  in parallel; renumber on the branch if needed.
+- **Evidence IDs:** take them from `python -m tools.research.knowledge_map next-ids --area <map area>`
+  (lane ids, [docs/map/README.md](../map/README.md#ids)); a lane id cannot collide with work in
+  another map area.
 - **Physical runs:** every camera receipt records the branch name and commit hash it ran.
 - **Already on `main`:** `0e27f374` (dynamic `im.elf` PID in `reload_mod.py`, `ilce_7c_203` debugger
   ABI match) and `f1cf66d3` (`ilce7c-fast-dev` skill) predate this policy and stay on `main`; the

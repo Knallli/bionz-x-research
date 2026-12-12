@@ -19,7 +19,7 @@ MATURITY = {"UNMAPPED": 0.0, "LOCATED": 0.25, "DECOMPILED": 0.6, "SPEC_READY": 1
 ITEM_KINDS = ("containers", "anchors")
 
 EVIDENCE_PATTERN = re.compile(
-    r"^(?:E\d{4}"
+    r"^(?:E(?:[1-9]\d{6}|\d{4})"
     r"|map:uxcscn#UXC\d+"
     r"|index:uxcscn_map)$"
 )

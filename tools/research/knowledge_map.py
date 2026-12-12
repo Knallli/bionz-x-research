@@ -36,6 +36,7 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT, long_path
 from tools.research import probe_fence
+from tools.research import record_ids
 
 MAP_DIR_REL = Path("docs") / "map"
 SOURCES_DIR_REL = MAP_DIR_REL / "sources"
@@ -64,8 +65,9 @@ STATUS_LABEL = {
     "retracted": "RETRACTED",
 }
 
-EVIDENCE_FILE_RE = re.compile(r"^(\d{4})[a-z0-9]*-.+\.md$")
-EVIDENCE_REF_RE = re.compile(r"^E(\d{4})(?::([a-z0-9-]+))?$")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py) are both valid.
+EVIDENCE_FILE_RE = record_ids.RECORD_FILE_RE  # group 1: lane number, group 2: legacy number
+EVIDENCE_REF_RE = re.compile(rf"^E({record_ids.NUM})(?::([a-z0-9-]+))?$")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -90,9 +92,9 @@ def evidence_catalog(evidence_dir: Path) -> dict[str, list[str]]:
     """Map ``E0386`` to every evidence filename that carries that number."""
     catalog: dict[str, list[str]] = {}
     for path in sorted(evidence_dir.glob("*.md")):
-        match = EVIDENCE_FILE_RE.match(path.name)
-        if match:
-            catalog.setdefault(f"E{match.group(1)}", []).append(path.name)
+        key = record_ids.file_key(path.name)
+        if key:
+            catalog.setdefault(f"E{key}", []).append(path.name)
     for path in sorted(evidence_dir.glob("*/**/*")):
         if "__pycache__" in path.parts or not long_path(path).is_file():
             continue
@@ -137,10 +139,10 @@ def resolve_evidence(ref: str, catalog: dict[str, list[str]]) -> str:
 # other files (TSV/JSON/PNG receipts) are attachments. The record index on each area
 # page is extracted from the files themselves, so it never paraphrases or drops them.
 
-RECORD_RANGE_RE = re.compile(r"^E(\d{4})-E(\d{4})$")
+RECORD_RANGE_RE = re.compile(rf"^E({record_ids.NUM})-E({record_ids.NUM})$")
 DATE_RE = re.compile(r"\b(20\d\d-\d\d-\d\d)\b")
 CORRECTION_RE = re.compile(r"\b(retract\w*|supersed\w*|withdrawn|correct(?:ion|ed|s)\b|refuted)", re.IGNORECASE)
-RECORD_ID_RE = re.compile(r"^(\d{4})")
+RECORD_ID_RE = re.compile(r"^(?:([1-9]\d{6})(?=-)|(\d{4}))")
 LOCAL_LINK_RE = re.compile(r"\]\((?!https?:|/|\.\./|#|mailto:)([^)\s]+)\)")
 # Any relative link target in a note, including the `../` ones LOCAL_LINK_RE skips.
 NOTE_LINK_RE = re.compile(r"\]\((?!https?:|/|#|mailto:)([^)\s]+)\)")
@@ -256,7 +258,7 @@ def _file_number(rel: str) -> int | None:
     if "/" in rel:
         return None
     match = RECORD_ID_RE.match(rel)
-    return int(match.group(1)) if match else None
+    return int(match.group(1) or match.group(2)) if match else None
 
 
 def expand_records(entries, files: list[str], catalog: dict[str, list[str]]) -> tuple[set[str], list[str]]:
@@ -277,6 +279,10 @@ def expand_records(entries, files: list[str], catalog: dict[str, list[str]]) -> 
         span = RECORD_RANGE_RE.match(body)
         if span:
             low, high = int(span.group(1)), int(span.group(2))
+            if record_ids.lane_of(low) != record_ids.lane_of(high):
+                problems.append(f"records entry {entry!r}: a range stays inside the legacy ids "
+                                "or inside one lane")
+                continue
             found = {f for f in files if (n := _file_number(f)) is not None and low <= n <= high
                      and f.endswith(".md")}
         elif body.startswith("E"):
@@ -448,7 +454,7 @@ def _rebase_note_links(note: str, rel: str) -> str:
 
 def _record_info_from_text(rel: str, text: str) -> RecordInfo:
     number = _file_number(rel)
-    label = f"E{number:04d}" if number is not None else Path(rel).name
+    label = record_ids.format_eid(number) if number is not None else Path(rel).name
     if not rel.endswith(".md"):
         return RecordInfo(rel, label, "attachment", "", ())
     lines = text.splitlines()
@@ -1062,6 +1068,7 @@ def generate(root: Path = PROJECT_ROOT) -> dict[Path, str]:
     for area in areas:
         problems.extend(validate_area(area, catalog, root))
     problems.extend(cross_area_claim_problems(areas))
+    problems.extend(id_rule_problems(root, areas))
     problems.extend(coverage_problems(root, areas, load_inventories(root)))
     problems.extend(f"evidence file {rel} belongs to no map area (add it to a `records` list)"
                     for rel in unassigned_records(root, areas))
@@ -1085,6 +1092,47 @@ def generate(root: Path = PROJECT_ROOT) -> dict[Path, str]:
     if lint:
         raise MapError(lint)
     return outputs
+
+
+def _area_claim_ids(areas: list[Area]) -> dict[str, list[str]]:
+    return {area.name: [str(c.get("id")) for c in _as_list(area.data.get("claim"))
+                        if isinstance(c.get("id"), str)] for area in areas}
+
+
+def id_rule_problems(root: Path, areas: list[Area]) -> list[str]:
+    """Lane and legacy id rules (tools/research/record_ids.py) for this checkout."""
+    evidence_dir = root / EVIDENCE_DIR_REL
+    names = [f for f in evidence_files(evidence_dir) if "/" not in f] if evidence_dir.is_dir() else []
+    return record_ids.id_problems(record_ids.load_registry(root), names,
+                                  area_records(root, areas), _area_claim_ids(areas))
+
+
+def _git_lines(root: Path, *args: str) -> list[str]:
+    import subprocess
+    done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        raise MapError([f"git {' '.join(args)}: {done.stderr.strip() or 'failed'}"])
+    return done.stdout.splitlines()
+
+
+def base_ref_problems(base: str, root: Path = PROJECT_ROOT) -> list[str]:
+    """Record and claim ids this checkout adds that ``base`` (a git ref) already uses.
+
+    Run it before a pull request (``check --base upstream/main``): two checkouts that both
+    took the next legacy number are caught here, before the merge.
+    """
+    base_records = _git_lines(root, "ls-tree", "--name-only", f"{base}:{EVIDENCE_DIR_REL.as_posix()}")
+    base_claims: dict[str, list[str]] = {}
+    for name in _git_lines(root, "ls-tree", "--name-only", f"{base}:{SOURCES_DIR_REL.as_posix()}"):
+        if name.endswith(".toml"):
+            text = "\n".join(_git_lines(root, "show", f"{base}:{SOURCES_DIR_REL.as_posix()}/{name}"))
+            base_claims[name[:-5]] = [f"C{n}" for n in CLAIM_ID_RE.findall(text)]
+    evidence_dir = root / EVIDENCE_DIR_REL
+    local_records = [f for f in evidence_files(evidence_dir) if "/" not in f]
+    areas = load_areas(root / SOURCES_DIR_REL)
+    return record_ids.base_clashes(local_records, base_records, _area_claim_ids(areas), base_claims,
+                                   record_ids.load_registry(root).legacy_shared_records)
 
 
 def stale_outputs(root: Path = PROJECT_ROOT) -> list[Path]:
@@ -1153,7 +1201,7 @@ def query(term: str, root: Path = PROJECT_ROOT, *, short: bool = False, limit: i
     areas = load_areas(root / SOURCES_DIR_REL)
     needle = term.strip().lower()
     blocks: list[list[str]] = []
-    eid_match = re.fullmatch(r"e(\d{4})", needle)
+    eid_match = re.fullmatch(rf"e({record_ids.NUM})", needle)
     for area in areas:
         data = area.data
         claims = _as_list(data.get("claim"))
@@ -1585,10 +1633,39 @@ def debt_report(areas: list["Area"]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def shared_record_report(root: Path = PROJECT_ROOT) -> tuple[str, str]:
+    """(report, baseline value) for legacy numbers that name more than one record."""
+    evidence_dir = root / EVIDENCE_DIR_REL
+    names = [f for f in evidence_files(evidence_dir) if "/" not in f] if evidence_dir.is_dir() else []
+    shared = record_ids.shared_legacy_numbers(names)
+    known = record_ids.load_registry(root).legacy_shared_records
+    lines = [f"legacy record numbers naming more than one record: {len(shared)} "
+             f"(frozen baseline: {len(known)})"]
+    for key in sorted(set(shared) - known):
+        lines.append(f"  NEW    E{key}: {', '.join(shared[key])}")
+    for key in sorted(known - set(shared)):
+        lines.append(f"  GONE   E{key}: recorded in the baseline, no longer shared")
+    if set(shared) == set(known):
+        lines.append("baseline matches the evidence directory")
+    return "\n".join(lines) + "\n", " ".join(sorted(shared))
+
+
+def write_shared_record_baseline(root: Path, value: str) -> None:
+    """Rewrite ``legacy_shared_records`` in the lane registry, leaving the rest untouched."""
+    path = root / record_ids.REGISTRY_REL
+    text = path.read_text(encoding="utf-8")
+    new, count = re.subn(r'(?m)^legacy_shared_records = "[^"]*"$',
+                         f'legacy_shared_records = "{value}"', text)
+    if count != 1:
+        raise MapError([f"{record_ids.REGISTRY_REL.as_posix()}: legacy_shared_records line not found"])
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(new)
+
+
 # F-135/F-145: every place an E-id or run name is used. Names only, never file contents, so a
 # lookup stays fast. Runs live in WSL (``A6700_RUNS``, default ``~/a6700-runs``); a root that is
 # not visible from this host is reported, not guessed.
-NAME_EID_RE = re.compile(r"(?<![A-Za-z0-9])[eE](\d{4})(?!\d)")
+NAME_EID_RE = re.compile(rf"(?<![A-Za-z0-9])[eE]({record_ids.NUM})(?!\d)")
 NOTES_DIR_REL = Path("artifacts") / "a6700-boot" / "analysis" / "notes"
 GATES_DIR_REL = Path("artifacts") / "a6700-boot" / "gates"
 
@@ -1610,8 +1687,8 @@ def used_eids(root: Path = PROJECT_ROOT, series: int = 9) -> dict[str, list[int]
         names = [f.name for f in base.iterdir()] if base.is_dir() else []
         for name in names:
             if label == "docs/evidence":
-                m = EVIDENCE_FILE_RE.match(name)
-                found = [m.group(1)] if m else []
+                key = record_ids.file_key(name)
+                found = [key] if key else []
             else:
                 found = NAME_EID_RE.findall(name)
             nums += [int(x) for x in found if int(x) // 1000 == series]
@@ -1623,7 +1700,7 @@ def used_eids(root: Path = PROJECT_ROOT, series: int = 9) -> dict[str, list[int]
 def find_names(term: str, root: Path = PROJECT_ROOT, depth: int = 3) -> list[str]:
     """Paths whose name contains ``term`` (an E-id like E9644 also matches 9644), names only."""
     key = term.lower()
-    keys = {key, key[1:]} if re.fullmatch(r"e\d{4}", key) else {key}
+    keys = {key, key[1:]} if re.fullmatch(rf"e{record_ids.NUM}", key) else {key}
     places = dict(id_places(root))
     places["artifacts/a6700-boot"] = root / "artifacts" / "a6700-boot"
     hits: list[str] = []
@@ -1650,25 +1727,268 @@ def find_names(term: str, root: Path = PROJECT_ROOT, depth: int = 3) -> list[str
     return hits
 
 
-def next_ids(area: str, series: int, root: Path = PROJECT_ROOT) -> str:
-    """Next free evidence number in ``series`` (thousands block) and next claim in ``area``.
+def used_numbers(root: Path = PROJECT_ROOT) -> dict[str, list[int]]:
+    """Every E-id number per place (records, gates, notes, runs), legacy and lane ids."""
+    out: dict[str, list[int]] = {}
+    for label, base in id_places(root).items():
+        names = [f.name for f in base.iterdir()] if base.is_dir() else []
+        nums: list[int] = []
+        for name in names:
+            if label == "docs/evidence":
+                key = record_ids.file_key(name)
+                nums += [int(key)] if key else []
+            else:
+                nums += [int(x) for x in NAME_EID_RE.findall(name)]
+        out[label] = nums
+    return out
 
-    Reads the working tree, untracked files included, so a parallel agent's unstaged
-    record counts.  It reserves nothing: two agents asking at once get the same answer,
-    so the session owner still hands out ranges for parallel work.
+
+def _source_claim_numbers(root: Path) -> list[int]:
+    numbers: list[int] = []
+    for source in sorted((root / SOURCES_DIR_REL).glob("*.toml")):
+        numbers += [int(n) for n in CLAIM_ID_RE.findall(source.read_text(encoding="utf-8"))]
+    return numbers
+
+
+def allocate(area: str, root: Path = PROJECT_ROOT, taken=(), taken_claims=()) -> tuple[int, int, int]:
+    """(lane, next evidence number, next claim number) for ``area``.
+
+    The lane comes from the registry, so no contributor sets anything up. Evidence: one past
+    the highest number of the lane in any place (records, gates, notes, runs). Claim: one past
+    the highest lane claim in any map source. ``taken`` / ``taken_claims``: evidence and claim
+    numbers already handed out by the caller.
     """
-    used = used_eids(root, series)
-    evidence = max((n for nums in used.values() for n in nums), default=series * 1000 - 1) + 1
-    source = root / SOURCES_DIR_REL / f"{area}.toml"
-    if not source.is_file():
-        raise MapError([f"no map source {source.relative_to(root).as_posix()}"])
-    claims = [int(n) for n in CLAIM_ID_RE.findall(source.read_text(encoding="utf-8"))]
-    claim = f"C{max(claims) + 1}" if claims else "none yet (pick a range with the owner)"
-    seen = "; ".join(f"{label} E{max(nums):04d}" if nums else f"{label} none"
-                     for label, nums in used.items())
-    return (f"next evidence: E{evidence:04d}  (series {series}xxx; highest per place: {seen})\n"
-            f"next claim:    {claim}  (area {area})\n"
-            "not a reservation: check again right before writing\n")
+    registry = record_ids.load_registry(root)
+    if registry.problems:
+        raise MapError(registry.problems)
+    lanes = registry.lanes_of(area)
+    if not lanes:
+        if not (root / SOURCES_DIR_REL / f"{area}.toml").is_file():
+            raise MapError([f"no map source {(SOURCES_DIR_REL / (area + '.toml')).as_posix()}"])
+        raise MapError([f"map area {area} has no id lane: add a [[lane]] row with a free number "
+                        f"to {record_ids.REGISTRY_REL.as_posix()}"])
+    used = [n for nums in used_numbers(root).values() for n in nums] + list(taken)
+    claims = _source_claim_numbers(root) + list(taken_claims)
+    for lane in lanes:
+        evidence = record_ids.next_in_lane(lane.id, used)
+        claim = record_ids.next_in_lane(lane.id, claims)
+        if evidence is not None and claim is not None:
+            return lane.id, evidence, claim
+    raise MapError([f"every lane of map area {area} is full: add another [[lane]] row for it to "
+                    f"{record_ids.REGISTRY_REL.as_posix()}"])
+
+
+def next_ids(area: str, root: Path = PROJECT_ROOT) -> str:
+    """Next free evidence and claim id for ``area``, in the area's lane.
+
+    Reads the working tree, untracked files included. Another map area can never produce the
+    same id. It reserves nothing inside one area: two agents asking at once get the same
+    answer, and ``knowledge_map check`` refuses a lane id that names two records.
+    """
+    lane, evidence, claim = allocate(area, root)
+    return (f"next evidence: {record_ids.format_eid(evidence)}  "
+            f"(file docs/evidence/{evidence}-<slug>.md)\n"
+            f"next claim:    C{claim}\n"
+            f"lane {lane} of map area {area}; not a reservation inside the area: "
+            "check again right before writing\n")
+
+
+# ------------------------------------------------------------- cut-over data
+
+def _top_level_records(root: Path) -> list[str]:
+    evidence_dir = root / EVIDENCE_DIR_REL
+    return [f for f in evidence_files(evidence_dir) if "/" not in f] if evidence_dir.is_dir() else []
+
+
+def init_lanes(root: Path = PROJECT_ROOT, reset_claim_marks: bool = False) -> str:
+    """Write the cut-over data of this checkout into the lane registry; return a summary.
+
+    Freezes the legacy record numbers in use and the shared ones, and gives every map area
+    without a lane the lowest free lane with the area's highest numeric claim as its mark.
+    Existing lane rows keep their number; their claim mark changes only on request. This is
+    the cut-over step and the step a fork runs once for records that predate its merge of the
+    lane scheme. A later change of ``legacy_records`` in a pull request needs a reason.
+    """
+    path = root / record_ids.REGISTRY_REL
+    registry = record_ids.load_registry(root)
+    names = _top_level_records(root)
+    legacy = sorted({int(m.group(2)) for n in names
+                     if (m := record_ids.RECORD_FILE_RE.match(n)) and m.group(2)})
+    shared = " ".join(sorted(record_ids.shared_legacy_numbers(names)))
+    areas = load_areas(root / SOURCES_DIR_REL)
+    rows = dict(registry.lanes)
+    added = []
+    for area in areas:
+        claims = [int(m.group(1)) for c in _area_claim_ids([area])[area.name]
+                  if (m := record_ids.CLAIM_NUMBER_RE.match(c)) and not record_ids.LANE_CLAIM_RE.match(c)]
+        mark = max(claims, default=0)
+        mine = [lane for lane in rows.values() if lane.area == area.name]
+        if not mine:
+            free = next(n for n in range(record_ids.LANE_MIN, record_ids.LANE_MAX + 1) if n not in rows)
+            rows[free] = record_ids.Lane(free, area.name, mark)
+            added.append(f"{free}={area.name}")
+        elif reset_claim_marks:
+            first = min(mine, key=lambda lane: lane.id)
+            rows[first.id] = record_ids.Lane(first.id, area.name, mark)
+    head = path.read_text(encoding="utf-8") if path.is_file() else ""
+    comment = "".join(line + "\n" for line in head.splitlines() if line.startswith("#") or not line.strip())
+    comment = re.sub(r"\n{3,}", "\n\n", comment).strip("\n")
+    body = [comment, "", f'legacy_records = "{record_ids.format_number_set(legacy)}"',
+            f'legacy_shared_records = "{shared}"', ""]
+    for lane in sorted(rows.values(), key=lambda lane: lane.id):
+        body += ["[[lane]]", f"id = {lane.id}", f'area = "{lane.area}"',
+                 f"legacy_claim_max = {lane.legacy_claim_max}", ""]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(body).lstrip("\n"))
+    return (f"{record_ids.REGISTRY_REL.as_posix()}: {len(legacy)} legacy record numbers, "
+            f"{len(shared.split())} shared, {len(rows)} lanes"
+            + (f" (new: {', '.join(added)})" if added else "") + "\n")
+
+
+# ------------------------------------------------------------------ renumber
+
+RENUMBER_SUFFIXES = (".md", ".toml", ".MD")
+
+
+def _text_files(root: Path) -> list[Path]:
+    out = [p for p in (root / "README.md", root / "AGENTS.MD") if p.is_file()]
+    for folder, dirs, names in os.walk(root / "docs"):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        out += [Path(folder) / n for n in names if n.endswith(RENUMBER_SUFFIXES)]
+    return out
+
+
+def _rewrite(path: Path, subs: list[tuple[re.Pattern, str]]) -> bool:
+    try:
+        raw = long_path(path).read_bytes()
+        text = raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    new = text
+    for pattern, repl in subs:
+        new = pattern.sub(repl, new)
+    if new == text:
+        return False
+    long_path(path).write_bytes(new.encode("utf-8"))
+    return True
+
+
+def renumber(root: Path = PROJECT_ROOT, base: str | None = None, dry_run: bool = False,
+             base_names=None) -> str:
+    """Give every fresh legacy id of this checkout a lane id; return the report.
+
+    Fresh records: legacy record files whose number did not exist at the cut-over, and with
+    ``base`` also files that the git ref does not have while it uses their number for another
+    record. Fresh claims: numeric legacy claims above their area's cut-over mark.
+
+    A record file is renamed and its id rewritten in its own text. Citations (``E1234``,
+    ``E1234:fragment`` and links to the file) are rewritten in the map source of its area and,
+    when no other record carries the number, in every Markdown and TOML file under ``docs/``
+    plus the root README and AGENTS file. When the number is shared the other files are only
+    listed, because a citation there may mean the other record. Claims work the same way.
+    Generated map pages are rebuilt afterwards with ``knowledge_map build``.
+    ``base_names``: the record file names of the base, when the caller already has them.
+    """
+    registry = record_ids.load_registry(root)
+    if registry.legacy_records is None:
+        raise MapError([f"{record_ids.REGISTRY_REL.as_posix()} is missing: nothing to renumber against"])
+    evidence_dir = root / EVIDENCE_DIR_REL
+    names = _top_level_records(root)
+    areas = load_areas(root / SOURCES_DIR_REL)
+    per_area = area_records(root, areas)
+    fresh = set(record_ids.fresh_legacy_records(registry, names))
+    if base and base_names is None:
+        base_names = _git_lines(root, "ls-tree", "--name-only", f"{base}:{EVIDENCE_DIR_REL.as_posix()}")
+    if base_names is not None:
+        on_base = set(base_names)
+        base_keys = {record_ids.file_key(n) for n in on_base} - {None}
+        for name in names:
+            key = record_ids.file_key(name)
+            if name not in on_base and key in base_keys and len(key) == 4 \
+                    and key not in registry.legacy_shared_records:
+                fresh.add(name)
+    shared = record_ids.shared_legacy_numbers(names)
+    shared_keys = set(shared)
+    lines: list[str] = []
+    problems: list[str] = []
+    for key, files in shared.items():
+        if key not in registry.legacy_shared_records and not fresh.intersection(files):
+            problems.append(f"legacy id E{key} names more than one record ({', '.join(files)}): "
+                            "pass --base REF (the branch you merge into) so the newer one is known")
+    taken: list[int] = []
+    taken_claims: list[int] = []
+    docs = _text_files(root)
+    owner_of: dict[str, str] = {}
+    for name in sorted(fresh):
+        key = record_ids.file_key(name)
+        owners = [area.name for area in areas if name in per_area[area.name]
+                  and any(str(e).lstrip("-").split(":")[0] == f"E{key}"
+                          for e in _as_list(area.data.get("meta", {}).get("records")))]
+        owners = owners or [area.name for area in areas if name in per_area[area.name]]
+        if len(owners) != 1:
+            problems.append(f"record {name}: listed by {len(owners)} map areas "
+                            f"({', '.join(owners) or 'none'}); list it in exactly one first")
+        else:
+            owner_of[name] = owners[0]
+    if problems:
+        raise MapError(problems)   # nothing has been written yet
+    for name in sorted(fresh):
+        key = record_ids.file_key(name)
+        owners = [owner_of[name]]
+        _, number, _ = allocate(owners[0], root, taken)
+        taken.append(number)
+        new_name = f"{number}{name[len(key):]}" if name[len(key)] == "-" else f"{number}-{name.split('-', 1)[1]}"
+        token = re.compile(rf"(?<![A-Za-z0-9])E{key}(?::([a-z0-9-]+))?(?![A-Za-z0-9])")
+        bare = re.compile(rf"(?<![A-Za-z0-9])E{key}(?![:A-Za-z0-9])")
+
+        def cite(match, name=name, key=key, number=number):
+            # A qualified citation that names the other record of a shared number stays.
+            qualifier = match.group(1)
+            return match.group(0) if qualifier and qualifier not in name[len(key):] else f"E{number}"
+
+        subs = [(re.compile(re.escape(name)), new_name), (token, cite)]
+        link_only = subs[:1]
+        source = root / SOURCES_DIR_REL / f"{owners[0]}.toml"
+        wide = key not in shared_keys
+        lines.append(f"E{key} -> E{number}  {name} -> {new_name}"
+                     + ("" if wide else "  (number shared: citations outside "
+                        f"{owners[0]}.toml are listed, not rewritten)"))
+        if dry_run:
+            continue
+        _rewrite(evidence_dir / name, subs)
+        os.replace(long_path(evidence_dir / name), long_path(evidence_dir / new_name))
+        for path in docs:
+            if path == evidence_dir / name:
+                continue
+            if wide or path == source:
+                _rewrite(path, subs)
+            elif record_ids.file_key(path.name) == key and path.parent == evidence_dir:
+                continue   # the other record that carries this number
+            elif _rewrite(path, link_only) or bare.search(_read_text(path)):
+                lines.append(f"  review: {path.relative_to(root).as_posix()} cites E{key}")
+    for area in areas:
+        for cid in record_ids.fresh_legacy_claims(registry, area.name, _area_claim_ids([area])[area.name]):
+            _, _, number = allocate(area.name, root, taken, taken_claims)
+            taken_claims.append(number)
+            token = re.compile(rf"(?<![A-Za-z0-9]){cid}(?![A-Za-z0-9])")
+            elsewhere = [a.name for a in areas if a.name != area.name and cid in _area_claim_ids([a])[a.name]]
+            lines.append(f"{cid} -> C{number}  ({area.name}.toml)"
+                         + (f"  (id also in {', '.join(elsewhere)}.toml: other files are listed, "
+                            "not rewritten)" if elsewhere else ""))
+            if dry_run:
+                continue
+            for path in docs:
+                if not elsewhere or path == area.source:
+                    _rewrite(path, [(token, f"C{number}")])
+                elif path.suffix != ".toml" or path.parent != area.source.parent:
+                    if token.search(_read_text(path)):
+                        lines.append(f"  review: {path.relative_to(root).as_posix()} cites {cid}")
+    if not lines:
+        return "no fresh legacy ids\n"
+    tail = "dry run: nothing written\n" if dry_run else \
+        "next: git add -A docs && python -m tools.research.knowledge_map build\n"
+    return "\n".join(lines) + "\n" + tail
 
 
 # ---------------------------------------------------------------------- CLI
@@ -1677,7 +1997,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build", help="validate sources and write docs/map outputs")
-    sub.add_parser("check", help="validate sources and fail if outputs are stale")
+    ck = sub.add_parser("check", help="validate sources and fail if outputs are stale")
+    ck.add_argument("--base", metavar="REF",
+                    help="also fail if a record or claim id added here is already used on the "
+                         "git ref REF (for example upstream/main) for something else")
     q = sub.add_parser("query", help="look up an entity, address, word, or E-ID")
     q.add_argument("term")
     q.add_argument("--short", action="store_true",
@@ -1689,15 +2012,26 @@ def main(argv: list[str] | None = None) -> int:
                         help="do not read or write artifacts/cache/knowledge-map (slower, always fresh)")
     n = sub.add_parser("next-ids", help="next free evidence and claim IDs (not a reservation)")
     n.add_argument("--area", default="qemu-a6700", help="map source area (default qemu-a6700)")
-    n.add_argument("--series", type=int, default=9,
-                   help="evidence thousands block (default 9: the a6700 E9xxx records)")
+    n.add_argument("--series", type=int, help=argparse.SUPPRESS)  # legacy option, ignored
+    rn = sub.add_parser("renumber", help="give every fresh legacy id (records and claims added "
+                        "after the cut-over) a lane id and rewrite its citations")
+    rn.add_argument("--base", metavar="REF",
+                    help="also convert records this checkout adds whose number the git ref REF "
+                         "already uses for another record")
+    rn.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
+    ln = sub.add_parser("lanes", help="list the id lanes; --init writes the cut-over data")
+    ln.add_argument("--init", action="store_true",
+                    help="freeze the legacy ids of this checkout and give every map area a lane")
+    ln.add_argument("--reset-claim-marks", action="store_true",
+                    help="with --init: also set each area's claim mark to its current highest")
     fd = sub.add_parser("find", help="paths whose name holds an E-id or run name (records, gates, "
                         "notes, runs, a6700-boot artifacts; names only, fast) (F-145)")
     fd.add_argument("term")
     fd.add_argument("--depth", type=int, default=3, help="folder depth per place (default 3)")
     d = sub.add_parser("debt", help="measure cross-area claim-ID reuse against the frozen baseline")
     d.add_argument("--write", action="store_true",
-                   help="rewrite SHARED_CLAIM_IDS in this module from the measured sources")
+                   help="rewrite SHARED_CLAIM_IDS in this module and legacy_shared_records in "
+                        "docs/map/id-lanes.toml from the measured sources (both may only shrink)")
     args = parser.parse_args(argv)
     global USE_CACHE
     USE_CACHE = not args.no_cache
@@ -1718,13 +2052,28 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"stale: {path.relative_to(PROJECT_ROOT).as_posix()}", file=sys.stderr)
                 print("run: python -m tools.research.knowledge_map build", file=sys.stderr)
                 return 1
+            if args.base:
+                clashes = base_ref_problems(args.base)
+                if clashes:
+                    raise MapError(clashes)
             print("knowledge map OK")
             return 0
         if args.command == "todo":
             sys.stdout.write(todo(args.area))
             return 0
         if args.command == "next-ids":
-            sys.stdout.write(next_ids(args.area, args.series))
+            sys.stdout.write(next_ids(args.area))
+            return 0
+        if args.command == "renumber":
+            sys.stdout.write(renumber(base=args.base, dry_run=args.dry_run))
+            return 0
+        if args.command == "lanes":
+            if args.init:
+                sys.stdout.write(init_lanes(reset_claim_marks=args.reset_claim_marks))
+                return 0
+            registry = record_ids.load_registry(PROJECT_ROOT)
+            for lane in sorted(registry.lanes.values(), key=lambda lane: lane.id):
+                print(f"{lane.id}  {lane.area}  (legacy claims up to C{lane.legacy_claim_max})")
             return 0
         if args.command == "find":
             hits = find_names(args.term, depth=args.depth)
@@ -1744,6 +2093,11 @@ def main(argv: list[str] | None = None) -> int:
                       f"{sum(len(ids.split()) for ids in frozen.values())} ids, "
                       f"{len(frozen)} area sets")
             sys.stdout.write(debt_report(areas))
+            report, value = shared_record_report()
+            if args.write:
+                write_shared_record_baseline(PROJECT_ROOT, value)
+                report, _ = shared_record_report()
+            sys.stdout.write(report)
             return 0
         sys.stdout.write(query(args.term, short=args.short, limit=args.limit))
         return 0

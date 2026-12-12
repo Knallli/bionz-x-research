@@ -1,0 +1,176 @@
+# Id lanes for evidence records (E) and map claims (C).
+# Rule: docs/map/README.md, section "Ids". Code: tools/research/record_ids.py.
+#
+# A new id is E or C plus seven digits LLNNNNN: lane LL, sequence NNNNN. Example: E6700001,
+# file docs/evidence/6700001-<slug>.md. Every map area (docs/map/sources/<area>.toml) owns a
+# lane, so work in two areas can never produce the same id. Allocate with
+#   python -m tools.research.knowledge_map next-ids --area <area>
+#
+# Ids that existed at the cut-over (legacy four-digit ids) stay valid and are never renamed.
+# `knowledge_map check` refuses a legacy record number that is not in legacy_records, a legacy
+# number that names a second record unless it is in legacy_shared_records, and a numeric
+# legacy claim above its area's legacy_claim_max. `knowledge_map renumber` converts such ids.
+#
+# A new map area takes the lowest free lane: add a [[lane]] row with legacy_claim_max = 0.
+# A full lane (99999 ids) gets a second row for the same area.
+# This file is written by `knowledge_map lanes --init` at the cut-over. Afterwards
+# legacy_records and legacy_shared_records only shrink; a pull request that grows them needs
+# a stated reason.
+
+legacy_records = "0001-0172 0174-0205 0207-0298 0300-0335 0337-0486 0488-0589 0591-0606 0608-0759 0761-0776 0778-0904 1777 1784-1883 1885-1961 1963-2224 2226-2235 2237-2243 2245-2247 2250-2262 2264-2265 2267-2271 2273-2291 2295-2315 2317-2319 2321-2369 2371-2373 2375-2378 2380-2386 2388-2392 2394-2395 2397-2398 2401-2422 2426 2428-2431 2433-2434 2436-2438 2440-2443 2445-2462 2464-2473 2475-2476 2478-2508 2512-2516 2518-2580 2582-2604 2606-2620 2622-2623 2626 2628-2630 2633-2637 2639-2643 2645-2651 2654-2669 2701-2705 2711-2713 2715-2716 2721-2726 2731-2736 2741-2749 2751-2808 2810 2815 2830 2840 2845 2850 2860 2865 2870-2942 2944-2957 3000-3008 3010-3013 3015 3100-3113 4000-4056 5000-5020 6000-6029 7000-7050 7055-7060 8100-8111 8114-8131 8135-8158 8501-8509 8511-8512 8514-8522 8526-8530 8532-8538 8540 8542-8571 8580-8590 9001-9006 9101-9107 9200-9365 9368 9372-9373 9376-9377 9392-9402 9404-9453 9460-9465 9470 9478 9480-9481 9485 9490-9493 9495 9498 9500-9503 9505 9507 9510 9513 9516-9526 9550-9573 9575 9579-9581 9583-9647 9650-9661 9663-9671 9737 9745 9750 9755 9767-9877 9879-9886 9889-9890"
+legacy_shared_records = "0095 0096 0097 0386 0405 0407 0418 0446 0453 0456 0522 0524 0525 0526 0527 0530 0532 0533 0534 0600 0601 0602 0612 0678 0679 0680 0757 0789 0794 0795 0802 0812 0813 0815 0820 0822 0823 0824 0825 0826 0828 0829 0845 0846 0866 0867 0868 0869 0870 0871 0872 0873 0888 0893 0894 0895 0896 0897 0898 0900 0901 0902 1890 1976 2172 2780 2781 3006 8109 8110 8589 9245 9246 9247 9248 9249 9250 9251 9252 9253 9254 9255 9256 9257 9258 9259 9260 9261 9262 9263 9264 9265 9266 9267 9268 9269 9270 9271 9272 9273 9274 9275 9276 9277 9278 9279 9280 9281 9282 9283 9284 9285 9286 9287 9316 9317 9318 9319 9401 9558 9559 9560 9566 9572 9631 9632 9633 9634 9635 9636 9637 9638 9639 9640 9641 9642 9801 9802 9803 9804 9805 9806 9807 9808 9809 9810 9811 9812 9813 9814 9815 9816 9817 9818 9819 9821 9822 9823 9828 9829 9830 9831 9832 9833 9835 9836 9837 9838 9839 9840 9842 9843 9844 9845 9846 9847 9848 9849 9850 9851 9852 9853 9854 9855 9856 9857 9858 9859 9860 9861 9862 9863 9864 9866 9868 9869 9870 9871 9872 9873 9876 9877 9880 9881 9882"
+
+[[lane]]
+id = 10
+area = "a6000-emulator"
+legacy_claim_max = 12
+
+[[lane]]
+id = 11
+area = "a6400a-acquisition"
+legacy_claim_max = 11
+
+[[lane]]
+id = 12
+area = "a6700-cp"
+legacy_claim_max = 0
+
+[[lane]]
+id = 13
+area = "avcam"
+legacy_claim_max = 0
+
+[[lane]]
+id = 14
+area = "bionz-xr"
+legacy_claim_max = 5
+
+[[lane]]
+id = 15
+area = "dfeout"
+legacy_claim_max = 0
+
+[[lane]]
+id = 16
+area = "dmm-idt"
+legacy_claim_max = 0
+
+[[lane]]
+id = 17
+area = "firmware-dumps"
+legacy_claim_max = 9129
+
+[[lane]]
+id = 18
+area = "ghidra-a6700"
+legacy_claim_max = 26
+
+[[lane]]
+id = 19
+area = "hardware-live"
+legacy_claim_max = 2290
+
+[[lane]]
+id = 20
+area = "imaging-pipeline"
+legacy_claim_max = 8171
+
+[[lane]]
+id = 21
+area = "l2-kernel-boot"
+legacy_claim_max = 47
+
+[[lane]]
+id = 22
+area = "l3-userspace"
+legacy_claim_max = 9630
+
+[[lane]]
+id = 23
+area = "libmpr"
+legacy_claim_max = 0
+
+[[lane]]
+id = 24
+area = "libobj"
+legacy_claim_max = 0
+
+[[lane]]
+id = 25
+area = "menu-touch-ui"
+legacy_claim_max = 9118
+
+[[lane]]
+id = 26
+area = "mods"
+legacy_claim_max = 9383
+
+[[lane]]
+id = 27
+area = "native-debugger"
+legacy_claim_max = 13
+
+[[lane]]
+id = 28
+area = "platform-multidevice"
+legacy_claim_max = 9106
+
+[[lane]]
+id = 29
+area = "qemu-a7c"
+legacy_claim_max = 9
+
+[[lane]]
+id = 30
+area = "spica"
+legacy_claim_max = 0
+
+[[lane]]
+id = 31
+area = "storage-sd-backup"
+legacy_claim_max = 9
+
+[[lane]]
+id = 32
+area = "usb-composite"
+legacy_claim_max = 268
+
+[[lane]]
+id = 33
+area = "usb-emulated"
+legacy_claim_max = 14
+
+[[lane]]
+id = 34
+area = "usb-ep0"
+legacy_claim_max = 48
+
+[[lane]]
+id = 35
+area = "uxcscn"
+legacy_claim_max = 0
+
+[[lane]]
+id = 36
+area = "vcdcodec"
+legacy_claim_max = 0
+
+[[lane]]
+id = 37
+area = "viewunified2"
+legacy_claim_max = 0
+
+[[lane]]
+id = 38
+area = "wifi-and-remote"
+legacy_claim_max = 664
+
+[[lane]]
+id = 64
+area = "qemu-a6400"
+legacy_claim_max = 8870
+
+[[lane]]
+id = 67
+area = "qemu-a6700"
+legacy_claim_max = 9507

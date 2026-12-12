@@ -47,7 +47,8 @@ OUTCOME_KEYS = (
     "gap",
 )
 ID_RE = re.compile(r"^U-[0-9]{2}$")
-EVIDENCE_RE = re.compile(r"^E([0-9]{4})(?::[A-Za-z0-9._-]+)?$")
+# Legacy four-digit ids and seven-digit lane ids (tools/research/record_ids.py).
+EVIDENCE_RE = re.compile(r"^E([1-9][0-9]{6}|[0-9]{4})(?::[A-Za-z0-9._-]+)?$")
 SECTION_21_RE = re.compile(r"(?ms)^###\s+2\.1\b.*?(?=^###\s|\Z)")
 EXPECTED_OUTCOME_IDS = tuple(f"U-{index:02d}" for index in range(1, 15))
 

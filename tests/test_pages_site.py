@@ -135,7 +135,7 @@ class TestPagesSiteBuild(unittest.TestCase):
         words = re.findall(r"\S+", visible)
         self.assertLessEqual(len(words), 350, f"home page has {len(words)} visible words (max 350)")
         self.assertIsNone(re.search(r"0x[0-9A-Fa-f]{4,}", visible), "home visible text must not contain hex addresses")
-        self.assertIsNone(re.search(r"\bE\d{4}\b", visible), "home visible text must not contain E-IDs")
+        self.assertIsNone(re.search(r"\bE(?:[1-9]\d{6}|\d{4})\b", visible), "home visible text must not contain E-IDs")
         self.assertIsNone(re.search(r"CXD9\d{4}", visible), "home visible text must not contain chip part numbers")
 
     def test_home_milestones_link_to_existing_proof(self):
