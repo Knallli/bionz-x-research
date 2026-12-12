@@ -313,3 +313,21 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   is genuinely required, treat it as a layout-changing change: bump the rung / pair snapshot or
   add a `layout-rebind.json` (the E9848 default-off-no-blob pattern). Verify layout neutrality
   with `grep -c "<StructName>" <build-log>` == 0 before launching a run.
+
+### F-242: the ap-keys schedule event cap (256 = 128 pairs, A6700_AP_KEYS_MAX) is undocumented in the schedule tooling; an over-dense schedule fails only at QEMU startup
+
+- 2026-12-12 E9856: the density-step-5 first launch targeted a 500 ms schedule (175 pairs
+  = 350 events). QEMU refused it at startup: `ap-keys: ...ap-keys-e9856.txt line 267: too
+  many events or time decreasing` (exit 1, run `e9856-m2-keys500-130k`). The hidden cap is
+  `#define A6700_AP_KEYS_MAX 256` (sony-a6700.c:17825) - the size of the heap-allocated
+  `A6700ApKeys.ev[]`, and the parser exits once `k->n >= 256` (:17946, error :17947). The
+  schedule generator (gen_schedule.py) and its docs said nothing about it, so the cap was
+  discovered only by burning one launch. Workaround: 700 ms (125 pairs = 250 events) is the
+  densest step that fits the cap AND keeps the full window; a 500 ms full-window step needs
+  the cap raised (A6700ApKeys is heap-only and NOT a vmstate struct, so raising it is
+  snapshot-layout-neutral - contrast F-241, where a STRUCT-FIELD change to a snapshot struct
+  drifted the layout identity).
+- Idea: `gen_schedule.py` should assert/warn against the event cap at generation time (it
+  now does: `assert events <= 256`, added in E9856). Ideally the cap would be read from the
+  machine code (or a shared constant) rather than hardcoded, and the schedule-tool docs would
+  state "max 128 press/release pairs per run".
