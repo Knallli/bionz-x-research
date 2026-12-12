@@ -7812,7 +7812,11 @@
         "C9488",
         "C9489",
         "C9490",
-        "C9491"
+        "C9491",
+        "C9492",
+        "C9493",
+        "C9494",
+        "C9495"
       ],
       "inactive_claims": [
         "C49",
@@ -58241,6 +58245,13 @@
         "id": "C9491",
         "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9493",
+        "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
+        "status": "verified-offline"
       }
     ],
     "E9869": [
@@ -58419,6 +58430,36 @@
         "id": "C9491",
         "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9492",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9494",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "inference"
+      }
+    ],
+    "E9875": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9494",
+        "file": "9875-a6700-cp-sio-channel-1-is-the-glee-avio-driver-tx-only-channel-5-is-the-display-id-4-request-neither-reads-a-reply-that-stalls-or-retries.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9495",
+        "file": "9875-a6700-cp-sio-channel-1-is-the-glee-avio-driver-tx-only-channel-5-is-the-display-id-4-request-neither-reads-a-reply-that-stalls-or-retries.md",
+        "status": "inference"
       }
     ],
     "E9876": [
@@ -58427,6 +58468,36 @@
         "kind": "claim",
         "id": "C9491",
         "file": "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9493",
+        "file": "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9877": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9492",
+        "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9493",
+        "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9495",
+        "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
         "status": "inference"
       }
     ],
@@ -68178,7 +68249,13 @@
     "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md": [
       "qemu-a6700"
     ],
+    "9875-a6700-cp-sio-channel-1-is-the-glee-avio-driver-tx-only-channel-5-is-the-display-id-4-request-neither-reads-a-reply-that-stalls-or-retries.md": [
+      "qemu-a6700"
+    ],
     "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md": [
+      "qemu-a6700"
+    ],
+    "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

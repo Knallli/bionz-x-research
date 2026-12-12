@@ -31,7 +31,7 @@ CP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700-cp.c").read_text(encoding=
 AP_HW_ON = {
     "gpe-execute", "sfifo-complete", "gpe-draw", "gpe-draw-spc", "hwtimer-irq", "adc-complete", "sysv-clock",
     "gpio-model", "ldec", "crypt-window-wait", "pl330-dmaend-flush", "pcie-ep", "pciedma",
-    "pciedma-irq-mask", "pciedma-strict", "cp-link-bell", "cp-link-pull", "cp-link-pull-defer",
+    "pciedma-irq-mask", "pciedma-strict", "cp-link-bell", "cp-link-pull", "cp-link-pull-defer", "cp-link-pull-slots",
     "cp-link-defer-all", "cp-link-bell-latch", "cp-link-bell-pulse", "cp-link-bell-ch1-pin",
     "cp-link-bell-line",    # E9864
     "cp-link-icdt-dma", "cp-link-serve-pull", "cp-link-serve-pull-split",

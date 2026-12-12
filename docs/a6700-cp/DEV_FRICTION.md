@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-276
+Next free id: F-280
 
 Entry format:
 
@@ -216,6 +216,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-12 E9865c: 4 labels hidden (`+4 more`); counts re-read from `pc_gates.log`.
   - 2026-12-12 E9870: "+10 more" (22 of 36 labels zero); the missing labels were listed by hand.
   - 2026-12-12 E9873: the summary again showed only 12 zero-hit labels; the full per-label counts needed `zcat pc_gates.log.gz | grep ^GATE`.
+  - 2026-12-12 E9877: `grep -c` on `pc_gates.log` counts the HIT, REGS and GATE lines of a label together (a gate with 2 hits showed 6); only `GATE` lines give the hit count, and the E9877 reader tripped on it again. The per-label table of the idea above would remove the grep.
 - Idea: print every gate label with its hit count (0 included) in the verdict, or write them to the gate receipt.
 
 ### F-257 `a6700_trace` ignores a positional trace directory and needs `--dir`
@@ -588,4 +589,39 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-12 E9873: `artifacts/inventory/elf-inventory.json` was an empty stub (38 B, `entries: []`) and `knowledge_map build` refused with `firmware.elf ... SHA-256 is f7362d81..., not the recorded value`; calling `python -m tools.research.elf_inventory --help` rewrote the same empty files (the tool has no help and runs on any argument). The stub was moved out of the way so the map could be built (a missing source keeps the recorded total).
 - Idea: refuse to write when zero ELF files are found, and give the tool an argument parser with `--help`.
+
+### F-276 `a6700_disasm scan-offset` is slow on a whole image and needs `--imm` for the offset search
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9877: the search for `ldr ...,#0x408` call sites (candidates for the boot `SetOutSel(5)` caller) with `scan-offset` was slow, and the offset has to be given with `--imm`.
+- Idea: document `--imm` in the usage text, accept a function-range limit, and print progress.
+
+
+### F-277 `a6700-linklog` has no built binary in a fresh checkout
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9874/E9877: `a6700-linklog` has no built binary in this checkout (E9874 note: the model log carries only len/dst/src of AP requests, no command ids).
+- Idea: build it in `bootstrap` like the other Rust tools, or make `a6700_setup` list it as a missing step.
+
+
+### F-278 the run spec has no `ap_args` field for AP-side process arguments
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9877: the run spec lacks an `ap_args` field (reported by the E9877 worker).
+- Idea: add a structured `ap_args` list that the dry run prints and validates.
+
+
+### F-279 `a6700_trace writers` has no data unless the run recorded `writers.bin`, and the gate-run launcher does not say so
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9875/E9877: `meta.json` of `gate-e9873-cold` has `"writers": false`, so the per-write writer-pc histogram of the SIO channel pages was not obtainable; the switch for recording it is `A6700_TRACE_WRITERS=1` at record time.
+- Idea: print "run recorded without writers.bin" and offer the switch as a `a6700_gate_run` option.
 

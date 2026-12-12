@@ -751,10 +751,11 @@ sibling model had the answer.
 
 - A **lineage** is: one binary identity (or a rebind chain), one Backup variant, one set of preloads, one
   set of boot-time options. Rungs belong to exactly one lineage. A preset names a lineage.
-- Current head of the cold path (2026-12-12): preset `e9871-head`, CP Backup `ms-lg-ring` (default;
-  slot-ring layout of `ms-lg`, [A], E9872), `bonobo.bin` preloaded at CP PA `0x09108000`, CP options
-  `cp-sio-window=on cp-sio-xfer=on`. Read the top of NEXT_SESSION for the head of the day; this line goes
-  stale.
+- Current head of the cold path (2026-12-12): preset `e9874-head` (binary `e9874-pull-slots-c27060da`,
+  emulators `8c4f62d`), healthy rung `e9874c-e20000` (pinned), CP Backup `ms-lg-ring` (default; slot-ring
+  layout of `ms-lg`, [A], E9872), `bonobo.bin` preloaded at CP PA `0x09108000`, CP options
+  `cp-sio-window=on cp-sio-xfer=on cp-sio-peer-bonobo=on` (the preset carries them). Read the top of
+  NEXT_SESSION for the head of the day; this line goes stale.
 - Anything that acts before the first rung (Backup, preload, reset level, an option the boot code reads)
   needs a **cold** run (`a6700_gate_run --cold REASON`) and new rungs. Loading an old rung after such a
   change tests nothing.
@@ -792,7 +793,10 @@ A run is launched only when sections 3 to 9 left nothing that could be decided w
    prediction; the exit counters of the models; AP uart line count and last line; the frame-path gates;
    the first gate that stops hitting or repeats to the end (the new blockage).
 6. **Rungs.** A rung is healthy when it was saved before any abort and both sides make progress after it.
-   Pin the healthy rung nearest before the new blockage. Rungs saved after an abort are named in the run
+   Pin the healthy rung nearest before the new blockage: append one line `<rung>  # <epoch, run, binary,
+   options, why>` to the file `PINNED` in the pair root (`~/a6700-store/cosim/PINNED`, written from WSL with a
+   script file, for example `printf '<rung>  # ...\n' >> ~/a6700-store/cosim/PINNED`). `a6700_store_gc` keeps
+   every tag in that file (`--pin TAG` only protects for one call). Used for `e9874c-e20000` (E9877). Rungs saved after an abort are named in the run
    note as not pinnable and are never used as a start.
 7. **Write the run note** (`notes/eNNNN/run-<name>.md`): run directory, binary tag and sha256, preset,
    options, gate file, the numbers of step 5, prediction against outcome, rungs, friction.

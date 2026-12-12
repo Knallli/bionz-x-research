@@ -462,9 +462,9 @@ text = "The function at 0x411BEA..0x411FDA is named, the writer of 0xFF to byte 
 id = "F31-H35"
 statement = "Opened by E9873: with the Bonobo init complete (cp-sio-peer-bonobo) and the AP at rep_shooting, the OSD post 0xBA525A, the GO 0xB44A36 and the OSD builder 0x1F71FC still have 0 hits while the id-4 chain runs per frame (1786 hits). Name whether the AP never sends the display commands (vdf_set_panel_out, vdf_set_osd_layout, vdf_update_yuv) after the screen change, or the CP receives them and drops them."
 status = "open"
-evidence_for = ["E9873", "E9868", "E9876", "C9491"]
+evidence_for = ["E9873", "E9868", "E9876", "C9491", "E9877", "C9493"]
 evidence_against = []
-owner_note = "[O] run gate-e9873-cold: 0xBA525A 0, 0xB44A36 0, 0x1F71FC 0 (e9871: 1), SETOUTSEL 2, PANEL_SEQ 2 (early), OSDPIN_RX 3; AP: rep_boot -> rep_shooting, rep_shooting -> scr0132_0002. [U] AP sends and CP drops, or AP does not send: no gate on 0x6BF5A0, 0x6C0468 or the AP-CP command receive, none on the AP function FUN_0334dd84 (model::sequence_display_setup::run(), appFw.so Ghidra address, E9876 lead)."
+owner_note = "UPDATE E9877 (2026-12-12, run gate-e9874-cold, cp-link-pull-slots on): [O] the AP runs sequence_display_setup::run twice (DSETUP_RUN 2) and calls vdf_set_panel_out twice (SET_PANEL_OUT 2); a send to the DevPanel queue 0x92840747 is logged. [O] the CP panel sequencer 0x1F98C8 is not re-triggered (2 boot hits only, r1 = 5 at 0x6CFA8C); the 3 SetOsdLayout commands arrive at 0x6BF5A0 (epoch 30358) and are rejected because 0x6B9968 returns 0: the out-select words [[obj+8]+0x70] are 5, 5 and 3, and class 1/2 need bit 0x100, class 4 needs bit 1; 0x6BF5EE, 0x6C0468, 0x1F71FC, 0xBA525A, 0xB44A36 stay 0. [I] the word keeps the boot value 5. The row stays open. OPEN, as the next tool calls: (a) what the CP does with the DevPanel queue message 0x92840747 (gate the queue consumer; 0x1F98C8 is not entered); (b) the boot call site that passes 5 to SetOutSel 0x6CFA8C (gate 0x6CFA8C with r14; 0x1F9C56, the id 0x14 constant, has 0 hits, so it is another path into vtable slot +0x408); (c) the writer of the word after boot. EARLIER: [O] run gate-e9873-cold: 0xBA525A 0, 0xB44A36 0, 0x1F71FC 0 (e9871: 1), SETOUTSEL 2, PANEL_SEQ 2 (early), OSDPIN_RX 3; AP: rep_boot -> rep_shooting, rep_shooting -> scr0132_0002. [U] AP sends and CP drops, or AP does not send: no gate on 0x6BF5A0, 0x6C0468 or the AP-CP command receive, none on the AP function FUN_0334dd84 (model::sequence_display_setup::run(), appFw.so Ghidra address, E9876 lead)."
 
 [hypothesis.discriminator]
 kind = "trace-query"
@@ -474,10 +474,10 @@ text = "If the AP gate on sequence_display_setup::run() never hits, the AP state
 [[hypothesis]]
 id = "F31-H36"
 statement = "Opened by E9873: in run gate-e9873-cold the AP log has 61 lines (pcieif_dma_cb:65) PCIeDMAC transfer fail at AP uptime 11.98..12.02 s (e9871: 0) and the harness verdict is FAIL (no-dma-fail). Name the cause (the SIO peer model, the changed CP timing, or an AP-side event) and whether it affects the AP-CP link transfers."
-status = "open"
-evidence_for = ["E9873", "C9491"]
+status = "supported"
+evidence_for = ["E9873", "C9491", "E9877", "C9492"]
 evidence_against = []
-owner_note = "[O] 61 failure lines at uptime 11.98..12.02 s, 110 pcie_set_link / sus_error lines; the CP-side change (cp-sio-peer-bonobo and the resulting CP timing) is the only difference to e9871. [U] cause not examined. The rungs e9873c-* have no layout sidecar for this reason and are not pinned."
+owner_note = "DECIDED E9877 (claim C9492): [O] each of the 61 lines follows an AP-model refusal (a6700-pciedma: link REFUSE bank B kind 9) because the 64-entry pull-descriptor ring of the AP pciedma model had evicted the announcement while the AP drained about 3300 epochs late; the pulls never reach the CP (bell_in = bell_out). [I] a model fence limit, not CP timing and not the SIO peer. Fixed by the default-on slot-keyed validator cp-link-pull-slots (emulators 8c4f62d; 496 ring slots, not 4096): run gate-e9874-cold has 0 REFUSE, 0 PCIeDMAC transfer fail (was 61), harness verdict pass, exit line fallback_hits 61 refused 0. EARLIER: [O] 61 failure lines at uptime 11.98..12.02 s, 110 pcie_set_link / sus_error lines; the CP-side change (cp-sio-peer-bonobo and the resulting CP timing) is the only difference to e9871. [U] cause not examined. The rungs e9873c-* have no layout sidecar for this reason and are not pinned."
 
 [hypothesis.discriminator]
 kind = "trace-query"

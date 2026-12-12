@@ -550,6 +550,10 @@ records = [
   "E9873",
   # E9876 (2026-12-12): appFw.so callers of the display commands, static leads (C9491).
   "E9876",
+  # E9875 (2026-12-12): CP SIO channels 1 (Glee) and 5 (display id-4) attribution (C9494).
+  "E9875",
+  # E9877 (2026-12-12): cp-link-pull-slots, out-select word 5 rejects SetOsdLayout, SLVS-EC M-PHY poll lead (C9492, C9493, C9495).
+  "E9877",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7413,3 +7417,31 @@ entities = ["qemu.a6700-cp-machine"]
 status = "inference"
 text = 'E9873/E9876 [O counters; I static leads from a local worker model, tool caveat H24 indirect calls unresolved; U causes]: TWO OPEN ITEMS AFTER THE BONOBO INIT. (1) OSD post 0xBA525A, GO 0xB44A36 and OSD builder 0x1F71FC have 0 hits in gate-e9873-cold although the AP is at rep_shooting and the id-4 chain runs per frame; whether the AP never sends the display commands or the CP drops them is unknown (F31-H35). Static leads (E9876): in appFw.so vdf_set_panel_out (FUN_035b81d8) is called via FUN_03594384 from FUN_0334dd84 = model::sequence_display_setup::run() (vtable slot 0x4f37338) and from FUN_0351af44 (model::sequence_prepare_power_off); vdf_update_yuv (FUN_035bca4c) via FUN_03593dc4 from several sequence classes; vdf_set_osd_layout has no referencing function in the strmap (not proof of none); no constructor of sequence_display_setup was found by direct xrefs. (2) 61 lines (pcieif_dma_cb:65)PCIeDMAC transfer fail at AP uptime 11.98..12.02 s (e9871: 0) make the harness verdict FAIL; cause unknown (F31-H36).'
 evidence = ["E9873", "E9876", "E9868"]
+
+[[claim]]
+id = "C9492"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9877 [O offline replay on gate-e9873-cold and cold run gate-e9874-cold, binary e9874-pull-slots-c27060da, emulators 8c4f62d; I cause; A model]: THE 61 PCIeDMAC transfer fail LINES WERE THE AP pciedma MODEL EVICTING ANNOUNCED DESCRIPTORS, NOT CP BEHAVIOUR. Each failure follows a model refusal (link REFUSE bank B kind 9) because the 64-entry pull-descriptor ring had overwritten the CP announcement while the AP drained about 3300 epochs late; the pulls never reach the CP (bell_in = bell_out). The default-on option cp-link-pull-slots (=off restores the old behaviour; needs cp-link-pull; layout-neutral, own snapshot blob a6700-pull-slots) accepts a pull when (src, len) lies inside the descriptor recorded for an announced ring slot (496 slot addresses: 4 pages x 2 windows x 62 slots; 512-entry table; the E9874 note figure 4096 was wrong) and inside CP DRAM. Replay: 61 of 61 refused pulls accepted, 5051 validated pulls unchanged. Run: 0 REFUSE, 0 transfer fail, harness verdict pass, fallback_hits 61 refused 0 slots live 124. The CP-side half of the slot lifetime rule (the CP never reuses a buffer before rewriting its slot) was not read in CP firmware [U].'
+evidence = ["E9877", "E9873"]
+
+[[claim]]
+id = "C9493"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9877 [O run gate-e9874-cold, static reads of appFw.so and cpapp-b.bin; I reading; U causes]: THE AP SENDS THE DISPLAY SETUP AND THE CP REJECTS SetOsdLayout BECAUSE THE OUT-SELECT WORD IS 5. AP gates: model::sequence_display_setup::run (FUN_0334dd84) 2 hits, vdf_set_panel_out wrapper 2, update_yuv 0 (run() has no early return before its call at 0x334de54); a send to the DevPanel queue 0x92840747 is logged. CP: panel sequencer 0x1F98C8 2 hits (boot only, not re-triggered), SetOutSel 0x6CFA8C 2 hits (r1 = 5), 0x1F9C56 (command id 0x14 constant SetOutSel(5)) 0 hits, so the boot value comes from another call path into vtable slot +0x408 (unknown); 0x6BF5A0 (DevCmdSetOsdLayout) 3 hits at epoch 30358; 0x6B9968 maps device class 1/2/0x20 -> IsOutSel(0x100), 4 -> IsOutSel(1), 0x40/0x80 -> IsOutSel(0x400) and returns 0 here: the out-select words [[obj+8]+0x70] are 5, 5 and 3 (SetOutSel: low-byte values overwrite, values with bits in 0xFF00 are OR-ed in); 0x6BF5EE, 0x6C0468, 0x1F71FC, OSD post 0xBA525A and GO 0xB44A36 stay 0. Id 0x12 payload 2 -> 0x100 is the value the layout needs [I]; what the CP does with the DevPanel queue message, the boot call site of SetOutSel(5) and the writer of the word after boot are unknown (F31-H35). The AP is about 10 guest seconds behind the epoch clock (cause unknown).'
+evidence = ["E9877", "E9876", "E9868"]
+
+[[claim]]
+id = "C9494"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9875 [O refs, counters and mmio table of gate-e9873-cold; I attribution; U payloads]: CP SIO CHANNEL 1 IS THE GLEE (AVIO) DRIVER AND CHANNEL 5 IS THE DISPLAY ID-4 REQUEST; NEITHER STALLS ON AN IDLE REPLY. Channel 1 (window 0xF1006000, INTID 445) is started by the shared SIO chain (worker 0x57996C -> 0xBDC556 -> sys_sio_start 0x579C28) for the callback 0x7020A6 registered by 0x701EC6, called from glee_drv_initialize 0x216FA8 (bl at 0x21704E) and 0x6F90DE: 3575 blocks (len 112, divisor 5), TX only, RX never read, callback ignores RX. Channel 5 (0xF100A000, INTID 449) carries the display id-4 request 0x731D52 (callback 0x731C3C): 1786 requests x 2 blocks (len 128, divisor 2), RX read per block, re-armed on every completion regardless of RX content. Start-error path 0xBDC57E never ran; no timeout, retry or give-up state is reached with idle replies. The Glee device function, the channel 5 RX compare and the sustaining poster of the 60 blocks/s are unknown. The addresses 0x216FA8, 0x21704E (bl 0x701EC6), 0x579C28 and 0x57996C were re-checked with a6700_refs; 0x7020A6 and 0x731C3C were not.'
+evidence = ["E9875", "E9873"]
+
+[[claim]]
+id = "C9495"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9877 [O disassembly and counters; I decision; U trigger]: THE CP POLL AT 0xF1248xxx IS CetusSlvsecMphy::initialize 0x38E3EC AND STAYS UNMODELLED (LEAD). Units 0xF1248000 and 0xF1248100 (table 0xDC7900, 4 lanes per mask); the poll at 0x38E6CE..0x38E6DA tests bit 25 of [unit+8] up to 10001 reads, then logs (3)timeout and continues (non-fatal); both units hit the cap (R10003 each, about 20000 reads per boot). What raises bit 25 (analog PHY ready after the init steps) has no firmware-derived trigger, the a6400 overlay has no sibling model, and a ready-returning stand-in would be a default-on success reply without a contract, so no model was built; nothing ties the poll to the display path.'
+evidence = ["E9877", "E9875"]

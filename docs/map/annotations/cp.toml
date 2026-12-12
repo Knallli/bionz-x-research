@@ -2359,3 +2359,51 @@ addr = 0xA50152
 name = "bonobo_dwnld_state_get"
 comment = "Returns the Bonobo download state [0x1944100] (0 idle, 1/2 in progress, 3 ok, 5 timeouts, 6 retried, 7 cmd-ack failure) [I]"
 evidence = ["E9873"]
+
+[[function]]
+addr = 0x38E3EC
+name = "CetusSlvsecMphy::initialize"
+comment = "SLVS-EC M-PHY init for units 0xF1248000/0xF1248100 (table 0xDC7900); polls bit 25 of [unit+8] up to 10001 reads then logs (3)timeout and continues [I]"
+evidence = ["E9877"]
+
+[[function]]
+addr = 0x6B9968
+name = "VDF::IsOutSelForDeviceClass"
+comment = "Maps device class r0 (1,2,0x20 -> IsOutSel(0x100); 4 -> IsOutSel(1); 0x40,0x80 -> IsOutSel(0x400); else 0) and returns the vtable +0x40C result; tests bits of [[this+8]+0x70] [I]"
+evidence = ["E9877"]
+
+[[function]]
+addr = 0x6CFA8C
+name = "VDF::SubsystemAccessor::SetOutSel"
+comment = "SetOutSel(v): r0=[this+8]; if (v & 0xFF00) [r0+0x70] |= v else [r0+0x70] = v; vtable 0xD06C04 slot 258 (+0x408), no direct caller [O]"
+evidence = ["E9877"]
+
+[[function]]
+addr = 0x57996C
+name = "sio_channel_worker"
+comment = "Per-channel SIO task worker (wrappers 0xBDC4C2..0xBDC520); copies the 0x40-byte request into the descriptor array at 0x19CC894 and calls 0xBDC556; string SYS_EVENT_START [I]"
+evidence = ["E9875"]
+
+[[function]]
+addr = 0x579C28
+name = "sys_sio_start"
+comment = "Enables the channel interrupt, configures the block, copies TX into the window and sets start bit 29; called from 0xBDC556 and from the completion ISR path 0xBDC5E6 at 0xBDC65E; string sys_sio_start [O]"
+evidence = ["E9875"]
+
+[[function]]
+addr = 0x216FA8
+name = "glee_drv_initialize"
+comment = "AVIO Glee driver init; calls 0x701EC6 at 0x21704E; string [AVIO][glee_drv]glee_drv_initialize(): Error:0x%x, Line:%d [O]"
+evidence = ["E9875"]
+
+[[function]]
+addr = 0x701EC6
+name = "glee_sio_register_callback"
+comment = "Registers the SIO channel 1 completion callback 0x7020A6 (r0 = 0x7020A7 at 0x701FA6); called from glee_drv_initialize and 0x6F90DE [I]"
+evidence = ["E9875"]
+
+[[function]]
+addr = 0x7020A6
+name = "glee_sio_complete_cb"
+comment = "SIO channel 1 (Glee) completion callback: clamps status >= 5 to 6 and calls an indirect function; never reads RX data; ran 3575 times in gate-e9873-cold [I]"
+evidence = ["E9875"]
