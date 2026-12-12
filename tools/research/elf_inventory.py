@@ -1,7 +1,9 @@
 """Static ELF/dependency inventory. Candidate providers are not runtime bindings."""
+import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import sys
 
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
@@ -92,9 +94,23 @@ def summarize(entries):
                             'Architecture fields do not establish CPU model, core count, memory map, or boot behavior.']}
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog='elf_inventory',
+        description='Inventory the ELF files of the extracted ILCE-6400 firmware tree and write '
+                    'artifacts/inventory/elf-inventory.json and elf-summary.json.')
+    parser.add_argument('--root', type=Path, default=PROJECT_ROOT / 'firmware/extracted_a6400',
+                        help='extracted firmware tree (default: firmware/extracted_a6400)')
+    args = parser.parse_args(argv)
     entries, errors = [], []
-    root = PROJECT_ROOT / 'firmware/extracted_a6400'
+    root = args.root
+    if not root.is_dir() or not any(root.iterdir()):
+        # An absent input is unknown, not an empty inventory: keep the existing reports.
+        print(f'elf_inventory: input tree {root} is missing or empty; the existing reports under '
+              'artifacts/inventory are left unchanged. The firmware/ folder is git-ignored and '
+              'comes from the documented firmware extraction or the data sync '
+              '(docs/HOST_SWITCHING.md).', file=sys.stderr)
+        return 2
     for path in sorted(root.rglob('*')):
         if not path.is_file():
             continue
@@ -111,7 +127,8 @@ def main():
     (output / 'elf-summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     print(json.dumps({key: summary[key] for key in ('elf_count', 'architectures', 'types', 'first_blocker_providers')}, indent=2))
     print(f'Parse errors: {len(errors)}; reports: {output}')
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

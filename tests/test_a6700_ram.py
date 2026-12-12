@@ -95,6 +95,15 @@ class RamTest(unittest.TestCase):
         self.assertEqual(absent, [(0x800, 0x400)])
         self.assertEqual(data[-4:], b"\xAB" * 4)
 
+    def test_out_writes_raw_bytes_and_refuses_absent_pages(self) -> None:
+        out = self.dir / "range.bin"
+        base = ["--qcow2", str(self.q), "--tag", "e1", "--cache-dir", str(self.dir / "cache")]
+        self.assertEqual(ram.main(base + ["--cp", "0x3FE", "--len", "4", "--out", str(out)]), 0)
+        self.assertEqual(out.read_bytes(), b"\x00\x00\xCD\xCD")
+        miss = self.dir / "absent.bin"
+        self.assertEqual(ram.main(base + ["--cp", "0x800", "--len", "0x404", "--out", str(miss)]), 2)
+        self.assertFalse(miss.exists())
+
     def test_address_map_prefers_memcfg2_over_dram_window(self) -> None:
         data, _ = self.ram.read(0x1B800004, 4)
         self.assertEqual(struct.unpack("<I", data)[0], 0x11223344)

@@ -780,6 +780,9 @@ python -m tools.research.a6700_ram --store '\\wsl.localhost\Debian\home\<user>\a
 # F-141: CP MMIO words of a plain-storage register window (cp-regs section) at the rung, no run;
 # stored values only (a model that derives a bit on read is not applied)
 python3 -m tools.research.a6700_ram --rung e9590 --cp 0xF5411400 --len 0x10 --words --mmio
+# raw bytes of one range to a file (up to 0x4000000 bytes; refused when a page is not in the stream),
+# e.g. a 640x480 RGBA8888 OSD buffer for a6700_fbdump
+python3 -m tools.research.a6700_ram --rung e9883c-e60000 --ap 0x438FB4100 --len 0x12C000 --out osdA.bin
 python -m tools.research.evidence_digest E9572..E9625 [--sections title,result,corrections,next]
 python -m tools.research.a6700_dump_summary artifacts/dumps/<state-2> artifacts/dumps/<state-3>
 ```
@@ -995,6 +998,7 @@ sites with a constant id, and the interrupts the GIC has enabled at the rung.
 ```sh
 python3 -m tools.research.a6700_cp_waits --setup --rung e9590   # prepare and check the inputs
 python3 -m tools.research.a6700_cp_waits --rung e9590 [--all] [--json]
+python3 -m tools.research.a6700_cp_waits --rung e9590 --runnable   # only runnable and running tasks
 python3 -m tools.research.a6700_cp_waits --rung e9590 --coverage cov.json   # {"functions": [...], "irqs": [...]}
 python3 -m tools.research.a6700_cp_waits --rung e9590 --run RUN  # via tools.research.a6700_trace.coverage(run), when present
 ```

@@ -629,7 +629,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                          "prints READY, then answers each 'PAHEX LENHEX' line with 'OK hex', 'ABSENT' or 'ERR msg'")
     ap.add_argument("--cache-dir", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--out", type=Path, metavar="FILE",
+                    help="write the raw bytes of the one range to FILE (no dump on stdout); "
+                         "refused when a page of the range is not in the stream")
     args = ap.parse_args(argv)
+    if args.out and (args.blocks or args.serve or len((args.cp or args.ap) or []) != 1):
+        ap.error("--out takes exactly one --cp/--ap range and excludes --blocks and --serve")
     machine = "cp" if args.cp is not None else "ap"
     addrs = (args.cp if machine == "cp" else args.ap) or []
     try:
@@ -645,8 +650,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             addrs[0] = 0
         if not args.blocks and (not addrs or any(a < 0 for a in addrs)):
             raise RamError(f"--{machine} needs an address (or pass --blocks)")
-        if not 0 < args.len <= 0x100000:
-            raise RamError("--len must be 1..0x100000")
+        if not 0 < args.len <= (0x4000000 if args.out else 0x100000):
+            raise RamError("--len must be 1..0x100000 (1..0x4000000 with --out)")
         ram, info = open_rung_ram(qcow2, tag, machine, args.cache_dir, args.rebuild)
         with ram:
             if args.serve:
@@ -698,6 +703,14 @@ def _emit(args, ram: RungRam, info: dict, machine: str, addr: int, qcow2: Path) 
     except (RamError, OSError) as exc:
         print(f"a6700_ram: {exc}", file=sys.stderr)
         return 2
+    if getattr(args, "out", None):
+        if absent:
+            print(f"a6700_ram: {len(absent)} page range(s) of 0x{addr:X}+0x{args.len:X} are not in "
+                  f"the stream; {args.out} not written", file=sys.stderr)
+            return 2
+        args.out.write_bytes(data)
+        print(f"{machine.upper()} 0x{addr:X}+0x{len(data):X} -> {args.out}")
+        return 0
     if args.json:
         words = [struct.unpack_from("<I", data, i)[0] for i in range(0, len(data) & ~3, 4)]
         print(json.dumps({"source": info, "machine": machine, "addr": addr, "len": len(data),

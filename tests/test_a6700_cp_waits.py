@@ -80,6 +80,16 @@ class DecodeTest(unittest.TestCase):
         self.assertEqual([i["intid"] for i in rep["irqs"]], [0x7B])
         self.assertFalse(rep["irqs"][0]["raised"])
 
+    def test_runnable_only_lists_state_1_tasks(self):
+        spec, m = build()
+        mem = w.Mem(m.read)
+        tasks, _, _ = w.decode_tasks(mem, spec)
+        tcb3 = next(t.tcb for t in tasks if t.id == 3)
+        m.put(tcb3 + 0x0C, 0x01)                       # task 3 becomes runnable
+        rep = w.build_report(mem, spec, gic=None, signals=None, coverage=None,
+                             names=({}, {}), include_all=False, runnable_only=True)
+        self.assertEqual([r["id"] for r in rep["tasks"]], [3])
+
     def test_gic_layout_from_vmdesc(self):
         st = {"vmsd_name": "arm_gic_irq_state", "fields": [
             {"name": n, "size": 1} for n in ("enabled", "pending", "active", "level", "model",

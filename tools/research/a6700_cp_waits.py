@@ -461,7 +461,8 @@ def _label(fn_of, a: int) -> str:
 
 
 def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | None,
-                 coverage: dict | None, names: tuple[dict, dict], include_all: bool) -> dict:
+                 coverage: dict | None, names: tuple[dict, dict], include_all: bool,
+                 runnable_only: bool = False) -> dict:
     tasks, objs, running = decode_tasks(mem, spec)
     tnames, inames = names
     hist: dict[str, int] = {}
@@ -488,7 +489,11 @@ def build_report(mem: Mem, spec: dict, *, gic: dict | None, signals: Signals | N
         return sig
     rows = []
     for t in tasks:
-        if not include_all and not t.state & 0x02:
+        if runnable_only:
+            # state 0x01 is runnable; a task that a CPU is running counts too
+            if t.state != 0x01 and t.running_on is None:
+                continue
+        elif not include_all and not t.state & 0x02:
             continue
         t.returns = stack_returns(mem, t.saved_sp)
         r = {"id": t.id, "tcb": t.tcb, "entry": t.entry, "name": tnames.get(t.id, ""),
@@ -679,7 +684,8 @@ def ensure_ready(store: Path | None = None, rung: str | None = None, *,
                 f"Python module capstone missing in {sys.executable}. Install the pinned "
                 "requirements into this interpreter: `python -m pip install -r requirements.txt` "
                 "(on WSL/Linux: `python3 -m venv ~/venvs/prism && ~/venvs/prism/bin/pip install "
-                "-r requirements.txt`, then run the tool with that python), or pass --no-signals "
+                "-r requirements.txt`, then run the tool with that python; the interpreter to "
+                "use per shell is printed by `python -m tools.research.a6700_env`), or pass --no-signals "
                 "to skip the static signal sites") from exc
         from tools.research import a6700_refs as refs
         try:
@@ -714,6 +720,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--run", help="join the a6700_trace coverage of this run (when available)")
     ap.add_argument("--coverage", type=Path, help='JSON {"functions": [...], "irqs": [...]}')
     ap.add_argument("--all", action="store_true", help="list runnable and dormant tasks too")
+    ap.add_argument("--runnable", action="store_true",
+                    help="list only the runnable and running tasks (the ones that use CPU time)")
     ap.add_argument("--no-signals", action="store_true", help="skip the static signal-site scan")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
@@ -754,7 +762,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             rep = build_report(Mem(read), spec, gic=gic,
                                signals=None if args.no_signals else Signals(spec),
                                coverage=load_coverage(args.run, args.coverage),
-                               names=census_names(), include_all=args.all)
+                               names=census_names(), include_all=args.all,
+                               runnable_only=args.runnable)
         except (ram.RamError, OSError) as exc:
             print(f"a6700_cp_waits: {exc}", file=sys.stderr)
             return 2
