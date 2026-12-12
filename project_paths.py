@@ -209,6 +209,54 @@ def a6700_store(root=PROJECT_ROOT, env=None):
     return Path(value).expanduser()
 
 
+A6700_REPO_RUNG_REL = Path("artifacts") / "a6700-boot" / "snapshots" / "cosim"
+A6700_REPO_RUNGS_ENV = "A6700_ALLOW_REPO_RUNGS"
+
+
+class RungRootError(ValueError):
+    """Rungs may not be written under the repository on a Windows/NTFS path."""
+
+
+def _on_windows_drive(path):
+    """True for a Windows drive path as the shell sees it: native (``os.name == "nt"``), ``C:\\...`` or
+    the WSL drvfs mount ``/mnt/<letter>/...``. These are NTFS: no reflink, 9P-slow in WSL, and the
+    drive the rungs would fill."""
+    text = str(path).replace("\\", "/")
+    return os.name == "nt" or bool(re.match(r"^[A-Za-z]:/", text) or re.match(r"^/mnt/[a-z]/", text))
+
+
+def a6700_pair_root(root=PROJECT_ROOT, env=None):
+    """Where pair rungs live: ``A6700_PAIR_ROOT``, else ``<a6700_store()>/cosim`` when that directory
+    exists (WSL: ``~/a6700-store/cosim``, an xfs reflink store), else the checkout's
+    ``artifacts/a6700-boot/snapshots/cosim``. Reading only: use :func:`check_rung_write_root` before
+    writing rungs there."""
+    env = os.environ if env is None else env
+    if env.get("A6700_PAIR_ROOT"):
+        return Path(env["A6700_PAIR_ROOT"]).expanduser()
+    cosim = a6700_store(root, env) / "cosim"
+    if cosim.is_dir():
+        return cosim
+    return Path(root) / A6700_REPO_RUNG_REL
+
+
+def check_rung_write_root(path, root=PROJECT_ROOT, env=None):
+    """Return ``path``; raise :class:`RungRootError` when it is the checkout's rung directory on a
+    Windows/NTFS path and ``A6700_ALLOW_REPO_RUNGS=1`` is not set (one rung is 2-13 GB)."""
+    env = os.environ if env is None else env
+    repo = Path(root) / A6700_REPO_RUNG_REL
+    try:
+        inside = Path(os.path.abspath(Path(path).expanduser())).is_relative_to(os.path.abspath(repo))
+    except (OSError, ValueError):
+        inside = False
+    if inside and _on_windows_drive(repo) and env.get(A6700_REPO_RUNGS_ENV) != "1":
+        raise RungRootError(
+            f"refusing to write pair rungs under the repository on a Windows drive ({repo}): NTFS has no "
+            "reflink and fills the host drive. Create the store (WSL: mkdir -p ~/a6700-store/cosim; "
+            "see docs/A6700_SESSION_SETUP.md 'Storage retention') or set A6700_PAIR_ROOT to a store "
+            f"directory; {A6700_REPO_RUNGS_ENV}=1 overrides this on purpose.")
+    return Path(path)
+
+
 def a6400_dump_dir(root=PROJECT_ROOT):
     """Resolve the declared capture, retaining legacy paths on unconfigured clones."""
     root = Path(root)

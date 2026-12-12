@@ -226,3 +226,9 @@ On the other machine, `git pull`, wait for **Up to Date**, then read the current
 - **Shell variables inside `wsl bash -lc '...'` arrive empty** when the call comes from the
   Git-Bash agent tool (an intermediate shell layer consumes them): use full absolute paths, or
   run a script file with `wsl bash /mnt/c/.../script.sh`.
+- **The Windows drive is full although WSL deleted data** — deleted data inside WSL returns space on the
+  drive only through the virtual disk: the xfs store image is mounted with `discard` and frees at once,
+  `ext4.vhdx` frees by itself when it is a sparse VHD (`wsl --manage <distro> --set-sparse true`, distro
+  stopped), otherwise run `scripts/compact_wsl_disk.ps1` from an elevated PowerShell (refuses while
+  `qemu-system` runs in WSL unless `-Force`; shuts WSL down). Retention rules and the automatic run-time
+  check: [A6700_SESSION_SETUP.md](A6700_SESSION_SETUP.md) section 3.2.1.

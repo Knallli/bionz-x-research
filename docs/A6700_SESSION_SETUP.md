@@ -139,6 +139,8 @@ tree and runs past the tool timeout (F-109).
    ```
    `build_qemu.sh` finds the F-060 base tree itself (`A6700_BASE_TREE`, else `<build root>/{q11.1.4/,}qemu-11.1.4`)
    and lists the trees it sees when the path argument is wrong (F-193).
+   Reuse one working tree for every experiment (section 3.2.1): a new private tree is a 1.4 GB clone, and
+   `a6700_store_gc --trees` deletes the old ones.
 
    **WSL host (2026-12-09, F-060, F-085):** the canonical base tree is
    `~/qemu-a6700-build/q11.1.4/qemu-11.1.4`. Since F-085 it holds the E9613 core patches
@@ -1836,6 +1838,65 @@ until_hit = ["K_SyS_read"]
 cp = "../artifacts/a6700-boot/gates/e9637_cp_gates.txt"
 ap = "../artifacts/a6700-boot/gates/e9637_ap_gates.txt"
 ```
+
+### 3.2.1 Storage retention (`a6700_store_gc`, automatic before every run)
+
+Inputs and setup: none beyond the store (`~/a6700-store/cosim`, `~/a6700-runs`, `~/qemu-a6700-build` in WSL;
+`A6700_STORE`, `A6700_PAIR_ROOT`, `A6700_RUNS`, `A6700_QEMU_BUILD` override). Python reason: filesystem policy glue
+called by the Python harness.
+
+Where rungs go. `project_paths.a6700_pair_root()` resolves `A6700_PAIR_ROOT`, else `<store>/cosim` when that
+directory exists (a cold run without `--like` included), else the checkout's `artifacts/a6700-boot/snapshots/cosim`.
+Saving a rung under the checkout on a Windows drive (native or `/mnt/<letter>/`) is refused with one message
+(`a6700_link_harness --pair-save`, `finalize_rung`); `A6700_ALLOW_REPO_RUNGS=1` overrides it on purpose.
+
+```sh
+venv/bin/python -m tools.research.a6700_store_gc            # dry run, all defaults, sizes are APPARENT
+venv/bin/python -m tools.research.a6700_store_gc --apply    # delete; prints the real free-space delta per filesystem
+venv/bin/python -m tools.research.a6700_store_gc --trees    # also the private QEMU build trees (add --apply)
+```
+
+Defaults and rules (dry run unless `--apply`; every decision is printed):
+
+| Object | Rule | Never deleted |
+|---|---|---|
+| Run directory | big files (`*.qcow2`, `*.bin` of 1 MiB or more: overlays, `lastw.bin`, `irq.bin`, `sends.bin`) of all but the newest `--keep-run-disks 10` runs | every small file (run spec, logs, gate logs, summaries, receipts); runs that saved a rung named in `PINNED` or in a preset, or that `PINNED`/a preset names; runs with a file written in the last 30 minutes. Pinned runs take no slot |
+| Pair rung | per family (tag without `-e<epoch>`) the newest `--keep-rungs 3`; the whole family of the newest rung | tags in `<root>/PINNED` or `--pin`; rungs named by a preset of `a6700_gate_run.PRESETS` (tag or `<family>-e..`); rungs another kept rung's `layout-rebind.json` / `pair.manifest.json` names; rungs written in the last 30 minutes or saved by a live run |
+| Build tree | everything not listed here | `bins/`, base trees (`src`, `q<ver>`), the newest tree by mtime, the tree named by the newest frozen binary's `tree.json` and by presets of that binary, trees named in `docs/a6700-cp/NEXT_SESSION.md`, `--keep-tree`, trees built in the last 30 minutes |
+
+`a6700_gate_run` calls `store_gc.auto_retention` before it starts or detaches a run. It acts when the filesystem of
+the run or rung root, or the host drive under the WSL disk (`/mnt/c`; `A6700_HOST_FREE_PATH` overrides), has less
+than `A6700_FREE_GB` free (default 100). It applies the run and rung rules (never the tree rule), prints one line
+(`store retention ...: removed N run files and M rungs ...; store free X -> Y GB (+Z GB real)`) and never fails the
+run (`A6700_AUTO_GC=0` disables it). When the host drive is still below the threshold it adds the hint
+`compact the WSL disk: scripts/compact_wsl_disk.ps1`.
+
+Apparent versus real. The run root and the store are one xfs reflink image: a copy-on-write rung counts fully in a
+dry run but frees only its own blocks. Read the real gain from the `--apply` free-space delta, not from the dry run.
+The image (`/var/lib/a6700-store.xfs`) is mounted with `discard`, so deletes punch holes in it at once. The WSL root
+(`ext4`, also `discard`) holds the build trees. `ext4.vhdx` returns space by itself when it is a sparse VHD
+(`wsl --manage <distro> --set-sparse true`, distro stopped; the NTFS attribute `SparseFile` on `ext4.vhdx` shows it);
+otherwise run `scripts/compact_wsl_disk.ps1` from an elevated PowerShell (it refuses while `qemu-system` runs in WSL
+unless `-Force`, shuts WSL down, compacts with `Optimize-VHD` or `diskpart` `compact vdisk`, prints the size before
+and after).
+
+Build trees. A frozen binary under `bins/` does not read its build tree: it is a single executable, its probe and
+trace plugins are prebuilt under `artifacts/a6700-boot/plugins/<tag>`. Deleting a tree costs rebuild time only
+(a clone of `q11.1.4` is a plain 1.4 GB copy on ext4, and its first build is a full build) and one convenience: a probe or trace plugin *rebuild*
+for a binary whose `tree.json` names a deleted tree falls back to any kept tree with the same `qemu-plugin.h`
+SHA-256 (the manifest records it); binaries frozen before `tree.json` need `A6700_QEMU_TREE=<tree>` for that.
+Reuse trees: keep one long-lived incremental tree and rebuild it per experiment
+
+```sh
+A6700_BIN_ID=<id> sh emulators/qemu-a6700/build_qemu.sh ~/qemu-a6700-build/q11.1.4/qemu-11.1.4 ~/qemu-a6700-build/<working-tree>
+```
+
+with the same `<working-tree>` directory every time (`ninja` rebuilds only what changed and `A6700_BIN_ID` freezes each
+result under `bins/`). Clone a new tree only for a reason that needs a second binary tree at the same time (parallel
+agents building concurrently, an older machine base); name it after the owner and delete it when done.
+
+By hand: `du -sh ~/a6700-xfs/* ~/qemu-a6700-build/bins ~/qemu-a6700-build`, then the dry run above; `--pin <tag>` or a
+line in `PINNED` protects a rung; `df /mnt/c` shows the host drive.
 
 ### 3.3 Fenced what-if forks (`a6700_gate_run --probe-poke`, RE pipeline review Recommendation 4)
 

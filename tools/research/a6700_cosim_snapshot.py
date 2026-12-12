@@ -45,7 +45,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
-from project_paths import PROJECT_ROOT
+from project_paths import PROJECT_ROOT, a6700_pair_root, check_rung_write_root, RungRootError
 from tools.research import a6700_snapshot as snapshots
 
 SCHEMA = "a6700-cosim-pair-manifest"
@@ -53,8 +53,7 @@ SCHEMA_VERSION = 1
 #: Pair rung root.  ``A6700_PAIR_ROOT`` moves it off the checkout (E9583: keep the multi-GB rungs on the
 #: runner host's native filesystem, e.g. WSL ext4, instead of a 9P-mounted Windows drive); rung loads
 #: resolve every file from this root, never from the paths recorded in a manifest.
-PAIR_ROOT = Path(os.environ.get("A6700_PAIR_ROOT")
-                 or PROJECT_ROOT / "artifacts" / "a6700-boot" / "snapshots" / "cosim").expanduser()
+PAIR_ROOT = a6700_pair_root()   # A6700_PAIR_ROOT, else <store>/cosim when it exists, else the checkout
 PAIR_MANIFEST = "pair.manifest.json"
 CP_DRIVE_NAME = "cp-snap.qcow2"
 #: Boundaries the saver waits for a quiescent link after the requested point before it refuses.
@@ -596,6 +595,10 @@ def finalize_rung(*, record: dict, root: Path, ap_overlay: Path, cp_drive: Path,
             probe_fence.refuse_probe(src, "pair rung save")
         except probe_fence.ProbeFenceError as exc:
             raise PairSnapshotError(str(exc)) from None
+    try:
+        check_rung_write_root(root)
+    except RungRootError as exc:
+        raise PairSnapshotError(str(exc)) from None
     rung = rung_dir(root, tag)
     if rung.exists():
         raise PairSnapshotError(f"{rung} exists; refusing to overwrite a pair rung")

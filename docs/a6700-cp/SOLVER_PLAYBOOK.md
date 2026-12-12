@@ -515,6 +515,7 @@ then keep the commits local and list them in NEXT_SESSION.
 | launch dies at once when started with `nohup`/`setsid` through `wsl.exe` | process group is killed with the shell | put the launch in a script file and run the whole call with `run_in_background` |
 | `a6700_gate_run` false alarm on an option (F-233) | launcher check | use the wrapper `notes/e9865/scripts/gate_run_wrap.py` and count the friction entry up |
 | a tool needs `capstone` in WSL (`a6700_cp_waits`) | missing module in the WSL repository interpreter (`a6700_env` "repo interpreter") | `pip install capstone` into that interpreter (done 2026-12-12) and pass `--store` with the store root (`a6700_cp_waits --store ROOT --rung R --run RUN --all`); the Windows venv cannot read the symlinked store |
+| host or store runs out of space (`df` low, "No space left", the launcher prints `store retention ... removed`) | rungs, run overlays or build trees piled up; C: is the drive under the WSL disk | dry run `venv/bin/python -m tools.research.a6700_store_gc` (apparent sizes), then `--apply` (prints the real free-space delta), add `--trees` for old build trees; if `df /mnt/c` stays low, stop all runs and run `scripts/compact_wsl_disk.ps1` from an elevated PowerShell on Windows (section 3.2.1 of A6700_SESSION_SETUP.md) |
 | hung: no epoch progress for `--hung-after` seconds | one side spins without yielding | this **is** a guest finding: classify again (usually A2) |
 
 3. Relaunch once the cause is fixed. A relaunch for a tooling failure does not count as a second run.
@@ -769,6 +770,11 @@ Machine code is in the `emulators` checkout (`emulators/qemu-a6700/hw/arm/sony-a
 7. **Build** in the private tree: `build_qemu.sh` with `A6700_BIN_ID=<eNNNN-short-name>`; the binary lands
    under `~/qemu-a6700-build/bins/<tag>-<sha8>` in WSL and the plugins under
    `artifacts/a6700-boot/plugins/<tag>`. Record the sha256.
+   Reuse **one** long-lived incremental working tree for every experiment (`~/qemu-a6700-build/<working-tree>`:
+   the same second argument each time, `ninja` rebuilds only what changed, each result is frozen under `bins/`);
+   a frozen binary does not depend on its tree. A new private tree is a 1.4 GB copy and needs a reason in the run
+   note (a parallel build by another agent, an older machine base). `a6700_store_gc --trees` deletes old trees and keeps
+   `bins/`, the base trees, the newest tree and the trees of the newest preset (A6700_SESSION_SETUP.md 3.2.1).
 8. **Classify the option** in `tests/test_a6700_default_on.py` (hardware on, or opt-in). An unclassified
    option fails `a6700_tests --with-pins`.
 9. **Preset.** If the binary or an input is new for the lineage, add a preset in
@@ -841,6 +847,12 @@ A run is launched only when sections 3 to 9 left nothing that could be decided w
    script file, for example `printf '<rung>  # ...\n' >> ~/a6700-store/cosim/PINNED`). `a6700_store_gc` keeps
    every tag in that file (`--pin TAG` only protects for one call). Used for `e9874c-e20000` (E9877). Rungs saved after an abort are named in the run
    note as not pinnable and are never used as a start.
+   Rungs always go to the store: a run resolves `A6700_PAIR_ROOT`, else `~/a6700-store/cosim` (cold runs without `--like`
+   included) and refuses to save rungs under the repository on a Windows drive. Retention runs by itself: before every
+   launch `a6700_gate_run` applies `a6700_store_gc` (newest 10 runs keep their overlays and trace binaries, newest 3 rungs
+   per family, whole family of the newest run, pinned rungs and the runs and rungs a preset names) when the store or `/mnt/c`
+   has less than 100 GB free, and prints one line. By hand: `venv/bin/python -m tools.research.a6700_store_gc [--trees]`
+   (dry run), then `--apply`; pin a rung you need in `PINNED` first.
 7. **Write the run note** (`notes/eNNNN/run-<name>.md`): run directory, binary tag and sha256, preset,
    options, gate file, the numbers of step 5, prediction against outcome, rungs, friction.
 

@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-304
+Next free id: F-306
 
 Entry format:
 
@@ -738,14 +738,6 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-12 E9882: a freshly built binary needed `--qbin` on the preset `e9874-head`; the run printed the F-090 warning and used the preset's gate and trace plugins, so the plugin directory of the new binary stayed unused. E9880 hit the same with its binary and passed the plugin override by hand.
 - Idea: `--plugin DIR`, or a preset form that names the binary and its plugin directory together.
 
-### F-294 rolling rungs land in the repository snapshots folder when `--like` is not given
-- Type: improvement
-- Category: tooling
-- Status: open
-- Occurrences:
-  - 2026-12-12 E9882: the rungs `e9882c-*` (1.3 GB each) were written under the repository's `artifacts/a6700-boot/snapshots/cosim` instead of `~/a6700-store/cosim`; `a6700_cp_waits` then needed `--store <repo>/artifacts/a6700-boot/snapshots`.
-- Idea: default the store to the pair root, or refuse a cold run with saves and no store.
-
 ### F-295 `a6700_trace mmio --unmodelled` counts a `cp-reg-store` page as modelled
 - Type: improvement
 - Category: tooling
@@ -817,3 +809,19 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-12 E9883: the run reached the first OSD post and GO with no scanout counter, so no draw count exists (F31-H38).
 - Idea: `a6700_gate_run` flag that adds the log-only scanout counter to the AP options (rung identity check first).
+
+### F-304 40 frozen binaries have no tree.json, so a probe or trace plugin rebuild needs `A6700_QEMU_TREE` once their tree is deleted
+- Type: improvement
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-12 storage retention: `a6700_store_gc --trees` removed 31 old private trees; 40 of 72 binaries under `bins/` were frozen before `tree.json` and name their tree only through a preset or a build record.
+- Idea: write `tree.json` (tree plus `qemu_plugin_h_sha256` of a kept tree with the same header) for those binaries by a one-off tool, so `find_tree` always has the hash fallback.
+
+### F-305 the run-stop state is not visible without reading the launcher log
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-12 storage retention: a brief called a run active that had finished 5 minutes earlier; no one-line command listed live QEMU runs with their run directory.
+- Idea: `a6700_gate_run --list-live` (pgrep of qemu-system, run directory, newest file mtime).

@@ -47,6 +47,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import project_paths
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -312,7 +314,7 @@ def recorded_dropped(environ: dict, rung: Optional[str], rung_sha: Optional[str]
     from tools.research import a6700_layout
     if not rung:
         raise SpecError("LEGACY_RUNG_QEMU needs --load-pair TAG (its recorded rebind is read from the rung)")
-    root = Path(os.path.expanduser(environ.get("A6700_PAIR_ROOT") or ROOT / "artifacts/a6700-boot/snapshots/cosim"))
+    root = project_paths.a6700_pair_root(ROOT, environ)
     try:
         rec = a6700_layout.read_record(root / rung)
     except a6700_layout.LayoutError as exc:
