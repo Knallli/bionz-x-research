@@ -97,6 +97,7 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
         status="verified",
         target_note="ILCE-6400 (FW 2.00) · Movie PP S-Log3",
         candidate_paths=(
+            "mods/arri_isp/arrivederci/ArrivederciLive.mod",
             "bundled_mods/Arrivederci.mod",
             "mods/arri_isp/arrivederci/Arrivederci.mod",
         ),
