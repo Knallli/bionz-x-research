@@ -214,6 +214,16 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     argument paths need `MSYS_NO_PATHCONV=1` or a script file (Git Bash mangles `/mnt/...` args), and
     heredoc-stdin python is blocked by bg-guard (write the script file). The F-235 tool sketch
     (`a6700_run_inspect <run>`) would cover the receipt/tap-artifact inspection in one pass.
+  - 2026-12-12 E9847 (reuse, same friction class — draw census on the densified-schedule run):
+    `notes/e9847/scripts/` holds `make_env.sh` (derive a fresh run env from the proven e9846 env by
+    sed — RUNPFX, run-name token, ap-keys path, fresh scanout dir; no project tool covers env
+    derivation), `analyze_run.sh` (verdict/checks/epochs from the run dir) and `analyze_draws.py`
+    (draws.jsonl census: per-kind counts, draw_count, doorbells, distinct sha256, draw-epoch range —
+    the same job as e9838_analyze_result.py). Same environment frictions as E9838: heredoc-stdin
+    python is blocked by bg-guard (write the script file, run it as a file) and Git Bash mangles
+    leading `/mnt/...` args (invoke via `wsl -e bash -lc 'bash /mnt/c/...'`). The F-235 tool sketch
+    (`a6700_run_inspect <run>`) covers the receipt/draw-census in one pass; a companion
+    `a6700_mkenv <proven-env> <new-run>` would cover the env derivation.
 
 ### F-236 The focused check sequence runs the unittest gate BEFORE the SVG re-render, so a data-changing round always fails the gate on the first pass
 - Type: friction
