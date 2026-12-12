@@ -184,6 +184,7 @@ records = [
   "E9885",
   "E9886",
   "E9889",
+  "E9890",
 ]
 deep_reviewed = [
   "E0795:a6400-libmpr",
@@ -300,6 +301,7 @@ deep_reviewed = [
   "E9885",
   "E9886",
   "E9889",
+  "E9890",
 ]
 
 [[entity]]
@@ -321,14 +323,14 @@ id = "libmpr.shard-map"
 kind = "source"
 name = "docs/libmpr-map shard map and dashboard"
 aliases = ["libmpr-map", "libmpr_dashboard", "libmpr_progress.json"]
-summary = "The ten-domain dashboard is at 79.43 % after E9889 across 12 ABI items, 3,020 exports, 998 tags, 37,576 function rows and 586 imports. The generated libmpr_progress.json carries the per-grade totals."
+summary = "The ten-domain dashboard is at 79.43 % after E9890 across 12 ABI items, 3,020 exports, 998 tags, 37,576 function rows and 586 imports. The generated libmpr_progress.json carries the per-grade totals."
 
 [[entity]]
 id = "libmpr.m9r"
 kind = "problem"
 name = "M9R residue shard"
 aliases = ["M9R", "Residue: unclassified tags, exports, imports & functions"]
-summary = "The residue shard holds 34,848 function rows (1,271 SPEC_READY, 30,255 DECOMPILED and 3,322 LOCATED) and 934 diagnostic tags. E9889 accounts for five exact original media function proofs from retained receipts."
+summary = "The residue shard holds 34,848 function rows (1,272 SPEC_READY, 30,254 DECOMPILED and 3,322 LOCATED) and 934 diagnostic tags. E9889 and E9890 account for six exact original media function proofs from retained receipts."
 
 [[entity]]
 id = "libmpr.m2b"
@@ -398,7 +400,7 @@ id = "libmpr.function-rows"
 kind = "field"
 name = ".ARM.exidx function rows"
 aliases = ["37,576 function rows", "linked-internal", "tail-branch witness"]
-summary = "After E9889 the 37,576 rows comprise 1,986 SPEC_READY, 32,268 DECOMPILED and 3,322 LOCATED entries. Internal entry witnesses include direct calls, relocated Thumb pointers and verified tail branches. Original instruction and local high-p-code concordance supports the E9651, E9807 and E9823 DECOMPILED grades."
+summary = "After E9890 the 37,576 rows comprise 1,987 SPEC_READY, 32,267 DECOMPILED and 3,322 LOCATED entries. Internal entry witnesses include direct calls, relocated Thumb pointers and verified tail branches. Original instruction and local high-p-code concordance supports the E9651, E9807 and E9823 DECOMPILED grades."
 
 [[entity]]
 id = "libmpr.tag-strings"
@@ -1811,3 +1813,10 @@ entities = ["libmpr.so", "libmpr.m9r", "libmpr.m2b", "libmpr.function-rows"]
 status = "verified-offline"
 text = "E9889 assigns five exact M9R function rows to retained original WFS path, MP4 visual-entry and MEDIAPRO memory-writer proofs. Four retained stock media sets agree on MP4 geometry, frame counts, embedded CLIP XML and the MEDIAPRO material reference. The host file comparisons carry zero additional maturity credit."
 evidence = ["E9889", "E9857", "E9816", "E9842", "E9884"]
+
+[[claim]]
+id = "MPR158"
+entities = ["libmpr.so", "libmpr.m9r", "libmpr.m2b", "libmpr.function-rows"]
+status = "verified-offline"
+text = "E9890 credits the original AVC parameter-set count accessor from retained E9826 buffered output cases. Host demuxing agrees with 21 retained stock XAVC S sample tables and their one-frame edit offset. Both exported legacy MP4s match their host-seeded input byte-for-byte."
+evidence = ["E9890", "E9826", "E9838", "E9852", "E9864"]
