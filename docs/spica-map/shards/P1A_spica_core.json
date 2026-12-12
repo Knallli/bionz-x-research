@@ -27,12 +27,13 @@
         "consumers": [
           "0x63a1b9f4"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9632"
         ],
         "goal": "Name the registers on 0xf3810000 and the write order the block needs.",
         "note": "E0874 decodes unit 0 control/kick/IRQ/monomial/LUT registers (+0x00..+0x27c) in 0x63a1ba50..0x63a1bfac and 0x63d709c4..0x63d70b8a. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -61,12 +62,13 @@
         "consumers": [
           "0x63a1b9f4"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9632"
         ],
         "goal": "Name the registers on 0xf3910000 and the write order the block needs.",
         "note": "E0874 decodes unit 1 control/kick/IRQ/monomial/LUT registers (+0x00..+0x27c, symmetric to unit 0) in 0x63a1ba50..0x63a1bfac and 0x63d709c4..0x63d70b8a. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -96,12 +98,13 @@
         "address": "0xf3810034",
         "kind": "register",
         "title": "SPICA unit 0 pbl_clkctl selector",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9632"
         ],
         "goal": "What does pbl_clkctl gate, and must it be set before a kick?",
         "note": "E0874: MMIO +0x34 receives [obj+0x44] in 0x63a1bbb2; struct [obj+0x34] holds pbl_clkctl ID 0x1e passed to 0x63d66df8/0x639f22c4. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -111,12 +114,13 @@
         "address": "0xf3810038",
         "kind": "register",
         "title": "SPICA unit 0 SYSV slot selector",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9632"
         ],
         "goal": "Which SYSV slot does +0x38 select, and how does it relate to the VPH frame?",
         "note": "E0874: MMIO +0x38 receives (cfg[1]&1)|((cfg[2]&1)<<8) in 0x63d70b3c; struct [obj+0x38] holds SYSV slot ID 0x27 passed to 0x63d671aa. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
