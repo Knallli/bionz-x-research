@@ -4659,7 +4659,8 @@
         "MPR182",
         "MPR183",
         "MPR184",
-        "MPR185"
+        "MPR185",
+        "MPR186"
       ],
       "inactive_claims": [
         "MPR36",
@@ -39752,6 +39753,15 @@
         "status": "verified-offline"
       }
     ],
+    "E2941": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR186",
+        "file": "2941-clip-mark-protection-rating.md",
+        "status": "verified-offline"
+      }
+    ],
     "E3000": [
       {
         "area": "qemu-a6400",
@@ -67583,6 +67593,9 @@
       "libmpr"
     ],
     "2940-codec-still-monitor-selectors.md": [
+      "libmpr"
+    ],
+    "2941-clip-mark-protection-rating.md": [
       "libmpr"
     ],
     "3000-avcam-dma-coherency-abi-closure.md": [

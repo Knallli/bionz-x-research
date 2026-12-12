@@ -10,6 +10,7 @@ The ILCE-6400 firmware 2.00 libmpr.so shared library as a subject: its build ide
 evidence_span = "see record index"
 reviewed = "2026-12-11"
 records = [
+  "E2941",
   "E2917",
   "E2918",
   "E2919",
@@ -1820,3 +1821,7 @@ entities = ["libmpr.so", "libmpr.m9r", "libmpr.m2b", "libmpr.function-rows"]
 status = "verified-offline"
 text = "E9890 credits the original AVC parameter-set count accessor from retained E9826 buffered output cases. Host demuxing agrees with 21 retained stock XAVC S sample tables and their one-frame edit offset. Both exported legacy MP4s match their host-seeded input byte-for-byte."
 evidence = ["E9890", "E9826", "E9838", "E9852", "E9864"]
+id = "MPR186"
+entities = ["libmpr.so"]
+text = "AddHighlightMark and AddMarkForMovie both deliver the resume point pointer at outgoing SP+4. Highlight takes that pointer from entry SP while Movie takes it from entry SP+8. Their receiver vtable offsets are 0x178 and 0x174 respectively."
+evidence = ["E2941"]
