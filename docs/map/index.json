@@ -7816,7 +7816,10 @@
         "C9492",
         "C9493",
         "C9494",
-        "C9495"
+        "C9495",
+        "C9496",
+        "C9497",
+        "C9498"
       ],
       "inactive_claims": [
         "C49",
@@ -58499,6 +58502,43 @@
         "id": "C9495",
         "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
         "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9496",
+        "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9498",
+        "file": "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9879": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9496",
+        "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9497",
+        "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9498",
+        "file": "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -68256,6 +68296,9 @@
       "qemu-a6700"
     ],
     "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md": [
+      "qemu-a6700"
+    ],
+    "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-280
+Next free id: F-287
 
 Entry format:
 
@@ -625,3 +625,59 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-12 E9875/E9877: `meta.json` of `gate-e9873-cold` has `"writers": false`, so the per-write writer-pc histogram of the SIO channel pages was not obtainable; the switch for recording it is `A6700_TRACE_WRITERS=1` at record time.
 - Idea: print "run recorded without writers.bin" and offer the switch as a `a6700_gate_run` option.
 
+
+### F-280 no tool prints the AP payload or the ADF command to function-id table
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9879: the bytes of the AP panel-out command and the cmd 0x0118 to function id 0x73 mapping were found only with CP-side `deref=` gates at the 0x1C2204 forwarder; the AP side shows no payload.
+- Idea: a static table print of the forwarder jump table (cmd to function id) and the playbook 7.6 rule (CP-side deref gates, now written) as the documented route.
+
+### F-281 the per-hit REGS cap (`max=6000`) of the old AP osal-send gate hid the late panel-out sends
+- Type: improvement
+- Category: runs/rungs
+- Status: partly done; open: the gate-run summary does not warn when a gate hit its cap before a named later gate fired
+- Occurrences:
+  - 2026-12-12 E9879: the two vdf_set_panel_out sends (AP icount 14.87e9, 16.62e9) fell outside the logged window of the E9767 osal gate; cost one analysis pass and one extra run.
+- Idea: `after=GATE` is the fix (written into playbook 7.6); a summary line "gate X capped at hit N, gate Y first fired later" would show it at once.
+
+### F-282 `a6700_refs vtable` needs the exact vtable base, and `a6700_disasm xrefs` misses split movw/movt vtable stores
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9879: the rtti neighbourhood was dumped by hand to find the class of a record; `a6700_refs vtable` named `VDF::MsgAccessor` only for the exact address; `a6700_disasm xrefs` found no store for a known vtable built with movw/movt. `a6700_trace never-ran` takes positional LO-HI, not `--range`, and gives block coverage only (no epoch, no lr).
+- Idea: accept an address inside the vtable, resolve movw/movt pairs in xrefs, and accept `--range` in `never-ran`.
+
+### F-283 `a6700_cp_waits` needs `capstone` in the WSL interpreter and `--store` with the store root
+- Type: bug
+- Category: tooling
+- Status: partly done; open: `a6700_env` only warns
+- Occurrences:
+  - 2026-12-12 E9879 follow-up: the tool failed on a missing `capstone` in the WSL repository interpreter (fixed by installing it there) and could not read the symlinked store without `--store`; the Windows venv cannot read that store either.
+- Idea: `a6700_env` fails (not warns) on a missing tool module, and `a6700_cp_waits` resolves the store by itself. The playbook tool-notes row now says what to install.
+
+### F-284 launching a rung run needs a hand-edited copy of `launch.sh` per run
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9879: the rung runs `gate-e9879-r1` and `gate-e9880-r1` each needed a copy of `launch.sh` edited by hand (run name, gate files, stop epoch) under `notes/e9879/scripts/` (`launch.sh`, `launch2.sh`); cost a turn or two per run and a risk of a stale option.
+- Idea: one `a6700_gate_run --from-rung R --like RUN --gates FILE --stop-at-epoch N` call that writes and runs the launch script itself.
+
+### F-285 `a6700_cp_waits` joined to a run shows every task as "entry-never-ran"
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9879 follow-up: with `--run` joined, every task row said entry-never-ran although the tasks ran; the rung state without `--run` gave the correct waits. The join is misleading for a rung from a different point in time.
+- Idea: join coverage only when the run's block coverage contains the task entries, otherwise print "no coverage" instead of "never ran".
+
+### F-286 `a6700_refs vcalls --arg1` cannot find calls whose object comes from a register
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9879: `vcalls --offset 0x408 --arg1 5` found the three `movs r1,#5` sites, but a call whose object (or argument) comes from a register or a callee result is not listed; the 0x6BFA5E site was found only because r1 was an immediate.
+- Idea: report vtable-slot calls with an unresolved argument as their own list so that they are not read as "none".

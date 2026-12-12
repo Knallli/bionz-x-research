@@ -2407,3 +2407,27 @@ addr = 0x7020A6
 name = "glee_sio_complete_cb"
 comment = "SIO channel 1 (Glee) completion callback: clamps status >= 5 to 6 and calls an indirect function; never reads RX data; ran 3575 times in gate-e9873-cold [I]"
 evidence = ["E9875"]
+
+[[function]]
+addr = 0x1B605C
+name = "SendVDF_SetPanelOut"
+comment = "SendVdfUtility.cpp: logs [DISP]:panel/evf/projector..., builds {0x2001,0x0100,len 0x10}, sends to DataflowInfra 0x9059000E via DFWRAP 0x69A72E, then waits synchronously (timeout -1) for a 12-byte reply; status 0 ok, 1 -> 0x1B644A, other -> -1 [O]"
+evidence = ["E9879"]
+
+[[function]]
+addr = 0x6B3FFA
+name = "VdfDisplayCmdSetPanelOut::Activate"
+comment = "Phase-1 handler of the SetPanelOut record (vtable 0xD03DC0 slot 4); sets record +8 := 0xB and emits a DevCmd type via vt+0x3C (0x11/0x21/0x31/0x41); emits 0x90 (decide at Execute) when the queued same-class record count 0x6B42E0 is non-zero [O/I]"
+evidence = ["E9879"]
+
+[[function]]
+addr = 0x1F2838
+name = "VdfDisplayCmdSetPanelOut::Execute"
+comment = "Phase-2 handler (vtable 0xD03DC0 slot 5); for type 0x90 re-decides the final type 0x11/0x31/0x41, then dispatches (0x6B47E0, 0x6B4A94, 0x6B4D16, 0x6B4EE0, sequencer 0x1F98C8); runs only from walkPoolByTag phase 2 [I]"
+evidence = ["E9879"]
+
+[[function]]
+addr = 0x6BFA1E
+name = "VDF::DevCmdSetPanelOutSequencer::HandleType21"
+comment = "Sub-step of sequencer 0x1F98C8 (type index 1): type 0x21 -> SetOutSel(0) then SetOutSel(5) (5 is a constant here); type 0x22 -> 0x6BFAC8 [O]"
+evidence = ["E9879"]

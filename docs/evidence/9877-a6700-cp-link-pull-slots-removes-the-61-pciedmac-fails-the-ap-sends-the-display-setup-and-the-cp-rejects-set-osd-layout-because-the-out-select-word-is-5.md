@@ -60,3 +60,7 @@ E9873 statement that the PCIeDMAC failures have an unknown cause (F31-H36 decide
 ## Next boundary
 
 (1) What the CP does with the DevPanel queue message `0x92840747` sent by the AP panel-out (the sequencer `0x1F98C8` is not re-triggered). (2) The boot call site that passes 5 to `SetOutSel` (gate `0x6CFA8C` with `r14`, plus the other `+0x408` call sites). (3) The writer of `[[obj+8]+0x70]` after boot. The rung `e9874c-e20000` (healthy, before the blockage) is pinned for this run.
+
+## Correction note (2026-12-12, E9879)
+
+- **Superseded:** the statement that the out-select value 5 comes from command id `0x14` at `0x1F9C56` (section 3, first reading; it was already refuted by the 0-hit gate) and the open item "the exact call site" in section 3 and Next boundary 2. [O, E9879] The two boot `SetOutSel(5)` calls come from sub-step `0x6BFA1E` at `0x6BFA5E`, the constant of command type `0x21` (`SetOutSel(0)` then `SetOutSel(5)`). Next boundary 1 (what the CP does with the DevPanel queue message) is answered in E9879: the command is queued behind the pending boot panel-out record and its Execute never runs. Claim C9493 carries the same correction.

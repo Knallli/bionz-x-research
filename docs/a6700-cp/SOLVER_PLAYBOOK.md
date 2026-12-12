@@ -95,7 +95,7 @@ monitor makes every later sign meaningless.
 | A8 | An external chip (MCU, panel, lens, codec) does not answer | the firmware sends frames on SIO or I2C, gets idle bytes, restarts, gives up | 7.5 |
 | A9 | A boot-time input is missing or inconsistent | all-ones config word, a window or range check on a Backup value fails, a file expected in RAM is absent | 7.3 |
 | A10 | The AP stalls | AP uart line count below the baseline (411 lines for the current lineage), no `rep_shooting`, a command the CP expects is never sent | 7.6 |
-| A11 | The other processor never sends what this one needs | the CP-internal state is set only by an AP command (or the reverse) and a run shows no such traffic | 7.6, then 2c item 3 |
+| A11 | The other processor never sends what this one needs | the CP-internal state is set only by an AP command (or the reverse) and a run shows no such traffic, or the command arrives and is queued behind an older pending command | 7.6, then 2c item 3 |
 | A12 | A count dropped after a change | draw census or gate count lower than the previous run with no explanation | 7.7 |
 | A13 | The transport between the machines loses, reorders or refuses something | bells, pulls or frames differ between the two sides' counters; `link REFUSE` lines in the AP `model.log`; `PCIeDMAC transfer fail` in the AP uart; harness verdict `no-dma-fail` | 7.8 |
 | A14 | None of the above fits | | 2 (let one gated run name the code), then classify again |
@@ -289,10 +289,11 @@ pattern that solved it, one hop at a time:
 4. **Decompile only the function that the watch named** (typed C, derived Ghidra). A long `switch` on the
    command word is the answer table: read the one case of the stuck command and note the byte it tests.
 5. **Repeat from step 1 for that byte.** Each hop is: address, rung content, writer. Stop when the chain
-   reaches one of five ends: a device register (model question), a Backup item (input question, section
+   reaches one of six ends: a device register (model question), a Backup item (input question, section
    7.3), a message from the other processor (section 2), a state machine that waits (new blocker row,
-   worked next and not handed over), or a producer that no image contains (section 2d first, then
-   section 2c).
+   worked next and not handed over), a producer that no image contains (section 2d first, then
+   section 2c), or an older pending record or request of the same class that never completed (walk
+   that record instead: read the whole chain, older record first; see the pool-tag pattern in 7.6).
 
 Steps 1 to 3 are automated by `a6700-trace chain <run>/cp/trace ADDR --rung R --symbols NM` (it follows copy
 routines to their source and stops at MMIO, Backup reads and receives); it does not disassemble getters, decompile or
@@ -509,7 +510,7 @@ then keep the commits local and list them in NEXT_SESSION.
 | rung refused: option or eMMC identity | the run lacks an option or image the rung recorded | pass the `--cp-opt` / `A6700_EMMC` the message prints |
 | launch dies at once when started with `nohup`/`setsid` through `wsl.exe` | process group is killed with the shell | put the launch in a script file and run the whole call with `run_in_background` |
 | `a6700_gate_run` false alarm on an option (F-233) | launcher check | use the wrapper `notes/e9865/scripts/gate_run_wrap.py` and count the friction entry up |
-| a tool needs `capstone` in WSL | missing module in the WSL python | use the Windows-side tool variant; log friction |
+| a tool needs `capstone` in WSL (`a6700_cp_waits`) | missing module in the WSL repository interpreter (`a6700_env` "repo interpreter") | `pip install capstone` into that interpreter (done 2026-12-12) and pass `--store` with the store root (`a6700_cp_waits --store ROOT --rung R --run RUN --all`); the Windows venv cannot read the symlinked store |
 | hung: no epoch progress for `--hung-after` seconds | one side spins without yielding | this **is** a guest finding: classify again (usually A2) |
 
 3. Relaunch once the cause is fixed. A relaunch for a tooling failure does not count as a second run.
@@ -648,6 +649,15 @@ separate thing.
      accept: arrival above 0 and the accept path 0 = the receiver rejects (read the tested word).
    AP user-space gates need signatures that are unique in the library (`--signature LIB GHIDRA_ADDR
    NAME`); drop an entry whose signature occurs more than once.
+   An AP osal-send gate must log registers for the hits of interest. The per-hit REGS cap (`max=6000`,
+   F-072) ends before the late sends, so the two panel-out sends were not in the log (E9879). Start the
+   window at a named gate with the gate-file suffix `after=GATE`, for example
+   `E9767_AP_OSAL_SND rel 5e60 <signature> regs=x0,x1,x2,x30 deref=x1:48 after=E9874_AP_SET_PANEL_OUT max=60`
+   (syntax: [A6700_SESSION_SETUP.md](../A6700_SESSION_SETUP.md) section 3.2; example gate files under
+   `notes/e9879/scripts/`).
+   To read the payload of an AP command, put the CP-side `deref=` gates at the receiver and the forwarder
+   (the bytes arrive there, for example `deref=r1+0x0:0x14` on the forwarder case and on the function that
+   builds the forwarded message); no tool prints the AP payload from the AP side.
 6. A C++ sequence class that has no direct callers: its methods are reached through the vtable, and the
    object is created by a factory keyed by a sequence id. Find the request side, not the constructor:
    search for the function-name strings of the class (`'void model::sequence_x::run()'`), read `run()`
@@ -656,7 +666,16 @@ separate thing.
 7. A receiver that rejects a command usually tests a mode word that an earlier command or the boot
    sequence set (E9874: `SetOsdLayout` arrives, and `IsOutSel` rejects it because the boot sequence
    selected output 5). Walk that word back with section 2b.
-8. Only if the sender is out of reach: 2c item 4 (stand-in).
+8. A command record waits in a pool for an event tag (E9879). When the receiver accepts the command, the
+   Activate stage queues a record and a later stage (phase 2, Execute) runs only when a pool walk finds
+   the record's tag. Find the pool walk function (here `VDF::SubsystemFactory::walkPoolByTag`
+   `0x6D138C`), gate it with the tag register (`regs=r0,r1,r2`, plus `r14`, `after=` the receive gate),
+   list the tags that occur, and compare them with the record's tag field (`+8`). A record whose tag never
+   occurs names the missing event: its emitter is the next blocker. Records queue behind an older pending
+   record of the same class (the Activate counts them and may emit a deferred type), so read the whole
+   chain with a gate on the counting loop, older record first, and walk the oldest pending record, not
+   the one you sent.
+9. Only if the sender is out of reach: 2c item 4 (stand-in).
 
 ### 7.7 A count dropped after a change (A12)
 
@@ -868,6 +887,7 @@ disassembly and has an evidence record.
   the refusing fence.
 - Guessing between "never sent" and "sent and rejected" when the run had no gates on the sender.
 - Trusting an analyzer that ignores its run argument.
+- Taking a deferred-type marker (type `0x90`) for the cause instead of asking why the execute phase never runs.
 - Asking the owner a firmware-internal question instead of deriving or choosing with an [A] label.
 
 ## When to stop and hand over
