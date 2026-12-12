@@ -25,6 +25,7 @@ records = [
   "E2954",
   "E2955",
   "E2956",
+  "E2957",
   "E2917",
   "E2918",
   "E2919",
@@ -1881,3 +1882,6 @@ evidence = ["E2955"]
 id = "MPR201"
 text = "CallbackEnterDubbing, CallbackExitDubbing and CallbackDubbingStart pass event IDs 1, 2 and 3 to the registered callback. All three supply a four-byte payload at entry SP minus 20 containing the original status. The callback receives object +0xc as its first argument and the word at +8 as its fifth. The function pointer is stored at +4."
 evidence = ["E2956"]
+id = "MPR202"
+text = "The MP4 and XAVC creation-date wrappers call 0x848de4 and 0x6c81a8 with entry ID words +4 and +16 and a result record at entry SP minus 44. DCF first selects the entry using 0x464488, with a zero second argument and the same two ID words. After successful selection it calls 0x4695c8 with a result record at entry SP minus 56."
+evidence = ["E2957"]
