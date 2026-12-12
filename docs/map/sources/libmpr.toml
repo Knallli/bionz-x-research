@@ -23,6 +23,7 @@ records = [
   "E2952",
   "E2953",
   "E2954",
+  "E2955",
   "E2917",
   "E2918",
   "E2919",
@@ -1873,3 +1874,6 @@ evidence = ["E2953"]
 id = "MPR199"
 text = "GetMovieRemain forwards content type, first picture size and first codec in r1 through r3. Second picture size, second codec and both quality selectors occupy four consecutive stack words copied to entry SP minus 32 for the call to 0x76b550. GetMovieRemainWithParam passes the parameter pointer unchanged to 0x76b654. Both use manager +0x2c relative to the interface object and conversion tag 0x71."
 evidence = ["E2954"]
+id = "MPR200"
+text = "MprCore stores a still-record type and copies 84 bytes of dual-record information. A nonzero gate byte makes initialization return 10 before the null check. With the gate clear, a null input returns 5. The getter requires both output pointers and returns 5 without writing either output if one is null."
+evidence = ["E2955"]

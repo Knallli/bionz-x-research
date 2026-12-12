@@ -2210,8 +2210,9 @@
       "vaddr": "0x008743c4",
       "size": 52,
       "cpp_class": "MprCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2955",
         "E2749",
         "E0882",
         "E0886"
@@ -2235,8 +2236,9 @@
       "vaddr": "0x00874460",
       "size": 44,
       "cpp_class": "MprCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2955",
         "E2749",
         "E0882",
         "E0886"
@@ -3176,8 +3178,9 @@
       "vaddr": "0x008d22cc",
       "size": 280,
       "cpp_class": "HddDcfRemcap",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2955",
         "E2749",
         "E0882",
         "E0886"
