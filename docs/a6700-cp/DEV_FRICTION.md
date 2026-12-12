@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-235
+Next free id: F-246
 
 Entry format:
 
@@ -366,24 +366,3 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   preconditions point in opposite directions (run dir must NOT pre-exist;
   scanout dir MUST). The F-235 `a6700_mkenv` tool sketch would eliminate this
   class by handling both dirs in one place.
-
-### F-245: a long co-sim run is guard-aborted by the stderr.log 64 MiB host cap (LOG_CAP_BYTES) at ~267 s guest - the duration lever is tooling-capped, not firmware-capped
-
-- 2026-12-12 E9860: the 400k-epoch floor-extension run (intended guest window
-  40..400 s) was guard-aborted at guest epoch ~267164 (wall 2298.7 s): the CP
-  runner host guard fired `stderr.log is 67114732 bytes (cap 67108864)` - the CP
-  stderr.log crossed the hardcoded `LOG_CAP_BYTES = 64*1024*1024`
-  (`tools/research/a6700_run.py:132`, `a6700_runctl_run.py:38`; a default-valued
-  parameter with NO CLI flag or env override). The guard QMP-quits both QEMU
-  instances; the bridge then sees `Connection reset by peer` (a consequence, not
-  a cause), CP runner exit 40 (guard), verdict `guard (cp runner host guard)`;
-  `no UNMAPPED stop` (the guest was healthy). The stderr is normal model trace
-  (cp-dmac/cp-link, ~725899 lines, ~251 KB/s guest), NOT error spam - at that rate
-  the 64 MiB cap ends any run at ~267 s guest. E9858 (247 s guest) fit under it;
-  E9860 (400 s intended) hit it at 267 s. COST: a ~38 min run that could not
-  complete its intended window (the census stopped at 267 s, 33760 accepted).
-  Fix/decision: raise `LOG_CAP_BYTES` (400 s guest needs ~100 MiB) or reduce CP
-  trace verbosity for long runs, or cap the intended window at ~260 s guest; a
-  tooling decision, not a firmware boundary. A pre-launch run-duration estimator
-  (guest-s window x measured stderr rate vs the cap) would warn before burning the
-  run. The duration lever is capped at ~267 s guest by this cap.

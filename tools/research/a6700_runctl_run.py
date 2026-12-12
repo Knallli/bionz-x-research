@@ -34,8 +34,11 @@ RUNCTL_GUARD_CP_S = 600.0
 #: Wake-up period of the wait loop.  The loop blocks in select() on the QMP socket; this only bounds
 #: how late the guard, the log-size cap and a vanished process are noticed.
 WAKE_S = 0.5
-#: Size of any watched log above which the run is stopped as a guard (host protection).
-LOG_CAP_BYTES = 64 * 1024 * 1024
+#: Size of any watched log above which the run is stopped as a guard (host protection).  E9861
+#: raised 64 -> 256 MiB: the CP stderr is bounded normal model trace (~251 KB/s guest; E9860,
+#: F-245) and 64 MiB ended every legitimate long run at ~267 s guest.  Override:
+#: A6700_LOG_CAP_BYTES (bytes).
+LOG_CAP_BYTES = int(os.environ.get("A6700_LOG_CAP_BYTES", 256 * 1024 * 1024))
 #: macOS sun_path is 104 bytes; stay below it.
 SUN_PATH_MAX = 100
 

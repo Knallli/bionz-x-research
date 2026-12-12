@@ -21,7 +21,7 @@ Stop gates (observer-free: they only read uart0.log, run.out and the QEMU proces
   --stall-after S        no new uart bytes for S seconds ends the run (stall); off by default
   --stall-kill           a gate-table milestone misses its guest-time deadline (head-freeze)
   --max-wall S           hard wall cap (default 120 s; --timeout is the old alias)
-  run.out and uart0.log above 64 MiB end the run (log-cap); QEMU exiting on its own is exited.
+  run.out, uart0.log and the CP stderr.log above 256 MiB (env A6700_LOG_CAP_BYTES) end the run (log-cap); QEMU exiting on its own is exited.
 The verdict and reason are written to summary.json/summary.txt as `verdict` and `verdict_reason`.
 Prefer gates over large caps: a bounded run that stops on a stall reports the stall in seconds.
 
@@ -129,7 +129,11 @@ UART_TS = re.compile(r"^\[\s*(\d+\.\d+)\]")
 DEV_PREFIX = re.compile(r"\b(a6700-[A-Za-z0-9_-]+):")
 GIC_PATTERNS = ("intid54", "dist write off=104 val=40")
 MAX_WALL_DEFAULT = 120.0  # seconds; the long E9316/E9334/E9342 runs need gates, not this cap
-LOG_CAP_BYTES = 64 * 1024 * 1024  # uart0.log / run.out above this end the run (log-cap)
+# E9861: raised 64 -> 256 MiB.  The CP stderr is bounded normal model trace (cp-dmac/cp-link,
+# ~251 KB/s guest; E9860, F-245), so 64 MiB ended every legitimate long run at ~267 s guest.
+# 256 MiB fits ~1000 s guest and stays a bounded host-protection guard.  Override:
+# A6700_LOG_CAP_BYTES (bytes).
+LOG_CAP_BYTES = int(os.environ.get("A6700_LOG_CAP_BYTES", 256 * 1024 * 1024))  # uart0.log / run.out / stderr.log above this end the run (log-cap)
 TERM_GRACE_S = 5.0  # seconds between TERM and KILL for the QEMU process tree
 
 

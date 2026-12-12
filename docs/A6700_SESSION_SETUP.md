@@ -1290,7 +1290,7 @@ records the verdict as `verdict` and `verdict_reason` in `summary.json` and `sum
 | `--stall-after S` | `stall` | no new uart bytes for S seconds (off by default) |
 | `--stall-kill` | `head-freeze` | a gate-table milestone missed its guest-time deadline |
 | `--max-wall S` | `max-wall` | backstop, default 120 s (`--timeout` is the old name) |
-| (log size) | `log-cap` | `uart0.log` or `run.out` above 64 MiB |
+| (log size) | `log-cap` | `uart0.log`, `run.out` or the CP `stderr.log` above 256 MiB (override: env `A6700_LOG_CAP_BYTES`, bytes) |
 | (QEMU exits) | `exited` | QEMU stopped on its own; the status is in the reason |
 
 The gates read only `uart0.log`, `run.out` and the process state, so they are observer-free.
