@@ -2461,3 +2461,39 @@ addr = 0xBAE05A
 name = "vdds_notify_channel"
 comment = "vph_dds device layer notify: posts 0x30000001 {payload} for a DDS channel through 0x5452A0 and 0x69BD62 (direct call); runs when the DDS bring-up state machine 0x02268F7C reaches 7 or when 0xBADF48 sees state pair 4/3 [O/I]"
 evidence = ["E9882"]
+
+[[function]]
+addr = 0x724028
+name = "video_output_unit_enable"
+comment = "Video output unit enable: +0x000 |= 1, 2-tick delay, +0x000 |= 2, polls +0x010 bit 0 (up to 10 reads, 10 ticks apart; unit 1 0xF1246000, unit 2 0xF1247000, mode 3 both); success: delay 0x51, +0x00C |= 0x2000000, return 0; timeout returns 4. Called via 0x72367A in step 2 of the DDS stepper [O]"
+evidence = ["E9883"]
+
+[[function]]
+addr = 0x546A18
+name = "dds_channel_bringup_stepper"
+comment = "vph_dds channel bring-up stepper for DDS type 8 (0x10 uses 0x02268F84): loops on global state word 0x02268F80 (1 -> step 1 -> 3 -> step 2 -> 5 -> step 3 -> 7), transition table 0xE7A370 read by 0xBAEC86; state 7 calls 0xBAE05A (cac := 2); a failed step (global even) leaves cac at 1 [O]"
+evidence = ["E9883"]
+
+[[function]]
+addr = 0xBADF48
+name = "dds_channel_state_poll"
+comment = "vph_dds channel state poll (task 0x54F828 via 0xBA8852): posts notify payload 4 through 0xBAE05A only when the channel record state pair (+0x6C, +0x70) at 0x2268C40 + ch*0xA8 is (4, 3), payload 3 when cac >= 3 and cb0 == 2 [O]"
+evidence = ["E9883"]
+
+[[function]]
+addr = 0xBE6714
+name = "transfer_engine_worker_loop"
+comment = "Worker loop of a layered transfer engine (request list +0x14, current item index +0x4, mutex +0x30); per item 0xBE6848 dispatches on the request type word through the 15-entry handler table 0xE7F80C; result mapping 0x583B08 (retry up to 0x14 times); reaches the page 0xF4810000 only through the bulk register service [O]"
+evidence = ["E9883"]
+
+[[function]]
+addr = 0xBEF4D8
+name = "bulk_register_read_service"
+comment = "Bulk register read service: list items {width kind, word index, count}, copy helpers 0xBEF612..0xBEF630 chosen by the table 0xE81B50; called from the class method 0xBE59E6 (vtable 0xE7F7E0 slot 7) and the register worker 0xBEF226; byte loads through 0xBEF618 [O]"
+evidence = ["E9883"]
+
+[[function]]
+addr = 0xBEF59A
+name = "bulk_register_write_service"
+comment = "Bulk register write service: counterpart of 0xBEF4D8 (same item format and helper table 0xE81B50); called from the class method 0xBE5A3A (vtable 0xE7F7E0 slot 8) and the register worker 0xBEF226 [O]"
+evidence = ["E9883"]

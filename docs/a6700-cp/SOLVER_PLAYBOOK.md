@@ -12,6 +12,7 @@ How to use it:
 2. Do section 0, then section A. Section A sends you to exactly one procedure.
 3. Do that procedure to its end. Then do sections 4, 5 and 6 in that order.
 4. Start the cycle again with the new blockage. Do not skip a step because it "looks obvious".
+5. Section 13 lists every repository tool by task. Look there before you write a helper.
 
 Section numbers 1 to 6, 2b, 2c, 2d and 3a are stable: other files cite them.
 
@@ -179,7 +180,7 @@ costs no run unless step (c) says so.
 
 A timeout return is a failure path of the firmware. Do not read the code after it as the normal flow.
 
-A page served by `cp-reg-store` (plain storage) counts as modelled in `a6700_trace mmio --unmodelled`, but plain storage can hide a polled status bit. When a wait returns by timeout, list the registers that the timed-out function polls from its disassembly and check each against the list of plain-storage pages (the `cp-reg-store` page list in `sony-a6700-cp.c` and `a6700_options.json`). A polled bit that lies in such a page is a missing model. Worked case E9882: the mode change `0x72494E` polled `0xF1250000 +0x0B0` bit 0, the page was plain storage, the list of unmodelled registers did not show it, and the whole display bring-up waited for the timeout.
+A page served by `cp-reg-store` (plain storage) counts as modelled in `a6700_trace mmio --unmodelled`, but plain storage can hide a polled status bit. When a wait returns by timeout, list the registers that the timed-out function polls from its disassembly and check each against the list of plain-storage pages (the `cp-reg-store` page list in `sony-a6700-cp.c` and `a6700_options.json`). A polled bit that lies in such a page is a missing model. Worked case E9882: the mode change `0x72494E` polled `0xF1250000 +0x0B0` bit 0, the page was plain storage, the list of unmodelled registers did not show it, and the whole display bring-up waited for the timeout. The same holds for the `cp.unmapped` catch-all: a page that no model and no `cp-reg-store` entry serves reads 0 and never stops the run, so a polled bit there is a missing model too. Check every polled register against both the plain-storage list and the catch-all (worked case E9883: the video output enable `0x724028` polled `0xF1246010` bit 0 on the catch-all and EVF channel 2 stayed at state 1).
 
 **(b) Look the driver family up.** Take the family name from the strings and symbols of the stuck code
 (`a6700_refs strings ADDR`, `a6700_refs find "REGEX"`). Then read every row marked **missing** or **stub**
@@ -784,10 +785,11 @@ sibling model had the answer.
 
 - A **lineage** is: one binary identity (or a rebind chain), one Backup variant, one set of preloads, one
   set of boot-time options. Rungs belong to exactly one lineage. A preset names a lineage.
-- Current head of the cold path (2026-12-12): preset `e9874-head` (binary `e9874-pull-slots-c27060da`,
-  emulators `8c4f62d`), healthy rung `e9874c-e20000` (pinned), CP Backup `ms-lg-ring` (default; slot-ring
+- Current head of the cold path (2026-12-12): preset `e9883-head` (binary `e9883-vout-ready-c5911a99`,
+  emulators `3e53b79`), healthy rung `e9883c-e32000` (pinned), CP Backup `ms-lg-ring` (default; slot-ring
   layout of `ms-lg`, [A], E9872), `bonobo.bin` preloaded at CP PA `0x09108000`, CP options
-  `cp-sio-window=on cp-sio-xfer=on cp-sio-peer-bonobo=on` (the preset carries them). Read the top of
+  `cp-vph-pnl-frame cp-camv-sync cp-mtg-ref-tick cp-sio-window cp-sio-xfer cp-sio-peer-bonobo` (the preset
+  carries them); `cp-disp-latch` and `cp-vout-ready` are default on. Read the top of
   NEXT_SESSION for the head of the day; this line goes stale.
 - Anything that acts before the first rung (Backup, preload, reset level, an option the boot code reads)
   needs a **cold** run (`a6700_gate_run --cold REASON`) and new rungs. Loading an old rung after such a
@@ -823,6 +825,8 @@ A run is launched only when sections 3 to 9 left nothing that could be decided w
    - Use `--trace cp` on short finding runs or windows, not on full 60000-epoch runs unless the tables are needed (7.9).
    - Pass `--like RUN` so that the rolling rungs go to the store and not into the repository's `artifacts/a6700-boot/snapshots/cosim`.
    - `--trace-insn` keeps only the last range given.
+   - `--trace cp` has no window: `--window` applies only to `--trace-insn`.
+   - `--save-keep K` keeps the newest K rungs only; it cannot keep specific epochs (pin the rung you need after the run).
    - A per-gate `max=` cap hides later hits of periodic functions: gate a rare call site instead, or use `a6700_trace callers`.
    - `set_flg` has two entry points: task context `0x5DD46C` and ISR context `iset_flg` `0x5DD6B4`; gate both.
    - A freshly built binary needs a preset (or `--qbin` plus the plugin override). When a default-on option is not inert for the pinned rungs, the old rungs do not load as a lineage: make a cold run and a new lineage.
@@ -927,3 +931,208 @@ not apply), the probe run and the row on the other side that is worked next. A s
 Stop and ask the owner only for: access to the real camera, a change of scope, a go-ahead the root
 `AGENTS.MD` requires, or a physical fact about the owner's device. For everything else, decide, label the
 decision [A], record it and continue.
+
+## 13. Tool reference: every tool, by task
+
+This is the complete list of repository tools for a6700 work. The table in [AGENTS.md](AGENTS.md) stays the
+quick index; this section is the full list. Read it when you need a tool the quick index does not name.
+
+- Python tools: `python -m tools.research.<tool>` from the repository root, with the repository venv
+  (`./venv/Scripts/python.exe` on the Windows host). Subcommands below are the real ones from `--help`.
+- Rust tools: `tools/native/<crate>/target/release/<crate>` (`.exe` on Windows). Build with
+  `cargo build --release` in the crate folder. All crates are built except `a6700-linklog`.
+- QEMU runs, rung RAM and traces need WSL. From the Windows shell use
+  `a6700-wsl <tool> <args>` (it runs `python -m tools.research.<tool>` in the WSL venv and converts paths).
+- Scripts go into files in the scratch folder. Never a heredoc into python.
+- A tool that is missing here, or lacks a flag you need, is a friction entry in `DEV_FRICTION.md`
+  (and a minimal fix), not a reason to write a private helper.
+- Cited sections "S2.x", "S3.x" are in [A6700_SESSION_SETUP.md](../A6700_SESSION_SETUP.md).
+
+### 13.1 Session and environment
+
+| Tool | Answers or does | Subcommands and flags | Notes |
+|---|---|---|---|
+| `a6700_preflight` | start-of-session checks: QEMU binary and age, inputs, running QEMU, gdb ports, Ghidra servers, disk | `--json` | read only; run first (section 0) |
+| `a6700_env` | interpreter, shell kind, run-store root, toolchain checklist | `--json`, `--write-config` | use its interpreter per shell (F-228) |
+| `host_check` | how per-host paths resolve; heavy processes that make a hand-off unsafe | `--json`, `--write-config` | read only except `--write-config` |
+| `a6700_setup` | runs every a6700 tool's `ensure_ready()` in order | `--list`, `--only`, `--skip`, `--verify` | called by bootstrap |
+| `a6700_inputs` | input identities from `a6700_inputs.toml`; checks local copies | `--verify` (SHA-256), `--json`, names | never refresh a hash silently |
+| `scripts/bootstrap.sh`, `scripts/bootstrap.ps1` | creates `venv/`, host config, builds maps | none needed | once per device (S0, S2.8) |
+| `scripts/compact_wsl_disk.ps1` | compacts the WSL disk image | | being added by the storage agent; check `ls scripts` |
+| `ghidra_mcp` | starts, stops and probes the shared headless Ghidra servers | `env`, `command`, `start [--all]`, `stop`, `status [--all]`, `headless-import` | S2; ports in 13.9 |
+| `a6700_ghidra_manifest` | read-only manifest of the programs in the shared projects | `--port`, `--offline`, `--stdout` | S2.9; never opens programs |
+| `mcp_config` | per-host MCP client config for the three Ghidra bridges | `show`, `write` | |
+| `mcp_workspace` | isolated, pinned analysis MCP launchers | `pyghidra`, `ghidra`, `reverify` | not needed for normal a6700 work |
+
+### 13.2 Knowledge and bookkeeping
+
+| Tool | Answers or does | Subcommands and flags | Notes |
+|---|---|---|---|
+| `knowledge_map` | what is known about a term, address, entity or E-id | `query`, `find`, `next-ids`, `build`, `check`, `todo`, `debt`; `--short` | `next-ids` is not a reservation; run `build` and `check` after a source edit |
+| `frontier_check` | fail-closed check of `frontier/F*.toml` | `--dir` | run after every frontier edit |
+| `claim_coverage` | delivery verdict per backlog row (`docs/map/coverage.toml`) | `--check`, `--self-test` | "mapped" is not "delivered" |
+| `a6700_summaries` | renders the generated regions of FINDINGS, AGENTS, CURRENT_STATE | `--check`, `--write`, `--stdout` | run `--write` after record changes |
+| `annotations` | names, structs, vtable slots, fields: the ledger and its Ghidra projects | `add`, `apply`, `drift`, `check`, `export`, `build`, `status` | `add` is the only write path to 8093; `--no-apply` writes the ledger only |
+| `evidence_digest` | short digest of a range of evidence records | ids (`E9572..E9625`), `--sections`, `--full`, `--json` | saves reading 500 KB |
+| `cpmap_query` | CP static census: address, page, INTID, task, function, contract, domain | `what` words (`page:A`, `intid:N`, `task:N`, `fn:A`), `--json` | read only; first stop for CP device questions |
+| `cpmap_reach` | static call-graph reachability of the census | `build`, `ranking`, `sim-priority`, `path`, `callers` | `sim-priority` ranks what the simulator needs |
+| `cpmap_audit` | brute-force recall audit of the census | `find`, `census`, `compare`, `functions`, `preserved` | |
+| `cpmap_dashboard` | validates and summarises the census shards | `--check`, `--json`, `--markdown` | |
+| `cpmap_indexer` | builds, slices and merges the census map | `build`, `declare`, `compare-legacy`, `slice`, `promote`, `merge` | map builders: not part of the solver loop |
+| `cpmap_scan`, `cpmap_ghidra` | device-register site scan; Ghidra function listing export | `cpmap_scan --functions F IMAGE`; `cpmap_ghidra export` | feed `cpmap_indexer` |
+| `cpmap_fieldscan`, `cpmap_fieldscan_verify` | classifies CP accessor functions; Unicorn check of exact records | `run`, `rewrite`; `--records --image --only --out` | |
+| `render_cpmap_status` | renders the census dashboard to SVG | | status artwork |
+| `a6700_tests` | the a6700 and CP behaviour test subset | `--with-pins`, `--list` | read only the final `Ran` / `OK` / `FAILED` lines |
+| `log_store` | verified gzip of large run logs with transparent readers | `compress`, `verify` | |
+
+### 13.3 Static analysis of the CP image (`cpapp-b.bin`, Thumb-2, base 0x108000)
+
+| Tool | Answers or does | Subcommands and flags | Notes |
+|---|---|---|---|
+| `a6700_refs` | who calls or references an address; vtables; field stores and loads; strings; MMIO sites | `who`, `tree`, `vtable [--disasm N]`, `writes OFF`, `reads OFF`, `vcalls`, `switch`, `strings`, `chain`, `check`, `mmio [--census]`, `find`, `build`; `--engine auto/native/python`, `--json` | S2.11. `vtable` names a class only for the exact address. Do not decode switch tables by hand |
+| `a6700_disasm` | Capstone disassembly and direct references in any a6700 binary | `disasm [--calls] [--count]`, `xrefs`, `scan-offset`, `strings-at` | `xrefs` sees only direct BL/B and ADRP+ADD pairs, not movw/movt-built vtables or indirect calls |
+| `a6700_disasm_equiv` | checks the fast xrefs engine against the Capstone sweep | `--arch`, `--base`, `--space`, `file targets` | tool test, not a research tool |
+| `a6700-decomp` (Rust) | decompiled C of addresses from the derived and shared Ghidra servers | `ADDR... [--out DIR] [--ports 8093,8091,8089,8090] [--program P] [--print]` | needs the servers up; saves a file per address |
+| `a6700-xref` (Rust) | xrefs in a flat image | `thumb\|a64 --image F --base A --addr A [--span N]`; `field --image F --base A --offset N [--window N]` | |
+| `a6700-index` (Rust) | one-pass reference index writer | `<image> <base> <out>` | behind `a6700_refs build`; same bytes as the Python fallback |
+| `a6700-cpdump` (Rust) | read-only word, row, pointer and string dumps of raw images and ELFs | `words`, `rows`, `find`, `ptrs`, `strings [--refs]`, `sig`; `--file`, `--base` | `sig` prints a gate line |
+| `cp_image_index` | raw string, xref and MMIO-literal scanner (also A32) | `--base B image query strings\|xref\|mmio` | prefer `a6700_refs`; this is the raw scanner behind it |
+| `a6700_symreach` | symbolic reachability of one function (angr) | `--check`, `--setup`, `--entry`, `--target`, `--rung`, `--sym` | leads only (13.9); S2.14 |
+| `a6700_calls` | direct call-graph sidecars for the strmaps | `build`, `build-ghidra`, `summary`, `sample`, `sample-data` | S2.10 |
+| `derived_ghidra` | derived Ghidra projects, strmaps, CP reference index | `ensure`, `status`, `bsim` | port 8093; S2.12 |
+| `a6700_dump_index` | address to decompile-dump (`.c`) index | `build`, `lookup` | |
+| `elf_inventory` | inventory of ELF files | none | has no `--help`: any call runs the whole inventory and writes `artifacts/inventory` |
+
+### 13.4 Static analysis of the AP images and `av-cam.bin`
+
+| Tool | Answers or does | Subcommands and flags | Notes |
+|---|---|---|---|
+| `a6700_strmap` | string to function maps of every AP program | `search`, `func`, `refs`, `programs`, `callers`, `callees`, `export`; `--depth` | S2.10; first stop for appFw and kernel |
+| `a6700_string_index` | builds a strmap from a live Ghidra server | `build`, `summary` | S2.10 |
+| `string_xref_index` | per-module string xref index of AArch64 ELFs | `build`, `query`, `summary` | |
+| `a6700_binsearch` and `a6700-binsearch` (Rust) | importers of a symbol, queue-id and constant searches over the module tree; pointer and table search in a raw file | `importers`, `qid`, `consts`; Rust only: `ptr`, `table`, `rootfs-index`, `rootfs-modules` | S2.15; `--cp` searches the CP image |
+| `a6700_rootfs_index` | cached code index of the AP rootfs for `a6700_trace modules` | `build`, `status` | built on first use; minutes |
+| `a6700_address_map` | ELF VA, file offset and Ghidra address translation | `list`, `convert`, `check` | |
+| `a6700-ap-tasks` (Rust) | AP tasks and kernel modules of a rung; gate lines for module symbols | `--rung R --threads`, `--modules [--write-maps F] [--avcam F] [--gate F.ko SYM]` | reads rung RAM |
+| `symbol_index` | SQLite symbol index and a WSL2 Ghidra decompile daemon | `build`, `lookup`, `callers`, `callees`, `symbolize`, `daemon`, `decompile` | needs WSL; built for the a6400 lineage, check identity |
+| `elf_symbols` | ELF symbol tables to a name map | library | used by the tools above |
+| `avcam_indexer` | SQLite map of the flat `ORIL` `av-cam.bin` (RTOS half of the AP; AVCAM_RESEARCH_MAP) | `index`, `build`, `report`, `query` | Phase 0; dashboard 0 % mapped |
+| `avcam_shards`, `avcam_dashboard` | per-domain shards; progress dashboard | `--out --db`; `--check`, `--export-denominators` | |
+| `avcam_ghidra` | imports the image into Ghidra at its runtime base | `stage`, `import`, `verify` | |
+| `avcam_services` | names service thunks and recovered roots | `scan`, `apply`; `--db --image --liro` | |
+| `avcam_batch_map` | batch-maps a directory of `av-cam.bin` images | `--input-dir --out-dir --workers --dry-run` | |
+| `avcam_image`, `avcam_xrefs`, `avcam_domains`, `avcam_camera_xrefs`, `avcam_indirect`, `avcam_table_writers`, `avcam_mode_activity`, `avcam_xbuild` | image primitives, pointer-flow xrefs, domain catalogue and analysis passes | `avcam_image --report` | libraries and one-shot passes of the same map |
+| `avcam_dag_specs`, `avcam_leaf_specs`, `avcam_linked_specs` (`avcam_linked_v2_specs` to `avcam_linked_v15_specs`), `avcam_s9r_tag_specs`, `avcam_s9r_tag_v2_specs`, `avcam_s9r_tag_v3_specs` | per-round function spec tables | data modules | not tools; do not run |
+| `avcam_arm64_image`, `avcam_arm64_indexer` | the same for AArch64 images | | |
+
+### 13.5 Inputs and data volumes
+
+| Tool | Answers or does | Subcommands and flags | Notes |
+|---|---|---|---|
+| `cp_volume` | read-only parser of the BK4 Backup volume | `summary`, `header`, `placement`, `lookup`, `mount`, `slot` | |
+| `a6700_cp_backup_overlay` | CAM_INIT Backup overlays (new files only) | `make`, `make-adam`, `make-mapb`, `list-missing`, `repin-mapb`, `check` | section 9 |
+| `a6700_backup_keys_overlay` | AP Backup key-table overlay [A] | `--out` | opt-in input |
+| `cp_unit_config` | CP unit-config record builder, parser, validator | `build`, `dump`, `check` | |
+| `cp_loader` | read-only parsers of the CP loader stage | `cpir`, `mis`, `dmm`, `seq`, `summary` | |
+| `a6700_nor_image` | constructed NOR image for the OctalSPI model | `build`, `check` | |
+| `a6700_sd_fixture` | synthetic SD card fixture | `--out` | |
+| `a6700_dump_summary` | summary of an owner state dump | `dumps...`, `--top`, `--json` | offline |
+| `a6700_state_compare` | live `--state` snapshot against emulator text | `--live-state`, `--sim-*`, `--out` | offline; output below `artifacts/` |
+| `a6700_jiritsu_dump` | live camera partition acquisition | | camera tool: do not run (13.10) |
+| `build_emmc_image.py` | eMMC user-area image from partition images (emulators checkout) | | 13.6 |
+
+### 13.6 Building the machines
+
+The emulators checkout is `emulators/qemu-a6700/`. Rules: its `AGENTS.md`. Build in WSL.
+
+| Tool | Does | Notes |
+|---|---|---|
+| `build_qemu.sh TREE [PRIVATE_DIR]` | builds `qemu-system-aarch64` with the `sony-a6700` machines | supported trees 10.0.0 and 11.1.x |
+| `install_machine.sh TREE` | copies the machine into a QEMU tree and registers it | idempotent |
+| `build_plugin.sh TREE NAME OUT_DIR` | builds one TCG plugin without rebuilding QEMU | |
+| `build_info.py` | build identity of a QEMU tree | |
+| `options_manifest.py`, `a6700_options.json` | machine option manifest: groups model, stand-in, diagnostic, param, harness | option names in records come from here |
+| `qemu_tree.py` | QEMU tree version for the patch scripts | |
+| `patch_*.py` (`patch_gdb_aa32_view`, `patch_gic_dbg`, `patch_icount_det`, `patch_pl330_dmaend`, `patch_pl330_log`, `patch_plugin_icount_ff`, `patch_plugin_runctl`, `patch_plugin_vcpu_index`, `patch_rr_cursor`, `patch_rr_rcu_det`, `patch_rr_resume`, `patch_sd_emmc`, `patch_sd_inserted_fast`, `patch_sdhci_adma_log`, `patch_sdhci_crypt_wait`, `patch_sdhci_v4_blkcnt`) | idempotent patches of the stock QEMU tree: determinism and lockstep (icount, round-robin cursor), plugin API gaps, DMA and SDHCI/eMMC fixes, debug prints | applied by the build; do not run by hand |
+| `build_emmc_image.py`, `scrub_dump.sh`, `run_first_boot.sh` | local eMMC image; privacy-scrubbed copies of a dump (root, WSL); first boot of the kernel on the machine | `run_first_boot.sh` is a boot, so it is a run (section 10) |
+| `tools/pc_gate_trace.c`, `window_trace.c`, `cp_log_trace.c`, `probe_poke.c`, `spin_ff.c`, `loop_watch.c` | plugins: PC gates; window trace (cov, edges, last writer, MMIO, IRQ, insn); CP log trace; fenced pokes (probe only); busy-loop fast-forward; spin finder | loaded by `a6700_gate_run`; `spin_ff` and `loop_watch` are opt-in |
+| `tools/a6700_panel.py` | browser panel: screen, run control, log tails | |
+| `a6700-layout-src` (Rust) | `check-source [--tree DIR] [--base REV]`: does a machine source change alter the snapshot layout | run before every build; exit 1 = layout-changing |
+| `a6700_layout` | layout identity of rungs | `dump`, `bind`, `declare`, `identity`, `check`, `check-build`, `record-bin` |
+| `qemu_snapshot`, `qemu_tcg_trace` | a6400-lineage snapshot and TCG trace workflow | `create`, `resume`, `save-live`, `load-live`; `build`, `run`, `symbolize` | method reference only (TCG_TRACE_WORKFLOW) |
+
+### 13.7 Running
+
+| Tool | Does | Key flags | Notes |
+|---|---|---|---|
+| `a6700_gate_run` | the one finding-run launcher (S3.2) | start: `--rung`, `--cold REASON`, `--preset`, `--like RUN`, `--spec`, `--cp-backup`, `--detach`; gates: `--gates-cp`, `--gates-ap`, `--find`, `--new-gates`, `--rel-gate`, `--signature`, `--module-gate`, `--until-hit`, `--until-control`; trace: `--trace`, `--watch`, `--trace-insn`, `--window`, `--send`; options: `--cp-opt`, `--ap-opt`, `--find-option`, `--list-presets`; saves: `--save-tag`, `--save-from`, `--save-every`, `--save-keep`; probes: `--probe-poke`; status: `--status`, `--wait`, `--summarize`, `--values`, `--dry-run`, `--hung-after`, `--max-wall`, `--strict-identity` | section 10 is the recipe |
+| `a6700_run`, `a6700_cp_run` | single-machine runners (AP; CP) with run controller | `--until`, `--budget`, `--fault-on`, `--legacy` | not for pair runs |
+| `a6700_runspec` | typed run spec launcher | `launch`, `from-env`, `show` | `a6700_cosim.sh` is a deprecated wrapper |
+| `a6700_link_harness` | two-machine harness | `--side`, `--peer`, `--timebase`, `--pair-save`, `--load-pair`, `--run-spec` | normally called by `a6700_gate_run` |
+| `a6700_cosim_snapshot` | pair rungs | `list`, `compare` | S3.2 |
+| `a6700_snapshot_ladder` | AP snapshot ladder | `list`, `status`, `build`, `run`, `drop`, `reset` | |
+| `a6700_store_gc` | retention of runs and rungs | `--apply`, `--pin`, `--keep-rungs`, `--ensure-free` | dry run without `--apply` |
+| `a6700_cosim_rowcheck` | per-row check of a two-machine run (offline) | `run_dir`, `--json` | |
+| `gdb_rsp` | GDB RSP client library | library | observer runs are untrusted for stop claims (E9211) |
+
+### 13.8 Reading a run
+
+| Tool | Answers | Subcommands and flags | Notes |
+|---|---|---|---|
+| `a6700_gate_hits` | one gate label of `pc_gates.log` | `run label`, `--comp ap/cp`, `--deref`, `--group-by REG` | |
+| `a6700-gatelog` (Rust) | gate table; first difference of two runs; hit with a register value | `LABEL [LOG]`, `diff`, `any-reg` | |
+| `a6700_gate_threads` | gate hits per gate and thread | `log`, `--gates`, `--enqueue` | |
+| `a6700_trace` | the offline queries on a `--trace` window | `who-wrote`, `callers`, `never-ran`, `read-never-written`, `irqs`, `watch`, `mmio`, `slice`, `diff`, `modules`, `sends`, `meta`, `setup`, `insn` | see limits below |
+| `a6700-trace` (Rust) | the same queries plus more | `who-wrote`, `callers`, `ran`, `rnw`, `irqs`, `watch`, `mmio`, `slice`, `diff`, `sends`, `chain`, `writers`, `senders`, `qid`, `cov-modules`, `cov-diff` | `chain` walks a value backwards; `writers` lists every writer |
+| `a6700_cp_waits` | what each CP task waits for | `--rung`, `--run`, `--all`, `--json` | S2.13; the `--run` join shows "entry-never-ran" for a rung from another time (F-285) |
+| `a6700_ram` | guest RAM of a saved rung, offline | `--rung`, `--cp`/`--ap ADDR`, `--len`, `--words`, `--ptrs`, `--mmio`, `--blocks` | needs WSL; `--store` is the target root |
+| `a6700-linklog` (Rust, not built) | scans link logs for a queue, length or epoch | `PATH... [--queue ID] [--len N] [--epoch A..B]` | build first |
+| `cp_dump_on_fault` | pmemsave of candidate regions on a known CP fault | `rundir`, `--signature`, `--window` | |
+| `a6700_scanout`, `a6700_fbdump` | display scanout summary; framebuffer to PNG | `--png`; `convert`, `capture`, `list-presets` | the frame is the goal (Goal) |
+| `a6700_state_compare` | see 13.5 | | |
+| `evidence_digest`, `log_store` | see 13.2 | | |
+
+Known limits of the trace queries: `who-wrote` gives the first and the last store only, and for a word it reports the last store of
+any width (F-288); `never-ran` is block coverage, takes addresses not labels or ranges, and cannot tell "before the window" from
+"never" (F-247); `mmio --unmodelled` counts a `cp-reg-store` page (plain storage) as modelled (F-295); `analyze_e9859.py`
+is an ad-hoc script that ignores its run argument (F-272): prefer the run's own counters.
+
+### 13.9 Services and lead-only tools
+
+| Service or tool | What | Notes |
+|---|---|---|
+| Ghidra 8089 `ghidra`, 8090 `ghidra-appfw`, 8091 `ghidra-cp` | shared programs (kernel and modules, appFw and rootfs, CP image) | 8089 to 8092 read only; only `ghidra-cp` has xref tools; close what you open with `save=false` |
+| Ghidra 8093 (derived) | typed C, classes, vtables built from the ledger | read only; edits only through `annotations add`; start with `ghidra_mcp start` |
+| local worker model (Pi) | mechanical lookups, one small question at a time | section 11; `pi-ext-check EXT_FILE` (Rust) checks an extension loads |
+| `tools/experimental/typepatch_bridge` (`tpb`) | type recovery bridge, untracked | leads only (section 12) |
+| `a6700_symreach`, `derived_ghidra bsim` | symbolic reachability; similar functions | leads only (section 12) |
+| `a6700_probe_poke`, `probe_fence` | fence for probe runs | probes are never evidence |
+
+Libraries used by the tools above (no CLI): `a6700_cp_dmac`, `a6700_gates`, `a6700_link`, `a6700_probe_poke`,
+`a6700_runctl_run`, `a6700_snapshot`, `a6700_timebase`, `a6700_verdict`, `cpmap_domains`, `cpmap_shards`, `cpmap_sweep`,
+`ghidra_guard`, `qemu_hmp_regs`, `elf_symbols`, `avcam_domains`, `avcam_xrefs`. Data: `a6700_inputs.toml`,
+`a6700_cp_rtos.toml`, `a6700_snapshot_ladder.toml`. Other: `rea_wsl_batch` (WSL batch for the reverse-engineering
+procedures), `signature_scanner` (13-body signature scan), `a6700_cosim.sh` (deprecated).
+
+### 13.10 Out of scope for a6700 work
+
+Do not use: the camera-access tools at the top level of `tools/` (`camera_debugger.py`, `usb_*`, `deploy_*`, `setup_*`,
+`devmem_policy.py`, `native_camera/`), `a6700_jiritsu_dump`, `avcam_live_oracle`, `avcam_a7m3_*`, and the a6400, a6100 and a7*
+research tools. They touch a real camera or other bodies. The fixed rules forbid camera access for a6700 work.
+
+### 13.11 Which tool first
+
+| Question | Tool |
+|---|---|
+| What is known about this address or word? | `knowledge_map query` |
+| Who calls this CP function? | `a6700_refs who` |
+| Which string or name belongs to this function? | `a6700_strmap search` or `a6700_refs strings` |
+| What does this function do (typed C)? | port 8093, or `a6700-decomp ADDR` |
+| What is each CP task waiting for? | `a6700_cp_waits --rung R` |
+| Which polled register has no model? | `a6700_trace mmio --unmodelled` (check plain-storage pages by hand) |
+| Which enabled IRQ never fires? | `a6700_trace irqs --enabled-never-raised` |
+| Who wrote this value? | `a6700_trace who-wrote`, then `a6700-trace chain` |
+| Did this code ever run? | `a6700_trace never-ran` |
+| Which CP device block is this page? | `cpmap_query page:ADDR` |
+| What differs between two runs? | `a6700_trace diff`, `a6700-gatelog diff` |
+| Where do I record a name or finding? | `annotations add`, then section 6 |

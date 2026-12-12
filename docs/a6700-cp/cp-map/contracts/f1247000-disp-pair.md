@@ -42,6 +42,7 @@ Companions: [f1388000-scu.md](f1388000-scu.md), [f1250000-disp-panel.md](f125000
 
 - The census poll candidate `+0x004` at `0x00723E14` is **not a poll**: the loaded value is masked, OR-ed with `arg << 14 | 0x80000` and stored back (`0x00723E1A..0x00723ECA`). No other loop reads this page. **[O]**
 - There is no wait on this page. The only delay is `0xBD1726` with count `0x32` (timer wait, not register-driven).
+- **Correction 2026-12-12 (E9883): the sentence above is superseded.** `0x00724028` (video output unit enable) polls `+0x010` bit 0 (up to 10 reads, 10 ticks apart, unit 1 `0xF1246010`, unit 2 `0xF1247010`) after `+0x000 |= 1` and `+0x000 |= 2` and returns 4 on timeout. This part was marked not decoded in (h). `+0x010` is therefore not dump-only. Model `cp-vout-ready` ([A] ready condition `(+0x000 & 3) == 3`); see [E9883](../../../evidence/9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md).
 
 ## (f) IRQ source(s)
 

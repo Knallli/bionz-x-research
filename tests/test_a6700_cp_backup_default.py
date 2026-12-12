@@ -73,6 +73,7 @@ class BackupDefaultTest(unittest.TestCase):
         self.assertEqual(gr.PRESETS["e9772-head"]["cp_backup"], "ms-lg")
         self.assertEqual(gr.PRESETS["e9871-head"]["cp_backup"], rs.DEFAULT_BACKUP)
         self.assertEqual(gr.PRESETS["e9874-head"]["cp_backup"], rs.DEFAULT_BACKUP)
+        self.assertEqual(gr.PRESETS["e9883-head"]["cp_backup"], rs.DEFAULT_BACKUP)
 
     def test_e9871_preload_is_pinned_and_clear_of_idt_cam(self):
         pl = gr.BONOBO_PRELOAD
@@ -80,6 +81,7 @@ class BackupDefaultTest(unittest.TestCase):
         self.assertLessEqual(pl["addr"] + pl["size"], gr.IDT_CAM_PRELOAD_ADDR)
         self.assertEqual(gr.PRESETS["e9871-head"]["cp_preloads"], [pl])
         self.assertEqual(gr.PRESETS["e9874-head"]["cp_preloads"], [pl])
+        self.assertEqual(gr.PRESETS["e9883-head"]["cp_preloads"], [pl])
         self.assertEqual(gr.PRESETS["e9772-head"].get("cp_preloads"), None)
         with self.assertRaisesRegex(gr.GateRunError, "overlaps idt_cam"):
             bad = dict(pl, addr=0x9138FFF)

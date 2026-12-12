@@ -7824,7 +7824,10 @@
         "C9500",
         "C9501",
         "C9502",
-        "C9503"
+        "C9503",
+        "C9504",
+        "C9505",
+        "C9506"
       ],
       "inactive_claims": [
         "C49",
@@ -58574,6 +58577,13 @@
         "id": "C9500",
         "file": "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9506",
+        "file": "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md",
+        "status": "inference"
       }
     ],
     "E9881": [
@@ -58605,6 +58615,43 @@
         "kind": "claim",
         "id": "C9503",
         "file": "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9504",
+        "file": "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9505",
+        "file": "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md",
+        "status": "inference"
+      }
+    ],
+    "E9883": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9504",
+        "file": "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9505",
+        "file": "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md",
+        "status": "inference"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9506",
+        "file": "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md",
         "status": "inference"
       }
     ],
@@ -68375,6 +68422,9 @@
       "qemu-a6700"
     ],
     "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md": [
+      "qemu-a6700"
+    ],
+    "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

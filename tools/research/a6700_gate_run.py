@@ -58,6 +58,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from project_paths import host_config, repo_python  # noqa: E402
+import project_paths  # noqa: E402
 from tools.research import log_store  # noqa: E402
 from tools.research import a6700_probe_poke as probe_poke  # noqa: E402
 from tools.research import a6700_runspec as runspec  # noqa: E402
@@ -235,6 +236,22 @@ PRESETS: Dict[str, dict] = {
                    "cp-link-pull-slots default on), CP Backup ms-lg-ring, bonobo.bin preloaded, cp-sio-peer-bonobo on",
         "qemu": "bins/e9874-pull-slots-c27060da/qemu-system-aarch64",
         "plugin": "plugins/e9874-pull-slots-c27060da/libpc_gate_trace.so",
+        "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
+        "tree": "e9864-bell-line/qemu-11.1.4",
+        "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
+        "machine_barrier": "optional",
+        "cp_opts": ["cp-vph-pnl-frame=on", "cp-camv-sync=on", "cp-mtg-ref-tick=on", "cp-sio-window=on",
+                    "cp-sio-xfer=on", "cp-sio-peer-bonobo=on"],
+        "cp_backup": "ms-lg-ring",
+        "cp_preloads": [BONOBO_PRELOAD],
+    },
+    # E9883: cold lineage e9883c-* under the binary with cp-disp-latch (E9882) and cp-vout-ready (E9883), both default on;
+    # same Backup ms-lg-ring, same bonobo.bin preload and the same three SIO options as e9874-head.
+    "e9883-head": {
+        "summary": "F31 lineage (E9883): rungs e9883c-e.. under bins/e9883-vout-ready-c5911a99 (emulators 3e53b79, "
+                   "cp-disp-latch + cp-vout-ready default on), CP Backup ms-lg-ring, bonobo.bin preloaded, cp-sio-peer-bonobo on",
+        "qemu": "bins/e9883-vout-ready-c5911a99/qemu-system-aarch64",
+        "plugin": "plugins/e9883-vout-ready-c5911a99/libpc_gate_trace.so",
         "plugin_sha256": "22b50fd857a085246f6a69097a683f1dfa8f99ac9b364cbec532244b62b47f77",
         "tree": "e9864-bell-line/qemu-11.1.4",
         "control": {"cp": "ctl_cp_sys_ev_notify abs 1e396c"},
@@ -1047,7 +1064,7 @@ def resolve_paths(environ: dict, preset: dict, qbin_override: Optional[str] = No
                            "bins/, or QBIN to the binary)")
     plugin = Path(os.path.expanduser(environ["A6700_GATE_PLUGIN"])) if environ.get("A6700_GATE_PLUGIN") \
         else BOOT_ART / preset["plugin"]
-    pair_root = Path(os.path.expanduser(environ.get("A6700_PAIR_ROOT") or DEFAULT_PAIR_ROOT))
+    pair_root = project_paths.a6700_pair_root(ROOT, environ)
     if not pair_root.is_dir():
         raise GateRunError(f"pair rung root not found: {pair_root} (set A6700_PAIR_ROOT to the rung store)")
     emmc = Path(os.path.expanduser(environ.get("A6700_EMMC") or DEFAULT_EMMC))

@@ -60,6 +60,7 @@ CP_HW_ON = {
     "cp-adc": "cp_adc",                        # E9870
     "cp-tpu": "cp_tpu",                        # E9870
     "cp-disp-latch": "cp_disp_latch",          # E9882
+    "cp-vout-ready": "cp_vout_ready",          # E9883
     "cp-reg-store": "cp_reg_store",            # E9870
     "cp-evsel-u1": "cp_evsel_u1",              # E9870
 }

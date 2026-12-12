@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-298
+Next free id: F-304
 
 Entry format:
 
@@ -769,3 +769,51 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-12 E9880: the trace plugin with `mem=off` costs 0.9 ms per epoch on the saturated CP instead of 5.7; it was passed by hand (`series4.sh`).
 - Idea: `--trace cp-light` that sets the plugin option.
+
+### F-298 `--save-keep K` keeps the newest K rungs only; specific epochs cannot be kept
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: a 60000-epoch run with `--save-every 2000 --save-keep 30` kept e2000..e60000, but the option cannot keep specific epochs.
+- Idea: `--save-keep-epochs LIST` (or pin at save time).
+
+### F-299 rung manifests appear only at the end of the run
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: the rung manifests appeared only when the run ended.
+- Idea: Write the manifest when a rung is saved.
+
+### F-300 `cpmap_query` reports "polled no" for a base-register load poll
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: `cpmap_query 0xF1246000` said "polled no" although `0x724028` polls `+0x010` in a loop (`ldr r0,[r0,#0x10]` through a base register); the detector missed it.
+- Idea: Detect a load loop through a base register that was set from the page constant.
+
+### F-301 gate `deref` is limited to 64 bytes
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: the gate `deref` reads at most 64 bytes.
+- Idea: Raise the limit or allow several `deref` ranges per gate.
+
+### F-302 `a6700_gate_run --summarize` prints the full table into the launch output
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: with 164 gates `--summarize` prints the full table into the launch output.
+- Idea: Print only non-zero and control rows, and write the full table to a file.
+
+### F-303 no scanout counter in a gate run
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9883: the run reached the first OSD post and GO with no scanout counter, so no draw count exists (F31-H38).
+- Idea: `a6700_gate_run` flag that adds the log-only scanout counter to the AP options (rung identity check first).

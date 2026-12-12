@@ -562,6 +562,8 @@ records = [
   "E9881",
   # E9882 (2026-12-12): PanelEvf channel drivers, display output block 0xF1250000 status, cp-disp-latch, cold run (C9502, C9503).
   "E9882",
+  # E9883 (2026-12-12): video output units 0xF1246000/0xF1247000 ready bit, cp-vout-ready, first OSD post and GO in the co-sim cold path (C9504-C9506).
+  "E9883",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7509,3 +7511,24 @@ entities = ["qemu.a6700-cp-machine"]
 status = "inference"
 text = 'E9882 [O run gate-e9882-cold to epoch 2500, binary e9882-disp-latch-0c6162af, emulators c381ddc (local); A model; I completion; U new blocker cause]: WITH THE DEFAULT-ON MODEL cp-disp-latch THE MODE CHANGE RETURNS 0 AND THE BOOT PANEL-OUT RECORD FINISHES; THE NEXT BLOCKER IS THE EVF CHANNEL NOTIFICATION {4}. Model [A]: +0x0B0 reads {0x14, 0x94, 0xA94} by +0x0A4 & 3, OR bit 0 as a one-read pulse after a +0x004 write with bit 0 set (pulse nature not decided by any code). Observed: MODE_CB status 0, VDDS_NOTIFY x2, DDS state word 7, PanelEvfInfraCmdComp 0x1FE578 x4 (tag 0x2F), Trigger 0x2D sent (0x6BFF06 x2, 0x1F9882, 0x6BCD78), parent re-entry 0x6B4BA6..0x6B4C10 ran, Execute 0x1F2838 x7 and sequencer 0x1F98C8 x8, SetOutSel values 5, 5, 0, 0, 4. Tag 0x2D occurrence and parent completion are inferred from caller coverage, not from a record-state read. OSD post 0xBA525A, GO 0xB44A36 and OSD builder 0x1F71FC still 0. New first blockage at epoch 2300: EVF task 0x2C waits flag 0xD pattern 0x8 for notification 0x30000001 {4} of vph_dds channel 2; its state pair (+0x6C, +0x70) at 0x2268C40 + 2*0xA8 is 1/1 and 0xBADF48 needs 4/3; twelve BAE05A callers in 0x546xxx and 0xBAxxxx never ran. The rungs e9882c-* are not pinned; old rungs are not inert under cp-disp-latch.'
 evidence = ["E9882"]
+
+[[claim]]
+id = "C9504"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9883 [O static decode of cpapp-b.bin, mmio counts of gate-e9882-cold and rung e9882c-e2300; I consequence chain; A ready condition]: THE VIDEO OUTPUT UNITS 0xF1246000 AND 0xF1247000 HAD A POLLED READY BIT THAT THE cp.unmapped CATCH-ALL READ AS 0, WHICH KEPT EVF CHANNEL 2 AT STATE 1. The enable routine 0x724028 sets +0x000 bit 0, waits 2 ticks, sets bit 1, then reads +0x010 up to 10 times (10 ticks apart; unit 1 0xF1246010, unit 2 0xF1247010) until bit 0 is set, and returns 4 on timeout. It is called by step 2 of the mode manager stepper 0x546A18 (global 0x02268F80 stuck at 4), so the DDS channel 2 state pair (+0x6C, +0x70) at 0x2268C40 + 2*0xA8 stayed 1/1 and 0xBADF48 never posted the notification {4}. Run data: 0xF1246010 R10 W0 last 0, 0xF1247010 R10, 0xF1246000 R3 W3, all on the catch-all (reads 0, never stops). Corrects the contract f1247000-disp-pair.md section (e) and the E9602 sentence that the pair has no polls (dated corrections added). Model cp-vout-ready (emulators 3e53b79, default on): +0x010 bit 0 reads 1 once +0x000 has bits 0 and 1 set [A: the ready condition is decided by no other code]. No sibling model exists.'
+evidence = ["E9883", "E9882"]
+
+[[claim]]
+id = "C9505"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9883 [O run gate-e9883-cold, 60000 epochs, binary e9883-vout-ready-c5911a99, emulators 3e53b79, preset e9883-head, 573 s, gates only; I]: WITH cp-vout-ready EVF CHANNEL 2 REACHES STATE 4, THE AP PANEL-OUT EXECUTES, SetOsdLayout IS ACCEPTED, AND THE FIRST OSD POST AND GO RUN IN THE CO-SIM COLD PATH. VOUT_ENABLE x1, VOUT_READY x1, rung e4000 shows channel 2 cac 4 / cb0 4 and 0x02268F80 = 7; Execute 0x1F2838 x10, sequencer 0x1F98C8 x14, SetOutSel x10 (values 5, 0, 4, 0x100, 0x200, 1); SetOsdLayout accepted (0x6BF5EE x1, r1 0x100, about epoch 30379); OSD builder 0x1F71FC x2; OSD post 0xBA525A x1 (about epoch 35320) and GO 0xB44A36 x1 (about 35353), both 0 in gate-e9874-cold. Abort 0x625C00 and monitor 0x5F4E74: 0 hits; 30 healthy rungs e9883c-e2000..e60000 (e9883c-e32000 pinned). AP uart 413 lines, rep_shooting; AP vdf_update_yuv and brightness setup 0 hits; there is no scanout counter in the run, so no draw is shown and no frame was captured. The lineage includes the opt-in cp-sio-xfer and cp-sio-peer-bonobo; the default path does not reach it. Channel 2 is shut down again later (VOUT_STOP about epoch 36722). Closes the AP-display-commands gap of F31-H35.'
+evidence = ["E9883", "E9882"]
+
+[[claim]]
+id = "C9506"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9883 [O decompile, call counts of gate-e9874-cold and the 60000-epoch register counts; I; U contract]: THE CP SATURATION DRIVER IS A LAYERED TRANSFER ENGINE, AND THE 0xF4810000 POLL CONTRACT IS NOT DERIVABLE FROM THE FIRMWARE YET. Worker loop 0xBE6714 dispatches per item through the 15-entry handler table 0xE7F80C (0xBE6848; result mapping 0x583B08: retry up to 0x14 times with a 20000-tick timer); handler 0xBE6902 x129383 from epoch about 422 and 0xBE7144 x8378 from about 329. The page is reached only through the bulk register service 0xBEF4D8 (read) / 0xBEF59A (write) from the class methods 0xBE59E6 / 0xBE5A3A (vtable 0xE7F7E0 slots 7, 8) and the register worker 0xBEF226, so no instruction names 0xF4810094. Over 60000 epochs: +0x094 R21557 W0 (always 0, byte loads via 0xBEF618), +0x098 W21557 (1), +0x180 R/W 21557, +0x09C W28743, +0x0A0 W28743; counts 4:3:2:1 in units of 7186. The status poll rate (0.72 per ms) is far below the worker loop rate, so the page is not what keeps the CP busy [I]. The bit of +0x094 that means done and what +0x098 starts are [U]; no sibling or vendor source has the block; nothing was modelled. Whether UIPCSender::send_sync 0x222ED0 failures (0xBCFBBC osal_snd_sync_msg) belong to the same cause is [U]. CP budget 100 percent from epoch 40001 (unchanged from e9874).'
+evidence = ["E9883", "E9880"]
