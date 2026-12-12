@@ -2323,3 +2323,39 @@ name = "bonobo_dwnld_base_override_set"
 prototype = "void bonobo_dwnld_base_override_set(uint32_t base)"
 comment = "Sets [0x1944130] bonobo image base override; called from debug job job_tc_set_Debug_Bonobo_dynamic_update; effective only if byte 0x193EDB5 != 0"
 evidence = ["E9871"]
+
+[[function]]
+addr = 0x411A64
+name = "bonobo_link_status_notifier"
+comment = "Per-sensor-frame Bonobo link/mode notifier called from SyncTask_HS_Main; builds the status code (bit 0x40 when Bonobo state >= 5) and holds the 120-frame watchdog whose expiry is the deliberate NULL store at 0x411FD2 [I]"
+evidence = ["E9873"]
+
+[[function]]
+addr = 0xA50490
+name = "bonobo_reply_handler"
+comment = "Bonobo SIO download reply handler: reads RX bytes 3..5 only, W = b4<<8|b5 running peer word sum, compares [A7F4] with the CP sum [A7F0] after the last packet; match -> 0x3E80E4, else restart/state 6 [I]"
+evidence = ["E9873"]
+
+[[function]]
+addr = 0xA50318
+name = "bonobo_packet_build"
+comment = "Bonobo SIO packet sender for packet n=[0x1A0A7FA]: header 39 0E, data 39 0F (via 0xA50832), trailer 39 0D [I]"
+evidence = ["E9873"]
+
+[[function]]
+addr = 0xA50922
+name = "bonobo_cmd_ack_handler"
+comment = "Bonobo command-ack handler: requires (RX3 ^ ([A62366]<<4)) & 0x7F == 0, i.e. RX3 = cmd<<4; 30 failures -> state 7 [I]"
+evidence = ["E9873"]
+
+[[function]]
+addr = 0x3E80E4
+name = "bonobo_init_sequencer"
+comment = "Bonobo init sequencer: 51-case tbh at 0x3E8144 on state byte [0x1A6235A]; issues Bnb_DwnldReq and 0x0D command frames [I]"
+evidence = ["E9873"]
+
+[[function]]
+addr = 0xA50152
+name = "bonobo_dwnld_state_get"
+comment = "Returns the Bonobo download state [0x1944100] (0 idle, 1/2 in progress, 3 ok, 5 timeouts, 6 retried, 7 cmd-ack failure) [I]"
+evidence = ["E9873"]

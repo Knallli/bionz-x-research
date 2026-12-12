@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-273
+Next free id: F-276
 
 Entry format:
 
@@ -215,6 +215,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   - 2026-12-12 E9865: "+1 more" hid the 14th zero-hit label of the first SIO cold run; the hit table prints only labels with hits, so a zero was read from the log by hand.
   - 2026-12-12 E9865c: 4 labels hidden (`+4 more`); counts re-read from `pc_gates.log`.
   - 2026-12-12 E9870: "+10 more" (22 of 36 labels zero); the missing labels were listed by hand.
+  - 2026-12-12 E9873: the summary again showed only 12 zero-hit labels; the full per-label counts needed `zcat pc_gates.log.gz | grep ^GATE`.
 - Idea: print every gate label with its hit count (0 included) in the verdict, or write them to the gate receipt.
 
 ### F-257 `a6700_trace` ignores a positional trace directory and needs `--dir`
@@ -563,3 +564,28 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   preconditions point in opposite directions (run dir must NOT pre-exist;
   scanout dir MUST). The F-235 `a6700_mkenv` tool sketch would eliminate this
   class by handling both dirs in one place.
+
+### F-273 the pinned-rung layout check prints the same LAYOUT DRIFT block for every build; machine identity differs although the source check says layout-neutral
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9873: the check printed the same LAYOUT DRIFT block for the new binary and ended with exit 0; the machine identity of the new build differs from e9870's (`e9590`: `fd8ba170...` versus `f4a9f5f9...`) although `a6700-layout-src check-source` reports layout-neutral. The cause was not chased.
+- Idea: print only the structs that differ from the pinned rung, and explain an identity change with a diff of the two identity inputs.
+
+### F-274 `a6700-binsearch --help` is refused (no help text)
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9873: `a6700-binsearch --help` answered with a refusal instead of a usage text, so the options had to be read from the source.
+- Idea: answer `--help` with the verb list and options like the other tools.
+
+### F-275 `tools.research.elf_inventory` overwrites the tracked-by-hash inventory with an empty one when the extracted firmware is absent (also on `--help`)
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9873: `artifacts/inventory/elf-inventory.json` was an empty stub (38 B, `entries: []`) and `knowledge_map build` refused with `firmware.elf ... SHA-256 is f7362d81..., not the recorded value`; calling `python -m tools.research.elf_inventory --help` rewrote the same empty files (the tool has no help and runs on any argument). The stub was moved out of the way so the map could be built (a missing source keeps the recorded total).
+- Idea: refuse to write when zero ELF files are found, and give the tool an argument parser with `--help`.
+

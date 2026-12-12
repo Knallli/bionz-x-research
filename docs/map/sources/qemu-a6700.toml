@@ -546,6 +546,10 @@ records = [
   "E9871",
   # E9872 (2026-12-12): Backup ms-lg-ring default, bonobo.bin preload, run gate-e9871-cold (C9485-C9487).
   "E9872",
+  # E9873 (2026-12-12): 0x411FD2 watchdog, Bonobo SIO reply protocol, cp-sio-peer-bonobo run gate-e9873-cold (C9488-C9491).
+  "E9873",
+  # E9876 (2026-12-12): appFw.so callers of the display commands, static leads (C9491).
+  "E9876",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7381,3 +7385,31 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = 'E9872 [O same run; I disassembly; cause U]: THE DISPLAY ID-4 CHAIN RUNS FOR THE FIRST TIME: 0x731D52, 0x731C3C, 0x731F62 121 hits each (epochs 408..4418), wake slot 0x731F68 121, producer 0x73218C 122, VPH dispatch 0xBCC544 118, frame apply 0xBCC2C2 120 (all 0 in E9870); OSD post 0xBA525A and GO 0xB44A36 0 hits; AP 374 uart lines, stops at [UDTR_MEDIA] end; the draw census was NOT obtained (analyze_e9859.py ignores its run argument). NEW COLD BLOCKER: a deliberate NULL store (movs r0,#0; str r0,[r0]) at pc 0x411FD2 at epoch 4418 (icount 507233420), abort handler 0x625C00 1 hit, exception monitor 0x5F4E74 at epoch 4483. Condition [I]: countdown [0x10D81A4] (121 decrements, one per id-4 chain hit) reaches 0 while byte [0x1955C31] != 0xFF. The cause (what writes 0xFF there; any tie to the failed Bonobo download, error 6) is [U]; next boundary = static analysis of the function around 0x411BEA..0x411FDA. Rungs e9871c-* are all post-abort and must not be pinned.'
 evidence = ["E9872", "E9871", "E9870"]
+
+[[claim]]
+id = "C9488"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9873 [I static, O hit counts and bytes]: THE NULL STORE AT 0x411FD2 IS A DELIBERATE BONOBO-DOWNLOAD WATCHDOG. 0x411A64 is the per-sensor-frame link-status notifier called from SyncTask_HS_Main 0x4CDF60 (chain 0x4CEB5E, 0xB1E658, 0xB209BA, 0xAA248A, 0xA94196, 0xA9440A; 121 hits each in gate-e9871-cold). It sets code bit 0x40 when [0x193EE16] != 1 and the Bonobo download state [0x1944100] (reader 0xA50152) is >= 5; while the code stays in error mode 3 it counts down [0x10D81A4] from [0x1955C31] if non-zero else the image default 0x78 = 120 and at expiry executes movs r0,#0; str r0,[r0] unless byte [0x1955C31] == 0xFF. Both inputs are Backup data (byte 0x00 and [0x193EE16] = 3 are also in the real flash dump nflasha2), so the real camera has the same budget and does not reach it because the download state is below 5. State values: 0 idle, 1/2 in progress, 3 ok, 4, 5 = 30 timeouts, 6 = download retried more than 5 times, 7 = command-ack failure. The 121 = 121 match with the display id-4 chain (E9872) is a per-frame coincidence; the id-4 chain is a per-frame request, not a retry loop. Supersedes the E9872 reading of the countdown as a budget of the id-4 chain.'
+evidence = ["E9873", "E9872", "E9871"]
+
+[[claim]]
+id = "C9489"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9873 [I disassembly, O offline replay of the real code in Unicorn; A model]: THE BONOBO SIO REPLY PROTOCOL THE CP PARSER ACCEPTS. Channel 4 (B = 0xF1009000); TX frames header 39 0E (8 B), data 39 0F + address, count, data, two check bytes (256 B and 136 B), trailer 39 0D 00 [A62366] [A62367] 00 ... (8 B), 22 frames per attempt (0xA50318, 0xA50832); the CP sums the data words into [0x1A0A7F0] (even byte << 8, odd byte + [0x1A6235B]); the reply handler 0xA50490 reads RX bytes 3..5 only, W = b4<<8|b5 is the running word sum of the peer, produced with a lag of one transfer; after the last packet [A7F4] (reply to the second trailer frame) must equal [A7F0], else restart (max 5) then state 6; the command ack 0xA50922 reads RX byte 3 only and requires RX3 = cmd << 4 for 0x0D frames. Replay: sums match (0xB5DF for the first block), the all-zero control mismatches and restarts as observed in e9871. Not derivable from any image: RX bytes 0..2, 6, 7, the reply to the first packet, chip select. The H8 chip itself is not emulated. The opt-in model cp-sio-peer-bonobo (emulators 1ab64ee, local, default off, needs cp-sio-xfer) answers exactly this protocol.'
+evidence = ["E9873", "E9872"]
+
+[[claim]]
+id = "C9490"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E9873 [O cold run gate-e9873-cold, binary e9873-bonobo-peer-9a262e63, preset e9871-head + cp-sio-peer-bonobo=on, 60000 epochs, 751.1 s]: WITH THE PEER MODEL THE BONOBO INIT COMPLETES AND THE ASSERT IS GONE. Four downloads (Bnb_DwnldReq r0 = 1, 0, 2, 3), 4 compares MATCH (0xB5DF, 0x5FFC, 0xBAC2, 0x7CE0), 0 restarts, 0 give-ups, 378 SIO sends on channel 4, [0x1944100] = 4, sequencer 0x3E80E4 ends in state 7 with [0x1A62360] = 1; notifier 0x411A64 1786 hits, assert site 0x411FD2 0 hits, abort handler 0x625C00 0, exception monitor 0; the CP runs to epoch 60000. AP: 474 uart lines, passes [UDTR_MEDIA] end and shows open screen rep_boot -> rep_shooting and scr0132_0002 (e9871 reached none). The display id-4 chain runs per frame (1786 hits). Harness verdict FAIL (no-dma-fail, see C9491); rungs e9873c-* have no layout sidecar and are not pinned.'
+evidence = ["E9873", "E9872"]
+
+[[claim]]
+id = "C9491"
+entities = ["qemu.a6700-cp-machine"]
+status = "inference"
+text = 'E9873/E9876 [O counters; I static leads from a local worker model, tool caveat H24 indirect calls unresolved; U causes]: TWO OPEN ITEMS AFTER THE BONOBO INIT. (1) OSD post 0xBA525A, GO 0xB44A36 and OSD builder 0x1F71FC have 0 hits in gate-e9873-cold although the AP is at rep_shooting and the id-4 chain runs per frame; whether the AP never sends the display commands or the CP drops them is unknown (F31-H35). Static leads (E9876): in appFw.so vdf_set_panel_out (FUN_035b81d8) is called via FUN_03594384 from FUN_0334dd84 = model::sequence_display_setup::run() (vtable slot 0x4f37338) and from FUN_0351af44 (model::sequence_prepare_power_off); vdf_update_yuv (FUN_035bca4c) via FUN_03593dc4 from several sequence classes; vdf_set_osd_layout has no referencing function in the strmap (not proof of none); no constructor of sequence_display_setup was found by direct xrefs. (2) 61 lines (pcieif_dma_cb:65)PCIeDMAC transfer fail at AP uptime 11.98..12.02 s (e9871: 0) make the harness verdict FAIL; cause unknown (F31-H36).'
+evidence = ["E9873", "E9876", "E9868"]

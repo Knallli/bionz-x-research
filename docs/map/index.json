@@ -7808,7 +7808,11 @@
         "C9484",
         "C9485",
         "C9486",
-        "C9487"
+        "C9487",
+        "C9488",
+        "C9489",
+        "C9490",
+        "C9491"
       ],
       "inactive_claims": [
         "C49",
@@ -58230,6 +58234,13 @@
         "id": "C9478",
         "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9491",
+        "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
+        "status": "inference"
       }
     ],
     "E9869": [
@@ -58327,6 +58338,13 @@
         "id": "C9487",
         "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9488",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
       }
     ],
     "E9872": [
@@ -58350,6 +58368,66 @@
         "id": "C9487",
         "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9488",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9489",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9490",
+        "file": "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9873": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9488",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9489",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9490",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9491",
+        "file": "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md",
+        "status": "inference"
+      }
+    ],
+    "E9876": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9491",
+        "file": "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md",
+        "status": "inference"
       }
     ],
     "README": [
@@ -68095,6 +68173,12 @@
       "qemu-a6700"
     ],
     "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md": [
+      "qemu-a6700"
+    ],
+    "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md": [
+      "qemu-a6700"
+    ],
+    "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

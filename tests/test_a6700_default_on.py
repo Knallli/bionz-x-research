@@ -98,6 +98,7 @@ CP_OPT_IN = {
     "cp-sio-window": "alternative",  # E9848 inert SIO register window (C13)
     "cp-sio-xfer": "alternative",   # E9865 SIO transfer completion, default off (needs cp-sio-window)
     "cp-idt-sa": "stand-in",        # E9870 IDT SA null-SA job completion (fabricates a completion, unconfirmed IRQ)
+    "cp-sio-peer-bonobo": "stand-in",  # E9873 Bonobo H8 peer on SIO ch 4 (reply values from the CP parsers, not H8 firmware; needs cp-sio-xfer)
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed", "standin-wake-rewind": "stand-in",
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
