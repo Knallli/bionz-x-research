@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-246
+Next free id: F-256
 
 Entry format:
 
@@ -136,6 +136,76 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-09 reproducibility integrator: `build_index_from_root` on the a6700 usr partition fails with "expected 32-bit little-endian ELF" (AArch64); the a6700 bootstrap uses the Rust rootfs index instead. `symbol_index.DEFAULT_WSL_INDEX_DIR`, `avcam_ghidra.DEFAULT_REA_TOOLS`, `qemu_mods_uvc_e2e` and `tools/toolchain.json` still default to a fixed `/home/<user>/...` path (a6400 tools; cross-project, not changed here). Cost: 1 turn.
 - Idea: a6400 maintainers move those defaults to host config keys with an exact missing-input message.
+
+### F-246 `a6700-trace qid --kernel-callers` and `--no-auto` are rejected by the built binary
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9862: the documented flags were refused, so the AP rootfs and kernel modules could not be checked for senders of a queue id; the check was left undone (explicit `--thumb/--a64` image list used instead).
+
+### F-247 `a6700_trace never-ran` cannot tell 'entered before the trace window' from 'never ran'
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9862/E9863: functions entered at boot (0xBCC1C8, 0xBABF4E, 0xBDC4C2..) show NEVER RAN though their callees ran; each claim needed a manual caveat. Idea: print an 'entered before window' hint when a callee ran or the rung shows the task alive.
+
+### F-248 `a6700_trace mmio --addr` rejects a single address
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9863: a one-address query had to be written as a one-page `--range`.
+
+### F-249 the stderr UNMAPPED log caps silently at 64 addresses (CP_MAX_LOGGED)
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9863: with mmio-stop off, the capped log made 'the CP never touches 0xF42A' look true for several rounds (101 registers were touched). Idea: print a 'log capped, N more addresses' line and point at `a6700_trace mmio`.
+
+### F-250 `a6700_trace read-never-written` prints no value
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9863: state words 0x02268AEC/B10/C2C were known read-only but their value needed a separate rung read. Idea: print the rung value next to each address.
+
+### F-251 no OSAL object walker: ad-hoc `semwalk.sh` reads a semaphore/queue object from a rung
+- Type: improvement
+- Category: ad-hoc-tool
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9862: `notes/e9862/scripts/semwalk.sh RUNG ID...` walks the OSAL object radix (lookup 0xBCF0E2) and dumps lock flag, owner and waiter list; it decided the SIO semaphore question in five rungs. Input: rung, object ids; output: object address and fields. A shared `a6700_osal objects` tool would replace it.
+
+### F-252 `a6700_refs who` shows table-record referents only as raw words
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9862: 0x730BBA appeared as 'pointer word 0xD324B4'; finding that it was fn1 of a 16-byte record table with base 0xD3220C and four accessors took the ad-hoc `dump.py/grid.py/tbl.py`. Idea: a 'which function reads this table' query (record base, stride, accessor functions).
+
+### F-253 `a6700_disasm --cp` needs a dummy positional file argument
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9862: `disasm --cp --addr A --len N x` only works with a throwaway positional.
+
+### F-254 evidence slugs over about 190 characters break on the Windows path limit
+- Type: improvement
+- Category: docs
+- Status: open
+- Occurrences:
+  - 2026-12-12 round brief: long close-out slugs fail on Windows. Idea: `knowledge_map` or the record template warns above 150 characters.
+
+### F-255 `pi-ext-check` fails with `Cannot find module '@earendil-works/pi-coding-agent'`
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12: the checker cannot load an edited pi extension because the module is not resolvable from the tool directory; the extension load stays unchecked.
 
 ## Proposals
 

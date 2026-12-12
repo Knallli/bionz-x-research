@@ -7788,7 +7788,12 @@
         "C9464",
         "C9465",
         "C9466",
-        "C9467"
+        "C9467",
+        "C9468",
+        "C9469",
+        "C9470",
+        "C9471",
+        "C9472"
       ],
       "inactive_claims": [
         "C49",
@@ -8228,7 +8233,8 @@
         "C9151",
         "C9256",
         "C9264",
-        "C9305"
+        "C9305",
+        "C9472"
       ],
       "inactive_claims": [
         "C44",
@@ -9093,7 +9099,8 @@
         "C9358",
         "C9359",
         "C9360",
-        "C9361"
+        "C9361",
+        "C9471"
       ],
       "inactive_claims": [
         "C9202",
@@ -58058,6 +58065,47 @@
         "status": "verified-offline"
       }
     ],
+    "E9862": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9468",
+        "file": "9862-a6700-the-sio-semaphore-held-by-the-unfinished-boot-transfer-corrects-the-every-route-dead-peer-external-reading.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9469",
+        "file": "9862-a6700-the-sio-semaphore-held-by-the-unfinished-boot-transfer-corrects-the-every-route-dead-peer-external-reading.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9863": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9470",
+        "file": "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9471",
+        "file": "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9864": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9472",
+        "file": "9864-a6700-cp-link-bell-line-one-bell-one-p17-4-edge-1-to-1-with-9649-edges-census-7940-accepted-unattributed-h7-stays-open.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67768,6 +67816,15 @@
       "qemu-a6700"
     ],
     "9861-a6700-the-clean-400k-re-run-completes-under-the-256-mib-log-cap-and-measures-51440-accepted-draws-176-pct-over-the-e9858-peak-with-no-floor-exhaustion.md": [
+      "qemu-a6700"
+    ],
+    "9862-a6700-the-sio-semaphore-held-by-the-unfinished-boot-transfer-corrects-the-every-route-dead-peer-external-reading.md": [
+      "qemu-a6700"
+    ],
+    "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md": [
+      "qemu-a6700"
+    ],
+    "9864-a6700-cp-link-bell-line-one-bell-one-p17-4-edge-1-to-1-with-9649-edges-census-7940-accepted-unattributed-h7-stays-open.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

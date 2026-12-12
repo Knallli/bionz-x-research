@@ -33,6 +33,7 @@ AP_HW_ON = {
     "gpio-model", "ldec", "crypt-window-wait", "pl330-dmaend-flush", "pcie-ep", "pciedma",
     "pciedma-irq-mask", "pciedma-strict", "cp-link-bell", "cp-link-pull", "cp-link-pull-defer",
     "cp-link-defer-all", "cp-link-bell-latch", "cp-link-bell-pulse", "cp-link-bell-ch1-pin",
+    "cp-link-bell-line",    # E9864
     "cp-link-icdt-dma", "cp-link-serve-pull", "cp-link-serve-pull-split",
     "gpio-key-idle-high",
     "sysv-camv-irq",    # E9771: camera V line of the SYSV block on INTID 32
@@ -53,6 +54,9 @@ CP_HW_ON = {
     "cp-vph-line-frame": "vph_line_frame",  # E9797
     "cp-camv-sync": "camv_sync",            # E9767
     "cp-mtg-ref-tick": "mtg_ref_tick",      # E9770
+    "cp-vph-ext-window": "cp_vph_ext_window",  # E9863
+    "cp-vph-u2-compare": "vph_u2_compare",     # E9866
+    "cp-vph-sync-frame": "vph_sync_frame",     # E9866
 }
 # Default-on CP models kept in a file-scope variable (layout-neutral): property name -> its initialiser.
 CP_HW_ON_FILE_SCOPE = {
@@ -88,6 +92,7 @@ CP_OPT_IN = {
     "cp-loader": "alternative", "cp-loader-exec": "alternative", "mmio-stop": "alternative",
     "mmio-trace": "debug", "cp-dma330": "alternative", "adam-stub": "alternative",
     "cp-sio-window": "alternative",  # E9848 inert SIO register window (C13)
+    "cp-sio-xfer": "alternative",   # E9865 SIO transfer completion, default off (needs cp-sio-window)
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed", "standin-wake-rewind": "stand-in",
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
