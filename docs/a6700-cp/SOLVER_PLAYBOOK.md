@@ -91,7 +91,8 @@ A timeout return is a failure path of the firmware. Do not read the code after i
 (`a6700_refs strings ADDR`, `a6700_refs find "REGEX"`). Then read every row marked **missing** or **stub**
 in [INVENTORY.md](INVENTORY.md) for that side and match by name, base and INTID; run
 `knowledge_map query <family>` and `knowledge_map query 0x<register or queue>`. A matching **missing** row
-is the blocker from this moment on, whatever its "Needed for" and "Next action" columns say.
+is the blocker from this moment on, whatever its "Needed for" and "Next action" columns say. In the same
+pass, check whether a sibling machine already models that row (section 3a, candidate table).
 
 **(c) Name the three facts a model needs,** each with its tool:
 
@@ -264,6 +265,43 @@ Rules:
   recorded.
 - Shared guesses count once: if both models rest on the same constant, that is one inference, not two.
 - Record what no source has (the survey's negative list), so the next session does not repeat it.
+
+### Sibling models are candidates for every other missing peripheral, not only the one at hand
+
+The survey is not limited to the block that is stuck today. Every row marked **missing** or **stub** in
+[INVENTORY.md](INVENTORY.md) may already have a model in a sibling machine. So:
+
+- In step (b) of the missing-model check (section 2d), look for a sibling model of the matched row in the
+  same pass as the INVENTORY lookup.
+- When a row becomes the blocker, or when a model is about to be written for any reason, list the device
+  files of the sibling machines (`ls emulators/qemu-*/qemu-overlay/hw/*/` in the emulators checkout, and
+  the device classes in `src/a6400/devices/`) and compare the candidate by offsets and bits before any
+  disassembly-only specification is written.
+- A sibling model that matches is ported, not rewritten: keep its contract, replace only what the
+  ILCE-6700 firmware decodes differently, and name the source file in the model header and in the record.
+- Write the result into the INVENTORY row ("sibling model: file, verdict same family / similar / unrelated,
+  E-id"), including a negative result, so the comparison is done once per row.
+
+Starting list of candidates (file names in `emulators/qemu-a6400/qemu-overlay/`; the a7c and a7rm3a
+overlays carry copies and `hw/display/sony_fbview.c`). Each pairing is a lead [I] until the offsets are
+compared; the SIO, event-router and GPIO pairings were compared in E9867.
+
+| Sibling model | INVENTORY rows it may serve |
+|---|---|
+| `hw/misc/cxd90014_sio.c` | C13 (CP SIO; same family, E9867), A12 (AP SIO ch0..2, same base and stride in the GPL platform table) |
+| `hw/misc/cxd90014_evsel.c` | the CP event-router units behind `cp-vph-sync` and `cp-camv-sync` (same register map, E9867) |
+| `hw/misc/cxd90014_gpio.c` | CP GPIO C11 and the AP GPIO block (same IP as the GPL `gpio-sn.h`, E9867) |
+| `hw/misc/cxd90014_adc.c` | C16 (CP PBL ADC, key and mode-dial ladder), the AP ADC behind A37 |
+| `hw/misc/cxd90014_vph.c`, `hw/display/sony_fbview.c` | A36 (display output and scan-out; similar family only, E9867) |
+| `hw/misc/cxd90045_jpeg.c` | C19 (CP hardware JPEG codec) |
+| `hw/misc/cxd90045_lens.c` | X2 ("Bonobo" lens MCU behind CP SIO), the LIF path |
+| `hw/misc/cxd90045_audio.c` | X3 (audio behind CP SIO) |
+| `hw/misc/cxd90045_i2c.c` | A6 (I2C) and X5 (I/O expander) |
+| `hw/misc/cxd90045_bcm4339.c` | X4 (Wi-Fi/BT module) |
+| `hw/misc/cxd90045_cam.c`, `cxd90045_camcore.c`, `cxd90045_dfe.c`, `cxd90045_fe.c`, `cxd90045_imola.c` | A32 and C9 (camera front-end and media blocks) |
+| `hw/misc/cxd90045_touch.c`, `cxd90045_tpu.c` | touch panel input |
+| `hw/timer/cxd4115_timer.c` | hardware timers, A10 (WDT on timer channel 16) |
+| `hw/misc/cxd90014_p2s.c`, `cxd90014_sa.c`, `cxd90014_regfile.c` | not yet matched to a row: check when a block with no model is touched |
 
 Worked case (E9865 to E9867): the CP SIO controller was specified from disassembly with the interrupt
 enable at `B+0x10` bit 0 and stored ack bits. The first cold run completed the block and raised nothing.
