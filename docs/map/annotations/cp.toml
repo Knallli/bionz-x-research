@@ -2261,12 +2261,6 @@ comment = "Sync service register: allocates a record (0x55847C), sets +8 = dispa
 evidence = ["E9822"]
 
 [[function]]
-addr = 0xBDC424
-name = "Sio_Service_Register"
-comment = "Static init that registers the 0x740017 SIO service: builds (0x740017, 0x19CC890, 0x5795C5, 0) at 0xBDC46E..0xBDC486 and calls Osal_RegSyncMsgQueueCb 0x558884; no direct references (reached indirectly). E9822."
-evidence = ["E9822"]
-
-[[function]]
 addr = 0x5795C4
 name = "Sio_Service_Handler"
 comment = "The [SIO] service handler for 0x740017 (strings '[SIO]osal_valloc_msg/snd_msg/free_msg'; span 0x5795C4..0x579740). msg[0] type 0..5 (>=6 -> status 4 at msg[1]); msg[0x10]==1 -> reply path (valloc/snd to entry+0xC of table 0xE7EF64); else copy 0x30 B to context slot 0x19CC894+type*0x40, msg[0x38] -> [0x19CCA14+type*4], post outbound queue entry+4 via 0x557294, free msg, ret 2. Called 702x in co-sim (gate-e9822-xfer-cold), all via radix dispatcher 0xBCF7F3, incl. the id-4 display request. E9822."
@@ -2283,3 +2277,15 @@ addr = 0x57A42C
 name = "Sio_Packet_Send_Wait"
 comment = "SIO transfer function: '[SIO_DEBUG] send sio packet' (0x57A444), 'callback wait' (0x57A47A), 'ch%d timeout' (0x57A4F6/0x57A560), 'ret (%d) response %llu[us]' (0x57A512); no MMIO inside (RAM structures/queues). The consumer that would drain the outbound queues 0x74007F..83; never runs in co-sim. E9822."
 evidence = ["E9822"]
+
+[[function]]
+addr = 0xBDC424
+name = "Sio_Service_Register"
+comment = "Static init that registers the 0x740017 SIO service: builds (0x740017, 0x19CC890, 0x5795C5, 0) at 0xBDC46E..0xBDC486 and calls Osal_RegSyncMsgQueueCb 0x558884. E9841 refines E9822 'no direct references': a direct bl caller exists - Service_Init_Walk 0x153354 at 0x1533EA (service index 0x92; refs flags the site capstone-undecodable, clean disasm at Ghidra-vaddr discipline confirms bl #0xbdc424); indirect chain = record-table record 0xE91700 (stride-0x14 {ptr|1,-4,1,..} class, cf. daemon task table 0xE9049C) -> fn 0x153354 -> this bl; walker unindexed (OSAL mechanism, [U]), execution receipt-proven (E9822 hit=30)."
+evidence = ["E9822", "E9841"]
+
+[[function]]
+addr = 0x153354
+name = "Service_Init_Walk"
+comment = "Sequential service-init walk: prologue push {r4,r6,r7,lr}; repeating pattern movs r0,#N + bl 0x1535bc + bl <service_init> for indices 0x80, 0x91..0x9c+ (SIO service = index 0x92, bl 0xBDC424 at 0x1533EA); 0x1535bc builds a 0x40-byte stack buffer via OSAL primitives 0x612934/0x612c9c ([I] message/record builder-poster). Materialized through record-table record 0xE91700 (stride-0x14 {ptr|1,-4,1,..} class, cf. daemon task table 0xE9049C); walker unindexed OSAL mechanism [U]; execution receipt-proven (E9822: registration ran, hit=30 at 0x558884). E9841."
+evidence = ["E9841", "C9447"]

@@ -241,3 +241,17 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Idea: after ANY edit that appends prose to a TOML string, run `tomllib.load` on the file before
   the other checks (the round habit already does this — it caught the break immediately); prefer
   single quotes `'...'` for quoted phrases inside TOML string values, which need no escaping.
+
+### F-238 The two address spaces (Ghidra vaddr vs file offset): passing refs/ledger/gate addresses with +0x108000 added disassembles the WRONG bytes
+- Type: friction
+- Occurrences:
+  - 2026-12-11 E9841: `disasm cp --addr 0x680C14` (= ledger 0x578C14 + 0x108000) and
+    `--addr 0x25B354` decoded wrong locations (other functions' code). Ledger/refs/gate
+    addresses are GHIDRA addresses (cp.toml header: "Addresses are Ghidra addresses (file
+    offset + 0x108000), never with the Thumb bit") and `disasm cp --addr X` expects exactly
+    those (0x578C14 reports `off 0x470c14`); Ghidra MCP `read_memory` likewise (0x11A7E2C
+    matches the refs pointer words exactly). The two wrong disasms were discarded, not reused.
+- Idea: pass refs/ledger/gate addresses DIRECTLY to `disasm cp --addr` and Ghidra
+  `read_memory`; the disasm already prints the computed file offset - use it as a sanity
+  check (off = addr − 0x108000). When a decode contradicts a ledger contract, suspect the
+  address space first, then the contract.

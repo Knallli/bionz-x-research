@@ -7767,7 +7767,8 @@
         "C9443",
         "C9444",
         "C9445",
-        "C9446"
+        "C9446",
+        "C9447"
       ],
       "inactive_claims": [
         "C49",
@@ -57848,6 +57849,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9841": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9447",
+        "file": "9841-a6700-the-h31-2d-static-discriminator-names-the-registration-chain-a-service-init-walk-0x153354-with-sio-as-index-0x92-and-verifies-both-sio-driver-tables-dead.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67495,6 +67505,9 @@
       "qemu-a6700"
     ],
     "9840-a6700-the-cold-liveness-discriminator-confirms-the-e9839-correction-the-daemon-entry-hit-exactly-once-at-epoch-339-one-boot-message-at-331-and-the-monitor-never-dispatched.md": [
+      "qemu-a6700"
+    ],
+    "9841-a6700-the-h31-2d-static-discriminator-names-the-registration-chain-a-service-init-walk-0x153354-with-sio-as-index-0x92-and-verifies-both-sio-driver-tables-dead.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
