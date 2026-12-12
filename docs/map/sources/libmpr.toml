@@ -22,6 +22,7 @@ records = [
   "E2951",
   "E2952",
   "E2953",
+  "E2954",
   "E2917",
   "E2918",
   "E2919",
@@ -1869,3 +1870,6 @@ evidence = ["E2952"]
 id = "MPR198"
 text = "GetMovieFaceRemain, GetStillRemain and GetRemain preserve the caller-supplied handle through two preliminary calls. Their tail destinations are 0x543fc6, 0x543ac0 and 0x543730. A null handle returns 5 there. A non-null handle becomes the virtual receiver, with slot offsets +0x19c, +0x170 and +0x160 respectively."
 evidence = ["E2953"]
+id = "MPR199"
+text = "GetMovieRemain forwards content type, first picture size and first codec in r1 through r3. Second picture size, second codec and both quality selectors occupy four consecutive stack words copied to entry SP minus 32 for the call to 0x76b550. GetMovieRemainWithParam passes the parameter pointer unchanged to 0x76b654. Both use manager +0x2c relative to the interface object and conversion tag 0x71."
+evidence = ["E2954"]
