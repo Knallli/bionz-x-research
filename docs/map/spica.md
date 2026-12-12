@@ -4,7 +4,7 @@
 
 - **Scope:** The SPICA 2D bivariate polynomial engine windows at 0xF3810000 and 0xF3910000 (units 0 and 1), the 0xF3850000/0xF3950000/0xF3A50000 windows the av-cam driver calls APL, and the engine the QEMU models call CCNR at 0xF3850000. Covers the /usr/sabin/spica_musashi_mov_4k tap tables, the loader state at 0x6435cc38, and the two YC SPICA diagnostic reporters. Not covered: the dcv_psf deconvolution tables and the PP_Detail sharpening maths (imaging-pipeline), AIF or DFE windows outside the SPICA/APL blocks, the VPH display layer, and any optical or ISP meaning that a record does not state.
 - **Evidence span:** see record index; last reviewed 2026-12-06.
-- **Deep review:** 14 of 19 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 14 of 21 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -212,7 +212,7 @@ Do not rely on:
 
 - ~~E0880 verifies and promotes all remaining contract-complete DECOMPILED objects in P1C (tap.4k.record 0x64351e44 writer 0x639295a0 and frame-copy 0x63d3d5da), P2A (9 objects including NR_STL0/1 CLAMP 0xf301118c..198 / 0xf311118c..198 and 0x6395103a/0x63951512/0x6395162a, while keeping 0xf3011204 and 0xf3111204 LOCATED with 0 literal loads), P2B (0x6369ffcc, 0x636a9900 with 7 callers via 0x63c656d6, 0x6371483c with 7 direct BL callers), and P9R (8 objects), bringing the SPICA map from 60.75% to 97.76% (65 SPEC_READY, 2 LOCATED).~~ **SPC33** `RETRACTED` ([E0880](../evidence/0880-spica-spec-ready-register-and-function-contracts.md)); see SPC34: Strict-bar recalibration (E0886) preserves all E0863/E0874/E0880 Thumb-2 disassembly and QEMU IRQ 74/75 notes while restoring the e12aa221 strict states (3 SPEC_READY, 62 DECOMPILED, 2 LOCATED, 0 UNMAPPED; 60.75% overall) because 21 open hardware questions remain across P1A-P9R.
 
-## Record index (19 files)
+## Record index (21 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -237,3 +237,5 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E1931](../evidence/1931-avcam-9r-apl-tags.md) |  | `av-cam.bin` Shard 9R `APL*` Residue Tags (APL, APL_ADDR, APL_ESR, APL_REF, APL_TAR) |  | [E1888](../evidence/1888-avcam-yc-reference-and-target-records.md) corrects the reference and target layouts below. Its 250 original-instruction windows include banks 0 and 1. The reference initializer starts at `0x63752`… |
 | [E2128](../evidence/2128-avcam-native-spica-zoom-and-noise-report-text.md) |  | Native text of the SPICA tap, zoom and noise reports | yes | The corrected stock index contains two tagged strings for Zoom and one for Vol. The noise format contains both tags. Its automatic function-to-string index misses both addresses. The membership check resolves the origina… / Save the scripts together and use Python with assertions enabled, Unicorn 2.1.4 and Capstone 5.0.7. Run from the repository root with the corrected stock index and the two independently extracted inputs. The two receipts… |
 | [E6004](../evidence/6004-avcam-2f-all-22-mmio-pages-original-replay.md) | 2026-11-29 | Shard 2F — Original-Code Unicorn Replays Closing All 22 MMIO Pages (`0xF2405000`, `0xF3800000..0xF3980000`) and 13 `2F` Functions to `SPEC_READY` |  | `knowledge_map query` checked `0xf2405000` (`C17`/`E0526:qemu`), `0xf3850000` (shard notes cite `E0775`, `E0728`), `0xf3880000` (`C11`/`E0618`), and `0xf3810000` (shard notes cite `E1843`). A whole-image Thumb-2 `MOVT` s… |
+| [E9636](../evidence/9636-avcam-p1b-ccnr-completion.md) | 2026-12-12 | P1B CCNR/APL completion: setters, wrapper, block writer, dispatcher, geometry leaves replayed |  |  |
+| [E9642](../evidence/9642-avcam-weak-batch-audit.md) | 2026-12-12 | Weak-batch audit: TapStep/AIF-submit strengthened, noise/VD_Pre limits recorded |  |  |

@@ -4,7 +4,7 @@
 
 - **Scope:** Mod Loader v2 in QEMU and on cameras, command items, nested SMNU submenus, standalone SD auto-boot, the ILCE-6100 Picture Profile unlock and Mod Loader port, mod qualification, candidate 36-exposure film-roll tracking, the external ZV-E10 adapted menu, the external ILCE-6000 (CXD90014) Mods menu rows (Look, PhotonBin 6MP), the external ILCE-5000 Mods menu rows (emulator only), and the external RAM-only app runtime that runs ARC1 packages from the SD card inside im.elf.
 - **Evidence span:** see record index; last reviewed 2026-12-07.
-- **Deep review:** 0 of 74 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 0 of 79 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -431,7 +431,7 @@ Current knowledge:
 - **C9135** `PHYSICAL` On a physical ILCE-7M3 (FW 4.04) via Jiritsu SET_FILE2 RAM-only USB launch (A7M3_RAM_PERSISTENT_UNCHANGED), mlv2 (KEY_MENU_EVENT=0x15010112), HelloA7M3, HelloAction, RearLcd60fps, SLog3Ext, MovieNR, BitrateBoost (hd=100), and MenuTouchFull (Stills mode; stock Sony Video-mode touch gate blocks Video menu touch) are verified with camera logs; film_sim_live_template.c is updated with target-aware key IDs for a7m3_404 (0x64696C80) and a7c_203 (0x64588400). ([E0843](../evidence/0843-ilce-7m3-404-real-body-mlv2-and-mods-validation.md))
 - **C9137** `PHYSICAL` MenuTouchFull adds a 3rd hook on libObj.so ModelTouchPanel::setTouch (0x069f0a44 on ILCE-7M3 4.04, 0x06481544 on ILCE-7C 2.03; MWF::ObjMsg 0x3400/0x2032), Mods/My Menu tab row touch (MT_TAB_ROWS + MT_TAB_ROW + UP/DOWN/ENTER), and async tab-bar key jumps with a y<=64 tab-bar hitbox (removing the cross-thread sync_refresh fallback on My Menu/Mods; experimental left-edge back-swipe removed); verified physically on ILCE-7M3 FW 4.04 in Video mode and in Unicorn for both ilce_7m3 (3872 B) and ilce_7c_203 (3940 B). ([E0845](../evidence/0845-menu-touch-full-video-mode-mods-tab-and-back-swipe.md))
 
-## Record index (81 files)
+## Record index (87 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
@@ -483,6 +483,11 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E0898](../evidence/0898-ilce-7rm4a-113-jiritsu-mode-gate-and-service-auth.md) | 2026-12-11 | ILCE-7RM4A 1.13 first-install gate chain — `/tmp/jmode` enables Jiritsu `dlopen`, and the trust boundary is level-based Senser auth, not a payload signature |  |  |
 | [E0899](../evidence/0899-ilce-7rm4a-113-card-route-run-installer-and-qemu-revalidation.md) | 2026-12-11 | ILCE-7RM4A 1.13 SD-card `--run` installer path — upload-ready libJit.so (25 KiB) QEMU-revalidated, plus a fail-closed `--probe` |  |  |
 | [E0900](../evidence/0900-ilce-7rm4a-113-physical-run-probe-ok-card-read-eio.md) | 2026-12-11 | ILCE-7RM4A 1.13 first physical `--run` — probe/auth, `SET_FILE2` upload, launcher exec and GET_FILE2 receipt all proven on hardware; card-read fails EIO |  |  |
+| [E0901](../evidence/0901-ilce-7rm4a-113-usb-chunk-route-replaces-card-route.md) | 2026-12-11 | ILCE-7RM4A 1.13 USB-chunk route — replaces the EIO-blocked card route (offline-tested; now PROVEN on hardware — see E0902) |  |  |
+| [E0902](../evidence/0902-ilce-7rm4a-113-usb-chunk-route-physical-install-ok.md) | 2026-12-11 | ILCE-7RM4A 1.13 USB-chunk route — physical volatile install succeeds (Mods tab live) |  |  |
+| [E0903](../evidence/0903-ilce-7rm4a-113-modstablook-first-ported-mod-on-hardware.md) | 2026-12-11 | ILCE-7RM4A 1.13 — ModsTabLook is the first ported mod to run on a physical camera |  |  |
+| [filmsimulations-velvia-ilce7rm4a.jpg](../evidence/0904-filmsim-hardware/filmsimulations-velvia-ilce7rm4a.jpg) |  | attachment |  |  |
+| [E0904](../evidence/0904-ilce-7rm4a-113-filmsimulations-on-hardware.md) | 2026-12-11 | ILCE-7RM4A 1.13 — FilmSimulations runs on a physical camera (all 13 looks selectable) |  |  |
 | [E2766](../evidence/2766-mlv2-a7c-settextdirect-and-setmode-plt-offsets.md) | 2026-11-30 | Mod Loader v2 `a7c` target: the `setTextDirect` and `setMode` PLT offsets were 0x40 too low |  | Corrects the two `SET_TEXT` / `SET_MODE` rows of [E9203](../evidence/9203-ilce-7c-qemu-and-mlv2-port.md) section 2; E9203 itself is not rewritten. |
 | [E2768](../evidence/2768-ilce-7rm3a-mod-loader-v2-port.md) | 2026-12-01 | ILCE-7RM3A 8.2.6.0: Mod Loader v2 `ilce_7rm3a` target; the five sites `tools/fw_profiles` left to a person, proved from the 7RM3A files; guard, shim, core and WiFiSync load checked in Unicorn |  |  |
 | [E2770](../evidence/2770-zve10-202-mod-loader-v2-target-and-two-hand-resolved-sites.md) | 2026-12-01 | ZV-E10 2.02 Mod Loader v2 target `zv_e10`: the two sites the profile tool left to a person, resolved offline |  |  |

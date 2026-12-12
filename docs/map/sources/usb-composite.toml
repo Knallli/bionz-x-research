@@ -18,9 +18,9 @@ records = [
   "E0319-E0322",
   "E0339-E0353",
   "E0407:b1",
-  "E0900",
+  "E0900:infraremote",
 ]
-deep_reviewed = ["E0900"]
+deep_reviewed = ["E0900:infraremote"]
 
 [[entity]]
 id = "usb.liveview-source"
@@ -141,7 +141,7 @@ id = "C0268"
 entities = ["usb.ptp-pcremote"]
 status = "verified-offline"
 text = "OsalSyncRcvMsgCbUsb forwards to the asynchronous FSM. At 0xa8b6, slot 17 (0xcc) selects the default 0xaa4e. Slot 24 (0x9c) reaches 0xa9ee and calls GetLiveViewStatus. Message parameter 0x1300 sets the status. The table does not identify the external trigger."
-evidence = ["E0260", "E0263", "E0265", "E0267", "E0269", "E0270", "E0900"]
+evidence = ["E0260", "E0263", "E0265", "E0267", "E0269", "E0270", "E0900:infraremote"]
 
 [[claim]]
 id = "C11"

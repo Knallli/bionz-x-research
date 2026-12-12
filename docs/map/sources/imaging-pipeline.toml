@@ -134,7 +134,7 @@ records = [
   "E0824:ilce-7m3",
   "E0825:ilce-7m3",
   "E0826:ilce-7m3",
-  "E0902",
+  "E0902:zve10",
   "notes/zve10-color-pipeline/zve10-four-stage-color-pipeline.md",
   "notes/zve10-color-pipeline/zve10-native-color-porting-reference.md",
   "notes/zve10-color-pipeline/zve10-offline-look-model-and-fitting.md",
@@ -783,7 +783,7 @@ records = [
   "E2668",
   "E2669",
 ]
-deep_reviewed = ["E0902"]
+deep_reviewed = ["E0902:zve10"]
 
 [[entity]]
 id = "img.color-q18"
@@ -6656,7 +6656,7 @@ id = "C8169"
 entities = ["img.cc-lut"]
 status = "verified-offline"
 text = "Three ZV-E10 2.02 grid calls target offset 0x539280 (VA 0x63AFF280). The axes, 405-node permutation and chroma tables match the ILCE-6400 2.00 updater. Both pairs of readers passed 1,286 cases per build in Unicorn. Mode selection and effects on camera pixels remain open."
-evidence = ["E0902"]
+evidence = ["E0902:zve10"]
 
 [[claim]]
 id = "C8170"

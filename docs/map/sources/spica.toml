@@ -31,11 +31,13 @@ records = [
   "E0874",
   "E0880",
   "E0886",
-  "E0901",
+  "E0901:yc-clamp",
   "E1816",
   "E1931",
   "E2128",
   "E6004",
+  "E9636:avcam",
+  "E9642:avcam",
 ]
 deep_reviewed = [
   "E0602:sabin",
@@ -49,7 +51,7 @@ deep_reviewed = [
   "E0874",
   "E0880",
   "E0886",
-  "E0901",
+  "E0901:yc-clamp",
   "E1816",
   "E2128",
 ]
@@ -405,7 +407,7 @@ id = "SPC35"
 entities = ["spica.unit"]
 status = "verified-offline"
 text = "In both P2A diagnostic routines the ARC clamp arguments are words loaded from 0xf301118c..0xf3011198 and 0xf311118c..0xf3111198. NR_STL clamp uses 0xf3014a00..0xf3014a0c and 0xf3114a00..0xf3114a0c. NR_STL offset uses 0xf3000684 and 0xf3100684. These are logger inputs only."
-evidence = ["E0901"]
+evidence = ["E0901:yc-clamp"]
 
 [[claim]]
 id = "SPC27"
@@ -442,7 +444,7 @@ id = "SPC36"
 entities = ["spica.unit"]
 status = "verified-offline"
 text = "The YC HEAD diagnostic at 0x6395103a logs via 0x6393ff0c. E0874 found no literal loads of 0xf3011204 or 0xf3111204. The words at 0xf301118c..0xf3011198 and 0xf311118c..0xf3111198 feed the ARC clamp diagnostics (E0901)."
-evidence = ["E0874", "E0901"]
+evidence = ["E0874", "E0901:yc-clamp"]
 
 [[claim]]
 id = "SPC31"
@@ -496,7 +498,7 @@ id = "F03"
 title = "4K 3:2 Open Gate YC_PIN handoff"
 state = "in-progress"
 entities = ["spica.yc-pin", "spica.unit"]
-evidence = ["E0604", "E0605", "E0845:avcam", "E0846:avcam", "E0863", "E0869:spica", "E0901"]
+evidence = ["E0604", "E0605", "E0845:avcam", "E0846:avcam", "E0863", "E0869:spica", "E0901:yc-clamp"]
 next = """E0869 decodes all 3 P2B YC_PIN functions (0x6369ffcc, 0x636a9900, 0x6371483c) and E0901 corrects the ARC and NR_STL clamp labels. Trace the indirect caller/vtable behind VphUpdateYuvCall 0x6371483c, ApiYcPinNoBase reply [sp+0x10], and the ENC_WAIT_ENCODE advance trigger."""
 
 [[frontier]]
