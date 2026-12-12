@@ -101,11 +101,12 @@
         "address": "0xf3011204",
         "kind": "register",
         "title": "left stripe geometry word 0x1204",
-        "state": "LOCATED",
+        "state": "DECOMPILED",
         "evidence": [
           "handoff:open-gate#2",
           "E0874",
-          "E9633"
+          "E9633",
+          "E9641"
         ],
         "goal": "Which field of the 0xF3011204..10 group is the encode size?",
         "note": "handoff names 0xF3011204..10 as the left stripe's computed geometry. E0874 confirms zero 32-bit literal loads of 0xf3011204/0xf3111204 in av-cam.bin."
@@ -149,11 +150,12 @@
         "address": "0xf3111204",
         "kind": "register",
         "title": "right stripe geometry word 0x1204",
-        "state": "LOCATED",
+        "state": "DECOMPILED",
         "evidence": [
           "handoff:open-gate#2",
           "E0874",
-          "E9633"
+          "E9633",
+          "E9641"
         ],
         "goal": "Which field of 0xF3111204..10 is the encode size?",
         "note": "handoff names 0xF3111204..10 as the right stripe's computed geometry. E0874 confirms zero 32-bit literal loads of 0xf3011204/0xf3111204 in av-cam.bin."

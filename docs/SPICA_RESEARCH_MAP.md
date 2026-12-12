@@ -114,14 +114,14 @@ record pins their address; the questions below remain open.
 
 - image sha256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` (16,674,456 B), ORIL base `0x635c6000`
 - scope: 7 windows, 12 measured MMIO pages, 2 tags, 35 anchors, 18 functions
-- **overall maturity 97.76 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 2, DECOMPILED: 0, SPEC_READY: 65
+- **overall maturity 98.81 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 0, DECOMPILED: 2, SPEC_READY: 65
 
 | Shard | Phase | Owner | Items | Functions | UNMAPPED | LOCATED | DECOMPILED | SPEC_READY | Maturity |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `P1A_spica_core` | 1 | unassigned | 13 | 3 | 0 | 0 | 0 | 16 | 100.00 % |
 | `P1B_ccnr_block` | 1 | unassigned | 17 | 9 | 0 | 0 | 0 | 26 | 100.00 % |
 | `P1C_open_scope` | 1 | unassigned | 1 | 0 | 0 | 0 | 0 | 1 | 100.00 % |
-| `P2A_dual_stripe_split` | 2 | unassigned | 8 | 3 | 0 | 2 | 0 | 9 | 86.36 % |
+| `P2A_dual_stripe_split` | 2 | unassigned | 8 | 3 | 0 | 0 | 2 | 9 | 92.73 % |
 | `P2B_yc_pin_handoff` | 2 | unassigned | 3 | 0 | 0 | 0 | 0 | 3 | 100.00 % |
 | `P2C_open_scope` | 2 | unassigned | 0 | 0 | 0 | 0 | 0 | 0 | 0.00 % |
 | `P9R_residue` | 2 | unassigned | 7 | 3 | 0 | 0 | 0 | 10 | 100.00 % |
