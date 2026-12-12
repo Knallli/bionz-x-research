@@ -87,28 +87,30 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
     ),
     BuiltinModSpec(
         id="arrivederci",
-        title="Arrivederci (ARRI Classic Look)",
+        title="Arrivederci Live (2D Cinema & Aerochrome LUTs)",
         filename="Arrivederci.mod",
-        summary="ARRI LogC3 Classic tone curve (EC record 31) and fitted Q10 color matrix for S-Log3 / S-Gamut3.Cine.",
+        summary="Live-View 60 fps 2D preset selector: Phantom G4 (5 variants), ARRI Classic, S-Cinetone, and Aerochrome.",
         details=(
-            "Replaces S-Log3 tone curve and Movie S-Gamut3.Cine matrix (entry B8) when toggled ON in the "
-            "camera Mods tab. Applies on menu exit under Mod Loader v2."
+            "2D category + vertical sub-variant drawer with 60 fps zero-flicker OSD and live 3-stage "
+            "ISP commit (EC gamma, B8 3x3 matrix, 5x9x9 YCbCr 3D LUT) for S-Log3 / S-Gamut3.Cine."
         ),
-        status="usable",
+        status="verified",
         target_note="ILCE-6400 (FW 2.00) · Movie PP S-Log3",
         candidate_paths=(
+            "mods/arri_isp/arrivederci/ArrivederciLive.mod",
             "bundled_mods/Arrivederci.mod",
             "mods/arri_isp/arrivederci/Arrivederci.mod",
         ),
         artifact_globs=(
+            "artifacts/tests/arrivederci-live-build-*/Arrivederci.mod",
             "artifacts/tests/arrivederci-v3-build-*/Arrivederci.mod",
             "artifacts/tests/arrivederci-v2-build-*/Arrivederci.mod",
         ),
         exclusive_group="movie_slog3",
         requires_ack=True,
         warning=(
-            "Turn Arrivederci OFF in camera MENU -> Mods before power-off "
-            "(color matrix persists in Backup.bin)."
+            "Select 0: STOCK (OFF) in Arrivederci before power-off "
+            "(B8 color matrix persists in Backup.bin)."
         ),
     ),
     BuiltinModSpec(
@@ -149,6 +151,29 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
         unavailable_reason=(
             "ModsTabLook.mod is not built on disk yet (build via WSL: "
             "mods/mods_tab_look/build_mtl_v2_wsl.sh)."
+        ),
+    ),
+    BuiltinModSpec(
+        id="open_gate_v3",
+        title="Open Gate 3:2 (5.1K 4K + 1080p M10)",
+        filename="OpenGate.mod",
+        summary="Camera-verified Path A 3:2 Open Gate Movie recording (5.1K -> 3840x2160 & 1080p M10) with live 3:2 DAR metadata.",
+        details=(
+            "Unified SMOD v2 + SMNU submenu + live libmpr.so tkhd 3:2 DAR hook. Keeps encoder canvas "
+            "stock (3840x2160 / 1920x1080) for zero stutter or seam; compatible with Arrivederci and Cine422."
+        ),
+        status="verified",
+        target_note="ILCE-6400 (FW 2.00) · Camera Verified",
+        candidate_paths=(
+            "bundled_mods/OpenGate.mod",
+            "mods/opengate_v3/OpenGate.mod",
+        ),
+        artifact_globs=("artifacts/tests/og-v3-*/OpenGate.mod",),
+        exclusive_group="open_gate",
+        requires_ack=True,
+        warning=(
+            "Requires ILCE-6400 FW 2.00 (8.2.6.0). Keeps encoder canvas stock with live 3:2 DAR; "
+            "turn OFF before switching to other Open Gate mods."
         ),
     ),
     BuiltinModSpec(
@@ -426,6 +451,29 @@ BUILTIN_RUNTIME_MODS_ILCE6400A: tuple[BuiltinModSpec, ...] = (
             "mods/ilce_6400a/RearLcd60fps.mod",
         ),
         artifact_globs=("artifacts/tests/rlcd60-ilce6400a*/RearLcd60fps.mod",),
+    ),
+    BuiltinModSpec(
+        id="open_gate_v3",
+        title="Open Gate 3:2 (5.1K 4K + 1080p M10)",
+        filename="OpenGate.mod",
+        summary="Camera-verified Path A 3:2 Open Gate Movie recording (5.1K -> 3840x2160 & 1080p M10) with live 3:2 DAR metadata.",
+        details=(
+            "Unified SMOD v2 + SMNU submenu + live libmpr.so tkhd 3:2 DAR hook. Keeps encoder canvas "
+            "stock (3840x2160 / 1920x1080) for zero stutter or seam; compatible with Arrivederci and Cine422."
+        ),
+        status="verified",
+        target_note="ILCE-6400 (FW 2.00) · Camera Verified",
+        candidate_paths=(
+            "bundled_mods/OpenGate.mod",
+            "mods/opengate_v3/OpenGate.mod",
+        ),
+        artifact_globs=("artifacts/tests/og-v3-*/OpenGate.mod",),
+        exclusive_group="open_gate",
+        requires_ack=True,
+        warning=(
+            "Requires ILCE-6400 FW 2.00 (8.2.6.0). Keeps encoder canvas stock with live 3:2 DAR; "
+            "turn OFF before switching to other Open Gate mods."
+        ),
     ),
     BuiltinModSpec(
         id="open_gate_sensor",
@@ -1561,8 +1609,12 @@ def build_catalog(
     for spec in specs:
         resolved = None
         if spec.id == "arrivederci" and target_id == "ilce_6400":
-            resolved = find_arrivederci_v5(root=base_root, data_dir=d_dir, bundle_dir=b_root)
-        if resolved is None:
+            resolved = _resolve_mod_candidate(spec, base_root, base_root, d_dir=d_dir, target_id=target_id)
+            if resolved is None:
+                resolved = find_arrivederci_v5(root=base_root, data_dir=d_dir, bundle_dir=b_root)
+            if resolved is None:
+                resolved = _resolve_mod_candidate(spec, base_root, b_root, d_dir=d_dir, target_id=target_id)
+        else:
             resolved = _resolve_mod_candidate(spec, base_root, b_root, d_dir=d_dir, target_id=target_id)
         smod_dict = None
         available = resolved is not None
@@ -1594,6 +1646,10 @@ def build_catalog(
                     f"SHA-256 {ARRIVEDERCI_V5_ASSET['sha256'][:8]}...). "
                     "Runs RAM-only through Mod Loader v2; toggle OFF before power-off."
                 )
+            elif (int(smod_dict.get("flags", 0)) & 16) != 0 and int(smod_dict.get("hook_count", 0)) >= 2:
+                release_version = "live-v3"
+                status = "verified"
+                update_available = None
             else:
                 release_version = "legacy"
                 update_available = "v5 (click Download / Prepare Tools in Tools & Setup)"

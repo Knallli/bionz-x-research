@@ -265,9 +265,11 @@
       const verStr = smod.version ? `SMOD v${smod.version}` : "Unavailable";
       const shaShort = smod.sha256 ? `${smod.sha256.slice(0, 12)}...` : "N/A";
       const sizeStr = smod.file_size ? `${smod.file_size} B` : "N/A";
-      const releasePill = mod.release_version === "v5"
-        ? `<span class="pill pill-verified">v5</span>`
-        : (mod.update_available ? `<span class="pill pill-flash" title="${esc(mod.update_available)}">Update: v5</span>` : "");
+      const releasePill = mod.release_version === "live-v3"
+        ? `<span class="pill pill-verified">Live v3</span>`
+        : (mod.release_version === "v5"
+          ? `<span class="pill pill-verified">v5</span>`
+          : (mod.update_available ? `<span class="pill pill-flash" title="${esc(mod.update_available)}">Update: v5</span>` : ""));
       const flagshipPill = mod.flagship ? `<span class="pill pill-flagship">Flagship</span>` : "";
       const deviceTestedPill = mod.device_tested ? `<span class="pill pill-verified">Device Tested</span>` : "";
       const authorPill = mod.author ? `<span class="pill pill-muted">by ${esc(mod.author)}</span>` : "";
