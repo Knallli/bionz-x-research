@@ -1,5 +1,5 @@
 # Hypothesis table for frontier F31 (format: review recommendation 5; checker:
-# Renumbered from F30 on 2026-12-09: F30 was already the map frontier for the panel-reverse mode origin (E9618, E9622); ids are never reused. Commits 3b1f4ac5e, f6f7543f4 and 5cc4cc1f1 and note E9646/E9647 call this table F30.
+# Renumbered from F30 on 2026-12-09: F30 was already the map frontier for the panel-reverse mode origin (E9618, E9622); ids are never reused. Commits 3b1f4ac5e, f6f7543f4 and 5cc4cc1f1 and the working notes and gate file cited in E9646/E9647 call this table F30.
 # python -m tools.research.frontier_check). One row per candidate explanation; a refuted
 # or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
 # note:E1234 = research note whose record is pending.
@@ -8,14 +8,13 @@
 # Opened by E9646 from F29: with cp-vph-pnl-frame=on (emulators 29f2326) the AP leaves AWAIT<1>
 # without a probe (E9644) and the F29 release path runs.
 
-# Owner decision 2026-12-10: the CP Backup overlay ...-6cB-ms.bin (sha256 e6229f49..., E9768) is the default
-# co-sim Backup input and the e9768k-* rungs (e9768k-e33001, e9768k-e34002) are the current lineage of this
-# frontier; preset e9768k-head (bins/camv-d6ea5f05, cp-vph-pnl-frame=on, cp-camv-sync=on). The older rungs
-# (e9590, f085-*) stay as history and load only with --cp-backup 6cB.
+# The E9768 overlay ms (e6229f49...) was the first mode-sequencer input.
+# E9772 uses ms-lg (942a3723...) with e9772-head. Earlier e9768k, e9770r and
+# e9771r rungs need their own preset or --cp-backup ms. Use 6cB for e9590 and f085-*.
 
 [frontier]
 id = "F31"
-statement = "With cp-vph-pnl-frame=on, the co-sim from rung e9590 originally ran to epoch 40715 and stopped when the AP link socket refused bytes during the first big Icdt OSD transfer (transport backlog, F31-H1; fixed by emulators b879ffa + prism-research af1b95fa0, friction F-142). The fix run f142-r1 (binary bins/f142-2c928aee, --stop-at-epoch 80000) reached epoch 80000 with zero refusals and no boundary backlog. The CP osdTrans consumer now runs fully (11 transfers consumed, E9649). Current stop: the AP re-sends the same OSD batch about every 5.6 s (epochs 40703..75341) while the CP returns byte-identical status - the OSD exchange completes but produces no displayed/composed content (F31-H8). E9767: from rung e9590 the AP does start the rec-still transition (~35105) and stalls on the CP reply of command 0x409D, which needs the camera V event on unit 0 (F31-H12); with the opt-in model cp-camv-sync (F31-H13) the reply is sent and the AP stalls next in the capcon request 0x3003 (F31-H14). E9768: that request failed because the CP mode-sequencer table had no configuration rows (six Backup items absent from map A); with the map-B values added ([A] input 6cB-ms, cold run e9768-k1) the sequencer accepts 0 -> 2 and sends twelve module commands. E9769, current stop (F31-H15): module 1 (ImagingMain) never answers command 0x05 because the MTG clock change is never scheduled; the MTG task waits for SYS_EVENT class 7, which only INTID 0xCA / 0xCD (REF_HD_X2 / REF_24_X2) produce, and nothing raises them. E9770: the retail firmware programs MTG_REG_REF_HD / REF_24 (frame period in 54 MHz clocks) and expects class 7 every half frame period; with the opt-in model cp-mtg-ref-tick (emulators d27de0c, run e9770-r1 from rung e9768k-e34002) both reference interrupts run and class 7 reaches genlock and MTG::FinishChangeClock, but the MTG mailbox 0xC001BD is still not served: the SYS_EVENT state byte 0x1A16D46 stays 0 because no op 3 arrives (F31-H16, current stop)."
+statement = "F31-H18 is open. [O] The E9646 link backlog was fixed (H1). In E9771 the AP sent SYS_EVENT ops 3 and 4 and the mode sequencer advanced (H16). E9772 identified module index 2 as module 3 (H17). With the ms-lg Backup overlay and modelled empty mount [A], cold co-sim e9772-c1 [O] reached LIF state 0x13 with sub-state 0xB. Rung e9772c-e36004 shows module 3 answering 0x320 to 0x323. [O-neg] No CapconReply was seen in epochs 1..38000. [U] What moves the sub-state at 0x194FD18 to 8? [O, static] The event-1 path also requires byte 0x194FD49 to be 1 and 0x3FE3C0 to return 2."
 updated = "2026-12-10"
 facts = ["E9552", "E9594", "E9644", "E9646", "note:E9649", "note:E9650", "E9661", "E9663", "E9664", "E9665", "E9666", "E9667", "E9668", "E9669", "E9670", "E9671", "E9750", "E9755", "E9767", "E9768", "E9769", "E9770", "E9771", "E9772"]
 

@@ -58,12 +58,15 @@ ARM64** build tools (it embeds driver installers for x86, x64 and ARM64), 7-Zip 
 ```bash
 bash scripts/build_look_lab_release.sh --skip-tests
 bash installer/linux/package_linux.sh --app look-lab --version 0.1.0          # Linux
-# macOS universal: also build the other slice, then give both binaries
+# Universal macOS build on Intel with the arm64 Rust target installed
 (cd apps/isp-studio && cargo build --release -p bionz-app --target aarch64-apple-darwin)
 bash installer/macos/package_dmg.sh --app look-lab --version 0.1.0 \
   --binary dist/BIONZ-Look-Lab-macos-x64/bionz-look-lab \
   --binary apps/isp-studio/target/aarch64-apple-darwin/release/bionz-look-lab
 ```
+
+On Apple silicon use `macos-arm64` for the native bundle and `x86_64-apple-darwin`
+for the second Cargo target and its path.
 
 **Look Lab, Windows**: `scripts\build_look_lab_release.ps1 -SkipTests`, then
 `ISCC /DAppVersion=0.1.0 installer\BIONZ-Look-Lab.iss`.

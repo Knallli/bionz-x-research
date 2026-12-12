@@ -33,7 +33,7 @@
           "0x637514de",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "map:spica#SPC05",
@@ -41,7 +41,8 @@
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3850000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3850000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -58,7 +59,7 @@
           "0x637515be",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "map:spica#SPC05",
@@ -66,7 +67,8 @@
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3851000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3851000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -80,14 +82,15 @@
           "0x63751296",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0851",
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3950000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3950000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -101,14 +104,15 @@
           "0x63751296",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0851",
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3951000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3951000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -122,14 +126,15 @@
           "0x63751296",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0851",
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3a50000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3a50000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -143,14 +148,15 @@
           "0x63751296",
           "0x6375160a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0851",
           "E0856",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Name the registers on 0xf3a51000 and the write order the block needs.",
         "note": "E0851/E0856/E0874 decode 3-bank APL programmers over 0xf3a51000 (+0x0000/+0x0200/+0x0700/+0x0d00/+0x0e00/+0x1000..+0x1f00); CCNR geometry (+0x24..+0x4a4) lives on 0xf3850000. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -163,13 +169,14 @@
         "address": "0xf3850024",
         "kind": "register",
         "title": "CCNR word @0xf3850024",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "map:spica#SPC06",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Read this word in a stock recording and test the hypothesis that it is the output width; 0x780 was read on ILCE-7RM4A 1.13.",
         "note": "+0x24 read 0x780 (1920) during movie recording (SPC05). E0856: written by APL 3-bank setter 0x6374f9cc (str r0, [r3, #0x24] on 0xf3850000) and paired in 0x64529adc (0x40539). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -179,12 +186,13 @@
         "address": "0xf3850028",
         "kind": "register",
         "title": "CCNR output height",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Confirm height; 0x438 read on ILCE-7RM4A 1.13.",
         "note": "+0x28 read 0x438 (1080); semantics are SPC06 inference. E0856: written by APL 3-bank setter 0x6374f9f4 (str r0, [r3, #0x28] on 0xf3850000) and paired in 0x64529ae8 (0x4053a). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -194,12 +202,13 @@
         "address": "0xf385002c",
         "kind": "register",
         "title": "CCNR output pitch",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Confirm pitch; 0x780 and a still-capture pitch of 0 both appear.",
         "note": "+0x2C read 0x780; still capture programs pitch 0 (SPC05/SPC06). E0856: written by APL 3-bank setter 0x6374fa1c (str r0, [r3, #0x2c] on 0xf3850000) and paired in 0x64529af4 (0x4053b). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -209,12 +218,13 @@
         "address": "0xf38504a4",
         "kind": "register",
         "title": "CCNR panel luma plane",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Does +0x4A4 rotate through the six VPH ch51 planes one per frame?",
         "note": "+0x4A4 cycled through the six VPH ch51 luma planes (SPC05). E0856: written by APL 3-bank setter 0x63750578 (str r0, [r3, #0xa4] on 0xf3850400) and paired in 0x6452aae0 (0x405b3). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -224,13 +234,14 @@
         "address": "0xf3850418",
         "kind": "register",
         "title": "CCNR word @0xf3850418",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "map:spica#SPC06",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Read +0x418 in a stock recording and test the hypothesis that it feeds a SRAM input strip; is it 0xFE060000 or a moving address?",
         "note": "+0x418/+0x428 read 0xFE060000/0xFE073B00 swapping (SPC05). E0856: written by APL 3-bank setter 0x63750180 (str r0, [r3, #0x18] on 0xf3850400) and paired in 0x6452a840 (0x4059a). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -240,12 +251,13 @@
         "address": "0xf3850428",
         "kind": "register",
         "title": "CCNR SRAM input strip B",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Which frame feeds +0x428, and what is the strip stride?",
         "note": "pairs with +0x418; values above (SPC05). E0856: written by APL 3-bank setter 0x63750220 (str r0, [r3, #0x28] on 0xf3850400) and paired in 0x6452a858 (0x4059e). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -255,12 +267,13 @@
         "address": "0xf3850420",
         "kind": "register",
         "title": "CCNR alternating frame 0",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Is +0x420 an input or the noise-reduction reference?",
         "note": "+0x420 alternated between 0x1F1B6800 and 0x1F33AC00 (SPC05). E0856: written by APL 3-bank setter 0x637501d0 (str r0, [r3, #0x20] on 0xf3850400) and paired in 0x6452a7bc (0x4059c). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -270,12 +283,13 @@
         "address": "0xf385042c",
         "kind": "register",
         "title": "CCNR alternating frame 1",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Is +0x42C the other member of the alternating pair?",
         "note": "alternates with +0x420 (SPC05). E0856: written by APL 3-bank setter 0x63750248 (str r0, [r3, #0x2c] on 0xf3850400) and paired in 0x6452a7d4 (0x4059f). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -285,12 +299,13 @@
         "address": "0xf3850450",
         "kind": "register",
         "title": "CCNR auxiliary frame word",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC05",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "What third address does +0x450 hold, and why three?",
         "note": "+0x450 alternates with the pair (SPC05); E0856: written by APL 3-bank setter 0x63750360 (str r0, [r3, #0x50] on 0xf3850400) and paired in 0x6452aa8c (0x405a6); semantics open (F04). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -300,12 +315,13 @@
         "address": "0x6374f904",
         "kind": "function-range",
         "title": "APL sub-function 0x6374f904",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0856",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "What does this sub-function compute, and which bank does it pick?",
         "note": "E0856 decodes 0x6374f904..0x63751294 as 40-byte 3-bank (0xf385/0xf395/0xf3a5) single-word setters over 6 page bases (0x0000/0x0100/0x0400/0x0500/0x0600/0x1c00), disjoint from the 9 E0825 CCNR addresses at 0x64529adc..0x6452aae0. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -315,12 +331,13 @@
         "address": "0x63751294",
         "kind": "function-range",
         "title": "APL sub-function block 0x63751294..0x63751ff4",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC03",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9636"
         ],
         "goal": "Which coefficient-table branch does each selector branch take?",
         "note": "E0851/E0874 decode 0x63751294..0x63751ff4: 3-bank wrappers (+0x1100..+0x1400), bfi 10-pair writers (+0x0200/+0x1000), 5-block LUT memcpy (+0x1800..+0x1f00), +0x0000/+0x1800 writer (0x637516bc), +0x0d00 single-word setters (0x63751724..0x63751dea), four 16-word +0x0e00 writers (0x63751dec..0x63751f96), and +0x0700 status OR-reader (0x63751f98). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -331,8 +348,8 @@
     "total": 9,
     "unmapped": 0,
     "located": 0,
-    "decompiled": 9,
-    "spec_ready": 0,
+    "decompiled": 0,
+    "spec_ready": 9,
     "entry_points": [
       "0x6374f870",
       "0x63751296",
@@ -347,73 +364,82 @@
     "credit": [
       {
         "va": "0x6374f870",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "0x24-byte callback table dispatcher (0x6374c9d8 -> 0x635dd6a4); no direct F385/F395/F3A5 literals."
       },
       {
         "va": "0x63751296",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "3-bank APL wrapper programming +0x1100/+0x1200/+0x1300/+0x1400 across 0xf385/0xf395/0xf3a5."
       },
       {
         "va": "0x6375144a",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x63751448: 3-bank bfi 10-pair byte writer to +0x0200 (+0x00 word offset)."
       },
       {
         "va": "0x63751492",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x63751490: 3-bank bfi 10-pair byte writer to +0x0200 (+0x0C word offset)."
       },
       {
         "va": "0x637514de",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x637514dc: 3-bank bfi 10-pair byte writer to +0x0200 (+0x18 word offset)."
       },
       {
         "va": "0x6375152a",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x63751528: 3-bank bfi 10-pair byte writer to +0x1000 (+0x00 word offset)."
       },
       {
         "va": "0x63751572",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x63751570: 3-bank bfi 10-pair byte writer to +0x1000 (+0x0C word offset)."
       },
       {
         "va": "0x637515be",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "Thumb entry 0x637515bc: 3-bank bfi 10-pair byte writer to +0x1000 (+0x18 word offset)."
       },
       {
         "va": "0x6375160a",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9636"
         ],
         "note": "3-bank 5-block LUT memcpy (0x3E0 B total into +0x1800/+0x1900/+0x1A00/+0x1B00/+0x1F00)."
       }

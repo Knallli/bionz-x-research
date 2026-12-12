@@ -137,9 +137,32 @@ JIRITSU_RAM_TARGETS: dict[str, JiritsuRamTarget] = {
         card_route=True,
         ok_markers=A7RM4A_OK_MARKERS,
         err_markers=A7RM4A_ERR_MARKERS,
-        # Not physically verified on the 7RM4A: the GET_FILE2 parent-traversal receipt read. --run
-        # uses a quiet wait by default; --poll-receipt is opt-in and warns.
-        get_file2_parent_traversal_verified=False,
+        # E0900: the GET_FILE2 parent-traversal receipt read (../../tmp_bt/mlv2/receipt) now succeeded
+        # on a physical 7RM4A (41-attempt --poll-receipt returned the launcher receipt), so this is
+        # verified. The card route itself is blocked on hardware: the on-camera SD read fails EIO
+        # (E0900 §4), which is why the ilce_7rm4a_usb route below exists.
+        get_file2_parent_traversal_verified=True,
+    ),
+    "ilce_7rm4a_usb": JiritsuRamTarget(
+        target_id="ilce_7rm4a_usb",
+        model_name="ILCE-7RM4A",
+        msc_pid=0x0D9D,
+        service_pid=0x0336,
+        default_chunk_bytes=16000,  # same Senser era / cap as the proven 7M3 USB route (E0811)
+        max_single_packet_bytes=64 * 1024,
+        quiet_wait_s=5.0,
+        cmd_mask=0x4000,  # same code map as the card target (E0897)
+        # USB-chunk route (NOT card_route): the dlopened libJit.so (built -DMLV2_RAM_KIT_USB) mounts
+        # /tmp_bt and runs ram_launch_ilce7m3_usb.sh, which reassembles MLV2.TAR from p000..pNNN chunks
+        # the host pushes over SET_FILE2 into ../../tmp_bt/mlv2 -- no SD read, so it avoids the E0900
+        # service-mode EIO. Markers are the shared USB launcher's A7M3_RAM_* set (A7M3_RAM_USB_DONE).
+        card_route=False,
+        ok_markers=TERMINAL_OK_MARKERS,
+        err_markers=TERMINAL_ERR_MARKERS,
+        # E0900: parent-traversal file ops into the loader's /tmp_bt proven on hardware (receipt read).
+        # The chunk-push write direction reuses the same SET_FILE2 + traversal; first 7RM4A USB --run
+        # is still unproven until executed.
+        get_file2_parent_traversal_verified=True,
     ),
 }
 
@@ -147,7 +170,9 @@ JIRITSU_RAM_TARGETS: dict[str, JiritsuRamTarget] = {
 def get_jiritsu_target(target_id: str) -> JiritsuRamTarget:
     norm = {"a7c_203": "ilce_7c_203", "a7m3": "ilce_7m3", "a7iii": "ilce_7m3",
             "a7rm4a": "ilce_7rm4a", "a7r4a": "ilce_7rm4a", "a7riv": "ilce_7rm4a",
-            "ilce_7rm4a_113": "ilce_7rm4a"}.get(
+            "ilce_7rm4a_113": "ilce_7rm4a",
+            "a7rm4a_usb": "ilce_7rm4a_usb", "a7r4a_usb": "ilce_7rm4a_usb",
+            "a7riv_usb": "ilce_7rm4a_usb", "ilce_7rm4a_113_usb": "ilce_7rm4a_usb"}.get(
         target_id.strip().lower().replace("-", "_"),
         target_id.strip().lower().replace("-", "_"),
     )
@@ -570,6 +595,52 @@ def _run_stage2_upload(
     }
 
 
+def _run_stage2_getfiles(spec: JiritsuRamTarget, paths: list[str]) -> dict[str, Any]:
+    """Read-only diagnostic: enter the Jiritsu layer (auth + MOUNT) and GET_FILE2 each path, then
+    unmount. Uploads nothing and dlopens nothing, so it never triggers the loader (no /tmp_bt mount
+    guard) nor disturbs a running install. Used to pull on-camera logs after an install, e.g.
+    ../../tmp_bt/mods/mod_loader.log and ../../tmp_bt/mods/film_sim_live.log."""
+    t0 = time.monotonic()
+    stack = _load_usb_stack()
+    pids = _scan_sony_pids(stack)
+    if spec.service_pid not in pids:
+        raise RuntimeError(f"Service device {spec.service_pid:#06x} not found in get-file stage")
+    svc_dev = pids[spec.service_pid]
+    svc_auth = None
+    auth_started = False
+    senser = None
+    mounted = False
+    files: dict[str, Any] = {}
+    try:
+        _claim_if0(stack, svc_dev)
+        svc_auth = stack["SonySenserAuthDevice"](stack["GenericUsbDriver"](stack["UsbBackend"](svc_dev)))
+        svc_auth.start()
+        auth_started = True
+        svc_auth.authenticate()
+        time.sleep(0.5)
+        senser = stack["SonySenserDevice"](svc_auth.driver)
+        _jiritsu_cmd(senser, JIRITSU_MOUNT, b"\x00\x00", cmd_mask=spec.cmd_mask)
+        mounted = True
+        for path in paths:
+            try:
+                raw = _get_file2(senser, path, cmd_mask=spec.cmd_mask)
+                files[path] = _strip_receipt_preamble(raw).decode("utf-8", "replace")
+            except Exception as exc:
+                files[path] = {"error": str(exc)}
+    finally:
+        try:
+            if mounted and senser is not None:
+                try:
+                    _jiritsu_cmd(senser, JIRITSU_MOUNT, b"\x00\x01", cmd_mask=spec.cmd_mask)
+                except Exception:
+                    pass
+            if svc_auth is not None and auth_started:
+                svc_auth.stop()
+        finally:
+            stack["usb_util"].dispose_resources(svc_dev)
+    return {"target_id": spec.target_id, "files": files, "elapsed_s": round(time.monotonic() - t0, 3)}
+
+
 def _run_stage2_probe(spec: JiritsuRamTarget) -> dict[str, Any]:
     """Safest possible on-camera check: enter the service transport, send JIRITSU_MOUNT, then
     immediately unmount. Uploads nothing and dlopens nothing. It answers one question only -- does
@@ -635,6 +706,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", action="store_true", help="Execute against physical USB camera (default: --check offline preflight)")
     ap.add_argument("--probe", action="store_true",
                     help="Safe on-camera check: enter service mode + JIRITSU_MOUNT + unmount, upload/dlopen nothing")
+    ap.add_argument("--get-file", action="append", default=[], metavar="REMOTE_PATH",
+                    help="Read-only: GET_FILE2 these paths (e.g. ../../tmp_bt/mods/mod_loader.log) and print. "
+                         "Enters service mode + MOUNT, uploads/dlopens nothing; use after an install to pull logs.")
     ap.add_argument("--_stage2", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
 
@@ -648,6 +722,18 @@ def main(argv: list[str] | None = None) -> int:
         result["timings_s"] = timings
         print(json.dumps(result, indent=2))
         return 0 if result["jiritsu_mount_ok"] else 2
+
+    if a.get_file:
+        if not spec.get_file2_parent_traversal_verified:
+            ap.error(f"GET_FILE2 parent traversal is not verified for {spec.target_id}")
+        from tools.camera_debugger import host_lock
+        timings = {}
+        with host_lock():
+            _run_stage1_enter_service(spec, timings)
+            result = _run_stage2_getfiles(spec, a.get_file)
+        result["timings_s"] = timings
+        print(json.dumps(result, indent=2))
+        return 0
 
     if a.archive is None or a.libjit is None:
         ap.error("--archive and --libjit are required unless --probe")

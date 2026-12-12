@@ -2,17 +2,21 @@
 
 **Target:** Sony **a7 III (`ILCE-7M3`)** on **Firmware 4.04 ONLY** (`MENU -> Setup -> Version`). Do **not** run on any other camera model or firmware version.
 
-## What Is Included
+## Included in the linked SD tester pack
 - **Mod Loader v2** (RAM-only, with built-in persistent-state lock)
 - **`ModsTabLook`** (auto-ON teal `MODS` tab icon)
 - **`MenuTouchFull`** (full touch navigation in `MENU`)
 - **`Arrivederci`** (S-Log3 EC gamma only: 96 `u16` of record 31 at PA `0x03E7D90C`, RAM-only, no `Backup.bin` write; the matrix / 3D LUT / sabin layers of the a6400 build are not ported, see [E0868](../../docs/evidence/0868-ilce-7m3-404-cine422-address-audit-and-arrivederci-scope.md))
 - **`HelloA7M3`** (safe canary toggle)
 
-## 100% Reversible by Battery Pull
+## Persistent-state check
 - Nothing is written to `/etc/ld.so.preload`, `/setting`, or `Backup.bin`.
-- A built-in persistent-state lock automatically disables all mods and restores the stock 6-tab menu if `/etc/ld.so.preload` or `/setting` changes during launch.
-- **Pull the battery at any time to return 100% to stock firmware.**
+- If its persistent-state comparison fails, the launcher sets `sd-disabled` and exits. The core disables active mods when it sees that marker.
+- Verify the stock menu after a cold restart. The lock alone cannot confirm restoration.
+
+The gamma-only description above applies to the tester pack. The separate
+[full Arrivederci](color/arrivederci_full/README.md) adds a matrix and has
+Unicorn and QEMU results ([E0873](../../docs/evidence/0873-ilce-7m3-404-arrivederci-full-colour-matrix.md)).
 
 ## Prerequisites
 - Python 3 with `pyusb` and `libusb-package` (`pip install pyusb libusb-package`).

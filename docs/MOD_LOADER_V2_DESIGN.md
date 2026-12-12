@@ -4,7 +4,7 @@ The current SD build uses the jointly installed debugger as its startup host. It
 works through a separate camera-side worker and requires no USB connection during
 boot. See the offline status below.
 
-Status: proposal (2026-11-16). Nothing in this document has been built or tested yet.
+The 2026-11-16 proposal is followed by the M1 camera test and later modset results.
 
 Mod Loader v1 works, but each new mod forced users through fragile steps. This design removes
 those steps. Each item names the observed root cause (E0505 and the loader sources) and the

@@ -93,6 +93,14 @@ records = [
   "E2798",
   "E2799",
   "E2800",
+  "E2801",
+  "E2802",
+  "E2803",
+  "E2804",
+  "E2805",
+  "E2806",
+  "E2807",
+  "E2808",
   "E9006",
   "external-a6000-emulator/*",
 ]
@@ -752,6 +760,62 @@ entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
 status = "verified-offline"
 text = "Four ILCE-6400 2.00 user-space libraries build AllocUnitNew themselves: libupdaterufp udtr_alloc_dmm (0x1b2), libInfraDlnaControl dmm_alloc_unit (0x23b), libInfraMediaCommon mcmn_dmm_alloc called from libInfraFsys (0x15b, mode 4) and libBizFw DmmCh::allocNew called from libObj (0x205, 0x243, 0x28a). The fields they set differently from av-cam's message (+0xc, +0x10, mode 4) do not change dmm.ko's grant. Sent as the same message, the units get 0x200000, 0x400000, 0x400000, 0x2000, 0xfd2000 and 0x400 B."
 evidence = ["E2800"]
+
+[[claim]]
+id = "DMM2801"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 av-cam builders 0x63c16054 (mode r2) and 0x63c13d48 -> 0x63c14106 (mode from a halfword table {1, 2, 4}) send AllocUnitNew synchronously to dmm.ko's queue. Eight units requested at constant sites in mode 1 are granted: 0x34c, 0x34d and 0x37e 0x24000 B each, 0x34e 0x3800, 0x37d 0x1000, 0x37f 0x800, 0x386 0x2000000 and 0x365 0x14fa000."
+evidence = ["E2801"]
+
+[[claim]]
+id = "DMM2802"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 av-cam calls AllocNewWait 0x63940dc8 directly at 0x6395a9b2 (unit 0x278) and 0x63afc0a2 (unit 0x174f60) with mode 1, flag -1 and rule 5. Replayed with the declared DMM_RECEIVE_LOOP contract, the original dmm.ko grants 0x278 0x25800 B under root 0x1b and 0x174f60 0x400 B under root 0x4ec."
+evidence = ["E2802"]
+
+[[claim]]
+id = "DMM2803"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 av-cam requests 0x293 (4 sites), 0x20221c (2 sites) and 0x6190e (1 site) through 0x63940c50 -> 0x6394040c, AllocUnitRendezvous (opcode 0xc) with count 1, called synchronously. The original dmm.ko grants 0x293 0x184400 B, 0x20221c 0x6540 B and 0x6190e 0xd2f00 B, the same for different keys, flags and rule arguments."
+evidence = ["E2803"]
+
+[[claim]]
+id = "DMM2804"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 av-cam's switch 0x636c9004 maps ids 1..0x3b to DMM units; 0x63c69cee requests the mapped unit through 0x636ca324 (AllocUnitNew, mode 4, synchronous). Replayed id by id, the original dmm.ko grants 37 DECOMPILED units one extent each (for example 0x33b and 0x33c 0x5400000 B, 0x2ba and 0x2bb 0x4800000, 0x153155/7/3 0x9a6800, 0x80153316 0x271780 at 0xfe000000); controls 0xe0b00, 0x50b0b and 0x50b0c match earlier records. Units 0x25c..0x261 (ids 0x30..0x35) are refused under every rule av-cam can set."
+evidence = ["E2804"]
+
+[[claim]]
+id = "DMM2805"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 libObj.so builds AllocUnitNew itself at 0x9640c8 (opcode 1, unit at +4, -1 at +0xc, mode 1) and sends it to dmm.ko's queue 0x0061003c; its callers pass constant units. Sending the same message from av-cam, the original dmm.ko grants 0x1ba 0x4000 B, 0x1bb 0x80, 0x23a 0x10000, 0x2f9 0x300000, 0x22d 0x3fc000, 0x145 4, 0x50b58 0x2e92800 and 0x50b79 0x2bf4000 (one extent each), matching E0884's budgets where recorded."
+evidence = ["E2805"]
+
+[[claim]]
+id = "DMM2806"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 libObj.so requests eight more units with constant ids: 0x164 through a second own builder 0x83f4c0 (mode 1, queue 0x0061003c); 0x220, 0x284, 0x28b and 0x28c through 0x199470/0x199404 into libBizFw DmmCh::allocNew (after an 0xe0b00 request); 0x160, 0x3a3 and 0x3a4 through 0x159c20 into libInfraMediaCommon mcmn_dmm_alloc. Sending the same messages from av-cam, the original dmm.ko grants 0x164 0x3000 B, 0x220, 0x28b and 0x28c 0xc8000, 0x284 0x1c2100, and 0x160, 0x3a3 and 0x3a4 0x4000000 each, matching E0884's budgets."
+evidence = ["E2806"]
+
+[[claim]]
+id = "DMM2807"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 av-cam requests five units at sites where a register fixed before the call carries the unit, mode or count: 0x130 (0x638d2d5a) and 0x2ad (0x638c614a) in AllocNewWait mode 0, 0xe1600 (0x6364fe5e) through 0x63c16054, 0x6193f (0x63719876) through 0x637038a0, and 0x32b (0x638fd7e4) through AllocUnitRendezvous 0x63940c50 with count 1 or 0x11. Replayed, the original dmm.ko gives 0x130 0x9c8000 B and 0x2ad 0x7680 at Open, 0xe1600 0x180, 0x6193f 0x1fa400 and 0x32b 0x10a400."
+evidence = ["E2807"]
+
+[[claim]]
+id = "DMM2808"
+entities = ["dmm.ko", "dmm.pool", "dmm.unit"]
+status = "verified-offline"
+text = "Three ILCE-6400 2.00 user-space functions that E2771 did not list build AllocUnitNew themselves (opcode 1, unit at +4, -1 at +0xc, mode 1) and send it to dmm.ko's queue 0x0061003c: libInfraMscServer UsbSyncAllocPhysBuffer (unit 0x190800, two sites), libInfraRemote usb_sync_alloc_phys_buffer (0x3a9) and libInfraCacheMgr Canvas::AllocMemory (0x82d0c or 0x82d7e from Canvas::CreateCanvas). Sending the same messages from av-cam, the original dmm.ko grants 0x190800 0x80000 B, 0x3a9 0x200, 0x82d0c 0x400000 and 0x82d7e 0x800000."
+evidence = ["E2808"]
 
 # --------------------------------------------------------------- frontier
 

@@ -7,7 +7,7 @@
 
 - [ ] `python -m tools.research.ci_check` passed locally
 - [ ] `python -m unittest discover -s tests -q` passed (or note hardware/firmware-gated skips)
-- [ ] If status/evidence changed: `python -m tools.research.render_research_status` updated and `--check` passed
+- [ ] If status or evidence changed, ran `python -m tools.research.render_research_status --write`, reviewed the diff and reran with `--check`
 
 ## Safety & Fidelity Guardrails
 

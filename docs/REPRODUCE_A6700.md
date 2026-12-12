@@ -1,12 +1,11 @@
 # Reproducing the ILCE-6700 environment from its inputs
 
-Goal: a developer who has only the three inputs below rebuilds every derived artifact (Rust tools,
-plugins, indexes, derived Ghidra projects, strmaps, maps) with one command. Nothing derived is
-copied between hosts; Syncthing carries only inputs, notes and receipts ([HOST_SWITCHING.md](HOST_SWITCHING.md)).
+Use these input identities with [the setup guide](A6700_SESSION_SETUP.md) and
+[host switching instructions](HOST_SWITCHING.md). The repository bootstrap
+configures the host. Building QEMU, plugins and analysis indexes takes separate steps.
 
-The identities below are read by the tools from one manifest,
-[`tools/research/a6700_inputs.toml`](../tools/research/a6700_inputs.toml). This page and the manifest
-must agree. No proprietary content is published here or in the repository: only names, sizes and SHA-256.
+[`tools/research/a6700_inputs.toml`](../tools/research/a6700_inputs.toml) records the
+reference paths, sizes and SHA-256 digests. Keep proprietary inputs outside Git.
 
 ## 0. Checkout (workspace layout)
 
@@ -22,8 +21,8 @@ Firmware identities are meant to move to the `devices` repository (follow-up, se
 
 ## A. ILCE-6700 firmware 2.00 and a camera dump
 
-Paths are relative to the `prism-research` checkout. `bootstrap` = needed by the setup; the others
-are recorded for provenance.
+Paths are relative to `prism-research`. The last column records the manifest’s
+bootstrap group. Neither bootstrap script checks these digests.
 
 | Input | Path | Size (bytes) | SHA-256 | Setup needs it |
 | --- | --- | ---: | --- | --- |
@@ -55,7 +54,7 @@ sections 2.6, 2.7 and 2.10; the update package from Sony's ILCE-6700 2.00 downlo
 | --- | --- | ---: | --- |
 | `linux-kernel.tar.gz` of the ILCE-6700 2.00 open-source release (oss.sony.net) | `artifacts/sony-gpl/ilce-6700-v200/linux-kernel.tar.gz` | 109976756 | `fb39a21e67d6728e716adce36505f2b38ef8b37a76e3560025059371f373ec90` |
 
-The setup extracts it to `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (derived, not synced).
+The expected extraction directory is `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (derived, not synced).
 
 ## C. Host tools
 
@@ -67,29 +66,20 @@ The setup extracts it to `artifacts/sony-gpl/ilce-6700-v200/src/linux-kernel` (d
 | QEMU build dependencies (gcc, meson, ninja, glib, pixman) | WSL/Linux | `emulators/qemu-a6700/build_qemu.sh`, plugins |
 | Ghidra 12.2 + JDK 21+, `GHIDRA_HOME` | host running Ghidra | derived Ghidra projects, strmaps ([TOOLCHAIN.md](TOOLCHAIN.md)) |
 
-## The one command
+## Configure the research checkout
+
+From the `prism-research` root, run `bash scripts/bootstrap.sh` on Linux or WSL,
+or `.\scripts\bootstrap.ps1` on Windows. Both install `requirements-tools.txt`,
+check Python imports, write the host and MCP configurations and run `a6700_env`.
+
+Use the resulting virtual environment for the read-only readiness checks.
 
 ```sh
-bash scripts/bootstrap.sh          # Linux / WSL (also builds the TCG plugins)
+python -m tools.research.a6700_preflight
+python -m tools.research.knowledge_map check
 ```
 
-```powershell
-.\scripts\bootstrap.ps1            # Windows
-```
-
-After the venv and host config it runs `python -m tools.research.a6700_setup`, which checks the
-inputs above and then runs each tool's `ensure_ready()` in order: `gpl-source`, `rust`, `plugins`
-(Linux/WSL), `rootfs-index`, `derived-ghidra` (with strmaps and the CP reference index), `symreach`,
-`knowledge-map` (check only; tracked outputs are never rewritten), `cp-backup` (the default co-sim CP Backup overlay `ms`, sha256 `e6229f49...40aa1d1c9`: verified, or rebuilt from the pinned `6cB` overlay with `a6700_cp_backup_overlay make-mapb`, E9768; the bytes are never committed), `cp-map` (database only,
-`--index-only`). A missing input stops only the steps that need it, with its path, size and SHA-256.
-
-```sh
-python -m tools.research.a6700_inputs            # presence and size of every input
-python -m tools.research.a6700_inputs --verify   # also SHA-256 (cached per host)
-python -m tools.research.a6700_setup --list      # steps and their inputs
-python -m tools.research.a6700_setup --skip derived-ghidra,cp-map
-```
-
-Not covered by the bootstrap: the QEMU build itself (`emulators/qemu-a6700/build_qemu.sh` in WSL),
-co-sim pair rungs (made by runs; pinned ones are receipts and sync), and the probe-poke plugin, which
-builds on the first `a6700_gate_run --probe-poke` because it needs a rung.
+Check input identities against the manifest separately. The Python modules
+`a6700_inputs` and `a6700_setup` referenced in earlier instructions are absent
+from this checkout. See [the tool index](A6700_TOOLS.md) for the QEMU build
+and individual analysis commands.

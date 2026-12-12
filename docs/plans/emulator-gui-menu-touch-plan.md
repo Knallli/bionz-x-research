@@ -7,6 +7,10 @@
 > verified call, not as a universal rule for every message. Current results
 > and limitations are documented in E0106–E0109; main menu touch does not work yet.
 
+> **Later results.** `GuestUipc` now implements the 12-byte header from Phase 1.
+> [E0520](../evidence/0520-mtf2-full-menu-touch-verified-on-a6400.md) verified MenuTouchFull on the physical ILCE-6400 and
+> [E0700](../evidence/0700-qemu-touchscreen-peripherals-and-multimodel.md) tested it in QEMU. These mod tests leave the Unicorn GUI goal open.
+
 ## 1. Goal and Context
 The goal is to advance the Sony ILCE-6400 camera emulator to the point where the firmware modules responsible for the graphical interface (`libObj.so`, `viewUnified2.so`), menu hierarchy (`PAS_MenuSelectMode`, `GEN_GridList`), and touch input (`ux::wgtsys::WidgetSystem`, `InputService`, `InfraTp`) can execute and be tested authentically inside the emulator without needing immediate flashing/testing on the physical camera.
 

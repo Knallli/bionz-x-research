@@ -214,6 +214,7 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 
 | Superseded reading | Correction | Map |
 | --- | --- | --- |
+| E9772 headline limits the answer to an empty mount | [O, static] E9772 §2 gates command `0x323` on capture status byte 2. It can be 1 with a mounted lens (states 6, 7, `0x14`, `0xFE`, `0xFF`) or without one (0, `0xF2`, `0xF4`). [O, co-sim] The empty-mount run stayed in `0x13` with sub-state `0xB`. | C9381, C9382 |
 | E9622 section 6: `0x6C3862` is a second walker and sweep pair for the DevPanel | E9623 section 3 (C9208): `0x6C3862` is `handle->vt[+0x38]`, the MsgAccessor getter; the pair is withdrawn | C9208 |
 | E9620 sections 2.2, 3.2 and 5: the walker is reached through the subsystem's own `+0x78` from a subsystem method | E9623 sections 1 to 3 (C9208): the walker is reached through the MsgAccessor `vt+0x78` of a SystemCmdSysv execute, which tail-calls the subsystem `vt+0x34` | C9202 -> C9208 |
 | E9620 section 2 and claim C9203: the missing second message on queue `0x90590819` is the VfxmixCb or UpdYuv completion | E9621 (C9205): the callbacks are stored and no window invokes them; E9625 section 0 (C9210): the DevPanel row 0 is fed by sys-event 0 | C9203 -> C9210 |

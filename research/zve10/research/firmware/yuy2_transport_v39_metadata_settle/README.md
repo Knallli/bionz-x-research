@@ -1,5 +1,9 @@
 # Revision 3.9: bounded metadata settling
 
+[The later installation report](evidence/install-20261029/REPORT.md) confirms the 3.9 files after a fresh boot. Streaming remained unverified at that checkpoint.
+
+**Pre-trial notes**
+
 Built offline; NOT INSTALLED. Camera remains3.8. Experimental correction for transient metadata reads; working frames, crash recovery and throughput remain unverified.
 
 3.8's first received SEND carried a4096-byte SSYC that changed at offset0x2e8 between reads and had an incomplete linked category list. Original Sony RTOS image lookup also rejected the saved snapshot. Relabeling category0x12 as image category0 is therefore unjustified. The image-like bytes in that payload do not establish a valid pixel credit.

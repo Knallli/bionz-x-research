@@ -70,17 +70,22 @@ Current knowledge:
 
 `ui.uxc-menu` | process | inventory `firmware.elf:nflasha15_unpacked/lib/viewUnified2.so`
 
-Offline ViewSettingMenu/CmnViewSettingNode architecture, the uxc container format, the reconstructed node tree and the complete menu tree for mode 67 (ILCE-6400).
+Offline ViewSettingMenu/CmnViewSettingNode architecture, the uxc container format and the reconstructed mode 67 tree. Its identification as the ILCE-6400 menu is inferred.
 
 Aliases: `uxc`, `CmnViewSettingNode`, `Mode 67`
 
 Current knowledge:
 
-- **C06** `OFFLINE` The ViewSettingMenu/CmnViewSettingNode binary layout, the uxc container format and string resolution give a complete menu tree for mode 67 (ILCE-6400) with runtime limits and modification contracts. ([E0511](../evidence/0511-viewsettingmenu-uxc-and-node-architecture.md), [E0512](../evidence/0512-cmnviewsettingproperties-and-setting-node-layout.md), [E0513](../evidence/0513-uxc-container-and-string-resource-resolution.md), [E0514](../evidence/0514-viewsettingmenu-node-tree-reconstruction.md), [E0515](../evidence/0515-complete-menu-tree-modes-and-modification-contracts.md))
+- **C0515** `OFFLINE` The reconstructed mode 67 menu tree at 0x00b0fcec has six tabs and 188 leaf references. Mode 75 has six tabs and 186 leaf references. ([E0511](../evidence/0511-viewsettingmenu-uxc-and-node-architecture.md), [E0512](../evidence/0512-cmnviewsettingproperties-and-setting-node-layout.md), [E0513](../evidence/0513-uxc-container-and-string-resource-resolution.md), [E0514](../evidence/0514-viewsettingmenu-node-tree-reconstruction.md), [E0515](../evidence/0515-complete-menu-tree-modes-and-modification-contracts.md))
+- **I0515** `INFERENCE` The feature mix suggests that mode 67 is the ILCE-6400 main menu. E0515 did not observe the camera selecting that tree. ([E0515](../evidence/0515-complete-menu-tree-modes-and-modification-contracts.md))
 - **C07** `OFFLINE` PAS_MenuListTab's vtable and object layout (tab/row/page widget arrays) give the offline touch baseline and a full main-menu touch prototype. ([E0516](../evidence/0516-main-menu-touch-architecture-and-gaps.md), [E0517](../evidence/0517-pas-menulisttab-widgets-tabs-and-enter-action.md), [E0518](../evidence/0518-full-menu-touch-prototype-and-tab-page-bindings.md))
 - **C09** `OFFLINE` The Mods tab icon comes from a uxd image container; Mod Loader OK-key routing on tab 7 was diagnosed. ([E0522](../evidence/0522-mods-tab-icon-and-uxd-image-container.md), [E0523](../evidence/0523-mod-loader-ok-routing-diagnostics.md))
 - **C17** `OFFLINE` On ILCE-6400 2.00, the camera layout factory at 0x3AA6DC binds eight Movie REC _169 IDs to converters. viewmovierecpatch.uxc contains the left and right Fn IDs. The MovieRecView widget-update path uses isPanelAspect16_9 for widget positioning. Layout selection by panel setting remains open. ([E9377](../evidence/9377-viewunified2-v2b-movie-rec-and-hlg.md))
 - **C29** `OFFLINE` On ILCE-6400 2.00, the ACT_HLG consumers gate on FeatureManager+0x131 == 4, compare gamma against 0xE, call the GEN_Icon image helper and setDispState, test getRecViewFromDial(false) against mask 0x00180080 (bits 7, 19, 20), and accept backup gamma bytes 13..16; the MovieRecView bodies dispatch on [this+0x1D8] through TBB tables, store 0x2F576C at [this+0x3E4], and call isPanelAspect16_9 for positioning. The eight layout constructors share the 10,656 B exidx row 0x3A7D24, so the layout ABI remains LOCATED. ([E9558](../evidence/9558-viewunified2-v2b-hlg-moviereview-decompile.md))
+
+Do not rely on:
+
+- ~~The ViewSettingMenu/CmnViewSettingNode binary layout, the uxc container format and string resolution give a complete menu tree for mode 67 (ILCE-6400) with runtime limits and modification contracts.~~ **C06** `RETRACTED` ([E0511](../evidence/0511-viewsettingmenu-uxc-and-node-architecture.md), [E0512](../evidence/0512-cmnviewsettingproperties-and-setting-node-layout.md), [E0513](../evidence/0513-uxc-container-and-string-resource-resolution.md), [E0514](../evidence/0514-viewsettingmenu-node-tree-reconstruction.md), [E0515](../evidence/0515-complete-menu-tree-modes-and-modification-contracts.md)); see C0515: The reconstructed mode 67 menu tree at 0x00b0fcec has six tabs and 188 leaf references. Mode 75 has six tabs and 186 leaf references. *Note: E0515 section 3 labels the body identification as an inference.*
 
 ### <a id="mod-mtf2-touch"></a>MTF2 full-menu touch mod
 

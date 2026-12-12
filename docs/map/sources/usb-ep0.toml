@@ -813,9 +813,3 @@ title = "Synchronous descriptor restore inside disconnect_cb"
 effect = "The restore hung with in_flight=1 in the disconnect callback; the camera did not switch to MSC and needed a battery pull (B21)."
 rule = "Only schedule work from disconnect_cb (with a self-linked work_struct and an idempotent guard); never sleep or restore there, and skip the legacy restore in shared-PTP builds (E0465)."
 evidence = ["E0398", "E0456:runb23", "E0465"]
-
-[[drift]]
-doc = "docs/UVC_PTP_STATUS.md"
-section = "Goal and Current Boundary / Latest Candidate and Checks"
-observed = "Still describes E0207 (first composite enumeration) and the E0206 candidate 7adc42e6..., 605 tests."
-current = "Track B is at F01: E0476 candidate dcc2f64f..., awaiting Run B26 GO. CURRENT_STATE.md is up to date."

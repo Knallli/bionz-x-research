@@ -142,13 +142,11 @@ The same package also resolves its addresses at ON from the running camera
   `Fsys_Seek`; its argument layout is not qualified). When the CRC is not
   known yet, that same read feeds the CRC, and the streamed bytes complete it:
   a resume reads the file once, and answers `X-CRC32: pending`.
-* The worker keeps the real-time class of the menu thread it is cloned from.
-  Every long loop on it (a stream, a Range skip, a CRC pass, a sweep of
-  probes) pauses with a 2 ms sleep at least every 50 ms of work or 1 MiB
-  read (`WS_YIELD_MS`, `WS_YIELD_BYTES`), so lower-priority threads run.
-* The worker logs the class it inherited (`worker_sched`, `worker_sched_prio`)
-  and then runs as SCHED_OTHER, nice 0. Long loops (stream, Range skip, CRC
-  pass, `/preview`) also stop at once when the client hung up or OFF came.
+* The worker logs the inherited class and priority (`worker_sched`, `worker_sched_prio`),
+  requests `SCHED_OTHER` and nice 0, then logs the observed policy (`worker_sched_now`).
+  Long loops yield for 2 ms after 50 ms of work or 1 MiB read (`WS_YIELD_MS`,
+  `WS_YIELD_BYTES`). Streaming, Range skips, CRC passes and `/preview` stop on
+  client disconnect or OFF.
 * `/preview/<seq>` uses the same single open/read/close pass: the first
   64 KiB of the `.ARW` go into the streaming buffer, `ws_preview_find()` walks
   at most 8 IFDs of at most 256 entries with every offset bounded by the

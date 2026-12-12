@@ -1,9 +1,9 @@
 # Study: a WiFiSync that finds its own addresses on each body
 
-Status: proposal, for discussion. Nothing here is implemented. It follows the camera-profiles plan
-of #979 ([wifisync-multi-body-profiles.md](wifisync-multi-body-profiles.md)) and asks how far those
-per-body profiles can shrink. Stages 0 and 1 of the plan below (host-side only) are being built;
-every step on a camera needs a supervised session with the camera's owner.
+This historical study followed the [camera-profiles plan](wifisync-multi-body-profiles.md).
+WiFiSync now implements runtime resolution with `shadow` and `decide` modes.
+See [WiFiSync](../WIFISYNC_MOD.md) for the trust checks and limits on untested bodies.
+Camera work still requires a supervised session with the owner.
 
 Plans are not evidence. Everything below was read offline in firmware files: no statement here is
 a measurement on a camera or in an emulator.

@@ -1,5 +1,9 @@
 # SD ELF Loader spec
 
+This proposed loader contract leaves one recovery case open. The lockout refers
+to both hashes, but step 6 checks only the primary. A backup-only change has no
+defined retry behavior.
+
 See `0_sd_layout.md` for file layout and SD access profiles. This covers the
 loader's behavior. It knows nothing about mods -- it verifies and runs an ELF
 (`payload.elf`); what that ELF happens to do (load `.mod` files) is its own

@@ -1,6 +1,6 @@
 # Knowledge map
 
-The evidence log (`docs/evidence/`, 700+ records) is ordered by time. Most questions are
+The evidence log (`docs/evidence/`) is ordered by time. Most questions are
 about a subject: "what do we know about `0x602b253c`?", "is the E0379 conclusion still
 valid?", "what must not be done before the next camera run?". The knowledge map answers
 those questions by subject, with a status and evidence links on every claim.
@@ -10,8 +10,8 @@ on a claim.
 
 ## Areas
 
-Every file under `docs/evidence/` belongs to at least one area; `check` fails on any
-unassigned file. Each page ends with a record index extracted from the files themselves.
+Every evidence record belongs to at least one area. `check` fails on any
+unassigned record. Each page ends with a record index extracted from the files themselves.
 
 | Area | Page |
 | --- | --- |
@@ -35,6 +35,7 @@ unassigned file. Each page ends with a record index extracted from the files the
 | ILCE-6400A qualification and firmware acquisition | [a6400a-acquisition.md](a6400a-acquisition.md) |
 | Captured firmware dump sets and cross-body partition identity | [firmware-dumps.md](firmware-dumps.md) |
 | BIONZ XR (CXD90057) ILCE-6700 offline firmware | [bionz-xr.md](bionz-xr.md) |
+| ILCE-6700 shared Ghidra projects and program manifest | [ghidra-a6700.md](ghidra-a6700.md) |
 | VCD codec CPU: IMOLA codec firmware (MIPS32LE) | [vcdcodec.md](vcdcodec.md) |
 | SPICA and CCNR imaging/display blocks | [spica.md](spica.md) |
 | DMM pools and the IDT_CAM/DMM coupling | [dmm-idt.md](dmm-idt.md) |

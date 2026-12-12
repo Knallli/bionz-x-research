@@ -223,11 +223,10 @@ workflow: [live camera plus emulator](LIVE_CAMERA_EMULATOR_WORKFLOW.md).
 Historical statements below that the debugger was not yet installed refer to
 pre-E0092 preparation, not its current installed state.
 
-Latest menu investigation: E0097 captured the actual PAS_MenuListTab tree and
+The early menu investigation (E0097) captured the actual PAS_MenuListTab tree and
 touch coordinates during disconnected MENU interaction. The root inherits an
 empty mouse handler; only GEN_Button among 21 sampled widget types has a
-specialized handler. Touch menu remains incomplete: the original application
-selection/activation contract still needs verification. Targeted observers
+specialized handler. Selection and activation were still open at that point. Targeted observers
 were built and verified running, logs preserved, then stopped. See
 `docs/evidence/0097-real-menu-widget-tree-and-mouse-handlers.md`. Use host `python`
 for the client in this environment; the workspace venv lacks Crypto.
@@ -273,7 +272,8 @@ On one ILCE-6400 2.00 (8.2.6.0) body on 2026-12-10, the pinned launcher (`a6f368
 
 Use the client with the existing USB mode and verify `info`, `exec 'id'`, `/proc/self/status` effective capabilities, `ps`, process maps and a small known code window. Test `exec 'printf ok; exit 7'` and bounded timeout/output behavior. Retain failures as failures; never auto-fallback to service/updater mode. Confirm the complete original ioctl create/transfer/destroy lifecycle before relying on repeated sessions.
 
-The debugger is an investigation tool. The physical touch-menu mod is still not functional; further native touch-to-widget event tracing remains necessary.
+Later physical ILCE-6400 tests verified MenuTouchFull, first standalone
+([E0520](evidence/0520-mtf2-full-menu-touch-verified-on-a6400.md)) and then with the loader ([E0522](evidence/0522-mods-tab-icon-and-uxd-image-container.md)).
 
 ## Current USB lifecycle guidance
 

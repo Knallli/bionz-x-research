@@ -1,6 +1,8 @@
 # F8 repeat PC Remote probe runbook
 
-Status: offline analysis complete enough for a bounded repeat; the physical step needs user approval.
+The original plan required explicit approval. In the later [E0276](evidence/0276-f8-5-clean-teardown-probe-no-wpd.md) run,
+teardown completed, but host enumeration failed and the probe captured no frame.
+Any further physical run still requires approval.
 
 ## Preconditions
 

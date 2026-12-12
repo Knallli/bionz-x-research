@@ -1,5 +1,9 @@
 # Revision4.0: no-image handling and unpaced VGA benchmark
 
+[Deployment](evidence/deployment-summary.json) passed readback after a fresh boot. The [benchmark](evidence/benchmark-20261030/timing-analysis.json) recorded 15 frames at 2.355 fps before an I/O error.
+
+**Pre-trial notes**
+
 Built offline; not installed. Camera remains3.9.8-bit640x480YUY2; advertised host request ceiling60fps (166666100ns units), not a measured capability. No10-bit format or new USB kernel.
 
 Actual3.9failure record is valid typed metadata with ImageAttach0/handle0. Original Sony RTOS helpers skip all pixel DMM operations; original Linux getter accepts the same bytes. New code recognizes ONLY a stable, structurally validated no-attachment/zero-handle case, closes/frees its known metadata transfer(mode2), then issues existing matched pin SendComp. No pixel credit is invented. Invalid metadata, unknown replies, failed pixel Open, ambiguous DMA still fault/quarantine. Pixel/source lifetime rules remain strict. One session per cold boot.

@@ -6,6 +6,11 @@ them. Each step names the tool, what to look for, and when to stop.
 
 ## 0. Before anything else
 
+Check tool availability in the research checkout first. The E9771–E9772 workflow used
+`a6700_gate_run`, `a6700_trace`, `a6700_ram`, `a6700_summaries` and `a6700_tests`.
+Revision `a08e59299` lacks these Python modules. Without the matching tools, use the
+recorded observations and keep replay, summary regeneration and the dedicated test run pending.
+
 1. Read the frontier row (`frontier/F<n>.toml`) and the last record it cites. Write down, in one sentence
    each: **what is stuck** (a function, a wait, a byte), **what would move it** (a message, an interrupt, a
    register value), and **who should produce that** (unknown is a valid answer).

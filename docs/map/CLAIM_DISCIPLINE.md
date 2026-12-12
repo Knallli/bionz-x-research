@@ -21,6 +21,12 @@ known about a binary; they do not say a backlog unlock was reached. A claim may 
 `verified-offline` while the row stays `untouched`. Coverage percentages describe how much of
 an inventory the map summarises and never set an outcome's status.
 
+## Run notes
+
+[ILCE-6700 run notes](../a6700-cp/RUN_NOTES.md) narrow open questions.
+They have no evidence ID and cannot support a map claim or a delivery verdict.
+If a run changes a claim, write a full evidence record citing the original receipt.
+
 ## Reporting
 
 - Every status report or handoff that mentions a backlog outcome gives its ledger verdict and

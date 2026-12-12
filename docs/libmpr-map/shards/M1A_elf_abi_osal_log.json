@@ -897,6 +897,7 @@
       "cpp_class": "FlashLib",
       "state": "DECOMPILED",
       "evidence": [
+        "E2945",
         "E0875",
         "E0882",
         "E0886"
@@ -909,6 +910,7 @@
       "cpp_class": "FlashLib",
       "state": "DECOMPILED",
       "evidence": [
+        "E2945",
         "E2749",
         "E0882",
         "E0886"
@@ -943,6 +945,7 @@
       "cpp_class": "FlashLib",
       "state": "DECOMPILED",
       "evidence": [
+        "E2945",
         "E2749",
         "E0882",
         "E0886"

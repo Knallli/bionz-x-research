@@ -2,9 +2,10 @@
 
 This directory contains the target-specific **`SMOD v2`** runtime mod packages built and verified for **Sony `ILCE-6400A` firmware `1.01`** (`CXD90045`, Sony CE Linux `8.2.7.6`).
 
-Unlike `ILCE-6400` `2.00` (where the official updater package and captured camera partitions differ in `viewUnified2.so` / `libObj.so`), every target user-space library and `av-cam.bin` in captured `ILCE-6400A` `1.01` (`emmc.img` SHA-256 `ed231fc020c4e43a1bc7ef7d62738049a988622e7cdf7271bb3543b3e4e7e22f`) is **bit-for-bit identical** to the official `Update_ILCE6400AV101.exe` package (`firmware/extracted_a6400a_v101/`). All `.mod` packages here are linked with `--reloc-layout tools/native_camera/mlv2/reference_layout_ilce6400a.txt` (72 libraries) so `Mod Loader v2` (`core.bin`) relocates virtual library references automatically across ASLR / load-order shifts.
-
-See **[E0679](../../docs/evidence/0679-ilce-6400a-mod-loader-v2-and-mods-port.md)** for full instruction-level address mappings, Unicorn test results, and live QEMU `ILCE-6400A` `1.01` `rear_panel.py` transcripts.
+The ILCE-6400A 1.01 build uses `tools/native_camera/mlv2/reference_layout_ilce6400a.txt`.
+MenuTouchFull, ModsTabLook, PhotonBin6MP and RearLcd60fps carry `RLC1` relocation records.
+See [E2764](../../docs/evidence/2764-ilce-6400a-e0679-identity-table-and-menu-touch-port-sites.md) for the corrected library identities and reference bases.
+[E0679](../../docs/evidence/0679-ilce-6400a-mod-loader-v2-and-mods-port.md) records the original Unicorn and QEMU results.
 
 ---
 
@@ -23,7 +24,9 @@ See **[E0679](../../docs/evidence/0679-ilce-6400a-mod-loader-v2-and-mods-port.md
 | `RCRAW_W2_Probe.mod` | `RCRAW_W2_Probe` | `780` | `213983f17e7e08d5ad0e7e7c97fc452f10333c260b0ff8db4314459df0083a0d` | Strictly read-only LIRO RAM probe logging `W1`, `W2`, `W2B`, and `RAW_EXT_PA` (`0x044295BC`) to `/tmp_bt/mods/rcraw_w2_probe.log`. |
 | `RearLcd60fps.mod` | `Rear LCD 60fps` | `768` | `4412826ec817b7745c31be0fffa0716bbf242443bf60e3980486781727f85719` | Unlocks `59.94 fps` (`60 fps`) Live-View on the rear LCD while keeping `Display Quality = High` on EVF (`libbackup.so + 0x1204` RAM override of `BK4 0x01071489` + live `NoAdapter(1)` apply on `ON`/`OFF`; **[E0740](../../docs/evidence/0740-rear-lcd-60fps-high-quality-mod.md)**). |
 | `UsbStreamingTest.mod` | `USB Streaming Test` | `2,784` | `431482047d39bb9cf23a7c042b20d93cf4189e8046344c34a48634c39ecad289` | QEMU-only `--action` item driving original `ILCE-6400A` `UsbControl` (`libUsbControl.so` `94,220` B) through `STATE 1 -> 5 -> 7` and auto-closing the menu via `EventManager::push`. Refuses execution outside QEMU (`console=ttyAM0,`). |
-| [`WiFiSync.mod`](../wifisync/WiFiSync.mod) (in `mods/wifisync/`) | `WiFiSync` | `85,936` | `306b36dfc022e591464d4d751886fc02034307d0ac2a3330c17e40876b2d6c33` | 5 GHz access point and background `.JPG` / `.ARW` transfer to the phone; one package for every body it covers, with its own ILCE-6400A 1.01 camera profile. Ran in the `sony-a6400a` QEMU emulator and offline checks only, never on a physical ILCE-6400A ([what backs each body](../wifisync/README.md#camera-profiles)). |
+
+[WiFiSync](../wifisync/README.md#install-ram-only) ships separately and includes an ILCE-6400A 1.01
+profile. The earlier checks on this body were offline and in QEMU.
 
 ---
 

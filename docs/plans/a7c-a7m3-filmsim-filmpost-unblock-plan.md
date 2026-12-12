@@ -4,7 +4,11 @@
 
 ---
 
-## 1. Current Blocker Matrix
+## 1. Blockers and follow-up
+
+The table mixes original blockers and later results. E0833 and E0834 added 7M3 `u16` EC support
+and target-specific FilmPost handling. Both profiles now have OSD and CC selectors
+(E0839, E0842). See sections 7 and 8 for the offline results.
 
 | Capability | `ILCE-7C` FW 2.03 (`a7c_203`) | `ILCE-7M3` FW 4.04 (`a7m3_404`) |
 | :--- | :--- | :--- |
@@ -109,7 +113,7 @@ Port the shared `av-cam.bin` video mods and PC Remote mods for **both** bodies (
 
 ---
 
-## 8. Follow-Up Completed in [E0839](../evidence/0834-a7c-203-and-a7m3-404-pa-to-va-universal-mods-and-ctrl2key-shrink.md) (2026-12-06)
+## 8. Follow-Up Completed in [E0834](../evidence/0834-a7c-203-and-a7m3-404-pa-to-va-universal-mods-and-ctrl2key-shrink.md) (2026-12-06)
 
 - **`pa_to_va_va` (`a7c_203`):** Resolved `0x0649F221` via [find_pa_to_va.py](../../tools/research/find_pa_to_va.py) (`--unicorn` PASS) and wired into `a7c_203.toml` + `bionz-preset`.
 - **`cargo test --workspace` & `FilmSimulations.mod` / `FilmPost.mod`:** Fixed `#[serde(default)]` on `avcam_sha256` in `bionz-target`; all workspace crates pass `cargo test`. Added IMX410 `resolve_live_table_for_target` derivation in `bionz-cli`, rebuilt `FilmSimulations.mod` for `a6400,a6400_8257`, `a7c_203`, and `a7m3_404` (`60/60` `live_picker` Unicorn PASS), and verified universal `FilmPost.mod` across all 5 targets in Unicorn.

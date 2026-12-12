@@ -25,15 +25,15 @@ blocker to the next (search set, gated run, contract, model, persist) is in
      (`--probe-poke`, run names `probe-*`). A probe is never evidence, a rung or a model.
 5. **Record.**
    - Confirmed names, structs and slots go in through `annotations add`.
-   - Update the hypothesis row and keep `frontier_check` passing.
+   - Check the hypothesis row and its evidence manually when `frontier_check` is unavailable.
    - Write a full evidence record only when a claim changes the map or a hypothesis is decided
      or a new blocker is found.
    - A run that only narrows a question gets a run note in [RUN_NOTES.md](RUN_NOTES.md): one
      paragraph with run id, gate file sha256, verdict, receipt path and frontier row. A run note
      is not a material record and cannot back a claim.
-   - Test code changes with `python -m tools.research.a6700_tests` (a6700 and CP behaviour
-     tests; doc and source-text pins skipped). Add `--with-pins` before a doc commit.
-   - Regenerate FINDINGS, AGENTS and CURRENT_STATE with `a6700_summaries --write`.
+   - Run the [ILCE-6700 and CP test subsets](../A6700_SESSION_SETUP.md#4-where-the-current-state-lives)
+     and the separate status tests with `PRISM_DOC_TESTS=1` before a doc commit.
+   - Preserve generated summaries until `a6700_summaries --write` is available.
    - Persist every decoding a research agent makes (owner rule, 2026-12-10). Names, structs, slots,
      fields, message formats and refuted leads all count. They go into the ledger, a record, a run
      note or a frontier row. A note under `notes/eNNNN/` alone is not durable. The coordinator
@@ -55,7 +55,9 @@ blocker to the next (search set, gated run, contract, model, persist) is in
 
 ## Which tool answers which question
 
-All commands are `python -m tools.research.<tool>`.
+Check [tool availability](../A6700_SESSION_SETUP.md#0-repository-layout-split-of-2026-12-09)
+first. Several workflows below require tools absent from this checkout.
+Invoke tracked Python modules as `python -m tools.research.<tool>` from the repository root.
 
 | Question | Tool |
 |---|---|
@@ -138,7 +140,7 @@ projects. A brief that says "Ghidra read-only" still allows the ledger: use
   record with static claims must not also describe probes.
 - Hypothesis rows use `not-reached` (zero hits in every run) or `implausible` (an [I] argument
   against) with a `reason` and `evidence_against`; a frontier's status and title come from its
-  table, so a status change edits only `frontier/F<n>.toml` (then `a6700_summaries --write`).
+  table. Record status changes in `frontier/F<n>.toml` and follow the summary rules above.
 
 ## Host shell rules (Windows host)
 

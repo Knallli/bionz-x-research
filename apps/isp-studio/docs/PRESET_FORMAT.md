@@ -50,11 +50,10 @@ No camera image bytes are stored. A preset that holds only an intent is valid.
 | EC exponents | 9 × u8, when bit 2 is set (record 31 = `[3,3,4,4,3,3,3,4,3]`) |
 
 Movie tables keep the creative look in EC (record-31 knots), the A0 colour matrix and the RefAdr
-residual LUT; FC is bypassed at render time. `bionz-cli pack` deliberately refuses tables with a base
-matrix or spatial `/usr/sabin` data: the Film Sims header addresses are still/live-view, and the Movie
-B8/record-31 path belongs to `mods/arri_isp/arrivederci`.
-
-`bionz-cli pack` reads these tables and writes `film_sim_data.h` or `film_sim_live_data.h` in the form `live_picker/film_sim_live.c` already includes.
+residual LUT. FC is bypassed at render time. In photo mode `bionz-cli pack` rejects
+base matrices and emits a single-look or live header. On supported targets,
+`pack --mode movie` checks the movie variant and stock identity, bakes the B8
+matrix and emits a movie header. Both modes reject spatial `/usr/sabin` tables.
 
 ## Optional `[film_post]` section (M4 IPC)
 

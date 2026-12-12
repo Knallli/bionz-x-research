@@ -5,8 +5,8 @@
 This page tracks the **deep research required per area** of the
 ILCE-6400 `libmpr.so` shared library (`MprIf` / `FeaCore` / `AviMMgr` / `XavcMRecFltMgr` /
 MP4 & XAVC S multiplexers) across ten domain shards (`M1A`–`M1C`, `M2A`–`M2F`, `M9R`).
-The [tracked shard dashboard](libmpr-map/libmpr_progress.md) reports **52.71 %** mapping
-maturity at the 2026-12-11 audit baseline. The 52.62 % in E0886 is the snapshot in §2.
+See the [tracked shard dashboard](libmpr-map/libmpr_progress.md) for current mapping
+maturity. The 52.62 % in E0886 is the snapshot in §2.
 For delivery verdicts, see the [claim coverage ledger](map/coverage.toml).
 
 | Item | Value |

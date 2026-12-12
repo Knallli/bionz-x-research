@@ -299,12 +299,12 @@ records = [
   # E9634-E9635 (CP side, 2026-12-09): the opt-in input-15 diagnostic stand-in (E9634: the pulse reaches the DevPanel walker with tag 0x25 and does not release the parked 0x0119 entry) and the literal walk tags of DevPanelCmdOutv with the CP firmware flag gate (E9635) (claims C9233-C9247; C9222 retracted by C9240).
   "E9634-E9635",
   # E9636, E9639-E9641 (CP and AP side, 2026-12-09): the DevPanel flag zero writers (E9636), the readiness writers and the 0x003E014D id (E9639), the AP route of those sends (E9640), and the release-walk inventory with the stand-in-free run (E9641) (claims C9248-C9261; C9244 retracted by C9248; C9254 refuted).
-  "E9636",
+  "E9636:a6700",
   # E9637-E9638 (CP side, 2026-12-09; renumbered from E9630/E9631 on 2026-12-10 to avoid numeric clashes with the upstream 9630-libobj and 9631-libmpr records): the DevPanel kind table park and the per-tick class-3 accessor (claims C9222-C9227 re-pointed).
   "E9637-E9638",
   "E9639-E9641",
   # E9642-E9645 (CP and AP, 2026-12-09): the kernel route of key 0x003E014D (E9642); the F29 wide questions with the three settled discrepancies and the unmodelled channel-2 counter (E9643); the fenced probes, sufficiency claims only (E9645) (claims C9262-C9284).
-  "E9642",
+  "E9642:a6700",
   "E9643",
   # E9644 (CP, 2026-12-09): the MTG VFC2 counter contract, the opt-in model cp-vph-pnl-frame and the finding run e9644-m2; correction of E9626 section 5 (claims C9285-C9294).
   "E9644",
@@ -5010,7 +5010,7 @@ id = "F29"
 title = "The parked 0x0119 DevPanel entry is released only by a tag-2 walk, which runs only while the CP firmware flag [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the MTG channel-2 counter 0xF5411484 (VFC2, VPH_PNL frames). The counter model that E9643 named is now the opt-in model cp-vph-pnl-frame (E9644, default off); in run e9644-m2 the AP leaves AWAIT<1>. Resolved for that blocker only; the input-15 wiring stays open (F29-H5)."
 state = "resolved"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-vfx", "qemu.a6700-adf", "qemu.a6700-cp-machine", "qemu.a6700-cp-mtg", "qemu.a6700-cp-vph", "qemu.a6700-cp-display", "qemu.a6700-appfw"]
-evidence = ["E9620", "E9621", "E9622", "E9623", "E9624", "E9625", "E9626", "E9627", "E9628", "E9629", "E9637", "E9638", "E9632:a6700", "E9633", "E9634", "E9635", "E9642", "E9643", "E9644", "E9645", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
+evidence = ["E9620", "E9621", "E9622", "E9623", "E9624", "E9625", "E9626", "E9627", "E9628", "E9629", "E9637:a6700", "E9638:a6700", "E9632:a6700", "E9633:a6700", "E9634:a6700", "E9635:a6700", "E9642:a6700", "E9643", "E9644", "E9645", "E9612", "E9615", "E9617", "E9611", "E9610", "E9597"]
 next = "State at E9644 (2026-12-09): the counter model (C9285 to C9292) is opt-in and default off; the AP leaves AWAIT<1> in e9644-m2 (C9292). Open: VFC3 and input 16 unmodelled (C9293), SINK hits not checked (C9294), the input-15 wiring (F29-H5). State at E9643 (2026-12-09): (1) the release walk is the tag-2 walk of DevPanelCmdOutv execute 0x1F8884, gated by [[fb+4]+0x30] == 0. The flag is zero only at epoch 32901 and is written only by 0x1F8922 (E9636). (2) The owner word it compares is the record word 0, filled from the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2); the co-sim reads 0 because the counter is unmodelled (C9273, C9274). (3) P2 walks VdfDisplay, not DevPanel (C9266); P3 and K = 3 never run (C9277). (4) Probes (E9645, sufficiency claims only): forcing the readiness word releases the entry but gives no reply (C9282, C9283); forcing the owner word too lets the AP leave its wait (C9284). Next blocker: the channel-2 counter model (period, enable, relation to router input 15), default off (C9275); the input-15 source is still unidentified (C9236)."
 
 [[frontier]]
@@ -5023,11 +5023,11 @@ next = "Not on the hang path: E9622 shows the AP writes K = 0 for every panel mo
 
 [[frontier]]
 id = "F31"
-title = "With cp-vph-pnl-frame=on the co-sim stops at the first large Icdt OSD transfer on link transport capacity (harness errors at epochs 40703 without a barrier and 40715 with one; E9646). The osdTrans hand-off (F31-H2) and the doorbell line contract (F31-H7) stay open (E9647). Notes and commits call this frontier F30; the map's F30 is the older panel-reverse item."
+title = "F31-H18 remains open. In the e9772-c1 co-simulation the lens interface reached state 0x13 with sub-state 0xB. Rung e9772c-e36004 shows module 3 answering 0x320 to 0x323. The earlier E9646 link backlog was fixed. The notes, commits and gate file cited in E9646 and E9647 called this frontier F30."
 state = "open"
-entities = ["qemu.a6700-cp-link-transport", "qemu.a6700-pciedma", "qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-cp-vph", "qemu.a6700-cp-vdf"]
-evidence = ["E9644", "E9646", "E9647"]
-next = "Transport flow control in the emulator and harness: drain or pace the link queue while paused, never drop or reorder frames (F31-H1, friction F-142). Then one finding run past epoch 40715 on the E9647 gates (F31-H2 discriminators D1 to D4). F31-H6 (rate conflict, C9307) and F31-H7 (hardware stage) stay open."
+entities = ["qemu.a6700-cp-link-transport", "qemu.a6700-pciedma", "qemu.a6700-cp-link", "qemu.a6700-cp-peer", "qemu.a6700-cp-vph", "qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
+evidence = ["E9644", "E9646", "E9647", "E9768", "E9769", "E9770", "E9771", "E9772"]
+next = "H16 and H17 are decided. Capture status byte 2 can also be set by pending flags (E9772 section 2). Trace the writers of 0x194FD18 with the ms-lg overlay and modelled empty mount. For event 1 at 0x3FD7BC, sub-state 8 also requires 0x194FD49 = 1 and a return of 2 from 0x3FE3C0 to advance."
 
 [[hazard]]
 id = "H28"
@@ -5354,42 +5354,42 @@ entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf", "qemu.a6700-adf"]
 status = "retracted"
 superseded_by = "C9240"
 text = "E9637 [O, static decode of the DevPanel executor 0x6D100C, validate 0x1F8680 and dispatch 0x6C7280, with K = 0 from the AP enum]: the 0x0119 record is validated with accessor class 1 and dispatched, and the dispatch writes kind 2 (K 0 or 1), 0x3E (K 2) or 0x1A (K 3, matcher 0x6C7324). No arm writes kind 1, so the DevPanel execute 0x6C746A is not reached. The park tests no busy, power, init, panel-ready, pending-sequence or GPIO state. Its only device read fills the reply status. The park is unconditional for this request."
-evidence = ["E9637", "E9622", "E9620"]
+evidence = ["E9637:a6700", "E9622", "E9620"]
 
 [[claim]]
 id = "C9223"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9637 [O, static decode and gate run e9633-g1 from rung e9590 to epoch 60000]: a parked DevPanel entry is released only by route R1 (a walker-bearing SysV record with tag 2 on the DevPanel subsystem, then the sweep 0x6D1504) or route R2 (a K = 3 record through the matcher 0x6C7324). In the window the walker runs 813 times, all on VdfDisplay 0x1201540. The matcher, the DevPanel execute and the input-15 stub have 0 hits. Nothing releases the 0x0119 entry in the window."
-evidence = ["E9637", "E9623", "E9620"]
+evidence = ["E9637:a6700", "E9623", "E9620"]
 
 [[claim]]
 id = "C9224"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9638 [O, static builder chain and gate run e9634-g1 from rung e9590]: the class-3 accessor 0x2B73D74 is not a standing object. It is a stack slot of the VdfDisplay executor. The constructor 0x6CEDE8 builds it with class 1 (call at 0x6D102C, LR 0x6D1031), and the promotion 0x6D1154 sets class 3 on every MTG tick (813 walker runs and 813 SysV handler runs in one window). The word standing used in E9637 and in the run note of E9633 is withdrawn."
-evidence = ["E9638", "E9637", "E9624"]
+evidence = ["E9638:a6700", "E9637:a6700", "E9624"]
 
 [[claim]]
 id = "C9225"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "inference"
 text = "E9638 [I]: no class-3 or class-not-1 record bound to the DevPanel subsystem 0x1239438 is created in the window. The DevPanel counterpart of the VdfDisplay promotion would need a kind-1 executor arm (not produced by the K table) or a class-2 SysV build (whose poster chain does not run). The counterpart is therefore a route the co-sim does not reach, and the frontier is the entry of that chain, not a standing accessor."
-evidence = ["E9638", "E9632:a6700", "E9637"]
+evidence = ["E9638:a6700", "E9632:a6700", "E9637:a6700"]
 
 [[claim]]
 id = "C9226"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9632 [O, linear decode and read-only Ghidra on cpapp-b.bin]: the class-2 poster head FUN_006c3f56 is called from 0x6C3DE6 inside the method at 0x6C3D98. That method is vtable slot +0x14 of DevCmdUpdateYuvPin (vtable 0xD057E0, slot word 0xD057F4) and of DevHdmiCmdUpdateYuvPin (0xD05F68). The call is conditional on the status nibble 0x10. Ghidra shows no caller only because no function is defined at 0x6C3D98. This corrects the no-static-callers wording of E9638 section 4."
-evidence = ["E9632:a6700", "E9638"]
+evidence = ["E9632:a6700", "E9638:a6700"]
 
 [[claim]]
 id = "C9227"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9632 [O-neg, gate runs e9635-g1 and g2 from rung e9590 to 60000, with positive controls in g2 (1627, 1628 and 813 hits as in E9634)]: the UpdYuvPin vt+0x14 method 0x6C3D98, its call site 0x6C3DE6, 0x6C3F56, 0x1FAFEC, 0x1FB2DC and 0x269DB0, and the task entries 0xBD74E6 and 0xBD754E have 0 hits. The invoker of the UpdYuvPin vt+0x14 slot is not identified: 483 generic vcall sites exist, and none is narrowed."
-evidence = ["E9632:a6700", "E9638"]
+evidence = ["E9632:a6700", "E9638:a6700"]
 
 [[claim]]
 id = "C9228"
@@ -5403,105 +5403,105 @@ id = "C9229"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9633 [O, static decode of the DISP table, the forwarder and the sequence switch of cpapp-b.bin]: ADF command 0x014F is routed through DISP table index 0x4F (target 0x1BC46A), forwarder 0x1C2204 (function id 0xAE), sequence case 0x1C154E, to InfraBB SendVDF_UpdateYuv (0x1CB7AC). That sends header 0x03002001 (class 0x2001, cmd 0x0300) with length 0x18 to the VDF queue 0x9059000E (low half inferred [I]). On success the case returns with no reply. The 0x014F route does not construct a DevCmdUpdateYuvPin as decoded."
-evidence = ["E9633", "E9584", "E9587"]
+evidence = ["E9633:a6700", "E9584", "E9587"]
 
 [[claim]]
 id = "C9230"
 entities = ["qemu.a6700-appfw", "qemu.a6700-adf"]
 status = "verified-offline"
 text = "E9633 [O, strmap and read-only Ghidra on appFw.so, and gate runs e9636-g1 and g2 from rung e9590, 14 gates with sig_miss 0 and positive controls firing]: the AP senders of ADF 0x014F are vdf_update_yuv (FUN_035bca4c, header 0x200D, cmd 0x014F) called from the playback, zoom and face-list layer, and vdf_update_yuv_for_auto_review (FUN_035ae55c, flag 0x8001) called from the auto-review and capture layer. Both are reached only through virtual sequence methods. None of their entries runs in 32900 to 60000, and the sequence_boot path is not among their callers."
-evidence = ["E9633", "E9617"]
+evidence = ["E9633:a6700", "E9617"]
 
 [[claim]]
 id = "C9231"
 entities = ["qemu.a6700-appfw", "qemu.a6700-panel"]
 status = "open"
 text = "E9633 [I, U]: the first unreached link of the 0x014F AP route is the virtual call that starts a sequence_playback, sequence_auto_review or capture-review update or run. The event that starts those sequences is not identified. A key, shutter or review trigger is possible [I]. No hardware model is proposed, because no register, bit, INTID or period is shown for the trigger."
-evidence = ["E9633", "E9452"]
+evidence = ["E9633:a6700", "E9452"]
 
 [[claim]]
 id = "C9232"
 entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9633 [O, decode of the subsystem factory slot +0x1C at 0x6D1564]: this routine is not a command factory. It tests state fields at 0x10C4CC4 and calls 0x628C46 and 0x69F004. No command switch on 0x0300, 0x0101 or 0x014F appears in its first 0x300 bytes. Its role is undetermined [U]. The factory label of E9638 section 1.1 is withdrawn."
-evidence = ["E9633", "E9638"]
+evidence = ["E9633:a6700", "E9638:a6700"]
 
 [[claim]]
 id = "C9233"
 entities = ["qemu.a6700-cp-vph", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9634 [O, opt-in stand-in cp-evr-diag-pulse=15 with a 1 ms period, requires cp-vph-sync=on; gate runs e9637-b1ms, b16ms and bctl, and observer-free c1ms and cctl, from rung e9590 to 60000]: each input-15 pulse takes unit-2 channel 6, runs the INTID 0x29 path and runs the sys-event 0 stub 0x6A7894 once: 27,099 times at 1 ms and 1,622 at 16.7 ms in epochs 32901 to 60000. The option-off control has 0. The option is a diagnostic stand-in, not a hardware model, and is in no preset."
-evidence = ["E9634", "E9626"]
+evidence = ["E9634:a6700", "E9626"]
 
 [[claim]]
 id = "C9234"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf", "qemu.a6700-adf"]
 status = "verified-offline"
 text = "E9634 and E9635 [O, gate runs e9637-b1ms and e9635-g6 from rung e9590]: the row-0 notify runs the DevPanel head walker and sweep on subsystem 0x1239438 (27,099 times), with the accessor built at class 1. The DevPanel execute 0x6C746A has 0 hits, so the parked 0x0119 entry is not released, no reply is sent and the AP stays in AWAIT<1> (RET_AWAIT1 0 hits). The DevPanel dispatch and the park each run once at epoch 32931, as in the control."
-evidence = ["E9634", "E9635"]
+evidence = ["E9634:a6700", "E9635:a6700"]
 
 [[claim]]
 id = "C9235"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf", "qemu.a6700-adf"]
 status = "refuted"
 text = "E9634 [O-neg]: the hypothesis that a pulse on unit-2 input 15 alone releases the parked ADF 0x0119 DevPanel entry is refuted. The pulse reaches DevPanel row 0 and the walker in every diagnostic run, but the release route needs a tag-2 walk and a non-class-1 accessor (E9637), and the row-0 feed produces neither (C9234, C9237)."
-evidence = ["E9634", "E9637"]
+evidence = ["E9634:a6700", "E9637:a6700"]
 
 [[claim]]
 id = "C9236"
 entities = ["qemu.a6700-cp-vph"]
 status = "inference"
 text = "E9634 [I, A]: the input-15 source does not stop the chain at the firmware level, because the pulse path runs end to end (C9233). Whether a real pulse on input 15 carries tag 2 rather than 0x25, and what the real source is, are unknown [U]. The stand-in pulse is an assumption of this study, not a model of the hardware."
-evidence = ["E9634", "E9626"]
+evidence = ["E9634:a6700", "E9626"]
 
 [[claim]]
 id = "C9237"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9635 [O, static decode of DevPanelCmdOutv execute 0x1F8884, vtable 0xD06060 and its four other DevCmdOutv vtables]: both walk tags are literals. The walk with tag 0x25 (movs r1,#0x25 at 0x1F89FE) is unconditional. The walk with tag 2 (movs r1,#2 at 0x1F8A16) runs only when the predicate [[fb+4]+0x30] is zero (cbnz at 0x1F8A12). The tag is not read from the notify message."
-evidence = ["E9635"]
+evidence = ["E9635:a6700"]
 
 [[claim]]
 id = "C9238"
 entities = ["qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9635 [O, decode of the notify ISR 0x1E396C]: the notify maps the event id to a row and supplies no walk tag. The statement of E9634 that the walker tag 0x25 is the notify message is withdrawn; the tag comes from the DevPanel Outv execute (C9237)."
-evidence = ["E9635", "E9634"]
+evidence = ["E9635:a6700", "E9634:a6700"]
 
 [[claim]]
 id = "C9239"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9635 [O, decode of the walker 0x6D138C]: for each pool entry E the walker sets E+0xA when E+8 equals the walk tag and E+0xB when E+9 equals it. A tag-0x25 walk can release only entries of kind 0x25, and no DevPanel entry has that kind (the absence of such an entry is O-neg in the window). Tag 2 matches the kind-2 park of the 0x0119 record (E9637), so the tag-2 walk is the release walk."
-evidence = ["E9635", "E9637"]
+evidence = ["E9635:a6700", "E9637:a6700"]
 
 [[claim]]
 id = "C9240"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9635 [O, decode of the DevPanelCmdOutv class-1 arm 0x6BD50C and the promotion 0x6D1154; gate runs e9635-g4 and g6]: each notify-generated DevPanel record runs the Outv class-1 arm, which writes kind 1, and then the subsystem promotion, which sets class 3 (27,099 times each in g6; 0 in the control). This supersedes C9222 for the DevPanelCmdOutv command. The statement that no arm writes kind 1 holds only for the 0x0119 SetPanelReverse dispatch 0x6C7280."
-evidence = ["E9635", "E9637", "E9622"]
+evidence = ["E9635:a6700", "E9637:a6700", "E9622"]
 
 [[claim]]
 id = "C9241"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf", "qemu.a6700-cp-vph"]
 status = "verified-offline"
 text = "E9635 [O, gate run e9635-g6 from rung e9590, epochs 32901 to 59999, uncapped]: the chain from input 15 runs end to end: notify 27,912; row 0 27,912; DevPanel executor 27,099 from caller 0x1FF415 (the queue loop); accessor class 1 27,100; Outv class-1 arm 27,099; promotion 27,099; class 3 27,099; walk with tag 0x25 27,099. The control g4 shows 0 for each DevPanel link. One further executor call, from caller 0x1FF361 with r2 = 0x80000000, is the 0x0119 record."
-evidence = ["E9635"]
+evidence = ["E9635:a6700"]
 
 [[claim]]
 id = "C9242"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9635 [O, gate run e9635-g6, uncapped]: the flag [[fb+4]+0x30] is read 54,198 times at DevPanel Outv executes and is zero in 2 reads, both at epoch 32901, before the 0x0119 park at 32931. Every later read is nonzero (last value 0x69DA), and every execute writes it back nonzero. The tag-2 release walk (site 0x1F8A1E) is reached only at epoch 32901, so the release walk does not run after the park."
-evidence = ["E9635", "E9637"]
+evidence = ["E9635:a6700", "E9637:a6700"]
 
 [[claim]]
 id = "C9243"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "inference"
 text = "E9635 [I]: the gating flag is a firmware-state counter that the function maintains itself (the value read plus 1 or 2 on each execute). It is firmware state on the CP side, and the AP is blocked behind it. The status branch [[fb+4]+0x3C] (vt+0xC4) selects the write path and was not gated [U]. A real camera would need a zero write of the flag that this decode does not reach, or another release path."
-evidence = ["E9635"]
+evidence = ["E9635:a6700"]
 
 [[claim]]
 id = "C9244"
@@ -5509,182 +5509,182 @@ entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "retracted"
 superseded_by = "C9248"
 text = "E9635 [U]: the writer of the zero value of [[fb+4]+0x30] is the path 0x1F8922 (movs r1,#0), which runs only at the start of the window. Its branch condition, and the decode of 0x1F88F0 (cmp r0,#4) with the vt+0xC4 result, are not determined. Next gate: 0x1F8922 and 0x1F88F0, log-only, from rung e9590, with an observer-free control before any stop claim (E9211)."
-evidence = ["E9635"]
+evidence = ["E9635:a6700"]
 
 [[claim]]
 id = "C9245"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9635 [O, decode of vtable 0xD0480C and of 0xD047E0]: the SysV execute is vt+0x14 of 0xD0480C, at 0x1F5910 (the call ref->vt+0x78(ref,2,0) at 0x1F5980 sends tag 2). 0xD047E0 is SystemCmdInit, not the SysV handler, and vt+8 of 0xD0480C is 0x1F575C. These corrections supersede the vt+0x40 wording of E9634 and the vt+8 wording of E9638 section 1.5."
-evidence = ["E9635", "E9634", "E9638"]
+evidence = ["E9635:a6700", "E9634:a6700", "E9638:a6700"]
 
 [[claim]]
 id = "C9246"
 entities = ["qemu.a6700-appfw", "qemu.a6700-adf"]
 status = "verified-offline"
 text = "E9635 [O, gate run e9635-g6 with the E9582 and E9574 AP gates, from rung e9590]: the AP child sends run from epoch 32902 to 32925, the 0x0119 send chain fires once at 32925, and the AP enters AWAIT<1> at 32935. The AP never leaves AWAIT<1> (RET_AWAIT1 0 hits), and no labelled ADF send follows. 56 OSAL_SND_SYNC_6458 sends after 33028 are not resolved to an ADF message [U]."
-evidence = ["E9635", "E9622", "E9629"]
+evidence = ["E9635:a6700", "E9622", "E9629"]
 
 [[claim]]
 id = "C9247"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
 status = "open"
 text = "E9635 [I, open]: the first unreached link for the 0x0119 release is a DevPanel Outv execute with [[fb+4]+0x30] equal to zero after epoch 32931. It is not reached in 27,099 DevPanel executes (g6). The frontier is on the CP side at the firmware state flag, with the AP blocked behind it. The hardware source of the trigger is not shown [U]."
-evidence = ["E9635", "E9634"]
+evidence = ["E9635:a6700", "E9634:a6700"]
 
 [[claim]]
 id = "C9248"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9636 [O, static decode of the DevPanel execute 0x1F8884 and of the SubsystemAccessor vtable 0xD06C04; [A] the runtime accessor uses that vtable]: the release flag [[fb+4]+0x30] is zeroed only at 0x1F8922, reached from two branches: readiness zero at 0x1F88BE (which first sets readiness to 1 at 0x1F8916) and owner mismatch at 0x1F88E4 (the masked [[fb+4]+4] against the masked record word 0). The status branch 0x1F88F0 never zeroes the flag; at each execute it adds 1, or 2 on the status-0x12 path. This answers the zero-writer question of C9244."
-evidence = ["E9636", "E9635"]
+evidence = ["E9636:a6700", "E9635:a6700"]
 
 [[claim]]
 id = "C9249"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9636 [O, gate run e9636-dp1 from rung e9590 with the input-15 stand-in, epochs 32901 to 59999]: the flag has two zero writes, both at epoch 32901 (the readiness initialisation of the two DevPanel accessors). The owner branch is taken 0 times in 54,196 compares (both masked words are 0). The status is 0 in all reads, so the flag climbs by one per execute, and the tag-2 release walk 0x1F8A16 runs only at epoch 32901 (2 hits)."
-evidence = ["E9636"]
+evidence = ["E9636:a6700"]
 
 [[claim]]
 id = "C9250"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "inference"
 text = "E9636 [I]: after the park at epoch 32931 the release walk stays closed in the co-sim, because the flag climbs and neither zero path fires. It could open only through a direct store to readiness [[fb+8]+0x5C] or to the flag [[fb+4]+0x30] outside the vtable setters, or through a DevPanel record whose word 0 has nonzero low 24 bits under a zero owner. Neither was observed. The readiness stores were checked in E9639; the direct stores to the flag were not checked."
-evidence = ["E9636", "E9639"]
+evidence = ["E9636:a6700", "E9639:a6700"]
 
 [[claim]]
 id = "C9251"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9639 [O, query of the 904 writes to offset 0x5C filtered by base [rX+8], and gate run e9639-g2, epochs 32900 to 59999]: four stores write the readiness word through a base loaded from [obj+8] (0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A). In the window none of them, and none of their callers, executes: 11 of 13 gates are zero while the readiness gate and the control fire. The only confirmed writer of the DevPanel readiness word on an executed path is the setter vt+0x3EC at 0x1F8920, reached at the first execute only (E9636)."
-evidence = ["E9639", "E9636"]
+evidence = ["E9639:a6700", "E9636:a6700"]
 
 [[claim]]
 id = "C9252"
 entities = ["qemu.a6700-cp-mtg", "qemu.a6700-cp-vdf"]
 status = "open"
 text = "E9639 [U]: the producer of the record word 0 (E+0) and of the subsystem owner word [S+4] is not located. In every DevPanel owner compare of e9636-dp1 both are 0, and the sampled AP payloads carry word 0 = 0. A nonzero owner, which would zero the flag through the owner branch, has not been observed in any run."
-evidence = ["E9639", "E9636"]
+evidence = ["E9639:a6700", "E9636:a6700"]
 
 [[claim]]
 id = "C9253"
 entities = ["qemu.a6700-adf"]
 status = "verified-offline"
 text = "E9639 [O, decode of the DISP dispatch table 0x1BC13A (116 cases) and gate run e9639-g3]: the table sends indexes 0x4D and 0x4F to block 0x1BC46A, which is also the block of the 0x0119 request (index 0x19) and of 0x0329 (index 0x29). In e9639-g3 the dispatch fires once in the window, at epoch 32931 with index 0x19, and none of the 54 sends with id 0x003E014D is dispatched. The static mapping stands; the reading that those sends reach it is refuted by C9254."
-evidence = ["E9639"]
+evidence = ["E9639:a6700"]
 
 [[claim]]
 id = "C9254"
 entities = ["qemu.a6700-uipc", "qemu.a6700-cp-link"]
 status = "refuted"
 text = "The 54 AP sends with qid 0x003E014D reach the CP DISP block 0x4D (the low half of the id) and can reset DevPanel readiness or release the parked entry. Refuted by E9640 [O]: the sends take the AP-local ioctl route on the UIPC driver (bit 15 of the qid is clear), the queue transport is not reached (0 hits), and no link request carries that destination in the run to epoch 60000. This refutes the reading of E9639 sections 0 and 3."
-evidence = ["E9640", "E9639"]
+evidence = ["E9640:a6700", "E9639:a6700"]
 
 [[claim]]
 id = "C9255"
 entities = ["qemu.a6700-uipc"]
 status = "verified-offline"
 text = "E9640 [O, static decode of libosal_uipc.so and gate run gate-e9640-a, epochs 32900 to 60000]: the 56 OSAL sends enter the sync core __osal_snd_sync_msg (0x61E8). With bit 15 of the qid clear, the core tail-calls u_osal_snd_sync_msg (0x3A98), which issues ioctl (stub 0x2530) on the UIPC descriptor with the qid and message block. The queue transport call blr [queue+0x10] at 0x62F0 is not reached (0 hits)."
-evidence = ["E9640"]
+evidence = ["E9640:a6700"]
 
 [[claim]]
 id = "C9256"
 entities = ["qemu.a6700-cp-link", "qemu.a6700-cp-link-transport"]
 status = "verified-offline"
 text = "E9640 [O, link logs of gate-e9640-a and e9639-g3, epochs 32900 to 60000]: the AP publishes 41 numbered requests, none with destination 0x003E014D. The CP pulls the same 41 (E9640_PULL, 41 hits, epochs 32905 to 59056), and the link logs have no refusal, drop or local-route line. The 54 sends with qid 0x003E014D do not cross the link in the window."
-evidence = ["E9640", "E9639"]
+evidence = ["E9640:a6700", "E9639:a6700"]
 
 [[claim]]
 id = "C9257"
 entities = ["qemu.a6700-uipc"]
 status = "open"
 text = "E9640 [U]: the consumer of the AP-local qid 0x003E014D is not identified. The kernel routing of that qid is not gated and no kernel symbol is in the artifacts. Next boundary: a gate on the receive side (osal_rcv_msg_tmo at 0x6468) or on the ioctl call site, in one new gate run that is not yet authorised."
-evidence = ["E9640"]
+evidence = ["E9640:a6700"]
 
 [[claim]]
 id = "C9258"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
 status = "verified-offline"
 text = "E9641 [O, static walk inventory of the walker 0x6D138C through the vt+0x78 forwarder, read-only]: three release-capable tag-2 walk sites exist. P1 is the DevPanel execute 0x1F8884 (tag 2 at 0x1F8A1E, gated by [[fb+4]+0x30]). P2 is the SystemCmdSysv execute 0x1F5910 (tag 2 at 0x1F5980, ungated). P3 is the SystemCmdPinRequestDisconnect execute 0x5A542C (tag 2 at 0x5A5512, ungated). About 60 of 132 computed-tag vt+0x78 sites are not analysed."
-evidence = ["E9641", "E9635"]
+evidence = ["E9641:a6700", "E9635:a6700"]
 
 [[claim]]
 id = "C9259"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9641 [O, gate run e9641-a without the input-15 stand-in, epochs 32900 to 60000]: the DevPanel walk and flag gates are 0 (0x1F8A06, 0x1F8A1E, 0x1F8922, 0x1F88E4), the P3 entry, walk and constructor are 0, and the SysV execute 0x1F5910 runs 813 times with r2 = 0x12059c0 in every hit, never on the DevPanel subsystem 0x1239438. P2 and P3 do not release the DevPanel entry in this window."
-evidence = ["E9641"]
+evidence = ["E9641:a6700"]
 
 [[claim]]
 id = "C9260"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg", "qemu.a6700-adf"]
 status = "open"
 text = "E9641 [I, open]: the release routes left after this study are P1 with a readiness reset or an owner mismatch (both triggers unknown; C9248), P3 with a disconnect sender that is not identified (if it is an AP ADF command that the co-sim AP never sends, the missing input is on the AP), and P2 with a SysV record on the DevPanel subsystem (no sender known). None of them is shown on a live path."
-evidence = ["E9641", "E9636"]
+evidence = ["E9641:a6700", "E9636:a6700"]
 
 [[claim]]
 id = "C9261"
 entities = ["qemu.a6700-cp-vph", "qemu.a6700-cp-mtg"]
 status = "verified-offline"
 text = "E9641 [O, gate run e9641-a]: without the unit-2 input-15 stand-in (cp-evr-diag-pulse=15), the DevPanel notify and its walks do not run in the co-sim. The sys-event control fires 813 times (the VdfDisplay ticks only), against 27,912 in the stand-in runs (E9636, E9639). The DevPanel release route of E9635 is therefore not exercised by the default co-sim; this is the missing hardware model of C9236."
-evidence = ["E9641", "E9634"]
+evidence = ["E9641:a6700", "E9634:a6700"]
 
 [[claim]]
 id = "C9262"
 entities = ["qemu.a6700-uipc"]
 status = "verified-offline"
 text = "E9642 [O, static decode of osal_uipc.ko and libosal_uipc.so, no run]: the 54 AP sends with qid 0x003E014D issue ioctl request 0x80000005. The kernel dispatcher runs table index 5, the sync send, which calls the sync core __osal_snd_sync_msg (Ghidra 0x103F40). With bit 15 and bit 31 of the qid clear, the core looks up the local queue object for key 0x014D and never calls the forwarder slot DAT_0010CD18."
-evidence = ["E9642"]
+evidence = ["E9642:a6700"]
 
 [[claim]]
 id = "C9263"
 entities = ["qemu.a6700-uipc", "qemu.a6700-cp-link-transport"]
 status = "verified-offline"
 text = "E9642 [O, decode of the sync core checks]: the forwarder slot is taken only when bit 31 is set and the type nibble is 0x9 to 0xF. Bit 15 set is refused with 0xfffffc00. Nibble 0x8 and bit-31-clear qids stay in the kernel local queue table. Qid 0x003E014D (nibble 0x0, bit 15 clear) is AP-local by the kernel rule, independent of the libosal branch."
-evidence = ["E9642"]
+evidence = ["E9642:a6700"]
 
 [[claim]]
 id = "C9264"
 entities = ["qemu.a6700-cp-link"]
 status = "inference"
 text = "E9642 [I, names and strings only, code not read]: pcie-if.ko is the forwarder registered through osal_reg_public, because it is the only module in usr_full/kmod that imports that function. Its role as the CP link transport is inferred from its exports and strings."
-evidence = ["E9642"]
+evidence = ["E9642:a6700"]
 
 [[claim]]
 id = "C9265"
 entities = ["qemu.a6700-uipc"]
 status = "verified-offline"
 text = "E9643 [O, decode of backup.ko and the osal_uipc ioctl table]: the receiver of key 0x003E014D is a kernel callback. backup_osal_init registers it with osal_reg_sync_msg_queue_cb (.text+0x74E8) and backup_osal_exit unregisters it. Its senders are the Backup_* functions of libbackup.so through backup_sync_msg (about 38 sites). The registration is not an ioctl 0x80000008 call. This answers E9642 item 5 and places the receiver outside DevPanel (H8)."
-evidence = ["E9643", "E9642"]
+evidence = ["E9643", "E9642:a6700"]
 
 [[claim]]
 id = "C9266"
 entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9643 [O, decode of 0x1F5910 and gate run e9643-sa]: the SysV execute takes r2 = 0x12059C0, the fb accessor (vtable 0xD06C04). The subsystem it walks is [ref+0x10] = 0x1201540 (VdfDisplay), as E9634 and E9635 state. E9641 section 3 read r2 as the subsystem and is corrected. The DevPanel subsystem 0x1239438 is never walked by a SysV record, so P2 does not release the DevPanel entry."
-evidence = ["E9643", "E9641"]
+evidence = ["E9643", "E9641:a6700"]
 
 [[claim]]
 id = "C9267"
 entities = ["qemu.a6700-cp-vdf"]
 status = "verified-offline"
 text = "E9643 [O, gate counts; the attribution of the 55,013 count is [I]]: the forwarder gate counts the executes plus the SysV and tag-2 walks (6,293 = 6,198 + 93 + 2 in the window). The 815 extra walks of E9641 are 813 SysV walks plus 2 tag-2 walks at 32901, so the count is settled. The 27,099 DevPanel-only subset of E9635 is a separate figure."
-evidence = ["E9643", "E9641"]
+evidence = ["E9643", "E9641:a6700"]
 
 [[claim]]
 id = "C9268"
 entities = ["qemu.a6700-cp-link-transport"]
 status = "verified-offline"
 text = "E9643 [O, decode and counts of e9643-sa and e9643-na]: CP 0x55F702 (the E9640 label RXALLOC) is the retry allocation, taken only when the first allocation at 0x55F606 returns 0xFFFFFC01. The first allocation runs 17 times, as often as the pull at 0x55F77A, and the retry runs 0 times. E9640 read the zero count as the allocation being off the path; that reading is corrected."
-evidence = ["E9643", "E9640"]
+evidence = ["E9643", "E9640:a6700"]
 
 [[claim]]
 id = "C9269"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9643 [O, gate runs e9643-sa and e9643-na, window 32900 to 36000]: without the input-15 stand-in the 0x0119 request still reaches the DevPanel dispatch (DISP_DP, fb 0x123D8B8) and parks at 32931 (SINK 1). The DevPanel Outv execute 0x1F8884 does not run (0 hits). E9641 section 0 item 7 is corrected on the parking point; the walks it lists stay absent without the stand-in."
-evidence = ["E9643", "E9641"]
+evidence = ["E9643", "E9641:a6700"]
 
 [[claim]]
 id = "C9270"
@@ -5712,7 +5712,7 @@ id = "C9273"
 entities = ["qemu.a6700-cp-vdf", "qemu.a6700-cp-mtg"]
 status = "inference"
 text = "E9643 [I]: the owner-mismatch branch (H2) is the release mechanism that the static and trace evidence support. Its source word is the record word 0, which the sys-event builder fills from the 24-bit MTG channel-2 counter 0xF5411484 (C9274). The co-sim reads that counter as 0, so the owner comparison is equal and the flag is zeroed only at the init execute."
-evidence = ["E9643", "E9636"]
+evidence = ["E9643", "E9636:a6700"]
 
 [[claim]]
 id = "C9274"
@@ -6385,7 +6385,9 @@ evidence = ["E9767"]
 [[claim]]
 id = "C9369"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9371"
+note = "E9768 decided F31-H14. C9370 identifies the store and C9372 records the result with the ms overlay."
 text = "E9767 next blocker [O, run e9767-c3; U where marked]: after 0x409D the AP step continues (ELF return sites 0x33F68E4, 0x33F690C ran; CP dispatches 0x4000 with a deferred reply at ~35333 and 0x4072 at ~35340) and then blocks in 0x3598A84 -> 0x360278C, a synchronous request {type 0, id 0x3003, arg} to CP queue 0x90030001 sent at ~35342: its return site ELF 0x33F6920, the 'EV CamReady' log and the await return ELF 0x3402650 never ran to epoch 38000 [O-neg]. CP: ReceiverTaskFunc 0x4A7DC4 routes type 0 to the capcon businessif 0x4AA3AC ('CapconExec'), id 0x3003 -> event code 2 (0x4AA460) posted to queue 0x900302D9; tsk_capcon_sequence 0x4AA9E0 -> event dispatcher 0x4A81D8 -> handler 0xB03D54 took its accepted path (0xB03DB6, 0xB03DD6, 0xB03E18) at ~35344. CapconReply 0x4AA6C4 never ran; its caller in the per-HS reply step 0xB03798 runs only when 0xB03036() returns a pending id, and the blocks 0xB037A6..0xB037BA never ran in 152 calls [O-neg]. [U] the meaning of request 0x3003, what the capcon sequence does for event code 2 and what makes a reply pending; the unit-0 event 0x19 handler 0x4CB300, the unit-1 input-23 handler 0x4CB4A8 and the unit-2 input-0x13 handler 0x4D07E8 have 0 hits (those inputs are not modelled)."
 evidence = ["E9767"]
 
@@ -6427,7 +6429,9 @@ evidence = ["E9769"]
 [[claim]]
 id = "C9375"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9376"
+note = "E9770 corrected the register attribution. E9771 identified the SYS_EVENT sender in C9378."
 text = "E9769 [O; U where marked]: mailbox 0xC001BD is subscribed at SYS_EVENT class 7 (0x16E7458). The dispatcher 0x1E3494 sends class-7 events to 0xC001BD (and 0x90C00857) only while byte 0x1A16D46 is 2 or 3 (set by op 3 / op 4 messages); the byte has no store in the run. This corrects E9550, which read the byte as a log selector only. Class 7 comes from event ids 7 / 8 = ISR stubs 0x6A7A4E / 0x6A7A9A = INTID 0xCA (REF_HD_X2) / 0xCD (REF_24_X2) (INTNO rows 0xE8B768 / 0xE8B74C); neither ran [O-neg]. The REFHD generator registers (+0x840..+0x854 [I by name order]) are never accessed and the enable accessor 0xB7F5AA has only debug-command callers [O]. [U] the hardware source and period of INTID 0xCA / 0xCD and the sender of op 3 / op 4. No model exists."
 evidence = ["E9769"]
 
@@ -6441,7 +6445,9 @@ evidence = ["E9770"]
 [[claim]]
 id = "C9377"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9378"
+note = "The E9770 search missed av-cam.bin. E9771 decided F31-H16. The e9770-r1 observations still apply to that run."
 text = "E9770 [O, run e9770-r1 from rung e9768k-e34002, epochs 34002..37000, cp-mtg-ref-tick=on; U where marked]: both reference ISR stubs run (0x6A7A4E x179, 0x6A7A9A x143; the firmware had enabled both INTIDs), class 7 is dispatched and reaches genlock 0x2283F0 and MTG::FinishChangeClock x179. [O-neg] the MTG mailbox 0xC001BD is not served: the state-byte test 0x1E3728 is reached x179 with no send, byte 0x1A16D46 has no store, dispatcher ops 3 / 4 and the time-stamp sender 0x6A7EC4 never run, and module 1 still answers 0x100. The byte belongs to a time-stamp exchange: op 3 = start (0 -> 1), ISR then sends time stamps to the remote queue 0x80C2019F, op 4 = acknowledge (-> 2). [O-neg static] no retail CP or AP code sends op 3 / 4 by a constant queue id. [U] the first sender of op 3 (F31-H16). A fenced probe (never evidence) with the byte at 2 schedules the clock change and receives one op 4 from the AP."
 evidence = ["E9770"]
 
@@ -6462,7 +6468,9 @@ evidence = ["E9771"]
 [[claim]]
 id = "C9380"
 entities = ["qemu.a6700-cp-machine"]
-status = "open"
+status = "retracted"
+superseded_by = "C9381"
+note = "E9772 decided F31-H17. The e9771-r2 counts still apply to the earlier run."
 text = "E9771 [O, run e9771-r2, epochs 35000..37200, no probe]: after the MTG clock change the CP mode sequencer advances three steps (0xB0314E sends 0x281, 0x323, 0x480, 0x580, 0x702, 0x920, 0x118, 0xA82, 0x282 at 35076..35143); CheckReturnAllModlueResponse 0x4A6EE0 then fails 61 times from ~35172 on module index 2 (response 0x320, request 0x323). [U] which module is index 2 and what its response for command 0x23 waits for (F31-H17). Rungs e9771r-e36000 / -e37000 are pinned."
 evidence = ["E9771"]
 

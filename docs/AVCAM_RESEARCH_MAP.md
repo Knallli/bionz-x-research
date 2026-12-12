@@ -2,12 +2,14 @@
 
 ![av-cam.bin deep-analysis progress](https://raw.githubusercontent.com/ivica00/bionz-x-research/status-assets/avcam-status.svg)
 
-This page is the **map of the deep research still required per area** of the
-ILCE-6400 `av-cam.bin`, produced by the Phase 0 infrastructure of the av-cam
-research plan. It recognises areas and hands each one a shard, a set of measured
-entry points and the questions that must be answered. It does **not** contain
-the answers: no area below has been researched, decompiled or reimplemented
-here.
+This page preserves the ILCE-6400 Phase 0 measurements and initial questions.
+For subsequent work see the [tracked shards](avcam-map/README.md) and
+[knowledge map](map/avcam.md). The 0.00 % score describes a fresh skeleton.
+
+**Reproduction note.** [E4000](evidence/4000-avcam-mmio-scanner-in-extent-deref-hardening.md)
+tightened the MMIO scan. The current indexer verifies 174 pages in the dashboard
+range on the image below. The 1,220 pages and per-shard counts below use the
+original literal scan.
 
 | Item | Value |
 | --- | --- |
@@ -55,7 +57,7 @@ Outputs, all under `artifacts/analysis/avcam-map/` (git-ignored, regenerated):
 | File | Content |
 | --- | --- |
 | `avcam_map.sqlite` | regions, candidate functions, call edges, literals, strings, tags, MMIO refs, 285 commands |
-| `avcam_index_report.md` / `.json` | measured profile of this image and the scan's limits |
+| `avcam_index_report.md` / `avcam_index.json` | measured profile of this image and the scan's limits |
 | `shards/S*.json` | one editable file per domain: items at `UNMAPPED` plus the signal that put them there |
 | `avcam_progress.md` / `.json` | the five KPI metrics, per-domain scope, overall maturity |
 | `ghidra/import_receipt.json` | PASS/FAIL receipt for the raw `ARM:LE:32:v7` import at `0x635c6000` |

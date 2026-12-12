@@ -18,28 +18,22 @@ exactly once.
 
 ---
 
-## 1. Status: offline, unverified, not deployable yet
+## 1. Status and limits
 
 | Claim | Status |
 | --- | --- |
 | Code written and cross-compiled for ARMv7-A softfp | **yes** (host build only) |
-| Unit-tested offline against the contract headers | **yes** (474 assertions) |
-| Ever executed on a camera | **NO** |
+| Offline host tests | 474 checks in the original build receipt below. The host suite now also covers Wi-Fi. |
+| Executed on a camera | Yes, the earlier `009f2e21` build in [E0350](../../docs/evidence/0350-trackb-transport-enumerates-but-renderstream-fails.md). |
 | Ever caused a frame to be streamed to a host | **NO** |
-| Deployable under the project's own rules today | **NO** â€” boundaries B3 and B5 |
+| Cleared for deployment | **No**. A build or offline audit does not establish a working stream or safe teardown. |
 
-Do not read a successful build as hardware evidence. Two independent camera-side
-blockers stand between this binary and a first frame, and neither is in this
-directory (details in `module/README.md`):
+The old B3/B5 descriptions predate descriptor-based endpoint selection and transport
+audit support. [E0350](../../docs/evidence/0350-trackb-transport-enumerates-but-renderstream-fails.md) records an audited transport build that enumerated but
+delivered no samples. The later [E0476](../../docs/evidence/0476-status-prearm-fix-build-audit-unicorn.md) candidate was checked offline only.
 
-* **B5** â€” the project's audit tool refuses transport builds
-  (`tools/research/audit_uvc_ptp_module.py:30` requires `start_probe_only`, and
-  every transport build necessarily has it false). No transport module may be
-  deployed until a transport audit exists and passes.
-* **B3** â€” the composite descriptor advertises the VS bulk-IN endpoint as
-  `0x84`, while the START bridge matches only `0x81`
-  (`uvc_composite_shim.c:779-806`, `uvc_callback_bridge.c:79-84`). That is why
-  transport builds bind but never stream.
+The historical frame-prefix `pread` below is outside the [current memory policy](../../tools/devmem_policy.py).
+The [historical checklist](#9-historical-physical-test-plan) confers no authorization.
 
 ### What this daemon is NOT
 
@@ -429,9 +423,9 @@ Every item below is an intentional refusal, not an unfinished path.
 
 | Boundary | Effect on this daemon |
 | --- | --- |
-| **B3** EP `0x81` vs `0x84` START bridge | INIT/REG_BUF/ENABLE may succeed and no sample ever completes. The daemon reports transport errors and exits 2. |
+| **B3** Historical endpoint mismatch | The selector now reads the active descriptor. Enumeration alone does not establish frame delivery. |
 | **B4** `0xF002` WAIT semantics undecoded | The daemon bounds the call with `setitimer`/`SIGALRM`, but an uninterruptible kernel sleep still cannot be bounded from userspace. `--wait-ms` is a best effort and the measured duration is always logged. |
-| **B5** transport builds unauditable | No deploy under project rules. |
+| **B5** Historical audit limitation | Transport mode is supported. A missing or mismatched audit still blocks deployment. |
 | `0x50e` size-vs-UnitType unresolved | Not used. The daemon never requests a DMM unit type. |
 | JPEG length is an upper bound | `UPDATE` sends `size_shift << 7`, clamped to `mapped_size`; the last â‰¤127 bytes may be padding from the DMM unit. EOI-terminated decoders tolerate it, but the exact length is not knowable (E0144:21). |
 | Geometry after SET_PATH | Never assumed from the request; learned from the first parsed SOF. `STREAM_CONFIG` cannot retune geometry because the selector-`0x50` width gate is undecoded â€” it is logged as ignored. |
@@ -440,21 +434,21 @@ Every item below is an intentional refusal, not an unfinished path.
 
 ---
 
-## 9. Physical test plan (for a future, authorised session)
+## 9. Historical physical test plan
 
-The plan is a **checklist**, not an automation. Every step is read-only unless it
-says otherwise, and step 2 is a hard gate: if the audit does not pass, stop.
+This checklist predates the current [camera rules](../../AGENTS.MD).
+Do not use it as a current deployment procedure.
 
 | # | Step | Success criterion | If it fails |
 | --- | --- | --- | --- |
 | 0 | Obtain explicit user authorization for a camera-module session; record `/proc/uptime`, module list, `TracerPid` | Authorization recorded in the session note | Do not proceed |
-| 1 | Build the module (`--shared-ptp-enumeration-candidate --composite-transport`) and run the audit | `offline_module_audit_passed`, hash pinned, `start_probe_only: false` accepted by a **transport-capable** audit | **STOP.** B5: today's audit refuses transport builds |
+| 1 | Build the module (`--shared-ptp-enumeration-candidate --composite-transport`) and run the audit | `offline_module_audit_passed`, hash pinned, `start_probe_only: false` accepted by a **transport-capable** audit | **STOP.** Require a passing transport audit for the exact module. |
 | 2 | Read-only preflight: `cat /proc/uptime; grep -E 'usbg_video|usbg_cmn' /proc/modules; ls -l /tmp_bt` | No `usbg_video`; `/tmp_bt` at baseline | Investigate before touching anything |
 | 3 | Push daemon + module; `sha256sum` both on the camera | Hash equals `build/manifest.json` and the audit hash | Do not execute; re-push |
 | 4 | Put the camera in **PC Remote by hand** (camera menu), then `mknod /tmp_bt/video c 248 33` if absent, then `insmod` | Node is a char device 248:33; `insmod` returns 0 | Unload/stop; never switch mode with the overlay streaming (E0340) |
 | 5 | `a6400-lived --dry-run --wait-pcremote --timeout 60 --verbose` | JSONL has `usb_identity 054c:0caa`, `dma_window` (source `mod_query_dma`, or ENOTTY + explicit window), `dry_run_complete`; exit 0; receipt `status=clean` | If `ENOTTY`, rerun with `--dma-phys/--dma-size` from the module's own report; if no window is known, stop |
 | 6 | `a6400-lived --arm-transport --wait-pcremote --timeout 60 --duration 10 --stats-interval 2 --verbose` — add `--sd-log --sd-mount` when a battery-pull-survivable receipt is required (the mount happens only after `054c:0caa` is confirmed). Launch it **detached** if the debugger's `exec` cannot be interrupted, because a failed stop attestation parks the process and writes the receipt first | Exit 0; receipt `status=clean`, `stop_verified=1`, `hook_retired=1`, `frames_submitted > 0` for at least some ticks; with SD: `sd_log.mounted=1`, `verified=1`, `sentinel_ok=1` and `A6400RCPT.JSON` present on the card | Any stage failure: read the receipt, do **not** rmmod, park/power-cycle per §6 of `module/README.md`. A parked daemon can still be released with SIGINT/SIGTERM |
-| 7 | While step 6 runs, enumerate from the host | Windows sees `054C:0322`; a UVC client receives frames with a valid SOI and plausible SOF dimensions | If it binds and no samples arrive, record it as **B3 confirmed** and stop |
+| 7 | While step 6 runs, enumerate from the host | Windows sees `054C:0322`; a UVC client receives frames with a valid SOI and plausible SOF dimensions | If it binds and no samples arrive, record the missing samples and stop. The cause remains unconfirmed. |
 | 8 | Control smoke test against the FIFO: `PING`, `GET_CAPS`, `GET_STATS`, `SET_ISO` | `PING`â†’OK; `GET_CAPS.camera_setting_route=1`; `SET_ISO`â†’`ROUTE_PTP_HOST` with `detail=0x9207`, `value=0xD21E`; ack file parses | A wrong status is a protocol bug; capture the ack bytes |
 | 9 | Let the daemon stop (duration, or `STREAM_STOP`) and read both files | Receipt `stop_verified=1`; log ends with `teardown_complete` | **PARK.** Do not retry cleanup |
 | 10 | `rmmod` **only** with the verified receipt; remove owned `/tmp_bt` files | `usbg_video` absent, `/proc/uptime` monotonic, camera back in MSC | Battery pull; `/tmp_bt` evidence is lost, so read it first |
@@ -495,11 +489,9 @@ real-sensor frames on a real host:
   changes (physically confirmed for shutter, aperture and EV);
 * recovery is "leave PC Remote", not "battery pull".
 
-This daemon is **Track B**, the composite UVC path. It is ranked second because
-stage 1 (descriptor, enumeration) is won, but **no UVC build has ever carried a
-sensor frame** â€” every UVC frame to date is a built-in test pattern. Use Track A
-for latency work; use Track B only to remove the per-frame request round trip,
-and only after B3 and B5 are closed.
+This daemon is **Track B**, the composite UVC path. Track A remains the latency
+reference. Composite enumeration has been observed, but it does not demonstrate
+sensor-frame delivery or a completed teardown.
 
 ---
 

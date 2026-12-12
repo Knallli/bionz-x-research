@@ -28,9 +28,9 @@ The prior [source survey](uvc_live_raw_frame_source.md) contains useful accessor
 
 Saved offline disassembly is under session `.local/outputs/raw-live-implementation/abi-disassembly.txt` and `dmm-dump-handle.txt`. These are the reason for the explicit backend boundary rather than invented IPC. As detailed below, subsequent offline disassembly has resolved the genuine consumer call sites, subscription pin, memory visibility model, and lease lifecycle.
 
-## Recovered genuine Sony completed-YC consumer and lease architecture
+## Withdrawn Sony completed-YC consumer and lease claims
 
-Rigorous reverse engineering of the offline Linux shared objects and RTOS binaries has recovered the exact consumer, subscription, format, and lease contracts for completed camera YC frames.
+The following sections preserve the earlier interpretation. The [claim review](../../research/firmware/evidence/zve10-20261117/CLAIM_REVIEW.md) explains why the live-source contract remains open.
 
 ### 1. Hardware Guardrails and Binary Inventory
 
@@ -99,6 +99,6 @@ Kernel remains the proven `c1cad400372e26eca729e4b9bc47a237` / `yuy2_640_v23`; n
 
 ## Final validation result
 
-The published source suite has 17 pytest tests, including one wrapper for the C harness and 16 inherited tests. The December audit replayed the 32 C cases with x86-64 Clang on macOS using synthetic leases. The original implementation run recorded 59 candidate ARM cases (54 inherited and five live-source integration cases) and 11 persistent ELF/PIC tests. Its ISA scan covered 23 compiler-marked text code regions and 2,859 instructions with zero NEON instructions. These checks used simulated inputs and callbacks. Acquisition from a Sony producer and delivery of a camera image remain unverified.
+The [raw-frame directory](../../research/firmware/raw_frame_source/README.md) collects 35 pytest tests in five modules. Two tests run the same 32-case C harness. The December audit replayed the 32 C cases with x86-64 Clang on macOS using synthetic leases. The original implementation run recorded 59 candidate ARM cases (54 inherited and five live-source integration cases) and 11 persistent ELF/PIC tests. Its ISA scan covered 23 compiler-marked text code regions and 2,859 instructions with zero NEON instructions. These checks used simulated inputs and callbacks. Acquisition from a Sony producer and delivery of a camera image remain unverified.
 
 Candidate producer MD5 `97cf011eb517c041d7b53e6a29c502cc` (22,500 bytes); streaming library `d20195011534fa2fa2b95c53e9c58474` (72,792 bytes). Machine-readable status is `.local/outputs/yuy2-640-v25/candidate/live-source-state.json`: `OFFLINE_CORE_INTEGRATED_SONY_BACKEND_NOT_BOUND_NOT_DEPLOYED`. Do not substitute these hashes into the old install scripts.

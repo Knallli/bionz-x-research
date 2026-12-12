@@ -211,12 +211,57 @@ def build(image_path: Path, database: Path):
             "new_firmware_executions": 0, "functions": rows}
 
 
+def check_avc_count(image_path: Path, database: Path) -> None:
+    address, end = 0x859060, 0x85906C
+    contents = image_path.read_bytes()
+    require(len(contents) == 12_740_352 and digest(contents) == IMAGE_SHA256, "The updater image identity differs")
+    old_index = read("linked-internal-object-03.jsonl")
+    require(digest(old_index) == "49bb8a36a9fbe03dff86e2d4f1968b2f6f4a868008fa2ff22dda1e15bcf92024",
+            "The retained DECOMPILED index changed")
+    prior, = (row for line in old_index.splitlines() if isinstance(row := json.loads(line), list)
+              and row[0] == "0x00859060")
+    require(prior == ["0x00859060", "D", 12, 6, "T", [], "ret", "891bac7f1306e6b3", "FFRR"],
+            "The exact old row differs")
+    with sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True) as db:
+        require(db.execute("select value from meta where key='image_sha256'").fetchone() == (IMAGE_SHA256,)
+                and db.execute("select domain,name from functions where vaddr=?", (address,)).fetchone() == ("M9R", None)
+                and db.execute("select min(vaddr) from functions where vaddr > ?", (address,)).fetchone() == (end,),
+                "The SQLite row or extent differs")
+    states = json.loads(read("shards/M9R_residue.json"))["functions"]["states"]
+    require(states.get("0x00859060") in (None, {"state": "SPEC_READY", "evidence": ["E9890"]}),
+            "A different evidence record already owns the row")
+    image = elf.Image(contents)
+    decoder = elf.FlowDecoder(image)
+    flow = decoder.decode(address, end, True)
+    require(digest(image.read(address, end - address)) == "891bac7f1306e6b34dd4817c32bb6e18a47c71b582a4fb24ecd84312bb8cef1e"
+            and len(flow.insns) == 6 and not flow.unresolved_tables and all(len(ins.succs) <= 1 for ins in flow.insns.values()),
+            "The branchless count body differs")
+    for pc in (0x85B44C, 0x85B47C):
+        insn = decoder.decode(pc, pc + 4, True).insns[pc]
+        require((insn.mnemonic, insn.operands) == ("bl", (("imm", address),)), "The sizing call site differs")
+    receipt = read("avc-entry-producer-contracts.json")
+    require(digest(receipt) == "30a791a39a52b6f712b3a6a0e0e61b142b77afc2fb2a0a36a99ffcfe54a6bc94",
+            "The retained sizing receipt changed")
+    layouts = json.loads(receipt)
+    require(tuple(int(base, 16) for base in layouts) == LAYOUTS, "The original linked layouts differ")
+    for layout in layouts.values():
+        stages = [row["stages"] for row in layout["samples"]]
+        require([(row["size"]["instructions"], len(row["appends"])) for row in stages]
+                == [(126, 0), (382, 2), (638, 4), (510, 3)], "The archived size and traversal cases differ")
+    print("E9890: one exact original AVC parameter-count proof")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path, help="Local pinned libmpr.so input for static decoding")
     parser.add_argument("--db", type=Path, default=DATABASE)
-    parser.add_argument("--check", action="store_true", help="Compare with the published accounting ledger")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Compare with the published accounting ledger")
+    mode.add_argument("--check-avc-count", action="store_true", help="Verify the separately retained E9890 AVC count proof")
     args = parser.parse_args(argv)
+    if args.check_avc_count:
+        check_avc_count(args.image, args.db)
+        return 0
     result = json.dumps(build(args.image, args.db), indent=2, sort_keys=True) + "\n"
     if args.check:
         require(read(LEDGER.name) == result.encode("ascii"), "The published audit ledger differs")

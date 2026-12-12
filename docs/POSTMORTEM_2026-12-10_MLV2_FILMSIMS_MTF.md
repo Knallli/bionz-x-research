@@ -12,7 +12,7 @@ This document catalogs the six archetypes of bugs encountered and fixed during t
 - **Why it slipped through:** Developers tested with locally built `core.bin` from current source, while Windows/macOS Mod Manager users downloaded the stale `mlv2-layout-build-5` release.
 - **Fix Applied:**
   - Added `tgt1_capable` / `excl_capable` / `ctx_v4_migration` capability detection in `src/a6400/mod_manager/tools_bundle.py`.
-  - Added fail-closed `TGT1`/`EXC1` gating in `camera_service.py`, `install_mlv2.py`, and `reload_mod.py` so Mod Manager refuses to install a `TGT1`/`EXC1` mod onto an incapable loader.
+  - `camera_service.py` checks `TGT1` and `EXC1` capabilities separately. `install_mlv2.py` uses a shared core marker for both. `reload_mod.py` performs that shared check when core bytes are available.
   - Implemented `CTX_VERSION 4 -> 6` live upgrade migration in `tools/native_camera/mlv2/core.c` and published `mlv2-layout-build-6`.
 
 ### Archetype 2: Sub-Build / Target Identity Mismatch on Non-Universal Mods

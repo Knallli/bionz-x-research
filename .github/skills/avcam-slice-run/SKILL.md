@@ -5,34 +5,25 @@ description: End-to-end run of one av-cam.bin research slice — unpack the loca
 
 # av-cam slice run
 
-Repository-authored workflow skill. The installer path below is the local
-download of the official Sony a6400 firmware updater (00016147); the file is
-git-ignored (`*.exe`) and must never be committed.
-
-Installer path (quote it — the path contains spaces):
-
-```
-/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.exe
-```
-
-SHA-256 check after download, before unpacking:
+Keep Sony's a6400 2.00 updater (00016147) local. Set the installer path from the repository root.
 
 ```sh
-sha256sum "/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.exe"
+mkdir -p firmware
+installer="$PWD/firmware/Update_ILCE6400V200.exe"
 ```
 
 If the file is missing, re-download it:
 
 ```sh
-curl -fL -o "/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.exe" \
+curl -fL -o "$installer" \
   "https://di.update.sony.net/IMT/Update_ILCE6400V200.exe"
 ```
 
 ## Procedure
 
-1. **Read the rules first.** Read `AGENTS.MD` and `docs/AVCAM_RESEARCH_MAP.md`
-   and follow all repo rules: English only, never commit firmware binaries or
-   anything in `artifacts/` or `firmware/`, never guess.
+1. Read `AGENTS.MD`, `docs/map/README.md` and `docs/AVCAM_RESEARCH_MAP.md`.
+   Run `python3 -m tools.research.knowledge_map query <term>` before reading evidence.
+   Keep the work in English and never commit firmware or local artifacts.
 
 2. **Unpack the installer.** The unpacker takes exactly one positional
    argument (the installer path, or nothing — then it auto-detects a
@@ -42,15 +33,15 @@ curl -fL -o "/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.
    extract `av-cam.bin`:
 
    ```sh
-   PYTHONPATH=. python3 -m tools.research.unpack_firmware \
-     "/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.exe"
+   sha256sum "$installer"
+   PYTHONPATH=. python3 -m tools.research.unpack_firmware "$installer"
    ```
 
    Output lands in `firmware/extracted_Update_ILCE6400V200/` (derived from the
    installer filename); `av-cam.bin` is expected at
    `firmware/extracted_Update_ILCE6400V200/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/av-cam.bin`
    per the path convention used across `tools/research/` (confirm with
-   `find firmware/ -name av-cam.bin` before indexing). Record its SHA-256.
+   `find firmware/ -name av-cam.bin` before indexing). Check its SHA-256 against the updater image in `docs/AVCAM_RESEARCH_MAP.md`. Stop on a mismatch.
 
 3. **Build the index:**
 
@@ -73,6 +64,5 @@ curl -fL -o "/home/hiro/code/Personal Work/bionz-x-research/Update_ILCE6400V200.
    PYTHONPATH=. python3 -m tools.research.ci_check --summary
    ```
 
-6. **Ship it.** Commit on a new branch and open a Pull Request to
-   `ivica00/bionz-x-research` `main` summarizing what was mapped and how it
-   was verified.
+6. **Ship it.** For an authorized PR, use the research repository (`AlphaPrism-dev/prism-research`)
+   and summarize the mapped items and their verification.

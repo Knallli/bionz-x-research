@@ -141,7 +141,7 @@ current frontier should be read first. It anchors what "current" means.
   observes it.
 - **Generated files are never hand-edited.** `docs/map/<area>.md`, `docs/map/index.json` and
   the SVG come from `build` and `render_research_status --write`.
-- **New evidence (M5).** A PR that adds `docs/evidence/E####-*.md` must also add the record to
+- **New evidence (M5).** A PR that adds `docs/evidence/NNNN-*.md` must also add the record to
   an area's `records`. `check` fails otherwise. It should also add or retract the claims the
   record changes and list it in `deep_reviewed`.
 - **Inventory totals are re-verified locally.** If a source capture changes, update

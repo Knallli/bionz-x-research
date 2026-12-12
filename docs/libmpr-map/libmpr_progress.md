@@ -3,12 +3,12 @@
 - image `libmpr.so` (`12,740,352` B)
 - sha256 `40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12`
 
-**Overall maturity: 79.44 %**
+**Overall maturity: 79.45 %**
 
 | Metric | Weight | Maturity | Denominator |
 | --- | ---: | ---: | ---: |
 | ELF ABI & Init | 15% | 83.33 % | 12 |
-| Exported C++ API | 20% | 71.26 % | 3,020 |
+| Exported C++ API | 20% | 71.30 % | 3,020 |
 | `[TAG]` Subsystems | 15% | 99.92 % | 998 |
 | `.ARM.exidx` Functions | 30% | 59.01 % | 37,576 |
 | External `UND` Imports | 20% | 100.00 % | 586 |

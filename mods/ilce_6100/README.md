@@ -4,6 +4,8 @@
 
 ## Included Modules (`SMOD v2`)
 
+“Built & verified” refers to offline checks unless a camera result is cited.
+
 | Module | Purpose | Status |
 | --- | --- | --- |
 | `Arrivederci.mod` | ARRI Classic S-Log3 tone curve (RAM-only EC record 31) | Built & verified |
@@ -18,11 +20,11 @@
 | `SLog3Ext.mod` | Extended S-Log3 highlight knots (`816..882`) | Built & verified |
 | `SilentShutterUnlock.mod` | Silent Shooting + PP/DRO/MFNR/Flash unlock | Built & verified |
 
-## 100% Reversible by Battery Pull
+## Volatile loader and restart checks
 
 - All modules are RAM-only `SMOD v2` plugins loaded by `MLV2` (`tools/native_camera/mlv2/build_wsl.sh --target a6100`).
 - Nothing is written to `/etc/ld.so.preload`, `/setting`, `/usr/lib/CautionConfig.so`, or `Backup.bin`.
-- Pulling the battery returns the camera 100% to stock firmware.
+- Confirm stock behavior after a cold restart. E9104 covers PhotonBin only.
 
 ## Build & Verify
 
