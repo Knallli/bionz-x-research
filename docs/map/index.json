@@ -7772,7 +7772,8 @@
         "C9448",
         "C9449",
         "C9450",
-        "C9451"
+        "C9451",
+        "C9452"
       ],
       "inactive_claims": [
         "C49",
@@ -57898,6 +57899,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9846": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9452",
+        "file": "9846-a6700-the-gpe-draw-spc-default-on-promotion-moves-the-co-sim-draw-lever-without-the-token-1177-accepted-draws-and-1208-spc-draws.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67560,6 +67570,9 @@
       "qemu-a6700"
     ],
     "9845-a6700-the-2d-missing-model-check-finds-no-autonomously-buildable-model-moves-the-metric-C13-owner-gated-A36-inert-downstream-of-H28-the-frontier-is-blocked-on-owner-decisions.md": [
+      "qemu-a6700"
+    ],
+    "9846-a6700-the-gpe-draw-spc-default-on-promotion-moves-the-co-sim-draw-lever-without-the-token-1177-accepted-draws-and-1208-spc-draws.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

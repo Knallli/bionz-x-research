@@ -29,7 +29,7 @@ CP = (emulator_dir("qemu-a6700") / "hw/arm/sony-a6700-cp.c").read_text(encoding=
 
 # --- classification -----------------------------------------------------------------------------
 AP_HW_ON = {
-    "gpe-execute", "sfifo-complete", "gpe-draw", "hwtimer-irq", "adc-complete", "sysv-clock",
+    "gpe-execute", "sfifo-complete", "gpe-draw", "gpe-draw-spc", "hwtimer-irq", "adc-complete", "sysv-clock",
     "gpio-model", "ldec", "crypt-window-wait", "pl330-dmaend-flush", "pcie-ep", "pciedma",
     "pciedma-irq-mask", "pciedma-strict", "cp-link-bell", "cp-link-pull", "cp-link-pull-defer",
     "cp-link-defer-all", "cp-link-bell-latch", "cp-link-bell-pulse", "cp-link-bell-ch1-pin",
@@ -77,7 +77,7 @@ AP_OPT_IN = {
     "cp-adf-img4028": "stand-in", "cp-adf-img4022": "stand-in", "cp-adf-img4023": "stand-in",
     "cp-adf-img4084": "stand-in", "cp-adf-svc909a-0127": "stand-in", "cp-adf-img40fb": "stand-in",
     "cp-adf-img409c": "stand-in", "cp-dmatx": "stand-in",
-    "gpe-draw-spc": "probe", "ap-send-trace": "debug", "display-scanout": "debug",
+    "ap-send-trace": "debug", "display-scanout": "debug",
     "dwc3-gadget": "alternative", "pcie-rtsta-w1c": "alternative",
     "pcie-link-gen3": "alternative", "sd-slot": "input-bound", "sd-card-detect": "input-bound",
     "cp-link-snap": "harness-managed",
@@ -90,7 +90,7 @@ CP_OPT_IN = {
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed", "standin-wake-rewind": "stand-in",
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
-AP_MODEL_DEFAULT_OFF_MUST_STAY = {"cp-stub", "cp-peer", "cp-front-key", "gpe-draw-spc", "ap-send-trace",
+AP_MODEL_DEFAULT_OFF_MUST_STAY = {"cp-stub", "cp-peer", "cp-front-key", "ap-send-trace",
                                   "cp-link-snap", "dwc3-gadget", "sd-slot"}
 
 
@@ -166,7 +166,8 @@ class DependencyTests(unittest.TestCase):
         self.assertLess(AP.index("    a6700_defon_resolve(ms);"),
                         AP.index('error_report("cp-peer requires cp-stub=on'))
         self.assertIn("cp_defon_resolve(SONY_A6700_CP_MACHINE(machine));", CP)
-        for bit in ("A6700_DEFON_PCIEDMA", "A6700_DEFON_ICDT_DMA", "A6700_DEFON_SERVE_PULL_SPLIT"):
+        for bit in ("A6700_DEFON_PCIEDMA", "A6700_DEFON_ICDT_DMA", "A6700_DEFON_SERVE_PULL_SPLIT",
+                    "A6700_DEFON_GPE_DRAW_SPC"):
             self.assertIn(f"defon_explicit |= {bit};", AP)
         for bit in ("CP_DEFON_VPH_SYNC", "CP_DEFON_PEER_PULL", "CP_DEFON_DRAM_WRITE"):
             self.assertIn(f"defon_explicit |= {bit};", CP)
