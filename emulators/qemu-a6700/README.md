@@ -1,6 +1,11 @@
 # ILCE-6700 (BIONZ XR, CXD90057) QEMU machine - first boot
 
-Status: **the stock 2.00 Linux 4.9.337 kernel boots on a new `sony-a6700` QEMU machine with the
+This page records the early QEMU 10.0.0 experiments for the frozen pre-split copy in
+`prism-research`. See the [repository layout](../../docs/A6700_SESSION_SETUP.md#0-repository-layout-split-of-2026-12-09)
+for the [maintained emulator sources](https://github.com/AlphaPrism-dev/emulators/tree/main/emulators/qemu-a6700)
+and the [research findings](../../docs/a6700-cp/FINDINGS.md) for subsequent results.
+
+In the first-boot experiments, the stock 2.00 Linux 4.9.337 kernel boots on `sony-a6700` with the
 camera's own boot parameters, mounts its initrd as root, runs the real `/sbin/init`, loads
 `devno`, `dma330`, `crypt-emmc` and `emmc.ko`, reads the encrypted nflasha7 partition through the
 DMA330 path (the ext2 superblock and directory blocks arrive in the cmmc window), mounts nflasha7
@@ -10,14 +15,16 @@ other fstab partitions; `Backup.bin` at PA `0x404000000` supplies the fixed-area
 monitor needs, and `av-cam.bin` at PA `0x401000000` lets LIRO run `entry_pre`/`entry_main`. The
 PBL timer and the SCU PLL lock carry the boot to `CGL-VERSION` and the full 73-packet GPE init;
 the opt-in `gpe-execute` model executes the C-FIFO register writes and completes the PE-unit sync.
-The GPE0 handler is already registered (INTNO 54 -> `0x12eb988`, CPU 1) but stays masked: the
-kernel's `IRQ_NOAUTOEN` path skips `irq_startup`, and the firmware-owned `ena_int` runs only from
-`liro init gpe0`, downstream of task 3. Task 1 currently blocks in the PBL ADC wait: it sends a
-1-tick `utimer` sleep each iteration and aborts after a 999-tick timestamp delta, and the
-wakeup needs a hwtimer compare IRQ that the `0xF1042000` model does not emit (E9210). The default machine keeps the previous not-executed FIFO behaviour.**
-No UI, USB or TCP debugger exists yet. Inputs are camera-derived and stay under the
-git-ignored `artifacts/`; this page lists identities and facts only. Evidence: E9202, E9208,
-E9209, E9210.
+In [E9210](../../docs/evidence/9210-a6700-gpe-service-chain-hwtimer-wait.md), task 1 was observed
+in the PBL ADC wait while the timer model supplied no compare IRQ. GPE0 INTID 54 remained
+masked in that window. In [E9211](../../docs/evidence/9211-a6700-hwtimer-model-and-refuted-registration-boundary.md),
+the then-opt-in `hwtimer-irq=on` armed a one-shot compare at `0xF1042000`. Task 1 left the wait,
+and runs without a gdbstub recorded `GICD_ISENABLER1` bit 22 set and INTID 54 enabled. The
+frozen research copy retains the off default. The [maintained AP source](https://github.com/AlphaPrism-dev/emulators/blob/de9735cd095fd9e45ddfac1b6159b1f8871a1438/emulators/qemu-a6700/hw/arm/sony-a6700.c)
+defaults `hwtimer-irq` on under the [E9605 policy](../../docs/evidence/9605-a6700-hardware-models-default-on-equal-to-explicit-flags-from-rung-e9594-head-cannot-load-e9594.md).
+
+Inputs are camera-derived and stay under the git-ignored `artifacts/` directory. First-boot
+evidence includes E9202, E9208, E9209, E9210 and E9211.
 
 The ILCE-6700 is an AArch64 SoC (`CXD90057`, four Cortex-A35), so it needs a new machine
 rather than a `TargetProfile` entry of the BIONZ X (`CXD90045`, ARM32) emulators.

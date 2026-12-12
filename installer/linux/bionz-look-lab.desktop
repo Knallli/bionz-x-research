@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=BIONZ Look Lab
+GenericName=Film Simulation Studio
+Comment=Build film-simulation looks and export them as Sony BIONZ X camera mods
+Exec=bionz-look-lab
+Icon=bionz-look-lab
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=Sony;camera;film;look;LUT;mods;

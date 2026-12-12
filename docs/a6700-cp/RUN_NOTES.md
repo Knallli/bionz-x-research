@@ -93,5 +93,3 @@ Question: AP coverage difference with the state byte forced (F31-H16). Gate file
 acknowledging both link channels and wrote `uipc_stat_kernel.txt` at guest time 35.04 s. [I] A side effect of the forcing, not firmware
 behaviour: with the byte forced, `+0x008` bit 8 stays set and the INTID 69 level model storms once task 2
 re-enables the interrupt (see the INTID 69 open point in E9771 section 7); positive control: fired. Receipt: `~/a6700-runs/e9771-probe-ap.gate.json`. Next: none.
-
-(none yet)

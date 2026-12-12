@@ -24,6 +24,7 @@ import shlex
 import struct
 import threading
 import time
+import uuid
 from typing import Any, Callable, Iterator
 
 from tools.camera_debugger import (
@@ -339,13 +340,14 @@ def capture_failure_context(
     return ctx
 
 
-def _part_path(path: str) -> str:
+def _part_path(path: str, unique: bool = False) -> str:
     _validate_camera_path(path)
     parent = posixpath.dirname(path)
     name = posixpath.basename(path)
     if not name:
         raise ValueError(f"Expected a file path, got {path!r}")
-    return f"{parent}/.{name}.part" if parent != "/" else f"/.{name}.part"
+    suffix = f".{uuid.uuid4().hex}.part" if unique else ".part"
+    return posixpath.join(parent, f".{name}{suffix}")
 
 
 def push_atomic(
@@ -355,6 +357,7 @@ def push_atomic(
     *,
     max_attempts: int = 2,
     check_uptime: bool = False,
+    unique_part: bool = False,
 ) -> dict[str, Any]:
     """Atomically upload ``data`` to ``path`` via a sibling ``.<name>.part`` file.
 
@@ -362,10 +365,13 @@ def push_atomic(
     the whole file (never re-sending an individual appended chunk). Verifies integrity
     via ``remote_sha256`` (``busybox sha256sum`` -> ``sha256sum`` -> ``read_all`` fallback)
     before atomic ``mv -f``.
+
+    With ``unique_part``, each invocation stages to its own sibling file so
+    concurrent uploads to the same destination cannot share staging bytes.
     """
     if max_attempts < 1:
         raise ValueError("max_attempts must be >= 1")
-    part = _part_path(path)
+    part = _part_path(path, unique_part)
     expected_sha = hashlib.sha256(data).hexdigest()
     quoted_part = shlex.quote(part)
     quoted_dst = shlex.quote(path)

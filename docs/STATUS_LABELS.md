@@ -1,8 +1,9 @@
 # Status labels
 
-Every mod, kit and camera row in `README.md` and in each `mods/*/README.md` uses exactly one of
-these labels per camera and firmware build. A label is a claim, so it links to the evidence record
-or test report behind it.
+Use one of these labels per camera and firmware build in `README.md` and
+`mods/*/README.md`. Link the evidence record or test report for each claim.
+**Exception for unverified attempts.** If a camera trial lacks the required evidence,
+skip the label and describe the attempt and missing checks for that build.
 
 | Label | Meaning | Minimum evidence |
 | :--- | :--- | :--- |
@@ -12,14 +13,14 @@ or test report behind it.
 
 Rules:
 
-- **One label per build.** "Verified on camera" for `ILCE-6400` 2.00 says nothing about `ILCE-6400A` 1.01; give each build its own label.
+- **One label per build unless the exception above applies.** "Verified on camera" for `ILCE-6400` 2.00 says nothing about `ILCE-6400A` 1.01; give each build its own label.
 - **Downgrade, never stretch.** If a later run fails, change the label in the same change that records the failure, and keep the failed report linked.
 - **Known issues and untested items stay visible.** A "Verified on camera" row still lists what was not tested (frame rates, formats, power-switch behavior).
 - **Host-written behavior is not a status.** Something a PC or emulator draws or decides on the firmware's behalf never earns a label (see `AGENTS.MD`).
 
 ## Mod README header
 
-Each mod README starts with this block, right under its title:
+Use this header immediately below the mod title.
 
 ```markdown
 | | |

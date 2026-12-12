@@ -2,7 +2,9 @@
 
 See [docs/INDEX.md](INDEX.md) for the complete documentation map.
 
-The platform models the **Sony BIONZ X (`CXD90045`)** camera family across 13 bodies and 9 kernels ([PLATFORM_MODEL.md](PLATFORM_MODEL.md)), driving both full-system kernel boot (**L2**, `UnicornMachine`) and user-space process execution (**L3**, `InterpreterProbe`) from evidence-backed `TargetProfile` definitions.
+The [platform survey](PLATFORM_MODEL.md) covers 13 Sony BIONZ X (`CXD90045`) updaters
+and nine kernel symbol sets. The registry has eight body profiles. L2 boot depends on each profile's
+boot contract and inputs. The L3 runner currently accepts `ilce_6400` and `ilce_7c`.
 
 ```text
 Original / patched image + TargetProfile (src/a6400/targets/)

@@ -101,7 +101,7 @@ def unapply(shard_dir: Path) -> None:
     """Take the E2756 states back out, keeping each file's own formatting."""
     for path in shard_dir.glob("*.json"):
         raw = path.read_bytes()
-        new = re.sub(rb'"state": "LOCATED",(\s+)"evidence": \[[^\]]*"E2756"[^\]]*\]',
+        new = re.sub(rb'"state": "(?:LOCATED|DECOMPILED|SPEC_READY)",(\s+)"evidence": \[[^\]]*"E2756"[^\]]*\]',
                      rb'"state": "UNMAPPED",\1"evidence": []', raw)
         if new != raw:
             path.write_bytes(new)
@@ -134,6 +134,7 @@ class Apply(unittest.TestCase):
                         exp_data = json.loads(exp_bytes.decode("utf-8"))
                         for it in exp_data.get("tags", []):
                             if "E2756" in it.get("evidence", []):
+                                it["state"] = "LOCATED"
                                 it["evidence"] = ["E2756"]
                         self.assertEqual(json.loads(got_bytes.decode("utf-8")), exp_data, p.name)
                 self.assertEqual(tt.check(library, rows, tmp)["located_by_e2756"], located)

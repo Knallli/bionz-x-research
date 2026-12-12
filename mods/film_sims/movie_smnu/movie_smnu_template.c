@@ -138,19 +138,34 @@ static void write_table(int fd, uint32_t pa, int count, int elem, const volatile
     sc3(91, m0, 4096, 0);
 }
 
-static int oril_header_ok(void) {
+struct movie_oril_diag {
+    uint32_t code;
+    uint32_t bc;
+    uint32_t want_b8;
+    uint32_t want_bc;
+};
+
+static int oril_header_ok(struct movie_oril_diag *diag) {
+    if (diag) { diag->code = 0u; diag->bc = 0u; diag->want_b8 = 0u; diag->want_bc = 0u; }
     uint32_t want_b8 = MP->oril_b8;
     uint32_t want_bc = MP->oril_bc;
-    if (want_b8 == 0u && want_bc == 0u) return 0;
+    if (want_b8 == 0u && want_bc == 0u) {
+        if (diag) diag->code = 0xFFFFFFFCu;
+        return 0;
+    }
+    if (diag) { diag->want_b8 = want_b8; diag->want_bc = want_bc; }
     int fd = (int)sc3(5, (long)"/dev/mem", 0x101002, 0);
-    if (fd < 0) return 0;
+    if (fd < 0) { if (diag) diag->code = 0xFFFFFFFEu; return 0; }
     long m = sc6(192, 0, 4096, 3, 1, fd, (long)(ORIL_BASE >> 12));
     int ok = 0;
     if (!(m < 0 && m > -4096)) {
         uint32_t b8 = *(volatile uint32_t *)(m + ORIL_OFF_B8);
         uint32_t bc = *(volatile uint32_t *)(m + ORIL_OFF_BC);
+        if (diag) { diag->code = b8; diag->bc = bc; }
         ok = (b8 == want_b8) && (bc == want_bc);
         sc3(91, m, 4096, 0);
+    } else if (diag) {
+        diag->code = 0xFFFFFFFDu;
     }
     sc3(6, fd, 0, 0);
     return ok;
@@ -297,9 +312,13 @@ __attribute__((section(".text.arri_life"), used)) void movie_smnu_life(int cmd) 
         return;
     }
     if (cmd == 1) {
-        if (!oril_header_ok()) {
+        struct movie_oril_diag od;
+        if (!oril_header_ok(&od)) {
             s->armed = 0u;
-            log_line("oril_mismatch", 0u);
+            log_line("oril_mismatch", od.code);
+            log_line("oril_bc", od.bc);
+            log_line("oril_want_b8", od.want_b8);
+            log_line("oril_want_bc", od.want_bc);
             return;
         }
         if (!s->cc_stock_valid) {
@@ -308,7 +327,7 @@ __attribute__((section(".text.arri_life"), used)) void movie_smnu_life(int cmd) 
             } else {
                 s->cc_stock_b0 = 0xffu;
                 s->cc_stock_b2 = 0xffu;
-                log_line("cc_stock_unread", 0u);
+                log_line("cc_stock_unread", MP->movie_cc_pa);
             }
         }
         uint32_t radio_idx = s->sub_vals[0];

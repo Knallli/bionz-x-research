@@ -26,43 +26,45 @@ A6400_SHIM_RANGE = (0x05662000, 0x05663000)
 A6400A_SHIM_RANGE = (0x05D76000, 0x05D77000)
 SUPPORTED_MLV2_TARGETS: tuple[str, ...] = ("ilce_6400", "ilce_6400a", "ilce_6100", "ilce_7c", "ilce_7c_203", "ilce_7m3")
 
-MLV2_RELEASE_REPO = "ivica00/bionz-x-research"
-MLV2_RELEASE_TAG = "mlv2-layout-build-5"
+MLV2_RELEASE_REPO = "taylptrsn/bionz-x-research"
+MLV2_RELEASE_TAG = "mlv2-layout-build-6"
 MLV2_RELEASE_BASE_URL = f"https://github.com/{MLV2_RELEASE_REPO}/releases/download/{MLV2_RELEASE_TAG}"
 MLV2_RELEASE_ASSETS: dict[str, dict[str, object]] = {
     "build.json": {
-        "size": 1036,
-        "sha256": "c33fe2868f502f18efd34cce1ad922f207e68a8d1f86dcf6110ad8b7a73b1166",
+        "size": 1076,
+        "sha256": "0d16874554b441c678d9b03746bc81eed930b7cae245fa99023197735371229d",
         "url": f"{MLV2_RELEASE_BASE_URL}/build.json",
     },
     "core.bin": {
-        "size": 11136,
-        "sha256": "58a35fa1d13169d40a636911d2ecfb18d9d6cb95ec22ebae3509147691a2fcc2",
+        "size": 17136,
+        "sha256": "74aad4b7d0985787a03516e34dc14995e11af82e0107cbbfca80af370aec8e73",
         "url": f"{MLV2_RELEASE_BASE_URL}/core.bin",
     },
     "mlv2.req": {
-        "size": 1136,
-        "sha256": "02dd9b7d2319674d8d4874c067b73dde0ecaf6614830215361c1ae69f91e2e10",
+        "size": 1300,
+        "sha256": "66b0df15b0ce1c05b3bbeed179cb8ffdd43a2b1d767adcc5c8c1951c5d92a304",
         "url": f"{MLV2_RELEASE_BASE_URL}/mlv2.req",
     },
     "mlv2_guard_arm": {
-        "size": 692700,
-        "sha256": "ff42c9a8462c403d0cd32f1dc38cec217e49e579b478493ce1ee3596fe09dc36",
+        "size": 620732,
+        "sha256": "4242515525353ecd09412cc5ceed4bb341dd4d786878f649bd38be3f1e42723c",
         "url": f"{MLV2_RELEASE_BASE_URL}/mlv2_guard_arm",
     },
     "shim.bin": {
-        "size": 1008,
-        "sha256": "bdd1ae95fd7fbfd0a95190d41250055808f2675b03ee28f1e8d026998c28a2a6",
+        "size": 1168,
+        "sha256": "61b181ad899c211a16b619a49a794ef080fb8ad1a442881537624a1cdcf89a31",
         "url": f"{MLV2_RELEASE_BASE_URL}/shim.bin",
     },
 }
+ARRIVEDERCI_V5_RELEASE_REPO = "ivica00/bionz-x-research"
+ARRIVEDERCI_V5_RELEASE_TAG = "mlv2-layout-build-5"
 ARRIVEDERCI_V5_ASSET: dict[str, object] = {
     "filename": "Arrivederci.mod",
     "version": "v5",
-    "release_tag": MLV2_RELEASE_TAG,
+    "release_tag": ARRIVEDERCI_V5_RELEASE_TAG,
     "size": 129444,
     "sha256": "46c41981e7b37231a6cadb0d033f514c5b05a17ecb38c85f68d909d64a0b64b7",
-    "url": f"{MLV2_RELEASE_BASE_URL}/Arrivederci.mod",
+    "url": f"https://github.com/{ARRIVEDERCI_V5_RELEASE_REPO}/releases/download/{ARRIVEDERCI_V5_RELEASE_TAG}/Arrivederci.mod",
 }
 
 
@@ -436,6 +438,9 @@ def validate_mlv2_build(build_dir: Path) -> dict[str, object]:
         "entries": [f"{addr:#010x}" for addr in entries],
         "entry_ints": list(entries),
         "reload_capable": RELOAD_MARKER in core_bytes,
+        "tgt1_capable": b"oril_id" in core_bytes,
+        "excl_capable": b"oril_id" in core_bytes and b"ctx_v4_migrated" in core_bytes,
+        "ctx_v4_migration": b"ctx_v4_migrated" in core_bytes,
         "error": None,
     }
     official = is_official_mlv2_release(result)
@@ -515,10 +520,16 @@ def resolve_mlv2_build(
         else (FW100_A6100_SAFE_MIN_SHIM_ADDR if target_id == "ilce_6100" else FW200_SAFE_MIN_SHIM_ADDR)
     )
     if auto_valid:
-        for verified in auto_valid:
-            if int(verified.get("shim_addr") or 0) >= safe_min:
-                return verified
-        return auto_valid[0]
+        ranked = sorted(
+            auto_valid,
+            key=lambda v: (
+                int(v.get("shim_addr") or 0) >= safe_min,
+                bool(v.get("tgt1_capable")),
+                bool(v.get("ctx_v4_migration")),
+            ),
+            reverse=True,
+        )
+        return ranked[0]
 
     return {
         "available": False,
@@ -533,6 +544,9 @@ def resolve_mlv2_build(
         "entries": [],
         "entry_ints": [],
         "reload_capable": False,
+        "tgt1_capable": False,
+        "excl_capable": False,
+        "ctx_v4_migration": False,
         "is_official_release": False,
         "release_tag": None,
         "error": first_explicit_error
@@ -632,7 +646,7 @@ def ensure_arrivederci_v5(
         raise BundledAssetError("Arrivederci v5 (Arrivederci.mod)")
 
     if progress_cb:
-        progress_cb(f"Downloading {MLV2_RELEASE_TAG}/Arrivederci.mod (v5)...")
+        progress_cb(f"Downloading {ARRIVEDERCI_V5_RELEASE_TAG}/Arrivederci.mod (v5)...")
     dl = fetcher or _download_bytes
     raw = dl(str(ARRIVEDERCI_V5_ASSET["url"]))
     expected_size = int(ARRIVEDERCI_V5_ASSET["size"])
@@ -657,6 +671,7 @@ def debugger_payload_status(
     root: Path | None = None,
     data_dir: Path | None = None,
     bundle_dir: Path | None = None,
+    target_id: str = "ilce_6400",
 ) -> dict[str, object]:
     """Check whether pinned USB debugger payloads are present and SHA-256 verified locally."""
     base_root = repo_root(root)
@@ -664,11 +679,31 @@ def debugger_payload_status(
     search_roots: list[Path] = [base_root, b_root]
     if data_dir is not None:
         search_roots.append(Path(data_dir))
-    spec = get_debugger_target("ilce_6400")
+    try:
+        spec = get_debugger_target(target_id)
+    except KeyError:
+        spec = get_debugger_target("ilce_6400")
     files_info: list[dict[str, object]] = []
     all_ready = True
     for rel in (spec.payload_daemon, spec.payload_launcher):
-        meta = PAYLOAD_ASSETS[rel]
+        meta = PAYLOAD_ASSETS.get(rel)
+        if meta is None:
+            found_path = next((r / rel for r in search_roots if (r / rel).is_file()), None)
+            verified = found_path is not None
+            if not verified:
+                all_ready = False
+            files_info.append(
+                {
+                    "name": Path(rel).name,
+                    "rel": rel,
+                    "present": found_path is not None,
+                    "verified": verified,
+                    "path": str(found_path) if found_path else None,
+                    "sha256": None,
+                    "error": None if verified else "missing",
+                }
+            )
+            continue
         expected_sha = str(meta["sha256"])
         expected_size = int(meta["size"])
         found_path = None
@@ -705,6 +740,7 @@ def resolve_debugger_payload_root(
     root: Path | None = None,
     data_dir: Path | None = None,
     bundle_dir: Path | None = None,
+    target_id: str = "ilce_6400",
 ) -> Path:
     """Return the root containing verified debugger payloads, preferring writable ``data_dir`` if frozen."""
     base_root = repo_root(root)
@@ -712,7 +748,10 @@ def resolve_debugger_payload_root(
     candidates = [base_root, b_root]
     if data_dir is not None:
         candidates.append(Path(data_dir))
-    spec = get_debugger_target("ilce_6400")
+    try:
+        spec = get_debugger_target(target_id)
+    except KeyError:
+        spec = get_debugger_target("ilce_6400")
     for candidate in candidates:
         if all((candidate / rel).is_file() for rel in (spec.payload_daemon, spec.payload_launcher)):
             return candidate
@@ -736,21 +775,25 @@ def prepare_tools(
         progress_cb("Ensuring Sony-PMCA-RE is available...")
     ensure_pmca(root=base_root, data_dir=d_dir, fetcher=fetcher)
 
-    spec = get_debugger_target("ilce_6400")
-    payload_root = resolve_debugger_payload_root(root=base_root, data_dir=d_dir)
-    if progress_cb:
-        progress_cb("Verifying/downloading pinned USB debugger binaries...")
-    if fetcher is None:
-        ensure_payload_binaries(spec, root=payload_root)
-    else:
-        ensure_payload_binaries(spec, root=payload_root, fetcher=fetcher)
+    try:
+        spec = get_debugger_target(target_id)
+    except KeyError:
+        spec = get_debugger_target("ilce_6400")
+    payload_root = resolve_debugger_payload_root(root=base_root, data_dir=d_dir, target_id=target_id)
+    if spec.payload_daemon in PAYLOAD_ASSETS and spec.payload_launcher in PAYLOAD_ASSETS:
+        if progress_cb:
+            progress_cb("Verifying/downloading pinned USB debugger binaries...")
+        if fetcher is None:
+            ensure_payload_binaries(spec, root=payload_root)
+        else:
+            ensure_payload_binaries(spec, root=payload_root, fetcher=fetcher)
 
     if progress_cb:
         progress_cb(f"Ensuring official Mod Loader v2 ({MLV2_RELEASE_TAG})...")
     ensure_mlv2_release(root=base_root, data_dir=d_dir, fetcher=fetcher, progress_cb=progress_cb)
 
     if progress_cb:
-        progress_cb(f"Ensuring official Arrivederci v5 ({MLV2_RELEASE_TAG})...")
+        progress_cb(f"Ensuring official Arrivederci v5 ({ARRIVEDERCI_V5_RELEASE_TAG})...")
     ensure_arrivederci_v5(root=base_root, data_dir=d_dir, fetcher=fetcher, progress_cb=progress_cb)
     return get_toolchain_status(root=base_root, data_dir=d_dir, target_id=target_id)
 
@@ -797,7 +840,7 @@ def get_toolchain_status(
     d_dir = user_data_dir(data_dir, root=base_root)
     pmca_path = find_pmca_dir(root=base_root, data_dir=d_dir, bundle_dir=bundle_dir)
     usb_info = configure_libusb_backend()
-    payloads = debugger_payload_status(root=base_root, data_dir=d_dir, bundle_dir=bundle_dir)
+    payloads = debugger_payload_status(root=base_root, data_dir=d_dir, bundle_dir=bundle_dir, target_id=target_id)
     mlv2 = resolve_mlv2_build(
         override_dir=mlv2_override,
         root=base_root,

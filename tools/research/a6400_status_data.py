@@ -219,12 +219,12 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-10",
+    as_of="2026-12-11",
     latest=EvidenceRef(
-        evidence_id="E9772",
-        path="docs/evidence/9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md",
-        date="2026-12-10",
-        title="ILCE-6700 CP: mode-sequencer module 3 answers command 0x23 only when the lens interface reports \"no lens, idle\"; lens GPIO pairs come from Backup items map A lacks (overlay ms-lg) and the lens-detect line is modelled (cp-lens-detect-open); LIF leaves 0xF1 but parks in 0x13",
+        evidence_id="E9889",
+        path="docs/evidence/9889-libmpr-retained-media-evidence-accounting.md",
+        date="2026-12-11",
+        title="Retained libmpr media evidence accounting",
         demonstrated=(
             "ILCE-6700 AP/CP co-sim and static decodes (E9767-E9772), cold run e9772-c1 to epoch 38000 with the models default on. "
             "The AP starts the rec-still transition and the CP answers command 0x409D once the camera V event is modelled (cp-camv-sync, E9767). "

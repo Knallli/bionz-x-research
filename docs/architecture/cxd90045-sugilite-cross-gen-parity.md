@@ -1,4 +1,7 @@
-# E0510 — CXD90045 Sugilite (`grm_gles.ko`) Cross-Generation Parity with CXD90014
+# CXD90045 Sugilite (`grm_gles.ko`) Cross-Generation Parity with CXD90014
+
+This architecture note is unnumbered. [E0510](../evidence/0510-nflasha1-busybox-ash-ttyam0-shell.md)
+records the BusyBox shell on `ttyAM0`.
 
 - **Date:** 2026-11-14
 - **Track:** L2 Full-System (`UnicornMachine`) & L3 Graphics (`GuestGles`, `dmp_p3d`)

@@ -13,6 +13,13 @@
 
 ## 2. Tracked Ledgers & Verification Results
 
+> **2026-12-11 ledger reconciliation.** The checked-in v13 ledgers contain 370
+> distinct addresses across [functions](../avcam-map/linked-v13-functions-1.jsonl)
+> (49 UNMAPPED → SPEC_READY), [decompiled](../avcam-map/linked-v13-decompiled-1.jsonl)
+> (72 UNMAPPED → DECOMPILED), and [upgrades](../avcam-map/linked-v13-upgrades-1.jsonl)
+> (249 DECOMPILED → SPEC_READY). The 390 contracts and maturity figures in
+> the original narrative describe the reported run.
+
 - `docs/avcam-map/linked-v13-functions-1.jsonl` (`62` `UNMAPPED -> SPEC_READY`) + `docs/avcam-map/linked-v13-decompiled-1.jsonl` (`78` `UNMAPPED -> DECOMPILED`): `verified 140 v13 contracts (0 diffs)`
 - `docs/avcam-map/linked-v13-upgrades-1.jsonl` (`250` `DECOMPILED -> SPEC_READY`): `verified 250 v13 contracts (0 diffs)`
 

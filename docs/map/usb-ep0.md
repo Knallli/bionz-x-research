@@ -402,9 +402,3 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | [E0468](../evidence/0468-runb25-ep0-observer-s1-verdict.md) | 2026-11-13 | Run B25: OBS timeline, ETW alignment, verdict **S1** | yes | corrected B24 harness (waits for authoured `054C:0322` with UVC `MI_01` + MTP `MI_00`), ETW providers USBPORT/USBHUB3/USBXHCI/UCX. / would require this transition at ≈ +5 s; it is **refuted**. |
 | [E0471](../evidence/0471-b25-status-out-hang-forensics-status-handshake-window.md) | 2026-11-13 | B25 Status-OUT forensics: host queued the whole control TD, camera armed the correct STATUS3/OUT TRB, the 5.000 s is the Windows control-transfer timeout | yes | `ep0state==2 && next==3` for a 3-stage IN class request (corrected form of the E0366/B10 kick; later NRDY sees `next==1` and is ignored, BUSY guard prevents a double TRB). |
 | [E0476](../evidence/0476-status-prearm-fix-build-audit-unicorn.md) | 2026-11-13 | Status pre-arm fix implemented in the bridge; build + static audit + Unicorn verification PASS (no camera action) | yes |  |
-
-## Documentation drift
-
-| Document | Section | Says | Current |
-| --- | --- | --- | --- |
-| [docs/UVC_PTP_STATUS.md](../../docs/UVC_PTP_STATUS.md) | Goal and Current Boundary / Latest Candidate and Checks | Still describes E0207 (first composite enumeration) and the E0206 candidate 7adc42e6..., 605 tests. | Track B is at F01: E0476 candidate dcc2f64f..., awaiting Run B26 GO. CURRENT_STATE.md is up to date. |

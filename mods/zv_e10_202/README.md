@@ -1,10 +1,18 @@
-# Sony ZV-E10 FW 2.02 / 2.03 (`30110_05.2025031501`) packages
+# Sony ZV-E10 packages (`30110_05.2025031501`)
 
-This directory holds the SMOD v2 packages built for Sony **ZV-E10** firmware `2.02` / `2.03` (`30110_05.2025031501`, retail `av-cam.bin` SHA-256 `bc6cba98c1ce5ef9c7692b9701ed855c25958d285a646ef90dc3fdf398f5c4fa`, `Backup.bin` `1,235,740` B). They load under Mod Loader v2 (`#1110`, target `zv_e10`); `WiFiSync.mod` (`#1113`) already carries its `zve10-fw202-8276` profile separately.
+This directory holds the SMOD v2 packages built for Sony **ZV-E10** firmware `2.02` (`30110_05.2025031501`, retail `av-cam.bin` SHA-256 `bc6cba98c1ce5ef9c7692b9701ed855c25958d285a646ef90dc3fdf398f5c4fa`, `Backup.bin` `1,235,740` B). They target Mod Loader v2 (`#1110`, target `zv_e10`); `WiFiSync.mod` (`#1113`) already carries its `zve10-fw202-8276` profile separately.
+
+**Qualification.** [E2770](../../docs/evidence/2770-zve10-202-mod-loader-v2-target-and-two-hand-resolved-sites.md) covers the 2.02 loader offline.
+[E0812](../../docs/evidence/0812-zve10-plugin-cxd90045-cross-body-contract-verification.md) records the listed `av-cam.bin` for 2.03, but its `libObj.so`
+differs from the 2.02 file required by `zve10_layout.verify_libobj`.
+[PR #1123](https://github.com/AlphaPrism-dev/prism-research/pull/1123) reports a 2.03
+run with the [2.02 loader](https://github.com/AlphaPrism-dev/prism-research/pull/1110)
+and `230,296,131 bps` for `C1875.MP4`. The clip, raw `ffprobe` output and
+loader identity for that run are unavailable. The 2.03 port remains unqualified.
 
 | File | Menu name | Size (B) | SHA-256 | Verification |
 | :--- | :--- | ---: | :--- | :--- |
-| `BitrateBoost.mod` | `Bitrate Boost` | `4,500` | `69417d15e637e4038a4977bd60a111bce248192227fac3b2c01eb63252e7a839` | Offline Unicorn (16/16 pass) + live ZV-E10 (`C1875.MP4` probed via `ffprobe`: `230.30 Mbps` 4K H.264, `Short no-B` IPPP GOP `M=1, N=6`) |
+| `BitrateBoost.mod` | `Bitrate Boost` | `4,500` | `69417d15e637e4038a4977bd60a111bce248192227fac3b2c01eb63252e7a839` | Offline Unicorn (16/16 pass) + reported live ZV-E10 (`C1875.MP4` probed via `ffprobe`: `230.30 Mbps` 4K H.264, `Short no-B` IPPP GOP `M=1, N=6`) |
 | `MovieNR.mod` | `Movie NR` | `4,496` | `7d028783aab6e87c89804822671e0ddda7cb1a40be60c8edd611fff266657e83` | Offline Unicorn against retail `av-cam.bin` + `Backup.bin` (36/36 pass) |
 | `PhotonBin6MP.mod` | `PhotonBin 6MP` | `6,612` | `d2eaa3bf54a9b64c84d85d6d5509216fff4acc81ddbb978eef8f0d2e3fd1e87b` | Offline Unicorn against retail `av-cam.bin` (`ALL PHOTONBIN 6MP UNICORN TESTS PASSED`) |
 | `SLog3Ext.mod` | `S-Log3 Ext` | `1,656` | `1e5acadc33056c8b836e98f5d5d687134ec5a6e3a66cf4a5c5b995dff019d74d` | Offline Unicorn against retail `av-cam.bin` (11/11 pass) |
@@ -22,6 +30,6 @@ This directory holds the SMOD v2 packages built for Sony **ZV-E10** firmware `2.
 
 ## Notes & Caveats
 
-- All 6 `.mod` packages are verified offline against extracted ZV-E10 firmware dumps under ARM Thumb-2 Unicorn emulation; only `BitrateBoost` (with `mlv2` PR #1110) has live ZV-E10 capture verification so far.
+- All 6 `.mod` packages are verified offline against extracted ZV-E10 firmware dumps under ARM Thumb-2 Unicorn emulation; only `BitrateBoost` (with `mlv2` PR #1110) has a reported live ZV-E10 capture.
 - **`Arrivederci`:** ZV-E10 `Matrix calc` (`0x63b01a28`) routes S-Gamut3.Cine through 3-WB interpolation (`COLOR_WB_PA`) when `[CC_STRUCT + 0x3f8] == 0x01`, so both `COLOR_PA` and `COLOR_WB_PA` are swapped against ZV-E10's stock coefficients and restored cleanly on `OFF`; `COLOR_ARRI` still uses upstream's a6400-fitted coefficients, and the mod must be turned `OFF` before power-off if CC/3DLUT Backup sync occurs.
 - **`MovieNR`:** Block-2 `q >= t` gates close queries up to `0xFFFE` (`0xFFFF` boundary preserved). On ZV-E10 `CAMNRSTL` (`0x639AAC80`) uses 5 threshold gates (`+0x1B00..+0x1B40`) with `bank` at `par + 0x54` / `query` at `par + 0x56`, and `NR::CalcOnOff` (`0x639ADA3C`) takes `(out, ctx)` with `ApiIdx` at `ctx + 0x5C`.

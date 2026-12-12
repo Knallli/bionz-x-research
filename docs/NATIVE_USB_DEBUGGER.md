@@ -223,16 +223,15 @@ workflow: [live camera plus emulator](LIVE_CAMERA_EMULATOR_WORKFLOW.md).
 Historical statements below that the debugger was not yet installed refer to
 pre-E0092 preparation, not its current installed state.
 
-Latest menu investigation: E0097 captured the actual PAS_MenuListTab tree and
+The early menu investigation (E0097) captured the actual PAS_MenuListTab tree and
 touch coordinates during disconnected MENU interaction. The root inherits an
 empty mouse handler; only GEN_Button among 21 sampled widget types has a
-specialized handler. Touch menu remains incomplete: the original application
-selection/activation contract still needs verification. Targeted observers
+specialized handler. Selection and activation were still open at that point. Targeted observers
 were built and verified running, logs preserved, then stopped. See
 `docs/evidence/0097-real-menu-widget-tree-and-mouse-handlers.md`. Use host `python`
 for the client in this environment; the workspace venv lacks Crypto.
 
-Hardware status: installed with read-back verification, running as PID 1793/uid=euid=0 over normal USB external commands. Shell status/capabilities, command exit codes, five-second timeout, output limits, process/thread/file/memory reads and verified small binary uploads have passed camera tests. Multiple sessions worked without service-mode entry. See E0092 and the manifests under artifacts/hardware. A separate future power-cycle startup test, MTP mode, and disconnected-interface recovery remain unverified. The historical preparation/approval text below records earlier stages; it does not override this current status.
+Hardware status: installed with read-back verification, running as PID 1793/uid=euid=0 over normal USB external commands. Shell status/capabilities, command exit codes, five-second timeout, output limits, process/thread/file/memory reads and verified small binary uploads have passed camera tests. Multiple sessions worked without service-mode entry. See E0092 and the manifests under artifacts/hardware. MTP mode and disconnected-interface recovery remain unverified. No dedicated power-cycle startup test is recorded: [E0411](evidence/0411-p4-preload-isolation-result.md) saw the daemon alive (PID 700) after a battery-out boot (about 30 s) followed by a crash warm reboot, as a check on its preload test, not as a startup test, and [E0866](evidence/0866-ilce-7m3-404-slot2-card-reader-and-preload-loader-not-reached-after-resume.md) shows a battery pull resumes the warm-boot image on the ILCE-7M3 and infers the same may hold for the ILCE-6400, so that boot is not proven cold. The historical preparation/approval text below records earlier stages; it does not override this current status.
 
 Current status: the user explicitly approved this package after the initial automatic-review rejection. Bootstrap then stopped on original-file comparisons, which were resolved as build metadata differences with code/data/relocations verified unchanged. No payload/startup write has occurred; the camera stopped enumerating before the next attempt. Resume the approved installer after physical USB reconnect. See E0091 for exact captured originals and identity checks; no repeat deployment approval is needed.
 
@@ -267,11 +266,14 @@ The one-time installer uses Senser to read/verify the analyzed camera driver/API
 
 The launcher starts the daemon once per boot, using `/tmp_bt` for its one-shot marker. The daemon holds an advisory process lock and unregisters its feature on a clean stop. `/setting/disable_usb_debug` suppresses future launches; it does not stop an existing process. `stop` does not remove preload or its launch marker. Remove only this launcher's preload entry to uninstall startup behavior, preserving other entries. Keep the installer's before/after files and report actual read-back results.
 
+On one ILCE-6400 2.00 (8.2.6.0) body on 2026-12-10, the pinned launcher (`a6f368cc...`) started the debugger only after the camera's Airplane Mode was set OFF. With it ON, no tmpfs was mounted on `/tmp_bt`, the launcher left no marker, lock, log or daemon, and `camera_debugger info` failed with `Sense 0x5 0x20 0x0`. After it was set OFF, a tmpfs was mounted on `/tmp_bt`, the marker and lock appeared and the daemon registered feature `0x23`. Check that Airplane Mode is OFF before expecting the debugger to start.
+
 ## First hardware checks after approval
 
 Use the client with the existing USB mode and verify `info`, `exec 'id'`, `/proc/self/status` effective capabilities, `ps`, process maps and a small known code window. Test `exec 'printf ok; exit 7'` and bounded timeout/output behavior. Retain failures as failures; never auto-fallback to service/updater mode. Confirm the complete original ioctl create/transfer/destroy lifecycle before relying on repeated sessions.
 
-The debugger is an investigation tool. The physical touch-menu mod is still not functional; further native touch-to-widget event tracing remains necessary.
+Later physical ILCE-6400 tests verified MenuTouchFull, first standalone
+([E0520](evidence/0520-mtf2-full-menu-touch-verified-on-a6400.md)) and then with the loader ([E0522](evidence/0522-mods-tab-icon-and-uxd-image-container.md)).
 
 ## Current USB lifecycle guidance
 

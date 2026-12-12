@@ -1,5 +1,5 @@
 # Hypothesis table for frontier F31 (format: review recommendation 5; checker:
-# Renumbered from F30 on 2026-12-09: F30 was already the map frontier for the panel-reverse mode origin (E9618, E9622); ids are never reused. Commits 3b1f4ac5e, f6f7543f4 and 5cc4cc1f1 and note E9646/E9647 call this table F30.
+# Renumbered from F30 on 2026-12-09: F30 was already the map frontier for the panel-reverse mode origin (E9618, E9622); ids are never reused. Commits 3b1f4ac5e, f6f7543f4 and 5cc4cc1f1 and the working notes and gate file cited in E9646/E9647 call this table F30.
 # python -m tools.research.frontier_check). One row per candidate explanation; a refuted
 # or superseded row keeps its line. Evidence: E1234 = record, C1234 = map claim,
 # note:E1234 = research note whose record is pending.
@@ -8,10 +8,9 @@
 # Opened by E9646 from F29: with cp-vph-pnl-frame=on (emulators 29f2326) the AP leaves AWAIT<1>
 # without a probe (E9644) and the F29 release path runs.
 
-# Owner decision 2026-12-10: the CP Backup overlay ...-6cB-ms.bin (sha256 e6229f49..., E9768) is the default
-# co-sim Backup input and the e9768k-* rungs (e9768k-e33001, e9768k-e34002) are the current lineage of this
-# frontier; preset e9768k-head (bins/camv-d6ea5f05, cp-vph-pnl-frame=on, cp-camv-sync=on). The older rungs
-# (e9590, f085-*) stay as history and load only with --cp-backup 6cB.
+# The E9768 overlay ms (e6229f49...) was the first mode-sequencer input.
+# E9772 uses ms-lg (942a3723...) with e9772-head. Earlier e9768k, e9770r and
+# e9771r rungs need their own preset or --cp-backup ms. Use 6cB for e9590 and f085-*.
 
 [frontier]
 id = "F31"
@@ -239,7 +238,7 @@ text = "Decode which module is index 2 and what its response for command 0x23 wa
 id = "F31-H18"
 statement = "Current stop (cold run e9772-c1, no probe): with the lens GPIO Backup items (overlay ms-lg) and the lens-detect line reading 'no lens' (cp-lens-detect-open) the LIF state machine 0x3FD7BC leaves 0xF1 but parks in state 0x13 (detach detected). In states 0x13 and 0xF1 it moves on only when the sub-state word 0x194FD18 is 8 (and byte 0x194FD49 is 1); the word holds 0xB in every rung. So capture status byte 2 stays 0 and module 3 keeps answering 0x320 to command 0x323."
 status = "supported"
-evidence_for = ["E9772", "C9382", "E9773", "C9383"]
+evidence_for = ["E9772", "C9382", "E9773", "C9507"]
 evidence_against = []
 owner_note = "DECIDED by E9773: 0x194FD18 is written only by 0x3FE3C0 (single call site 0x3FDE22); its 0xB->8 step (store 0x3FEA96) needs FUN_004001B4(0) == 1, which with FD49=1 needs the notify flag 0x1A64467 from a message on CP queue 0x928708A9 (handler 0x3FD4C8); the only CP sender is FUN_00BF3C4A (static handler table at 0xE82450, a pin/CA-state monitor) and it never runs in co-sim (flag never set in the whole cold run e9772-c1). The retry loop is driven by SYS_EVENT code 2 through the indirect dispatcher FUN_00504018 (r14 0x50408F; event 2 x101 in 22038..22139, retries to the 100 cap, timeout log 0xF61E74, no reset); event 1 in state 0x13 with sub-state != 8 is a dead end (mask 0x90001, mailbox 0x11E1300 never written). E9772's event-1 wording is corrected. Runs e9773-f1 (rung e9772c-e34002, all gates zero 34002..34800) and e9773-c1 (cold, bounded 22500). Continue with F31-H19."
 

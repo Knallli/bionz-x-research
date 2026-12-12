@@ -506,7 +506,7 @@ model / the inert C13 model anyway.
 
 Not a next step: a further static sender search for `0x902804B7` (three records exist).
 
-## F31 live-view path (E9768..E9770, 2026-12-10): current stop and next step
+## F31 live-view path (E9768–E9772): earlier stops
 
 - F31-H14 is decided (E9768): the capcon request 0x3003 got no reply because the CP mode-sequencer table had no
   configuration rows; six Backup items (`0x300A5..0x300A8`, `0x30101`, `0x3015E`) are absent from map A. With the map-B
@@ -514,14 +514,13 @@ Not a next step: a further static sender search for `0x902804B7` (three records 
   made by `a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> --ids 300a5,300a6,300a7,300a8,30101,3015e
   --grow-block0`) the sequencer accepts 0 -> 2 and sends its first twelve module commands (cold run `e9768-k1`).
 - The table is built at about epoch 5316, so the old rungs (`e9590`, `f085-*`, `e9768-e353xx`) cannot be used for this
-  path. Use the new lineage: pinned rungs `e9768k-e33001` (before the 0x3003 request at ~33405) and `e9768k-e34002`
-  (after it). **Owner decision 2026-12-10:** the `-ms` Backup is now the DEFAULT co-sim input (hash-pinned, F-197
-  fixed) and this lineage is the current one. A finding run from the pinned rung is one line:
+  path. The earlier `ms` lineage used `e9768k-e33001` before the 0x3003 request and `e9768k-e34002` after it.
+  E9768 used `f085-head` for the cold run. A later resume example with the `ms` preset is
   `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
   (preset `e9768k-head` = binary `bins/camv-d6ea5f05`, `cp-vph-pnl-frame=on`, `cp-camv-sync=on`, Backup `ms`). The
   old rungs (`e9590`, `f085-*`) are history: they load only with `--cp-backup 6cB` and are refused by name
   otherwise ([A6700_SESSION_SETUP section 3.2](../A6700_SESSION_SETUP.md)).
-- Current stop (E9769, row F31-H15): module 1 (ImagingMain) never answers command 0x05. It waits for the MTG clock
+- Earlier stop (E9769, row F31-H15): module 1 (ImagingMain) never answers command 0x05. It waits for the MTG clock
   change, which is requested at ~33432 and never scheduled: the MTG task `0x1A19B0` blocks on mailbox `0xC001BD`, which
   gets SYS_EVENT class 7 only; class 7 comes from INTID `0xCA` / `0xCD` (`REF_HD_X2` / `REF_24_X2`), which nothing raises,
   and its delivery also needs SYS_EVENT op 3 / op 4 (state byte `0x1A16D46`), which nothing sends.
@@ -530,11 +529,11 @@ Not a next step: a further static sender search for `0x902804B7` (three records 
   54 MHz clocks; the ISR expects class 7 every half frame period. Opt-in model `cp-mtg-ref-tick` (emulators
   `d27de0c`, binary `bins/mtgref-d9570cc1`, default off, contract and labels in E9770 section 4). The reading of
   `+0x840` in E9769 was wrong (that is the debug-only `SYN_REFHD_PERIOD`).
-- Current stop (run `e9770-r1`, row F31-H16): with the model on, class 7 is dispatched and reaches genlock and
+- Earlier stop (run `e9770-r1`, row F31-H16): with the model on, class 7 is dispatched and reaches genlock and
   `MTG::FinishChangeClock`, but the MTG mailbox `0xC001BD` is still not served because the SYS_EVENT state byte
   `0x1A16D46` stays 0. The byte belongs to a time-stamp exchange with the remote queue `0x80C2019F`: op 3 starts it,
   op 4 acknowledges. No op 3 arrives and its sender is not found (no constant-id sender on the CP or the AP).
-- Next step: find the first sender of op 3 (three candidates and their discriminating steps in row F31-H16). Run
+- E9771 investigated the sender of op 3 (three candidates in F31-H16). The earlier example starts
   from the pinned rung `e9770r-e35000` (saved by `e9770-r1` with `cp-mtg-ref-tick=on`):
   `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9770r-e35000 --qbin
   <bins/mtgref-d9570cc1> --cp-opt cp-mtg-ref-tick=on --gates-cp artifacts/a6700-boot/gates/e9770_cp_gates.txt ...`.
@@ -547,11 +546,11 @@ Not a next step: a further static sender search for `0x902804B7` (three records 
   The AP machine had no source on INTID 32. Model `sysv-camv-irq` (emulators `8198e43`, default on; contract and
   [A] rows in E9771 section 3). The same commit makes `cp-vph-pnl-frame`, `cp-camv-sync` and `cp-mtg-ref-tick`
   default on (owner decision 2026-12-10), so the new binary needs none of them on the command line.
-- **Current stop (run `e9771-r2`, row F31-H17, no probe):** op 3 at ~35002, op 4 at ~35022, 132 time stamps, the MTG
+- **Earlier stop (run `e9771-r2`, row F31-H17, no probe):** op 3 at ~35002, op 4 at ~35022, 132 time stamps, the MTG
   clock change scheduled at ~35036, the mode sequencer advances three steps (35076..35143) and then fails 61 times
   on module index 2 (response 0x320, request 0x323) up to epoch 37200.
-- **Next step:** decode module index 2 and its response for command 0x23 (static: `InitModeSequencerTable 0x35B470`,
-  `Capcon::GetModeResponse 0xB02F48`), then one finding run from the pinned rung `e9771r-e37000`:
+- **E9772** traced the response at index 2 through `SetModeResponse 0xB02F56` to the answer from `0x344DC0`.
+  The earlier `ms` example starts from `e9771r-e37000`:
   `python -m tools.research.a6700_gate_run --preset e9771-head --rung e9771r-e37000 --name <n> --gates-cp <file>
   --trace both` (preset `e9771-head` = binary `bins/camvirq-f078a560`, Backup `ms`). The older rung
   `e9770r-e35000` loads under this binary only with `A6700_REBIND_QEMU=<its binary sha256>` (a new default-on
@@ -561,14 +560,17 @@ Not a next step: a further static sender search for `0x902804B7` (three records 
 - AP-side kernel gates: `artifacts/a6700-boot/gates/e9771_apk_gates.txt` gates `osal_uipc.ko` entry points at
   run-time addresses; `x30` then names the sender, including code in `av-cam.bin` (linear address
   `0xffffffc001000000` + file offset). Method for "who owns a queue": [SOLVER_PLAYBOOK.md](SOLVER_PLAYBOOK.md).
-- **E9772 (F31-H17 decided, supersedes the "current stop" above):** module index 2 is module 3; its answer function
+- **E9772 (F31-H17 decided):** module index 2 is module 3; its answer function
   `0x344DC0` answers command 0x23 only when capture status byte 2 (`0x167C372`) is 1, the lens interface (LIF)
-  "lens settled" flag. LIF saw a lens because the lens GPIO pairs (`0x1939BC4..BE8`) come from Backup ids
+  status flag. Both mounted and empty-mount states can set it, as can pending flags (E9772 section 2).
+  LIF saw a lens because the lens GPIO pairs (`0x1939BC4..BE8`) come from Backup ids
   `0xF90AA4..AAD`, which map A lacks. New [A] input: named Backup `ms-lg` (`ms` plus the 14 map-B lens GPIO items);
   new model `cp-lens-detect-open` (emulators `e072020`, default on): P17.21 reads 1, empty mount.
-- **Current stop (cold run `e9772-c1`, row F31-H18, no probe):** LIF leaves 0xF1 but parks in state 0x13; in states
-  0x13 / 0xF1 the machine `0x3FD7BC` moves on only when the sub-state word `0x194FD18` is 8 (it holds 0xB) and
-  `0x194FD49` is 1. Module 3 still answers 0x320 to 0x323. **Next step:** decode the writers of `0x194FD18`
+- **Current stop (cold co-sim `e9772-c1`, F31-H18, no probe, epochs 1..38000).** [O] Rung `e9772c-e36004`
+  shows LIF state 0x13 with sub-state 0xB and module 3 answering 0x320 to 0x323.
+  The per-hit module IDs for later failures were not read. In states 0x13 and 0xF1, event 1 at `0x3FD7BC` requires
+  `0x194FD18` to hold 8, `0x194FD49` to hold 1 and `0x3FE3C0` to return 2 (E9772 section 6).
+  **Next step.** Decode the writers of `0x194FD18`
   (static: `a6700_binsearch consts 0x194FD10 --cp`, the LIF functions `0x3FD4E8..0x400748`), then one finding run:
   `python -m tools.research.a6700_gate_run --preset e9772-head --rung e9772c-e34002 --name <n> --gates-cp <file>
   --watch cp:0x194FD10+0x10:w` (preset `e9772-head` = binary `bins/lensdet-1521a1ee`, Backup `ms-lg`; rungs
@@ -940,11 +942,9 @@ Earlier state (E9767):
 - Without a camera V model the AP stalls on the CP reply of command 0x409D (F31-H12). The opt-in model `cp-camv-sync`
   (emulators `0724702`, default off, contract and labels in E9767 section 4, row F31-H13) supplies the camera V event on
   event unit 0. Run with `--cp-opt cp-vph-pnl-frame=on --cp-opt cp-camv-sync=on`; binary `bins/camv-d6ea5f05`.
-- Current stop (run `e9767-c3`, F31-H14): the AP blocks in the capcon request 0x3003 (`0x3598A84` -> `0x360278C`) sent at
+- Earlier stop (run `e9767-c3`, F31-H14): the AP blocks in the capcon request 0x3003 (`0x3598A84` -> `0x360278C`) sent at
   about epoch 35342; the CP capcon sequence accepts it and never makes a reply pending.
-- Next step (static first): find the writer of the pending capcon reply id read by `0xB03036()` and the capcon step for
-  event code 2; candidates include the sync inputs that are not modelled (unit-0 event 0x19, unit-1 input 23, unit-2
-  input 0x13). No rung was saved from `e9767-c3`; a next run should save one after epoch 35350.
+- E9768 identified the writer of the pending reply ID at `0xB03010`. See F31-H14 above.
 
 ## Live camera data (E9566, 2026-12-06): start here for live-state work
 
@@ -1038,7 +1038,10 @@ The next emulator run made for any question also types `cat /proc/interrupts /pr
 - **QEMU 11.1.4 (E9430, E9431):** verified: AP ladder (after one rebuild; a ladder build can be non-canonical, so confirm each with one cold run), plugin `--until`, CP config E; co-sim pair identical at epoch 6000 with a bounded CP icount +4 at epochs 5052/5053. **11.1.4 is the default `QBIN` since 2026-12-02 (E9460):** `bins/current` -> `bins/det-b69f3fc7` since the E9463 cut-over (was `bins/q11-a-990609c7`); trees `q11.1.4` (G14) and `q11.1.4b` (M6a), incremental only; 10.0.0 trees frozen. The `ap-boot` ladder is rebuilt on it; every co-sim pair rung must be rebuilt (one cold `--pair-save` per binary). Cold runs to G7 vary under host load on this binary, so prefer loaded runs and repeat before a stop claim. **E9463:** fixed by `patch_icount_det.py` (rr-thread warp; `bins/det-b69f3fc7` is now the default: cold == cold == loaded at G7 = 26,920,034,784 ns / 13,149,742,544, re-confirmed by one loaded run on the rebuilt `ap-boot` ladder); the next incremental builds of `q11.1.4`/`q11.1.4b` carry it; snapshot and pair identities now include the `-rtc` base, so rebuild ladders and pair rungs on a patched binary. The `ap-boot` ladder is rebuilt on it; all three rungs are fresh on it (`first-screen-G7b` 27,184,244,574 ns / 13,281,847,439, built once disk space returned).
 - **E9413 landed** (co-sim pair snapshots, M7 done): rung `cosnap1` (epoch 5052) exists but belongs to binary `cosnap-b034b1a4`.
 
-## Exact next steps (ranked, set 2026-12-03 after E9553)
+## Earlier plans and updates (2026-12-03 to 2026-12-09)
+
+[F29](frontier/F29.toml) was resolved by E9644. The proposed runs below
+are historical. Use [F31](frontier/F31.toml) for the open question.
 
 **Hypothesis table first (2026-12-09, RE pipeline review recommendation 5).** F29's candidate explanations are rows in [frontier/F29.toml](frontier/F29.toml) (H1 readiness reset, H2 owner mismatch, H3 P2 SysV, H4 P3 PinRequestDisconnect, H5 input-15 hardware model, H6 ordering before the park, H7 R2 K = 3, H8 the 0x3E014D sends, refuted by E9640). Pose every next question against a row, cheapest discriminator first, wide questions (waits, never-ran, enabled-never-raised IRQs) before writer chases; raw Thumb-2 vtable reading uses typed decompiler output; the census percentage is not a goal. Camera ground truth only as one justified request to the owner once the table cannot be split otherwise. Run `python -m tools.research.frontier_check` after editing the table. The step lists below predate the table; where they differ, the table wins.
 

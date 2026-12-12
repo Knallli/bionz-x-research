@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build Arrivederci (SMOD v2) with the fitted Classic or v6 Phantom G4 data. Usage:
-#   build_v3_wsl.sh NEW_OUTPUT_DIR (MATRIX_FIT_JSON | --from-v5-mod | --fit-v6 FIT_V6_JSON) [--sabin-dir DIR] [--target ilce_6400|ilce_6400_8257|ilce_6400a|ilce_7m3|ilce_7c_203]
+#   build_v3_wsl.sh NEW_OUTPUT_DIR (MATRIX_FIT_JSON | --from-v5-mod | --fit-v6 FIT_V6_JSON) [--sabin-dir DIR] [--target ilce_6400|ilce_6400_8257|ilce_6400a|ilce_7m3|ilce_7c_203|ilce_7rm4a]
 # MATRIX_FIT_JSON comes from fit_matrix.py; FIT_V6_JSON comes from fit_phantom_g4.py.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
@@ -36,6 +36,9 @@ elif [[ "$TARGET" == "ilce_7m3" ]]; then
   data_flags=(--u16-gamma --no-sabin --no-refadr)
 elif [[ "$TARGET" == "ilce_7c_203" || "$TARGET" == "a7c_203" ]]; then
   target_defs=(-DTARGET_A7C_203=1)
+  data_flags=(--no-sabin --no-refadr)
+elif [[ "$TARGET" == "ilce_7rm4a" || "$TARGET" == "ilce_7rm4a_113" ]]; then
+  target_defs=(-DTARGET_ILCE7RM4A_113=1)
   data_flags=(--no-sabin --no-refadr)
 elif [[ "$TARGET" == "ilce_6100" || "$TARGET" == "a6100" ]]; then
   target_defs=(-DTARGET_A6100=1)

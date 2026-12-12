@@ -1,7 +1,9 @@
 # Film Simulations: Automated (Hands-Off) Testing Plan
 
-Status: **implemented & live-hardware verified** across `ILCE-6400` (`a6400_8257`), `ILCE-7C` (`a7c_203`), and `ILCE-7M3` (`a7m3_404`) as of 2026-12-08 (see [2026-12-08 multi-body LIRO CC & zero-touch learnings](../evidence/notes/2026-12-08-multibody-liro-cc-and-zerotouch-learnings.md#4-automated-test-flow-setup--operational-learnings-flash_ram_fast--usb_pc_remote--filmsim_auto_eval)). Original plan date: 2026-12-07. Target body: `ILCE-7C` FW 2.03 (`a7c_203`);
-the same structure applies to `ILCE-7M3` 4.04 and the `ILCE-6400` family.
+The [2026-12-08 hardware report](../evidence/notes/2026-12-08-multibody-liro-cc-and-zerotouch-learnings.md)
+records six passing checks on `a6400_8257`, Movie PP Off and PP8 results on `a7c_203`,
+and five passing color checks on `a7m3_404`. The original 2026-12-07 plan targeted
+ILCE-7C 2.03. Full coverage of every look and mode on each body remains unconfirmed.
 
 Goal: verify every Film Simulations look numerically, in Stills, Movie PP Off, and Movie PP8,
 from a script, with minimal or no human intervention after setup.

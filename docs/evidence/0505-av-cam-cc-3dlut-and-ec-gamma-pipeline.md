@@ -836,6 +836,11 @@ are runtime values. Determining them needs a read-only runtime observation of LI
 memory, which requires a verified physical mapping for the av-cam image. Bulk
 `/dev/mem` scans are excluded (E0454), so the next step needs a single identified page.
 
+> **2026-12-11 citation correction.** The bulk-read reboot incident is documented in
+> [E0314, round 3](0314-gpes-bar-irq-contract-engine-model.md#3d-round-3-gate-decode-long-progression-runs-camera-reboot-incident).
+> The hardware methods recorded here are historical. See the repository's current
+> [hardware safety boundaries](../../AGENTS.MD#2-standing-authorizations-and-hardware-safety-boundaries).
+
 ## 2026-11-16 follow-up — live read-only matrix-gain state in MSC
 
 Receipts: `artifacts/analysis/arri-cc-matrix-gain-2026-11-16/live-feature-byte.json`

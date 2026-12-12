@@ -229,7 +229,7 @@
       ? "Build Mod Loader v2 with --target a7c_203 or select your local ILCE-7C (FW 2.03) build folder."
       : targetId === "ilce_7m3"
       ? "Build Mod Loader v2 with --target ilce_7m3 or select your local ILCE-7M3 (FW 4.04) build folder."
-      : missingToolHint("Download the official mlv2-layout-build-5 release or select a local build folder.");
+      : missingToolHint("Download the official mlv2-layout-build-6 release or select a local build folder.");
     banner.innerHTML = `
       <div>
         <strong>Mod Loader v2 build not found:</strong>
@@ -265,9 +265,11 @@
       const verStr = smod.version ? `SMOD v${smod.version}` : "Unavailable";
       const shaShort = smod.sha256 ? `${smod.sha256.slice(0, 12)}...` : "N/A";
       const sizeStr = smod.file_size ? `${smod.file_size} B` : "N/A";
-      const releasePill = mod.release_version === "v5"
-        ? `<span class="pill pill-verified">v5</span>`
-        : (mod.update_available ? `<span class="pill pill-flash" title="${esc(mod.update_available)}">Update: v5</span>` : "");
+      const releasePill = mod.release_version === "live-v3"
+        ? `<span class="pill pill-verified">Live v3</span>`
+        : (mod.release_version === "v5"
+          ? `<span class="pill pill-verified">v5</span>`
+          : (mod.update_available ? `<span class="pill pill-flash" title="${esc(mod.update_available)}">Update: v5</span>` : ""));
       const flagshipPill = mod.flagship ? `<span class="pill pill-flagship">Flagship</span>` : "";
       const deviceTestedPill = mod.device_tested ? `<span class="pill pill-verified">Device Tested</span>` : "";
       const authorPill = mod.author ? `<span class="pill pill-muted">by ${esc(mod.author)}</span>` : "";
@@ -1014,7 +1016,7 @@
         }
         renderAll();
         if (ev.toolchain?.mlv2?.available) {
-          toast("Official MLv2 (mlv2-layout-build-5), Arrivederci v5, PMCA, and debugger binaries ready.", "ok");
+          toast("Official MLv2 (mlv2-layout-build-6), Arrivederci v5, PMCA, and debugger binaries ready.", "ok");
         } else {
           toast("PMCA and shared tools ready; select or build Mod Loader v2 for the active target.", "warn");
         }

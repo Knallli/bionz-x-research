@@ -128,6 +128,15 @@ static inline int ml_strcmp(const char *a, const char *b) {
 static inline void ml_log_to(const char *path, int flags, const char *msg, uint32_t val) {
     int fd = ml_open(path, flags);
     if (fd < 0) return;
+    /* Append-mode logs are size-capped by real file size (truncating callers keep their flags):
+     * mod_loader.log otherwise grows without bound on the shared tmpfs. */
+    if ((flags & 0x400) && ml_sc3(19 /* lseek */, fd, 0, 2 /* SEEK_END */) >= 65536) {
+        static const char note[] = "[log] truncated at 64 KiB\n";
+        ml_close(fd);
+        fd = ml_open(path, ML_O_WR_CREAT_TRUNC);
+        if (fd < 0) return;
+        ml_write(fd, note, sizeof(note) - 1);
+    }
     char buf[64];
     uint32_t i = 0;
     while (*msg && i + 12 < sizeof(buf)) buf[i++] = *msg++;

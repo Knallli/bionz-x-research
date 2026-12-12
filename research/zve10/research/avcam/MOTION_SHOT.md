@@ -1164,8 +1164,8 @@ retool.cmd strings  avcam Mshot
 retool.cmd strings  avcam MOTIONSHOT
 retool.cmd strings  avcam motion_shot_mode
 retool.cmd strings  avcam HumanMovingArea
-python -m retool globals 0xf59a58         # PC-relative global resolver
-python -m retool offsweep 0x10c str       # constant-propagating offset sweep
+python -m retool globals avcam 0xf59a58             # PC-relative global resolver
+python -m retool offsweep avcam 0x10c --str --literals  # constant-propagating offset sweep
 ```
 
 The last two are `retool/offsets.py`, added so these offsets are reproducible from

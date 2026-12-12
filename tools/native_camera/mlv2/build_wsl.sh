@@ -188,16 +188,20 @@ fi
 # Only the matching archive can supply executable code to it.
 if [[ "${CI_SKIP_SYSROOT:-0}" != "1" && "$TARGET" != "a7c" && "$TARGET" != "a7c_203" && "$TARGET" != "ilce_7m3" && "$TARGET" != "ilce_7rm3a" && "$TARGET" != "zv_e10" && ( "$TARGET" != "a6100" || -f "mods/ilce_6100/PhotonBin6MP.mod" ) ]]; then
     if [[ "$TARGET" == "ilce_6400" || "$TARGET" == "a6100" || "$TARGET" == "ilce_7rm4a" || -f "mods/ilce_6400a/MenuTouchFull.mod" ]]; then
-        mkdir "$OUT/companion" "$OUT/card"
+        mkdir -p "$OUT/companion" "$OUT/card"
         "$CC" -DMLV2_BARE_ARM -nostdlib -static -O2 -ffreestanding -fno-builtin \
             -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror \
             -march=armv7-a -mfloat-abi=softfp \
             -Wl,-e,_start,--build-id=none,-z,max-page-size=4096 \
             "$D/card_read.c" -lgcc -o "$OUT/companion/mlv2_card_read.elf"
         arm-linux-gnueabi-strip -s "$OUT/companion/mlv2_card_read.elf"
+        hook_defs=("${target_defs[@]}")
+        if [[ "$TARGET" == "ilce_6400" ]]; then
+            hook_defs+=(-DMLV2_TARGET_ILCE6400_STANDALONE=1)
+        fi
         "$CC" -O2 -ffreestanding -fno-builtin -fno-tree-loop-distribute-patterns \
             -Wall -Wextra -Werror -march=armv7-a -mfloat-abi=softfp -nostdlib -fPIC -shared \
-            "${target_defs[@]}" \
+            "${hook_defs[@]}" \
             -Wl,-soname,mlv2_sd_boot_hook.so,-Bsymbolic,-z,defs,-z,noexecstack,--build-id=none,-z,max-page-size=4096,--hash-style=both \
             "$D/sd_boot_hook.c" -lgcc -o "$OUT/companion/mlv2_sd_boot_hook.so"
         arm-linux-gnueabi-strip -s "$OUT/companion/mlv2_sd_boot_hook.so"

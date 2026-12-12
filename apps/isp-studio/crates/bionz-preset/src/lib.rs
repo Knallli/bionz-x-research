@@ -35,6 +35,9 @@ pub mod stock_a7c_203;
 /// Stock tables extracted from the ILCE-7M3 Ver.4.04 `av-cam.bin` and live LIRO dumps
 /// (`tools/research/emit_stock_rs_a7m3_404.py`). Note: EC tables are `u16[96]`.
 pub mod stock_a7m3_404;
+/// Stock tables extracted from the ILCE-7RM4A Ver.1.13 `av-cam.bin` and live LIRO dumps
+/// (`tools/research/emit_stock_rs_a7rm4a_113.py`).
+pub mod stock_a7rm4a_113;
 const FLAG_PERM_VERIFIED: u32 = 1;
 const FLAG_SYNTHETIC_STOCK: u32 = 1;
 /// In-memory flag indicating `CompiledTables` has already been fitted directly in hardware `PP8`
@@ -670,15 +673,17 @@ pub fn known_target(key: &str) -> Option<TargetAddrs> {
             event_push_va: 0x0655A528,
             event_push_orig_bytes: "2de9f04184b0044602af0846",
             event_push_resume_va: 0x0655A535,
-            render_end_va: 0,
-            render_end_orig_bytes: "",
-            render_end_resume_va: 0,
-            ppf_submit_va: 0,
-            ppf_submit_orig_bytes: "",
-            ppf_submit_resume_va: 0,
-            pa_to_va_va: 0,
-            view_mgr_va: 0,
-            id_gen_get_va: 0,
+            // Verified 8.2.6.0 libObj.so (e88b7e0f..., 20,862,756 B) under ref base 0x05D18000.
+            render_end_va: 0x06422B22,
+            render_end_orig_bytes: "2de9f04700f1080800af0446",
+            render_end_resume_va: 0x06422B2F,
+            ppf_submit_va: 0x064433C0,
+            ppf_submit_orig_bytes: "2de9f04184b0054604af036b",
+            ppf_submit_resume_va: 0x064433CD,
+            pa_to_va_va: 0x064480E1,
+            // Verified pViewManager (+0x014257EC, ilce6400-fw200-8260.json) & IdGenerator::Get (+0x00402D3D).
+            view_mgr_va: 0x0713D7EC,
+            id_gen_get_va: 0x0611AD3D,
             // Verified ORIL header words at PA 0x035C6000 + 0xB8 / 0xBC (open_gate.c:159-160).
             oril_b8: 0x644F1000,
             oril_bc: 0x000D0798,
@@ -940,6 +945,54 @@ pub fn known_target(key: &str) -> Option<TargetAddrs> {
             cc_out1_copy2_pa: 0x043ACF12,
             cc_buf_idx_pa: 0x0468D498,
         }),
+        // ILCE-7RM4A Ver.1.13: static fields from the FW 1.13 `av-cam.bin`/`libObj.so`, .bss
+        // fields from live `-M sony-a7rm4a` `pmemsave` dumps (E0894). Mirrors
+        // `profiles/a7rm4a_113.toml`; not yet read on a camera.
+        "a7rm4a_113" => Some(TargetAddrs {
+            key: "a7rm4a_113",
+            label: "ILCE-7RM4A Ver.1.13",
+            avcam_sha256: "44e0c17bde9477fca8e2b3b6c2b0c93f309491a78134a4ec230dceeecb9c49fa",
+            addresses_known: true,
+            ec_gamma_pa: 0x03EB5EF0,
+            ec_is_u16: false,
+            fc_gamma_pa: 0x03EF3F1A,
+            color_a0_pa: 0x0450A99C,
+            color_a1_pa: 0x0450A9AE,
+            color_b2_pa: 0x0450B8C0,
+            cc_tuning_pa: 0x0450A8F6,
+            refadr0_pa: 0x0456DA3C,
+            event_push_va: 0x065C61D8,
+            event_push_orig_bytes: "2de9f04184b0044602af0846",
+            event_push_resume_va: 0x065C61E5,
+            render_end_va: 0x06418D4A,
+            render_end_orig_bytes: "2de9f04700f1080800af0446",
+            render_end_resume_va: 0x06418D57,
+            ppf_submit_va: 0x06499CC0,
+            ppf_submit_orig_bytes: "2de9f04184b0054604af036b",
+            ppf_submit_resume_va: 0x06499CCD,
+            pa_to_va_va: 0x064A_BC61,
+            view_mgr_va: 0x07189284,
+            id_gen_get_va: 0x05E6A7E7,
+            oril_b8: 0x645B1A00,
+            oril_bc: 0x000C8B1C,
+            osd_a_pa: 0x22A87000,
+            osd_b_pa: 0x22B1D000,
+            record31_ec_pa: 0x03EB41FC,
+            // B-table slot 7, the matrix PP8 cc_out is built from on this body (not slot 8).
+            color_b8_pa: 0x0450B91A,
+            movie_cc_pa: 0x0450A8EC,
+            cc_out_pa: 0,
+            movie_cc_dispatch_va: 0x63DEDAD6,
+            movie_cc_dispatch_orig_bytes: "70b505460c4626f590fa2846",
+            pp_mode_pa: 0x044E1E10,
+            pp_color_mode_pa: 0x044E1E14,
+            pp_gamma_type_pa: 0x044E1E35,
+            cc_out0_idx_pa: 0x044891F4,
+            cc_out0_copy2_pa: 0x044897EA,
+            cc_out1_idx_pa: 0x0448A444,
+            cc_out1_copy2_pa: 0x0448AA3A,
+            cc_buf_idx_pa: 0x04578083,
+        }),
         _ => None,
     }
 }
@@ -1030,6 +1083,8 @@ pub fn bake_camera_b8(target: &str, table: &mut CompiledTables) -> Result<()> {
         "a6400_8257" => Some(crate::stock_a6400_8257::STOCK_B8),
         "a7c_203" => Some(crate::stock_a7c_203::STOCK_B6_SG3C),
         "a7m3_404" => Some(crate::stock_a7m3_404::STOCK_B8),
+        // PP8 cc_out carries B-table slot 7 on this body, not B8 (E0894).
+        "a7rm4a_113" => Some(crate::stock_a7rm4a_113::STOCK_B7_SG3C),
         _ => None,
     };
     let Some(stock) = stock else {
@@ -1158,10 +1213,18 @@ pub fn derive_target_table(look: &Bzlook, target: &str) -> Result<CompiledTables
             return Ok(derived);
         }
     }
-    if target == "a7c_203" || target == "a7m3_404" {
+    if target == "a7c_203" || target == "a7m3_404" || target == "a7rm4a_113" {
         if let Some(base) = look.table_for("a6400", false) {
             let (t_ec, t_fc, t_a0, t_a1, t_b2): (Vec<u32>, &[u16; 96], [i16; 9], [i16; 9], [i16; 9]) =
-                if target == "a7c_203" {
+                if target == "a7rm4a_113" {
+                    (
+                        crate::stock_a7rm4a_113::EC_REC28_V1.to_vec(),
+                        &crate::stock_a7rm4a_113::FC_TBL0,
+                        crate::stock_a7rm4a_113::STOCK_A0,
+                        crate::stock_a7rm4a_113::STOCK_A1,
+                        crate::stock_a7rm4a_113::STOCK_B2,
+                    )
+                } else if target == "a7c_203" {
                     (
                         crate::stock_a7c_203::EC_REC28_V1.to_vec(),
                         &crate::stock_a7c_203::FC_TBL0,
@@ -1213,6 +1276,7 @@ pub fn movie_variant_for(target: &str, look: &Bzlook) -> Result<CompiledTables> 
         "a6400_8257" => crate::stock_a6400_8257::RECORD31_EC_SLOG3.to_vec(),
         "a7c_203" => crate::stock_a7c_203::RECORD31_EC_SLOG3.to_vec(),
         "a7m3_404" => crate::stock_a7m3_404::RECORD31_EC_SLOG3.iter().copied().map(u32::from).collect(),
+        "a7rm4a_113" => crate::stock_a7rm4a_113::RECORD31_EC_SLOG3.to_vec(),
         _ => {
             return Err(err(format!(
                 "{} has no {target} Movie variant (compiled/{target}_movie.bin); a Photo table cannot \
@@ -2426,6 +2490,21 @@ mod tests {
         assert!(tgt.addresses_known);
         assert!(tgt.ec_is_u16);
     }
+
+    #[test]
+    fn stock_tables_for_a7rm4a_113_match_the_profile() {
+        let tgt = known_target("a7rm4a_113").unwrap();
+        assert_eq!(stock_a7rm4a_113::avcam_sha256_bytes(), tgt.avcam_sha256_bytes().unwrap());
+        assert_eq!(stock_a7rm4a_113::EC_REC28_V1_PA, tgt.ec_gamma_pa);
+        assert_eq!(stock_a7rm4a_113::FC_TBL0_PA, tgt.fc_gamma_pa);
+        assert_eq!(stock_a7rm4a_113::RECORD31_EC_SLOG3_PA, tgt.record31_ec_pa);
+        assert_eq!(stock_a7rm4a_113::STOCK_B7_SG3C_PA, tgt.color_b8_pa);
+        assert_eq!(stock_a7rm4a_113::STOCK_B8_PA, tgt.color_b8_pa + 0x12);
+        // EC/FC are value-identical to the ILCE-7C tables (E0834, E0894).
+        assert_eq!(stock_a7rm4a_113::EC_REC28_V1, stock_a7c_203::EC_REC28_V1);
+        assert_eq!(stock_a7rm4a_113::FC_TBL0, stock_a7c_203::FC_TBL0);
+        assert!(!tgt.ec_is_u16);
+    }
 }
 
 /// Verified clean-room LIRO CC VTable & EC_DIR descriptor for a CXD90045 target.
@@ -2488,6 +2567,20 @@ pub fn known_liro_cc(key: &str) -> Option<LiroCcAddrs> {
             orig_live0: 0x63E0_5C97,
             orig_ec0: 0x63EC_2B78,
         }),
+        // cc_vtable_scanner (one hit) on the 1.13 av-cam.bin; SHM/CODE in the middle of the
+        // 0x04686000..0x048C6000 span that stayed zero in three QEMU dumps (E0894). Not surveyed
+        // on a camera.
+        "a7rm4a_113" => Some(LiroCcAddrs {
+            key: "a7rm4a_113",
+            shm_pa: 0x0478_0000,
+            code_pa: 0x0478_4000,
+            vtable_a_pa: 0x0464_3A88,
+            vtable_b_pa: 0x0464_3AA8,
+            ec_dir_va: 0x6464_8DC4,
+            orig_cap0: 0x63B3_C331,
+            orig_live0: 0x63DF_63C5,
+            orig_ec0: 0x63EB_7BE4,
+        }),
         _ => None,
     }
 }
@@ -2506,6 +2599,9 @@ mod liro_cc_tests {
         let a7c = known_liro_cc("a7c_203").expect("a7c_203");
         assert!(a7c.ready_for_install());
         assert_eq!(a7c.vtable_a_pa, 0x0461_B64C);
+        let a7rm4a = known_liro_cc("a7rm4a_113").expect("a7rm4a_113");
+        assert!(a7rm4a.ready_for_install());
+        assert_eq!(a7rm4a.vtable_b_pa, a7rm4a.vtable_a_pa + 0x20);
         assert!(known_liro_cc("unknown").is_none());
     }
 }

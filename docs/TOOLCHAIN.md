@@ -1,5 +1,22 @@
 # Verified research toolchain
 
+## Full offline CI run on 2026-12-11
+
+The [full CI run](https://github.com/AlphaPrism-dev/prism-research/actions/runs/48773196726)
+at `6d43a0b778b1c580889e8a70fcc36700e9be97a8` ran
+`python -m unittest discover -s tests -q` on Python 3.15.2 after installing
+`requirements.txt`. All three jobs reported `OK`.
+
+| Runner | Reported by unittest | Skipped |
+| --- | ---: | ---: |
+| Linux | 6,181 | 1,013 |
+| Windows | 6,166 | 1,079 |
+| macOS | 6,166 | 1,018 |
+
+These are platform-specific suite results. Hardware checks and any checks skipped
+for unavailable inputs are outside this result. The README dashboard retains its
+separately dated 2026-11-30 macOS snapshot.
+
 ## Scope and versions
 
 Qualified on 2026-11-17. This upgrade covers offline research, emulation and build

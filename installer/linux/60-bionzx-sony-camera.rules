@@ -1,0 +1,7 @@
+# Sony cameras (USB vendor 054c): let the signed-in desktop user open them with libusb, so the
+# BIONZ X Mod Manager can switch the camera to service mode without root
+# (docs/MOD_MANAGER_GUI.md, "Linux USB permissions").
+# The 60- prefix matters: "uaccess" only works when it is set before 73-seat-late.rules.
+# Installed by the bionzx-mod-manager .deb. AppImage users: copy this file to /etc/udev/rules.d/
+# and run  sudo udevadm control --reload-rules && sudo udevadm trigger
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="054c", MODE="0660", TAG+="uaccess"

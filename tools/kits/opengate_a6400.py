@@ -1,34 +1,37 @@
-"""ILCE-6400 open-gate test kit for the OpenGateA1 mod (mods/opengate_a1).
+"""ILCE-6400 open-gate test kit for the unified OpenGate v3 mod (mods/opengate_v3).
 
 Commands (run from the repository root; add --host <camera IP> to use the Wi-Fi TCP debugger):
 
     python -m tools.kits.opengate_a6400 check     # read-only: VERDICT READY / NOT READY
-    python -m tools.kits.opengate_a6400 apply     # needs a fresh READY check; stages the .mod in /tmp_bt/mods
-    python -m tools.kits.opengate_a6400 verify    # read-only: mod log, DIAG/HOOK lines, live screen words and hooks
-    python -m tools.kits.opengate_a6400 watch     # read-only: live timeline of log lines, sites, hooks, restarts
+    python -m tools.kits.opengate_a6400 apply     # needs a fresh READY check; stages OpenGate.mod in /tmp_bt/mods
+    python -m tools.kits.opengate_a6400 verify    # read-only: mod log (OGV3_ON/CFG/OFF, HOOK k), live tkhd hook, optional ro_page
+    python -m tools.kits.opengate_a6400 watch     # read-only: live timeline of log lines, hook state, restarts
     python -m tools.kits.opengate_a6400 reload    # replaces the enabled mod in place (Mod Loader v2 reload request)
     python -m tools.kits.opengate_a6400 cycle     # build + Unicorn gate + (apply | reload) + watch + verify
-    python -m tools.kits.opengate_a6400 putback   # after you switch the mod OFF: confirms stock, removes the staged .mod
-    python -m tools.kits.opengate_a6400 export    # read-only: zips this kit's receipts and a log snapshot
-    python -m tools.kits.opengate_a6400 selftest  # no camera: runs the whole flow against a simulated camera
+    python -m tools.kits.opengate_a6400 putback   # after you switch the mod OFF: confirms stock, removes staged OpenGate.mod
+    python -m tools.kits.opengate_a6400 export    # read-only: zips this kit's receipts, logs, and optional ro_page telemetry
+    python -m tools.kits.opengate_a6400 selftest  # no camera: runs the full lifecycle + negative cases on SimDriver
 
 What the kit touches on the camera:
-  * check / verify / watch / export only read: /proc files, the im.elf process memory (debugger OP_MEM),
-    library files, and logs under /tmp_bt. No /dev/mem access at all: tools/devmem_policy.py forbids
-    /dev/mem reads of DRAM, where the av-cam.bin tables live.
-  * apply writes one file, /tmp_bt/mods/OpenGateA1.mod (read back and hash-checked). The mod itself
-    is switched ON by the user in MENU -> Mods; Mod Loader v2 must already be installed.
+  * check / verify / watch / export only read: /proc files, im.elf process memory (debugger OP_MEM),
+    library files, and logs under /tmp_bt. The kit NEVER writes to /dev/mem.
+  * Optional read-only ro_page telemetry (--ro-page) is gated by tools/devmem_policy.py: only
+    verified SIGBUS-catching pages (PA 0x044B0000 for Lost CAMOUT_V at 0x044B02B9) run automatically;
+    GO pages (PA 0x04200000 for drive_key/mode_idx at 0x04200B64..0x04200B70) require explicit
+    per-page --ro-page-go authorization.
+  * apply writes one file, /tmp_bt/mods/OpenGate.mod (read back and hash-checked). The mod itself
+    is switched ON by the user in MENU -> Mods -> Open Gate >; Mod Loader v2 must already be installed.
   * reload writes the same file through a .part + rename and publishes /tmp_bt/mlv2/reload; the loader
-    core swaps the enabled copy on the Sony UI thread (E0576) and the kit reads the hooks back.
-  * putback removes that file again, only after the mod's log reports a full OFF.
+    core swaps the enabled copy on the Sony UI thread (E0576) and the kit reads the hook back.
+  * putback removes /tmp_bt/mods/OpenGate.mod only after the mod's log and live hook confirm STOCK.
 
-The site tables are parsed from mods/opengate_a1/opengate_a1.c and build_v2_wsl.sh, so the kit and
-the mod cannot drift apart. Receipts go to mods/opengate_a1/kit/camera_private/ (ignored by Git).
+Receipts go to artifacts/tests/opengate_a6400_kit/ (ignored by Git).
 """
 from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import hashlib
 import json
 import re
@@ -42,20 +45,95 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-ROOT = Path(__file__).resolve().parents[2]
-MOD_DIR = ROOT / "mods" / "opengate_a1"
-KIT_DIR = MOD_DIR / "kit"
-MOD_SOURCE = MOD_DIR / "opengate_a1.c"
-BUILD_SCRIPT = MOD_DIR / "build_v2_wsl.sh"
-UNICORN_TEST = MOD_DIR / "test_mod_v2_unicorn.py"
-IDENTITY_FILE = KIT_DIR / "identity.json"
-PRIVATE_DIR = KIT_DIR / "camera_private"
+from tools import devmem_policy
+from tools.camera_transport import push_atomic
 
-REMOTE_MOD = "/tmp_bt/mods/OpenGateA1.mod"
-REMOTE_LOG = "/tmp_bt/mods/opengate_a1.log"
+ROOT = Path(__file__).resolve().parents[2]
+MOD_DIR = ROOT / "mods" / "opengate_v3"
+BUILD_SCRIPT = MOD_DIR / "build_v2_wsl.sh"
+PRIVATE_DIR = ROOT / "artifacts" / "tests" / "opengate_a6400_kit"
+
+REMOTE_MOD = "/tmp_bt/mods/OpenGate.mod"
+REMOTE_LOG = "/tmp_bt/mods/opengate_v3.log"
 REMOTE_LOADER_LOG = "/tmp_bt/mods/mod_loader.log"
+REMOTE_RO_PAGE = "/tmp_bt/ro_page"
 RELOAD_REQ = "/tmp_bt/mlv2/reload"
 RELOAD_RESULT = "/tmp_bt/mlv2/reload.result"
+
+CONFLICTING_MODS = (
+    "/tmp_bt/mods/OpenGateA1.mod",
+    "/tmp_bt/mods/OpenGateA2.mod",
+    "/tmp_bt/mods/OpenGateA3.mod",
+    "/tmp_bt/mods/OpenGate32.mod",
+    "/tmp_bt/mods/OpenGateSensor.mod",
+)
+
+LIBMPR_PATH = "/usr/lib/libmpr.so"
+LIBMPR_SHA256 = "bb31351cbd546d88e8ff9bef006db75bd1dabfe3d2f67f359f04155cff9ab8af"
+LIBMPR_BYTES = 12665872
+LIBMPR_REF_BASE = 0x07144000
+TKHD_HOOK_OFFSET = 0x827B24
+TKHD_HOOK_REF_VA = LIBMPR_REF_BASE + TKHD_HOOK_OFFSET  # 0x0796BB24
+TKHD_HOOK_STOCK = bytes.fromhex("2de9f04fb7b004af4ff00008")
+TKHD_HOOK_NAME = "tkhd_ser_tramp"
+
+PA_SENSOR_STATE = 0x04200B64  # 16 bytes: u32 drive_key, prev_drive_key, pending_drive_key; u8 mode_idx at +0x0C
+PA_SENSOR_STATE_PAGE = PA_SENSOR_STATE & ~0xFFF  # 0x04200000 (devmem_policy: GO with catching=True)
+PA_SENSOR_STATE_LEN = 16
+
+PA_LOST_CAMOUT_V = 0x044B02B9  # 1 byte: Lost CAMOUT_V latch (must be 0x00)
+PA_LOST_CAMOUT_V_PAGE = PA_LOST_CAMOUT_V & ~0xFFF  # 0x044B0000 (devmem_policy: ALLOWED with catching=True)
+PA_LOST_CAMOUT_V_LEN = 1
+
+DRIVE_KEY_NAMES: dict[int, str] = {
+    0x1F: "4K24p",
+    0x89: "4K25p",
+    0x44: "Mode10_HD_FullFOV",
+    0x07: "HD24p_stock",
+    0x05: "HD25p_30p_stock",
+}
+
+MODE_IDX_NAMES: dict[int, str] = {
+    16: "4K24p",
+    17: "4K25p",
+    10: "Mode10",
+}
+
+DEFAULT_IDENTITY: dict[str, Any] = {
+    "schema_version": 2,
+    "kit": "opengate_a6400",
+    "mod": "OpenGate.mod (opengate_v3)",
+    "model": "ILCE-6400",
+    "firmware": "2.00 (captured camera layout 8.2.6.0)",
+    "libraries": {
+        LIBMPR_PATH: {
+            "bytes": LIBMPR_BYTES,
+            "sha256": LIBMPR_SHA256,
+            "source": (
+                "artifacts/dumps/a6400-live-lib/libmpr.so, captured from the camera; its size matches "
+                "the libmpr.so mappings in tools/native_camera/mlv2/reference_layout_ilce6400.txt"
+            ),
+            "local_copy": "artifacts/dumps/a6400-live-lib/libmpr.so",
+        },
+    },
+    "avcam": {
+        "sha256": "dd8f8d0cc74ad4b70100e5728cf8b159b5155e7fb50eaf1147b99c9054740209",
+        "source": "artifacts/hardware/av-cam-camera-original.bin (ORIL RAM image, base VA 0x635C6000)",
+        "read_by_check": False,
+        "note": (
+            "The kit never writes to /dev/mem. By default check/verify do not read /dev/mem DRAM; "
+            "optional read-only ro_page telemetry (--ro-page) enforces tools/devmem_policy.py "
+            "(PA 0x044B0000 ALLOWED, PA 0x04200000 requires explicit --ro-page-go 0x04200000). "
+            "OpenGate.mod verifies the ORIL header and every target site before committing."
+        ),
+    },
+    "mod_loader": {
+        "core": "/tmp_bt/mlv2/core.bin",
+        "mods_dir": "/tmp_bt/mods",
+        "reference_layout": "tools/native_camera/mlv2/reference_layout_ilce6400.txt",
+    },
+}
+
 READY_MAX_AGE_S = 30 * 60
 MAX_MOD_BYTES = 1024 * 1024
 MAX_LOG_BYTES = 64 * 1024
@@ -66,31 +144,23 @@ OP_PS = 6  # tools.camera_debugger.OP_PS
 ENOENT = 2
 # Mod Loader v2 writes `ldr.w pc, [pc, #4]; nop; nop; <address>` over a hooked target (SMOD v2 template).
 HOOK_JUMP_PREFIX = bytes.fromhex("dff804f000bf00bf")
-from tools.camera_transport import (  # noqa: E402
-    READONLY_EXEC_PREFIXES,
-    ResilientDebugger,
-    TransportError as KitError,
-    exec_text as _exec,
-    find_im_pid,
-    probe_transport,
-    push_atomic,
-    read_memory,
-    read_text as _read_text_base,
-    read_uptime as _uptime,
-    remote_sha256,
-    tail,
-    timed_step,
+# exec commands the kit may repeat after a dropped link: they only read.
+READONLY_EXEC_PREFIXES = (
+    "cat ",
+    "test -f ",
+    "busybox sha256sum ",
+    "sha256sum ",
+    "busybox tail ",
+    "ls ",
+    REMOTE_RO_PAGE + " ",
 )
 
 
+class KitError(RuntimeError):
+    """A refusal: the kit stops before doing anything it cannot justify."""
+
+
 # --------------------------------------------------------------------------- mod specification
-
-@dataclass(frozen=True)
-class AvPatch:
-    pa: int
-    stock: int
-    patched: int
-
 
 @dataclass(frozen=True)
 class Hook:
@@ -103,20 +173,15 @@ class Hook:
 
 @dataclass(frozen=True)
 class ModSpec:
-    av_patches: tuple[AvPatch, ...]
-    vu_offsets: tuple[int, ...]
-    vu_words: tuple[tuple[int, int, int], ...]  # (cell offset, stock, patched)
+    mod_name: str
+    remote_mod: str
+    remote_log: str
     hooks: tuple[Hook, ...]
 
-    @property
-    def expected_ok(self) -> int:
-        return len(self.av_patches) + 2 * len(self.vu_offsets)
 
-
-_AV_ROW = re.compile(r"\{\s*0x([0-9A-Fa-f]+)u?\s*,\s*(\d+)u?\s*,\s*(\d+)u?\s*\}")
-_HOOK = re.compile(r'--hook\s+"0x([0-9A-Fa-f]+):([0-9A-Fa-f]+):([A-Za-z0-9_]+)"')
+_HOOK_LITERAL = re.compile(r'--hook\s+"0x([0-9A-Fa-f]+):([0-9A-Fa-f]+):([A-Za-z0-9_]+)"')
+_HOOK_VAR = re.compile(r'--hook\s+"\$\{?HOOK_VA\}?:([0-9A-Fa-f]+):([A-Za-z0-9_]+)"')
 _MAP_LINE = re.compile(r"^([0-9a-f]+)-([0-9a-f]+)\s+(\S+)\s+([0-9a-f]+)\s+\S+\s+\d+\s+(\S+)\s*$")
-_SWAP = re.compile(r"swap_proc_u32\(cell \+ 0x([0-9A-Fa-f]+)u,\s*enable \? 0x([0-9A-Fa-f]+)u : 0x([0-9A-Fa-f]+)u")
 
 
 def parse_maps(text: str) -> dict[str, int]:
@@ -129,60 +194,92 @@ def parse_maps(text: str) -> dict[str, int]:
     return bases
 
 
-def parse_mod_spec(source: str, build_script: str, reference_layout: str) -> ModSpec:
-    count = re.search(r"#define\s+AV_PATCH_COUNT\s+(\d+)", source)
-    table = re.search(r"AV_PATCHES\[AV_PATCH_COUNT\]\s*=\s*\{(.*?)\n\};", source, re.S)
-    if not count or not table:
-        raise KitError("could not find AV_PATCHES in opengate_a1.c")
-    av = tuple(AvPatch(int(a, 16), int(s), int(p)) for a, s, p in _AV_ROW.findall(table.group(1)))
-    if len(av) != int(count.group(1)):
-        raise KitError(f"AV_PATCHES has {len(av)} rows, AV_PATCH_COUNT says {count.group(1)}")
-    vu_block = re.search(r"VU_CELL_OFFS\[\d+\]\s*=\s*\{(.*?)\};", source, re.S)
-    if not vu_block:
-        raise KitError("could not find VU_CELL_OFFS in opengate_a1.c")
-    vu = tuple(int(x, 16) for x in re.findall(r"0x([0-9A-Fa-f]+)u?", vu_block.group(1)))
-    # swap_proc_u32(cell + 0x0Cu, enable ? <expected-when-ON = stock> : <patched>, ...)
-    words = tuple((int(o, 16), int(stock, 16), int(patched, 16)) for o, stock, patched in _SWAP.findall(source))
-    if len(words) != 2:
-        raise KitError("expected two viewUnified2 word swaps in opengate_a1.c")
+def _resolve_hook_va_for_target(build_script: str, target: str = "ilce_6400") -> int | None:
+    """Resolve HOOK_VA="..." for a target branch inside build_v2_wsl.sh."""
+    branch = re.search(
+        rf'"{re.escape(target)}"\s*\].*?HOOK_VA\s*=\s*"?0x([0-9A-Fa-f]+)"?',
+        build_script,
+        re.S,
+    )
+    if branch:
+        return int(branch.group(1), 16)
+    fallback = re.search(r'HOOK_VA\s*=\s*"?0x([0-9A-Fa-f]+)"?', build_script)
+    return int(fallback.group(1), 16) if fallback else None
+
+
+def parse_mod_spec(build_script: str, reference_layout: str, *, target: str = "ilce_6400") -> ModSpec:
+    """Parse hook target(s) from an OpenGate v3 build_v2_wsl.sh against the reference layout."""
     bases = parse_maps(reference_layout)
-    hooks = []
-    for va, stock, name in _HOOK.findall(build_script):
-        ref_va = int(va, 16)
-        owner = next(((lib, base) for lib, base in sorted(bases.items(), key=lambda kv: -kv[1]) if base <= ref_va),
-                     None)
+    raw_hooks: list[tuple[int, bytes, str]] = []
+    for va, stock, name in _HOOK_LITERAL.findall(build_script):
+        raw_hooks.append((int(va, 16), bytes.fromhex(stock), name))
+    if not raw_hooks:
+        hook_va = _resolve_hook_va_for_target(build_script, target=target)
+        for stock, name in _HOOK_VAR.findall(build_script):
+            if hook_va is None:
+                raise KitError(f"HOOK_VA for target {target} could not be resolved from build_v2_wsl.sh")
+            raw_hooks.append((hook_va, bytes.fromhex(stock), name))
+    if not raw_hooks:
+        raise KitError("could not find any --hook declaration in build_v2_wsl.sh")
+
+    hooks: list[Hook] = []
+    for ref_va, stock, name in raw_hooks:
+        owner = next(
+            ((lib, base) for lib, base in sorted(bases.items(), key=lambda kv: -kv[1]) if base <= ref_va),
+            None,
+        )
         if owner is None:
             raise KitError(f"hook {name} at 0x{ref_va:08x} is outside the reference layout")
-        hooks.append(Hook(name, ref_va, bytes.fromhex(stock), owner[0], ref_va - owner[1]))
-    return ModSpec(av, vu, words, tuple(hooks))
+        hooks.append(Hook(name, ref_va, stock, owner[0], ref_va - owner[1]))
+    return ModSpec("OpenGate", REMOTE_MOD, REMOTE_LOG, tuple(hooks))
+
+
+def default_mod_spec(root: Path = ROOT) -> ModSpec:
+    """Pinned OpenGate v3 spec for ILCE-6400 2.00 captured (8.2.6.0) libmpr.so +0x827B24."""
+    identity = load_identity(root)
+    layout_path = root / identity["mod_loader"]["reference_layout"]
+    if layout_path.is_file():
+        bases = parse_maps(layout_path.read_text(encoding="utf-8"))
+        libmpr_base = bases.get(LIBMPR_PATH, LIBMPR_REF_BASE)
+    else:
+        libmpr_base = LIBMPR_REF_BASE
+    hook = Hook(
+        name=TKHD_HOOK_NAME,
+        ref_va=libmpr_base + TKHD_HOOK_OFFSET,
+        stock=TKHD_HOOK_STOCK,
+        lib=LIBMPR_PATH,
+        offset=TKHD_HOOK_OFFSET,
+    )
+    return ModSpec("OpenGate", REMOTE_MOD, REMOTE_LOG, (hook,))
 
 
 def load_mod_spec(root: Path = ROOT) -> ModSpec:
+    """Load OpenGate v3 spec from mods/opengate_v3/build_v2_wsl.sh when present, else pinned defaults."""
+    build_path = root / BUILD_SCRIPT.relative_to(ROOT)
     identity = load_identity(root)
-    layout = (root / identity["mod_loader"]["reference_layout"]).read_text(encoding="utf-8")
-    return parse_mod_spec(
-        (root / MOD_SOURCE.relative_to(ROOT)).read_text(encoding="utf-8"),
-        (root / BUILD_SCRIPT.relative_to(ROOT)).read_text(encoding="utf-8"),
-        layout,
-    )
+    layout_path = root / identity["mod_loader"]["reference_layout"]
+    if build_path.is_file() and layout_path.is_file():
+        return parse_mod_spec(
+            build_path.read_text(encoding="utf-8"),
+            layout_path.read_text(encoding="utf-8"),
+            target="ilce_6400",
+        )
+    return default_mod_spec(root)
 
 
 def load_identity(root: Path = ROOT) -> dict[str, Any]:
-    return json.loads((root / IDENTITY_FILE.relative_to(ROOT)).read_text(encoding="utf-8"))
+    """Return the pinned ILCE-6400 2.00 captured (8.2.6.0) identity record."""
+    override = root / "mods" / "opengate_v3" / "kit" / "identity.json"
+    if override.is_file():
+        return json.loads(override.read_text(encoding="utf-8"))
+    return copy.deepcopy(DEFAULT_IDENTITY)
 
 
-# --------------------------------------------------------------------------- mod log
+# --------------------------------------------------------------------------- mod log (OpenGate v3)
 
-_LOG = re.compile(r"^(ON|OFF) av=(?:w([0-9a-f]{4}),a([0-9a-f]{4}),x([0-9a-f]{4})|(err)) "
-                  r"vu=(nomap|[a-z]{16})(?: mpr=(?:nomap|[a-z]))? ok=([0-9a-f]{8})$")
-_DIAG = re.compile(r"^DIAG ([xmv]) i=([0-9a-f]{4}) v=([0-9a-f]{4})$")
-_HOOK_LINE = re.compile(
-    r"^HOOK ([tse]) (?:kind|hit|codec)=([0-9a-f]{8}) (?:w|res)=([0-9a-f]{8}) (?:h|wh)=([0-9a-f]{8}) r=([0-9a-f]{8})$"
-)
-_DIAG_MEANING = {"x": "neither stock nor patched", "m": "mmap2 of the page failed",
-                 "v": "written value did not read back"}
-_VU_MEANING = {"w": "written", "a": "already", "x": "unexpected value", "p": "mprotect failed",
-               "v": "write did not read back"}
+_LOG_PREFIX = re.compile(r"^(OGV3_ON|OGV3_CFG|OGV3_OFF)\b(.*)$")
+_HOOK_K = re.compile(r"^HOOK\s+k\b(.*)$")
+_KV = re.compile(r"([A-Za-z0-9_]+)=([^\s]+)")
 
 
 @dataclass(frozen=True)
@@ -191,21 +288,39 @@ class LogLine:
     written: int
     already: int
     mismatched: int
-    av_error: bool
-    vu: str
-    ok: int
+    active: int | None
+    error: str | None
+    fields: dict[str, str]
+    raw: str
 
-    @property
-    def vu_complete(self) -> bool:
-        return self.vu != "nomap" and all(c in "wa" for c in self.vu)
+
+def _parse_hex_or_int(val: str) -> int | None:
+    try:
+        return int(val, 16)
+    except ValueError:
+        return None
 
 
 def parse_log_line(line: str) -> LogLine | None:
-    m = _LOG.match(line.strip())
+    """Parse an OpenGate v3 state line (OGV3_ON / OGV3_CFG / OGV3_OFF)."""
+    raw = line.strip()
+    m = _LOG_PREFIX.match(raw)
     if not m:
         return None
-    action, w, a, x, err, vu, ok = m.groups()
-    return LogLine(action, int(w or "0", 16), int(a or "0", 16), int(x or "0", 16), bool(err), vu, int(ok, 16))
+    action, rest = m.group(1), m.group(2)
+    fields = dict(_KV.findall(rest))
+    if not fields:
+        return None
+    err = fields.get("err")
+    if err is None and not any(k in fields for k in ("w", "a", "x", "act")):
+        return None
+    w = _parse_hex_or_int(fields["w"]) if "w" in fields else 0
+    a = _parse_hex_or_int(fields["a"]) if "a" in fields else 0
+    x = _parse_hex_or_int(fields["x"]) if "x" in fields else 0
+    act = _parse_hex_or_int(fields["act"]) if "act" in fields else None
+    if w is None or a is None or x is None or ("act" in fields and act is None):
+        return None
+    return LogLine(action, w, a, x, act, err, fields, raw)
 
 
 def last_log_line(text: str) -> LogLine | None:
@@ -216,82 +331,335 @@ def last_log_line(text: str) -> LogLine | None:
     return None
 
 
-def describe_diag(line: str, spec: ModSpec, action: str | None) -> str | None:
-    """Human form of a mod DIAG line: which av-cam.bin site, what was expected, what was found."""
-    m = _DIAG.match(line.strip())
-    if not m:
-        return None
-    kind, index, value = m.group(1), int(m.group(2), 16), int(m.group(3), 16)
-    if index >= len(spec.av_patches):
-        return f"site #{index} (outside the {len(spec.av_patches)}-row table): {_DIAG_MEANING[kind]}"
-    site = spec.av_patches[index]
-    expected = (site.stock if action == "ON" else site.patched) if action else None
-    found = "n/a" if kind == "m" else str(value)
-    return (f"site #{index} PA 0x{site.pa:08X}: {_DIAG_MEANING[kind]}; found {found}, stock {site.stock}, "
-            f"patched {site.patched}" + (f", expected {expected} before {action}" if expected is not None else ""))
+def _fmt_fp16(raw_hex: str) -> str:
+    val = _parse_hex_or_int(raw_hex)
+    if val is None:
+        return raw_hex
+    if (val & 0xFFFF) == 0:
+        return str(val >> 16)
+    return f"{val / 65536.0:.2f}"
 
 
 def describe_hook_line(line: str) -> str | None:
-    """Human form of a mod HOOK line (one per tkhd/stsd call while recording)."""
-    m = _HOOK_LINE.match(line.strip())
+    """Human form of an OpenGate v3 `HOOK k ...` line (one per tkhd v0 serialization)."""
+    m = _HOOK_K.match(line.strip())
     if not m:
         return None
-    tag, first, w, h, r = m.group(1), int(m.group(2), 16), int(m.group(3), 16), int(m.group(4), 16), \
-        int(m.group(5), 16)
-    if tag == "e":
-        return f"EncOpen codec={first} res={w} wh={h >> 16}x{h & 0xFFFF} (returned 0x{r:x})"
-    h_in, h_out = h >> 16, h & 0xFFFF
-    if tag == "t":
-        return f"tkhd kind={first} {w}x{h_in} -> {w}x{h_out} (returned 0x{r:x})"
-    return f"stsd {'rewritten' if first else 'passed through'} {w}x{h_in} -> {w}x{h_out} (returned 0x{r:x})"
+    fields = dict(_KV.findall(m.group(1)))
+    if not fields:
+        return None
+    act = fields.get("act", "?")
+    w_str = _fmt_fp16(fields["w"]) if "w" in fields else "?"
+    h_in_str = _fmt_fp16(fields["h_in"]) if "h_in" in fields else "?"
+    h_out_str = _fmt_fp16(fields["h_out"]) if "h_out" in fields else "?"
+    r_val = _parse_hex_or_int(fields["r"]) if "r" in fields else None
+    r_str = f"0x{r_val:x}" if r_val is not None else fields.get("r", "?")
+    extras = [
+        f"{k}={v}"
+        for k, v in fields.items()
+        if k not in ("act", "w", "h_in", "h_out", "r")
+    ]
+    extra_suffix = (" " + " ".join(extras)) if extras else ""
+    return f"tkhd_ser act={act} {w_str}x{h_in_str} -> {w_str}x{h_out_str} (r={r_str}){extra_suffix}"
 
 
-def parse_mod_log(text: str, spec: ModSpec) -> dict[str, Any]:
-    """Groups the mod log: DIAG lines belong to the ON/OFF line that follows them; HOOK lines to the ON before."""
+def parse_mod_log(text: str, spec: ModSpec | None = None) -> dict[str, Any]:
+    """Group OpenGate v3 log events (OGV3_ON / OGV3_CFG / OGV3_OFF) and HOOK k calls."""
+    del spec  # reserved for signature compatibility
     events: list[dict[str, Any]] = []
-    pending: list[str] = []
     hooks_since_on: list[str] = []
     for raw in text.splitlines():
         line = raw.strip()
+        if not line:
+            continue
         summary = parse_log_line(line)
         if summary:
-            events.append({"line": line, "action": summary.action,
-                           "diag": [describe_diag(d, spec, summary.action) for d in pending]})
-            pending = []
-            if summary.action == "ON":
+            entry: dict[str, Any] = {
+                "line": line,
+                "action": summary.action,
+                "written": summary.written,
+                "already": summary.already,
+                "mismatched": summary.mismatched,
+                "active": summary.active,
+                "error": summary.error,
+                "fields": summary.fields,
+            }
+            events.append(entry)
+            if summary.action == "OGV3_ON" or (summary.action == "OGV3_CFG" and summary.active == 1):
                 hooks_since_on = []
-        elif _DIAG.match(line):
-            pending.append(line)
-        elif _HOOK_LINE.match(line):
+        elif _HOOK_K.match(line):
             hooks_since_on.append(describe_hook_line(line) or line)
-    return {"events": events[-6:], "last": events[-1] if events else None, "hooks_since_last_on": hooks_since_on,
-            "unterminated_diag": pending}
+    return {
+        "events": events[-10:],
+        "last": events[-1] if events else None,
+        "hooks_since_last_on": hooks_since_on,
+    }
 
 
-def classify_log(line: LogLine | None, spec: ModSpec) -> tuple[str, str]:
+def classify_log(line: LogLine | None, spec: ModSpec | None = None) -> tuple[str, str]:
     """(state, explanation) for the newest log line: APPLIED, STOCK, MIXED or NONE."""
+    del spec
     if line is None:
-        return "NONE", "the mod has not logged an ON or OFF in this power-on"
-    total = len(spec.av_patches)
-    clean = (not line.av_error and line.mismatched == 0 and line.written + line.already == total
-             and line.vu_complete and line.ok == spec.expected_ok)
-    if clean:
-        return ("APPLIED" if line.action == "ON" else "STOCK"), (
-            f"{line.action}: {line.written} av sites written, {line.already} already in place, 0 mismatched; "
-            f"viewUnified2 {line.vu}")
-    vu_bad = "" if line.vu == "nomap" else ", ".join(
-        f"word {i}={_VU_MEANING.get(c, c)}" for i, c in enumerate(line.vu) if c not in "wa")
-    return "MIXED", (
-        f"{line.action}: av written={line.written} already={line.already} mismatched={line.mismatched}"
-        f"{' (open /dev/mem failed)' if line.av_error else ''}, viewUnified2={line.vu}"
-        f"{' (' + vu_bad + ')' if vu_bad else ''}, ok={line.ok} of {spec.expected_ok}")
+        return "NONE", "the mod has not logged an OGV3_ON, OGV3_CFG, or OGV3_OFF in this power-on"
+    if line.error is not None:
+        extra = ""
+        if "pa" in line.fields:
+            extra += f" pa=0x{line.fields['pa']}"
+        if "cur" in line.fields:
+            extra += f" cur=0x{line.fields['cur']}"
+        return "MIXED", f"{line.action}: error={line.error}{extra}"
+    if line.mismatched != 0:
+        return "MIXED", (
+            f"{line.action}: w={line.written} a={line.already} x={line.mismatched} "
+            f"(nonzero site mismatches)"
+        )
+    if line.action == "OGV3_OFF":
+        if line.active not in (None, 0):
+            return "MIXED", f"OGV3_OFF reported active={line.active} (expected 0)"
+        return "STOCK", f"OGV3_OFF: w={line.written} a={line.already} x=0 act={line.active if line.active is not None else 0}"
+    if line.action == "OGV3_ON":
+        if line.active == 0:
+            return "MIXED", f"OGV3_ON reported act=0 (w={line.written} a={line.already} x=0)"
+        return "APPLIED", f"OGV3_ON: w={line.written} a={line.already} x=0 act={line.active if line.active is not None else 1}"
+    # OGV3_CFG: act=1 -> APPLIED, act=0 -> STOCK, omitted act -> APPLIED
+    if line.active == 0:
+        return "STOCK", f"OGV3_CFG: w={line.written} a={line.already} x=0 act=0"
+    return "APPLIED", f"OGV3_CFG: w={line.written} a={line.already} x=0 act={line.active if line.active is not None else 1}"
+
+
+# --------------------------------------------------------------------------- optional read-only ro_page telemetry
+
+def parse_ro_page_sensor_state(hex_text: str) -> dict[str, Any]:
+    """Parse 16 bytes read via ro_page from PA 0x04200B64..0x04200B73."""
+    cleaned = re.sub(r"\s+", "", hex_text).lower()
+    if not re.fullmatch(r"[0-9a-f]{32}", cleaned):
+        raise KitError(f"ro_page sensor_state expected 16 bytes (32 hex chars), got {cleaned!r}")
+    raw = bytes.fromhex(cleaned)
+    drive_key, prev_key, pending_key = struct.unpack_from("<III", raw, 0)
+    mode_idx = raw[12]
+    return {
+        "pa": f"0x{PA_SENSOR_STATE:08X}",
+        "drive_key": f"0x{drive_key:08X}",
+        "drive_key_name": DRIVE_KEY_NAMES.get(drive_key, "unknown"),
+        "prev_drive_key": f"0x{prev_key:08X}",
+        "pending_drive_key": f"0x{pending_key:08X}",
+        "mode_idx": mode_idx,
+        "mode_idx_name": MODE_IDX_NAMES.get(mode_idx, "unknown"),
+        "raw_hex": cleaned,
+    }
+
+
+def parse_ro_page_lost_camout_v(hex_text: str) -> dict[str, Any]:
+    """Parse 1 byte read via ro_page from PA 0x044B02B9 (Lost CAMOUT_V latch)."""
+    cleaned = re.sub(r"\s+", "", hex_text).lower()
+    if not re.fullmatch(r"[0-9a-f]{2}", cleaned):
+        raise KitError(f"ro_page lost_camout_v expected 1 byte (2 hex chars), got {cleaned!r}")
+    val = int(cleaned, 16)
+    return {
+        "pa": f"0x{PA_LOST_CAMOUT_V:08X}",
+        "value": val,
+        "hex": f"0x{val:02X}",
+        "ok": val == 0,
+    }
+
+
+def read_ro_page_telemetry(
+    dbg: Any,
+    *,
+    go_pages: set[int] | frozenset[int] = frozenset(),
+    ro_page_path: str = REMOTE_RO_PAGE,
+) -> dict[str, Any]:
+    """Optional read-only ro_page telemetry gated strictly by tools/devmem_policy.py.
+
+    Never writes to /dev/mem. Only reads single 4 KiB pages through the SIGBUS-guarded
+    /tmp_bt/ro_page helper when present and permitted by devmem_policy (catching=True).
+    """
+    present = _exec(dbg, f"test -f {ro_page_path} && echo YES").strip() == "YES"
+    if not present:
+        return {"available": False, "reason": f"{ro_page_path} is not present on the camera"}
+
+    telemetry: dict[str, Any] = {"available": True, "helper": ro_page_path}
+
+    # 1. PA 0x044B02B9 (Lost CAMOUT_V latch, page 0x044B0000: ALLOWED with catching=True)
+    v_camout = devmem_policy.classify(PA_LOST_CAMOUT_V_PAGE, catching=True)
+    if v_camout.level == "ALLOWED" or (v_camout.level == "GO" and PA_LOST_CAMOUT_V_PAGE in go_pages):
+        out = _exec(
+            dbg,
+            f"{ro_page_path} 0x{PA_LOST_CAMOUT_V_PAGE:08x} 0x{PA_LOST_CAMOUT_V & 0xFFF:x} {PA_LOST_CAMOUT_V_LEN}",
+        ).strip()
+        try:
+            telemetry["lost_camout_v"] = parse_ro_page_lost_camout_v(out)
+        except KitError as exc:
+            telemetry["lost_camout_v"] = {"pa": f"0x{PA_LOST_CAMOUT_V:08X}", "error": str(exc), "raw": out}
+    else:
+        telemetry["lost_camout_v"] = {
+            "pa": f"0x{PA_LOST_CAMOUT_V:08X}",
+            "skipped": True,
+            "policy": v_camout.level,
+            "reason": v_camout.reason,
+        }
+
+    # 2. PA 0x04200B64..0x04200B70 (drive_key/mode_idx, page 0x04200000: GO with catching=True)
+    v_state = devmem_policy.classify(PA_SENSOR_STATE_PAGE, catching=True)
+    if v_state.level == "ALLOWED" or (v_state.level == "GO" and PA_SENSOR_STATE_PAGE in go_pages):
+        out = _exec(
+            dbg,
+            f"{ro_page_path} 0x{PA_SENSOR_STATE_PAGE:08x} 0x{PA_SENSOR_STATE & 0xFFF:x} {PA_SENSOR_STATE_LEN}",
+        ).strip()
+        try:
+            telemetry["sensor_state"] = parse_ro_page_sensor_state(out)
+        except KitError as exc:
+            telemetry["sensor_state"] = {"pa": f"0x{PA_SENSOR_STATE:08X}", "error": str(exc), "raw": out}
+    else:
+        telemetry["sensor_state"] = {
+            "pa": f"0x{PA_SENSOR_STATE:08X}",
+            "skipped": True,
+            "policy": v_state.level,
+            "reason": v_state.reason,
+        }
+
+    return telemetry
 
 
 # --------------------------------------------------------------------------- camera access helpers
 
+def _exec(dbg: Any, command: str) -> str:
+    return dbg.request(OP_EXEC, command.encode("utf-8"))["payload"].decode("utf-8", "replace")
+
+
 def read_text(dbg: Any, path: str, limit: int = MAX_LOG_BYTES) -> str | None:
-    """Whole small camera file through OP_READ (no shell applets); None when it does not exist."""
-    return _read_text_base(dbg, path, limit=limit)
+    """Whole small camera file through OP_READ (no shell applets); None when it does not exist.
+
+    The camera's shell has no `tail` link (only `busybox tail`), so logs are never read through `tail`.
+    """
+    try:
+        data, truncated = dbg.read_all(path, limit=limit)
+    except Exception as exc:  # DebuggerError from the real debugger, SimDebuggerError from the simulation
+        if getattr(exc, "status", None) == -ENOENT:
+            return None
+        raise
+    text = data.decode("utf-8", "replace")
+    return text + ("\n[truncated]" if truncated else "")
+
+
+def tail(text: str | None, lines: int) -> list[str]:
+    return (text or "").strip().splitlines()[-lines:]
+
+
+def _uptime(dbg: Any) -> float:
+    text = read_text(dbg, "/proc/uptime", 64) or ""
+    parts = text.split()
+    if not parts:
+        raise KitError("could not read /proc/uptime")
+    return float(parts[0])
+
+
+def find_im_pid(dbg: Any) -> int:
+    listing = dbg.request(OP_PS)["payload"].decode("utf-8", "replace")
+    pids = [
+        int(p[0])
+        for p in (line.strip().split(None, 1) for line in listing.splitlines())
+        if len(p) == 2 and p[0].isdigit() and p[1].strip() == "im.elf"
+    ]
+    if len(pids) != 1:
+        raise KitError(f"expected exactly one im.elf process, found {pids}")
+    return pids[0]
+
+
+def remote_sha256(dbg: Any, path: str, size: int) -> str | None:
+    """SHA-256 of a camera file: `busybox sha256sum` (present on 2.00), else a bounded read-back."""
+    for command in (f"busybox sha256sum {path} 2>/dev/null", f"sha256sum {path} 2>/dev/null"):
+        out = _exec(dbg, command).strip().split()
+        if out and re.fullmatch(r"[0-9a-f]{64}", out[0]):
+            return out[0]
+    data, truncated = dbg.read_all(path, limit=size + 1)
+    if truncated:
+        return None
+    return hashlib.sha256(data).hexdigest()
+
+
+def probe_transport(dbg: Any) -> dict[str, Any]:
+    """Which debugger answers and which operations it serves (tcp_debugd lists them on OP_INFO)."""
+    info = dbg.request(OP_INFO)["payload"].decode("utf-8", "replace")
+    fields = dict(token.split("=", 1) for token in info.split() if "=" in token)
+    transport = fields.get("transport", "unknown")
+    ops = fields.get("ops")
+    result = {"transport": transport, "pid": fields.get("pid"), "ops": ops.split(",") if ops else None}
+    if transport == "tcp" and (ops is None or "mem" not in ops.split(",")):
+        raise KitError(
+            "the camera's tcp_debugd has no OP_MEM, so the libmpr.so hook site cannot be read. "
+            "Start tcp-debugd-build-8 or later (custom_os/launcher/build_tcp_debugd_wsl.sh)"
+        )
+    return result
+
+
+class ResilientDebugger:
+    """Debugger proxy that reconnects once and repeats read-only requests after a dropped Wi-Fi link.
+
+    Writes (push, non-allowlisted exec) are never repeated: a repeated write could double-apply.
+    """
+
+    def __init__(self, opener: Callable[[], Any]):
+        self._opener = opener
+        self._cm: Any = None
+        self.dbg: Any = None
+        self.retries = 0
+        self._open()
+
+    def _open(self, attempts: int = 3) -> None:
+        for attempt in range(attempts):
+            try:
+                self._cm = self._opener()
+                self.dbg = self._cm.__enter__()
+                return
+            except OSError:
+                self._cm = None
+                if attempt == attempts - 1:
+                    raise
+                self.retries += 1
+                time.sleep(1.0 + attempt)
+
+    def close(self) -> None:
+        if self._cm is not None:
+            with contextlib.suppress(Exception):
+                self._cm.__exit__(None, None, None)
+            self._cm = None
+
+    def _retry(self, call: Callable[[], Any], retryable: bool) -> Any:
+        try:
+            return call()
+        except OSError:
+            if not retryable:
+                raise
+            self.retries += 1
+            self.close()
+            time.sleep(0.5)
+            self._open()
+            return call()
+
+    def request(self, op: int, payload: bytes = b"", arg0: int = 0, arg1: int = 0) -> dict[str, Any]:
+        retryable = op != OP_EXEC or payload.decode("utf-8", "replace").startswith(READONLY_EXEC_PREFIXES)
+        return self._retry(lambda: self.dbg.request(op, payload, arg0, arg1), retryable)
+
+    def read_all(self, path: str, limit: int = 2 * 1024 * 1024) -> tuple[bytes, bool]:
+        return self._retry(lambda: self.dbg.read_all(path, limit), True)
+
+    def memory(self, pid: int, address: int, size: int) -> bytes:
+        return self._retry(lambda: self.dbg.memory(pid, address, size), True)
+
+    def push(self, path: str, data: bytes) -> dict[str, Any]:
+        return self.dbg.push(path, data)
+
+    def ping(self) -> str:
+        return self._retry(lambda: self.dbg.ping(), True)
+
+
+def read_memory(dbg: Any, pid: int, address: int, size: int, chunk: int = 4000) -> bytes:
+    out = bytearray()
+    while len(out) < size:
+        n = min(chunk, size - len(out))
+        out.extend(dbg.memory(pid, address + len(out), n))
+    return bytes(out)
 
 
 # --------------------------------------------------------------------------- reports
@@ -317,8 +685,15 @@ class Report:
             self.facts.setdefault("timings_ms", {})[step] = round((time.perf_counter() - start) * 1000.0, 1)
 
     def to_json(self) -> dict[str, Any]:
-        return {"kit": "opengate_a6400", "command": self.command, "started_utc": self.started_utc,
-                "verdict": self.verdict, "reasons": self.reasons, "notes": self.notes, "facts": self.facts}
+        return {
+            "kit": "opengate_a6400",
+            "command": self.command,
+            "started_utc": self.started_utc,
+            "verdict": self.verdict,
+            "reasons": self.reasons,
+            "notes": self.notes,
+            "facts": self.facts,
+        }
 
 
 def _now() -> str:
@@ -346,23 +721,29 @@ def find_unique(data: bytes, pattern: bytes) -> list[int]:
 def suggest_hook_fix(hook: Hook, found_offset: int) -> dict[str, Any]:
     shift = found_offset - hook.offset
     va = hook.ref_va + shift
-    return {"found_offset": f"0x{found_offset:x}", "shift": f"{'-' if shift < 0 else '+'}0x{abs(shift):x}",
-            "build_v2_wsl_line": f'--hook "0x{va:08x}:{hook.stock.hex()}:{hook.name}"'}
+    return {
+        "found_offset": f"0x{found_offset:x}",
+        "shift": f"{'-' if shift < 0 else '+'}0x{abs(shift):x}",
+        "build_v2_wsl_line": f'--hook "0x{va:08x}:{hook.stock.hex()}:{hook.name}"',
+    }
 
 
 def locate_hook_live(dbg: Any, pid: int, base: int, hook: Hook, window: int = HOOK_SEARCH_WINDOW) -> dict[str, Any]:
-    """Searches the live library around the expected offset for the hook's stock bytes (read-only OP_MEM)."""
+    """Search the live library around the expected offset for the hook's stock bytes (read-only OP_MEM)."""
     start = max(0, hook.offset - window)
     blob = read_memory(dbg, pid, base + start, window * 2 + len(hook.stock))
     hits = [start + h for h in find_unique(blob, hook.stock)]
-    result: dict[str, Any] = {"searched": f"+0x{start:x}..+0x{start + len(blob):x}", "hits": [f"0x{h:x}" for h in hits]}
+    result: dict[str, Any] = {
+        "searched": f"+0x{start:x}..+0x{start + len(blob):x}",
+        "hits": [f"0x{h:x}" for h in hits],
+    }
     if len(hits) == 1:
         result.update(suggest_hook_fix(hook, hits[0]))
     return result
 
 
 def locate_hook_local(root: Path, identity: dict[str, Any], hook: Hook) -> dict[str, Any] | None:
-    """Same search in the pinned local copy of the library, when the capture is present (it is local-only)."""
+    """Same search in the pinned local copy of the library, when present locally."""
     pin = identity["libraries"].get(hook.lib, {})
     local = pin.get("local_copy")
     path = root / local if local else None
@@ -380,21 +761,8 @@ def locate_hook_local(root: Path, identity: dict[str, Any], hook: Hook) -> dict[
 
 # --------------------------------------------------------------------------- camera inspection
 
-def read_vu_sites(dbg: Any, pid: int, vu_base: int, spec: ModSpec) -> str:
-    """s/p/? per swapped word, from one OP_MEM read that spans all cells."""
-    lo = min(spec.vu_offsets) + min(o for o, _s, _p in spec.vu_words)
-    hi = max(spec.vu_offsets) + max(o for o, _s, _p in spec.vu_words) + 4
-    blob = read_memory(dbg, pid, vu_base + lo, hi - lo)
-    state = []
-    for cell in spec.vu_offsets:
-        for word_off, stock, patched in spec.vu_words:
-            value = struct.unpack_from("<I", blob, cell + word_off - lo)[0]
-            state.append("s" if value == stock else "p" if value == patched else "?")
-    return "".join(state)
-
-
 def read_hook_states(dbg: Any, pid: int, bases: dict[str, int], spec: ModSpec) -> dict[str, Any]:
-    hooks = {}
+    hooks: dict[str, Any] = {}
     for hook in spec.hooks:
         base = bases.get(hook.lib)
         if base is None:
@@ -402,16 +770,39 @@ def read_hook_states(dbg: Any, pid: int, bases: dict[str, int], spec: ModSpec) -
             continue
         live = dbg.memory(pid, base + hook.offset, len(hook.stock))
         state = classify_hook_bytes(live, hook)
-        entry = {"lib": hook.lib, "offset": f"0x{hook.offset:x}", "live": live.hex(),
-                 "expected_stock": hook.stock.hex(), "stock": state == "stock", "state": state}
+        entry: dict[str, Any] = {
+            "lib": hook.lib,
+            "offset": f"0x{hook.offset:x}",
+            "live": live.hex(),
+            "expected_stock": hook.stock.hex(),
+            "stock": state == "stock",
+            "state": state,
+        }
         if state == "hooked":
             entry["jumps_to"] = f"0x{struct.unpack_from('<I', live, len(HOOK_JUMP_PREFIX))[0]:08x}"
         hooks[hook.name] = entry
     return hooks
 
 
-def inspect(dbg: Any, spec: ModSpec, identity: dict[str, Any], report: Report,
-            root: Path = ROOT) -> dict[str, Any]:
+def find_conflicting_mods(dbg: Any) -> list[str]:
+    """Read-only check for stale legacy OpenGate mods in /tmp_bt/mods."""
+    found: list[str] = []
+    for path in CONFLICTING_MODS:
+        if _exec(dbg, f"test -f {path} && echo YES").strip() == "YES":
+            found.append(path)
+    return found
+
+
+def inspect(
+    dbg: Any,
+    spec: ModSpec,
+    identity: dict[str, Any],
+    report: Report,
+    root: Path = ROOT,
+    *,
+    ro_page: bool = False,
+    go_pages: set[int] | frozenset[int] = frozenset(),
+) -> dict[str, Any]:
     """Read-only snapshot used by check, verify, putback, reload and cycle."""
     facts: dict[str, Any] = report.facts
     with report.timed("transport"):
@@ -431,13 +822,10 @@ def inspect(dbg: Any, spec: ModSpec, identity: dict[str, Any], report: Report,
         facts["libraries"] = libs
 
     with report.timed("sites"):
-        vu_base = bases.get("/usr/lib/viewUnified2.so")
-        facts["viewunified2_sites"] = read_vu_sites(dbg, pid, vu_base, spec) if vu_base is not None else ""
         hooks = read_hook_states(dbg, pid, bases, spec)
         for hook in spec.hooks:
             entry = hooks[hook.name]
             if entry["state"] == "foreign":
-                # Where are the stock bytes, then? Answering this here turns a NOT READY into a one-line fix.
                 entry["live_search"] = locate_hook_live(dbg, pid, bases[hook.lib], hook)
                 local = locate_hook_local(root, identity, hook)
                 if local is not None:
@@ -446,20 +834,24 @@ def inspect(dbg: Any, spec: ModSpec, identity: dict[str, Any], report: Report,
 
     with report.timed("logs"):
         facts["mod_loader_core"] = _exec(dbg, f"test -f {identity['mod_loader']['core']} && echo YES").strip() == "YES"
-        staged = _exec(dbg, f"test -f {REMOTE_MOD} && echo YES").strip() == "YES"
+        facts["conflicting_mods"] = find_conflicting_mods(dbg)
+        staged = _exec(dbg, f"test -f {spec.remote_mod} && echo YES").strip() == "YES"
         facts["staged_mod"] = None
         if staged:
-            blob, truncated = dbg.read_all(REMOTE_MOD, limit=MAX_MOD_BYTES + 1)
+            blob, truncated = dbg.read_all(spec.remote_mod, limit=MAX_MOD_BYTES + 1)
             facts["staged_mod"] = None if truncated else hashlib.sha256(blob).hexdigest()
-        log_text = read_text(dbg, REMOTE_LOG) or ""
-        facts["mod_log_tail"] = tail(log_text, 12)
+        log_text = read_text(dbg, spec.remote_log) or ""
+        facts["mod_log_tail"] = tail(log_text, 16)
         facts["mod_log"] = parse_mod_log(log_text, spec)
         state, why = classify_log(last_log_line(log_text), spec)
         facts["mod_log_state"] = state
         facts["mod_log_detail"] = why
         facts["loader_log_tail"] = tail(read_text(dbg, REMOTE_LOADER_LOG), 12)
         facts["reload_result"] = (read_text(dbg, RELOAD_RESULT, 256) or "").strip() or None
+        if ro_page:
+            facts["ro_page"] = read_ro_page_telemetry(dbg, go_pages=go_pages)
         facts["uptime_end"] = _uptime(dbg)
+
     if facts["uptime_end"] < facts["uptime_start"]:
         report.fail("camera uptime went backwards during the session: it restarted")
     if hasattr(dbg, "retries"):
@@ -471,45 +863,52 @@ def inspect(dbg: Any, spec: ModSpec, identity: dict[str, Any], report: Report,
 def capture_failure_context(dbg: Any, report: Report) -> None:
     """On any non-success verdict: kernel log tail next to the mod and loader logs, all read-only."""
     with contextlib.suppress(Exception):
-        dm = dbg.dmesg() if hasattr(dbg, "dmesg") else b""
-        dm_raw = dm[0] if isinstance(dm, tuple) else dm
-        dm_txt = dm_raw.decode("utf-8", "replace") if isinstance(dm_raw, (bytes, bytearray)) else str(dm_raw)
-        report.facts["klog_tail"] = tail(dm_txt, 40)
+        report.facts["klog_tail"] = tail(_exec(dbg, "busybox tail -n 40 /proc/klog 2>/dev/null"), 40)
 
 
 def _hook_reason(name: str, info: dict[str, Any]) -> str:
-    reason = (f"hook {name}: {info['lib']}+{info['offset']} holds {info['live']}, the mod expects "
-              f"{info['expected_stock']}; Mod Loader v2 would refuse or misplace this hook")
+    reason = (
+        f"hook {name}: {info['lib']}+{info['offset']} holds {info['live']}, the mod expects "
+        f"{info['expected_stock']}; Mod Loader v2 would refuse or misplace this hook"
+    )
     search = info.get("live_search") or {}
     if search.get("build_v2_wsl_line"):
-        reason += (f". The stock bytes are at +{search['found_offset']} in the live library (shift "
-                   f"{search['shift']}): use {search['build_v2_wsl_line']} in build_v2_wsl.sh")
+        reason += (
+            f". The stock bytes are at +{search['found_offset']} in the live library (shift "
+            f"{search['shift']}): use {search['build_v2_wsl_line']} in build_v2_wsl.sh"
+        )
     elif search:
         reason += f". Live search {search.get('searched')} found {len(search.get('hits', []))} copies"
     return reason
 
 
 def check(dbg: Any, spec: ModSpec, identity: dict[str, Any], root: Path = ROOT) -> Report:
+    """Read-only preflight: libmpr.so SHA-256, live +0x827B24 stock bytes, MLv2, no stale conflicts."""
     report = Report("check", _now())
     facts = inspect(dbg, spec, identity, report, root)
     for path, info in facts["libraries"].items():
         if info["base"] is None:
             report.fail(f"{path} is not mapped in im.elf")
         if not info["match"]:
-            report.fail(f"{path} SHA-256 {info['sha256']} is not the {identity['firmware']} build this kit was "
-                        f"made for ({identity['libraries'][path]['sha256']})")
-    vu = facts["viewunified2_sites"]
-    if len(vu) != 2 * len(spec.vu_offsets) or set(vu) != {"s"}:
-        report.fail(f"viewUnified2 screen sites are not all stock (s=stock, p=patched, ?=unknown): {vu or 'unread'}")
+            report.fail(
+                f"{path} SHA-256 {info['sha256']} is not the {identity['firmware']} build this kit was "
+                f"made for ({identity['libraries'][path]['sha256']})"
+            )
     for name, info in facts["hooks"].items():
         if not info.get("mapped", True):
             report.fail(f"{info['lib']} is not mapped, so hook {name} cannot be checked")
         elif info["state"] == "hooked":
-            report.fail(f"hook {name} is already installed (jumps to {info['jumps_to']}): the mod is not off")
+            report.fail(f"hook {name} is already installed (jumps to {info['jumps_to']}): a mod is active")
         elif not info["stock"]:
             report.fail(_hook_reason(name, info))
     if not facts["mod_loader_core"]:
         report.fail("Mod Loader v2 is not installed in this power-on (no /tmp_bt/mlv2/core.bin)")
+    if facts["conflicting_mods"]:
+        report.fail(
+            "conflicting legacy OpenGate mod(s) found in /tmp_bt/mods: "
+            + ", ".join(facts["conflicting_mods"])
+            + "; remove them before staging OpenGate.mod"
+        )
     if facts["mod_log_state"] in ("APPLIED", "MIXED"):
         report.fail(f"the mod is not off: {facts['mod_log_detail']}")
     if not report.reasons:
@@ -519,37 +918,70 @@ def check(dbg: Any, spec: ModSpec, identity: dict[str, Any], root: Path = ROOT) 
     return report
 
 
-def verify(dbg: Any, spec: ModSpec, identity: dict[str, Any], root: Path = ROOT) -> Report:
+def verify(
+    dbg: Any,
+    spec: ModSpec,
+    identity: dict[str, Any],
+    root: Path = ROOT,
+    *,
+    ro_page: bool = False,
+    go_pages: set[int] | frozenset[int] = frozenset(),
+) -> Report:
+    """Read-only verification of OpenGate v3 log, live libmpr.so tkhd hook, and optional ro_page telemetry."""
     report = Report("verify", _now())
-    facts = inspect(dbg, spec, identity, report, root)
+    facts = inspect(dbg, spec, identity, report, root, ro_page=ro_page, go_pages=go_pages)
     state = facts["mod_log_state"]
-    vu = facts["viewunified2_sites"]
     hook_states = {name: info["state"] for name, info in facts["hooks"].items()}
     facts["hook_states"] = hook_states
     hooks_on = bool(hook_states) and set(hook_states.values()) == {"hooked"}
     hooks_off = bool(hook_states) and set(hook_states.values()) == {"stock"}
-    last = facts["mod_log"]["last"]
-    if state == "APPLIED" and vu and set(vu) == {"p"} and hooks_on:
+
+    # Check optional ro_page Lost CAMOUT_V latch
+    camout_fault = False
+    ro_info = facts.get("ro_page")
+    if isinstance(ro_info, dict) and ro_info.get("available"):
+        camout = ro_info.get("lost_camout_v")
+        if isinstance(camout, dict) and camout.get("ok") is False:
+            camout_fault = True
+            report.fail(
+                f"Lost CAMOUT_V latch at {camout['pa']} is non-zero ({camout['hex']}): "
+                "stop recording and switch Open Gate OFF immediately"
+            )
+        sensor = ro_info.get("sensor_state")
+        if isinstance(sensor, dict) and "drive_key" in sensor:
+            report.notes.append(
+                f"ro_page sensor state: drive_key={sensor['drive_key']} ({sensor['drive_key_name']}), "
+                f"mode_idx={sensor['mode_idx']} ({sensor['mode_idx_name']})"
+            )
+
+    if not camout_fault and state == "APPLIED" and hooks_on:
         report.verdict = "APPLIED"
-    elif state in ("STOCK", "NONE") and vu and set(vu) == {"s"} and hooks_off:
+    elif not camout_fault and state in ("STOCK", "NONE") and hooks_off:
         report.verdict = "STOCK"
     else:
         report.verdict = "MIXED"
-        report.fail(f"mod log: {facts['mod_log_detail']}; live viewUnified2 sites: {vu}; hooks: "
-                    + ", ".join(f"{n}={s}" for n, s in hook_states.items()))
+        report.fail(
+            f"mod log: {facts['mod_log_detail']}; hooks: "
+            + ", ".join(f"{n}={s}" for n, s in hook_states.items())
+        )
         if state == "APPLIED" and not hooks_on:
-            report.fail("the mod's ON ran but its MP4 hooks are not installed: Mod Loader v2 refused them "
-                        "(see loader_log_tail) or another mod owns those bytes")
-        for line in (last or {}).get("diag", []):
-            report.fail(f"DIAG {line}")
-        report.notes.append("Switch the mod OFF in MENU -> Mods and run verify again. If it still is not STOCK, "
-                            "switch the camera off and pull the battery for 10 seconds (a cold boot reloads the "
-                            "libraries and av-cam.bin from flash; inferred, not yet observed for this mod).")
+            report.fail(
+                "the mod logged APPLIED but its live libmpr.so tkhd hook is not installed: "
+                "Mod Loader v2 refused it (see loader_log_tail) or another mod owns those bytes"
+            )
+        report.notes.append(
+            "Switch Open Gate OFF in MENU -> Mods -> Open Gate > and run verify again. "
+            "If it still is not STOCK, power off the camera and pull the battery for 10 seconds "
+            "(cold boot reloads libmpr.so and av-cam.bin from flash)."
+        )
         capture_failure_context(dbg, report)
+
     hooks_seen = facts["mod_log"]["hooks_since_last_on"]
     if report.verdict == "APPLIED":
-        report.notes.append("MP4 hook calls since ON: " + ("; ".join(hooks_seen) if hooks_seen else
-                            "none yet (record a clip; each recording logs one tkhd and one stsd line)"))
+        report.notes.append(
+            "tkhd_ser hook calls since ON/CFG: "
+            + ("; ".join(hooks_seen) if hooks_seen else "none yet (record a clip to log one HOOK k line per video track)")
+        )
     return report
 
 
@@ -595,8 +1027,14 @@ def require_fresh_ready(previous: dict[str, Any] | None, current: Report) -> Non
 
 # --------------------------------------------------------------------------- commands
 
-def apply(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
-          confirm: Callable[[str], bool], private_dir: Path = PRIVATE_DIR) -> Report:
+def apply(
+    dbg: Any,
+    spec: ModSpec,
+    identity: dict[str, Any],
+    mod_bytes: bytes,
+    confirm: Callable[[str], bool],
+    private_dir: Path = PRIVATE_DIR,
+) -> Report:
     previous = latest_ready(private_dir)
     current = check(dbg, spec, identity)
     write_receipt(current, private_dir)
@@ -604,17 +1042,25 @@ def apply(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
     if not 0 < len(mod_bytes) <= MAX_MOD_BYTES:
         raise KitError("the .mod file is empty or larger than 1 MiB")
     digest = hashlib.sha256(mod_bytes).hexdigest()
-    if not confirm(f"Stage OpenGateA1.mod ({len(mod_bytes)} bytes, sha256 {digest[:16]}...) in {REMOTE_MOD}?"):
+    if not confirm(f"Stage OpenGate.mod ({len(mod_bytes)} bytes, sha256 {digest[:16]}...) in {spec.remote_mod}?"):
         raise KitError("not confirmed; nothing was written")
     report = Report("apply", _now(), verdict="STAGED")
     with report.timed("push"):
-        result = push_atomic(dbg, REMOTE_MOD, mod_bytes)
-    report.facts.update({"remote_path": REMOTE_MOD, "sha256": digest, "bytes": len(mod_bytes),
-                         "readback_verified": bool(result.get("readback_verified")),
-                         "uptime": _uptime(dbg)})
-    report.notes.append("Next, on the camera: MENU -> tab 7 (Mods) -> switch 'OpenGate A1' ON, leave the menu, "
-                        "then run `verify` (or let `watch --until APPLIED` follow it). Record only XAVC S 4K 24p "
-                        "while it is applied.")
+        # A dropped reply from the rename leaves the outcome unknown.
+        result = push_atomic(dbg, spec.remote_mod, mod_bytes, max_attempts=1, unique_part=True)
+    report.facts.update(
+        {
+            "remote_path": spec.remote_mod,
+            "sha256": digest,
+            "bytes": len(mod_bytes),
+            "readback_verified": bool(result.get("readback_verified")),
+            "uptime": _uptime(dbg),
+        }
+    )
+    report.notes.append(
+        "Next, on the camera: MENU -> Mods -> Open Gate > -> select tier and switch Mod Status ON, "
+        "leave the menu, then run `verify` (or let `watch --until APPLIED` follow it)."
+    )
     return report
 
 
@@ -622,34 +1068,51 @@ def putback(dbg: Any, spec: ModSpec, identity: dict[str, Any], private_dir: Path
     report = verify(dbg, spec, identity)
     report.command = "putback"
     if report.verdict != "STOCK":
-        report.notes.insert(0, "Switch 'OpenGate A1' OFF in MENU -> Mods first, then run putback again.")
+        report.notes.insert(0, "Switch 'Open Gate' OFF in MENU -> Mods -> Open Gate > first, then run putback again.")
         return report
     staged = report.facts.get("staged_mod")
-    pushed = [json.loads(p.read_text(encoding="utf-8")).get("facts", {}).get("sha256")
-              for p in sorted(private_dir.glob("*-apply*/apply.json"))
-              + sorted(private_dir.glob("*-reload*/reload.json"))] if private_dir.is_dir() else []
+    pushed = (
+        [
+            json.loads(p.read_text(encoding="utf-8")).get("facts", {}).get("sha256")
+            for p in sorted(private_dir.glob("*-apply*/apply.json"))
+            + sorted(private_dir.glob("*-reload*/reload.json"))
+        ]
+        if private_dir.is_dir()
+        else []
+    )
     if staged and staged in pushed:
-        _exec(dbg, f"rm {REMOTE_MOD}")
-        gone = _exec(dbg, f"test -f {REMOTE_MOD} || echo GONE").strip() == "GONE"
+        _exec(dbg, f"rm {spec.remote_mod}")
+        gone = _exec(dbg, f"test -f {spec.remote_mod} || echo GONE").strip() == "GONE"
         report.facts["staged_mod_removed"] = gone
         if not gone:
             report.verdict = "STOCK (staged .mod not removed)"
     elif staged:
-        report.notes.append(f"{REMOTE_MOD} was not staged by this kit (hash unknown); it was left in place.")
+        report.notes.append(f"{spec.remote_mod} was not staged by this kit (hash unknown); it was left in place.")
     return report
 
 
-def reload(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
-           confirm: Callable[[str], bool], *, timeout: float = 120.0,
-           wait: Callable[[float], None] = time.sleep, say: Callable[[str], None] = print) -> Report:
-    """Replace the enabled OpenGateA1 copy without the menu toggle (Mod Loader v2 reload request, E0576)."""
+def reload(
+    dbg: Any,
+    spec: ModSpec,
+    identity: dict[str, Any],
+    mod_bytes: bytes,
+    confirm: Callable[[str], bool],
+    *,
+    timeout: float = 120.0,
+    wait: Callable[[float], None] = time.sleep,
+    say: Callable[[str], None] = print,
+) -> Report:
+    """Replace the enabled OpenGate.mod copy without a menu toggle (Mod Loader v2 reload request, E0576)."""
     from tools.research.reload_mod import hook_bytes, parse_result, parse_smod_v2
+
     report = Report("reload", _now())
     before = inspect(dbg, spec, identity, Report("reload-precheck", _now()))
-    report.facts["before"] = {k: before[k] for k in ("mod_log_state", "viewunified2_sites", "hooks", "staged_mod")}
+    report.facts["before"] = {k: before[k] for k in ("mod_log_state", "hooks", "staged_mod")}
     if before["mod_log_state"] != "APPLIED":
-        raise KitError(f"reload replaces an enabled mod; the mod log says {before['mod_log_state']} "
-                       f"({before['mod_log_detail']}). For a first run use apply and switch it ON")
+        raise KitError(
+            f"reload replaces an enabled mod; the mod log says {before['mod_log_state']} "
+            f"({before['mod_log_detail']}). For a first run use apply and switch it ON"
+        )
     core, _ = dbg.read_all(identity["mod_loader"]["core"], limit=256 * 1024)
     if RELOAD_REQ.encode() not in core:
         raise KitError("the installed Mod Loader v2 core has no reload request path (not reload-capable)")
@@ -660,14 +1123,14 @@ def reload(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
     for h in smod["hooks"]:
         match = [x for x in spec.hooks if x.ref_va == h["target"]]
         if not match or h["orig"] != match[0].stock:
-            raise KitError(f"the .mod hook at 0x{h['target']:08x} does not match build_v2_wsl.sh; rebuild the mod")
+            raise KitError(f"the .mod hook at 0x{h['target']:08x} does not match the pinned spec; rebuild OpenGate.mod")
     digest = hashlib.sha256(mod_bytes).hexdigest()
-    if not confirm(f"Replace the enabled OpenGateA1 copy with {len(mod_bytes)} bytes (sha256 {digest[:16]}...)?"):
+    if not confirm(f"Replace the enabled OpenGate.mod copy with {len(mod_bytes)} bytes (sha256 {digest[:16]}...)?"):
         raise KitError("not confirmed; nothing was written")
-    name = Path(REMOTE_MOD).name
+    name = Path(spec.remote_mod).name
     with report.timed("stage"):
         report.facts["push"] = dbg.push(f"/tmp_bt/mods/.{name}.part", mod_bytes)
-        _exec(dbg, f"mv -f /tmp_bt/mods/.{name}.part {REMOTE_MOD}")
+        _exec(dbg, f"mv -f /tmp_bt/mods/.{name}.part {spec.remote_mod}")
         _exec(dbg, f"rm -f {RELOAD_RESULT}")
         dbg.push(RELOAD_REQ + ".part", name.encode() + b"\n")
         _exec(dbg, f"mv -f {RELOAD_REQ}.part {RELOAD_REQ}")
@@ -681,12 +1144,19 @@ def reload(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
             if result:
                 break
             wait(1.0)
-    report.facts.update({"sha256": digest, "bytes": len(mod_bytes),
-                         "result": f"{result[0]} {result[1]:08x}" if result else None})
+    report.facts.update(
+        {
+            "sha256": digest,
+            "bytes": len(mod_bytes),
+            "result": f"{result[0]} {result[1]:08x}" if result else None,
+        }
+    )
     if result is None:
         report.verdict = "NO RESULT"
-        report.fail(f"no {RELOAD_RESULT} within {timeout:.0f} s; the request may still be pending "
-                    f"({RELOAD_REQ} is consumed at the next menu refresh)")
+        report.fail(
+            f"no {RELOAD_RESULT} within {timeout:.0f} s; the request may still be pending "
+            f"({RELOAD_REQ} is consumed at the next menu refresh)"
+        )
         capture_failure_context(dbg, report)
         return report
     if result[0] != "reload_ok":
@@ -713,26 +1183,35 @@ def reload(dbg: Any, spec: ModSpec, identity: dict[str, Any], mod_bytes: bytes,
     report.facts["verify_after"] = {"verdict": after.verdict, "reasons": after.reasons}
     report.verdict = "RELOADED" if hooks_ok and code == smod["code"] and after.verdict == "APPLIED" else "MIXED"
     if report.verdict != "RELOADED":
-        report.fail("after reload_ok the hooks or the resident code do not match the new file, or verify is "
-                    f"{after.verdict}")
+        report.fail(
+            "after reload_ok the hook or resident code does not match the new file, or verify is "
+            f"{after.verdict}"
+        )
         capture_failure_context(dbg, report)
     return report
 
 
-def export(dbg: Any | None, private_dir: Path = PRIVATE_DIR) -> Path:
+def export(
+    dbg: Any | None,
+    private_dir: Path = PRIVATE_DIR,
+    *,
+    ro_page: bool = False,
+    go_pages: set[int] | frozenset[int] = frozenset(),
+) -> Path:
     """Zip this kit's receipts plus a read-only log snapshot. Never reads /setting or Backup files."""
     private_dir.mkdir(parents=True, exist_ok=True)
     snapshot: dict[str, str] = {}
     if dbg is not None:
         snapshot["uptime.txt"] = read_text(dbg, "/proc/uptime", 64) or ""
         snapshot["version.txt"] = read_text(dbg, "/proc/version", 1024) or ""
-        snapshot["opengate_a1.log"] = read_text(dbg, REMOTE_LOG) or ""
+        snapshot["opengate_v3.log"] = read_text(dbg, REMOTE_LOG) or ""
         snapshot["mod_loader.log"] = read_text(dbg, REMOTE_LOADER_LOG) or ""
         snapshot["reload.result"] = read_text(dbg, RELOAD_RESULT, 256) or ""
-        dm = dbg.dmesg() if hasattr(dbg, "dmesg") else b""
-        dm_raw = dm[0] if isinstance(dm, tuple) else dm
-        dm_txt = dm_raw.decode("utf-8", "replace") if isinstance(dm_raw, (bytes, bytearray)) else str(dm_raw)
-        snapshot["klog-tail.txt"] = "\n".join(tail(dm_txt, 200))
+        snapshot["klog-tail.txt"] = _exec(dbg, "busybox tail -n 200 /proc/klog 2>/dev/null")
+        if ro_page:
+            snapshot["ro_page_telemetry.json"] = json.dumps(
+                read_ro_page_telemetry(dbg, go_pages=go_pages), indent=2
+            ) + "\n"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = private_dir / f"opengate_a6400-logs-{stamp}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -746,30 +1225,26 @@ def export(dbg: Any | None, private_dir: Path = PRIVATE_DIR) -> Path:
 # --------------------------------------------------------------------------- watch
 
 def quick_state(dbg: Any, spec: ModSpec, pid: int, bases: dict[str, int]) -> dict[str, Any]:
-    """Cheap poll (about six requests): uptime, logs, screen words, hooks."""
+    """Cheap poll: uptime, opengate_v3.log, mod_loader.log, reload.result, live hook state."""
     state: dict[str, Any] = {"uptime": _uptime(dbg)}
-    state["mod_log"] = read_text(dbg, REMOTE_LOG) or ""
+    state["mod_log"] = read_text(dbg, spec.remote_log) or ""
     state["loader_log"] = read_text(dbg, REMOTE_LOADER_LOG) or ""
     state["reload_result"] = (read_text(dbg, RELOAD_RESULT, 256) or "").strip()
-    vu_base = bases.get("/usr/lib/viewUnified2.so")
-    state["vu"] = read_vu_sites(dbg, pid, vu_base, spec) if vu_base is not None else ""
     state["hooks"] = {n: i["state"] for n, i in read_hook_states(dbg, pid, bases, spec).items()}
     state["log_state"] = classify_log(last_log_line(state["mod_log"]), spec)[0]
     return state
 
 
 def summarize_state(state: dict[str, Any]) -> str:
-    vu = state["vu"]
-    vu_short = "stock" if vu and set(vu) == {"s"} else "patched" if vu and set(vu) == {"p"} else vu or "unread"
-    hooks = ",".join(f"{n.split('_')[0]}={s}" for n, s in state["hooks"].items())
-    return f"log={state['log_state']} screen={vu_short} hooks[{hooks}] uptime={state['uptime']:.1f}"
+    hooks = ",".join(f"{n}={s}" for n, s in state["hooks"].items())
+    return f"log={state['log_state']} hooks[{hooks}] uptime={state['uptime']:.1f}"
 
 
 def watch_verdict(state: dict[str, Any]) -> str:
-    vu, hooks = state["vu"], set(state["hooks"].values())
-    if state["log_state"] == "APPLIED" and vu and set(vu) == {"p"} and hooks == {"hooked"}:
+    hooks = set(state["hooks"].values())
+    if state["log_state"] == "APPLIED" and hooks == {"hooked"}:
         return "APPLIED"
-    if state["log_state"] in ("STOCK", "NONE") and vu and set(vu) == {"s"} and hooks == {"stock"}:
+    if state["log_state"] in ("STOCK", "NONE") and hooks == {"stock"}:
         return "STOCK"
     return "MIXED"
 
@@ -781,13 +1256,19 @@ def new_lines(old: str, new: str) -> list[str]:
     return [line for line in new.splitlines() if line.strip()]
 
 
-def watch(opener: Callable[[], Any], spec: ModSpec, *, interval: float = 1.0, until: str | None = None,
-          timeout: float | None = None, timeline: Path | None = None, say: Callable[[str], None] = print,
-          wait: Callable[[float], None] = time.sleep, max_polls: int | None = None) -> dict[str, Any]:
-    """Follows the camera live and prints only changes. Detects link loss and restarts (uptime going back).
-
-    Returns {"verdict": last watch verdict, "reached": until reached?, "events": count, "restarts": n}.
-    """
+def watch(
+    opener: Callable[[], Any],
+    spec: ModSpec,
+    *,
+    interval: float = 1.0,
+    until: str | None = None,
+    timeout: float | None = None,
+    timeline: Path | None = None,
+    say: Callable[[str], None] = print,
+    wait: Callable[[float], None] = time.sleep,
+    max_polls: int | None = None,
+) -> dict[str, Any]:
+    """Follow the camera live and print only changes. Detects link loss and restarts (uptime going back)."""
     started = time.monotonic()
     prev: dict[str, Any] | None = None
     last_uptime: float | None = None
@@ -820,23 +1301,24 @@ def watch(opener: Callable[[], Any], spec: ModSpec, *, interval: float = 1.0, un
                         polls += 1
                         if last_uptime is not None and state["uptime"] < last_uptime:
                             restarts += 1
-                            emit("RESTART", f"uptime went from {last_uptime:.1f} to {state['uptime']:.1f}: "
-                                            "the camera rebooted", uptime=state["uptime"])
+                            emit(
+                                "RESTART",
+                                f"uptime went from {last_uptime:.1f} to {state['uptime']:.1f}: the camera rebooted",
+                                uptime=state["uptime"],
+                            )
                             prev = None
                         last_uptime = state["uptime"]
                         if prev is None:
                             emit("STATE", summarize_state(state))
                         else:
                             for line in new_lines(prev["mod_log"], state["mod_log"]):
-                                text = describe_hook_line(line) or (describe_diag(line, spec, None) and
-                                                                    "DIAG " + describe_diag(line, spec, None)) or line
+                                text = describe_hook_line(line) or line
                                 emit("MODLOG", text)
                             for line in new_lines(prev["loader_log"], state["loader_log"]):
                                 emit("LOADER", line)
                             if state["reload_result"] != prev["reload_result"] and state["reload_result"]:
                                 emit("RELOAD", state["reload_result"])
-                            if (state["vu"], state["hooks"], state["log_state"]) != (
-                                    prev["vu"], prev["hooks"], prev["log_state"]):
+                            if (state["hooks"], state["log_state"]) != (prev["hooks"], prev["log_state"]):
                                 emit("STATE", summarize_state(state))
                         verdict = watch_verdict(state)
                         prev = state
@@ -859,39 +1341,64 @@ def watch(opener: Callable[[], Any], spec: ModSpec, *, interval: float = 1.0, un
             out.close()
 
 
-# --------------------------------------------------------------------------- cycle (send -> test -> fix)
+# --------------------------------------------------------------------------- cycle (build -> test -> stage)
 
 def build_mod(out_dir: Path, run: Callable[..., Any] = subprocess.run) -> tuple[Path, dict[str, Any]]:
-    """WSL build into a new directory, then the offline Unicorn gate; returns the .mod path and step log."""
+    """WSL build into a new directory, then the offline Unicorn gate; returns OpenGate.mod path and step log."""
     if out_dir.exists():
         raise KitError(f"build directory {out_dir} already exists; builds always go to a new directory")
     rel = out_dir.relative_to(ROOT).as_posix()
+    target = "ilce_6400"
     steps: dict[str, Any] = {}
     start = time.perf_counter()
-    built = run(["wsl.exe", "--exec", "bash", BUILD_SCRIPT.relative_to(ROOT).as_posix(), rel], cwd=ROOT,
-                capture_output=True, text=True)
-    steps["build"] = {"returncode": built.returncode, "ms": round((time.perf_counter() - start) * 1000),
-                      "tail": tail(built.stdout + built.stderr, 12)}
+    built = run(
+        ["wsl.exe", "--exec", "bash", BUILD_SCRIPT.relative_to(ROOT).as_posix(), rel, "--target", target],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    steps["build"] = {
+        "returncode": built.returncode,
+        "ms": round((time.perf_counter() - start) * 1000),
+        "tail": tail(built.stdout + built.stderr, 12),
+    }
     if built.returncode != 0:
         raise KitError("mod build failed:\n" + "\n".join(steps["build"]["tail"]))
+    mod = out_dir / "OpenGate.mod"
+    try:
+        mod_sha256 = hashlib.sha256(mod.read_bytes()).hexdigest()
+    except OSError as exc:
+        raise KitError(f"cannot read the built module {mod}: {exc}") from exc
     start = time.perf_counter()
-    tested = run([sys.executable, UNICORN_TEST.relative_to(ROOT).as_posix(), rel], cwd=ROOT,
-                 capture_output=True, text=True)
-    steps["unicorn"] = {"returncode": tested.returncode, "ms": round((time.perf_counter() - start) * 1000),
-                        "tail": tail(tested.stdout + tested.stderr, 8)}
+    try:
+        tested = run(
+            [
+                sys.executable, "-m", "tests.test_opengate_v3", "verify-build",
+                "--target", target, "--build-dir", rel, "--mod-sha256", mod_sha256,
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as exc:
+        raise KitError(f"cannot start the Unicorn gate: {exc}") from exc
+    steps["unicorn"] = {
+        "returncode": tested.returncode,
+        "ms": round((time.perf_counter() - start) * 1000),
+        "tail": tail(tested.stdout + tested.stderr, 8),
+    }
     if tested.returncode != 0:
         raise KitError("Unicorn gate failed (nothing sent to the camera):\n" + "\n".join(steps["unicorn"]["tail"]))
-    mod = out_dir / "OpenGateA1.mod"
-    steps["mod_sha256"] = hashlib.sha256(mod.read_bytes()).hexdigest()
+    steps["mod_sha256"] = mod_sha256
     return mod, steps
 
 
 def next_build_dir(base: Path = ROOT / "artifacts" / "tests") -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    return base / f"opengate-a1-loop-{stamp}"
+    return base / f"opengate-v3-loop-{stamp}"
 
 
-# --------------------------------------------------------------------------- simulated camera
+# --------------------------------------------------------------------------- simulated camera (SimDriver)
 
 class SimDebuggerError(RuntimeError):
     def __init__(self, status: int):
@@ -900,22 +1407,31 @@ class SimDebuggerError(RuntimeError):
 
 
 class SimulatedCamera:
-    """A debugger stand-in for selftest and unit tests: stock libraries, Mod Loader present."""
+    """Offline debugger stand-in (SimDriver) for selftest and unit tests."""
 
-    VU_BASE = 0x155E6000
-    MPR_BASE = 0x07144000
+    MPR_BASE = LIBMPR_REF_BASE
     COPY_BASE = 0x1F000000
 
-    def __init__(self, spec: ModSpec, identity: dict[str, Any], *, libmpr_shift: int = 0, transport: str = "sim",
-                 ops: str = "info,read,exec,mem,ps"):
+    def __init__(
+        self,
+        spec: ModSpec,
+        identity: dict[str, Any],
+        *,
+        libmpr_shift: int = 0,
+        transport: str = "sim",
+        ops: str = "info,read,exec,mem,ps",
+        ro_page_present: bool = False,
+        drive_key: int = 0x1F,
+        mode_idx: int = 16,
+        lost_camout_v: int = 0,
+    ):
         self.spec = spec
         self.identity = identity
         self.uptime = 100.0
         self.files: dict[str, bytes] = {identity["mod_loader"]["core"]: b"core" + RELOAD_REQ.encode()}
+        if ro_page_present:
+            self.files[REMOTE_RO_PAGE] = b"ro_page-sim"
         self.mem: dict[int, int] = {}
-        for cell in spec.vu_offsets:
-            for word_off, stock, _patched in spec.vu_words:
-                self._put32(self.VU_BASE + cell + word_off, stock)
         self.libmpr_shift = libmpr_shift
         for hook in spec.hooks:
             self._put_bytes(self.MPR_BASE + hook.offset + libmpr_shift, hook.stock)
@@ -924,9 +1440,11 @@ class SimulatedCamera:
         self.lib_hashes = {p: pin["sha256"] for p, pin in identity["libraries"].items()}
         self.commands: list[str] = []
         self.info = f"protocol=2 pid=1 transport={transport}\nops={ops}\n"
-
-    def _put32(self, addr: int, value: int) -> None:
-        self._put_bytes(addr, struct.pack("<I", value))
+        self.drive_key = drive_key
+        self.prev_drive_key = drive_key
+        self.pending_drive_key = drive_key
+        self.mode_idx = mode_idx
+        self.lost_camout_v = lost_camout_v
 
     def _put_bytes(self, addr: int, data: bytes) -> None:
         for i, b in enumerate(data):
@@ -934,6 +1452,7 @@ class SimulatedCamera:
 
     # debugger interface -------------------------------------------------------------------
     def request(self, op: int, payload: bytes = b"", arg0: int = 0, arg1: int = 0) -> dict[str, Any]:
+        del arg0, arg1
         if op == OP_PS:
             return {"payload": b"  1 init\n412 im.elf\n", "status": 0, "flags": 0}
         if op == OP_INFO:
@@ -948,12 +1467,7 @@ class SimulatedCamera:
         elif command.startswith(("busybox sha256sum ", "sha256sum ")):
             path = words[2] if words[0] == "busybox" else words[1]
             if path in self.lib_hashes:
-                digest = self.lib_hashes[path]
-            elif path in self.files:
-                digest = hashlib.sha256(self.files[path]).hexdigest()
-            else:
-                digest = "0" * 64
-            out = f"{digest}  {path}\n"
+                out = f"{self.lib_hashes[path]}  {path}\n"
         elif command.startswith("test -f ") and "&& echo YES" in command:
             out = "YES\n" if words[2] in self.files else ""
         elif command.startswith("test -f ") and "|| echo GONE" in command:
@@ -964,6 +1478,18 @@ class SimulatedCamera:
             self.files[words[3]] = self.files.pop(words[2])
         elif command.startswith("busybox tail "):
             out = "simulated klog\n"
+        elif command.startswith(REMOTE_RO_PAGE + " ") and len(words) == 4:
+            page_pa = int(words[1], 16)
+            off = int(words[2], 16)
+            length = int(words[3], 10)
+            pa = page_pa + off
+            if pa == PA_LOST_CAMOUT_V and length == PA_LOST_CAMOUT_V_LEN:
+                out = f"{self.lost_camout_v & 0xFF:02x}\n"
+            elif pa == PA_SENSOR_STATE and length == PA_SENSOR_STATE_LEN:
+                raw = struct.pack("<IIIB3x", self.drive_key, self.prev_drive_key, self.pending_drive_key, self.mode_idx)
+                out = raw.hex() + "\n"
+            else:
+                out = ("00" * length) + "\n"
         return {"payload": out.encode(), "status": 0, "flags": 0}
 
     def read_all(self, path: str, limit: int = 2 * 1024 * 1024) -> tuple[bytes, bool]:
@@ -972,10 +1498,9 @@ class SimulatedCamera:
             self.uptime += 0.5
             return f"{self.uptime:.2f} 10.00\n".encode(), False
         if path.endswith("/maps"):
-            text = (f"{self.MPR_BASE:08x}-07d32000 r-xp 00000000 fc:0f 22451      /usr/lib/libmpr.so\n"
-                    f"{self.VU_BASE:08x}-15e92000 r-xp 00000000 fc:0f 22532      /usr/lib/viewUnified2.so\n")
+            text = f"{self.MPR_BASE:08x}-07d32000 r-xp 00000000 fc:0f 22451      {LIBMPR_PATH}\n"
             return text.encode(), False
-        if path == REMOTE_LOG:
+        if path == self.spec.remote_log:
             if not self.log:
                 raise SimDebuggerError(-ENOENT)
             data = ("\n".join(self.log) + "\n").encode()
@@ -992,6 +1517,7 @@ class SimulatedCamera:
         return data[:limit], len(data) > limit
 
     def memory(self, pid: int, address: int, size: int) -> bytes:
+        del pid
         return bytes(self.mem.get(address + i, 0) for i in range(size))
 
     def push(self, path: str, data: bytes) -> dict[str, Any]:
@@ -1007,69 +1533,140 @@ class SimulatedCamera:
             else:
                 self._put_bytes(addr, hook.stock)
 
-    def toggle(self, on: bool, *, mismatched: int = 0, hooks: bool = True) -> None:
-        total = len(self.spec.av_patches)
-        for cell in self.spec.vu_offsets:
-            for word_off, stock, patched in self.spec.vu_words:
-                self._put32(self.VU_BASE + cell + word_off, patched if on else stock)
+    def toggle(
+        self,
+        on: bool,
+        *,
+        written: int = 176,
+        already: int = 0,
+        mismatched: int = 0,
+        error: str | None = None,
+        hooks: bool = True,
+    ) -> None:
         if hooks:
             self._write_hooks(on, self.COPY_BASE)
-        for i in range(min(mismatched, 8)):
-            self.log.append(f"DIAG x i={i:04x} v=beef")
-        ok = total - mismatched + 2 * len(self.spec.vu_offsets)
-        self.log.append(f"{'ON' if on else 'OFF'} av=w{total - mismatched:04x},a0000,x{mismatched:04x} "
-                        f"vu={'w' * 16} ok={ok:08x}")
+        prefix = "OGV3_ON" if on else "OGV3_OFF"
+        if error is not None:
+            self.log.append(f"{prefix} err={error} pa=03909e74 cur=0000beef")
+            return
+        act = 1 if (on and mismatched == 0) else 0
+        self.log.append(f"{prefix} w={written:08x} a={already:08x} x={mismatched:08x} act={act}")
 
-    def record_clip(self) -> None:
-        self.log.append("HOOK t kind=00000005 w=00000f00 h=08700a00 r=00000000")
-        self.log.append("HOOK s hit=00000001 w=00000f00 h=08700a00 r=00000000")
+    def configure(
+        self,
+        *,
+        tier: str = "5k1",
+        active: bool = True,
+        written: int = 5,
+        already: int = 0,
+        mismatched: int = 0,
+        error: str | None = None,
+    ) -> None:
+        if error is not None:
+            self.log.append(f"OGV3_CFG tier={tier} err={error}")
+            return
+        act = 1 if (active and mismatched == 0) else 0
+        self.log.append(f"OGV3_CFG tier={tier} w={written:08x} a={already:08x} x={mismatched:08x} act={act}")
+
+    def record_clip(self, mode: str = "4k") -> None:
+        if mode == "hd":
+            self.log.append("HOOK k act=1 w=07800000 h_in=04380000 h_out=05000000 r=00000000")
+        else:
+            self.log.append("HOOK k act=1 w=0f000000 h_in=08700000 h_out=0a000000 r=00000000")
 
     def core_consumes_reload(self, ok: bool = True) -> None:
         """What the loader core does with /tmp_bt/mlv2/reload at the next menu refresh."""
         from tools.research.reload_mod import hook_bytes, parse_smod_v2
+
         if RELOAD_REQ not in self.files:
             return
         del self.files[RELOAD_REQ]
         if not ok:
             self.files[RELOAD_RESULT] = b"reload_refused 00000003\n"
-            self.loader_log.append("reload OpenGateA1.mod refused hook_target")
+            self.loader_log.append("reload OpenGate.mod refused hook_target")
             return
-        smod = parse_smod_v2(self.files[REMOTE_MOD])
+        smod = parse_smod_v2(self.files[self.spec.remote_mod])
         self.COPY_BASE += 0x10000
         for h in smod["hooks"]:
             hook = next(x for x in self.spec.hooks if x.ref_va == h["target"])
             self._put_bytes(self.MPR_BASE + hook.offset + self.libmpr_shift, hook_bytes(h, self.COPY_BASE))
         self._put_bytes(self.COPY_BASE, smod["code"])
         self.files[RELOAD_RESULT] = f"reload_ok {self.COPY_BASE:08x}\n".encode()
-        self.loader_log.append(f"reload OpenGateA1.mod ok base={self.COPY_BASE:08x}")
+        self.loader_log.append(f"reload OpenGate.mod ok base={self.COPY_BASE:08x}")
+
+
+SimDriver = SimulatedCamera
 
 
 def selftest(spec: ModSpec, identity: dict[str, Any], private_dir: Path) -> list[str]:
-    """Run check -> apply -> verify -> putback on a simulated camera; returns the step log."""
-    steps = []
-    cam = SimulatedCamera(spec, identity)
+    """Run full lifecycle + negative cases against SimDriver; returns the step log."""
+    steps: list[str] = []
+
+    # 1. Full happy path: check -> apply -> verify(APPLIED) -> putback -> verify(STOCK) -> export
+    cam = SimDriver(spec, identity, ro_page_present=True)
     r = check(cam, spec, identity)
     write_receipt(r, private_dir)
     steps.append(f"check: {r.verdict}")
-    a = apply(cam, spec, identity, b"SMOD-simulated", lambda _q: True, private_dir)
+
+    a = apply(cam, spec, identity, b"SMOD-simulated-v3", lambda _q: True, private_dir)
     write_receipt(a, private_dir)
     steps.append(f"apply: {a.verdict}")
+
     cam.toggle(True)
-    steps.append(f"verify after ON: {verify(cam, spec, identity).verdict}")
+    cam.record_clip("4k")
+    v_on = verify(cam, spec, identity, ro_page=True, go_pages={PA_SENSOR_STATE_PAGE})
+    write_receipt(v_on, private_dir)
+    steps.append(f"verify after ON: {v_on.verdict}")
+
     cam.toggle(False)
     p = putback(cam, spec, identity, private_dir)
+    write_receipt(p, private_dir)
     steps.append(f"putback after OFF: {p.verdict} (staged .mod removed: {p.facts.get('staged_mod_removed')})")
-    shifted = SimulatedCamera(spec, identity, libmpr_shift=-0xF480)
+
+    v_off = verify(cam, spec, identity)
+    write_receipt(v_off, private_dir)
+    steps.append(f"verify after putback: {v_off.verdict}")
+
+    bundle = export(cam, private_dir, ro_page=True, go_pages={PA_SENSOR_STATE_PAGE})
+    with zipfile.ZipFile(bundle) as zf:
+        names = zf.namelist()
+    steps.append(f"export: {bundle.name} ({len(names)} entries)")
+
+    # 2. Negative: MIXED (mismatched site)
+    cam_mixed = SimDriver(spec, identity)
+    cam_mixed.toggle(True, mismatched=2)
+    v_mixed = verify(cam_mixed, spec, identity)
+    steps.append(f"verify with mismatched sites: {v_mixed.verdict}")
+
+    # 3. Negative: bad libmpr.so SHA-256
+    cam_badhash = SimDriver(spec, identity)
+    cam_badhash.lib_hashes[LIBMPR_PATH] = "1" * 64
+    r_badhash = check(cam_badhash, spec, identity)
+    steps.append(f"check with bad libmpr.so SHA-256: {r_badhash.verdict}")
+
+    # 4. Negative: stale legacy OpenGateA1.mod conflict
+    cam_conflict = SimDriver(spec, identity)
+    cam_conflict.files["/tmp_bt/mods/OpenGateA1.mod"] = b"legacy"
+    r_conflict = check(cam_conflict, spec, identity)
+    steps.append(f"check with stale OpenGateA1.mod: {r_conflict.verdict}")
+
+    # 5. Negative: shifted libmpr.so hook (-0xF480)
+    shifted = SimDriver(spec, identity, libmpr_shift=-0xF480)
     s = check(shifted, spec, identity)
     hint = next((x for x in s.reasons if "use --hook" in x), "")
-    steps.append(f"check with libmpr hooks 0xF480 lower: {s.verdict}"
-                 + (f" (suggests {hint.split('use ')[-1].split(' in ')[0]})" if hint else ""))
-    tcp_old = SimulatedCamera(spec, identity, transport="tcp", ops="info,read,exec,ps")
+    steps.append(
+        f"check with libmpr hook 0xF480 lower: {s.verdict}"
+        + (f" (suggests {hint.split('use ')[-1].split(' in ')[0]})" if hint else "")
+    )
+
+    # 6. Negative: tcp_debugd without OP_MEM
+    tcp_old = SimDriver(spec, identity, transport="tcp", ops="info,read,exec,ps")
     try:
         check(tcp_old, spec, identity)
         steps.append("check over a tcp_debugd without OP_MEM: not refused")
     except KitError as exc:
         steps.append(f"check over a tcp_debugd without OP_MEM: REFUSED ({str(exc)[:48]}...)")
+
     return steps
 
 
@@ -1077,6 +1674,7 @@ def selftest(spec: ModSpec, identity: dict[str, Any], private_dir: Path) -> list
 
 def _opener(args: argparse.Namespace) -> Callable[[], Any]:
     from tools import camera_debugger as cd
+
     return lambda: cd.connect(args.transport, host=args.host, port=args.port)
 
 
@@ -1113,22 +1711,40 @@ def _timeline_path() -> Path:
     return PRIVATE_DIR / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-watch.jsonl"
 
 
+def _parse_go_pages(values: list[str] | None) -> set[int]:
+    pages: set[int] = set()
+    for v in values or []:
+        pa = int(v, 0)
+        if pa & 0xFFF:
+            raise KitError(f"--ro-page-go expects a 4 KiB page-aligned hex PA, got {v}")
+        pages.add(pa)
+    return pages
+
+
 def _cycle(args: argparse.Namespace, spec: ModSpec, identity: dict[str, Any]) -> int:
-    """send -> test -> fix in one command: build + Unicorn gate, then apply or reload, then watch + verify."""
+    """build + Unicorn gate, then apply or reload, then watch + verify."""
     started = time.perf_counter()
     summary: dict[str, Any] = {}
     if args.build:
         out_dir = next_build_dir()
         print(f"[cycle] building {out_dir.relative_to(ROOT)} and running the Unicorn gate")
         mod_path, steps = build_mod(out_dir)
+        try:
+            mod_bytes = mod_path.read_bytes()
+        except OSError as exc:
+            raise KitError(f"cannot read the verified module {mod_path}: {exc}") from exc
+        if hashlib.sha256(mod_bytes).hexdigest() != steps["mod_sha256"]:
+            raise KitError("OpenGate.mod changed after the Unicorn gate")
         summary["build"] = steps
-        print(f"[cycle] build {steps['build']['ms']} ms, Unicorn {steps['unicorn']['ms']} ms, "
-              f"sha256 {steps['mod_sha256'][:16]}")
+        print(
+            f"[cycle] build {steps['build']['ms']} ms, Unicorn {steps['unicorn']['ms']} ms, "
+            f"sha256 {steps['mod_sha256'][:16]}"
+        )
     elif args.mod and args.mod.is_file():
-        mod_path = args.mod
+        mod_bytes = args.mod.read_bytes()
     else:
-        raise KitError("cycle needs --build or --mod <OpenGateA1.mod>")
-    mod_bytes = mod_path.read_bytes()
+        raise KitError("cycle needs --build or --mod <OpenGate.mod>")
+    go_pages = _parse_go_pages(args.ro_page_go)
     with _connect(args) as dbg:
         pre = Report("cycle-precheck", _now())
         facts = inspect(dbg, spec, identity, pre)
@@ -1155,55 +1771,83 @@ def _cycle(args: argparse.Namespace, spec: ModSpec, identity: dict[str, Any]) ->
             summary["path"] = "apply"
             ok = True
     if ok and summary["path"] == "apply":
-        print("[cycle] switch 'OpenGate A1' ON in MENU -> Mods; watching until APPLIED "
-              f"(timeout {args.timeout:.0f} s, Ctrl+C to stop)")
-        result = watch(_opener(args), spec, interval=args.interval, until="APPLIED", timeout=args.timeout,
-                       timeline=_timeline_path())
+        print(
+            "[cycle] switch 'Open Gate' ON in MENU -> Mods -> Open Gate >; watching until APPLIED "
+            f"(timeout {args.timeout:.0f} s, Ctrl+C to stop)"
+        )
+        result = watch(
+            _opener(args),
+            spec,
+            interval=args.interval,
+            until="APPLIED",
+            timeout=args.timeout,
+            timeline=_timeline_path(),
+        )
         summary["watch"] = result
         ok = result["reached"]
     with _connect(args) as dbg:
-        final = verify(dbg, spec, identity)
+        final = verify(dbg, spec, identity, ro_page=args.ro_page, go_pages=go_pages)
     receipt = write_receipt(final)
     _print(final, receipt)
-    print(f"[cycle] {summary.get('path')} path, final {final.verdict}, total "
-          f"{time.perf_counter() - started:.1f} s")
+    print(f"[cycle] {summary.get('path')} path, final {final.verdict}, total {time.perf_counter() - started:.1f} s")
     return 0 if ok and final.verdict == "APPLIED" else 1
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tools.kits.opengate_a6400", description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=("check", "apply", "verify", "watch", "reload", "cycle", "putback",
-                                            "export", "selftest"))
+    parser.add_argument(
+        "command",
+        choices=("check", "apply", "verify", "watch", "reload", "cycle", "putback", "export", "selftest"),
+    )
     parser.add_argument("--transport", default="auto", choices=("auto", "winusb", "tcp", "qemu"))
     parser.add_argument("--host", help="TCP debugger host (Wi-Fi debugger)")
     parser.add_argument("--port", type=int, default=4640)
-    parser.add_argument("--mod", type=Path, help="OpenGateA1.mod to stage (apply, reload, cycle)")
+    parser.add_argument("--mod", type=Path, help="OpenGate.mod to stage (apply, reload, cycle)")
     parser.add_argument("--build", action="store_true", help="cycle: build the mod in WSL and run the Unicorn gate")
     parser.add_argument("--yes", action="store_true", help="answer the write confirmation with yes")
     parser.add_argument("--until", choices=("APPLIED", "STOCK"), help="watch: stop when this state is reached")
     parser.add_argument("--interval", type=float, default=1.0, help="watch: seconds between polls")
     parser.add_argument("--timeout", type=float, default=300.0, help="watch/reload/cycle: seconds before giving up")
+    parser.add_argument(
+        "--ro-page",
+        action="store_true",
+        help="verify/export: include optional read-only /tmp_bt/ro_page telemetry (gated by devmem_policy.py)",
+    )
+    parser.add_argument(
+        "--ro-page-go",
+        action="append",
+        metavar="PA_HEX",
+        help="explicit per-page GO authorization for devmem_policy GO pages (e.g. 0x04200000)",
+    )
     args = parser.parse_args(argv)
 
     spec = load_mod_spec()
     identity = load_identity()
     try:
+        go_pages = _parse_go_pages(args.ro_page_go)
         if args.command == "selftest":
             import tempfile
+
             with tempfile.TemporaryDirectory() as tmp:
                 for line in selftest(spec, identity, Path(tmp)):
                     print(line)
             return 0
         if args.command == "export":
             with _connect(args) as dbg:
-                print(f"log zip: {export(dbg)}")
+                print(f"log zip: {export(dbg, ro_page=args.ro_page, go_pages=go_pages)}")
             return 0
         if args.command == "watch":
             timeline = _timeline_path()
             print(f"watching (Ctrl+C to stop); timeline: {timeline.relative_to(ROOT)}")
             try:
-                result = watch(_opener(args), spec, interval=args.interval, until=args.until,
-                               timeout=args.timeout if args.until else None, timeline=timeline)
+                result = watch(
+                    _opener(args),
+                    spec,
+                    interval=args.interval,
+                    until=args.until,
+                    timeout=args.timeout if args.until else None,
+                    timeline=timeline,
+                )
             except KeyboardInterrupt:
                 return 0
             return 0 if result.get("reached", True) else 1
@@ -1213,13 +1857,15 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "check":
                 report = check(dbg, spec, identity)
             elif args.command == "verify":
-                report = verify(dbg, spec, identity)
+                report = verify(dbg, spec, identity, ro_page=args.ro_page, go_pages=go_pages)
             elif args.command == "putback":
                 report = putback(dbg, spec, identity)
             else:
                 if not args.mod or not args.mod.is_file():
-                    raise KitError(f"{args.command} needs --mod <path to the built OpenGateA1.mod> "
-                                   "(wsl.exe --exec bash mods/opengate_a1/build_v2_wsl.sh <out-dir>)")
+                    raise KitError(
+                        f"{args.command} needs --mod <path to the built OpenGate.mod> "
+                        "(wsl.exe --exec bash mods/opengate_v3/build_v2_wsl.sh <out-dir> --target ilce_6400)"
+                    )
                 if args.command == "reload":
                     report = reload(dbg, spec, identity, args.mod.read_bytes(), _confirm(args), timeout=args.timeout)
                 else:
@@ -1231,8 +1877,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:
-        print(f"LINK: cannot reach the camera debugger ({exc}). Nothing more was sent. Check that the camera "
-              "is on and on Wi-Fi (ping), or that tcp_debugd still runs; then repeat the command.", file=sys.stderr)
+        print(
+            f"LINK: cannot reach the camera debugger ({exc}). Nothing more was sent. Check that the camera "
+            "is on and on Wi-Fi (ping), or that tcp_debugd still runs; then repeat the command.",
+            file=sys.stderr,
+        )
         return 3
 
 

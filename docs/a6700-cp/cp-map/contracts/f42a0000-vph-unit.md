@@ -1,4 +1,4 @@
-# Page 0xF42A0000: VPH unit core (status INTID 0xA0, sync INTIDs 0xC6/0xC5, frame-apply task 0xB1)
+# Page 0xF42A0000: VPH unit core (status INTID 0xA0, sync callbacks, frame-apply task 0xB1)
 
 Round 3 contract, static analysis only (worker `c-vph`). Image `cpapp-b.bin` (SHA-256 `61b7fe5c0ce227ea865d799b81fe77ae359b7c5dcd39d13c9c2241d9cad23559`,
 VA = file offset + `0x108000`). Labels: **[O]** observed in disassembly or a recorded run; **[I]** inference; **[U]** unknown; **[A]** assumption a model must record.
@@ -13,9 +13,9 @@ Companions: E9480 / E9481 (existing VPH and VFXMIX contracts, this document reco
 
 ## (b) Current model status
 
-- **[O]** `sony-a6700-cp.c` has no region at `0xF42A....` and no VPH tick or sync source (`rg` for `F42A`, `vph`, `vsync` over `emulators/qemu-a6700`: only the unrelated comment at line 287 and the `cp-pipe` region at `0xF5410000`). A task brief mentioned a "VPH tick model in `sony-a6700-cp.c`"; **there is none** [O-neg]. INTIDs `0xA0`, `0xC5`, `0xC6` have no source (sim-priority: `isr-without-modelled-source:0xc5,0xc6`, P0).
-- **[O]** First touch of any `0xF42A....` address falls to the catch-all `cp.unmapped` (fail-closed).
-- **[O]** Do not confuse with the AP-side SYSV timing block at `0xF3402000` (`sony-a6700.c`, `A6700_SYSV_BASE`, INTID 69, opt-in `sysv-clock=on`): a different unit and interrupt; INTID 69 is not the VPH sync (`0xC5`/`0xC6`).
+- **[O]** `cp-vph-window=on` maps only the 4 KiB page at `0xF42A0000` as plain storage, initially zero. It provides no generated status, write-one-to-clear behavior, or INTID `0xA0`. With the window off, accesses to that page fall through to `cp.unmapped`. The option itself maps no VPH sub-pages. The frozen research copy has this option off by default. In the [maintained emulator source](https://github.com/AlphaPrism-dev/emulators/blob/de9735cd095fd9e45ddfac1b6159b1f8871a1438/emulators/qemu-a6700/hw/arm/sony-a6700-cp.c), `cp-vph-window` and the separate `cp-vph-sync` are enabled by default subject to their prerequisites ([E9605](../../../evidence/9605-a6700-hardware-models-default-on-equal-to-explicit-flags-from-rung-e9594-head-cannot-load-e9594.md)).
+- **[O]** [E9598](../../../evidence/9598-a6700-cp-vph-sync-opt-in-runs-the-sync-isr-from-the-first-pulse-and-stops-before-the-firmware-registration.md) first exercised `cp-vph-sync` as an opt-in requiring `cp-vph-window`. Firmware registers the NTSC/PAL handlers as callbacks of event-router unit 2 (INTID `0x29`), with a separate one-shot timer (INTID `0x2A`). The first pulse entered the sync handler, which took the pre-registration return in that run. With default-on `cp-mtg-status`, [E9607](../../../evidence/9607-a6700-cp-mtg-status-bit-28-opt-in-default-on-restores-vph-registration-and-timer-callbacks-from-rung-e9594.md) observed registration and 171 timer callbacks from rung `e9594` through epoch 36000. The status-off control had zero timer callbacks.
+- **[O]** AP-side SYSV timing is a separate model at `0xF3402000` (`sysv-clock`, INTID 69).
 - **[I]** The VPH task `0x0054F828` (task `0xB1`) runs `0x00BCC1C8` once at start, which calls `0x00545FB4` (VPH init) and the first frame apply `0x00BCC2C2`. If the task is started, the **first VPH register touch is in that initial pass**. Within `0x00545FB4`, the earliest decoded unit access in code order is the `+0x0100` bit-field write through `0x00BCBAF6` (call site `0x00546030`), then `+0x00A8 = 0xF0` through `0x00BC95BA` (site `0x0054605E`); calls before `0x00546030` (`0x00B45942` x8, `0x00BA9332`) and the whole `0x00BACB02` init chain run earlier and their targets are [U].
 - **[O]** Not touched in the 35.2 s E9350 mmio-trace run (no `F42A` receipt in any note under `artifacts/a6700-boot/analysis/notes`).
 
@@ -58,53 +58,47 @@ All registers are 32-bit unless noted. The table covers every register whose cod
 **Init (task `0xB1` start, `0x0054F828`):** `0x00BCC1C8` -> `0x00BACB02` (large init fan-out, mostly RAM) -> `0x00545FB4`: `+0x0100` via `0x00BCBAF6`; `+0x00A8 := 0xF0`; then `0x00BCC2C2` once. Which VPH registers the fan-out touches before `0x00545FB4` is [U].
 
 **Runtime (per frame), in the order that makes the CP apply a frame [O]:**
-1. VPH sync interrupt, INTID `0xC6` (handler `0x00BC72AA`, arg `r0`) or `0xC5` (`0x00BC7370`). The handlers call the log/marker helper `0x006B0A5C(0x34/0x36/0x3A)` (gated by the RAM table `0x010C2694` entry `+0xC == 1`), RMW the RAM marker (bit 9 or 10 of `0x02267730`) in `0x00BA9380`, which then tail-calls `0x00BC95BE` -> `0x00B9FDFE` and writes `+0x38` (`ldr`/`pkhbt`/`str`) on every pulse; this ISR path is not gated by `0x00BB749E()` (re-checked r4 at `0x00BC72DE`, `0x00BC73A4`), update RAM state (`0x00BAD48E..0x00BAD4E2`), and: set flag `0x48` bit 0 (NTSCV) or bit 1 (PALV) through `0x00BCC5D8` (conditions: `0x00BAD506() == 0` and `0x00545E48(0) == 0`, or the `0x00BAD4BE` branch), and **start the sub-frame timer chain** (next item). They read and clear no VPH register (E9522 finding 1) [O].
+1. VPH sync callback `0x00BC72AA` (NTSC, arg `r0`) or `0x00BC7370` (PAL), dispatched by event-router unit 2. The handlers call the log/marker helper `0x006B0A5C(0x34/0x36/0x3A)` (gated by the RAM table `0x010C2694` entry `+0xC == 1`), RMW the RAM marker (bit 9 or 10 of `0x02267730`) in `0x00BA9380`, which then tail-calls `0x00BC95BE` -> `0x00B9FDFE` and writes `+0x38` (`ldr`/`pkhbt`/`str`) on every pulse. The marker path is independent of `0x00BB749E()` (re-checked r4 at `0x00BC72DE`, `0x00BC73A4`) and acknowledges no VPH status (E9522 finding 1). The handlers update RAM state (`0x00BAD48E..0x00BAD4E2`). On the registered path they can set flag `0x48` bit 0 (NTSCV) or bit 1 (PALV) through `0x00BCC5D8` (conditions: `0x00BAD506() == 0` and `0x00545E48(0) == 0`, or the `0x00BAD4BE` branch) and **start the sub-frame timer chain** (next item).
 2. Timer chain [O]: `0x00BC7420` clears counter `0x019CA2F8` and sets mode word `0x019CA2FC = 1`; `0x00BC7500(arg, type)` stores `type` into `0x019CA2FC` and arms a one-shot callback through `0x00BC75EC` -> timer service `0x007957C4(0x14, delay, callback 0x0054F369)` with `delay = arg + 0x104A` (NTSC) or `arg + 0x1388` (type 2, PAL). Callback `0x0054F368` increments the counter modulo 8 and acts, by counter value after increment: 1 -> event `0x400`; 2 -> event `0x200` (marker `0x37`); 3 -> `0x400`; 4 -> event `0x800` (plus `0x00BC743A(0x800)`, markers `0x35`, `0x38`); 5 -> `0x400`; 6 -> **event `0x100` (frame apply)**, marker `0x39`; 7 -> `0x400`. It re-arms itself while the counter is <= 6 (delay again `0x104A`/`0x1388`, plus the callback argument). The ratio 4170:5000 equals the NTSC:PAL frame period (16.68 ms : 20 ms) [I]; the delay unit is [U].
 3. Task `0xB1` wakes on flag `0x48` (mask `0x3F3F13`): bit `0x100` -> `0x00BCC2C2`; bits `0x3` -> `0x00BCC2C2` only in VPH modes 6/7/8 (`0x00BAD1A0`); bit `0x10` -> `0x00BCC1C8` again; bits 16..19 -> `0x00BAB8D8(0..3)`. `0x200`, `0x400`, `0x800` are consumed by the same wait (their handlers are [U], not decoded here).
 4. `0x00BCC2C2` order and register writes: E9481 section 4 and section 6 (port GO bits, `+0x0184` bit 1; no VPH commit/latch register [O-neg]; end: logger reads, marker off).
 5. VPH status ISR (INTID `0xA0`, `0x00BC7524`): `r4 = +0x0A0`; for each of bits 4..7 set, flag `0x48` |= `0x10000 << (bit-4)`; then `+0x0A4 := r4` and return (the same value including unhandled bits).
 
-**Reachability:** all of the above is reached from `task:0xB1` and `isr:0xC5/0xC6` only; not from boot lists 1/2.
+**Census reachability:** the static map uses `task:0xB1` and named `isr:0xC5/0xC6` roots. Boot lists 1/2 did not reach these sites in that census. E9598 established the event-router callback path at runtime.
 
 ## (e) Polls and waits
 
 - **[O]** The page contains **no poll loop** (census: 0 poll candidates; the VPH ISRs, the task and `0x00BCC2C2` have no loop on a register of this page). The only waits are RTOS waits: task `0xB1` `wai_flg(0x48, ...)` (blocks until a source sets a flag bit; bounded only by events) and the timer service.
 - **[O]** The AIC port busy check `0x00B44AAA` (`+0x00` bit 0 of an AIC port) is a single read in the apply path; it is not on this page. The GO write `0x00B44A36` sets bit 0 and does not wait.
-- **Plain-storage read-back:** every register reads back the last write; no code on this page waits for a hardware-set bit, so plain storage cannot hang the CP **here**. The effect of plain storage on the status core: `+0x0A0` stays 0, so the VPH ISR (if ever raised) wakes nothing.
+- **Plain-storage read-back:** reads return the last write. The model generates no pending bits in `+0x0A0`. The static analysis found no poll loop on this page.
 
 ## (f) IRQ sources
 
-| INTID | Name | Handler | Source register / ack | What it wakes |
+| INTNO table ID | Name | Handler | Delivery or acknowledgment | What it wakes |
 | --- | --- | --- | --- | --- |
 | `0xA0` | `VPH` | `0x00BC7524` | status `+0x0A0` bits 4..7; enable `+0x0A8 = 0xF0`; ack by writing the read value to `+0x0A4` [I W1C] | flag `0x48` bits 16..19 (mask `0x10000`..`0x80000`) -> task `0xB1` -> `0x00BAB8D8(0..3)`. Bits 0..3 and 8+ are never acknowledged by name; the write-back covers them |
-| `0xC6` | `VPH_NTSCV` | `0x00BC72AA` | **no register**: no read, no ack; the source is the sync pulse itself [O] | flag `0x48` bit 0; arms the timer chain of section (d) |
-| `0xC5` | `VPH_PALV` | `0x00BC7370` | same | flag `0x48` bit 1; arms the chain with type 2 |
+| `0xC6` | `VPH_NTSCV` | `0x00BC72AA` | event-router unit 2 callback, no VPH status acknowledgment [O] | flag `0x48` bit 0; can arm the timer chain in section (d) |
+| `0xC5` | `VPH_PALV` | `0x00BC7370` | same | flag `0x48` bit 1; can arm the chain with type 2 |
 
-INTNO record words (`+0x04/+0x08/+0x18`) = 2, 2, 2 on the sync interrupts, 2, 2, 0 on `0xA0` [O]; their meaning (edge/level) is [U]. Because the sync handlers have **no ack register**, the line must be modelled as a pulse/edge. GIC input = INTID - 32 (`0xC6` -> 166, `0xC5` -> 165, `0xA0` -> 128).
+INTNO record words (`+0x04/+0x08/+0x18`) are 2, 2, 2 for the sync entries and 2, 2, 0 for `0xA0` [O]. Their meaning is [U]. E9598 observed that firmware leaves GIC INTIDs `0xC5` and `0xC6` disabled. Its modeled delivery uses level lines from the event router and the one-shot timer.
 
-## (g) Minimal MODEL SPEC (opt-in, default off, fail-closed)
+## (g) Model boundaries
 
-1. Region `0xF42A0000..0xF42AFFFF` (64 KiB), accepting accesses only at offsets that appear in the appendix inventory plus `+0x038`, `+0x0A0`, `+0x0A4` (and the sub-page offsets of the other VPH contracts); anything else stays `cp.unmapped`.
-2. Storage: 32-bit registers read back the last write (bit-field RMW works unchanged).
-3. Status core: `+0x0A0` = pending status bits (reset 0); a write to `+0x0A4` **clears** the written bits; `+0x0A8` is plain storage. Default: no source sets a status bit, so INTID `0xA0` never fires. A test hook may set bits 4..7 and raise INTID `0xA0` level-high while `(+0x0A0 & +0x0A8) != 0` (the ISR writes the full status back, which clears everything).
-4. **Frame tick (the only behaviour needed to run the real VPH task):** a periodic one-shot pulse of INTID `0xC6` (NTSC) with period 16.68 ms (60/1.001 Hz) of guest time, derived from the CP clock; **[A]** the period and the choice of `0xC6` over `0xC5` are assumptions to be recorded in the model. Do not raise `0xC5` unless a PAL mode is programmed.
-5. The sync pulse requires the CP's timer service (`0x007957C4`, the PBL timer channel modelled in `sony-a6700-cp.c`) to deliver the sub-frame callbacks; without it the apply (`0x100`) never runs. A host shortcut that sets flag `0x48` bit `0x100` directly is not an acceptable substitute (it would be a host decision in place of firmware behaviour); if the timer service is unavailable, record that the apply is not reached.
-6. `+0x038`: plain storage (marker). Reads of `+0x048`, `+0x068`, `+0x088` bits 16/10/9/4 return the stored word (no hardware source known).
-7. Unmodelled: pixel presentation, DMA from the AIC ports (GO semantics belong to the AIC/E9290 contract), VFXMIX, panel reader type, scaler and strip effects, the real frame period source, status bits 0..3 and 8+ of `+0x0A0`.
-
-**Plain-storage consequence summary:** with storage only and no tick, the VPH task idles forever on flag `0x48` and no frame is applied (silent, not a hang). With the tick but without the CP timer service, the same. With both, `0x00BCC2C2` runs with every read returning the last written value (no busy/hardware wait on this page), which is sufficient to complete the apply.
+- `+0x038` (marker), status/control words `+0x048/+0x068/+0x088`, and the `+0x0A0/+0x0A4/+0x0A8` status core are all plain storage in `cp-vph-window`. The `+0x0A4` write-one-to-clear interpretation remains an inference from the status handler.
+- `cp-vph-sync` supplies the modeled event-router and timer behavior. The firmware owns callback registration and flag `0x48` posts. The pulse period is derived from the modeled MTG clock and register state and has no physical timing verification here.
+- The first pulse and later timer callbacks establish progress through the bounded branches in section (b). Pixel presentation, AIC plane DMA and full frame-apply behavior require separate evidence.
 
 ## (h) Open questions and probes
 
-- **Completeness:** this contract is partial. The status (`0xA0`), sync (`0xC5`/`0xC6`) and timer behaviour is described from the code paths above, but the consumers of events `0x200`, `0x400` and `0x800` in the `0x0054F828` dispatch are undecoded, so the model cannot yet be called complete for those events.
+- **Completeness:** this contract is partial. The consumers of events `0x200`, `0x400` and `0x800` in the `0x0054F828` dispatch remain undecoded here.
 
-- **[U]** Whether task `0xB1` is created in the co-sim boot path (the first run that creates it will stop `cp.unmapped` at its first VPH register; the stop PC identifies the earliest init access).
+- **[U]** Earliest register access in the task's co-sim boot path. E9598 observed VPH init and a frame-apply entry with the VPH window enabled.
 - **[U]** The time unit of the delays `0x104A`/`0x1388` and the VPH timer service id `0x14`; the meaning of events `0x200`, `0x400`, `0x800` (consumers in `0x0054F828`'s dispatch, not decoded here).
 - **[U]** Whether bits 0..3 of `+0x0A0` are ever set by hardware (enable `0xF0` excludes them).
 - **Probe 1 (needs-runtime):** page `0xF42A0000`, register `+0x0A0`, expected: reads 0 or bit 4..7 only when the real VPH raises INTID `0xA0`; CP code `0x00B9FFE0` (via ISR `0x00BC7524`).
 - **Probe 2 (needs-runtime):** register `+0x038` bit 11, expected: toggles 1 then 0 across one `0x00BCC2C2` when `0x00BB749E() == 1`; CP code `0x00BA9380` / `0x00B9FDFE`.
 - **Probe 3 (needs-runtime):** with a tick model, the sequence of events `0x400, 0x200, 0x400, 0x800, 0x400, 0x100, 0x400` should arrive in this order, `0x100` the sixth callback after the sync; CP code `0x0054F368`.
-- **Reconciliation:** E9481 (sections 4..7) is consistent with these observations; this round adds the sub-frame timer chain (items 1..2 of section (d)), which resolves the E9481 [U] "`0x100`/`0x200` event sources": they are the timer callback `0x0054F368`, armed by the sync ISRs. E9481's note that `0x0054F368` is "a callback registered at `0x00BC75EC` through `0x007957C4(0x14, ...)`" is confirmed. No contradiction with E9480, E9481 or E9522 was found; the E9510 item 5 refutation (E9522) holds.
+- **Reconciliation:** This round identifies timer callback `0x0054F368` as the source of the `0x100`/`0x200` events left open in E9481. Firmware registers it through `0x00BC75EC` and `0x007957C4(0x14, ...)`. E9522 corrects the `+0x38` interpretation in E9510, and E9598 supersedes the earlier GIC routing interpretation.
 
 ## Appendix: census inventory (generated from the map)
 

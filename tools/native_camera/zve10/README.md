@@ -5,10 +5,9 @@ Injected live into volatile DRAM (`im.elf`) via Senser terminal shell. Zero flas
 100% reversible upon camera reboot.**
 
 > [!IMPORTANT]
-> **Mod Loader is currently untested on Sony ZV-E10:** Mod Loader support
-> (SD-card `.mod` files and the 7th `Mods` tab in the menu) has not yet been ported or tested on the ZV-E10.
-> Unlike the a6400, this mod is currently deployed via **direct volatile RAM injection** into `im.elf`
-> (`libObj.so` RX zero padding) using the camera's USB Senser terminal mode.
+> The physical touch tests used direct volatile deployment. Mod Loader v2 has a
+> `zv_e10` target with offline checks for firmware 2.02 ([E2770](../../../docs/evidence/2770-zve10-202-mod-loader-v2-target-and-two-hand-resolved-sites.md)).
+> These tests do not establish loader-based touch support on a physical camera.
 
 Source of truth: [`../../../docs/porting/zv-e10/zv-e10-touch-mod-blueprint.md`](../../../docs/porting/zv-e10/zv-e10-touch-mod-blueprint.md)
 (ZV-E10 FW 2.03 / 2.02, offline RE + live physical verification). Same BIONZ X / CXD90045 / CE Linux 8 framework as

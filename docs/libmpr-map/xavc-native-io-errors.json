@@ -1,0 +1,385 @@
+{
+  "evidence": "E9848",
+  "linked_provider_sets_sha256": {
+    "0x10000000": "16c395a2049a9ffddfa2a45a0faf2cf9f105819f4b2b21887bd9c1528e7b0b37",
+    "0x14000000": "2b581bd72ff4b4909909741090147cc5715492879363c9c072e087b927c7ae60"
+  },
+  "receipts": [
+    {
+      "adapter_status": -1,
+      "backend_call_path": [
+        8282536,
+        8282538
+      ],
+      "backend_seek_rva": 8264598,
+      "backend_seek_status": 243269637,
+      "cache_bytes_copied_before_failure": 0,
+      "diagnostic_words": [
+        [
+          220,
+          17666,
+          0,
+          0,
+          1212,
+          19098
+        ],
+        [
+          220,
+          21762,
+          0,
+          16,
+          1215,
+          23213
+        ],
+        [
+          220,
+          65283,
+          1219,
+          3712,
+          5,
+          4903
+        ],
+        [
+          220,
+          65283,
+          1220,
+          45138,
+          9,
+          46334
+        ]
+      ],
+      "diagnostics_sha256": "1042d84c299dc1bbbbcfef2e16190634acb8c6b065666bff7f13c5815d9a70a4",
+      "entry_rva": 8616788,
+      "fixture": "seek-dirty-no-filesystem",
+      "instructions": 2702,
+      "kernel_uipc_operations": [
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652
+      ],
+      "own_instruction_offsets": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        16,
+        18,
+        20,
+        22,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40,
+        42,
+        48,
+        52,
+        54
+      ],
+      "provider_return_rva": 8616826,
+      "provider_rva": 8281856,
+      "provider_status": 2958163977,
+      "return_rva": 8616842,
+      "stock_diagnostic_steps": [
+        580,
+        580,
+        580,
+        580
+      ],
+      "write_count": null
+    },
+    {
+      "adapter_status": -1,
+      "backend_call_path": [],
+      "backend_seek_rva": null,
+      "backend_seek_status": null,
+      "cache_bytes_copied_before_failure": 0,
+      "diagnostic_words": [
+        [
+          220,
+          65283,
+          1057,
+          45072,
+          6,
+          46102
+        ]
+      ],
+      "diagnostics_sha256": "fc4421faef7649e38cac4bc9f4e967fce57579ccbcc41aafeb94e432386838d5",
+      "entry_rva": 8616788,
+      "fixture": "seek-null-backend",
+      "instructions": 1009,
+      "kernel_uipc_operations": [
+        2147483658,
+        2147483654,
+        2147483652
+      ],
+      "own_instruction_offsets": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        16,
+        18,
+        20,
+        22,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40,
+        42,
+        48,
+        52,
+        54
+      ],
+      "provider_return_rva": 8616826,
+      "provider_rva": 8281856,
+      "provider_status": 2953838598,
+      "return_rva": 8616842,
+      "stock_diagnostic_steps": [
+        580
+      ],
+      "write_count": null
+    },
+    {
+      "adapter_status": -1,
+      "backend_call_path": [],
+      "backend_seek_rva": null,
+      "backend_seek_status": null,
+      "cache_bytes_copied_before_failure": 0,
+      "diagnostic_words": [
+        [
+          220,
+          65283,
+          1096,
+          45138,
+          10,
+          46211
+        ],
+        [
+          220,
+          65283,
+          1097,
+          45138,
+          10,
+          46212
+        ]
+      ],
+      "diagnostics_sha256": "ddc6914649c1782f4ed8547f1219e6fc7c9fbb15f942936688a0d1062c08c1d4",
+      "entry_rva": 8616788,
+      "fixture": "seek-past-end",
+      "instructions": 2020,
+      "kernel_uipc_operations": [
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652
+      ],
+      "own_instruction_offsets": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        16,
+        18,
+        20,
+        22,
+        28,
+        30,
+        32,
+        34,
+        36,
+        38,
+        40,
+        42,
+        48,
+        52,
+        54
+      ],
+      "provider_return_rva": 8616826,
+      "provider_rva": 8281856,
+      "provider_status": 2958163978,
+      "return_rva": 8616842,
+      "stock_diagnostic_steps": [
+        580,
+        580
+      ],
+      "write_count": null
+    },
+    {
+      "adapter_status": -1,
+      "backend_call_path": [
+        8278982,
+        8278984
+      ],
+      "backend_seek_rva": 8264598,
+      "backend_seek_status": 243269637,
+      "cache_bytes_copied_before_failure": 16,
+      "diagnostic_words": [
+        [
+          220,
+          9474,
+          0,
+          0,
+          947,
+          10641
+        ],
+        [
+          220,
+          13570,
+          0,
+          16,
+          950,
+          14756
+        ],
+        [
+          220,
+          65283,
+          954,
+          3712,
+          5,
+          4638
+        ],
+        [
+          220,
+          65283,
+          955,
+          45138,
+          9,
+          46069
+        ]
+      ],
+      "diagnostics_sha256": "ea313e2326f80e460f79465b097ed76906b3bb93f639a34d8b3e51334b101548",
+      "entry_rva": 8616978,
+      "fixture": "write-full-no-filesystem",
+      "instructions": 2751,
+      "kernel_uipc_operations": [
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652,
+        2147483658,
+        2147483654,
+        2147483652
+      ],
+      "own_instruction_offsets": [
+        0,
+        4,
+        6,
+        8,
+        12,
+        16,
+        18,
+        22,
+        26,
+        28,
+        30,
+        32,
+        34,
+        36,
+        40,
+        44,
+        54,
+        58,
+        60
+      ],
+      "provider_return_rva": 8617012,
+      "provider_rva": 8278784,
+      "provider_status": 2958163977,
+      "return_rva": 8617038,
+      "stock_diagnostic_steps": [
+        580,
+        580,
+        580,
+        580
+      ],
+      "write_count": 0
+    },
+    {
+      "adapter_status": -1,
+      "backend_call_path": [],
+      "backend_seek_rva": null,
+      "backend_seek_status": null,
+      "cache_bytes_copied_before_failure": 0,
+      "diagnostic_words": [
+        [
+          220,
+          65283,
+          893,
+          45072,
+          6,
+          45938
+        ]
+      ],
+      "diagnostics_sha256": "ab89e3596724a6f9fa9ab0914c3afc4f97e3ab8894f931ed12f3434c140d7422",
+      "entry_rva": 8616978,
+      "fixture": "write-null-backend",
+      "instructions": 1008,
+      "kernel_uipc_operations": [
+        2147483658,
+        2147483654,
+        2147483652
+      ],
+      "own_instruction_offsets": [
+        0,
+        4,
+        6,
+        8,
+        12,
+        16,
+        18,
+        22,
+        26,
+        28,
+        30,
+        32,
+        34,
+        36,
+        40,
+        44,
+        54,
+        58,
+        60
+      ],
+      "provider_return_rva": 8617012,
+      "provider_rva": 8278784,
+      "provider_status": 2953838598,
+      "return_rva": 8617038,
+      "stock_diagnostic_steps": [
+        580
+      ],
+      "write_count": 0
+    }
+  ],
+  "schema": "libmpr-native-io-errors-v1",
+  "substituted_calls": 0
+}

@@ -2221,11 +2221,12 @@
       "vaddr": "0x00798e50",
       "size": 32,
       "cpp_class": "MMgr",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2749",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9850"
       ]
     },
     {
@@ -2387,6 +2388,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2933",
         "E0875",
         "E0882",
         "E0886"
@@ -2399,6 +2401,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2933",
         "E0875",
         "E0882",
         "E0886"
@@ -2737,6 +2740,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2933",
         "E0875",
         "E0882",
         "E0886"
@@ -2786,6 +2790,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2949",
         "E0875",
         "E0882",
         "E0886"
@@ -2798,6 +2803,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2949",
         "E0875",
         "E0882",
         "E0886"
@@ -2810,6 +2816,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2949",
         "E0875",
         "E0882",
         "E0886"
@@ -3014,6 +3021,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2933",
         "E0875",
         "E0882",
         "E0886"
@@ -3052,6 +3060,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2954",
         "E0875",
         "E0882",
         "E0886"
@@ -3064,6 +3073,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2954",
         "E2909",
         "E0875",
         "E0882",
@@ -3077,6 +3087,7 @@
       "cpp_class": "AviMMgrIf",
       "state": "DECOMPILED",
       "evidence": [
+        "E2954",
         "E0875",
         "E0882",
         "E0886"
@@ -4497,45 +4508,49 @@
       "tag": "AVI",
       "occurrences": 488,
       "sample_vaddr": "0x00962915",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9814"
       ]
     },
     {
       "tag": "Avi",
       "occurrences": 157,
       "sample_vaddr": "0x00968eae",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9856"
       ]
     },
     {
       "tag": "MMGR",
       "occurrences": 1,
       "sample_vaddr": "0x00af532b",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "SEQ",
       "occurrences": 1168,
       "sample_vaddr": "0x00aaecf6",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9856"
       ]
     }
   ],
@@ -4543,8 +4558,8 @@
     "total": 396,
     "unmapped": 0,
     "located": 0,
-    "decompiled": 255,
-    "spec_ready": 141,
+    "decompiled": 254,
+    "spec_ready": 142,
     "sample_entries": [
       {
         "vaddr": "0x007279c2",

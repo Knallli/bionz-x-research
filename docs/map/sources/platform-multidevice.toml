@@ -102,16 +102,34 @@ evidence = ["doc:notes/ilce-7rm3a-qemu.md"]
 [[claim]]
 id = "C01"
 entities = ["platform.bodies"]
-status = "verified-offline"
+status = "retracted"
 text = "Thirteen official updaters map to nine kernels; ILCE-6400 and ILCE-6600 share one kernel source (all 14,401 function symbols at the same address), ZV-E10 and ILCE-7C are one build; ten bodies gained evidence-backed kernel symbols offline."
+evidence = ["E0477", "E0480", "doc:cross_model/platform.tsv"]
+superseded_by = "C0477"
+note = "The ZV-E10 and ILCE-7C kernel images have different SHA-256 digests and nine different string-data addresses."
+
+[[claim]]
+id = "C0477"
+entities = ["platform.bodies"]
+status = "verified-offline"
+text = "Thirteen updaters yield nine kernel symbol sets. All 14,401 function addresses match between ILCE-6400 and ILCE-6600. ZV-E10 and ILCE-7C share all 14,460 function addresses but have distinct kernel images. E0480 resolved kernel symbols for ten bodies offline."
 evidence = ["E0477", "E0480", "doc:cross_model/platform.tsv"]
 
 [[claim]]
 id = "C02"
 entities = ["platform.command-table"]
-status = "verified-offline"
+status = "retracted"
 text = "The 0x413b (Movie Eye AF) value is stored and never read on every body that has it."
 evidence = ["E0478"]
+superseded_by = "C0478"
+note = "E0478 section 3a limits the zero-read result to searched windows."
+
+[[claim]]
+id = "C0478"
+entities = ["platform.command-table"]
+status = "verified-offline"
+text = "E0478 identifies command 0x413b on eleven of thirteen examined bodies. The scan found stores and zero reads in the handler and the searched cache-base windows. The refined ILCE-7M3 and ILCE-7RM3 analyses report 30 and 86 stores, respectively. The historical platform.tsv export records zero stores for those two bodies."
+evidence = ["E0478", "doc:cross_model/platform.tsv"]
 
 [[claim]]
 id = "C03"

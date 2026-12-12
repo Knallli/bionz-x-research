@@ -10,12 +10,13 @@ syntax (``ORIL``, ``U16``, ``U32``, ``BYTES``, max 512 sites, < 64 KiB).
 from __future__ import annotations
 
 from dataclasses import dataclass
+import argparse
 import hashlib
 import os
 from pathlib import Path
 import struct
 import subprocess
-from typing import Iterable, List, Literal, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Literal, Optional, Sequence, Tuple
 
 from project_paths import PROJECT_ROOT
 from src.a6400.avcam import og_sensor_mode_state as sms
@@ -129,7 +130,205 @@ CAMCORE_0X44_ASPECT_VA = 0x63E14704
 CAMCORE_OUTPUT_ASPECT_OFF = 0x2F0
 EXL_CALC_CROP_ASPECT_CALLER_SITES = PATCH_A_ASPECT_CALLER_SITES
 
-SiteKind = Literal["U16", "U32", "BYTES"]
+PATCH_A_EXTRA_24P_DRIVE_KEY_SITES: Tuple[Tuple[int, int, str], ...] = (
+    (0x63909E1A, 0x206D, "GetInfo_MainLsi 24p HD drive_key 0x6D -> 0x44"),
+    (0x63909E2E, 0x206E, "GetInfo_MainLsi 24p HD drive_key 0x6E -> 0x44"),
+    (0x63909E50, 0x203B, "GetInfo_MainLsi 24p HD drive_key 0x3B -> 0x44"),
+    (0x63909E54, 0x203C, "GetInfo_MainLsi 24p HD drive_key 0x3C -> 0x44"),
+    (0x63909E58, 0x2019, "GetInfo_MainLsi 24p HD drive_key 0x19 -> 0x44"),
+    (0x63909E5C, 0x2033, "GetInfo_MainLsi 24p HD drive_key 0x33 -> 0x44"),
+)
+SYNCRCCALC_NOCROP_VA = 0x6392F93E
+SYNCRCCALC_NOCROP_STOCK = 0xD01E
+SYNCRCCALC_NOCROP_PATCHED = 0xBF00
+
+# Tier 2 (4K 5.1K-Safe): 1-site post-RSZ6K SyncRCCalc tbb[0] 3:2 horizontal crop
+# (6000x3376 -> 5063x3376 -> 3840x2160 + tkhd 3840x2560; 0 bytes changed in fe_rec_0a/fe_rec_19).
+# Redirects SyncRCCalc aspect switch case 0 (16:9) -> case 2 (3:2) so RC0_H/RC1_H compute exact
+# 3:2 crop (h_step=3521, v_step=5818, 0.000000 px L/R seam error, Lost CAMOUT_V == 0).
+# See docs/avcam-map/og-4k-camcore-3to2-spec.md.
+SYNCRCCALC_TBB_4K_3TO2_VA = 0x6392F5AA
+SYNCRCCALC_TBB_4K_3TO2_STOCK = 0x1612
+SYNCRCCALC_TBB_4K_3TO2_PATCHED = 0x160C
+
+# Patch B v4 DFE register-list value sites (dd8f8d0c VAs, 32 x U32).
+# Fixes physical 6K Full-Gate VBLANK@3402 / frame-wrap@3462 caused by unpatched
+# 4K 24p/25p DFE sub-tables (DrvSGC1, Ifmt0, Ifmt1, DFE_D6, DFE_70).
+# See docs/avcam-map/og-6k-vmax-spec.md.
+PATCH_B_V4_DFE_SITES: Tuple[Tuple[str, int, int, int, str], ...] = (
+    # DrvSGC1 (3 sites, base 0x63E202E8)
+    ("dfe_drvsgc1", 0x63E202FC, 0x00000D8A, 0x00000FFA, "DrvSGC1 0xFC0A1224: 3466 -> 4090"),
+    ("dfe_drvsgc1", 0x63E2032C, 0x02F80D8A, 0x02F80FFA, "DrvSGC1 0xFC0A1244: 3466 -> 4090"),
+    ("dfe_drvsgc1", 0x63E2035C, 0x02F80D88, 0x02F80FF8, "DrvSGC1 0xFC0A125C: 3464 -> 4088"),
+    # Ifmt0 (11 sites, base 0x63E1FDF0)
+    ("dfe_ifmt0", 0x63E1FE0C, 0x064F0D7B, 0x064F0FEB, "Ifmt0 0xFC0A1320: 3451 -> 4075"),
+    ("dfe_ifmt0", 0x63E1FE44, 0x05F50D7B, 0x05F50FEB, "Ifmt0 0xFC0A1344: 3451 -> 4075"),
+    ("dfe_ifmt0", 0x63E1FE64, 0x05F40D7B, 0x05F40FEB, "Ifmt0 0xFC0A1354: 3451 -> 4075"),
+    ("dfe_ifmt0", 0x63E1FE74, 0x05F50D73, 0x05F50FE3, "Ifmt0 0xFC0A135C: 3443 -> 4067"),
+    ("dfe_ifmt0", 0x63E1FEB4, 0x05F00D73, 0x05F00FE3, "Ifmt0 0xFC0A137C: 3443 -> 4067"),
+    ("dfe_ifmt0", 0x63E1FF34, 0x0D7B0000, 0x0FEB0000, "Ifmt0 0xFC0A13BC: 3451 -> 4075"),
+    ("dfe_ifmt0", 0x63E1FF84, 0x013C0101, 0x00040101, "Ifmt0 0xFC0A1C14: Y_START-26 316 -> 4"),
+    ("dfe_ifmt0", 0x63E1FF94, 0x0D430000, 0x0FB30000, "Ifmt0 0xFC0A1C20: active V-end 3395 -> 4019"),
+    ("dfe_ifmt0", 0x63E1FFC4, 0x0D430000, 0x0FB30000, "Ifmt0 0xFC0A1C44: active V-end 3395 -> 4019"),
+    ("dfe_ifmt0", 0x63E1FFE4, 0x0D7B0030, 0x0FEB0030, "Ifmt0 0xFC0A1C50: 3451 -> 4075"),
+    ("dfe_ifmt0", 0x63E2002C, 0x0D7B0030, 0x0FEB0030, "Ifmt0 0xFC0A1C74: 3451 -> 4075"),
+    # Ifmt1 (13 sites, base 0x63E1E0FC)
+    ("dfe_ifmt1", 0x63E1E110, 0x064E0D7B, 0x064E0FEB, "Ifmt1 0xFC0A1420: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E128, 0x05EF0D7B, 0x05EF0FEB, "Ifmt1 0xFC0A1434: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E138, 0x05EF0D76, 0x05EF0FE6, "Ifmt1 0xFC0A143C: 3446 -> 4070"),
+    ("dfe_ifmt1", 0x63E1E168, 0x05EF0D73, 0x05EF0FE3, "Ifmt1 0xFC0A1454: 3443 -> 4067"),
+    ("dfe_ifmt1", 0x63E1E1B0, 0x013C0101, 0x00040101, "Ifmt1 0xFC0A1D14: Y_START-26 316 -> 4"),
+    ("dfe_ifmt1", 0x63E1E1B8, 0x0D7B0000, 0x0FEB0000, "Ifmt1 0xFC0A1D20: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E1E8, 0x0D430000, 0x0FB30000, "Ifmt1 0xFC0A1D44: active V-end 3395 -> 4019"),
+    ("dfe_ifmt1", 0x63E1E200, 0x0D7B0000, 0x0FEB0000, "Ifmt1 0xFC0A1D50: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E230, 0x0D430000, 0x0FB30000, "Ifmt1 0xFC0A1D74: active V-end 3395 -> 4019"),
+    ("dfe_ifmt1", 0x63E1E270, 0x0D7B0000, 0x0FEB0000, "Ifmt1 0xFC0A1E74: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E298, 0x05EF0D43, 0x05EF0FB3, "Ifmt1 0xFC0A1E88: active V-end 3395 -> 4019"),
+    ("dfe_ifmt1", 0x63E1E2A8, 0x0D7B0000, 0x0FEB0000, "Ifmt1 0xFC0A1E90: 3451 -> 4075"),
+    ("dfe_ifmt1", 0x63E1E320, 0x05EF0D43, 0x05EF0FB3, "Ifmt1 0xFC0A1ECC: active V-end 3395 -> 4019"),
+    # DFE_D6 (4 sites, base 0x63E1EB40)
+    ("dfe_d6", 0x63E1EB54, 0x05F00D76, 0x05F00FE6, "DFE_D6 0xFC0AD620: 3446 -> 4070"),
+    ("dfe_d6", 0x63E1EB64, 0x05EF0D76, 0x05EF0FE6, "DFE_D6 0xFC0AD62C: 3446 -> 4070"),
+    ("dfe_d6", 0x63E1EB74, 0x3FFE0D74, 0x3FFE0FE4, "DFE_D6 0xFC0AD63C: 3444 -> 4068"),
+    ("dfe_d6", 0x63E1EBD4, 0x0009FE4F, 0x000BCD6F, "DFE_D6 0xFC0AD314: 190*3447-3 -> 190*4071-3"),
+    # DFE_70 (1 site, base 0x63E1EE14)
+    ("dfe_70", 0x63E1EE30, 0x0027F060, 0x002F2CE0, "DFE_70 0xFC0A7018: 760*3444 -> 760*4068"),
+)
+
+# Rear LCD & EVF 3:2 Desqueeze sites in VphCalcPanelAutoAspectBars (dd8f8d0c VAs, 2 x U16).
+# See docs/avcam-map/og-lcd-desqueeze-spec.md.
+LCD_DESQUEEZE_SITES: Tuple[Tuple[int, int, int, str], ...] = (
+    (
+        0x63D86E2C,
+        0xD007,
+        0xD005,
+        "vph_lcd_169_to_32: beq LCD_169 -> beq LCD_32 (540x480, hbar 25,25)",
+    ),
+    (
+        0x63D86E46,
+        0xD003,
+        0xD005,
+        "vph_evf_169_to_32: beq EVF_169 -> beq EVF_32 (EVF 1024x682, 4:3 640x428)",
+    ),
+)
+
+# Mode 10 PAL 25p lockstep timing (660x2180 -> 600x2400 = 1,440,000 exact 25.000p)
+MODE10_PAL_25P_STOCK_HV: Tuple[int, int] = (660, 2180)
+MODE10_PAL_25P_PATCHED_HV: Tuple[int, int] = (600, 2400)
+
+# Unified OpenGate v4 group mask bits (bitmask of OG_GRP_* flags)
+OG_GRP_4K_6K = 1 << 0            # Tier 1: 4K 6K-FullGate (Patch B v4, 209 sites with DFE + SyncRCCalc)
+OG_GRP_4K_5K1 = 1 << 1           # Tier 2: 4K 5.1K-Safe (1-site post-RSZ6K SyncRCCalc tbb[0] 3:2 crop, 0 FE bytes)
+OG_GRP_HD_M10_CORE = 1 << 2      # Tier 3: HD M10 drive-key exits (all 9 24p + 25p + 30p/60p) + S-Ele guard
+OG_GRP_HD_M10_UNCROP = 1 << 3    # Tier 3: Patch A v4 CamCore 0x44 uncrop + ExlHelper aspect + col 12 Y_START/Y_SIZE
+OG_GRP_HD_M10_24P_TIME = 1 << 4  # Tier 3: Mode 10 24p lockstep timing (TIMING_NTSC[10] + rt_t14[10] 1820->2275)
+OG_GRP_HD_SYNCRCCALC = 1 << 5    # Tier 3 optional: SyncRCCalc full-frame no-crop bypass (0xD01E -> 0xBF00)
+OG_GRP_HD_M10_25P_TIME = 1 << 6  # Tier 3: Mode 10 PAL 25p lockstep timing (TIMING_PAL[10] + rt_t14[10] 660x2180->600x2400)
+OG_GRP_LCD_DESQUEEZE = 1 << 7    # Display: Rear LCD & EVF 3:2 LiveView desqueeze (VphCalcPanelAutoAspectBars, 2 sites)
+OG_GRP_ALL = (
+    OG_GRP_4K_6K
+    | OG_GRP_4K_5K1
+    | OG_GRP_HD_M10_CORE
+    | OG_GRP_HD_M10_UNCROP
+    | OG_GRP_HD_M10_24P_TIME
+    | OG_GRP_HD_SYNCRCCALC
+    | OG_GRP_HD_M10_25P_TIME
+    | OG_GRP_LCD_DESQUEEZE
+)
+
+LIBMPR_REF_BASE = 0x07144000
+LIBMPR_TKHD_PROLOGUE_HEX = "2de9f04fb7b004af4ff00008"
+LIBMPR_TKHD_PROLOGUE_BYTES = bytes.fromhex(LIBMPR_TKHD_PROLOGUE_HEX)
+
+SiteKind = Literal["U8", "U16", "U32", "BYTES"]
+
+
+@dataclass(frozen=True)
+class TargetPin:
+    """Pinned firmware identity for deterministic OpenGate v3 C-header generation."""
+
+    name: str
+    description: str
+    avcam_build_id: str
+    avcam_sha256: str
+    avcam_size: int
+    oril_pa: int
+    oril_data_va: int
+    oril_data_sz: int
+    libmpr_sha256: str
+    libmpr_ref_base: int
+    libmpr_tkhd_hook_off: int
+    libmpr_tkhd_hook_va: int
+    libmpr_tkhd_ret_va: int
+    libmpr_tkhd_prologue: str
+    avcam_rel_path: Path
+    libmpr_rel_path: Path
+
+
+TARGET_PINS: Dict[str, TargetPin] = {
+    "ilce_6400": TargetPin(
+        name="ilce_6400",
+        description="ILCE-6400 2.00 captured camera (8.2.6.0)",
+        avcam_build_id="dd8f8d0c",
+        avcam_sha256=AVCAM_SHA256,
+        avcam_size=AVCAM_SIZE,
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        libmpr_sha256="bb31351cbd546d88e8ff9bef006db75bd1dabfe3d2f67f359f04155cff9ab8af",
+        libmpr_ref_base=LIBMPR_REF_BASE,
+        libmpr_tkhd_hook_off=0x00827B24,
+        libmpr_tkhd_hook_va=LIBMPR_REF_BASE + 0x00827B24,
+        libmpr_tkhd_ret_va=LIBMPR_REF_BASE + 0x00827B24 + 12 + 1,
+        libmpr_tkhd_prologue=LIBMPR_TKHD_PROLOGUE_HEX,
+        avcam_rel_path=Path("artifacts") / "hardware" / "av-cam-camera-original.bin",
+        libmpr_rel_path=Path("artifacts") / "dumps" / "a6400-live-lib" / "libmpr.so",
+    ),
+    "ilce_6400_8257": TargetPin(
+        name="ilce_6400_8257",
+        description="ILCE-6400 2.00 retail / QEMU (8.2.5.7)",
+        avcam_build_id="90d515cf",
+        avcam_sha256="90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e",
+        avcam_size=16_674_456,
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=0x644D3380,
+        oril_data_sz=0x000CEE64,
+        libmpr_sha256="40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+        libmpr_ref_base=LIBMPR_REF_BASE,
+        libmpr_tkhd_hook_off=0x00836FA4,
+        libmpr_tkhd_hook_va=LIBMPR_REF_BASE + 0x00836FA4,
+        libmpr_tkhd_ret_va=LIBMPR_REF_BASE + 0x00836FA4 + 12 + 1,
+        libmpr_tkhd_prologue=LIBMPR_TKHD_PROLOGUE_HEX,
+        avcam_rel_path=Path("artifacts") / "qemu-a6400" / "capture-20261117" / "run" / "av-cam.bin",
+        libmpr_rel_path=(
+            Path("firmware")
+            / "extracted_a6400"
+            / "firmware.tar_unpacked"
+            / "0700_part_image"
+            / "dev"
+            / "nflasha15_unpacked"
+            / "lib"
+            / "libmpr.so"
+        ),
+    ),
+}
+
+
+@dataclass(frozen=True)
+class UnifiedPatchEntry:
+    """Single scalar entry in the generated OpenGate v3 C patch table."""
+
+    pa: int
+    stock: int
+    patched: int
+    width: int
+    optional: int
+    group_mask: int
+    note: str = ""
+
+    @property
+    def va(self) -> int:
+        return self.pa + AVCAM_PHYS_DELTA
 
 
 @dataclass(frozen=True)
@@ -177,17 +376,17 @@ class PatchSpec:
     sites: Tuple[PatchSite, ...]
 
 
-def resolve_dd8f8d0c_path() -> Path:
-    """Locate ``artifacts/hardware/av-cam-camera-original.bin`` across main or worktree checkouts."""
-    env_path = os.environ.get("A6400_AVCAM_DD8F8D0C")
-    if env_path:
-        p = Path(env_path)
-        if p.is_file():
-            return p
+def _resolve_repo_path(rel_path: Path, env_var: Optional[str] = None) -> Path:
+    """Resolve a repository-relative path across main checkout or git worktrees."""
+    if env_var:
+        env_path = os.environ.get(env_var)
+        if env_path:
+            p = Path(env_path)
+            if p.exists():
+                return p
 
-    rel = Path("artifacts") / "hardware" / "av-cam-camera-original.bin"
-    direct = PROJECT_ROOT / rel
-    if direct.is_file():
+    direct = PROJECT_ROOT / rel_path
+    if direct.exists():
         return direct
 
     try:
@@ -201,28 +400,83 @@ def resolve_dd8f8d0c_path() -> Path:
             common = Path(out)
             if not common.is_absolute():
                 common = (PROJECT_ROOT / common).resolve()
-            candidate = common.parent / rel
-            if candidate.is_file():
+            candidate = common.parent / rel_path
+            if candidate.exists():
                 return candidate
     except (OSError, subprocess.CalledProcessError):
         pass
 
-    raise FileNotFoundError(f"Could not locate {rel} (set A6400_AVCAM_DD8F8D0C if outside repo)")
+    hint = f" (set {env_var} if outside repo)" if env_var else ""
+    raise FileNotFoundError(f"Could not locate {rel_path}{hint}")
+
+
+def resolve_dd8f8d0c_path() -> Path:
+    """Locate ``artifacts/hardware/av-cam-camera-original.bin`` across main or worktree checkouts."""
+    return _resolve_repo_path(
+        Path("artifacts") / "hardware" / "av-cam-camera-original.bin",
+        env_var="A6400_AVCAM_DD8F8D0C",
+    )
+
+
+def resolve_target_avcam_path(target: str) -> Path:
+    """Locate the pinned ``av-cam.bin`` image for ``target``."""
+    pin = get_target_pin(target)
+    env_var = "A6400_AVCAM_DD8F8D0C" if target == "ilce_6400" else "A6400_AVCAM_90D515CF"
+    return _resolve_repo_path(pin.avcam_rel_path, env_var=env_var)
+
+
+def resolve_target_libmpr_path(target: str) -> Path:
+    """Locate the pinned ``libmpr.so`` binary for ``target``."""
+    pin = get_target_pin(target)
+    return _resolve_repo_path(pin.libmpr_rel_path)
+
+
+def get_target_pin(target: str) -> TargetPin:
+    """Return pinned firmware identity for ``target`` (fail-closed on unknown targets)."""
+    if target not in TARGET_PINS:
+        supported = ", ".join(sorted(TARGET_PINS))
+        raise ValueError(f"Unsupported target {target!r} (supported: {supported})")
+    return TARGET_PINS[target]
+
+
+def verify_oril_for_target(image: bytes, target: str) -> None:
+    """Verify ``image`` matches the pinned SHA-256, size, and ORIL header for ``target``."""
+    pin = get_target_pin(target)
+    if len(image) != pin.avcam_size:
+        raise ValueError(f"{target}: unexpected av-cam.bin size: {len(image)} != {pin.avcam_size}")
+    digest = hashlib.sha256(image).hexdigest()
+    if digest != pin.avcam_sha256:
+        raise ValueError(f"{target}: av-cam.bin SHA-256 mismatch: {digest} != {pin.avcam_sha256}")
+    m0, m1, ver = struct.unpack_from("<III", image, 0x00)
+    if (m0, m1, ver) != (ORIL_MAGIC_0, ORIL_MAGIC_1, ORIL_VERSION):
+        raise ValueError(f"{target}: unexpected ORIL header: ({m0:#x}, {m1:#x}, {ver:#x})")
+    _zero, data_va, data_sz = struct.unpack_from("<III", image, 0xB4)
+    if (data_va, data_sz) != (pin.oril_data_va, pin.oril_data_sz):
+        raise ValueError(
+            f"{target}: unexpected ORIL data identity: ({data_va:#x}, {data_sz:#x}) != "
+            f"({pin.oril_data_va:#x}, {pin.oril_data_sz:#x})"
+        )
+
+
+def verify_libmpr_for_target(libmpr_bytes: bytes, target: str) -> None:
+    """Verify ``libmpr.so`` SHA-256 and 12-byte ``tkhd`` serializer prologue for ``target``."""
+    pin = get_target_pin(target)
+    digest = hashlib.sha256(libmpr_bytes).hexdigest()
+    if digest != pin.libmpr_sha256:
+        raise ValueError(f"{target}: libmpr.so SHA-256 mismatch: {digest} != {pin.libmpr_sha256}")
+    off = pin.libmpr_tkhd_hook_off
+    expected = bytes.fromhex(pin.libmpr_tkhd_prologue)
+    actual = libmpr_bytes[off : off + len(expected)]
+    if actual != expected:
+        raise ValueError(
+            f"{target}: libmpr.so prologue mismatch at +0x{off:06x}: "
+            f"got {actual.hex()}, expected {expected.hex()}"
+        )
 
 
 def verify_oril_dd8f8d0c(image: bytes) -> None:
     """Verify ``image`` matches ``dd8f8d0c...`` and its ORIL header identity."""
-    if len(image) != AVCAM_SIZE:
-        raise ValueError(f"Unexpected av-cam.bin size: {len(image)} != {AVCAM_SIZE}")
-    digest = hashlib.sha256(image).hexdigest()
-    if digest != AVCAM_SHA256:
-        raise ValueError(f"SHA-256 mismatch: {digest} != {AVCAM_SHA256}")
-    m0, m1, ver = struct.unpack_from("<III", image, 0x00)
-    if (m0, m1, ver) != (ORIL_MAGIC_0, ORIL_MAGIC_1, ORIL_VERSION):
-        raise ValueError(f"Unexpected ORIL header: ({m0:#x}, {m1:#x}, {ver:#x})")
-    _zero, data_va, data_sz = struct.unpack_from("<III", image, 0xB4)
-    if (data_va, data_sz) != (ORIL_DATA_VA, ORIL_DATA_SZ):
-        raise ValueError(f"Unexpected ORIL data identity: ({data_va:#x}, {data_sz:#x})")
+    verify_oril_for_target(image, "ilce_6400")
 
 
 def _compute_fe_value(offset: int, stock_val: int, dy: int) -> int:
@@ -468,6 +722,89 @@ def build_patch_b_v2_spec(image: bytes, *, include_bss: bool = True) -> PatchSpe
     return spec
 
 
+def build_patch_b_v3_spec(image: bytes, *, include_bss: bool = True) -> PatchSpec:
+    """Build Patch B v3 (6K Full-Gate ``6000x4000`` + ``SyncRCCalc`` bypass, 177 sites)."""
+    v2_spec = build_patch_b_v2_spec(image, include_bss=include_bss)
+    syncrc_spec = build_syncrccalc_bypass_spec(image)
+    sites: List[PatchSite] = list(v2_spec.sites) + list(syncrc_spec.sites)
+
+    spec = PatchSpec(
+        name="patch_b_v3_6k_full_gate",
+        description=(
+            "Patch B v3: 6K Full-Gate 6000x4000 -> 3840x2160 with 3:2 output_aspect "
+            "and SyncRCCalc full-frame no-crop bypass (176 v2 sites + 1 SyncRCCalc)"
+        ),
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=tuple(sites),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
+def build_patch_b_v4_spec(image: bytes, *, include_bss: bool = True) -> PatchSpec:
+    """Build Patch B v4 (6K Full-Gate ``6000x4000`` + ``SyncRCCalc`` + 32 DFE U32 sites, 209 sites)."""
+    v3_spec = build_patch_b_v3_spec(image, include_bss=include_bss)
+    sites: List[PatchSite] = list(v3_spec.sites)
+
+    for grp, va, stock_u32, patched_u32, note in PATCH_B_V4_DFE_SITES:
+        sites.append(
+            PatchSite(
+                group=grp,
+                kind="U32",
+                va=va,
+                stock=struct.pack("<I", stock_u32),
+                patched=struct.pack("<I", patched_u32),
+                note=note,
+            )
+        )
+
+    spec = PatchSpec(
+        name="patch_b_v4_6k_full_gate",
+        description=(
+            "Patch B v4: 6K Full-Gate 6000x4000 -> 3840x2160 with 3:2 output_aspect, "
+            "SyncRCCalc bypass, and 32 DFE sub-table timing/active-line sites "
+            "(DrvSGC1 + Ifmt0 + Ifmt1 + DFE_D6 + DFE_70; 209 sites total)"
+        ),
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=tuple(sites),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
+def build_lcd_desqueeze_spec(image: bytes) -> PatchSpec:
+    """Build rear LCD & EVF 3:2 LiveView desqueeze spec (``VphCalcPanelAutoAspectBars``, 2 U16 sites)."""
+    verify_oril_dd8f8d0c(image)
+    sites = tuple(
+        PatchSite(
+            group="vph_lcd_desqueeze",
+            kind="U16",
+            va=va,
+            stock=struct.pack("<H", stock_u16),
+            patched=struct.pack("<H", patched_u16),
+            note=note,
+        )
+        for va, stock_u16, patched_u16, note in LCD_DESQUEEZE_SITES
+    )
+    spec = PatchSpec(
+        name="lcd_evf_desqueeze_3to2",
+        description=(
+            "Rear LCD & EVF 3:2 LiveView desqueeze in VphCalcPanelAutoAspectBars "
+            "(2 U16 beq target redirects: LCD 640x480->540x480 hbar 25,25; EVF 1024x576->1024x682 vbar 43,43)"
+        ),
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=sites,
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
 def build_patch_a_spec(image: bytes, *, include_bss: bool = True) -> PatchSpec:
     """Build Patch A (Anamorphic 3:2 in ``1920x1080`` via Mode 10) ``ram_patch_ctl`` spec."""
     verify_oril_dd8f8d0c(image)
@@ -631,12 +968,197 @@ def build_patch_a_spec(image: bytes, *, include_bss: bool = True) -> PatchSpec:
     return spec
 
 
+def build_tier2_5k1_safe_spec(
+    image: bytes,
+    *,
+    extra_sites: Sequence[PatchSite] = (),
+) -> PatchSpec:
+    """Build Tier 2 (4K 5.1K-Safe, 1-site ``SyncRCCalc`` ``tbb[0]`` 3:2 crop) spec for ``dd8f8d0c``.
+
+    Zero-stutter, zero-seam post-``RSZ6K`` horizontal 3:2 crop
+    (``6000x3376 -> 5063x3376 -> 3840x2160`` + ``tkhd 3840x2560``):
+    1 ``U16`` site at ``0x6392F5AA`` (``0x1612 -> 0x160C``) redirecting ``SyncRCCalc`` aspect
+    case ``0`` (16:9) to case ``2`` (3:2). Touches ``0`` bytes in ``fe_rec_0a``/``fe_rec_19`` and
+    has zero overlap with ``OG_GRP_4K_6K`` or ``OG_GRP_HD_*``.
+    """
+    verify_oril_dd8f8d0c(image)
+    sites: List[PatchSite] = [
+        PatchSite(
+            group="syncrccalc_tbb_3to2",
+            kind="U16",
+            va=SYNCRCCALC_TBB_4K_3TO2_VA,
+            stock=struct.pack("<H", SYNCRCCALC_TBB_4K_3TO2_STOCK),
+            patched=struct.pack("<H", SYNCRCCALC_TBB_4K_3TO2_PATCHED),
+            note="SyncRCCalc tbb[0] (16:9 -> 3:2): 0x1612 -> 0x160C (post-RSZ6K RC0_H/RC1_H 3:2 crop, 0 FE bytes)",
+        ),
+    ]
+
+    sites.extend(extra_sites)
+
+    spec = PatchSpec(
+        name="tier2_4k_5k1_safe",
+        description=(
+            "Tier 2: 4K 5.1K-Safe (1-site post-RSZ6K SyncRCCalc tbb[0] 3:2 crop, "
+            "0 bytes in fe_rec_0a/fe_rec_19, 5063x3376 -> 3840x2160)"
+        ),
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=tuple(sites),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
+def build_mode10_25p_pal_timing_spec(image: bytes, *, include_bss: bool = True) -> PatchSpec:
+    """Build Mode 10 PAL 25p lockstep timing spec (``660x2180 -> 600x2400``, 8 sites)."""
+    verify_oril_dd8f8d0c(image)
+    h0, v0 = MODE10_PAL_25P_STOCK_HV
+    h1, v1 = MODE10_PAL_25P_PATCHED_HV
+    sites: List[PatchSite] = []
+
+    mode10_pal_va = TIMING_PAL_VA + 10 * TIMING_ROM_STRIDE
+    for slot_off, slot_name in ((0x00, "hv1"), (0x0C, "hv2")):
+        sites.append(
+            PatchSite(
+                group="mode10_25p_timing_pal",
+                kind="U32",
+                va=mode10_pal_va + slot_off,
+                stock=struct.pack("<I", h0),
+                patched=struct.pack("<I", h1),
+                note=f"TIMING_PAL[10] {slot_name}.h {h0} -> {h1} (25p PAL)",
+            )
+        )
+        sites.append(
+            PatchSite(
+                group="mode10_25p_timing_pal",
+                kind="U32",
+                va=mode10_pal_va + slot_off + 4,
+                stock=struct.pack("<I", v0),
+                patched=struct.pack("<I", v1),
+                note=f"TIMING_PAL[10] {slot_name}.v {v0} -> {v1} (25p PAL)",
+            )
+        )
+
+    if include_bss:
+        mode10_t14_va = RT_T14_VA + 10 * RT_T14_STRIDE
+        for h_off, v_off, slot_name in (
+            (RT_T14_H1_OFF, RT_T14_V1_OFF, "hv1"),
+            (RT_T14_H2_OFF, RT_T14_V2_OFF, "hv2"),
+        ):
+            sites.append(
+                PatchSite(
+                    group="mode10_25p_rt_t14_bss",
+                    kind="U32",
+                    va=mode10_t14_va + h_off,
+                    stock=struct.pack("<I", h0),
+                    patched=struct.pack("<I", h1),
+                    is_bss=True,
+                    note=f"live .bss rt_t14[10] {slot_name}.h {h0} -> {h1} (25p PAL)",
+                )
+            )
+            sites.append(
+                PatchSite(
+                    group="mode10_25p_rt_t14_bss",
+                    kind="U32",
+                    va=mode10_t14_va + v_off,
+                    stock=struct.pack("<I", v0),
+                    patched=struct.pack("<I", v1),
+                    is_bss=True,
+                    note=f"live .bss rt_t14[10] {slot_name}.v {v0} -> {v1} (25p PAL)",
+                )
+            )
+
+    spec = PatchSpec(
+        name="mode10_25p_pal_timing",
+        description="Mode 10 PAL 25p lockstep timing (TIMING_PAL[10] + rt_t14[10] 660x2180 -> 600x2400)",
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=tuple(sites),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
+def build_syncrccalc_bypass_spec(image: bytes) -> PatchSpec:
+    """Build optional SyncRCCalc full-frame no-crop bypass spec (``0xD01E -> 0xBF00``)."""
+    verify_oril_dd8f8d0c(image)
+    spec = PatchSpec(
+        name="syncrccalc_nocrop_bypass",
+        description="SyncRCCalc.cpp full-frame no-crop bypass (beq -> nop at 0x6392F93E)",
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=(
+            PatchSite(
+                group="syncrccalc_nocrop",
+                kind="U16",
+                va=SYNCRCCALC_NOCROP_VA,
+                stock=struct.pack("<H", SYNCRCCALC_NOCROP_STOCK),
+                patched=struct.pack("<H", SYNCRCCALC_NOCROP_PATCHED),
+                note="SyncRCCalc.cpp full-frame no-crop bypass: 0xD01E (beq) -> 0xBF00 (nop)",
+            ),
+        ),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
+def build_patch_a_v4_spec(
+    image: bytes,
+    *,
+    include_bss: bool = True,
+    include_all_24p_exits: bool = True,
+    include_syncrccalc: bool = False,
+) -> PatchSpec:
+    """Build Tier 3 (HD M10 Full-FOV) Patch A v4 spec for ``dd8f8d0c``.
+
+    Extends ``build_patch_a_spec`` (37 sites) with the remaining 6 HD 24p exits in
+    ``0x63909DAC`` (all 9 HD 24p exits total, matching ``opengate_a3.c``), and
+    optionally appends the ``SyncRCCalc`` full-frame no-crop bypass site.
+    """
+    base = build_patch_a_spec(image, include_bss=include_bss)
+    sites: List[PatchSite] = list(base.sites)
+
+    if include_all_24p_exits:
+        for va, stock_u16, note in PATCH_A_EXTRA_24P_DRIVE_KEY_SITES:
+            sites.append(
+                PatchSite(
+                    group="hd_drive_key_mode10",
+                    kind="U16",
+                    va=va,
+                    stock=struct.pack("<H", stock_u16),
+                    patched=struct.pack("<H", 0x2044),
+                    note=note,
+                )
+            )
+
+    if include_syncrccalc:
+        sites.extend(build_syncrccalc_bypass_spec(image).sites)
+
+    spec = PatchSpec(
+        name="patch_a_v4_hd_m10_full_fov",
+        description=(
+            "Tier 3: Patch A v4 HD Mode 10 Full-FOV (all 9 HD 24p exits + 25p/30p, "
+            "CamCore 0x44 uncrop, col 12 Y_START/Y_SIZE, 24p lockstep timing, S-Ele guard)"
+        ),
+        oril_pa=AVCAM_PHYS_BASE,
+        oril_data_va=ORIL_DATA_VA,
+        oril_data_sz=ORIL_DATA_SZ,
+        sites=tuple(sites),
+    )
+    verify_spec_against_image(spec, image)
+    return spec
+
+
 def verify_spec_against_image(spec: PatchSpec, image: bytes) -> None:
-    """Verify every site's alignment, page bounds, and stock bytes against ``dd8f8d0c``."""
+    """Verify every site's alignment, page bounds, non-overlap, and stock bytes against ``dd8f8d0c``."""
     verify_oril_dd8f8d0c(image)
     if len(spec.sites) > RAM_PATCH_MAX_SITES:
         raise ValueError(f"Spec has {len(spec.sites)} sites > MAX_SITES ({RAM_PATCH_MAX_SITES})")
 
+    seen_bytes: Dict[int, int] = {}
     for idx, site in enumerate(spec.sites):
         n = len(site.stock)
         if n != len(site.patched) or n == 0 or n > RAM_PATCH_MAX_BYTES:
@@ -647,6 +1169,14 @@ def verify_spec_against_image(spec: PatchSpec, image: bytes) -> None:
             raise ValueError(f"Site {idx} U32 alignment/len error at PA 0x{site.pa:08x}")
         if (site.pa & 0xFFF) + n > 4096:
             raise ValueError(f"Site {idx} crosses 4 KiB page boundary at PA 0x{site.pa:08x}")
+
+        for b_off in range(n):
+            b_pa = site.pa + b_off
+            if b_pa in seen_bytes:
+                raise ValueError(
+                    f"Overlapping sites {seen_bytes[b_pa]} and {idx} at PA 0x{b_pa:08x}"
+                )
+            seen_bytes[b_pa] = idx
 
         off = site.file_offset
         if off < 0 or off + n > len(image):
@@ -743,3 +1273,504 @@ def apply_spec_to_image(image: bytearray, spec: PatchSpec, *, include_bss: bool 
         if cur != site.stock:
             raise ValueError(f"Refusing write at 0x{site.va:08x}: got {cur.hex()}, expected {site.stock.hex()}")
         image[off : off + len(site.patched)] = site.patched
+
+
+def _pack_scalar(value: int, width: int) -> bytes:
+    if width == 1:
+        return struct.pack("<B", value)
+    if width == 2:
+        return struct.pack("<H", value)
+    if width == 4:
+        return struct.pack("<I", value)
+    raise ValueError(f"Unsupported scalar width {width} (must be 1, 2, or 4)")
+
+
+def _unpack_scalar(raw: bytes) -> int:
+    width = len(raw)
+    if width == 1:
+        return raw[0]
+    if width == 2:
+        return struct.unpack("<H", raw)[0]
+    if width == 4:
+        return struct.unpack("<I", raw)[0]
+    raise ValueError(f"Unsupported scalar length {width} (must be 1, 2, or 4)")
+
+
+def _decompose_site_to_scalars(site: PatchSite, group_mask: int) -> List[UnifiedPatchEntry]:
+    """Decompose a ``PatchSite`` into aligned scalar entries with ``width`` in ``{1, 2, 4}``."""
+    n = len(site.stock)
+    if n != len(site.patched) or n == 0:
+        raise ValueError(f"Invalid site length {n} at PA 0x{site.pa:08x}")
+    opt = 1 if site.is_bss else 0
+
+    if n in (1, 2, 4):
+        if site.pa & (n - 1):
+            raise ValueError(f"Unaligned width-{n} site at PA 0x{site.pa:08x}")
+        st_v = _unpack_scalar(site.stock)
+        pt_v = _unpack_scalar(site.patched)
+        if st_v == pt_v:
+            raise ValueError(f"No-op site (stock == patched == {st_v:#x}) at PA 0x{site.pa:08x}")
+        return [
+            UnifiedPatchEntry(
+                pa=site.pa,
+                stock=st_v,
+                patched=pt_v,
+                width=n,
+                optional=opt,
+                group_mask=group_mask,
+                note=site.note,
+            )
+        ]
+
+    # Multi-byte block (e.g., CamCore 0x44 uncrop structs): split into aligned U32/U16/U8 chunks,
+    # omitting unchanged words so every table entry strictly has stock != patched.
+    out: List[UnifiedPatchEntry] = []
+    pos = 0
+    while pos < n:
+        cur_pa = site.pa + pos
+        rem = n - pos
+        if rem >= 4 and (cur_pa & 3) == 0:
+            w = 4
+        elif rem >= 2 and (cur_pa & 1) == 0:
+            w = 2
+        else:
+            w = 1
+        st_chunk = site.stock[pos : pos + w]
+        pt_chunk = site.patched[pos : pos + w]
+        if st_chunk != pt_chunk:
+            out.append(
+                UnifiedPatchEntry(
+                    pa=cur_pa,
+                    stock=_unpack_scalar(st_chunk),
+                    patched=_unpack_scalar(pt_chunk),
+                    width=w,
+                    optional=opt,
+                    group_mask=group_mask,
+                    note=f"{site.note} [+0x{pos:x}]",
+                )
+            )
+        pos += w
+
+    if not out:
+        raise ValueError(f"Multi-byte site at PA 0x{site.pa:08x} had zero changed bytes")
+    return out
+
+
+def _merge_and_validate_entries(entries: Sequence[UnifiedPatchEntry]) -> Tuple[UnifiedPatchEntry, ...]:
+    """Merge identical entries (OR-ing ``group_mask``) and enforce zero overlaps/page crossings.
+
+    Mutually exclusive ``optional == 1`` ``.bss`` variants at the exact same ``(pa, width)``
+    with disjoint ``group_mask`` and disjoint ``{stock, patched}`` value sets (such as
+    NTSC 24p vs PAL 25p ``rt_t14[10]``) are permitted and emitted in deterministic
+    ``(pa, group_mask)`` order; all other conflicts or partial overlaps fail closed.
+    """
+    by_pa: Dict[int, List[UnifiedPatchEntry]] = {}
+    for e in entries:
+        if e.width not in (1, 2, 4):
+            raise ValueError(f"Invalid width {e.width} at PA 0x{e.pa:08x}")
+        if e.pa & (e.width - 1):
+            raise ValueError(f"Unaligned width-{e.width} entry at PA 0x{e.pa:08x}")
+        if (e.pa & 0xFFF) + e.width > 4096:
+            raise ValueError(f"Entry crosses 4 KiB page boundary at PA 0x{e.pa:08x} (width={e.width})")
+        if e.optional not in (0, 1):
+            raise ValueError(f"Invalid optional flag {e.optional} at PA 0x{e.pa:08x}")
+        if e.group_mask == 0 or (e.group_mask & ~0xFFFF):
+            raise ValueError(f"Invalid group_mask 0x{e.group_mask:x} at PA 0x{e.pa:08x}")
+        if e.stock == e.patched:
+            raise ValueError(f"No-op entry (stock == patched == 0x{e.stock:x}) at PA 0x{e.pa:08x}")
+        max_val = (1 << (8 * e.width)) - 1
+        if not (0 <= e.stock <= max_val and 0 <= e.patched <= max_val):
+            raise ValueError(f"Value out of range for width-{e.width} at PA 0x{e.pa:08x}")
+
+        bucket = by_pa.setdefault(e.pa, [])
+        merged = False
+        for i, prev in enumerate(bucket):
+            if (prev.width, prev.stock, prev.patched, prev.optional) == (
+                e.width,
+                e.stock,
+                e.patched,
+                e.optional,
+            ):
+                bucket[i] = UnifiedPatchEntry(
+                    pa=prev.pa,
+                    stock=prev.stock,
+                    patched=prev.patched,
+                    width=prev.width,
+                    optional=prev.optional,
+                    group_mask=prev.group_mask | e.group_mask,
+                    note=prev.note,
+                )
+                merged = True
+                break
+        if not merged:
+            for prev in bucket:
+                if not (
+                    prev.optional == 1
+                    and e.optional == 1
+                    and prev.width == e.width
+                    and (prev.group_mask & e.group_mask) == 0
+                    and {prev.stock, prev.patched}.isdisjoint({e.stock, e.patched})
+                ):
+                    raise ValueError(
+                        f"Conflicting entries at PA 0x{e.pa:08x}: "
+                        f"({prev.width}, {prev.stock:#x}->{prev.patched:#x}, opt={prev.optional}) vs "
+                        f"({e.width}, {e.stock:#x}->{e.patched:#x}, opt={e.optional})"
+                    )
+            bucket.append(e)
+
+    ordered: List[UnifiedPatchEntry] = []
+    for pa in sorted(by_pa):
+        ordered.extend(sorted(by_pa[pa], key=lambda item: item.group_mask))
+
+    seen_bytes: Dict[int, Tuple[int, int]] = {}
+    for e in ordered:
+        for b_off in range(e.width):
+            b_pa = e.pa + b_off
+            prev_span = seen_bytes.get(b_pa)
+            if prev_span is not None and prev_span != (e.pa, e.width):
+                raise ValueError(
+                    f"Overlapping entries at PA 0x{b_pa:08x} "
+                    f"(0x{prev_span[0]:08x} and 0x{e.pa:08x})"
+                )
+            seen_bytes[b_pa] = (e.pa, e.width)
+    return tuple(ordered)
+
+
+def verify_unified_entries_against_image(
+    entries: Sequence[UnifiedPatchEntry],
+    image: bytes,
+    target: str,
+) -> None:
+    """Fail-closed verification of all unified C-table entries against a pinned ``av-cam.bin``."""
+    verify_oril_for_target(image, target)
+    _merge_and_validate_entries(entries)
+
+    for idx, e in enumerate(entries):
+        off = e.va - AVCAM_ORIL_BASE
+        if off < 0 or off + e.width > len(image):
+            raise ValueError(f"{target}: entry {idx} VA 0x{e.va:08x} outside av-cam.bin")
+        actual = image[off : off + e.width]
+        if e.optional:
+            if actual != b"\x00" * e.width:
+                raise ValueError(
+                    f"{target}: BSS entry {idx} at PA 0x{e.pa:08x} is non-zero in file: {actual.hex()}"
+                )
+        else:
+            expected = _pack_scalar(e.stock, e.width)
+            if actual != expected:
+                raise ValueError(
+                    f"{target}: stock mismatch at entry {idx} (PA 0x{e.pa:08x}, {e.note}): "
+                    f"file={actual.hex()}, expected={expected.hex()}"
+                )
+
+
+def _load_xbuild_translator_dd8f_to_90d5():
+    """Load ``avcam_xbuild.Translator`` mapping ``dd8f8d0c`` (8.2.6.0) -> ``90d515cf`` (8.2.5.7)."""
+    from tools.research import avcam_xbuild as xbuild
+
+    xb_dir = _resolve_repo_path(Path("artifacts") / "analysis" / "avcam-xbuild")
+    old_img = resolve_target_avcam_path("ilce_6400_8257")
+    old_db = _resolve_repo_path(Path("artifacts") / "analysis" / "avcam-map" / "avcam_map.sqlite")
+    new_img = resolve_target_avcam_path("ilce_6400")
+    new_db = _resolve_repo_path(Path("artifacts") / "analysis" / "avcam-map-dd8f8d0c" / "avcam_map.sqlite")
+
+    old = xbuild.Build.load(old_img, old_db, xbuild.OLD_SHA256)
+    new = xbuild.Build.load(new_img, new_db, xbuild.NEW_SHA256)
+    pairs: Dict[int, int] = {}
+    anchors: Dict[int, int] = {}
+    for line in (xb_dir / "function_pairs.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        a, b, *_ = line.split("\t")
+        pairs[int(a, 16)] = int(b, 16)
+    for line in (xb_dir / "data_anchors.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+        a, b = line.split("\t")
+        anchors[int(a, 16)] = int(b, 16)
+    return xbuild.Translator(new, old, xbuild.invert(pairs), xbuild.invert(anchors))
+
+
+def _patch_a_group_mask(site: PatchSite) -> int:
+    if site.group in ("hd_drive_key_mode10", "s_ele_guard"):
+        return OG_GRP_HD_M10_CORE
+    if site.group in (
+        "exl_calc_crop_aspect",
+        "camcore_mode10_uncrop",
+        "camcore_mode10_uncrop_tail",
+        "imx284_reglist_col12",
+    ):
+        return OG_GRP_HD_M10_UNCROP
+    if site.group in ("mode10_24p_timing_ntsc", "mode10_24p_rt_t14_bss"):
+        return OG_GRP_HD_M10_24P_TIME
+    if site.group == "syncrccalc_nocrop":
+        return OG_GRP_HD_SYNCRCCALC
+    raise ValueError(f"Unmapped Patch A site group: {site.group!r}")
+
+
+def build_unified_entries(
+    target: str,
+    *,
+    include_bss: bool = True,
+    extra_tier2_sites: Sequence[PatchSite] = (),
+    dd8f_image: Optional[bytes] = None,
+    target_image: Optional[bytes] = None,
+    translator=None,
+    verify_libmpr: bool = True,
+    libmpr_bytes: Optional[bytes] = None,
+) -> Tuple[UnifiedPatchEntry, ...]:
+    """Build and fail-closed verify the unified OpenGate v3 scalar patch table for ``target``."""
+    get_target_pin(target)
+
+    if dd8f_image is None:
+        dd8f_image = resolve_target_avcam_path("ilce_6400").read_bytes()
+    verify_oril_for_target(dd8f_image, "ilce_6400")
+
+    spec_t1 = build_patch_b_v4_spec(dd8f_image, include_bss=include_bss)
+    spec_t2 = build_tier2_5k1_safe_spec(dd8f_image, extra_sites=extra_tier2_sites)
+    spec_t3 = build_patch_a_v4_spec(
+        dd8f_image,
+        include_bss=include_bss,
+        include_all_24p_exits=True,
+        include_syncrccalc=False,
+    )
+    spec_25p = build_mode10_25p_pal_timing_spec(dd8f_image, include_bss=include_bss)
+    spec_syncrc = build_syncrccalc_bypass_spec(dd8f_image)
+    spec_lcd = build_lcd_desqueeze_spec(dd8f_image)
+
+    raw_entries: List[UnifiedPatchEntry] = []
+    for s in spec_t1.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, OG_GRP_4K_6K))
+    for s in spec_t2.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, OG_GRP_4K_5K1))
+    for s in spec_t3.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, _patch_a_group_mask(s)))
+    for s in spec_25p.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, OG_GRP_HD_M10_25P_TIME))
+    for s in spec_syncrc.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, OG_GRP_HD_SYNCRCCALC))
+    for s in spec_lcd.sites:
+        raw_entries.extend(_decompose_site_to_scalars(s, OG_GRP_LCD_DESQUEEZE))
+
+    canonical = _merge_and_validate_entries(raw_entries)
+    verify_unified_entries_against_image(canonical, dd8f_image, "ilce_6400")
+
+    if target == "ilce_6400":
+        final_entries = canonical
+    elif target == "ilce_6400_8257":
+        if translator is None:
+            translator = _load_xbuild_translator_dd8f_to_90d5()
+        if target_image is None:
+            target_image = translator.new.image
+        translated: List[UnifiedPatchEntry] = []
+        unmatched: List[str] = []
+        for e in canonical:
+            tr = translator.translate(e.va)
+            if tr.new is None:
+                unmatched.append(f"PA 0x{e.pa:08x} ({e.note}: {tr.method})")
+                continue
+            dst_pa = tr.new - AVCAM_PHYS_DELTA
+            translated.append(
+                UnifiedPatchEntry(
+                    pa=dst_pa,
+                    stock=e.stock,
+                    patched=e.patched,
+                    width=e.width,
+                    optional=e.optional,
+                    group_mask=e.group_mask,
+                    note=e.note,
+                )
+            )
+        if unmatched:
+            raise ValueError(
+                f"Fail-closed: {len(unmatched)} unmatched site(s) translating "
+                f"ilce_6400 -> ilce_6400_8257: " + "; ".join(unmatched[:10])
+            )
+        final_entries = _merge_and_validate_entries(translated)
+        verify_unified_entries_against_image(final_entries, target_image, "ilce_6400_8257")
+    else:
+        raise ValueError(f"Unsupported target {target!r}")
+
+    if verify_libmpr:
+        if libmpr_bytes is None:
+            libmpr_bytes = resolve_target_libmpr_path(target).read_bytes()
+        verify_libmpr_for_target(libmpr_bytes, target)
+
+    return final_entries
+
+
+def _format_group_mask_expr(mask: int) -> str:
+    parts: List[str] = []
+    for bit, name in (
+        (OG_GRP_4K_6K, "OG_GRP_4K_6K"),
+        (OG_GRP_4K_5K1, "OG_GRP_4K_5K1"),
+        (OG_GRP_HD_M10_CORE, "OG_GRP_HD_M10_CORE"),
+        (OG_GRP_HD_M10_UNCROP, "OG_GRP_HD_M10_UNCROP"),
+        (OG_GRP_HD_M10_24P_TIME, "OG_GRP_HD_M10_24P_TIME"),
+        (OG_GRP_HD_SYNCRCCALC, "OG_GRP_HD_SYNCRCCALC"),
+        (OG_GRP_HD_M10_25P_TIME, "OG_GRP_HD_M10_25P_TIME"),
+        (OG_GRP_LCD_DESQUEEZE, "OG_GRP_LCD_DESQUEEZE"),
+    ):
+        if mask & bit:
+            parts.append(name)
+    return " | ".join(parts) if parts else f"0x{mask:04x}u"
+
+
+def _format_scalar_hex(val: int, width: int) -> str:
+    digits = width * 2
+    return f"0x{val:0{digits}x}u"
+
+
+def export_c_header(
+    target: str,
+    *,
+    out_path: Optional[Path] = None,
+    include_bss: bool = True,
+    extra_tier2_sites: Sequence[PatchSite] = (),
+    dd8f_image: Optional[bytes] = None,
+    target_image: Optional[bytes] = None,
+    translator=None,
+    verify_libmpr: bool = True,
+    libmpr_bytes: Optional[bytes] = None,
+) -> str:
+    """Generate a deterministic, self-contained OpenGate v3 C header for ``target``."""
+    pin = get_target_pin(target)
+    entries = build_unified_entries(
+        target,
+        include_bss=include_bss,
+        extra_tier2_sites=extra_tier2_sites,
+        dd8f_image=dd8f_image,
+        target_image=target_image,
+        translator=translator,
+        verify_libmpr=verify_libmpr,
+        libmpr_bytes=libmpr_bytes,
+    )
+
+    cnt_4k_6k = sum(1 for e in entries if e.group_mask & OG_GRP_4K_6K)
+    cnt_4k_5k1 = sum(1 for e in entries if e.group_mask & OG_GRP_4K_5K1)
+    cnt_hd_core = sum(1 for e in entries if e.group_mask & OG_GRP_HD_M10_CORE)
+    cnt_hd_uncrop = sum(1 for e in entries if e.group_mask & OG_GRP_HD_M10_UNCROP)
+    cnt_hd_24p = sum(1 for e in entries if e.group_mask & OG_GRP_HD_M10_24P_TIME)
+    cnt_hd_syncrc = sum(1 for e in entries if e.group_mask & OG_GRP_HD_SYNCRCCALC)
+    cnt_hd_25p = sum(1 for e in entries if e.group_mask & OG_GRP_HD_M10_25P_TIME)
+    cnt_lcd_desq = sum(1 for e in entries if e.group_mask & OG_GRP_LCD_DESQUEEZE)
+
+    lines: List[str] = [
+        "/* Auto-generated by src/a6400/avcam/og_patch_specs.py (fail-closed). Do not edit manually. */",
+        f"/* Target: {pin.name} -- {pin.description} */",
+        f"/* av-cam.bin ({pin.avcam_build_id}) SHA-256: {pin.avcam_sha256} */",
+        f"/* libmpr.so SHA-256: {pin.libmpr_sha256} */",
+        "#ifndef OG_GENERATED_TABLES_H",
+        "#define OG_GENERATED_TABLES_H",
+        "",
+        f'#define OG_TARGET_NAME           "{pin.name}"',
+        f'#define OG_AVCAM_SHA256          "{pin.avcam_sha256}"',
+        f'#define OG_LIBMPR_SHA256         "{pin.libmpr_sha256}"',
+        "",
+        f"#define AVCAM_PHYS_BASE          0x{pin.oril_pa:08X}u",
+        f"#define ORIL_MAGIC_0             0x{ORIL_MAGIC_0:08X}u",
+        f"#define ORIL_MAGIC_1             0x{ORIL_MAGIC_1:08X}u",
+        f"#define ORIL_VERSION             0x{ORIL_VERSION:08X}u",
+        f"#define ORIL_DATA_VA_EXP         0x{pin.oril_data_va:08X}u",
+        f"#define ORIL_DATA_SZ_EXP         0x{pin.oril_data_sz:08X}u",
+        "",
+        f"#define LIBMPR_REF_BASE          0x{pin.libmpr_ref_base:08X}u",
+        f"#define LIBMPR_TKHD_HOOK_OFF     0x{pin.libmpr_tkhd_hook_off:08X}u",
+        f"#define LIBMPR_TKHD_HOOK_VA      0x{pin.libmpr_tkhd_hook_va:08X}u",
+        f"#define LIBMPR_TKHD_RET_VA       0x{pin.libmpr_tkhd_ret_va:08X}u",
+        f'#define LIBMPR_TKHD_PROLOGUE     "{pin.libmpr_tkhd_prologue}"',
+        f"#define LIBMPR_TKHD_PROLOGUE_LEN {len(pin.libmpr_tkhd_prologue) // 2}u",
+        "",
+        "/* Patch group bitmasks (select one 4K tier and/or one HD tier cleanly). */",
+        "#define OG_GRP_4K_6K             (1u << 0) /* Tier 1: 4K 6K-FullGate (Patch B v4, 209 sites) */",
+        "#define OG_GRP_4K_5K1            (1u << 1) /* Tier 2: 4K 5.1K-Safe (1-site post-RSZ6K SyncRCCalc tbb[0] 3:2 crop, 0 FE bytes) */",
+        "#define OG_GRP_HD_M10_CORE       (1u << 2) /* Tier 3: HD M10 drive-key exits + S-Ele guard */",
+        "#define OG_GRP_HD_M10_UNCROP     (1u << 3) /* Tier 3: Patch A v4 CamCore 0x44 uncrop + aspect + col 12 */",
+        "#define OG_GRP_HD_M10_24P_TIME   (1u << 4) /* Tier 3: Mode 10 24p lockstep timing (1820 -> 2275) */",
+        "#define OG_GRP_HD_SYNCRCCALC     (1u << 5) /* Tier 3 optional: SyncRCCalc full-frame no-crop bypass */",
+        "#define OG_GRP_HD_M10_25P_TIME   (1u << 6) /* Tier 3: Mode 10 PAL 25p lockstep timing (660x2180 -> 600x2400) */",
+        "#define OG_GRP_LCD_DESQUEEZE     (1u << 7) /* Display: Rear LCD & EVF 3:2 LiveView desqueeze (2 sites) */",
+        "",
+        "#define OG_GRP_HD_PATCH_A_V4     (OG_GRP_HD_M10_CORE | OG_GRP_HD_M10_UNCROP)",
+        "#define OG_GRP_HD_A3_SYNCRC      (OG_GRP_HD_M10_CORE | OG_GRP_HD_SYNCRCCALC)",
+        "#define OG_GRP_HD_COMBINED       (OG_GRP_HD_M10_CORE | OG_GRP_HD_M10_UNCROP | OG_GRP_HD_SYNCRCCALC)",
+        f"#define OG_GRP_ALL               0x{OG_GRP_ALL:04X}u",
+        "",
+        f"#define OG_PATCH_COUNT                 {len(entries)}u",
+        f"#define OG_PATCH_COUNT_4K_6K           {cnt_4k_6k}u",
+        f"#define OG_PATCH_COUNT_4K_5K1          {cnt_4k_5k1}u",
+        f"#define OG_PATCH_COUNT_HD_M10_CORE     {cnt_hd_core}u",
+        f"#define OG_PATCH_COUNT_HD_M10_UNCROP   {cnt_hd_uncrop}u",
+        f"#define OG_PATCH_COUNT_HD_M10_24P_TIME {cnt_hd_24p}u",
+        f"#define OG_PATCH_COUNT_HD_SYNCRCCALC   {cnt_hd_syncrc}u",
+        f"#define OG_PATCH_COUNT_HD_M10_25P_TIME {cnt_hd_25p}u",
+        f"#define OG_PATCH_COUNT_LCD_DESQUEEZE   {cnt_lcd_desq}u",
+        "",
+        "#ifndef __ASSEMBLER__",
+        "#include <stdint.h>",
+        "",
+        "typedef struct {",
+        "    uint32_t pa;",
+        "    uint32_t stock;",
+        "    uint32_t patched;",
+        "    uint8_t  width;      /* 1, 2, or 4 bytes */",
+        "    uint8_t  optional;   /* 1 for runtime .bss slots that may be 0 pre-init */",
+        "    uint16_t group_mask; /* bitmask of OG_GRP_* flags */",
+        "} og_patch_entry_t;",
+        "",
+        "#ifndef OG_PATCH_TABLE_DECL",
+        '#define OG_PATCH_TABLE_DECL __attribute__((visibility("default"))) const og_patch_entry_t OG_PATCHES[OG_PATCH_COUNT]',
+        "#endif",
+        "",
+        "OG_PATCH_TABLE_DECL = {",
+    ]
+
+    for e in entries:
+        st_s = _format_scalar_hex(e.stock, e.width)
+        pt_s = _format_scalar_hex(e.patched, e.width)
+        grp_s = _format_group_mask_expr(e.group_mask)
+        safe_note = e.note.replace("*/", "* /")
+        lines.append(
+            f"    {{0x{e.pa:08x}u, {st_s:>11s}, {pt_s:>11s}, {e.width}u, {e.optional}u, (uint16_t)({grp_s})}}, /* {safe_note} */"
+        )
+
+    lines.extend(
+        [
+            "};",
+            "",
+            "#endif /* !__ASSEMBLER__ */",
+            "#endif /* OG_GENERATED_TABLES_H */",
+            "",
+        ]
+    )
+
+    header = "\n".join(lines)
+    if out_path is not None:
+        out_path = Path(out_path)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(header, encoding="utf-8", newline="\n")
+    return header
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Deterministic OpenGate v3 C-header table generator (fail-closed)."
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_hdr = sub.add_parser("export-c-header", help="Export verified C header for a pinned target.")
+    p_hdr.add_argument("--target", required=True, choices=sorted(TARGET_PINS))
+    p_hdr.add_argument("--out", type=Path, required=True, help="Output .h path")
+    p_hdr.add_argument("--no-bss", action="store_true", help="Exclude runtime .bss slots")
+    p_hdr.add_argument("--skip-libmpr-verify", action="store_true", help="Skip local libmpr.so verification")
+
+    args = parser.parse_args(argv)
+    if args.cmd == "export-c-header":
+        export_c_header(
+            args.target,
+            out_path=args.out,
+            include_bss=not args.no_bss,
+            verify_libmpr=not args.skip_libmpr_verify,
+        )
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

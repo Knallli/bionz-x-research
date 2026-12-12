@@ -52,6 +52,22 @@ class DebuggerProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError): encode(1,1,b'x'*(MAX_DATA+1))
         self.assertEqual(len(encode(1,1,b'x'*MAX_DATA)),FRAME_SIZE)
 
+    def test_receipt_logging_records_requests_when_enabled(self):
+        import hashlib, json, os, tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'receipt.jsonl'
+            with patch.dict(os.environ, {'BIONZX_DEBUGGER_RECEIPT': str(path)}):
+                Debugger(lambda raw: response(3, 1, b'out', 7)).request(3, b'exit 7')
+            lines = path.read_text(encoding='utf-8').strip().splitlines()
+            self.assertEqual(len(lines), 1)
+            entry = json.loads(lines[0])
+            self.assertEqual(entry['op'], 3)
+            self.assertEqual(entry['status'], 7)
+            self.assertEqual(entry['response_sha256'], hashlib.sha256(b'out').hexdigest())
+            self.assertEqual(entry['request_sha256'], hashlib.sha256(b'exit 7').hexdigest())
+
 
 class DebuggerV2ProtocolTests(unittest.TestCase):
     def test_ping_echoes_the_nonce_and_rejects_a_mismatch(self):

@@ -90,7 +90,7 @@ EVSEL_LATE_US=500 python3 emulators/qemu-a6400/tools/rear_panel.py --log a6400-p
 ```
 
 Open [the local rear panel](http://127.0.0.1:8640/). The image is QEMU's
-VPH output (`GET /hdmi.png` also serves VPH HDMI Console 1 when `--hdmi-cec` or `--peripherals` is enabled). Clicking or dragging on the LCD forwards normalized pointer coordinates (`POST /touch` -> QMP `input-send-event` on `vph` head 0) into the virtual FocalTech `0x20` I2C0 touch IC and `P0.12` interrupt (`liro-133`), allowing touch mods such as `MenuTouchFull` to be clicked and swiped directly in the browser (`--no-touchscreen` disables). The side buttons drive the emulated ADC ladders, GPIO lines or
+VPH output (`GET /hdmi.png` also serves VPH HDMI Console 1 when `--hdmi-cec` or `--peripherals` is enabled). Clicking or dragging on the LCD forwards normalized pointer coordinates (`POST /touch` -> QMP `input-send-event` on `vph` head 0) into the virtual FocalTech `0x20` I2C0 touch IC and `P0.12` interrupt (`liro-133`), allowing touch mods such as `MenuTouchFull` to be clicked and swiped directly in the browser (`--no-touchscreen` disables). The ILCE-6400 driver reads the 13-byte report at `0x02` at once, but the ILCE-7RM4A 1.13 driver reads `TD_STATUS` alone first. That short read takes the report, so the 7RM4A reports touches too ([E0894](../../docs/evidence/0894-ilce-7rm4a-113-filmsimulations-target-profile.md)). On every body Sony's `Touch Operation` must be On; the packaged backups ship it Off. The side buttons drive the emulated ADC ladders, GPIO lines or
 sub-micro link. Hover over the control wheel and scroll to rotate it, or
 use `[` and `]`. Wheel turns and AF/MF–AEL selector toggles are immediate
 edges; MENU, directional presses and the AF/MF–AEL button still use a hold

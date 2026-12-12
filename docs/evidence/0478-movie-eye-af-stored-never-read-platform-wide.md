@@ -1,9 +1,15 @@
-# E0478 — The `0x413b` (Movie Eye AF) value is stored and never read on every body that has it
+# E0478 — Movie Eye AF `0x413b` stores and bounded read search across BIONZ X bodies
 
 Date: 2026-11-13. **Strictly offline.** No camera, no USB, no mode switch, no firmware write.
 Inputs: the same thirteen official updaters as E0477, unpacked with `fwtool` at
 `cdba742b`. Continues the `ILCE-6600` result in issue #7 and answers the two mechanisms
 proposed there.
+
+> **2026-12-11 correction.** The corpus table has eleven of thirteen bodies with
+> command `0x413b`. The [platform export](cross_model/platform.tsv) has the same
+> eleven bodies and still shows zero stores for ILCE-7M3 and ILCE-7RM3. The refined inlined-site
+> counts reported below are 30 and 86, respectively. The zero-read finding applies
+> to the [searched windows](#3a-correction-2026-11-13-what-the-no-reader-sweep-actually-covered).
 
 ## 0. Short answer
 

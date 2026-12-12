@@ -1,0 +1,45 @@
+# E9852 - Stock FileIf over DFS and original WFS selection and guards
+
+2026-12-11. The ILCE-6400 v2.00 updater `libmpr.so` identity is SHA-256 `40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12`, 12,740,352 bytes. All instruction and vtable addresses below are updater ELF virtual addresses. This evidence closes the observed stock MprFileIf read, write, flush, seek, size, open and close path for four AVF sidecars on virtual SD. The M1C `wfs-fsys-io-contract` remains `DECOMPILED` because actual WFS pending sync and permitted utility-file deletion still enter a separately unresolved callback table. E2747 maps the FileIf forwarders and WFS access checks, E9571 describes the handle owner and list, and E2885/E2899 identify the result initialization guards.
+
+## Stock SD provider identities
+
+The E9838 snapshot `avc-ready` remains SHA-256 `5163ebf2377ab64ce44be5e2e3fffe0b4332738b8914ccd09616b98960a21889`. Three headless runs used the same packaged QEMU 11.1.3, the unchanged original library mapping at `0x06d00000` and a fresh overlay and virtual FAT32 card each time. The packaged movie codec HLE, modeled peripherals and storage remain the E9838 scope. Networking was disabled and the only removable medium was the isolated virtual card. No physical device or shared input changed.
+
+The first stock movie trace is `caebe6ae54b5632e1f4920ff57e86d189a4c6787428b726ab24fabc478c58466`. It observes calls to MprFileIf during recording, 18 original AviMMgr Open and 218 original AviMMgr Seek entries, but no WFS constructors, sync, delete or registry Init/Register/Clear entries during this post-initialization window. The lifecycle repeat trace is `1473226952460cce3d725caabb6ff12ffba276e30c2118ad73b639f35f5a8d8e`. The final position/output trace is `1526ec2c1d028a42988ad4aec47ce77a21461242a94bb23f3506b8f3fe4aa443`, and accompanies an original 4,197,841-byte clip with SHA-256 `99d577d12d20a7ba2e33e8955e76a00d9ce830fe17ef76843c17ab848bd6570c`.
+
+MprFileIf resolves the original `AviMMgr` receiver `0x001af0a8` at vtable RVA `0xaf3708`, confirmed by runtime entry and pinned RTTI `0xaf3b88`. All seven operations reach the same observed lower controller `0x00122b90`. Its original vtable RVA `0xa116a8` was captured at lower read, write and seek entry. The pinned RTTI at `0xa11698` identifies `dfs_If`. The four original paths in these FileIf calls use the `ms:/AVF_INFO/` spelling. Their files were extracted from the only attached FAT32 virtual SD card. This is the original DFS route, independent of the WFS class selected by the device factory for its four different device names.
+
+| FileIf operation | Vtable byte offset and original AviMMgr entry | Original lower provider | Original provider and core returns |
+| --- | --- | --- | --- |
+| Open | `+0x2b8`, `0x75e4dc` | `0x49cb0c` | 18, all zero |
+| Read | `+0x2bc`, `0x75e29c` | `0x49a728` | 81, all zero |
+| Write | `+0x2f8`, `0x75e180` | `0x49d594` | 71, all zero |
+| WriteAndFlush | `+0x2fc`, `0x75e064` | `0x49d54c` | 73, all zero |
+| Seek | `+0x2c0`, `0x75df2c` | `0x49c9b6` | 218, all zero |
+| GetFileSize | `+0x2d4`, `0x75da24` | `0x499c88` | 11, all zero |
+| Close | `+0x2c8`, `0x75e3b0` | `0x499030` | 17, all zero |
+
+Every row joins the original core entry, indirect target, lower callee return address, provider return, and final original core epilogue. Opens insert the exact nonzero returned handle using original `0x880948`. Each close unlinks the same handle through `0x8809b8` before returning zero. One of 18 file-session handles has no close in the capture; no release is attributed to that lifetime. Every observed seek uses absolute origin zero and produced the exact requested 64-bit position. Original requested and returned transfer counts match for every observed read, write and flush, totaling 3,903,232, 4,364,594 and 1,837,325 bytes respectively. GetFileSize observed zero twice before growth and 25,165,824 nine times across the two corresponding integral sidecars. No high-level FileIf `Stat` or `Fstat` call occurs. The original corresponding lower programs `0x49cf74` and `0x49b234` are observed elsewhere, with 184 and two entry hits respectively. Those entries do not constitute a FileIf-level successful status witness.
+
+The final output oracle uses actual seek returns, original transfer counts and chronological open/close ownership to reconstruct each file offset. No observed native read/write/flush/seek bypasses FileIf on a tracked active handle. The observer retains up to 64 bytes per sample. All 17 stable read prefixes and all 100 stable write or flush prefixes match the exported bytes at their reconstructed positions. The remaining 108 prefixes have a later observed overlapping write and are labeled as such. This is a bounded prefix check against final bytes, not a reconstruction of every transferred byte. E9847 separately reconciles the complete CLIP and MEDIAPRO payloads and E9848 separately observes the final MP4 flush and seek. The identity-matched lower PCs are `0x49cb0c`, `0x49d594`, `0x49d54c`, `0x49c9b6` and `0x499030`; the separate original higher callers remain distinct.
+
+## Original isolated guards and registry
+
+The E9838 linked set, original allocation code, E9802 in-memory text logger and kernel user helpers run at both layout bases `0x02000000` and `0x06000000`. The stock startup body `0x88133c` initializes both original registry synchronization objects using `0x720fd4`. A declared single-thread fixture provides the exact original pthread owner word. The registry row uses a stock base `MMgr` built by original `0x7996fc`, with a generated prefix and original `0x880948` heap nodes. The replay seeds the exact registry row and count without claiming original process registration. It checks all guards and normal original returns, without substituted call targets or results.
+
+- The original Close and handle resolver literals check registry `0xcef060`, count `0xcef0ac` and lock `0xcef0c0`. This reproduces the E2747 values and corrects the `0xceefxx` transcription in E9571. An original two-handle list, another append, and three unlinks exercise both neighbor projections and original deallocation.
+- Seven MprFileIf operations exercise the registered original base `MMgr` fallback and unknown/null handles. Other pointer controls cover required output and buffer arguments. Registered unsupported provider code `0x31000003` maps at `0x872b98` to `0x2c`. Unknown handle returns `5` after clearing a valid output. Null guards return `5` before touching it. Guard bytes pin widths `4` for read/write/flush, `8` for seek/size, `56` for Fstat, and zero for close. The failed operations leave the handle list unchanged. A genuine local fallback receiver establishes native dispatch and mapping and does not stand in for the successful AviMMgr provider.
+- Original `0x880b74` resolves both an uppercase slash path and an uppercase backslash path to the exact registry row. A nonmatching prefix, a prefix collision and a prefix with no trailing separator each return `5` and leave both output words zero.
+- The eight actual `dfs_If` lower candidates independently return `0x0e800005` at `0x4923e6` for the declared absent internal filesystem, and preserve the original input, output and receiver bytes. The candidates are read, write, flush, seek, size, Fstat, Stat and close from the stock AviMMgr slot map. Separate AviMMgr failures under the linked logger-free attempt stop at the required original `osal_valloc_msg_wait` during diagnostics and are not treated as returns.
+- Original WFS factory `0x7c68f4` calls original `strcmp` and allocator with each of four **locally read** device selectors, producing exact `0xb14c88` WFS objects. Both `/dev/mmca` and a constructed unmatched device select `0xb12708` DFS. Each null argument returns null before comparisons and allocation. `CanAccess` checks the original single prefix row, bare-prefix matching, kind predicate and null cases. The original converter writes both separators in place. Null input, absent accessor and a nonpending WFS synchronization return `0x31000001`, `0x31000003` and zero respectively. WFS deletion null and disallowed-path guards return the original errors without calling a mutation. Admitted pending WFS sync/delete are separate operations below `MMgrMbpAcsr` and remain outside these receipts.
+
+## Reproduction
+
+```sh
+probe=artifacts/analysis/libmpr-goal80/e9852
+python -m tools.research.libmpr_fileif_guard_contracts verify --reverse
+python -m tools.research.libmpr_fileif_sd_trace verify --run "$probe/stock-fileif-position"
+```
+
+The [original guard ledger](../libmpr-map/fileif-guard-contracts.json) SHA-256 is `5e9aaf24f27489afaaeeaebb542de7f4f75f2a50c96d16537cbc3cb1ff2471a2`. The [stock FileIf trace ledger](../libmpr-map/fileif-sd-stock-trace.json) SHA-256 is `ce69e649fedde6c0dd22c6f7d3dc33381dbaa3ff57b3cebfe005b0fbf9c22c2a`. The final trace runner is `trace_fileif_position.py`, using the E9838 local QEMU path, per-command filesystem-tool PATH and pinned release inputs. The stock trace, exported files, original binary, and SD and overlay images remain ignored.

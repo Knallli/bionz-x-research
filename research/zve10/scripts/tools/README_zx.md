@@ -36,10 +36,10 @@ environment or edit the `CARD=` line at the top of the script.
 | `zx mount [rw\|ro]` | show or set the `/usr` mount state |
 | `zx ls` | palette + shared resource listing and hash |
 | `zx hash <path>...` | md5 of one or more files |
-| `zx send <card-file> <remote> [chunk]` | stage a file as base64, print its hash |
+| `zx send <card-file> <remote>` | stage a file as base64, print its hash |
 | `zx decode <remote>` | base64 → `/tmp_bt/zx.out`, print hash for comparison |
 | `zx put [remote]` | install `/tmp_bt/zx.out`, print resulting hash |
-| `zx stock` | report the stock palette state |
+| `zx stock` | Restore the stock palette. This writes to `/usr` and refuses a read-only mount. |
 | `zx diff <a> <b>` | byte compare |
 | `zx dumpx <file>` | hex dump |
 | `zx grep <pat> <file>...` | count matches |

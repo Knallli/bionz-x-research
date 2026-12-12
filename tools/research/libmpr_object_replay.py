@@ -231,7 +231,9 @@ class ObjectMachine:
         self.stop_reason = "S" if intno == 2 else "F"
         self.uc.emu_stop()
 
-    def run_profile(self, va: int, profile: str) -> str:
+    def run_profile(self, va: int, profile: str, *, args: tuple[int, ...] | None = None,
+                    stack_args: tuple[int, ...] = (),
+                    saved_inputs: dict[str, int] | None = None) -> str:
         uc, arm = self.uc, self.arm
         uc.mem_write(ARENA_LOW, self._blobs[profile])
         uc.mem_write(SCRATCH_LOW, self._zero_scratch)
@@ -253,11 +255,20 @@ class ObjectMachine:
             )
             uc.mem_write(STACK_INIT, self._stack_ptr_args)
 
+        if args is not None:
+            if len(args) > 4 or len(stack_args) > 16:
+                raise ValueError("Explicit fixture arguments exceed the AAPCS input area")
+            regs = args + (0,) * (4 - len(args))
+            if stack_args:
+                uc.mem_write(STACK_INIT, struct.pack(f"<{len(stack_args)}I", *stack_args))
         uc.reg_write(arm.UC_ARM_REG_R0, regs[0])
         uc.reg_write(arm.UC_ARM_REG_R1, regs[1])
         uc.reg_write(arm.UC_ARM_REG_R2, regs[2])
         uc.reg_write(arm.UC_ARM_REG_R3, regs[3])
-        for name, value in MARKERS.items():
+        if saved_inputs and not MARKERS.keys() >= saved_inputs.keys():
+            raise ValueError("Explicit live-in values must name callee-saved registers")
+        saved = MARKERS | (saved_inputs or {})
+        for name, value in saved.items():
             uc.reg_write(getattr(arm, f"UC_ARM_REG_{name.upper()}"), value)
         uc.reg_write(arm.UC_ARM_REG_R12, 0)
         uc.reg_write(arm.UC_ARM_REG_SP, STACK_INIT)
@@ -279,7 +290,7 @@ class ObjectMachine:
         if pc == SENTINEL and self.stop_reason is None and not error:
             preserved = uc.reg_read(arm.UC_ARM_REG_SP) == STACK_INIT and all(
                 uc.reg_read(getattr(arm, f"UC_ARM_REG_{name.upper()}")) == value
-                for name, value in MARKERS.items()
+                for name, value in saved.items()
             )
             code = "R" if preserved else "V"
         elif self.stop_reason is not None:
@@ -531,8 +542,71 @@ def read_ledger(map_dir: Path) -> tuple[dict, list[list]]:
     return index_doc, rows
 
 
+def earlier_decompiled_overlays(map_dir: Path, historical: list[list]) -> dict[str, set[str]]:
+    """Read the active pre-E9844 promotions without changing their evidence custody."""
+    from tools.research import libmpr_m9r_arm_mode as arm_mode
+    from tools.research import libmpr_m9r_guarded_tables as guarded_tables
+    from tools.research import libmpr_m9r_vtable_entries as vtable_entries
+    from tools.research import libmpr_m9r_entry_chains as entry_chains
+    from tools.research import libmpr_m9r_pcode as bounded
+    from tools.research import libmpr_m9r_pcode_continuation as continuation
+    from tools.research import libmpr_m9r_unwind_entries as unwind_entries
+
+    primary = bounded.graded_addresses(map_dir, historical)
+    additional = continuation.graded_addresses(map_dir, historical, primary)
+    unwind = unwind_entries.graded_addresses(map_dir, historical)
+    chains = entry_chains.graded_addresses(map_dir, historical)
+    alternate_mode = arm_mode.graded_addresses(map_dir, historical)
+    tables = guarded_tables.graded_addresses(map_dir, historical)
+    typed = vtable_entries.graded_addresses(map_dir, historical)
+    overlays = {"E9651": primary, "E9807": additional, "E9823": unwind, "E9827": chains,
+                "E9828": alternate_mode, "E9833": tables, "E9835": typed}
+    if len(set().union(*overlays.values())) != sum(map(len, overlays.values())):
+        raise ValueError("Two original M9R decompilation cohorts overlap")
+    return overlays
+
+
+def decompiled_overlay_count(map_dir: Path, historical: list[list],
+                             later: dict[str, set[str]] | None = None) -> int:
+    """Count identity-pinned promotions and ownership withdrawals against E0885."""
+    from tools.research import libmpr_m9r_alternate_flow as alternate_flow
+    from tools.research import libmpr_m9r_guarded_tables as tables
+    from tools.research import libmpr_m9r_vtable_entries as typed
+
+    earlier = earlier_decompiled_overlays(map_dir, historical)
+    prior = set().union(*earlier.values())
+    original_located = alternate_flow.pre_promotion_population(map_dir, historical, earlier)
+    amendment = alternate_flow.read_update(map_dir, historical, earlier, original_located)
+    available = original_located - amendment.promoted - amendment.owners
+    later_count = 0
+    if later:
+        available -= (tables.withdrawn_addresses(map_dir, "E9827") | tables.withdrawn_addresses(map_dir, "E9828")
+                      | typed.withdrawn_addresses(map_dir, "E9827"))
+    for evidence, candidates in (later or {}).items():
+        if evidence in earlier or evidence == alternate_flow.EVIDENCE or not candidates <= available:
+            raise ValueError(f"{evidence}: M9R overlay overlaps an earlier grade or ownership audit")
+        available -= candidates
+        later_count += len(candidates)
+    return len(prior) + amendment.net + later_count
+
+
+def has_current_m9r_amendment(map_dir: Path, historical: list[list], functions: dict) -> bool:
+    """Let earlier apply commands recognize a verified, already-amended shard."""
+    from tools.research import libmpr_m9r_alternate_flow as alternate_flow
+    from tools.research import libmpr_m9r_contracts as proofs
+
+    if not alternate_flow.has_update(map_dir) or functions["unmapped"]:
+        return False
+    expected = sum(row[1] == "L" for row in historical) - decompiled_overlay_count(map_dir, historical)
+    located = expected - proofs.promotion_counts(map_dir, historical)["L"]
+    return (functions["located"] == located
+            and functions["decompiled"] == functions["total"] - located - functions["spec_ready"])
+
+
 def apply(map_dir: Path, database: Path) -> dict[str, dict]:
     """Count E0885 graded rows out of ``unmapped`` into ``decompiled`` / ``located``."""
+    from tools.research import libmpr_m9r_contracts
+
     table = specs.function_rows(database)
     unnamed = Counter(domain for name, domain in table.values() if name is None)
     e2745 = Counter(record["shard"] for record in specs.internal_rows_of(map_dir))
@@ -549,7 +623,10 @@ def apply(map_dir: Path, database: Path) -> dict[str, dict]:
     shard_path = map_dir / "shards" / f"{SHARD}_residue.json"
     shard = json.loads(shard_path.read_text(encoding="utf-8"))
     block = shard["functions"]
-    if block["unmapped"] == 0 and block["located"] >= n_l and block["decompiled"] >= n_d:
+    pcode_rows = decompiled_overlay_count(map_dir, rows)
+    proven = libmpr_m9r_contracts.promotion_counts(map_dir, rows)
+    if (block["unmapped"] == 0 and block["located"] >= n_l - pcode_rows - proven["L"]
+            and block["decompiled"] >= n_d + pcode_rows - proven["D"]):
         return {SHARD: {"decompiled": 0, "located": 0}}
     if block["unmapped"] != before:
         raise SystemExit(f"{SHARD}: unmapped {block['unmapped']}, expected {before}")
@@ -562,6 +639,9 @@ def apply(map_dir: Path, database: Path) -> dict[str, dict]:
 
 def verify(map_dir: Path, database: Path) -> dict:
     """Verify E0885 ledger hashes, ascending VAs, disjointness, and shard totals."""
+    from tools.research import libmpr_m9r_contracts
+    from tools.research import libmpr_xavc_record_callback as callback
+
     index_doc, rows = read_ledger(map_dir)
     vas = [int(r[0], 16) for r in rows]
     if vas != sorted(set(vas)):
@@ -577,6 +657,13 @@ def verify(map_dir: Path, database: Path) -> dict:
     shard = json.loads(shard_path.read_text(encoding="utf-8"))
     if shard["functions"]["unmapped"] != 0:
         raise SystemExit(f"{SHARD}: unmapped {shard['functions']['unmapped']} != 0")
+    pcode_rows = decompiled_overlay_count(map_dir, rows)
+    proven = libmpr_m9r_contracts.promotion_counts(map_dir, rows)
+    remaining = index_doc["totals"]["LOCATED"] - pcode_rows - proven["L"]
+    if pcode_rows and shard["functions"]["located"] != remaining:
+        raise SystemExit(f"{SHARD}: located count does not account for the bounded decompilation overlay")
+    if (map_dir / callback.FUNCTION_GRADE).exists() and not callback.grade_is_applied(map_dir, rows, shard["functions"]):
+        raise SystemExit(f"{SHARD}: counts do not account for the pinned E9843 callback grade")
     return {"rows": len(rows), "totals": index_doc["totals"]}
 
 

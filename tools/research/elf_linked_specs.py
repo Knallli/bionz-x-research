@@ -351,7 +351,9 @@ class LinkedImage(leaf.CodeImage):
     """Every module of the closure at its base, with the applied relocations."""
 
     def __init__(self, tree: Path, target: str, check_pins: bool = True,
-                 target_base: int = 0) -> None:
+                 target_base: int = 0, *, provider_base: int = PROVIDER_BASE) -> None:
+        if provider_base < PROVIDER_BASE or provider_base % ALIGN:
+            raise ValueError("provider base must be an aligned aperture at or above PROVIDER_BASE")
         order, index = closure(tree, target)
         missing = [name for name in order if name not in index]
         if missing:
@@ -365,14 +367,16 @@ class LinkedImage(leaf.CodeImage):
                 if pinned != module.sha256:
                     raise SystemExit(f"{module.path}: SHA-256 {module.sha256} is not pinned "
                                      f"for {module.soname}")
-        base = PROVIDER_BASE
+        base = provider_base
         self.modules[0].base = target_base
         for module in self.modules[1:]:
             module.base = base
             base = (base + module.span + ALIGN - 1) // ALIGN * ALIGN + ALIGN
         self.target = self.modules[0]
-        if target_base + self.target.span > PROVIDER_BASE:
-            raise SystemExit("the target does not fit below PROVIDER_BASE")
+        if target_base + self.target.span > provider_base:
+            raise SystemExit("the target does not fit below the provider base")
+        if base > UNBOUND_BASE:
+            raise SystemExit("the providers do not fit below the unbound symbol aperture")
         self.by_name = {module.soname: module for module in self.modules}
         self.mem: dict[int, bytearray] = {}
         self.regions: list[Region] = []
@@ -594,11 +598,11 @@ class _LinkedDeriver(dag._DagDeriver):
 
 
 def derive_linked(image: LinkedImage, start: int, row_end: int,
-                  limits: dag.DagLimits = LIMITS):
+                  limits: dag.DagLimits = LIMITS, *, deriver_type: type[_LinkedDeriver] = _LinkedDeriver):
     """``thumb_dag_contract.derive_dag`` with the linked deriver; returns (dag, deriver)."""
     if start & 1:
         raise leaf.Reject("odd-entry", f"{start:#x}")
-    deriver = _LinkedDeriver(image, limits)
+    deriver = deriver_type(image, limits)
     tree = deriver.explore_dag(dag._DagState(), start, jumped=True)
     if not deriver.return_sites:
         raise leaf.Reject("no-return")

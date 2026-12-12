@@ -1,0 +1,47 @@
+{
+  "cfg_sha256": "31a3b0dba6dc102e7ac5fe3985e2235351ca692aeef9b906431af15a2d302772",
+  "evidence": "E9651",
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "object_index_sha256": "c03e758ff83c0adbb552e6ca77d5b4dcc3d8d76125fc06cec8dfa33760034421",
+  "parts": [
+    {
+      "file": "bounded-pcode-M9R-01.jsonl",
+      "first": "0x00193870",
+      "last": "0x00476420",
+      "rows": 4096,
+      "sha256": "03b1c250b9775ebf88f937b18459daef4cc2af1631852c5c96f67390a7a55e85"
+    },
+    {
+      "file": "bounded-pcode-M9R-02.jsonl",
+      "first": "0x004764bc",
+      "last": "0x0065af70",
+      "rows": 4096,
+      "sha256": "8c586a583bca978e1e0a506f13f4b16a8d40e1e4d5e7e7d599a2ba7de73ad945"
+    },
+    {
+      "file": "bounded-pcode-M9R-03.jsonl",
+      "first": "0x0065b008",
+      "last": "0x008f1c02",
+      "rows": 4096,
+      "sha256": "623f68a05f77b527200b5a245535c2588e800b08123abc9820d7a904f62332de"
+    },
+    {
+      "file": "bounded-pcode-M9R-04.jsonl",
+      "first": "0x008f1cc0",
+      "last": "0x0095d700",
+      "rows": 1579,
+      "sha256": "78f0560f4a856990663e7113adcde3883d2f29f97ff92dc53f3e91815bd90137"
+    }
+  ],
+  "rows": 13867,
+  "schema": "libmpr-bounded-pcode-v1",
+  "state": "DECOMPILED",
+  "verdicts": {
+    "accepted": 13867,
+    "body-disagrees": 3,
+    "incomplete-c": 37,
+    "pcode-conditional-cut": 230,
+    "pcode-no-return": 6,
+    "unsupported-pcode-coordinate-or-op": 7
+  }
+}

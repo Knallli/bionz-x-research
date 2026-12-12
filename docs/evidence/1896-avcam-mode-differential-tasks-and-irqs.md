@@ -56,6 +56,12 @@ recording. The other periodic lines scale by the same 0.795: 84 720→572, 151/1
 136 157→119. On the Linux side, recording raises `mmc0` from 2.7 to 11.7 Hz, `xdmac1` from 0 to 48.8,
 `xdmac5` from 15 to 47.7 and `dmpgles2` from 93 to 482, and switches on `dm330_2` (25.7 Hz).
 
+> **2026-12-11 export discrepancy.** The [tracked TSV](../avcam-map/mode-activity.tsv)
+> lists IRQ 99 at 239.7 / 60.0 / 238.5 Hz (MSC / live view / recording).
+> For IRQs 35, 36, 70, 98 and 129 it lists MSC rates of 47.9, 0.0, 0.0, 47.9
+> and 48.0 Hz, respectively. The original per-mode receipts are needed to resolve
+> these differences with the prose above.
+
 Tasks: 100 of 137 stay below 0.5 ticks/s in all three modes. Recording-only tasks: 19
 `0x636d8348`, 30 `0x63c15fa4`, 36 `0x639e2e5c`, 40 `0x639dfb38`. Live-view-only tasks: 44
 `0x635d39d8`, 61 `0x63d82c6c`, 122 `0x63d40568`. 24 of the 37 active tasks share the entry

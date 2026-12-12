@@ -167,6 +167,7 @@ These came from runs on disposable qcow2 overlays, before the hardware step:
   - No stock code runs a file from `/etc` or `/setting` after a resume.
 - **Open, offline only:**
   - which producer sends off factor `0x27`, the only factor that makes `im.elf` write `warm`;
+    - **Narrowed for the ILCE-6400 8.2.6.0 (2026-12-10, [E0895](0895-ilce-6400-8260-power-switch-off-is-suspend-to-ram-with-ddr-self-refresh.md)):** upm never builds `0x27`; the Senser command `SET_OFF_FACTOR` (category `0x0D03`, code `0x1D`) posts it, the factory snapshot-rebuild path; in `libObj.so`, `OFF_BY_BIS` (`0x21`, no producer found) and two routes, apparently test-only, can. The ILCE-7M3 4.04 files were not re-read.
   - whether a cold boot without the image is viable on this body (QEMU always boots cold).
 - **Verified way to load mods:** the E0811 RAM route with `MLV2.TAR` on the slot 2 card. It must be
   repeated after every battery pull.
@@ -201,6 +202,7 @@ not by a camera.
 - [I] **Why RAM is always lost.** `upm.ko` names `/sys/module/pm/parameters/ddr_ctrl` and `dpd,dpd`, so
   power-off can put DDR into deep power-down. That fits the empty `/tmp_bt` after both a switch-off and a
   battery pull.
+  - **Narrowed for the ILCE-6400 8.2.6.0 (2026-12-10, [E0895](0895-ilce-6400-8260-power-switch-off-is-suspend-to-ram-with-ddr-self-refresh.md)):** there `dpd,dpd` is written only for an off of type `0x1C` (forced when backup item `0x920020` is non-zero); a power-switch OFF (factor 7, type `0x1B`) writes `mem` with the command line's `pm.ddr_ctrl=sref`, so DRAM stays in self-refresh, and the owner saw RAM survive OFF/ON on that body. This 7M3 observation is not re-examined.
 
 ### 6.2 Where it lives and where it comes from
 

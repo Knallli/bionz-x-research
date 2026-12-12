@@ -22,6 +22,7 @@ records = [
   "E8536",
   "E9572:uxcscn",
   "E9573",
+  "E9632:uxcscn",
 ]
 deep_reviewed = [
   "E0511",
@@ -32,6 +33,7 @@ deep_reviewed = [
   "E8536",
   "E9572:uxcscn",
   "E9573",
+  "E9632:uxcscn",
 ]
 
 [[entity]]
@@ -157,3 +159,15 @@ out-of-range indices across nine X2B/X2C inputs in Unicorn. Static X1A inspectio
 decodes ResourceManager setDatabase, syncPrefetchTextImage, and
 ViewSettingMenuToInstance wrapper control flow."""
 evidence = ["E9573"]
+
+[[claim]]
+id = "UXC08"
+entities = ["uxcscn.libobj-parser", "uxcscn.scene-records"]
+status = "verified-offline"
+text = """Original libObj.so mode-0 lookup at 0x0079d5a4 returns the expected
+pointers for 17 occupied slots and zero for 5 sparse slots and six first
+out-of-range indices across viewFinderFrameRate.uxc, viewSLogDispAssist.uxc,
+viewShootingInfoDisp.uxc, viewRecDriveMode.uxc, viewExposureCompensation.uxc,
+and viewDemoMoviePb.uxc in Unicorn. Static inspection decodes
+ViewShootingInfoDispToInstance (0x00163310) and its constructor (0x00163154)."""
+evidence = ["E9632:uxcscn"]

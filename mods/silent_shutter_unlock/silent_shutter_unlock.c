@@ -28,6 +28,10 @@
  * PARAMID_EXT_FLASH_WL_MODE_SETTING there); the two ExcMgr ids above 0xc000 (0xc00d, 0xc0f1) have
  * no name table on 4.04 and are left out.
  *
+ * TARGET_ILCE7RM4A_113 (ILCE-7RM4A 1.13): like the ILCE-7M3 build (ExcMgr bypass and strobe gate,
+ * no DefInh, no 0xc00d / 0xc0f1). Evaluator libObj.so +0xc690c0 (pivot 0xc041, the only
+ * push/mov/movw/add prologue of that shape), strobe gate +0xb55352 (the a6400 20-byte context, once).
+ *
  * Log: /tmp_bt/mods/silent_shutter_unlock.log
  */
 #include <stdint.h>
@@ -43,6 +47,14 @@
 #ifdef TARGET_ILCE7M3_404
 #define PARAM_EXC_SILENT_SHUTTER_MODE  0x9f8bu
 #define SILENT_NO_DEFINH               1
+#define SILENT_NO_EXC_C0               1
+#elif defined(TARGET_ILCE7RM4A_113)
+/* ILCE-7RM4A 1.13: every a6400 id has its a6400 PARAMID_* name in the 1.13 libObj.so table
+ * (file 0x1342d58, 3331 entries, 0x9500..0xa202); 0xc00d / 0xc0f1 have no name there and are left
+ * out, and DefInh is not mapped on this body (as on the ILCE-7M3). */
+#define PARAM_EXC_SILENT_SHUTTER_MODE  0xa013u
+#define SILENT_NO_DEFINH               1
+#define SILENT_NO_EXC_C0               1
 #else
 #define PARAM_EXC_SILENT_SHUTTER_MODE  0xa013u
 #endif
@@ -274,7 +286,7 @@ static inline int is_unlocked_target(uint32_t p) {
     if (p == PARAM_EXPOSURE_MODE || p == PARAM_MANUAL_EXPOSURE_MODE ||
         p == PARAM_PSEUDO_REC_MODE || p == PARAM_SCENE_SELECT ||
         p == PARAM_CAMERA_RECORDING_MODE
-#ifndef TARGET_ILCE7M3_404
+#ifndef SILENT_NO_EXC_C0
         || p == PARAM_EXC_SHOOT_MODE || p == PARAM_EXC_MODE_DIAL
 #endif
         ) {

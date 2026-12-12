@@ -71,6 +71,19 @@
 #define SLOT63_PA           0x0472949Cu /* curve table 0x647293A0 + 63*4 */
 #define REC_IS_U16          1u          /* u16[96] knots (192 B) + u16[9] exponents (18 B) */
 #define REC_FNV_EXP         0xC2EE2F98u /* FNV-1a of u16[0..87] and exp u16[96..104] (retail) */
+#elif defined(TARGET_ILCE7RM4A_113)
+#define AVCAM_PHYS_BASE     0x035C6000u
+#define ORIL_MAGIC_0        0xEA00000Au
+#define ORIL_MAGIC_1        0x4C49524Fu /* "ORIL" */
+#define ORIL_VERSION        0x00000004u
+#define ORIL_DATA_VA_EXP    0x645B1A00u /* ILCE-7RM4A 1.13 av-cam.bin 44e0c17b... */
+#define ORIL_DATA_SZ_EXP    0x000C8B1Cu
+#define VA2PA               0x60000000u
+#ifndef REC31_VA
+#define REC31_VA            0x63EB41FCu
+#endif
+#define SLOT63_PA           0x04648EC0u /* curve table 0x64648DC4 + 63*4 (unique pointer to record 31) */
+#define REC_FNV_EXP         0x0F64E280u /* FNV-1a of words 0..87 and 96..104 (retail, u32 like the ILCE-6400) */
 #elif defined(TARGET_A6100)
 #define AVCAM_PHYS_BASE     0x035C6000u
 #define ORIL_MAGIC_0        0xEA00000Au
@@ -135,8 +148,16 @@ static void lb_hex(lbuf_t *l, uint32_t v) {
 static void lb_flush(const lbuf_t *l) {
     long fd = sc3(5 /* open */, (long)"/tmp_bt/mods/slog3_ext.log", 01 | 0100 | 02000, 0644);
     if (fd >= 0) {
-        sc3(4 /* write */, fd, (long)l->b, (long)l->n);
-        sc3(6 /* close */, fd, 0, 0);
+        if (sc3(19 /* lseek */, fd, 0, 2 /* SEEK_END */) >= 65536) {
+            static const char note[] = "[log] truncated at 64 KiB\n";
+            sc3(6 /* close */, fd, 0, 0);
+            fd = sc3(5 /* open */, (long)"/tmp_bt/mods/slog3_ext.log", 01 | 0100 | 01000 /* O_TRUNC */, 0644);
+            if (fd >= 0) sc3(4 /* write */, fd, (long)note, (long)sizeof(note) - 1);
+        }
+        if (fd >= 0) {
+            sc3(4 /* write */, fd, (long)l->b, (long)l->n);
+            sc3(6 /* close */, fd, 0, 0);
+        }
     }
 }
 

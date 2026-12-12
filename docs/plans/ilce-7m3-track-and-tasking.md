@@ -1,5 +1,9 @@
 # Sony a7 III (`ILCE-7M3`) — Workstream A & C Track and Tasking (FW 4.04)
 
+> **2026-12-09 update.** [E2781](../evidence/2781-dmm-post-capture-handle-release.md) recorded a new
+> 6000×4000 JPEG and paired DMM allocations and releases on `sony-a7m3` in QEMU.
+> This closes the JPEG part of A3 only.
+
 ## 1. Objective & Target Matrix
 
 Bring **Sony ILCE-7M3 (a7 III)** (`CXD90045`, 4x Cortex-A5, IMX410 24 MP full-frame) to the same offline QEMU interactive/capture parity (Workstream A) and `FilmSimulations.mod` / `FilmPost.mod` ISP Studio target parity (Workstream C) completed for `ILCE-7C` FW 2.03 in [E0829](../evidence/0829-ilce-7c-203-interactive-capture-and-film-sim-target-wiring.md).

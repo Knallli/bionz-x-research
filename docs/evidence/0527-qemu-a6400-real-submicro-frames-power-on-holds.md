@@ -6,6 +6,10 @@ camera responsiveness verified). Everything else is offline. `emmc.img` is uncha
 
 Labels: [C] confirmed by a run receipt or disassembly, [I] inference, [A] assumption.
 
+> **2026-12-11 update.** The physical capture below is a historical receipt. Its
+> read method is prohibited under the repository's current
+> [hardware safety boundaries](../../AGENTS.MD#2-standing-authorizations-and-hardware-safety-boundaries).
+
 ## 0. Short answer
 
 1. **Capture [C].** On the live ILCE-6400 (debugger `PONG`, pid 703; uptime 6046 s before):

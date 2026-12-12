@@ -2,6 +2,11 @@
 
 Date: 2026-10-18. Scope: bounded guest process execution under the explicit `uipc` syscall policy (`--syscalls uipc`). Original ELF interpreter `ld-2.11.2.so` and Sony application `/usr/bin/im.elf`. No camera write, updater execution, or synthetic application logic is invoked.
 
+> **2026-12-11 update.** The `reserved = 0` word in the CONNECT tuple below describes
+> the original model policy. Under the later opt-in `kernel-e0303` contract, CONNECT
+> returns the allocator-assigned callback-control queue in the fourth word.
+> [E0303](0303-usb-uipc-otgcore-uvc-ptp-readiness.md)
+
 ## Findings
 
 1. **Analysis and Reversal of `/dev/uipc` Driver Contract (`osal_uipc.ko`)**:

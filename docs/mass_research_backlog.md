@@ -5,6 +5,10 @@
 
 ---
 
+> **ILCE-7C 2.03 updates since the snapshot.** [E0846](evidence/0846-ilce-7c-203-live-mlv2-mtf-and-mods.md) superseded
+> E0844 with a physical nine-mod RAM session. Separately, [E0892](evidence/0892-ilce-7c-203-self-timer-and-media-output.md) closed
+> `qemu-a7c:F2` on virtual SD. The counts and work queues below retain the original baseline.
+
 ## 1. Executive Dashboard
 
 | Metric | Current Count | Source |

@@ -165,6 +165,8 @@ and `.bak` were read read-only and diffed byte-for-byte (same 1,171,036 B).
   threads; `/dev/gpio` exists (240:0). No WLAN module is loaded; `/proc/modules`
   has only `wlanMemoryAllocator`; `wlan0` absent.
 
+> Correction (2026-12-10): 20,692 B is the size of E0402's v2.1 daemon, not E0401's v2 (20,212 B). This record gives the size only, not a hash. Sources: [E0402](0402-always-on-winusb-debugger-feasibility-and-phase-a.md) §3.3 (v2.1, 20,692 B, installed as `/setting/a6400_usb_debugd.elf`) and [E0401](0401-usb-debugger-v2-ring-recover-and-mode-boundary.md) §1 (v2, 20,212 B). The audit's conclusion is unchanged.
+
 So the WLAN configuration/backup values and stock WLAN files are **not**
 changed. Nothing in this audit explains a `mmc_standard_mount` card-detect
 failure.

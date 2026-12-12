@@ -26,7 +26,7 @@ gap for the updater 2.00 image (load base 0, no camera):
    ``.rel.plt`` slots (``elf_plt_providers.replay_plan``, E8518's harness): the lookup result
    is supplied from the ledger, the fixup decision and the slot write are executed.
 5. **Apply.** M1A ``plt-rel-plt-abi`` DECOMPILED -> SPEC_READY and the 18 imports that gain
-   a provider UNMAPPED -> LOCATED. Idempotent; any other prior state is refused.
+   a provider UNMAPPED -> LOCATED. Idempotent and preserves later SPEC_READY evidence.
 
 No firmware bytes are written: ledgers hold names, addresses, counts and hashes only.
 
@@ -758,6 +758,8 @@ def apply(ledger: Path, shard_dir: Path) -> dict:
                 continue
             seen.add(item["symbol"])
             if item["state"] == "LOCATED" and item["evidence"] == [EVIDENCE]:
+                continue
+            if item["state"] == "SPEC_READY" and EVIDENCE in item["evidence"]:
                 continue
             if item["state"] != "UNMAPPED" or item["evidence"]:
                 raise SystemExit(f"{path.name}: {item['symbol']} is {item['state']} {item['evidence']}")

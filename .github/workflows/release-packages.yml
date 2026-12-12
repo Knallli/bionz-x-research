@@ -1,0 +1,614 @@
+name: Release desktop packages
+
+# Builds and tests the desktop packages from one commit:
+#   BIONZ X Mod Manager       Linux AppImage + .deb, macOS universal .app in a DMG,
+#                             Windows Setup.exe + portable zip
+#   BIONZ Look Lab            Linux AppImage + .deb, macOS universal .app in a DMG,
+#                             Windows Setup.exe + portable zip
+# (The Android APK has its own workflow, release-look-lab-android.yml.)
+# An Apple silicon job then runs both universal DMGs. The last job writes SHA256SUMS.txt and, for a
+# packages-v* tag or a manual run with "publish" on, puts every file on one GitHub pre-release.
+# The packaging logic is in installer/ and scripts/; these jobs only call it and test the result.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a pre-release with every package"
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "packages-v*"
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  ARTIFACT_DAYS: "14"
+
+jobs:
+  mod-manager-linux:
+    name: Mod Manager - Linux AppImage + .deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # PyInstaller copies the Qt/X11 libraries it finds on the build machine into the bundle,
+      # so the AppImage does not depend on what a user's distribution happens to ship.
+      - name: Install packaging tools and the libraries the Qt window needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev file desktop-file-utils xvfb xauth \
+            libgl1 libegl1 libopengl0 libglib2.0-0 libfontconfig1 libfreetype6 libdbus-1-3 \
+            libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxcb-xfixes0 \
+            libx11-xcb1 libxrender1 libxi6 libxext6 libsm6 libice6 libxkbfile1 \
+            libnss3 libnspr4 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxshmfence1 libasound2 \
+            libgbm1 libdrm2 libwayland-client0 libwayland-cursor0 libwayland-egl1 libusb-1.0-0
+
+      - name: Resolve versions
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build the PyInstaller bundle
+        run: bash scripts/build_mod_manager_exe.sh --include-debugger-binaries --version "$MOD_MANAGER_VERSION"
+
+      - name: Self-test the bundle (bundled assets and imports, no USB)
+        run: |
+          set +e
+          dist/BionzX-Mod-Manager/BionzX-Mod-Manager --self-test --self-test-out "$RUNNER_TEMP/self-test.json"
+          code=$?
+          cat "$RUNNER_TEMP/self-test.json"
+          exit $code
+
+      # Xvfb has no GPU, and the test only loads the app's own bundled pages, so Chromium runs
+      # without its sandbox (as the app's launcher does where user namespaces are blocked).
+      - name: Window smoke test (Qt WebEngine under Xvfb)
+        env:
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--disable-gpu --disable-dev-shm-usage"
+        run: |
+          set +e
+          timeout 180 xvfb-run -a -s "-screen 0 1280x900x24" \
+            dist/BionzX-Mod-Manager/BionzX-Mod-Manager --smoke-ui "$RUNNER_TEMP/smoke-ui.json"
+          code=$?
+          cat "$RUNNER_TEMP/smoke-ui.json" 2>/dev/null || echo "(no smoke-ui.json written)"
+          exit $code
+
+      - name: Package AppImage + .deb
+        run: bash installer/linux/package_linux.sh --app mod-manager --version "$MOD_MANAGER_VERSION" --deb-version "$MOD_MANAGER_DEB_VERSION"
+
+      - name: Self-test the AppImage
+        run: |
+          set +e
+          ./dist/BionzX-Mod-Manager-linux-x86_64.AppImage --appimage-extract-and-run \
+            --self-test --self-test-out "$RUNNER_TEMP/appimage-self-test.json"
+          code=$?
+          cat "$RUNNER_TEMP/appimage-self-test.json"
+          exit $code
+
+      - name: Install the .deb with apt, self-test it, remove it
+        run: |
+          sudo apt-get install -y ./dist/bionzx-mod-manager_*.deb
+          test -f /usr/lib/udev/rules.d/60-bionzx-sony-camera.rules
+          desktop-file-validate /usr/share/applications/bionzx-mod-manager.desktop
+          bionzx-mod-manager --self-test --self-test-out "$RUNNER_TEMP/deb-self-test.json"
+          sudo apt-get remove -y bionzx-mod-manager
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mod-manager-linux-x86_64
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: |
+            dist/BionzX-Mod-Manager-linux-x86_64.AppImage
+            dist/bionzx-mod-manager_*.deb
+
+  mod-manager-macos:
+    name: Mod Manager - macOS universal .app (DMG)
+    # One Intel runner builds both slices: --universal2 builds with a universal2 Python (the x86_64
+    # and arm64 python-build-standalone builds merged with lipo, cached in the runner's tool cache)
+    # and universal2 wheels.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Resolve versions
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build the universal .app (PyInstaller)
+        run: bash scripts/build_mod_manager_exe.sh --include-debugger-binaries --universal2 --version "$MOD_MANAGER_VERSION"
+
+      - name: Self-test the app (bundled assets and imports, no USB)
+        run: |
+          set +e
+          "dist/BIONZ X Mod Manager.app/Contents/MacOS/BionzX-Mod-Manager" --self-test --self-test-out "$RUNNER_TEMP/self-test.json"
+          code=$?
+          cat "$RUNNER_TEMP/self-test.json"
+          exit $code
+
+      # Opens the window (WKWebView) for a moment and closes it once the page has loaded.
+      - name: Window smoke test
+        run: |
+          set +e
+          "dist/BIONZ X Mod Manager.app/Contents/MacOS/BionzX-Mod-Manager" --smoke-ui "$RUNNER_TEMP/smoke-ui.json" &
+          pid=$!
+          for _ in $(seq 1 180); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "smoke test hung"; exit 1; fi
+          wait "$pid"
+          code=$?
+          cat "$RUNNER_TEMP/smoke-ui.json" 2>/dev/null || echo "(no smoke-ui.json written)"
+          exit $code
+
+      # Also refuses the DMG if any Mach-O file in the app lacks the x86_64 or the arm64 slice.
+      - name: Package the DMG
+        run: bash installer/macos/package_dmg.sh --app mod-manager --version "$MOD_MANAGER_VERSION"
+
+      - name: Self-test the app inside the DMG
+        run: |
+          dmg="dist/BionzX-Mod-Manager-macos-universal.dmg"
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+          set +e
+          "$mnt/BIONZ X Mod Manager.app/Contents/MacOS/BionzX-Mod-Manager" --self-test --self-test-out "$RUNNER_TEMP/dmg-self-test.json"
+          code=$?
+          ls -la "$mnt"
+          hdiutil detach "$mnt" >/dev/null || hdiutil detach -force "$mnt" >/dev/null
+          exit $code
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mod-manager-macos-universal
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: dist/BionzX-Mod-Manager-macos-universal.dmg
+
+  mod-manager-windows:
+    name: Mod Manager - Windows Setup.exe + portable zip
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Resolve versions
+        shell: bash
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build libwdi wdi-simple.exe (WinUSB helper, pinned commit)
+        run: .\installer\build_wdi_simple.ps1 -OutDir build\libwdi\out
+
+      - name: Sign wdi-simple.exe (skipped without a certificate secret)
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: .\installer\sign_files.ps1 -Path build\libwdi\out\wdi-simple.exe -UpdateManifest build\libwdi\out\manifest.json
+
+      - name: Build the frozen app
+        run: .\scripts\build_mod_manager_exe.ps1 -WdiSimpleDir build\libwdi\out -Version $env:MOD_MANAGER_VERSION
+
+      - name: Audit native dependencies (only bundled or in-box Windows DLLs)
+        run: .\installer\audit_dependencies.ps1 -Path dist\BionzX-Mod-Manager -NoVcRuntime @("wdi-simple.exe") -Report "$env:RUNNER_TEMP\dependency-audit.json"
+
+      - name: Size gate (the app folder must stay small)
+        run: |
+          $bytes = (Get-ChildItem dist\BionzX-Mod-Manager -Recurse -File | Measure-Object Length -Sum).Sum
+          $mb = [math]::Round($bytes / 1MB, 1)
+          Write-Host "App folder: $mb MB"
+          if ($mb -gt 60) { throw "App folder is $mb MB (limit 60 MB); something large was bundled by mistake." }
+
+      - name: Offline self-test and window smoke test (outbound network blocked for the app)
+        run: |
+          $exe = (Resolve-Path dist\BionzX-Mod-Manager\BionzX-Mod-Manager.exe).Path
+          New-NetFirewallRule -DisplayName "BionzX offline test" -Program $exe -Direction Outbound -Action Block | Out-Null
+          try {
+            $report = Join-Path $env:RUNNER_TEMP "self-test.json"
+            $p = Start-Process -FilePath $exe -ArgumentList @("--self-test", "--self-test-out", "`"$report`"") -Wait -PassThru
+            if (Test-Path $report) { Get-Content $report }
+            if ($p.ExitCode -ne 0) { throw "Frozen self-test failed with exit code $($p.ExitCode)" }
+            $smoke = Join-Path $env:RUNNER_TEMP "smoke-ui.json"
+            $p = Start-Process -FilePath $exe -ArgumentList @("--smoke-ui", "`"$smoke`"") -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "Window smoke test hung" }
+            if (Test-Path $smoke) { Get-Content $smoke }
+            if ($p.ExitCode -ne 0) { throw "Window smoke test failed with exit code $($p.ExitCode)" }
+          } finally {
+            Remove-NetFirewallRule -DisplayName "BionzX offline test*" -ErrorAction SilentlyContinue
+          }
+
+      - name: Sign BionzX-Mod-Manager.exe (skipped without a certificate secret)
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: .\installer\sign_files.ps1 -Path dist\BionzX-Mod-Manager\BionzX-Mod-Manager.exe
+
+      - name: Build Setup.exe (Inno Setup 6)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if (-not (Test-Path $iscc)) { throw "Inno Setup 6 is not installed on this runner ($iscc)" }
+          }
+          & $iscc "/DAppVersion=$env:MOD_MANAGER_VERSION" "/DSourceDir=..\dist\BionzX-Mod-Manager" installer\BionzX-Mod-Manager.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      - name: Sign Setup.exe (skipped without a certificate secret)
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: .\installer\sign_files.ps1 -Path dist\BionzX-Mod-Manager-Setup.exe
+
+      - name: Package the portable zip
+        run: Compress-Archive -Path dist\BionzX-Mod-Manager -DestinationPath dist\BionzX-Mod-Manager-win64-portable.zip -Force
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: mod-manager-windows-x64
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: |
+            dist/BionzX-Mod-Manager-Setup.exe
+            dist/BionzX-Mod-Manager-win64-portable.zip
+
+  look-lab-linux:
+    name: Look Lab - Linux AppImage + .deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install UI libraries and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libgtk-3-dev libwayland-dev \
+            dpkg-dev file desktop-file-utils
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # bionz-core compiles artifacts/tests/bionz-golden/profile.json into the binary.
+      - name: Generate bionz-golden fixtures
+        run: |
+          python -m pip install --quiet numpy
+          python apps/lut-converter/tools/export_golden.py --golden-only
+
+      - name: Resolve versions
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build the release binary
+        run: bash scripts/build_look_lab_release.sh --skip-tests
+
+      - name: Verify the headless export from an empty folder
+        run: bash scripts/verify_look_lab_export.sh
+
+      - name: Package AppImage + .deb
+        run: bash installer/linux/package_linux.sh --app look-lab --version "$LOOK_LAB_VERSION" --deb-version "$LOOK_LAB_DEB_VERSION"
+
+      - name: Export a mod from the AppImage
+        run: |
+          out="$RUNNER_TEMP/appimage-export"
+          ./dist/BIONZ-Look-Lab-linux-x86_64.AppImage --appimage-extract-and-run \
+            --export-mod "$out" --kind single --look "Classic Chrome" --bodies a6400
+          find "$out" -name '*.mod' | grep -q . || { echo "the AppImage exported no .mod"; exit 1; }
+
+      - name: Install the .deb with apt, export a mod, remove it
+        run: |
+          sudo apt-get install -y ./dist/bionz-look-lab_*.deb
+          desktop-file-validate /usr/share/applications/bionz-look-lab.desktop
+          out="$RUNNER_TEMP/deb-export"
+          bionz-look-lab --export-mod "$out" --kind single --look "Classic Chrome" --bodies a6400
+          find "$out" -name '*.mod' | grep -q . || { echo "the installed app exported no .mod"; exit 1; }
+          sudo apt-get remove -y bionz-look-lab
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: look-lab-linux-x86_64
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: |
+            dist/BIONZ-Look-Lab-linux-x86_64.AppImage
+            dist/bionz-look-lab_*.deb
+
+  look-lab-macos:
+    name: Look Lab - macOS universal .app (DMG)
+    # One Intel runner builds both slices (Rust cross-compiles to arm64).
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up Rust (x86_64 + arm64 targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+
+      # bionz-core compiles artifacts/tests/bionz-golden/profile.json into the binary.
+      - name: Generate bionz-golden fixtures
+        run: |
+          python -m pip install --quiet numpy
+          python apps/lut-converter/tools/export_golden.py --golden-only
+
+      - name: Resolve versions
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build the x86_64 binary (portable bundle + README)
+        run: bash scripts/build_look_lab_release.sh --skip-tests
+
+      - name: Verify the headless export from an empty folder (x86_64)
+        run: bash scripts/verify_look_lab_export.sh
+
+      - name: Build the arm64 binary
+        working-directory: apps/isp-studio
+        run: cargo build --release -p bionz-app --target aarch64-apple-darwin
+
+      - name: Package the universal .app and DMG
+        run: |
+          bash installer/macos/package_dmg.sh --app look-lab --version "$LOOK_LAB_VERSION" \
+            --binary dist/BIONZ-Look-Lab-macos-x64/bionz-look-lab \
+            --binary apps/isp-studio/target/aarch64-apple-darwin/release/bionz-look-lab
+
+      - name: Export a mod from the app inside the DMG
+        run: |
+          dmg=dist/BIONZ-Look-Lab-macos-universal.dmg
+          mnt=$(mktemp -d)
+          out="$RUNNER_TEMP/dmg-export"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+          set +e
+          exe="$mnt/BIONZ Look Lab.app/Contents/MacOS/bionz-look-lab"
+          lipo -archs "$exe"
+          "$exe" --export-mod "$out" --kind single --look "Classic Chrome" --bodies a6400
+          code=$?
+          hdiutil detach "$mnt" >/dev/null || hdiutil detach -force "$mnt" >/dev/null
+          [ "$code" = 0 ] || exit "$code"
+          find "$out" -name '*.mod' | grep -q . || { echo "the app exported no .mod"; exit 1; }
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: look-lab-macos-universal
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: dist/BIONZ-Look-Lab-macos-universal.dmg
+
+  # The Intel runner can only run the x86_64 slices; this job runs the arm64 slices of both
+  # universal DMGs on Apple silicon before anything is published.
+  macos-apple-silicon-test:
+    name: macOS - both universal DMGs on Apple silicon
+    needs: [mod-manager-macos, look-lab-macos]
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Download the Mod Manager DMG
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: mod-manager-macos-universal
+          path: dmg
+
+      - name: Download the Look Lab DMG
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: look-lab-macos-universal
+          path: dmg
+
+      - name: Mod Manager - self-test and window smoke test (arm64 slice)
+        run: |
+          [ "$(uname -m)" = arm64 ] || { echo "this job must run on Apple silicon, got $(uname -m)"; exit 1; }
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dmg/BionzX-Mod-Manager-macos-universal.dmg >/dev/null
+          exe="$mnt/BIONZ X Mod Manager.app/Contents/MacOS/BionzX-Mod-Manager"
+          lipo -archs "$exe"
+          set +e
+          "$exe" --self-test --self-test-out "$RUNNER_TEMP/self-test.json"
+          code=$?
+          cat "$RUNNER_TEMP/self-test.json"
+          if [ "$code" = 0 ]; then
+            "$exe" --smoke-ui "$RUNNER_TEMP/smoke-ui.json" &
+            pid=$!
+            for _ in $(seq 1 180); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+            if kill -0 "$pid" 2>/dev/null; then kill "$pid"; echo "smoke test hung"; code=1; else wait "$pid"; code=$?; fi
+            cat "$RUNNER_TEMP/smoke-ui.json" 2>/dev/null || echo "(no smoke-ui.json written)"
+          fi
+          hdiutil detach "$mnt" >/dev/null || hdiutil detach -force "$mnt" >/dev/null
+          exit $code
+
+      - name: Look Lab - export a mod (arm64 slice)
+        run: |
+          mnt=$(mktemp -d)
+          out="$RUNNER_TEMP/arm64-export"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dmg/BIONZ-Look-Lab-macos-universal.dmg >/dev/null
+          set +e
+          exe="$mnt/BIONZ Look Lab.app/Contents/MacOS/bionz-look-lab"
+          lipo -archs "$exe"
+          "$exe" --export-mod "$out" --kind single --look "Classic Chrome" --bodies a6400
+          code=$?
+          hdiutil detach "$mnt" >/dev/null || hdiutil detach -force "$mnt" >/dev/null
+          [ "$code" = 0 ] || exit "$code"
+          find "$out" -name '*.mod' | grep -q . || { echo "the app exported no .mod"; exit 1; }
+
+  look-lab-windows:
+    name: Look Lab - Windows Setup.exe + portable zip
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # bionz-core compiles artifacts/tests/bionz-golden/profile.json into the binary.
+      - name: Generate bionz-golden fixtures
+        run: |
+          python -m pip install --quiet numpy
+          python apps/lut-converter/tools/export_golden.py --golden-only
+
+      - name: Resolve versions
+        shell: bash
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build the portable package
+        run: .\scripts\build_look_lab_release.ps1 -SkipTests
+
+      - name: Verify the headless export from an empty folder
+        run: .\scripts\verify_look_lab_export.ps1
+
+      - name: Build Setup.exe (Inno Setup 6)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if (-not (Test-Path $iscc)) { throw "Inno Setup 6 is not installed on this runner ($iscc)" }
+          }
+          & $iscc "/DAppVersion=$env:LOOK_LAB_VERSION" "/DSourceDir=..\dist\BIONZ-Look-Lab-portable" installer\BIONZ-Look-Lab.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+      # Per-user install into a temporary folder, one headless export, then a silent uninstall.
+      # bionz-look-lab.exe uses the "windows" subsystem, so PowerShell's `&` gets no exit code from
+      # it; run it through cmd.exe as scripts/verify_look_lab_export.ps1 does.
+      - name: Install, export a mod, uninstall
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "look-lab-install"
+          $setup = Start-Process dist\BIONZ-Look-Lab-Setup.exe -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=`"$dir`"") -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
+          try {
+            $out = Join-Path $env:RUNNER_TEMP "setup-export"
+            $receipt = Join-Path $env:RUNNER_TEMP "setup-export.json"
+            $line = 'cd /d "{0}" && "{0}\bionz-look-lab.exe" --export-mod "{1}" --kind single --look "Classic Chrome" --bodies a6400 > "{2}" 2>&1' -f $dir, $out, $receipt
+            & cmd.exe /c $line | Out-Null
+            $code = $LASTEXITCODE
+            Get-Content $receipt
+            if ($code -ne 0) { throw "export failed with exit code $code" }
+            if (-not (Get-ChildItem $out -Recurse -Filter *.mod)) { throw "the installed app exported no .mod" }
+          } finally {
+            $un = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
+            if ($un.ExitCode -ne 0) { Write-Warning "Uninstall exited with $($un.ExitCode)" }
+          }
+
+      - name: Upload
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: look-lab-windows-x64
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          if-no-files-found: error
+          path: |
+            dist/BIONZ-Look-Lab-Setup.exe
+            dist/BIONZ-Look-Lab-win64-portable.zip
+
+  publish:
+    name: Checksums and pre-release
+    needs: [mod-manager-linux, mod-manager-macos, mod-manager-windows, look-lab-linux, look-lab-macos, look-lab-windows, macos-apple-silicon-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Resolve versions
+        run: bash installer/package_versions.sh | tee -a "$GITHUB_ENV"
+
+      - name: Download every package
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+
+      # GitHub renames release assets whose names have characters other than letters, digits, ".",
+      # "-" and "_" (the "+" of a .deb build version becomes "."). Rename them the same way first,
+      # so SHA256SUMS.txt names the files as the release lists them.
+      - name: Write SHA256SUMS.txt
+        working-directory: release
+        run: |
+          for f in *; do
+            n=$(printf '%s' "$f" | tr -c 'A-Za-z0-9._-' '.')
+            [ "$n" = "$f" ] || mv -v -- "$f" "$n"
+          done
+          find . -maxdepth 1 -type f ! -name SHA256SUMS.txt -printf '%f\n' | sort | xargs sha256sum >"$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -la
+
+      - name: Upload the checksums
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: SHA256SUMS
+          retention-days: ${{ env.ARTIFACT_DAYS }}
+          path: release/SHA256SUMS.txt
+
+      # A packages-v* tag publishes under that tag; a manual run under
+      # packages-<commit date>-<commit>-r<run number>, created on the built commit. Running the job
+      # again for the same tag replaces the files of the existing release.
+      - name: Create the GitHub pre-release
+        if: ${{ startsWith(github.ref, 'refs/tags/packages-v') || inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="packages-${BUILD_ID#git}-r${GITHUB_RUN_NUMBER}"
+            tag="${tag//./-}"
+          fi
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat >"$notes" <<EOF
+          Packages built from commit $GITHUB_SHA ($BUILD_ID).
+
+          - BIONZ X Mod Manager $MOD_MANAGER_VERSION: Linux AppImage and .deb, macOS universal DMG (Intel + Apple silicon), Windows Setup.exe (sets up the camera USB driver) and portable zip.
+          - BIONZ Look Lab $LOOK_LAB_VERSION: Linux AppImage and .deb, macOS universal DMG, Windows Setup.exe (per-user, no admin) and portable zip.
+
+          Notes
+          - Verify downloads against SHA256SUMS.txt: sha256sum -c SHA256SUMS.txt
+          - Windows files are signed only when the repository has a signing certificate; otherwise SmartScreen may ask (More info, Run anyway).
+          - macOS: the apps are ad-hoc signed, not notarized. Right-click the app and choose Open the first time (READ ME FIRST.txt in each DMG).
+          - Linux Mod Manager: the .deb installs a udev rule so the signed-in user can reach Sony cameras over USB. With the AppImage, copy usr/share/bionzx-mod-manager/60-bionzx-sony-camera.rules (run the AppImage with --appimage-extract to get it) to /etc/udev/rules.d/.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --prerelease --title "Packages $tag" --notes-file "$notes"
+          fi

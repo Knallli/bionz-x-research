@@ -46,6 +46,7 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 WizardStyle=modern
+SetupIconFile=icons\bionzx-mod-manager.ico
 UninstallDisplayIcon={app}\{#AppExe}
 CloseApplications=yes
 

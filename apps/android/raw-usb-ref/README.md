@@ -108,9 +108,8 @@ does the full arithmetic and lands on **â‰40â€“55 ms realistic glass-t
 | CMake | `3.22.1` (bundled with that NDK) | `app/build.gradle.kts` |
 | ABI | `arm64-v8a` only | `defaultConfig.ndk.abiFilters` |
 
-No AndroidX, no Kotlin extensions, no third-party dependency of any kind. That is a
-design constraint, not an unfinished dependency list: adding a dependency to a raw-USB
-transport is how this kind of client acquires threads it does not own.
+The Kotlin transport uses the platform APIs and Kotlin standard library.
+The native renderer also requires libjpeg-turbo.
 
 ### 3.2 Native renderer (`app/src/main/cpp`)
 
@@ -139,51 +138,19 @@ Result conventions this client relies on (and reads back from the native side):
 * `nativeGetStats` → `0 decoded, 1 dropped, 2 avg decode us, 3 last decode us, 4 last upload
   us, 5 frames rendered, 6 errors, 7 buffer state`, `8..13` diagnostics.
 
-### 3.3 Vendoring libjpeg-turbo
+### 3.3 Native JPEG dependency
 
-The renderer decodes MJPEG, so the native build needs libjpeg-turbo. It is vendored as a
-source tree â€” never as a prebuilt `.so` â€” under:
-
-```
-app/src/main/cpp/third_party/libjpeg-turbo/
-â”śâ”€â”€ CMakeLists.txt          (upstream, unmodified)
-â”śâ”€â”€ jpeglib.h  jconfig.h  turbojpeg.h  ...
-â””â”€â”€ simd/  src/  ...
-```
-
-Procedure (once, on a machine with network access):
-
-```powershell
-# from the repository root, with the native cpp tree already present
-cd android\raw-usb-ref\app\src\main\cpp\third_party
-git clone --depth 1 --branch 3.0.4 https://github.com/libjpeg-turbo/libjpeg-turbo.git libjpeg-turbo
-Remove-Item -Recurse -Force libjpeg-turbo\.git
-```
-
-Then, in `app/src/main/cpp/CMakeLists.txt` (native workstream):
-
-```cmake
-set(JPEG_ENABLE_SHARED FALSE CACHE BOOL "" FORCE)
-set(JPEG_ENABLE_STATIC TRUE  CACHE BOOL "" FORCE)
-set(JPEG_ENABLE_TESTS  FALSE CACHE BOOL "" FORCE)
-set(WITH_SIMD TRUE CACHE BOOL "" FORCE)
-add_subdirectory(third_party/libjpeg-turbo EXCLUDE_FROM_ALL)
-target_link_libraries(a6400lived PRIVATE turbojpeg-static)
-```
-
-Rules for that tree:
-
-1. **Pin the version** (`3.0.4` above) and record its SHA-256 in the CMake comment; do not
-   track a branch.
-2. Do not set `ANDROID_STL` differently from the app (`c++_static`, already in
-   `app/build.gradle.kts`).
-3. Only `arm64-v8a` is built; a 32-bit or multi-ABI build would silently change the SIMD
-   path this client measures latency on.
+Supply an Android `arm64-v8a` build of libjpeg-turbo under
+`apps/android/raw-usb-ref/third_party/libjpeg-turbo/` with `include/turbojpeg.h`
+and `lib/libturbojpeg.a` or `lib/libturbojpeg.so`. For a different location,
+set the CMake variable `TURBOJPEG_ROOT`. The [native build](app/src/main/cpp/README.md)
+checks for the header and library during configuration. Retain the dependency version
+and checksum for the build. The original source example used 3.0.4.
 
 ### 3.4 Build and install
 
 ```powershell
-cd android\raw-usb-ref
+cd apps\android\raw-usb-ref
 gradle wrapper --gradle-version 8.7      # once
 .\gradlew.bat :app:assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
@@ -280,7 +247,7 @@ apps/android/raw-usb-ref/
 ## 8. Verifying the tree without an SDK
 
 ```powershell
-.\venv\Scripts\python.exe android\raw-usb-ref\tools\verify_structure.py
+.\venv\Scripts\python.exe apps\android\raw-usb-ref\tools\verify_structure.py
 ```
 
 It fails loudly on: a missing file, a changed JNI signature, a missing PTP opcode, a

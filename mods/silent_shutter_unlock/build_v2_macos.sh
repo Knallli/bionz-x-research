@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build SilentShutterUnlock as an SMOD v2 (relocatable) mod for Mod Loader v2 on macOS.
-# Usage: build_v2_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203]
+# Usage: build_v2_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203|ilce_7rm4a]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$1
@@ -36,6 +36,7 @@ common=(
 )
 
 target_defs=()
+data_syms=(--data-symbol UNLOCK_FEAT_RANGES --data-symbol SILENT_FACTORS --data-symbol SILENT_MODE_FACTOR_RANGES)
 HOOK_ORIG=2de9f04104464cf2b60000af
 LAYOUT=tools/native_camera/mlv2/reference_layout_ilce6400.txt
 if [[ "$TARGET" == "ilce_6400" ]]; then
@@ -48,6 +49,13 @@ elif [[ "$TARGET" == "ilce_7c_203" ]]; then
   HOOK_ADDR=0x069a3d80
   HOOK_ORIG=2de9f04104464cf23a0000af
   LAYOUT=tools/native_camera/mlv2/reference_layout_ilce7c_203.txt
+elif [[ "$TARGET" == "ilce_7rm4a" || "$TARGET" == "ilce_7rm4a_113" ]]; then
+  # ExcMgr bypass + strobe gate only (no DefInh; see silent_shutter_unlock.c)
+  target_defs=(-DTARGET_ILCE7RM4A_113=1)
+  HOOK_ADDR=0x06db70c0
+  HOOK_ORIG=2de9f04104464cf2410000af
+  LAYOUT=tools/native_camera/mlv2/reference_layout_ilce7rm4a.txt
+  data_syms=()
 else
   echo "Unsupported target: $TARGET" >&2; exit 2
 fi
@@ -87,8 +95,6 @@ PY=./venv/bin/python
   --off silent_off \
   --bss 88 \
   --hook "${HOOK_ADDR}:${HOOK_ORIG}:silent_unlock_hook" \
-  --data-symbol UNLOCK_FEAT_RANGES \
-  --data-symbol SILENT_FACTORS \
-  --data-symbol SILENT_MODE_FACTOR_RANGES \
+  ${data_syms[@]+"${data_syms[@]}"} \
   --reloc-layout "$LAYOUT" \
   --out "$OUT/SilentShutterUnlock.mod" | tee "$OUT/pack.json"

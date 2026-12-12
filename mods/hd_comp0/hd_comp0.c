@@ -124,8 +124,17 @@ static void lb_flush(lbuf_t *l) {
     long fd = sc3(5 /* SYS_open */, (long)"/tmp_bt/mods/hd_comp0.log",
                   0x441 /* O_WRONLY|O_CREAT|O_APPEND */, 0644);
     if (fd >= 0) {
-        sc3(4 /* SYS_write */, fd, (long)l->b, l->n);
-        sc3(6 /* SYS_close */, fd, 0, 0);
+        if (sc3(19 /* lseek */, fd, 0, 2 /* SEEK_END */) >= 65536) {
+            static const char note[] = "[log] truncated at 64 KiB\n";
+            sc3(6 /* SYS_close */, fd, 0, 0);
+            fd = sc3(5 /* SYS_open */, (long)"/tmp_bt/mods/hd_comp0.log",
+                     0x241 /* O_WRONLY|O_CREAT|O_TRUNC */, 0644);
+            if (fd >= 0) sc3(4 /* SYS_write */, fd, (long)note, (long)sizeof(note) - 1);
+        }
+        if (fd >= 0) {
+            sc3(4 /* SYS_write */, fd, (long)l->b, l->n);
+            sc3(6 /* SYS_close */, fd, 0, 0);
+        }
     }
 }
 

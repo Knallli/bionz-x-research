@@ -1,0 +1,169 @@
+{
+  "evidence": "E9889",
+  "functions": [
+    {
+      "branch_witnesses": {
+        "0x7c793a": [
+          "null-output",
+          "exact"
+        ],
+        "0x7c793c": [
+          "null-path",
+          "exact"
+        ],
+        "0x7c7966": [
+          "short",
+          "exact"
+        ]
+      },
+      "entry_witness": "bl 0x007c7d9c",
+      "owned_instructions": 45,
+      "owned_sha256": "cdf8ff4e495912c1c7a31609e278bacd70c1264afcb45124a9e5764fd85af5ad",
+      "prior_evidence": "E0885",
+      "recorded_evidence": "E9857",
+      "size": 124,
+      "va": "0x007c7928"
+    },
+    {
+      "branch_witnesses": {},
+      "entry_witness": "bl 0x0086f43c",
+      "original_tail": "0x0085cd60",
+      "owned_instructions": 47,
+      "owned_sha256": "7671b61800453902383fc2a4f461afb3dec466a8636268caaaac0ca5d1d43541",
+      "prior_evidence": "E9823",
+      "recorded_evidence": "E9816",
+      "retained_visual_case_indices": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "size": 134,
+      "va": "0x0086f1ec"
+    },
+    {
+      "branch_witnesses": {
+        "0x908362": [
+          "latched after overflow",
+          "first append"
+        ],
+        "0x90836c": [
+          "first overflow",
+          "successful original copy"
+        ]
+      },
+      "entry_witness": "bl 0x00907982",
+      "owned_instructions": 21,
+      "owned_sha256": "3128dd19130c50f30cb349ecf1d6fb5b4b687afe9b80f1cdf2e3392bf19bbed1",
+      "prior_evidence": "E2751",
+      "recorded_evidence": "E9842",
+      "size": 44,
+      "va": "0x00908358"
+    },
+    {
+      "branch_witnesses": {
+        "0x90a706": [
+          [
+            "empty",
+            0
+          ],
+          [
+            "local",
+            0
+          ]
+        ],
+        "0x90a742": [
+          [
+            "empty",
+            0
+          ],
+          [
+            "local",
+            0
+          ]
+        ],
+        "0x90a7a4": [
+          [
+            "empty",
+            0
+          ],
+          [
+            "local",
+            13
+          ]
+        ]
+      },
+      "entry_witness": "bl 0x0090750a",
+      "owned_instructions": 108,
+      "owned_sha256": "fc186acb30484b083693beaf313489803330ea0c660083559918a4bfa7ba07cc",
+      "prior_evidence": "E2751",
+      "recorded_evidence": "E9842",
+      "size": 288,
+      "va": "0x0090a6a0"
+    },
+    {
+      "branch_witnesses": {
+        "0x90aa76": [
+          [
+            "full",
+            0
+          ],
+          [
+            "empty",
+            0
+          ]
+        ],
+        "0x90aaca": [
+          [
+            "full",
+            0
+          ],
+          [
+            "empty",
+            0
+          ]
+        ],
+        "0x90ab1c": [
+          [
+            "full",
+            0
+          ],
+          [
+            "empty",
+            0
+          ]
+        ],
+        "0x90ab3c": [
+          [
+            "empty",
+            0
+          ],
+          [
+            "full",
+            13
+          ]
+        ]
+      },
+      "entry_witness": "bl 0x00907b44",
+      "owned_instructions": 134,
+      "owned_sha256": "47fbd7e09211bf5ea207151053443d99e7223d7e39372f1a7892c90e213f8d7e",
+      "prior_evidence": "E9651",
+      "recorded_evidence": "E9842",
+      "size": 376,
+      "va": "0x0090a9e0"
+    }
+  ],
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "new_firmware_executions": 0,
+  "retained_sources": {
+    "bounded-pcode-M9R-04.jsonl": "78f0560f4a856990663e7113adcde3883d2f29f97ff92dc53f3e91815bd90137",
+    "bounded-pcode-unwind-entries.jsonl": "b2ec1ebc287af395fbe8a8cec26c0fc43f2a61c8f280a72bb6bd772f63d754bd",
+    "linked-internal-M9R-02.jsonl": "6cb9ef326556c7e1cb70833d1af2d426354457b0c885bead77094f6a9febfd1e",
+    "linked-internal-object-02.jsonl": "7bbc9bfb296056fa0fb576b0db86e42c051fb6bbdf8c03034586a209b1a19df8",
+    "media-profile-output-contracts.jsonl": "4a1ed35521e3f69a00dd9165f99f8ebf54755fff2573d3b1c7ab581afbdfda29",
+    "mp4-writer-contracts.json": "a76b6304d778cba23b200f006b31c1d81a37fab27707ecd25e46afc1f5b19063",
+    "wfs-accessor-boundary.json": "aa409df05c27163b0ae727e2f08652c01c31809ea09cff90a2445e2e29711610"
+  }
+}

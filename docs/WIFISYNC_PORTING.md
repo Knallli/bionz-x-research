@@ -2,9 +2,9 @@
 
 This guide is for someone whose camera WiFiSync does not cover yet (another firmware build
 of a covered body, or a new body) and who wants to make it work there without sending anyone
-their firmware. WiFiSync needs a *camera profile* for each body and build: the offsets,
-sizes and hashes of what it uses in `libmpr.so`, `libInfraFsys.so` and `im.elf`. A tool
-checks whether an existing profile fits your files, and makes a new one from them.
+their firmware. A *camera profile* records build-specific offsets, sizes and
+hashes for `libmpr.so`, `libInfraFsys.so` and `im.elf`. The profile tool can
+check a match or build a new profile from local files.
 
 - [Part 1](#part-1-another-build-of-a-covered-body): another firmware build of a body
   WiFiSync already supports (first case: ILCE-6400 2.00 build `8.2.6.0`). The build needs a
@@ -14,9 +14,9 @@ checks whether an existing profile fits your files, and makes a new one from the
   1.01, whose profile is committed). The same tool makes its profile; what a profile does
   not cover is listed there and stays manual.
 
-WiFiSync itself is described in [mods/wifisync/README.md](../mods/wifisync/README.md). One
-package serves every body and build: at ON the mod picks the camera profile whose libraries
-are the running ones ([README, Camera profiles](../mods/wifisync/README.md#camera-profiles)).
+One WiFiSync package includes all [camera profiles](../mods/wifisync/README.md#camera-profiles).
+At ON the mod checks for a matching profile and runs its resolver. Profile inclusion
+alone does not establish physical verification.
 
 ## Ground rules
 
@@ -41,8 +41,8 @@ At ON, WiFiSync reads the body code (the digits before `_` in `/version.txt`) an
 and the FNV-1a of the first 4096 bytes of `/usr/lib/libInfraFsys.so` and
 `/usr/lib/libmpr.so`, and uses the first camera profile
 (`mods/wifisync/camera_profiles/<id>.json`, in file name order) of that body that has both.
-A body or build no profile has is refused at ON (`camera_profile_none`), before anything
-else of a profile is used. The chosen profile then gives the offsets and hashes of the six
+If no profile matches (`camera_profile_none`), the resolver and trust checks
+determine the mode. A matching profile gives the offsets and hashes of the six
 Fsys entry points and of the capture site (`MprMonCtrl::ConPutWriteStill` in `libmpr.so`),
 which the mod checks before it uses them, and, when the build has one, a suspend-hook
 section.
@@ -150,10 +150,9 @@ build is worth recording in the profile's `also_seen_on`.
 `"suspend_protection":"hook"` = protected) or the log (`camera_profile <n>`, then
 `hook_profile <n>` and `suspend_hook 1`). Two other outcomes:
 
-- No profile has the libraries: ON is refused before anything of a profile is used. The
-  log `/tmp_bt/mods/wifisync.log` has `lib_fsys_len`, `lib_fsys_fnv`, `lib_mpr_len`,
-  `lib_mpr_fnv` (your body's fingerprint, in decimal), then `camera_profile_none <number of
-  profiles>` and `on_refused_profile`. The menu still shows ON and there is no `/status`.
+- When no profile matches, `camera_profile_none` follows the library fingerprints
+  (`lib_fsys_len`, `lib_fsys_fnv`, `lib_mpr_len`, `lib_mpr_fnv`). See the dry-run
+  behavior below.
 - A profile has the libraries but no section fits the `im.elf`: WiFiSync still starts,
   without the hook: `suspend_hook_unavailable` in the log, `"suspend_hook":0` and
   `"suspend_protection":"unavailable for this firmware build"` in `/status`. Then turn
@@ -163,14 +162,9 @@ build is worth recording in the profile's `also_seen_on`.
 
 If neither way shows a full match, continue with step 2.
 
-**On the camera, with the package as it is.** A body and build without a camera profile
-are no longer refused outright: ON reads the body, the build and what the resolver finds
-by name, logs it and writes nothing (a dry run; [README, Untested bodies](../mods/wifisync/README.md#untested-bodies)).
-That `wifisync.log` tells whether the six Fsys entries, `ConPutWriteStill`, the suspend
-writer, the Wi-Fi power pin and a radio file were found (`resolved <bits>`); send it back
-with the body's name and menu firmware version. `allow_untested=1` in `wifisync.cfg` starts
-such a body with the card watcher only (no code patch, no GOT word). A camera profile, and
-a row in the validated list after a supervised session, are still how a body gets the hooks.
+**Untested builds.** An unknown body/build combination defaults to a [dry run](../mods/wifisync/README.md#untested-bodies).
+The log records what the resolver found. Watcher-only operation requires explicit opt-in
+and resolved Fsys entries, power pin and radio file. It installs no capture or suspend hook.
 
 ### Step 2: get your files, read-only
 
@@ -258,9 +252,9 @@ libraries.
 - `--wl-reg-on GROUP,BIT` is the body's Wi-Fi power pin (WL_REG_ON), Backup `0x00F905ED` and
   `0x00F905EE`: not in the files `analyze` reads, so read them in that body's settings
   (`Backup.bin`) or its updater's factory presets, never take another body's. Every profile
-  states it. `--wl-reg-on unknown` writes `null`, and the mod then refuses ON on that body;
-  without the option the profile gets `null` too, and the report has a `REVIEW: wl_reg_on: not
-  given ...` line.
+  states it. `--wl-reg-on unknown` sets the profile field to `null`. Omitting the option
+  also produces `null` and a `REVIEW` line. ON requires a resolved pin, which may come
+  from the camera even when the profile lacks it.
 
 The tool prints a report and the method it used, and writes the JSON (without `--out` it
 prints it). It refuses (prints `NO PROFILE:` and why, exit code 1) when a library is missing
@@ -507,9 +501,9 @@ they test, so run them if you also changed code.
 
 Warning signs: stop, switch OFF and restart the camera, then report the log:
 
-- `camera_profile_none` and `on_refused_profile` at ON: no profile has these libraries
-  (back to step 1); `fsys_prologue_refused` or `mpr_hook_refused`, then `on_refused_fsys`:
-  the Fsys entries or the capture site are not what the profile says;
+- `camera_profile_none` alone indicates a profile miss. `fsys_prologue_refused`
+  or `mpr_hook_refused` followed by `on_refused_fsys` indicates a mismatch with
+  the selected profile.
   `capture_hook_refused`, then `on_refused_capture_hook`: the capture jump was not written
   or did not read back;
 - `suspend_hook_unavailable` at ON (`"suspend_hook":0` in `/status`): no section fits this
@@ -570,7 +564,7 @@ tool never picks one candidate among several.
 | Suspend hook: function, path, PLT stubs, GOT words | `suspend_hook`, or `null` | Part 1 | hashes the four ranges, then redirects the two GOT words |
 | `camera_id` in `/status` | `camera_id` | `0xA6400000` OR the low 24 bits of `libInfraFsys.so`'s FNV-1a, as before camera profiles, on the ILCE-6400; on another body those 24 bits XOR the FNV-1a of its body code, so that bodies sharing the library differ | reports it (`/status` in hex, the log in decimal) |
 | The body's radio file | `radio.nvram` (default `high/bcm4339_H_14.txt`) | `--nvram` | passes it to `ap.sh` as `nvram=` unless `wifisync.cfg` sets one |
-| The Wi-Fi chip's power pin, WL_REG_ON: `/dev/gpio` port group and bit, Backup `0x00F905ED`/`0x00F905EE` | `wl_reg_on` (`group`, `bit`, required; `null`: not known) | not in the files it reads: `--wl-reg-on GROUP,BIT` or `unknown`, from the body's settings or its updater's factory presets (not given: `null` and a `REVIEW` line) | drives that pin at a cold start and at OFF (ioctl `0xC0104702`), logs `wl_reg_on` (group times 256 plus bit); `null` refuses ON (`on_refused_wl_reg_on`) before any GPIO, module load or hook write (only its `/tmp_bt` folder and log lines are written by then) |
+| The Wi-Fi chip's power pin, WL_REG_ON: `/dev/gpio` port group and bit, Backup `0x00F905ED`/`0x00F905EE` | `wl_reg_on` (`group`, `bit`, required; `null`: not known) | not in the files it reads: `--wl-reg-on GROUP,BIT` or `unknown`, from the body's settings or its updater's factory presets (not given: `null` and a `REVIEW` line) | drives that pin at a cold start and at OFF (ioctl `0xC0104702`), logs `wl_reg_on` (group times 256 plus bit). ON requires a resolved pin, which may come from the camera when the profile field is `null`. |
 | `target`, `model` (the body), `firmware`, `build` in `/status` | `identity` (`body`, `firmware`, `build`, `target`) | the options of `analyze` | reports them |
 | The body: `/version.txt`, digits before `_` | `identity.system_version` | `version.txt` of the root file system | reads `/version.txt` at ON; a profile is used only on its body |
 

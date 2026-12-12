@@ -77,7 +77,9 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
         status="verified",
         target_note="ILCE-6400 (FW 2.00)",
         candidate_paths=(
+            "bundled_mods/ilce_6400_8257/MenuTouchFull.mod",
             "bundled_mods/MenuTouchFull.mod",
+            "mods/ilce_6400_8257/MenuTouchFull.mod",
             "mods/menu_touch_full/MenuTouchFull.mod",
         ),
         artifact_globs=("artifacts/tests/mtf-v2-build-8257/MenuTouchFull.mod",),
@@ -85,28 +87,30 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
     ),
     BuiltinModSpec(
         id="arrivederci",
-        title="Arrivederci (ARRI Classic Look)",
+        title="Arrivederci Live (2D Cinema & Aerochrome LUTs)",
         filename="Arrivederci.mod",
-        summary="ARRI LogC3 Classic tone curve (EC record 31) and fitted Q10 color matrix for S-Log3 / S-Gamut3.Cine.",
+        summary="Live-View 60 fps 2D preset selector: Phantom G4 (5 variants), ARRI Classic, S-Cinetone, and Aerochrome.",
         details=(
-            "Replaces S-Log3 tone curve and Movie S-Gamut3.Cine matrix (entry B8) when toggled ON in the "
-            "camera Mods tab. Applies on menu exit under Mod Loader v2."
+            "2D category + vertical sub-variant drawer with 60 fps zero-flicker OSD and live 3-stage "
+            "ISP commit (EC gamma, B8 3x3 matrix, 5x9x9 YCbCr 3D LUT) for S-Log3 / S-Gamut3.Cine."
         ),
-        status="usable",
+        status="verified",
         target_note="ILCE-6400 (FW 2.00) · Movie PP S-Log3",
         candidate_paths=(
+            "mods/arri_isp/arrivederci/ArrivederciLive.mod",
             "bundled_mods/Arrivederci.mod",
             "mods/arri_isp/arrivederci/Arrivederci.mod",
         ),
         artifact_globs=(
+            "artifacts/tests/arrivederci-live-build-*/Arrivederci.mod",
             "artifacts/tests/arrivederci-v3-build-*/Arrivederci.mod",
             "artifacts/tests/arrivederci-v2-build-*/Arrivederci.mod",
         ),
         exclusive_group="movie_slog3",
         requires_ack=True,
         warning=(
-            "Turn Arrivederci OFF in camera MENU -> Mods before power-off "
-            "(color matrix persists in Backup.bin)."
+            "Select 0: STOCK (OFF) in Arrivederci before power-off "
+            "(B8 color matrix persists in Backup.bin)."
         ),
     ),
     BuiltinModSpec(
@@ -137,11 +141,39 @@ BUILTIN_RUNTIME_MODS: tuple[BuiltinModSpec, ...] = (
         ),
         status="usable",
         target_note="ILCE-6400 (FW 2.00)",
-        candidate_paths=("bundled_mods/ModsTabLook.mod",),
+        candidate_paths=(
+            "bundled_mods/ModsTabLook.mod",
+            "mods/mods_tab_look/ModsTabLook.mod",
+            "bundled_mods/ilce_6400_8257/ModsTabLook.mod",
+            "mods/ilce_6400_8257/ModsTabLook.mod",
+        ),
         artifact_globs=("artifacts/tests/mtl-v2-build-*/ModsTabLook.mod",),
         unavailable_reason=(
             "ModsTabLook.mod is not built on disk yet (build via WSL: "
             "mods/mods_tab_look/build_mtl_v2_wsl.sh)."
+        ),
+    ),
+    BuiltinModSpec(
+        id="open_gate_v3",
+        title="Open Gate 3:2 (5.1K 4K + 1080p M10)",
+        filename="OpenGate.mod",
+        summary="Camera-verified Path A 3:2 Open Gate Movie recording (5.1K -> 3840x2160 & 1080p M10) with live 3:2 DAR metadata.",
+        details=(
+            "Unified SMOD v2 + SMNU submenu + live libmpr.so tkhd 3:2 DAR hook. Keeps encoder canvas "
+            "stock (3840x2160 / 1920x1080) for zero stutter or seam; compatible with Arrivederci and Cine422."
+        ),
+        status="verified",
+        target_note="ILCE-6400 (FW 2.00) · Camera Verified",
+        candidate_paths=(
+            "bundled_mods/OpenGate.mod",
+            "mods/opengate_v3/OpenGate.mod",
+        ),
+        artifact_globs=("artifacts/tests/og-v3-*/OpenGate.mod",),
+        exclusive_group="open_gate",
+        requires_ack=True,
+        warning=(
+            "Requires ILCE-6400 FW 2.00 (8.2.6.0). Keeps encoder canvas stock with live 3:2 DAR; "
+            "turn OFF before switching to other Open Gate mods."
         ),
     ),
     BuiltinModSpec(
@@ -419,6 +451,29 @@ BUILTIN_RUNTIME_MODS_ILCE6400A: tuple[BuiltinModSpec, ...] = (
             "mods/ilce_6400a/RearLcd60fps.mod",
         ),
         artifact_globs=("artifacts/tests/rlcd60-ilce6400a*/RearLcd60fps.mod",),
+    ),
+    BuiltinModSpec(
+        id="open_gate_v3",
+        title="Open Gate 3:2 (5.1K 4K + 1080p M10)",
+        filename="OpenGate.mod",
+        summary="Camera-verified Path A 3:2 Open Gate Movie recording (5.1K -> 3840x2160 & 1080p M10) with live 3:2 DAR metadata.",
+        details=(
+            "Unified SMOD v2 + SMNU submenu + live libmpr.so tkhd 3:2 DAR hook. Keeps encoder canvas "
+            "stock (3840x2160 / 1920x1080) for zero stutter or seam; compatible with Arrivederci and Cine422."
+        ),
+        status="verified",
+        target_note="ILCE-6400 (FW 2.00) · Camera Verified",
+        candidate_paths=(
+            "bundled_mods/OpenGate.mod",
+            "mods/opengate_v3/OpenGate.mod",
+        ),
+        artifact_globs=("artifacts/tests/og-v3-*/OpenGate.mod",),
+        exclusive_group="open_gate",
+        requires_ack=True,
+        warning=(
+            "Requires ILCE-6400 FW 2.00 (8.2.6.0). Keeps encoder canvas stock with live 3:2 DAR; "
+            "turn OFF before switching to other Open Gate mods."
+        ),
     ),
     BuiltinModSpec(
         id="open_gate_sensor",
@@ -726,6 +781,89 @@ BUILTIN_RUNTIME_MODS_ILCE6100: tuple[BuiltinModSpec, ...] = (
         unavailable_reason=(
             "Arrivederci.mod for ILCE-6100 (FW 1.00) is not ported/built yet (see E9103)."
         ),
+    ),
+    BuiltinModSpec(
+        id="bitrate_boost",
+        title="Bitrate Boost (XAVC S 4K/HD)",
+        filename="BitrateBoost.mod",
+        summary="Raises XAVC S 4K and HD recording bitrates in RAM on ILCE-6100.",
+        details="SMOD v2 + SMNU submenu mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/BitrateBoost.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/BitrateBoost.mod", "mods/ilce_6100/BitrateBoost.mod"),
+    ),
+    BuiltinModSpec(
+        id="cine422",
+        title="Cine422 (4K 4:2:2 / HD 4:2:2 / DCV)",
+        filename="Cine422.mod",
+        summary="Cinema video mod for ILCE-6100 FW 1.00.",
+        details="SMOD v2 + SMNU submenu mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/Cine422.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/Cine422.mod", "mods/ilce_6100/Cine422.mod"),
+        requires_ack=True,
+        warning="Turn Cine422 OFF in MENU -> Mods before power-off.",
+    ),
+    BuiltinModSpec(
+        id="dcv_soft",
+        title="DCV Soft",
+        filename="DcvSoft.mod",
+        summary="Applies DCV Soft look curve in RAM on ILCE-6100.",
+        details="SMOD v2 mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/DcvSoft.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/DcvSoft.mod", "mods/ilce_6100/DcvSoft.mod"),
+    ),
+    BuiltinModSpec(
+        id="mods_tab_look",
+        title="Mods Tab Artwork",
+        filename="ModsTabLook.mod",
+        summary="Renders the custom MODS tab icon artwork on ILCE-6100.",
+        details="SMOD v2 + RLC1 auto-ON artwork mod built for ILCE-6100 FW 1.00.",
+        status="usable",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/ModsTabLook.mod", "mods/ilce_6100/ModsTabLook.mod"),
+        default_enabled=True,
+    ),
+    BuiltinModSpec(
+        id="picture_profile_unlock",
+        title="Picture Profile Unlock",
+        filename="PictureProfileUnlock.mod",
+        summary="Unlocks Picture Profile menu on ILCE-6100.",
+        details="SMOD v2 mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/PictureProfileUnlock.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/PictureProfileUnlock.mod", "mods/ilce_6100/PictureProfileUnlock.mod"),
+    ),
+    BuiltinModSpec(
+        id="rear_lcd_60fps",
+        title="Rear LCD 60fps",
+        filename="RearLcd60fps.mod",
+        summary="Unlocks 59.94 fps Live-View on the rear LCD on ILCE-6100.",
+        details="SMOD v2 Backup_read hook mod built for ILCE-6100 FW 1.00.",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/RearLcd60fps.mod", "mods/ilce_6100/RearLcd60fps.mod"),
+    ),
+    BuiltinModSpec(
+        id="silent_shutter_unlock",
+        title="Silent Shutter Unlock",
+        filename="SilentShutterUnlock.mod",
+        summary="Unlocks Silent Shooting across restricted modes on ILCE-6100.",
+        details="SMOD v2 mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/SilentShutterUnlock.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/SilentShutterUnlock.mod", "mods/ilce_6100/SilentShutterUnlock.mod"),
+    ),
+    BuiltinModSpec(
+        id="slog3_ext",
+        title="S-Log3 Extended Range",
+        filename="SLog3Ext.mod",
+        summary="Extends S-Log3 Movie tone curve headroom in RAM on ILCE-6100.",
+        details="SMOD v2 mod built for ILCE-6100 FW 1.00 (mods/ilce_6100/SLog3Ext.mod).",
+        status="experimental",
+        target_note="ILCE-6100 (FW 1.00)",
+        candidate_paths=("bundled_mods/ilce_6100/SLog3Ext.mod", "mods/ilce_6100/SLog3Ext.mod"),
     ),
 )
 
@@ -1224,6 +1362,19 @@ BUILTIN_RUNTIME_MODS_ILCE7M3: tuple[BuiltinModSpec, ...] = (
         warning=_WIFISYNC_WARNING,
         default_enabled=False,
     ),
+    BuiltinModSpec(
+        id="silent_shutter_unlock",
+        title="Silent Shutter Unlock",
+        filename="SilentShutterUnlock.mod",
+        summary="Unlocks Silent Shooting across restricted modes on ILCE-7M3 FW 4.04.",
+        details="SMOD v2 mod built for ILCE-7M3 FW 4.04 (mods/silent_shutter_unlock/ilce_7m3/SilentShutterUnlock.mod).",
+        status="experimental",
+        target_note="ILCE-7M3 (FW 4.04)",
+        candidate_paths=(
+            "bundled_mods/ilce_7m3/SilentShutterUnlock.mod",
+            "mods/silent_shutter_unlock/ilce_7m3/SilentShutterUnlock.mod",
+        ),
+    ),
 )
 
 BUILTIN_MOD_FILENAMES: frozenset[str] = frozenset(
@@ -1312,6 +1463,12 @@ def _resolve_mod_candidate(
     candidates: list[Path] = []
     if d_dir is not None:
         candidates.append(Path(d_dir) / "builtin_mods" / target_id / spec.filename)
+    # Prefer target-scoped bundled_mods/<target_id>/<filename> over flat bundled_mods/<filename>
+    # so frozen builds never mask target-specific binaries (e.g. 8.2.5.7 vs 8.2.6.0).
+    for search_root in (b_root, base_root):
+        tc = search_root / "bundled_mods" / target_id / spec.filename
+        if tc not in candidates:
+            candidates.append(tc)
     for pattern in spec.artifact_globs:
         matches = sorted(base_root.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True)
         candidates.extend(matches)
@@ -1452,8 +1609,12 @@ def build_catalog(
     for spec in specs:
         resolved = None
         if spec.id == "arrivederci" and target_id == "ilce_6400":
-            resolved = find_arrivederci_v5(root=base_root, data_dir=d_dir, bundle_dir=b_root)
-        if resolved is None:
+            resolved = _resolve_mod_candidate(spec, base_root, base_root, d_dir=d_dir, target_id=target_id)
+            if resolved is None:
+                resolved = find_arrivederci_v5(root=base_root, data_dir=d_dir, bundle_dir=b_root)
+            if resolved is None:
+                resolved = _resolve_mod_candidate(spec, base_root, b_root, d_dir=d_dir, target_id=target_id)
+        else:
             resolved = _resolve_mod_candidate(spec, base_root, b_root, d_dir=d_dir, target_id=target_id)
         smod_dict = None
         available = resolved is not None
@@ -1481,10 +1642,14 @@ def build_catalog(
                     "& color look for S-Log3 / S-Gamut3.Cine."
                 )
                 details = (
-                    f"Official release {MLV2_RELEASE_TAG} (129,444 B SMOD v2, "
+                    f"Official release {ARRIVEDERCI_V5_ASSET['release_tag']} (129,444 B SMOD v2, "
                     f"SHA-256 {ARRIVEDERCI_V5_ASSET['sha256'][:8]}...). "
                     "Runs RAM-only through Mod Loader v2; toggle OFF before power-off."
                 )
+            elif (int(smod_dict.get("flags", 0)) & 16) != 0 and int(smod_dict.get("hook_count", 0)) >= 2:
+                release_version = "live-v3"
+                status = "verified"
+                update_available = None
             else:
                 release_version = "legacy"
                 update_available = "v5 (click Download / Prepare Tools in Tools & Setup)"

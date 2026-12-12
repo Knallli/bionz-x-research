@@ -37,7 +37,7 @@ Aliases: `13 updaters`, `9 kernels`, `TargetProfile`
 
 Current knowledge:
 
-- **C01** `OFFLINE` Thirteen official updaters map to nine kernels; ILCE-6400 and ILCE-6600 share one kernel source (all 14,401 function symbols at the same address), ZV-E10 and ILCE-7C are one build; ten bodies gained evidence-backed kernel symbols offline. ([E0477](../evidence/0477-bionz-x-platform-map-13-updaters.md), [E0480](../evidence/0480-ten-bodies-gain-kernel-symbols-offline.md), [platform](../evidence/cross_model/platform.tsv))
+- **C0477** `OFFLINE` Thirteen updaters yield nine kernel symbol sets. All 14,401 function addresses match between ILCE-6400 and ILCE-6600. ZV-E10 and ILCE-7C share all 14,460 function addresses but have distinct kernel images. E0480 resolved kernel symbols for ten bodies offline. ([E0477](../evidence/0477-bionz-x-platform-map-13-updaters.md), [E0480](../evidence/0480-ten-bodies-gain-kernel-symbols-offline.md), [platform](../evidence/cross_model/platform.tsv))
 - **C04** `OFFLINE` The UVC delta between bodies is a module-package delta, not a kernel-capability delta. ([E0479](../evidence/0479-uvc-is-a-module-package-delta.md), [uvc-modules](../evidence/cross_model/uvc-modules.tsv))
 - **C05** `OFFLINE` Published firmware changelogs give a target for every binary diff; three declared stubs (ILCE-6100A, ILCE-6600, ILCE-7M3) gained sourced values, and ILCE-7RM4A gained a sourced reference profile. ([E0481](../evidence/0481-published-changelogs-as-diff-targets.md), [E0482](../evidence/0482-three-stubs-gain-sourced-values.md), [E0570](../evidence/0570-ilce-7rm4a-offline-sourced-profile.md), [patch-notes](../evidence/cross_model/patch-notes.json))
 - **C08** `OFFLINE` Six mount points are writable at runtime and three flash partitions are frozen. ([E0486](../evidence/0486-writable-mounts-versus-the-flash-boundary.md))
@@ -45,6 +45,10 @@ Current knowledge:
 - **C13** `OFFLINE` A research checkpoint and publication audit inventoried local evidence at E0110. ([E0110](../evidence/0110-research-checkpoint-and-github-publication.md), [0110-local-evidence-inventory](../evidence/manifests/0110-local-evidence-inventory.json))
 - **C14** `OFFLINE` The ILCE-6100 Ver.1.00 and ILCE-6400 captures are distinct builds of the same Sony CE Linux 8.2.6.0 release: version.txt reads 38115_03.2021040601 on the a6100 and 38111_06.2021081003 on the a6400, and the kernels were built on different hosts and dates. Their partition size map is identical (1,360,986,112 bytes over 18 partitions), but only nflasha16, nflasha23 and nflashaB1 are byte-identical; the other 15 differ. ([E0707](../evidence/0707-firmware-dump-sets-a6100-a6400.md), [E9101](../evidence/9101-a6100-picture-profile-gate.md), [E0415](../evidence/0415-nflasha-boot-decode-and-full-emulation-roadmap.md))
 - **C9106** `OFFLINE` The ILCE-6100 target profile is re-sourced from the ILCE-6100 Ver.1.00 dump (E0707): firmware 1.00, vermagic 3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7 (Sony CE Linux 8.2.6.0), and seven USB gadget-core symbols decoded from its vmlinux.bin 3cbbac35 (usb_gadgetcore_ioctl 0x602B8844). It previously used E0482's ILCE-6100A 1.01 updater values (0x602BC864, 12 PID pairs, crypterName CXD90045), which describe a different model (E9102); the PID set and soc_verified are now unknown for this body. ([E9106](../evidence/9106-a6100-open-gate-hd-catch-all-identity-and-profile.md), [E0707](../evidence/0707-firmware-dump-sets-a6100-a6400.md), [E9102](../evidence/9102-a6100-picture-profile-camera-apply.md))
+
+Do not rely on:
+
+- ~~Thirteen official updaters map to nine kernels; ILCE-6400 and ILCE-6600 share one kernel source (all 14,401 function symbols at the same address), ZV-E10 and ILCE-7C are one build; ten bodies gained evidence-backed kernel symbols offline.~~ **C01** `RETRACTED` ([E0477](../evidence/0477-bionz-x-platform-map-13-updaters.md), [E0480](../evidence/0480-ten-bodies-gain-kernel-symbols-offline.md), [platform](../evidence/cross_model/platform.tsv)); see C0477: Thirteen updaters yield nine kernel symbol sets. All 14,401 function addresses match between ILCE-6400 and ILCE-6600. ZV-E10 and ILCE-7C share all 14,460 function addresses but have distinct kernel images. E0480 resolved kernel symbols for ten bodies offline. *Note: The ZV-E10 and ILCE-7C kernel images have different SHA-256 digests and nine different string-data addresses.*
 
 ### <a id="platform-command-table"></a>Command tables and the 0x413b Movie Eye AF value
 
@@ -54,8 +58,12 @@ Per-body command tables (285 records on the a6400, 286 on the a6600 with 0x413b 
 
 Current knowledge:
 
-- **C02** `OFFLINE` The 0x413b (Movie Eye AF) value is stored and never read on every body that has it. ([E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md))
+- **C0478** `OFFLINE` E0478 identifies command 0x413b on eleven of thirteen examined bodies. The scan found stores and zero reads in the handler and the searched cache-base windows. The refined ILCE-7M3 and ILCE-7RM3 analyses report 30 and 86 stores, respectively. The historical platform.tsv export records zero stores for those two bodies. ([E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md), [platform](../evidence/cross_model/platform.tsv))
 - **C03** `OFFLINE` A command-id rule fitted on four bodies predicts held-out bodies (recall 0.997 ILCE-6600, 0.885 ILCE-7M3, 0.973 ILCE-9M2); no rule exists for USB IDs or device nodes. ([E0485](../evidence/0485-command-table-predicts-held-out-body.md), [prediction-scores](../evidence/cross_model/prediction-scores.tsv))
+
+Do not rely on:
+
+- ~~The 0x413b (Movie Eye AF) value is stored and never read on every body that has it.~~ **C02** `RETRACTED` ([E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md)); see C0478: E0478 identifies command 0x413b on eleven of thirteen examined bodies. The scan found stores and zero reads in the handler and the searched cache-base windows. The refined ILCE-7M3 and ILCE-7RM3 analyses report 30 and 86 stores, respectively. The historical platform.tsv export records zero stores for those two bodies. *Note: E0478 section 3a limits the zero-read result to searched windows.*
 
 ### <a id="platform-ipc-graph"></a>libObj IPC edges and call graph
 
@@ -147,8 +155,8 @@ Extracted from the files themselves: title, first date, and up to two lines that
 | Record | Date | Title | Deep | Correction notes |
 | --- | --- | --- | --- | --- |
 | [E0110](../evidence/0110-research-checkpoint-and-github-publication.md) | 2026-11-06 | Research checkpoint and publication audit |  |  |
-| [E0477](../evidence/0477-bionz-x-platform-map-13-updaters.md) | 2026-11-13 | BIONZ X (CXD90045) cross-model platform map from 13 official updaters |  |  |
-| [E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md) | 2026-11-13 | The `0x413b` (Movie Eye AF) value is stored and never read on every body that has it |  | 3a. Correction, 2026-11-13: what the "no reader" sweep actually covered |
+| [E0477](../evidence/0477-bionz-x-platform-map-13-updaters.md) | 2026-11-13 | BIONZ X (CXD90045) cross-model platform map from 13 official updaters |  | 2026-12-11 corpus correction.** [E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md) |
+| [E0478](../evidence/0478-movie-eye-af-stored-never-read-platform-wide.md) | 2026-11-13 | Movie Eye AF `0x413b` stores and bounded read search across BIONZ X bodies |  | 2026-12-11 correction.** The corpus table has eleven of thirteen bodies with / to the [searched windows](#3a-correction-2026-11-13-what-the-no-reader-sweep-actually-covered). |
 | [E0479](../evidence/0479-uvc-is-a-module-package-delta.md) | 2026-11-13 | The UVC delta is a module-package delta, not a kernel-capability delta |  |  |
 | [E0480](../evidence/0480-ten-bodies-gain-kernel-symbols-offline.md) | 2026-11-13 | Ten bodies gain evidence-backed kernel symbols offline, without a camera |  |  |
 | [E0481](../evidence/0481-published-changelogs-as-diff-targets.md) | 2026-11-13 | Published firmware changelogs give a target for every binary diff |  |  |

@@ -23,6 +23,12 @@
 #define PW           640
 #define H            480
 #define CONTENT_Y0   66     /* Sony stock tab bar occupies y = 0..65 (height 0x42) */
+#ifdef TARGET_ILCE7RM4A_113
+/* ILCE-7RM4A 1.13: im.elf maps the two 640 x 480 OSD planes from /dev/stream at offsets 0x22a87000 and
+ * 0x22b1d000, 0x96000 B each (QEMU sony-a7rm4a /proc/<im.elf>/maps, E0893); VPH ch53 shows 0x22b1d000. */
+#  define OSD_A_PA 0x22A87000u
+#  define OSD_B_PA 0x22B1D000u
+#endif
 #ifndef OSD_A_PA
 #  ifdef TARGET_A7C_203
 #    define OSD_A_PA 0x22AB2000u

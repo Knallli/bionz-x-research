@@ -150,12 +150,6 @@ class _Starts:
         return {"table"} if v in self.starts else set()
 
 
-def _state(item: dict) -> str:
-    if item["state"] == "LOCATED" and item.get("evidence") == [EVIDENCE]:
-        return "UNMAPPED"
-    return item["state"]
-
-
 def build(library: str, tree: Path = DEV) -> dict:
     map_rel, image_rel, e2742_pin = LIBRARIES[library]
     map_dir = ROOT / map_rel
@@ -182,7 +176,9 @@ def build(library: str, tree: Path = DEV) -> dict:
     ledger_refs = {r["tag"]: sorted(int(d["addr"], 16) for d in r["data_refs"]
                                     if d["kind"] != "absolute_word")
                    for r in e2742[1:]}
-    examined = sorted(t for t, (_d, it) in items.items() if _state(it) == "UNMAPPED")
+    # Rebuild the historical cohort from its pinned predecessor, even after
+    # the current shards acquire later evidence for some of the same tags.
+    examined = sorted(row["tag"] for row in e2742[1:] if row["state"] == "UNMAPPED")
     for t in examined:
         if sorted(a for a, _k, _v in words.get(t, [])) != ledger_refs.get(t, []):
             raise SystemExit(f"{t}: pointer words differ from E2742's ledger")
@@ -211,7 +207,7 @@ def build(library: str, tree: Path = DEV) -> dict:
                      "entries": n, "code_refs": sorted(refs.get(s, []), key=lambda r: r["site"])}
     rows, counts = [], Counter()
     for t in examined:
-        dom, it = items[t]
+        dom, _ = items[t]
         hits = []
         for a, kind, _v in sorted(words.get(t, [])):
             tb = table_of.get(a)

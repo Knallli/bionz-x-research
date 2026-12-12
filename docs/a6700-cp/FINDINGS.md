@@ -6,7 +6,7 @@ emulator status, opt-ins, E-IDs and needed-for). Handoff and exact next steps: [
 This page is the single place where everything found on the ILCE-6700 (`sony-a6700`, `sony-a6700-cp`) is summarised.
 <!-- generated:a6700-update -->
 <!-- Rendered by `python -m tools.research.a6700_summaries --write` from the records and the map; edit the sources, not this block. -->
-**Update 2026-12-12 (E9636-E9883; map claims C9222-C9506; C9222 retracted (superseded by C9240); C9235 refuted; C9244 retracted (superseded by C9248); C9254 refuted; C9311 retracted (superseded by C9320); C9312 retracted (superseded by C9319)), current frontier:**
+**Update 2026-12-12 (E9636-E9883; map claims C9222-C9507; C9222 retracted (superseded by C9240); C9235 refuted; C9244 retracted (superseded by C9248); C9254 refuted; C9311 retracted (superseded by C9320); C9312 retracted (superseded by C9319); C9369 retracted (superseded by C9371); C9375 retracted (superseded by C9376); C9377 retracted (superseded by C9378); C9380 retracted (superseded by C9381)), current frontier:**
 
 - **F29 (resolved):** The parked 0x0119 DevPanel entry is released only by a tag-2 walk. On the DevPanel execute 0x1F8884 (P1) that walk runs only while [[fb+4]+0x30] is zero. That flag is zeroed by an owner mismatch whose source word is the 24-bit MTG channel-2 counter 0xF5411484 (sys-event 0, unit 2), which the co-sim does not model and reads as constant 0. The AP waits in AWAIT<1>. Next blocker: the channel-2 counter model. Facts: C9237, C9242, C9246, C9248, C9249, C9266, C9269, C9273, C9274, C9289, C9292, E9636, E9641, E9643, E9644, E9655, E9663. Hypotheses ([table](frontier/F29.toml), updated 2026-12-10):
   - **F29-H1 (not-reached):** Readiness reset (H-restart): on a real camera the readiness word Z+0x5C returns to 0 after the park (one of the four stores 0x754E36, 0x6D2ADA, 0x75D9B6, 0x9DC83A, or a rebuilt accessor), so the next execute zeroes the flag and runs the tag-2 walk.
@@ -320,6 +320,7 @@ Recipes in force (option files live under `artifacts/a6700-boot/`, git-ignored):
 
 | Superseded reading | Correction | Map |
 | --- | --- | --- |
+| E9772 headline limits the answer to an empty mount | [O, static] E9772 §2 gates command `0x323` on capture status byte 2. It can be 1 with a mounted lens (states 6, 7, `0x14`, `0xFE`, `0xFF`) or without one (0, `0xF2`, `0xF4`). [O, co-sim] The empty-mount run stayed in `0x13` with sub-state `0xB`. | C9381, C9382 |
 | E9622 section 6: `0x6C3862` is a second walker and sweep pair for the DevPanel | E9623 section 3 (C9208): `0x6C3862` is `handle->vt[+0x38]`, the MsgAccessor getter; the pair is withdrawn | C9208 |
 | E9620 sections 2.2, 3.2 and 5: the walker is reached through the subsystem's own `+0x78` from a subsystem method | E9623 sections 1 to 3 (C9208): the walker is reached through the MsgAccessor `vt+0x78` of a SystemCmdSysv execute, which tail-calls the subsystem `vt+0x34` | C9202 -> C9208 |
 | E9620 section 2 and claim C9203: the missing second message on queue `0x90590819` is the VfxmixCb or UpdYuv completion | E9621 (C9205): the callbacks are stored and no window invokes them; E9625 section 0 (C9210): the DevPanel row 0 is fed by sys-event 0 | C9203 -> C9210 |

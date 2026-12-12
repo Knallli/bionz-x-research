@@ -21,6 +21,8 @@ SMOD_V2_FLAG_RELOC = 4
 SMOD_V2_FLAG_AUTO_ON = 8
 SMOD_V2_FLAG_ACTION = 16
 SMOD_V2_FLAG_SUBMENU = 32
+SMOD_V2_FLAG_TARGETS = 64
+SMOD_V2_FLAG_EXCL = 128
 
 SMOD_RELOC_MAGIC = 0x31434C52  # "RLC1"
 SMOD_RELOC_MAX_LIBS = 8
@@ -29,6 +31,15 @@ SMOD_RELOC_MAX_RELOCS = 1024
 SMOD_SUBMENU_MAGIC = 0x554E4D53  # "SMNU"
 SMOD_SUBMENU_MAX_ITEMS = 8
 SMOD_SUBMENU_MAX_OPTS = 6
+SMOD_SUBMENU_FLAG_RADIO = 1
+SMOD_SUBMENU_ITEM_TOGGLE = 1
+
+SMOD_TARGET_MAGIC = 0x31544754  # "TGT1"
+SMOD_MAX_TARGETS = 16
+SMOD_MAX_TARGET_PATCHES = 8
+SMOD_TARGET_NO_BSS = 0xFFFFFFFF
+
+SMOD_EXCL_MAGIC = 0x31435845  # "EXC1"
 
 _V1_HDR = struct.Struct("<III32s6I")
 _V1_HOOK = struct.Struct("<II16s16s")
@@ -38,6 +49,11 @@ _RELOC_HDR = struct.Struct("<IHH")
 _RELOC_LIB = struct.Struct("<II24s")
 _SUBMENU_HDR = struct.Struct("<IBBHI")
 _SUBMENU_ITEM = struct.Struct("<BB2x24s108s")
+_TARGET_HDR = struct.Struct("<IHHII")
+_TARGET_ENTRY = struct.Struct("<IIBBH")
+_TARGET_HOOK = struct.Struct("<24sIBBH16s16s")
+_TARGET_WORD = struct.Struct("<I24sI")
+_EXCL_TRAILER = struct.Struct("<IB3xI")
 
 _SAFE_MOD_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.mod$")
 
@@ -90,6 +106,9 @@ class SmodInfo:
     state_init: bool
     code_addr: int
     hooks: tuple[dict[str, object], ...]
+    has_targets: bool = False
+    has_excl: bool = False
+    excl_group: int = 0
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -108,6 +127,9 @@ class SmodInfo:
             "state_init": self.state_init,
             "code_addr": f"{self.code_addr:#010x}" if self.code_addr else None,
             "hooks": [dict(h) for h in self.hooks],
+            "has_targets": self.has_targets,
+            "has_excl": self.has_excl,
+            "excl_group": self.excl_group,
         }
 
 
@@ -190,12 +212,13 @@ def _validate_reloc_table(data: bytes, offset: int) -> int:
 def _validate_submenu_table(data: bytes, offset: int, code_size: int, bss_size: int) -> int:
     if len(data) < offset + _SUBMENU_HDR.size:
         raise SmodError("SMOD v2 submenu table header truncated")
-    magic, item_count, bss_cfg_off, _, cfg_call_off = _SUBMENU_HDR.unpack_from(data, offset)
+    magic, item_count, bss_cfg_off, smnu_flags, cfg_call_off = _SUBMENU_HDR.unpack_from(data, offset)
     if magic != SMOD_SUBMENU_MAGIC:
         raise SmodError("Invalid SMOD v2 submenu table magic")
     if not 1 <= item_count <= SMOD_SUBMENU_MAX_ITEMS:
         raise SmodError("SMOD v2 submenu item count outside loader limits")
-    if bss_cfg_off + item_count > bss_size:
+    is_radio = bool(smnu_flags & SMOD_SUBMENU_FLAG_RADIO)
+    if not is_radio and bss_cfg_off + item_count > bss_size:
         raise SmodError("SMOD v2 submenu config slice exceeds bss_size")
     if cfg_call_off and ((cfg_call_off & 1) == 0 or cfg_call_off >= code_size):
         raise SmodError("SMOD v2 submenu callback offset outside valid Thumb code range")
@@ -203,16 +226,77 @@ def _validate_submenu_table(data: bytes, offset: int, code_size: int, bss_size: 
     if len(data) < offset + table_len + 4:
         raise SmodError("SMOD v2 submenu table truncated")
     for idx in range(item_count):
-        opt_count, default_val, _, _ = _SUBMENU_ITEM.unpack_from(
+        opt_count, default_val, reserved_bytes, _ = _SUBMENU_ITEM.unpack_from(
             data, offset + _SUBMENU_HDR.size + idx * _SUBMENU_ITEM.size
         )
-        if not 2 <= opt_count <= SMOD_SUBMENU_MAX_OPTS or default_val >= opt_count:
+        if is_radio:
+            if opt_count > SMOD_SUBMENU_MAX_OPTS:
+                raise SmodError(f"SMOD v2 radio submenu item {idx} opt_count out of bounds")
+        elif not 2 <= opt_count <= SMOD_SUBMENU_MAX_OPTS or default_val >= opt_count:
             raise SmodError(f"SMOD v2 submenu item {idx} options out of bounds")
     table_bytes = data[offset : offset + table_len]
     (expected_fnv,) = struct.unpack_from("<I", data, offset + table_len)
     if fnv1a_32(table_bytes) != expected_fnv:
         raise SmodError("SMOD v2 submenu table fails FNV-1a checksum")
     return offset + table_len + 4
+
+
+def _validate_targets_table(data: bytes, offset: int, code_size: int, bss_size: int, hook_count: int) -> int:
+    if hook_count != 0:
+        raise SmodError("SMOD v2 TGT1 trailer requires header hook_count == 0")
+    if len(data) < offset + _TARGET_HDR.size:
+        raise SmodError("SMOD v2 TGT1 header truncated")
+    magic, target_count, _tflags, bss_idx_off, _reserved = _TARGET_HDR.unpack_from(data, offset)
+    if magic != SMOD_TARGET_MAGIC:
+        raise SmodError("Invalid SMOD v2 TGT1 magic")
+    if not 1 <= target_count <= SMOD_MAX_TARGETS:
+        raise SmodError(f"SMOD v2 TGT1 target_count {target_count} outside loader limits")
+    if bss_idx_off != SMOD_TARGET_NO_BSS and (bss_idx_off + 4 > bss_size or bss_idx_off > 0xFFFFFFFB):
+        raise SmodError("SMOD v2 TGT1 bss_idx_off exceeds bss_size")
+    cur = offset + _TARGET_HDR.size
+    for t_idx in range(target_count):
+        if len(data) < cur + _TARGET_ENTRY.size:
+            raise SmodError(f"SMOD v2 TGT1 entry {t_idx} truncated")
+        _b8, _bc, t_hooks, t_patches, _res = _TARGET_ENTRY.unpack_from(data, cur)
+        cur += _TARGET_ENTRY.size
+        if t_hooks > SMOD_MAX_HOOKS or t_patches > SMOD_MAX_TARGET_PATCHES:
+            raise SmodError(f"SMOD v2 TGT1 entry {t_idx} hook/patch count exceeds loader limits")
+        need = t_hooks * _TARGET_HOOK.size + t_patches * _TARGET_WORD.size
+        if len(data) < cur + need:
+            raise SmodError(f"SMOD v2 TGT1 entry {t_idx} payload truncated")
+        for h_idx in range(t_hooks):
+            _lib, _loff, patch_size, fixup, _hres, _orig, _tmpl = _TARGET_HOOK.unpack_from(
+                data, cur + h_idx * _TARGET_HOOK.size
+            )
+            if not 1 <= patch_size <= SMOD_MAX_PATCH:
+                raise SmodError(f"SMOD v2 TGT1 target {t_idx} hook {h_idx} patch size out of bounds")
+            if fixup != SMOD_V2_NO_FIXUP and fixup + 4 > patch_size:
+                raise SmodError(f"SMOD v2 TGT1 target {t_idx} hook {h_idx} fixup out of bounds")
+        cur += t_hooks * _TARGET_HOOK.size
+        for w_idx in range(t_patches):
+            code_off, _wlib, _val = _TARGET_WORD.unpack_from(data, cur + w_idx * _TARGET_WORD.size)
+            if code_off + 4 > code_size or code_off > 0xFFFFFFFB:
+                raise SmodError(f"SMOD v2 TGT1 target {t_idx} word patch {w_idx} outside code_size")
+        cur += t_patches * _TARGET_WORD.size
+    if len(data) < cur + 4:
+        raise SmodError("SMOD v2 TGT1 checksum truncated")
+    (expected_fnv,) = struct.unpack_from("<I", data, cur)
+    if fnv1a_32(data[offset:cur]) != expected_fnv:
+        raise SmodError("SMOD v2 TGT1 table fails FNV-1a checksum")
+    return cur + 4
+
+
+def _validate_excl_trailer(data: bytes, offset: int) -> tuple[int, int]:
+    if len(data) < offset + _EXCL_TRAILER.size:
+        raise SmodError("SMOD v2 EXC1 trailer truncated")
+    magic, group, expected_fnv = _EXCL_TRAILER.unpack_from(data, offset)
+    if magic != SMOD_EXCL_MAGIC:
+        raise SmodError("Invalid SMOD v2 EXC1 magic")
+    if group == 0:
+        raise SmodError("SMOD v2 EXC1 group must be non-zero")
+    if fnv1a_32(data[offset : offset + 8]) != expected_fnv:
+        raise SmodError("SMOD v2 EXC1 trailer fails FNV-1a checksum")
+    return offset + _EXCL_TRAILER.size, group
 
 
 def _parse_v2(data: bytes) -> SmodInfo:
@@ -263,6 +347,13 @@ def _parse_v2(data: bytes) -> SmodInfo:
         if flags & SMOD_V2_FLAG_ACTION:
             raise SmodError("SMOD v2 submenu and action flags are mutually exclusive")
         trail_off = _validate_submenu_table(data, trail_off, code_size, bss_size)
+    has_targets = bool(flags & SMOD_V2_FLAG_TARGETS)
+    if has_targets:
+        trail_off = _validate_targets_table(data, trail_off, code_size, bss_size, hook_count)
+    has_excl = bool(flags & SMOD_V2_FLAG_EXCL)
+    excl_group = 0
+    if has_excl:
+        trail_off, excl_group = _validate_excl_trailer(data, trail_off)
 
     return SmodInfo(
         version=2,
@@ -280,6 +371,9 @@ def _parse_v2(data: bytes) -> SmodInfo:
         state_init=False,
         code_addr=0,
         hooks=tuple(hooks),
+        has_targets=has_targets,
+        has_excl=has_excl,
+        excl_group=excl_group,
     )
 
 

@@ -26,7 +26,7 @@ See [docs/INDEX.md](docs/INDEX.md) and [docs/CURRENT_STATE.md](docs/CURRENT_STAT
 - **L3 User-Space (`InterpreterProbe`):** `E0526`, `E0530:gles`, `E0657`, `E0534:original` — with the Unicorn Thumb-2 ITSTATE fix, unmodified `im.elf` runs 1.50B instructions, 120 threads, 0 heap-ownership errors; decompresses 62 `/dev/ldec` UI atlases; completes 24 Sugilite GPU jobs; presents double-buffered 640×480 RGBA4444 OSD A/B frames; frames stay transparent: `DefRootView` awaits external `av-cam.bin`/sub-micro `ObjPower` producers. Original USB startup reaches FSM 7 but stops at OTG SET_MODE.
 - **Track B Physical UVC/PTP (`054C:0322`):** `E0468`, `E0471`, `E0476` — Run B25 `S1` root-caused EP0 Status-OUT NAK window; `E0476` status pre-arm module (`dcc2f64f…`, `117/8/0`, Unicorn `8/8 PASS`) awaits explicit user GO for Run B26.
 - **Multi-Device Platform (`CXD90045`):** `E0477–E0489`, `E0506–E0509` — 13 bodies / 9 kernels mapped + `ILCE-6400A` 1.01 reference qualification and USBSTOR native `GetModelInfo` (`0032858730`, 2.727 ms); `TargetProfile` registry in `src/a6400/targets/`.
-- **av-cam.bin mapping (Phase 0, `E0759`):** nothing mapped yet, dashboard 0.00 %. Tools, counts, Ghidra import and metrics: [docs/AVCAM_RESEARCH_MAP.md](docs/AVCAM_RESEARCH_MAP.md).
+- **av-cam.bin mapping:** [maturity dashboard](docs/images/avcam-status.svg), [workflow](docs/AVCAM_RESEARCH_MAP.md), and [delivery verdicts](docs/map/coverage.toml).
 
 ## 4. Fidelity and evidence invariants
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build ModsUI as a relocatable SMOD v2 (--auto-on) mod for Mod Loader v2.
-# Usage: build_v2_wsl.sh NEW_OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203]
+# Usage: build_v2_wsl.sh NEW_OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203|ilce_7rm4a]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$1
@@ -19,6 +19,7 @@ common=(-mthumb -mcpu=cortex-a5 -mfloat-abi=softfp -Os -ffreestanding -fno-built
         -fpie -fvisibility=hidden -mgeneral-regs-only)
 
 target_defs=()
+no_reloc=()
 if [[ "$TARGET" == "ilce_6400" ]]; then
   HOOK_ADDR=0x06578444
   LAYOUT=tools/native_camera/mlv2/reference_layout_ilce6400.txt
@@ -30,6 +31,13 @@ elif [[ "$TARGET" == "ilce_7c_203" || "$TARGET" == "a7c_203" ]]; then
   target_defs=(-DTARGET_A7C_203=1)
   HOOK_ADDR=0x065da490
   LAYOUT=tools/native_camera/mlv2/reference_layout_ilce7c_203.txt
+elif [[ "$TARGET" == "ilce_7rm4a" || "$TARGET" == "ilce_7rm4a_113" ]]; then
+  target_defs=(-DTARGET_ILCE7RM4A_113=1)
+  HOOK_ADDR=0x06a1cd60
+  LAYOUT=tools/native_camera/mlv2/reference_layout_ilce7rm4a.txt
+  # Key / touch codes 0x1101xxxx / 0x150xxxxx fall inside CautionConfig.so (0x14c71000..0x15b6f000) in
+  # this layout; they are event codes, not pointers.
+  for v in 0x11013001 0x11013004 0x15010040 0x15010050 0x15010060 0x15010070 0x15010080 0x15010090 0x150100e0 0x150100f0 0x15010100 0x15010110 0x15040010 0x15070030 0x15070040 0x15070050; do no_reloc+=(--no-reloc "$v"); done
 else
   echo "Unsupported target: $TARGET" >&2; exit 2
 fi
@@ -67,4 +75,5 @@ python3 -m tools.research.pack_mod_v2 --elf "$OUT/mui.elf" --name "Mods UI" \
   --data-symbol mf24_meta --data-symbol mf24_data \
   --data-symbol mf19_meta --data-symbol mf19_data \
   --reloc-layout "$LAYOUT" \
+  ${no_reloc[@]+"${no_reloc[@]}"} \
   --out "$OUT/ModsUI.mod" | tee "$OUT/pack.json"

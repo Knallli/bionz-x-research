@@ -43,6 +43,10 @@ __attribute__((constructor)) static void launch(void) {
     int match_im = (n == (long)(sizeof(TARGET_IM) - 1) && eq_n(exe, TARGET_IM, n));
     int match_dbg = (n == (long)(sizeof(TARGET_DEBUGGER) - 1) && eq_n(exe, TARGET_DEBUGGER, n));
     if ((!match_im && !match_dbg) ||
+#elif defined(MLV2_TARGET_ILCE6400_STANDALONE)
+    int match_im = (n == (long)(sizeof(TARGET_IM) - 1) && eq_n(exe, TARGET_IM, n));
+    int match_dbg = (n == (long)(sizeof(TARGET_DEBUGGER) - 1) && eq_n(exe, TARGET_DEBUGGER, n));
+    if ((!match_im && !match_dbg) ||
 #else
     if (n != (long)(sizeof(TARGET_DEBUGGER) - 1) || !eq_n(exe, TARGET_DEBUGGER, n) ||
 #endif

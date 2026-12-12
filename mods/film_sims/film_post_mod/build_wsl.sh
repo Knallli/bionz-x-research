@@ -4,7 +4,7 @@ set -euo pipefail
 # Build FilmPost.mod (SMOD v2 + SMNU + RLC1) inside WSL for a Sony BIONZ X target.
 #
 # Usage:
-#   bash mods/film_sims/film_post_mod/build_wsl.sh [out_dir] [--target ilce_6400|ilce_6400a|ilce_6400_8257|ilce_6400_8257_qemu|ilce_7c_203|ilce_7m3_404]
+#   bash mods/film_sims/film_post_mod/build_wsl.sh [out_dir] [--target ilce_6400|ilce_6400a|ilce_6400_8257|ilce_6400_8257_qemu|ilce_7c_203|ilce_7m3_404|ilce_7rm4a]
 # Without the WSL arm-linux-gnueabi toolchain (macOS), build_macos.sh produces the same ilce_6400_8257 /
 # ilce_6400_8257_qemu mods with Homebrew llvm@22 + lld@22 (same sources and pack arguments; a clang build,
 # so not byte-identical to this gcc build; reproducible against its own earlier builds, E9277).
@@ -31,7 +31,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h|--help)
-            echo "Usage: $0 [out_dir] [--target ilce_6400|ilce_6400a|ilce_6400_8257|ilce_6400_8257_qemu|ilce_7c_203|ilce_7m3_404] [--follow-filmsim]"
+            echo "Usage: $0 [out_dir] [--target ilce_6400|ilce_6400a|ilce_6400_8257|ilce_6400_8257_qemu|ilce_7c_203|ilce_7m3_404|ilce_7rm4a] [--follow-filmsim]"
             exit 0
             ;;
         *)
@@ -103,11 +103,25 @@ case "$TARGET" in
         HOOK_SPEC="0x07e4dd3a:b0b582b000af044608463a60:fp_hook_write_still"
         HOOK_ENC_SPEC="0x07e4dcbc:b0b50c46054600af03c9a269:fp_hook_encode_still"
         RELOC_LAYOUT="$REPO_ROOT/tools/native_camera/mlv2/reference_layout_ilce7m3.txt"
-        TARGET_CFLAGS="-DTARGET_ILCE7M3_404=1"
+        TARGET_CFLAGS="-DTARGET_ILCE7M3_404=1 -mfpu=vfpv3-d16"
         FINAL_COPY="$SCRIPT_DIR/FilmPost_ilce7m3_404.mod"
         ;;
+    universal)
+        TARGET_CFLAGS="-DTARGET_UNIVERSAL=1 -DFP_RUNTIME_MODE=1 -mfpu=vfpv3-d16"
+        RELOC_LAYOUT="$REPO_ROOT/tools/native_camera/mlv2/reference_layout_ilce6400.txt"
+        FINAL_COPY="$SCRIPT_DIR/FilmPost.mod"
+        ;;
+    ilce_7rm4a|ilce_7rm4a_113)
+        # ILCE-7RM4A Ver.1.13 libmpr.so (ref base 0x078B9000 in reference_layout_ilce7rm4a.txt):
+        # WriteStill +0x89D796, EncodeStill +0x89D718 (both unique; same prologues as the 6400).
+        HOOK_SPEC="0x08156796:b0b582b000af044608463a60:fp_hook_write_still"
+        HOOK_ENC_SPEC="0x08156718:b0b50c46054600af03c9a269:fp_hook_encode_still"
+        RELOC_LAYOUT="$REPO_ROOT/tools/native_camera/mlv2/reference_layout_ilce7rm4a.txt"
+        TARGET_CFLAGS="-DTARGET_ILCE7RM4A_113=1"
+        FINAL_COPY="$SCRIPT_DIR/FilmPost_ilce7rm4a_113.mod"
+        ;;
     *)
-        echo "Unsupported target '$TARGET' (expected ilce_6400, ilce_6400a, ilce_6400_8257, ilce_6400_8257_qemu, ilce_7c_203 or ilce_7m3_404)" >&2
+        echo "Unsupported target '$TARGET' (expected ilce_6400, ilce_6400a, ilce_6400_8257, ilce_6400_8257_qemu, ilce_7c_203, ilce_7m3_404 or ilce_7rm4a)" >&2
         exit 2
         ;;
 esac
@@ -209,25 +223,90 @@ fi
 arm-linux-gnueabi-objdump -d "$OUT_DIR/film_post.elf" > "$OUT_DIR/film_post.disasm"
 arm-linux-gnueabi-readelf -S -s "$OUT_DIR/film_post.elf" > "$OUT_DIR/film_post.readelf.txt"
 
-echo "[5/5] Packing FilmPost.mod (SMOD v2 + SMNU + RLC1)..."
 cd "$REPO_ROOT"
-python3 -m tools.research.pack_mod_v2 \
-    --elf "$OUT_DIR/film_post.elf" \
-    --name "Film Post" \
-    --on fp_on \
-    --off fp_off \
-    --bss 69632 \
-    --hook "$HOOK_SPEC" \
-    --hook "$HOOK_ENC_SPEC" \
-    --reloc-layout "$RELOC_LAYOUT" \
-    --data-symbol fp_rodata_blob \
-    --submenu-bss-off 4 \
-    --submenu-cfg fp_cfg \
-    --submenu-item "Halation:4:35mm|35mm No Remjet|16mm|8mm No Remjet|Off (Default)" \
-    --submenu-item "Halation Mix:0:100%|75%|50%|125%" \
-    --submenu-item "Film Grain:0:35mm ISO 250|35mm ISO 500|16mm ISO 250|8mm ISO 500|Off" \
-    --submenu-item "JPEG Quality:0:High (92)|Very High (96)|Medium (85)|Diag: Probe Only|Diag: No Write" \
-    --out "$OUT_DIR/FilmPost.mod"
+if [[ "$TARGET" == "universal" ]]; then
+    echo "[5/5] Packing FilmPost.mod (SMOD v2 + SMNU + TGT1)..."
+    cat > "$OUT_DIR/targets.json" <<'EOF'
+{
+  "targets": [
+    {
+      "name": "ilce_6400",
+      "oril_b8": "0x644F1000",
+      "oril_bc": "0x000D0798",
+      "hooks": [
+        {"lib": "libmpr.so", "offset": "0x0088CA1A", "orig_hex": "b0b582b000af044608463a60", "handler_sym": "fp_hook_write_still"},
+        {"lib": "libmpr.so", "offset": "0x0088C99C", "orig_hex": "b0b50c46054600af03c9a269", "handler_sym": "fp_hook_encode_still"}
+      ],
+      "word_patches": [
+        {"symbol": "fp_resume_write_still", "lib": "libmpr.so", "value": "0x0088CA27"},
+        {"symbol": "fp_resume_encode_still", "lib": "libmpr.so", "value": "0x0088C9A9"},
+        {"symbol": "fp_orig_ws_w2", "lib": "", "value": "0x603a4608"}
+      ]
+    },
+    {
+      "name": "ilce_6400_8257",
+      "oril_b8": "0x644D3380",
+      "oril_bc": "0x000CEE64",
+      "hooks": [
+        {"lib": "libmpr.so", "offset": "0x0089BE9A", "orig_hex": "b0b582b000af044608463a60", "handler_sym": "fp_hook_write_still"},
+        {"lib": "libmpr.so", "offset": "0x0089BE1C", "orig_hex": "b0b50c46054600af03c9a269", "handler_sym": "fp_hook_encode_still"}
+      ],
+      "word_patches": [
+        {"symbol": "fp_resume_write_still", "lib": "libmpr.so", "value": "0x0089BEA7"},
+        {"symbol": "fp_resume_encode_still", "lib": "libmpr.so", "value": "0x0089BE29"},
+        {"symbol": "fp_orig_ws_w2", "lib": "", "value": "0x603a4608"}
+      ]
+    },
+    {
+      "name": "ilce_6400a",
+      "oril_b8": "0x644F5B80",
+      "oril_bc": "0x000D079C",
+      "hooks": [
+        {"lib": "libmpr.so", "offset": "0x00871BE6", "orig_hex": "b0b582b000af044608463a60", "handler_sym": "fp_hook_write_still"},
+        {"lib": "libmpr.so", "offset": "0x00871B68", "orig_hex": "b0b50c46054600af03c9a269", "handler_sym": "fp_hook_encode_still"}
+      ],
+      "word_patches": [
+        {"symbol": "fp_resume_write_still", "lib": "libmpr.so", "value": "0x00871BF3"},
+        {"symbol": "fp_resume_encode_still", "lib": "libmpr.so", "value": "0x00871B75"},
+        {"symbol": "fp_orig_ws_w2", "lib": "", "value": "0x603a4608"}
+      ]
+    },
+    {
+      "name": "ilce_7m3_404",
+      "oril_b8": "0x64696C80",
+      "oril_bc": "0x000BCC34",
+      "hooks": [
+        {"lib": "libmpr.so", "offset": "0x0085ED3A", "orig_hex": "b0b582b000af044608463a60", "handler_sym": "fp_hook_write_still"},
+        {"lib": "libmpr.so", "offset": "0x0085ECBC", "orig_hex": "b0b50c46054600af03c9a269", "handler_sym": "fp_hook_encode_still"}
+      ],
+      "word_patches": [
+        {"symbol": "fp_resume_write_still", "lib": "libmpr.so", "value": "0x0085ED47"},
+        {"symbol": "fp_resume_encode_still", "lib": "libmpr.so", "value": "0x0085ECC9"},
+        {"symbol": "fp_orig_ws_w2", "lib": "", "value": "0x603a4608"}
+      ]
+    },
+    {
+      "name": "ilce_7c_203",
+      "oril_b8": "0x64588400",
+      "oril_bc": "0x000CA5C4",
+      "hooks": [
+        {"lib": "libmpr.so", "offset": "0x008A59F4", "orig_hex": "b0b582b000af044608467960", "handler_sym": "fp_hook_write_still"},
+        {"lib": "libmpr.so", "offset": "0x008A5974", "orig_hex": "b0b50c46054600af03c9a269", "handler_sym": "fp_hook_encode_still"}
+      ],
+      "word_patches": [
+        {"symbol": "fp_resume_write_still", "lib": "libmpr.so", "value": "0x008A5A01"},
+        {"symbol": "fp_resume_encode_still", "lib": "libmpr.so", "value": "0x008A5981"},
+        {"symbol": "fp_orig_ws_w2", "lib": "", "value": "0x60794608"}
+      ]
+    }
+  ]
+}
+EOF
+    python3 -m tools.research.pack_mod_v2         --elf "$OUT_DIR/film_post.elf"         --name "Film Post"         --on fp_on         --off fp_off         --bss 69632         --targets-json "$OUT_DIR/targets.json"         --data-symbol fp_rodata_blob         --submenu-bss-off 4         --submenu-cfg fp_cfg         --submenu-item "Halation:4:35mm|35mm No Remjet|16mm|8mm No Remjet|Off (Default)"         --submenu-item "Halation Mix:0:100%|75%|50%|125%"         --submenu-item "Film Grain:0:35mm ISO 250|35mm ISO 500|16mm ISO 250|8mm ISO 500|Off"         --submenu-item "JPEG Quality:0:High (92)|Very High (96)|Medium (85)|Diag: Probe Only|Diag: No Write"         --submenu-item "Mode:0:Follow FilmSim|Manual|Off (Bypass)"         --out "$OUT_DIR/FilmPost.mod"
+else
+    echo "[5/5] Packing FilmPost.mod (SMOD v2 + SMNU + RLC1)..."
+    python3 -m tools.research.pack_mod_v2         --elf "$OUT_DIR/film_post.elf"         --name "Film Post"         --on fp_on         --off fp_off         --bss 69632         --hook "$HOOK_SPEC"         --hook "$HOOK_ENC_SPEC"         --reloc-layout "$RELOC_LAYOUT"         --data-symbol fp_rodata_blob         --submenu-bss-off 4         --submenu-cfg fp_cfg         --submenu-item "Halation:4:35mm|35mm No Remjet|16mm|8mm No Remjet|Off (Default)"         --submenu-item "Halation Mix:0:100%|75%|50%|125%"         --submenu-item "Film Grain:0:35mm ISO 250|35mm ISO 500|16mm ISO 250|8mm ISO 500|Off"         --submenu-item "JPEG Quality:0:High (92)|Very High (96)|Medium (85)|Diag: Probe Only|Diag: No Write"         --out "$OUT_DIR/FilmPost.mod"
+fi
 
 cp "$OUT_DIR/FilmPost.mod" "$FINAL_COPY"
 echo "Done ($TARGET): $OUT_DIR/FilmPost.mod ($(wc -c < "$OUT_DIR/FilmPost.mod") bytes) -> $FINAL_COPY"

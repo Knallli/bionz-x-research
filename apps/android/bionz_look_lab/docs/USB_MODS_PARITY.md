@@ -228,6 +228,12 @@ that a Mac install would not write.
 
 ## 8. Intentional differences (controller rulings of 30/11)
 
+**Current catalog.** Row 1 predates the tone-only Arrivederci for ILCE-6400 `8.2.5.7`.
+The phone accepts that catalog build and still rejects custom Arrivederci imports.
+Row 20 describes the older Mac bundle. For `8.2.6.0` the phone still pins the 2,940-byte
+SMOD v1 file at `f958fd4e`. The [desktop spec](../../../../tools/mod_manager.spec)
+now bundles the 3,856-byte `mods/ilce_6400_8257/MenuTouchFull.mod` (SMOD v2).
+
 The owner can reverse any of these. Each one only stops an install, keeps a
 file, or asks more of the owner; none sends a command the Mac does not send,
 except the two read-only READs (each sent twice) and, after a failed guard
@@ -270,8 +276,8 @@ the phone's packets match its bytes.
    service mode; they stay on the computer.
 2. The rulings of section 8.
 3. `mlv2_build` in the receipt names the APK's build, not a Mac folder.
-4. No tweak screen; Arrivederci and the mods with no file for the camera's build say
-   why they are not installable from the phone.
+4. The phone explains why a mod lacks an installable file for the selected build.
+   Arrivederci is available only as the tone-only `8.2.5.7` catalog build.
 5. Error class names in `detail` for USB failures that only the phone can
    have.
 6. A staged mod whose name breaks smod.py's file-name rule is not read

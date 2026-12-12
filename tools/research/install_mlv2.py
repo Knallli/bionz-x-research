@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from src.a6400.mod_manager.camera_service import TARGET_MLV2_LAYOUTS
+from src.a6400.mod_manager.smod import parse_smod
 from tools.camera_transport import (
     parse_mlv2_request,
     push_atomic,
@@ -94,6 +95,13 @@ def install_over_debugger(
             raise ValueError(
                 "Refusing to install SubmenuTest.mod (triggers known NULL-deref crash on camera; E0846)"
             )
+    tgt1_capable = b"oril_id" in core
+    for m in (mods or []):
+        m_bytes = m.read_bytes()
+        if len(m_bytes) >= 68 and m_bytes[:4] == b"SMOD":
+            smod_info = parse_smod(m_bytes, filename=m.name)
+            if (smod_info.has_targets or smod_info.has_excl) and not tgt1_capable:
+                raise SystemExit(f"{m.name} requires a TGT1/EXC1-capable core.bin (oril_id)")
     if sha(core) != info["core"]["sha256"] or sha(req) != info["request"]["sha256"]:
         raise ValueError("build.json does not match core.bin / mlv2.req")
 

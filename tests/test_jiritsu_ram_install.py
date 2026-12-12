@@ -123,6 +123,133 @@ class JiritsuRamInstallTests(unittest.TestCase):
         if shutil.which("sh"):
             subprocess.run(["sh", "-n", str(USB_LAUNCHER)], check=True)
 
+    def test_ilce_7rm4a_target_spec_and_aliases(self):
+        # Confirmed static facts (E0897/E0898): cmd_mask 0x4000, known USB PIDs; code map = 7M3; SD-card route.
+        spec = get_jiritsu_target("ilce_7rm4a")
+        self.assertEqual(spec.model_name, "ILCE-7RM4A")
+        self.assertEqual(spec.cmd_mask, 0x4000)
+        self.assertEqual(spec.msc_pid, 0x0D9D)
+        self.assertEqual(spec.service_pid, 0x0336)
+        self.assertEqual(spec.default_chunk_bytes, 16000)
+        self.assertEqual(spec.max_single_packet_bytes, 64 * 1024)
+        self.assertTrue(spec.card_route)
+        self.assertEqual(spec.ok_markers, ("A7RM4A_RAM_INSTALLED",))
+        # E0900: the GET_FILE2 parent-traversal receipt read now succeeded on a physical 7RM4A.
+        self.assertTrue(spec.get_file2_parent_traversal_verified)
+        for alias in ("a7rm4a", "A7RM4A", "a7riv", "ilce-7rm4a", "ilce_7rm4a_113"):
+            self.assertEqual(get_jiritsu_target(alias).target_id, "ilce_7rm4a")
+
+    def test_ilce_7rm4a_usb_route_plans_chunks(self):
+        # E0900: the card route's on-camera SD read fails EIO, so the 7RM4A gets a USB-chunk variant
+        # that reuses the proven 7M3 transport (push MLV2.TAR as p000..pNNN into the loader's tmpfs).
+        spec = get_jiritsu_target("ilce_7rm4a_usb")
+        self.assertEqual(spec.model_name, "ILCE-7RM4A")
+        self.assertEqual(spec.cmd_mask, 0x4000)
+        self.assertEqual(spec.msc_pid, 0x0D9D)
+        self.assertFalse(spec.card_route)
+        self.assertEqual(spec.ok_markers, ("A7M3_RAM_USB_DONE",))
+        self.assertEqual(spec.stage_prefix, "../../tmp_bt/mlv2")
+        for alias in ("a7rm4a_usb", "A7RM4A_USB", "a7riv_usb", "ilce-7rm4a-usb"):
+            self.assertEqual(get_jiritsu_target(alias).target_id, "ilce_7rm4a_usb")
+        data = b"MLV2" + b"\x00" * 40000
+        with tempfile.TemporaryDirectory() as d:
+            arc = Path(d) / "MLV2.TAR"
+            arc.write_bytes(data)
+            jit = Path(d) / "libJit.so"
+            jit.write_bytes(b"\x7fELF" + b"\x00" * 17000)  # reader-free USB libJit (under the cap)
+            plan = build_preflight_plan(target_id="ilce_7rm4a_usb", archive_path=arc, libjit_path=jit,
+                                        poll_receipt=False)
+        self.assertEqual(plan["route"], "usb-chunk")
+        # USB route: MLV2.TAR IS pushed over USB as bounded chunks.
+        self.assertGreater(plan["chunk_count"], 0)
+        self.assertTrue(plan["archive"]["uploaded_over_usb"])
+        self.assertEqual(plan["ok_markers"], ["A7M3_RAM_USB_DONE"])
+        chunks = plan_usb_chunks(data, target_id="ilce_7rm4a_usb")
+        self.assertEqual(sum(c["bytes"] for c in chunks), len(data))
+        self.assertEqual(chunks[0]["remote_path"], "../../tmp_bt/mlv2/p000")
+
+    def test_make_ram_kit_no_reader_usb_variant(self):
+        from tools.native_camera.mlv2 import make_ram_kit as mrk
+        launcher = "#!/bin/sh\n# demo\nset -eu\necho hi\n"
+        archive = b"MLV2" + b"\x00" * 1000
+        fake_reader = bytearray(256)          # minimal 32-bit LE ARM ET_EXEC header the builder checks
+        fake_reader[0:4] = b"\x7fELF"
+        fake_reader[4] = 1                    # ELFCLASS32
+        fake_reader[5] = 1                    # ELFDATA2LSB
+        fake_reader[16] = 2                   # ET_EXEC
+        fake_reader[18] = 40                  # EM_ARM
+        # SD-card route embeds the reader; USB route (reader=None) embeds only the launcher.
+        hdr_card, man_card = mrk.build(archive, bytes(fake_reader), launcher)
+        hdr_usb, man_usb = mrk.build(archive, None, launcher)
+        self.assertIn("RAM_KIT_LAUNCHER", hdr_usb)
+        self.assertNotIn("RAM_KIT_READER", hdr_usb)
+        self.assertIn("RAM_KIT_READER", hdr_card)
+        self.assertNotIn("reader", man_usb)
+        self.assertIn("reader", man_card)
+        # both pin the same archive digest into the launcher
+        self.assertEqual(man_usb["archive"]["sha256"], man_card["archive"]["sha256"])
+
+    def test_ilce_7rm4a_card_route_preflight_skips_chunks(self):
+        data = b"MLV2" + b"\x00" * 40000
+        with tempfile.TemporaryDirectory() as d:
+            arc = Path(d) / "MLV2.TAR"
+            arc.write_bytes(data)
+            jit = Path(d) / "libJit.so"
+            jit.write_bytes(b"\x7fELF" + b"\x00" * 25000)  # ~25 KiB card-reading libJit (under the cap)
+            plan = build_preflight_plan(target_id="ilce_7rm4a", archive_path=arc, libjit_path=jit, poll_receipt=True)
+        self.assertEqual(plan["target_id"], "ilce_7rm4a")
+        self.assertEqual(plan["route"], "card")
+        self.assertEqual(plan["msc_pid"], "0xd9d")
+        self.assertEqual(plan["service_pid"], "0x336")
+        self.assertEqual(plan["cmd_mask"], "0x4000")
+        # SD-card route: MLV2.TAR is NOT uploaded over USB, so no p-chunks are planned.
+        self.assertEqual(plan["chunk_count"], 0)
+        self.assertFalse(plan["archive"]["uploaded_over_usb"])
+        self.assertEqual(plan["ok_markers"], ["A7RM4A_RAM_INSTALLED"])
+        self.assertTrue(any("read from the card" in w for w in plan["warnings"]))
+
+    def test_card_route_marker_parsing_and_preamble(self):
+        spec = get_jiritsu_target("ilce_7rm4a")
+        ok = parse_launcher_receipt(
+            "A7RM4A_RAM_PRE\nA7RM4A_RAM_INSTALLED\nA7RM4A_RAM_PERSISTENT_UNCHANGED\n",
+            ok_markers=spec.ok_markers, err_markers=spec.err_markers)
+        self.assertEqual(ok["state"], "ok")
+        self.assertEqual(ok["marker"], "A7RM4A_RAM_INSTALLED")
+        err = parse_launcher_receipt(
+            "A7RM4A_RAM_GUARD_REFUSED\n", ok_markers=spec.ok_markers, err_markers=spec.err_markers)
+        self.assertEqual(err["state"], "error")
+        self.assertEqual(err["marker"], "A7RM4A_RAM_GUARD_REFUSED")
+        # binary preamble before an A7RM4A_ marker is stripped
+        self.assertTrue(jri._strip_receipt_preamble(b"\x00\x01\x02A7RM4A_RAM_INSTALLED\n").startswith(b"A7RM4A_RAM_"))
+
+    def test_probe_sends_mount_then_unmount_only(self):
+        spec = get_jiritsu_target("ilce_7rm4a")
+        calls: list[tuple[int, bytes]] = []
+
+        class _FakeSenser:
+            pass
+
+        def fake_cmd(_senser, code, body, *, cmd_mask=0, slice_writes=False):
+            calls.append((code | cmd_mask, body))
+            return b""
+
+        stack = {
+            "SonySenserAuthDevice": lambda drv: mock.MagicMock(),
+            "SonySenserDevice": lambda drv: _FakeSenser(),
+            "GenericUsbDriver": lambda b: b, "UsbBackend": lambda d: d,
+            "usb_util": mock.MagicMock(),
+        }
+        with mock.patch.object(jri, "_load_usb_stack", return_value=stack), \
+             mock.patch.object(jri, "_scan_sony_pids", return_value={spec.service_pid: object()}), \
+             mock.patch.object(jri, "_claim_if0"), \
+             mock.patch.object(jri, "_jiritsu_cmd", side_effect=fake_cmd), \
+             mock.patch.object(jri.time, "sleep"):
+            res = jri._run_stage2_probe(spec)
+        # MOUNT (0x4002) then unmount (0x4002) only -- no SET_FILE2 (0x4010), no SET_FILE_PATH (0x400f)
+        self.assertTrue(res["jiritsu_mount_ok"])
+        self.assertEqual([c[0] for c in calls], [0x4002, 0x4002])
+        self.assertEqual([c[1] for c in calls], [b"\x00\x00", b"\x00\x01"])
+
     def test_a7m3_default_chunk_16000_and_get_file2_wire_args(self):
         self.assertEqual(get_jiritsu_target("ilce_7m3").default_chunk_bytes, 16000)
         calls: list[tuple[int, bytes, int]] = []

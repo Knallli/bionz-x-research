@@ -20,7 +20,7 @@ bytes and no string text.
 - **Render SVG locally:** `python -m tools.research.render_dfeout_status --write`
 - **Automated Discord/SVG refresh:** `.github/workflows/update-dfeout-discord-status.yml`
   validates the shards, publishes `dfeout-status.svg` to `status-assets` and updates the
-  Discord message on every push to `main` that touches `docs/dfeout-map/`. The workflow
+  Discord message on matching pushes to `main`, including shard and denominator changes. The workflow
   uses the repository secrets `DFEOUT_DISCORD_WEBHOOK_URL` and `DFEOUT_DISCORD_MESSAGE_ID`.
 
 ## Promoting an item

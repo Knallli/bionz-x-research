@@ -1,5 +1,9 @@
 # Revision 3.8: rejected-descriptor capture
 
+[The first trial](evidence/first-test-20261029/REPORT.md) captured rejected metadata and delivered zero bytes to the host.
+
+**Pre-trial notes**
+
 29 October 2026. **Built offline; NOT INSTALLED or camera-tested.** The camera remains on revision3.7. This is a diagnostic revision needed to identify the actual failing metadata contract. It does not claim working frames, a parser fix, corrected colors or safe recovery from the existing quarantine. No camera operations were performed while building3.8.
 
 Revision3.7 established a real YC connection and received a native SEND, then rejected the SDS before opening pixels or submitting SDF. Its one combined error omitted which predicate failed and it did not preserve the raw SDS. Source references remained quarantined; returning to Mass Storage lost USB access, and manual restart was needed to retrieve logs. There is no proved causal link from quarantine to that USB failure.

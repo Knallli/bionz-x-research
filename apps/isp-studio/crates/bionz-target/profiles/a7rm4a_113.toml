@@ -1,0 +1,66 @@
+# ILCE-7RM4A Ver.1.13 (CXD90045, full-frame).
+# Static addresses come from the extracted FW 1.13 `av-cam.bin` (44e0c17b...) and `libObj.so`;
+# the .bss addresses from live `-M sony-a7rm4a` QEMU `pmemsave` dumps (`liro_dump_a/b.bin`,
+# `pp_off.bin`, `pp_8.bin`, `pp_8_b.bin`). Derivations are in E0894. Nothing here has been read
+# on a camera.
+
+key = "a7rm4a_113"
+label = "ILCE-7RM4A Ver.1.13"
+avcam_sha256 = "44e0c17bde9477fca8e2b3b6c2b0c93f309491a78134a4ec230dceeecb9c49fa"
+addresses_known = true
+
+# Photo ISP tables. EC record 28 / FC table 0 / record 31 are content matches of the ILCE-7C
+# tables in av-cam.bin (one hit each, u32 EC). A0/A1/B2/B8 are single stable hits in two dumps,
+# at the colour-mode block 0x6450A79C (+0x200/+0x212/+0x1124/+0x1190), which av-cam.bin stores
+# next to the four RefAdr bank pointers (0x6456DA3C, +0x634, +0x6A0, +0x768).
+ec_gamma_pa = 0x03EB5EF0
+fc_gamma_pa = 0x03EF3F1A
+color_a0_pa = 0x0450A99C
+color_a1_pa = 0x0450A9AE
+color_b2_pa = 0x0450B8C0
+cc_tuning_pa = 0x0450A8F6
+refadr0_pa = 0x0456DA3C
+
+# `libObj.so` at the reference base 0x05D18000. event_push is the .dynsym
+# `EventManager::push` (the prologue also matches at +0xA42778); render_end and ppf_submit are
+# the only prologue matches; pa_to_va is `find_pa_to_va --unicorn` (null-singleton PASS).
+event_push_va = 0x065C61D8
+event_push_orig_bytes = "2de9f04184b0044602af0846"
+event_push_resume_va = 0x065C61E5
+render_end_va = 0x06418D4A
+render_end_orig_bytes = "2de9f04700f1080800af0446"
+render_end_resume_va = 0x06418D57
+ppf_submit_va = 0x06499CC0
+ppf_submit_orig_bytes = "2de9f04184b0054604af036b"
+ppf_submit_resume_va = 0x06499CCD
+pa_to_va_va = 0x064ABC61
+view_mgr_va = 0x07189284
+id_gen_get_va = 0x05E6A7E7
+
+oril_b8 = 0x645B1A00
+oril_bc = 0x000C8B1C
+# im.elf maps both 640x480 OSD planes from /dev/stream (QEMU, E0893).
+osd_a_pa = 0x22A87000
+osd_b_pa = 0x22B1D000
+
+# Movie. The dispatcher is the one prologue match that 14 CC_MonLV vtable entries reach.
+# color_b8_pa is the S-Gamut3.Cine movie matrix: with PP8 both cc_out buffers carry B-table slot 7
+# (0x0450B91A), not slot 8 (0x0450B92C), so this profile points the field at slot 7 and the
+# picker never writes slot 8 (the ILCE-7C instead drives slot 6 next to B8, E0894).
+record31_ec_pa = 0x03EB41FC
+color_b8_pa = 0x0450B91A
+movie_cc_pa = 0x0450A8EC
+movie_cc_dispatch_va = 0x63DEDAD6
+movie_cc_dispatch_orig_bytes = "70b505460c4626f590fa2846"
+# PP Off -> PP8 diff: mode 0->1, colour mode +0x04 0->11, gamma +0x25 0->12. Four blocks change
+# the same way; this is the one beside the colour-mode block (same offset as on a7c/a7m3).
+pp_mode_pa = 0x044E1E10
+pp_color_mode_pa = 0x044E1E14
+pp_gamma_type_pa = 0x044E1E35
+# Double buffer: getter 0x63B0FAA0 (stride 0x1250, buf0 0x04488ED4, selector 0x04578083).
+# idx = buf + 0x320 (0 -> 23 with PP8), copy1 = idx + 0x50, copy2 = idx + 0x5F6.
+cc_out0_idx_pa = 0x044891F4
+cc_out0_copy2_pa = 0x044897EA
+cc_out1_idx_pa = 0x0448A444
+cc_out1_copy2_pa = 0x0448AA3A
+cc_buf_idx_pa = 0x04578083

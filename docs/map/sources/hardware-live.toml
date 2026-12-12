@@ -564,16 +564,34 @@ evidence = ["E1895", "E0754"]
 [[claim]]
 id = "C52"
 entities = ["dev.liro-avcam"]
-status = "verified-physical"
+status = "retracted"
 text = "On the live camera, 12 LIRO interrupts (36 CamPig, 40, 41, 70, 73, 88, 89, 136, 143, 151, 163, 174) run only in live view and recording, 3 (42, 43, 64) only in live view and 8 (37, 44, 45, 58, 74, 75, 81, 82) only while recording; IRQ 99 rises from 60 to 238.5 Hz while recording and the frame-clock group drops from 60 to 47.7 Hz; 100 of 137 av-cam tasks stay idle in all three modes. Handlers and task entries are named in docs/avcam-map/mode-activity.tsv."
 evidence = ["E1896", "E1895"]
+superseded_by = "C1896"
+note = "E1896 prose and the checked-in mode export disagree on several MSC frequencies."
 
 [[claim]]
 id = "C53"
 entities = ["dev.liro-avcam"]
-status = "verified-physical"
+status = "retracted"
 text = "In MSC mode, 32 policy-verified ro_page v2 reads on the live ILCE-6400 complete the final 7 words of the live service table (0x635c63e0), extract 26 Thumb pointers from DfeZpdCtl (0x644facc0 -> 0x64518c80; 23 reverse-translated function-exact to 90d515cf), and record MSC register baselines across 13 ALLOWED MMIO/SRAM pages in docs/avcam-map/live-bss-pointers.tsv and live-mmio-msc.jsonl."
 evidence = ["E2290", "E2172:avcam-live-msc", "E1880"]
+superseded_by = "C2290"
+note = "The tracked pointer TSV is the later E2291 export and has different translation and indexing counts."
+
+[[claim]]
+id = "C1896"
+entities = ["dev.liro-avcam"]
+status = "verified-physical"
+text = "E1896 and the retained mode-activity.tsv agree on 12 IRQs active only in live view and recording, 3 only in live view, 8 only in recording, and 100 of 137 tasks idle in all three modes. IRQ 99 rises from 60.0 Hz in live view to 238.5 Hz in recording. The frame-clock group is 60.0 Hz in live view and 47.7-47.8 Hz in recording in the retained export. The prose and export report different MSC rates for IRQ 99 and the frame-clock group. Those MSC rates require the original per-mode receipts."
+evidence = ["E1896", "E1895"]
+
+[[claim]]
+id = "C2290"
+entities = ["dev.liro-avcam"]
+status = "verified-physical"
+text = "The E2290 MSC run reports the final seven service-table words, register baselines across 13 pages and 26 DfeZpdCtl Thumb pointers, with 23 function-exact and 21 indexed in its Stage 1 account. The tracked E2291 export live-bss-pointers.tsv also lists 26 DfeZpdCtl rows, with 24 function-exact and 20 indexed. These counts describe the two cited records."
+evidence = ["E2290", "E2291", "E2172:avcam-live-msc", "E1880"]
 
 [[claim]]
 id = "C54"

@@ -1,0 +1,524 @@
+{
+  "api": [
+    {
+      "instructions": 90,
+      "operation": "close",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8915774,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 438,
+      "operation": "close",
+      "output_bytes_cleared": 0,
+      "provider_rva": 7966684,
+      "return_rva": 8915774,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 437,
+      "operation": "close",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8915774,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 20,
+      "operation": "flush",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917308,
+      "status": 5,
+      "variant": "null-buffer"
+    },
+    {
+      "instructions": 19,
+      "operation": "flush",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917308,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 21,
+      "operation": "flush",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917308,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 392,
+      "operation": "flush",
+      "output_bytes_cleared": 4,
+      "provider_rva": 7966840,
+      "return_rva": 8917308,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 387,
+      "operation": "flush",
+      "output_bytes_cleared": 4,
+      "provider_rva": null,
+      "return_rva": 8917308,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 17,
+      "operation": "fstat",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917804,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 18,
+      "operation": "fstat",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917804,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 438,
+      "operation": "fstat",
+      "output_bytes_cleared": 56,
+      "provider_rva": 7966756,
+      "return_rva": 8917804,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 435,
+      "operation": "fstat",
+      "output_bytes_cleared": 56,
+      "provider_rva": null,
+      "return_rva": 8917804,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 20,
+      "operation": "read",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917616,
+      "status": 5,
+      "variant": "null-buffer"
+    },
+    {
+      "instructions": 19,
+      "operation": "read",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917616,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 21,
+      "operation": "read",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917616,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 392,
+      "operation": "read",
+      "output_bytes_cleared": 4,
+      "provider_rva": 7966648,
+      "return_rva": 8917616,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 387,
+      "operation": "read",
+      "output_bytes_cleared": 4,
+      "provider_rva": null,
+      "return_rva": 8917616,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 19,
+      "operation": "seek",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917516,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 20,
+      "operation": "seek",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917516,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 394,
+      "operation": "seek",
+      "output_bytes_cleared": 8,
+      "provider_rva": 7966660,
+      "return_rva": 8917516,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 388,
+      "operation": "seek",
+      "output_bytes_cleared": 8,
+      "provider_rva": null,
+      "return_rva": 8917516,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 17,
+      "operation": "size",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917710,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 18,
+      "operation": "size",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917710,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 389,
+      "operation": "size",
+      "output_bytes_cleared": 8,
+      "provider_rva": 7966720,
+      "return_rva": 8917710,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 386,
+      "operation": "size",
+      "output_bytes_cleared": 8,
+      "provider_rva": null,
+      "return_rva": 8917710,
+      "status": 5,
+      "variant": "unknown"
+    },
+    {
+      "instructions": 20,
+      "operation": "write",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917408,
+      "status": 5,
+      "variant": "null-buffer"
+    },
+    {
+      "instructions": 19,
+      "operation": "write",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917408,
+      "status": 5,
+      "variant": "null-handle"
+    },
+    {
+      "instructions": 21,
+      "operation": "write",
+      "output_bytes_cleared": 0,
+      "provider_rva": null,
+      "return_rva": 8917408,
+      "status": 5,
+      "variant": "null-output"
+    },
+    {
+      "instructions": 392,
+      "operation": "write",
+      "output_bytes_cleared": 4,
+      "provider_rva": 7966828,
+      "return_rva": 8917408,
+      "status": 44,
+      "variant": "registered"
+    },
+    {
+      "instructions": 387,
+      "operation": "write",
+      "output_bytes_cleared": 4,
+      "provider_rva": null,
+      "return_rva": 8917408,
+      "status": 5,
+      "variant": "unknown"
+    }
+  ],
+  "evidence": "E9852",
+  "handle_list": [
+    {
+      "case": "middle",
+      "instructions": 158,
+      "status": 0
+    },
+    {
+      "case": "head",
+      "instructions": 159,
+      "status": 0
+    },
+    {
+      "case": "only",
+      "instructions": 160,
+      "status": 0
+    }
+  ],
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "linked_set_sha256": {
+    "0x2000000": "ac5c0ea1f1bb1764bb265ccda3a3e76f95a39f0d47a73f188d671c7383414a71",
+    "0x6000000": "84b5eb48b995c2f3e327e90a67ecb3f782b0097540d06d9431634036d0da474c"
+  },
+  "lower_guards": [
+    {
+      "entry_rva": 4826920,
+      "guard_rva": 4793318,
+      "instructions": 377,
+      "return_rva": 4827264,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4838804,
+      "guard_rva": 4793318,
+      "instructions": 45,
+      "return_rva": 4792718,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4838732,
+      "guard_rva": 4793318,
+      "instructions": 45,
+      "return_rva": 4792718,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4835766,
+      "guard_rva": 4793318,
+      "instructions": 45,
+      "return_rva": 4792718,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4829748,
+      "guard_rva": 4793318,
+      "instructions": 41,
+      "return_rva": 4792718,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4837236,
+      "guard_rva": 4793318,
+      "instructions": 129,
+      "return_rva": 4837328,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4824200,
+      "guard_rva": 4793318,
+      "instructions": 41,
+      "return_rva": 4792718,
+      "status": 243269637
+    },
+    {
+      "entry_rva": 4821040,
+      "guard_rva": 4793318,
+      "instructions": 42,
+      "return_rva": 4792718,
+      "status": 243269637
+    }
+  ],
+  "original_calls_substituted": 0,
+  "path": [
+    {
+      "instructions": 305,
+      "status": 5,
+      "variant": "nonmatch"
+    },
+    {
+      "instructions": 500,
+      "status": 5,
+      "variant": "not-full"
+    },
+    {
+      "instructions": 500,
+      "status": 5,
+      "variant": "prefix-only"
+    },
+    {
+      "instructions": 465,
+      "status": 0,
+      "variant": "upper-backslash"
+    },
+    {
+      "instructions": 467,
+      "status": 0,
+      "variant": "upper-slash"
+    }
+  ],
+  "registry_count_rva": 13562028,
+  "registry_lock_rva": 13562048,
+  "registry_rva": 13561952,
+  "schema": "libmpr-fileif-guards-v1",
+  "wfs": {
+    "access": [
+      {
+        "kind": 0,
+        "path_case": 0,
+        "status": 1
+      },
+      {
+        "kind": 1,
+        "path_case": 0,
+        "status": 0
+      },
+      {
+        "kind": 2,
+        "path_case": 0,
+        "status": 0
+      },
+      {
+        "kind": 0,
+        "path_case": 1,
+        "status": 0
+      },
+      {
+        "kind": 1,
+        "path_case": 1,
+        "status": 0
+      },
+      {
+        "kind": 2,
+        "path_case": 1,
+        "status": 0
+      },
+      {
+        "kind": 0,
+        "path_case": 2,
+        "status": 0
+      },
+      {
+        "kind": 1,
+        "path_case": 2,
+        "status": 0
+      },
+      {
+        "kind": 2,
+        "path_case": 2,
+        "status": 0
+      },
+      {
+        "fixture": "null-delete-path",
+        "status": 822083585
+      },
+      {
+        "fixture": "disallowed-delete",
+        "status": 822083587
+      }
+    ],
+    "factory": [
+      {
+        "ctor_rva": 8167796,
+        "device_case": 0,
+        "device_literal_rva": 8153476,
+        "instructions": 5414,
+        "strcmp_calls": 1,
+        "vtable_rva": 11619464
+      },
+      {
+        "ctor_rva": 8167796,
+        "device_case": 1,
+        "device_literal_rva": 8153484,
+        "instructions": 5493,
+        "strcmp_calls": 2,
+        "vtable_rva": 11619464
+      },
+      {
+        "ctor_rva": 8167796,
+        "device_case": 2,
+        "device_literal_rva": 8153488,
+        "instructions": 5502,
+        "strcmp_calls": 3,
+        "vtable_rva": 11619464
+      },
+      {
+        "ctor_rva": 8167796,
+        "device_case": 3,
+        "device_literal_rva": 8153492,
+        "instructions": 5581,
+        "strcmp_calls": 4,
+        "vtable_rva": 11619464
+      },
+      {
+        "ctor_rva": 8141360,
+        "device_case": 4,
+        "device_literal_rva": 0,
+        "instructions": 5516,
+        "strcmp_calls": 4,
+        "vtable_rva": 11609864
+      },
+      {
+        "ctor_rva": 8141360,
+        "device_case": 5,
+        "device_literal_rva": 0,
+        "instructions": 5506,
+        "strcmp_calls": 4,
+        "vtable_rva": 11609864
+      },
+      {
+        "instructions": 8,
+        "null_argument": 0,
+        "status": 0
+      },
+      {
+        "instructions": 11,
+        "null_argument": 1,
+        "status": 0
+      },
+      {
+        "instructions": 11,
+        "null_argument": 2,
+        "status": 0
+      }
+    ],
+    "prefix_sha256": "1d5135788c94b31dc30fb8c9fd66a95d65f2ae6effc3a0aa798a8e01fc731e05",
+    "sync": [
+      {
+        "fixture": "path-null",
+        "status": 822083585
+      },
+      {
+        "fixture": "accessor-null",
+        "status": 822083587
+      },
+      {
+        "fixture": "not-pending",
+        "status": 0
+      }
+    ]
+  }
+}

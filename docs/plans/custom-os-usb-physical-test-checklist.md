@@ -25,9 +25,10 @@ explicitly authorized RAM-only session with a deadman timer.
 
 1. Stage the same payload as the offline bundle and run the `RAMBOOT.KO` dryrun.
 2. Live `insmod` with the deadman; the loader branch starts `imlaunch`.
-3. After the jump, the expected host-visible sequence is the one proven offline:
-   `GIFT step=start rc=0`, enumeration with two interfaces and five endpoints, and a vendor
-   `PING` -> `PONG` on the debug channel.
+3. The expected descriptors depend on the offline build. E0716 observation 7 used two
+   interfaces and five endpoints. The UVC build uses four interfaces, five interface
+   descriptors including the alternate setting, and six endpoints. The first-party
+   vendor function answers `PING` with `PONG` after `GIFT step=start rc=0` and enumeration.
 4. Record from the host side: the enumerated descriptors, the PONG payload and timing, and the
    first OUT completion (if a host tool is attached).
 5. Teardown: `DISCONNECT`/stop, then the deadman; verify the camera returns to stock, the stock

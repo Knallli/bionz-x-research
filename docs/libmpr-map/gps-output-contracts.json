@@ -1,0 +1,246 @@
+{
+  "cases": {
+    "enabled": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "5dcf2b69c32d1e0c254388a029a45caa961e9de4f7f01f15e2ad19ad16e4c512",
+      "size": 672,
+      "start": 0,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    },
+    "enabled-wrap": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "5dcf2b69c32d1e0c254388a029a45caa961e9de4f7f01f15e2ad19ad16e4c512",
+      "size": 672,
+      "start": 31726,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    },
+    "fields-absent": {
+      "selected": [],
+      "sha256": "2f4625a186293ae0f9d2de7b42dd85845291577c9ffc3e155bff545921f028a0",
+      "size": 488,
+      "start": 0,
+      "tags": []
+    },
+    "mode3": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "120cd0e20a43146de1633f02145db44ab2657384ef7723533c8e50284c5179d1",
+      "size": 672,
+      "start": 0,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    },
+    "mode3-wrap": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "120cd0e20a43146de1633f02145db44ab2657384ef7723533c8e50284c5179d1",
+      "size": 672,
+      "start": 31726,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    },
+    "opposite": {
+      "selected": [
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_N"
+      ],
+      "sha256": "e5a032a8049099427268f460a0e2268ca36bab88bee99c27e0e255904f16f611",
+      "size": 672,
+      "start": 0,
+      "tags": [
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_N"
+      ]
+    },
+    "opposite-wrap": {
+      "selected": [
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_N"
+      ],
+      "sha256": "e5a032a8049099427268f460a0e2268ca36bab88bee99c27e0e255904f16f611",
+      "size": 672,
+      "start": 31726,
+      "tags": [
+        "GPS_MEASURE_MODE_3",
+        "SPEED_REF_N"
+      ]
+    },
+    "output-disabled": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_K",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0,
+      "start": 0,
+      "tags": []
+    },
+    "speed-m": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_M",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "abb57d53f43fa41a3a75a37fb00e178e0704d659211b5b1dba54a95f354bafcb",
+      "size": 672,
+      "start": 0,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_M",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    },
+    "speed-m-wrap": {
+      "selected": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_M",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ],
+      "sha256": "abb57d53f43fa41a3a75a37fb00e178e0704d659211b5b1dba54a95f354bafcb",
+      "size": 672,
+      "start": 31726,
+      "tags": [
+        "LATITUDE_REF_N",
+        "LATITUDE_REF_E",
+        "GPS_STATUS_A",
+        "GPS_MEASURE_MODE_2",
+        "SPEED_REF_M",
+        "TRACK_REF_T",
+        "IMG_DIRECTION_REF_T"
+      ]
+    }
+  },
+  "entry": "0x637940",
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "linked_set_sha256": "ac5c0ea1f1bb1764bb265ccda3a3e76f95a39f0d47a73f188d671c7383414a71",
+  "tags": {
+    "GPS_MEASURE_MODE_2": [
+      "0x637ba8",
+      "0x637bb2",
+      "0xa7a85c"
+    ],
+    "GPS_MEASURE_MODE_3": [
+      "0x637bac",
+      "0x637bb2",
+      "0xa7a871"
+    ],
+    "GPS_STATUS_A": [
+      "0x637b86",
+      "0x637b90",
+      "0xa76aac"
+    ],
+    "IMG_DIRECTION_REF_T": [
+      "0x637d08",
+      "0x637d0e",
+      "0xa7a929"
+    ],
+    "LATITUDE_REF_E": [
+      "0x637a24",
+      "0x637a2a",
+      "0xa76b1a"
+    ],
+    "LATITUDE_REF_N": [
+      "0x6379b8",
+      "0x6379be",
+      "0xa76ae0"
+    ],
+    "SPEED_REF_K": [
+      "0x637c7c",
+      "0x637c88",
+      "0xa7a8b2"
+    ],
+    "SPEED_REF_M": [
+      "0x637c84",
+      "0x637c88",
+      "0xa7a8c1"
+    ],
+    "SPEED_REF_N": [
+      "0x637c86",
+      "0x637c88",
+      "0xa7a8d0"
+    ],
+    "TRACK_REF_T": [
+      "0x637cc4",
+      "0x637cca",
+      "0xa7a8f5"
+    ]
+  },
+  "xref_sha256": "edf7dbe837fecc68edee1f540a416093dd241831723c1f283721edc0c9b894d5"
+}

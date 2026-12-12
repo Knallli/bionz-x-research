@@ -264,6 +264,14 @@ jobs:
           bash mods/menu_touch_full/build_mtf_v2_wsl.sh $T/ci-mtf-a7rm4a --target ilce_7rm4a
           bash mods/mods_tab_look/build_mtl_v2_wsl.sh $T/ci-mtl-a7rm4a --target ilce_7rm4a
           bash mods/rear_lcd_60fps/build_v2_wsl.sh $T/ci-rlcd-a7rm4a --target ilce_7rm4a
+          bash mods/slog3_ext/build_wsl.sh $T/ci-slog3-a7rm4a -DTARGET_ILCE7RM4A_113=1
+          bash mods/bitrate_boost/build_wsl.sh $T/ci-bb-a7rm4a -DTARGET_ILCE7RM4A_113=1
+          bash mods/movie_nr/build_wsl.sh $T/ci-movienr-a7rm4a -DTARGET_ILCE7RM4A_113=1
+          bash mods/cine422/build_wsl.sh $T/ci-cine422-a7rm4a --target ilce_7rm4a
+          bash mods/arri_isp/arrivederci/build_v3_wsl.sh $T/ci-arri-a7rm4a --from-v5-mod --target ilce_7rm4a
+          bash mods/silent_shutter_unlock/build_v2_wsl.sh $T/ci-silent-a7rm4a --target ilce_7rm4a
+          bash mods/mods_ui/build_v2_wsl.sh $T/ci-modsui-a7rm4a --target ilce_7rm4a
+          python mods/mods_ui/test_mod_v2_unicorn.py $T/ci-modsui-a7rm4a
 
       - name: Build and verify Film Simulation SMOD v2 mods (a6100 & a6400 ARMv7)
         run: |

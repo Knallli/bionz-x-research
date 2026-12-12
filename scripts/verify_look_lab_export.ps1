@@ -111,6 +111,8 @@ Write-Host ("   {0}  {1} bytes  SMOD v{2}  flags=0x{3:x}  fnv1a=0x{4:x8}" -f `
 Write-Host "3. Live picker (FilmSimulations.mod) for both bodies" -ForegroundColor Cyan
 $live = Invoke-Export (Join-Path $Root "live") "both" "live" "unused"
 Write-Host ("   presets_loaded={0} kind={1} bodies={2}" -f $receipt.presets_loaded, $live.kind, ($live.bodies -join "+"))
+# The committed template metadata is the reference: the payload changes when the template is rebuilt.
+$Template = Get-Content (Join-Path $RepoRoot "apps\isp-studio\crates\bionz-preset\assets\film_sim_live_template.json") -Raw | ConvertFrom-Json
 $live6400 = Join-Path $Root "live\a6400\mods\FilmSimulations.mod"
 $live6100 = Join-Path $Root "live\a6100\mods\FilmSimulations.mod"
 foreach ($path in @($live6400, $live6100)) {
@@ -119,9 +121,9 @@ foreach ($path in @($live6400, $live6100)) {
     $flags = [BitConverter]::ToUInt32($bytes, 8)
     $bss = [BitConverter]::ToUInt32($bytes, 52)
     $hooks = [BitConverter]::ToUInt32($bytes, 64)
-    if ($flags -ne 20) { throw "$path flags $flags, expected FLAG_ACTION|FLAG_RELOC (20)" }
-    if ($bss -ne 48) { throw "$path bss $bss, expected 48" }
-    if ($hooks -ne 1) { throw "$path has $hooks hooks, expected the event_push hook" }
+    if ($flags -ne $Template.smod_flags) { throw "$path flags $flags, expected FLAG_ACTION|FLAG_RELOC ($($Template.smod_flags))" }
+    if ($bss -ne $Template.bss_size) { throw "$path bss $bss, expected $($Template.bss_size) (film_sim_live_template.json)" }
+    if ($hooks -ne $Template.hook_count) { throw "$path has $hooks hooks, expected $($Template.hook_count)" }
     $codeSize = [BitConverter]::ToUInt32($bytes, 44)
     $fnv = [uint64]2166136261
     for ($i = 108; $i -lt 108 + $codeSize; $i++) {

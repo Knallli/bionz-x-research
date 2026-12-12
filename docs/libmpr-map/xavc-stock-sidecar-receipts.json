@@ -1,0 +1,267 @@
+{
+  "stock-sidecars-full-repeat": {
+    "clip": {
+      "bytes": 1424,
+      "lower_provider_rva": "0x49d594",
+      "named_file_open_and_close": true,
+      "open_mode": 6,
+      "sha256": "d99d0b94e375acc4c7519d0f3918cc58680b2d025bbf4f5bd84fa52eb5df74d6",
+      "transfer_bytes": 1424,
+      "write_provider_rva": "0x6c629c",
+      "writer_return": 0
+    },
+    "cross_file_checks": {
+      "aspect": "16:9",
+      "duration_frames": 60,
+      "fps": "59.94p",
+      "geometry": [
+        1920,
+        1080
+      ],
+      "matched_material_identifier": true,
+      "profile_relevant_info_count": 2
+    },
+    "profile": {
+      "bytes": 789,
+      "sha256": "461042e785ee7c0d1f9435297110d0db9acc496954c463e3ca1882b55a22658d",
+      "transfers": [
+        {
+          "bytes": 406,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 0,
+          "open_mode": 6,
+          "provider_rva": "0x6c623c",
+          "sha256": "65d074d2295d400cce57e58fda6315022221c092f84047257e8ffdc9531604bb"
+        },
+        {
+          "bytes": 41,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 389,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "312f0f225306a8f0590791f4b0fa44d114a2cbaeb02355c409a0e819d6d80495"
+        },
+        {
+          "bytes": 387,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 401,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "ba98c0ca600eee25e119268fc7a3cfcc37d78cd0f91e59667cf5fe99a6bb5883"
+        },
+        {
+          "bytes": 1,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 788,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        },
+        {
+          "bytes": 26,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 120,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "de8e489eb4cadc5939d629d54b92882e8375cb11459972815313b924a6f9ef69"
+        }
+      ]
+    },
+    "trace_events": 404,
+    "trace_sha256": "baabf7e3439ce261920c7382031f286713725bd3cf76d3c0e184e6a05c4bc685"
+  },
+  "stock-sidecars-full-trace": {
+    "clip": {
+      "bytes": 1424,
+      "lower_provider_rva": "0x49d594",
+      "named_file_open_and_close": true,
+      "open_mode": 6,
+      "sha256": "cbd3381bbf23c464073bea468ca143fbc8d9162af4377a9899d24d3d49dbc71a",
+      "transfer_bytes": 1424,
+      "write_provider_rva": "0x6c629c",
+      "writer_return": 0
+    },
+    "cross_file_checks": {
+      "aspect": "16:9",
+      "duration_frames": 60,
+      "fps": "59.94p",
+      "geometry": [
+        1920,
+        1080
+      ],
+      "matched_material_identifier": true,
+      "profile_relevant_info_count": 2
+    },
+    "profile": {
+      "bytes": 789,
+      "sha256": "fc6e173f9a252fe176a807999e84582b273f993d859743934fa414dc4f5b94e6",
+      "transfers": [
+        {
+          "bytes": 406,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 0,
+          "open_mode": 6,
+          "provider_rva": "0x6c623c",
+          "sha256": "65d074d2295d400cce57e58fda6315022221c092f84047257e8ffdc9531604bb"
+        },
+        {
+          "bytes": 41,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 389,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "312f0f225306a8f0590791f4b0fa44d114a2cbaeb02355c409a0e819d6d80495"
+        },
+        {
+          "bytes": 387,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 401,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "67bccf898b7e5585d5ff1cb9eef3a8aa669444b7fb22151647cd5e88bde6553e"
+        },
+        {
+          "bytes": 1,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 788,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        },
+        {
+          "bytes": 26,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 120,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "de8e489eb4cadc5939d629d54b92882e8375cb11459972815313b924a6f9ef69"
+        }
+      ]
+    },
+    "trace_events": 404,
+    "trace_sha256": "1bdefbd085981f047440bcc26cb186c86482a4efaa192a77a90680db92667a68"
+  },
+  "stock-sidecars-provider-trace": {
+    "clip": {
+      "bytes": 1424,
+      "file_provider_write_not_observed": true,
+      "named_file_open_and_close": true,
+      "sha256": "0d39ecbec03b9a94de5d35130ad9f8bc93f87e897fee1b025d45f07de3b59826"
+    },
+    "cross_file_checks": {
+      "aspect": "16:9",
+      "duration_frames": 30,
+      "fps": "59.94p",
+      "geometry": [
+        1920,
+        1080
+      ],
+      "matched_material_identifier": true,
+      "profile_relevant_info_count": 2
+    },
+    "profile": {
+      "bytes": 789,
+      "sha256": "69ee7af6e482cd31c26bb34937cb129176f3f4cf27f499ebec52b8d7f9d3377d",
+      "transfers": [
+        {
+          "bytes": 406,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 0,
+          "open_mode": 6,
+          "provider_rva": "0x6c623c",
+          "sha256": "1b1884bb34a158693ffa6824648eb03f3e9f467e86a658db78f46ccb42ecb4ea"
+        },
+        {
+          "bytes": 41,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 389,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "312f0f225306a8f0590791f4b0fa44d114a2cbaeb02355c409a0e819d6d80495"
+        },
+        {
+          "bytes": 387,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 401,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "5d6359c0cf50e2b8c37b64e1908adb72f085865db572db4f408238c747d5c264"
+        },
+        {
+          "bytes": 1,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 788,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        },
+        {
+          "bytes": 26,
+          "lower_provider_rva": "0x49d54c",
+          "offset": 120,
+          "open_mode": 3,
+          "provider_rva": "0x6c623c",
+          "sha256": "44028a0576e56b7a51fbfc57b346ab6500754c850fed12c24f703799fb803301"
+        }
+      ]
+    },
+    "trace_events": 307,
+    "trace_sha256": "66aa44e86651422fb7a1d6966165251643162732e81bed3d4b59a9b75fbb8d90"
+  },
+  "stock-sidecars-trace": {
+    "clip": {
+      "bytes": 1424,
+      "serializer_only": true,
+      "sha256": "e71e4fa1d3232ed923c9de37904d5a5c1709bce204f450747cfa7748e91d7c4a"
+    },
+    "cross_file_checks": {
+      "aspect": "16:9",
+      "duration_frames": 60,
+      "fps": "59.94p",
+      "geometry": [
+        1920,
+        1080
+      ],
+      "matched_material_identifier": true,
+      "profile_relevant_info_count": 2
+    },
+    "profile": {
+      "bytes": 789,
+      "sha256": "d57fc468be7e8305f6f8b958c8f6055f605f9ae49fb0074619e209bc326e355f",
+      "transfers": [
+        {
+          "bytes": 406,
+          "offset": 0,
+          "provider_rva": "0x6c623c",
+          "sha256": "d7708a227c421cfaf403279fc2633749dc548f1856c1f6a6a78be0feddfbce86"
+        },
+        {
+          "bytes": 41,
+          "offset": 389,
+          "provider_rva": "0x6c623c",
+          "sha256": "312f0f225306a8f0590791f4b0fa44d114a2cbaeb02355c409a0e819d6d80495"
+        },
+        {
+          "bytes": 387,
+          "offset": 401,
+          "provider_rva": "0x6c623c",
+          "sha256": "9680c77b57ce424c9a44aa010a082479b412ad8491f1c8216c14cc5705ce0756"
+        },
+        {
+          "bytes": 1,
+          "offset": 788,
+          "provider_rva": "0x6c623c",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        },
+        {
+          "bytes": 26,
+          "offset": 120,
+          "provider_rva": "0x6c623c",
+          "sha256": "1e70678a3893238e5b7119724f4330204952f05a48f21b8cea0cf17a09e76d82"
+        }
+      ]
+    },
+    "trace_events": 44,
+    "trace_sha256": "a7c9b658c780f03c0fcd12f7a221fd200f335ba72feb2c9efcb8bc4cb77b955e"
+  }
+}

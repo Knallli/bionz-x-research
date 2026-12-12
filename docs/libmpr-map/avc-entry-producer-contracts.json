@@ -1,0 +1,646 @@
+{
+  "0x2000000": {
+    "configuration_update": [
+      {
+        "child_sha256": "2e21ef76717c7117d0ac853ed19679011f18e708b092d7c59660d4c69fe1c738",
+        "instructions": 32,
+        "size_selector": 0,
+        "status": 0
+      },
+      {
+        "child_sha256": "532e310b31ced91af01865e24b67aca4a419c2cff7d53091a4f1b2c1ebd33198",
+        "instructions": 32,
+        "size_selector": 1,
+        "status": 0
+      },
+      {
+        "child_sha256": "897d43f3c4e852630d9d459944c593ea4416c4a399291951877ec84a8d7a5e50",
+        "instructions": 15,
+        "size_selector": 2,
+        "status": 6
+      },
+      {
+        "child_sha256": "4cdec66eedb4bd81bbc754a2644f73ef3bf0b0aecab7d304ec4bd9813b9741f4",
+        "instructions": 32,
+        "size_selector": 3,
+        "status": 0
+      },
+      {
+        "child_sha256": "897d43f3c4e852630d9d459944c593ea4416c4a399291951877ec84a8d7a5e50",
+        "instructions": 17,
+        "size_selector": 4,
+        "status": 6
+      }
+    ],
+    "geometry_controls": [
+      {
+        "input": "track",
+        "instructions": 5,
+        "status": 4
+      },
+      {
+        "input": "video-handler",
+        "instructions": 252,
+        "status": 4111
+      },
+      {
+        "input": "data-reference",
+        "instructions": 267,
+        "status": 4102
+      }
+    ],
+    "parameter_set_controls": [
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "absent-child",
+        "entry": 8850648,
+        "instructions": 19,
+        "status": 8195
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "absent-child",
+        "entry": 8850792,
+        "instructions": 19,
+        "status": 8195
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "count-limit",
+        "entry": 8850648,
+        "instructions": 22,
+        "status": 14
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "count-limit",
+        "entry": 8850792,
+        "instructions": 22,
+        "status": 14
+      }
+    ],
+    "samples": [
+      {
+        "config": [
+          66,
+          0,
+          31,
+          3
+        ],
+        "height": 1080,
+        "sha256": "b332ab65194f909c02c29f1d39da99456a7e91cec950388acfe870e88e0cfc79",
+        "size": 117,
+        "stages": {
+          "appends": [],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 126
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 21072
+          }
+        },
+        "width": 1920
+      },
+      {
+        "config": [
+          66,
+          0,
+          31,
+          3
+        ],
+        "height": 1080,
+        "sha256": "e4f4d5210964ccd20f258faa23e9efaacff13caa70d47a85e702e91f03a29f4f",
+        "size": 129,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1062,
+              "length": 4
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 382
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 23914
+          }
+        },
+        "width": 1620
+      },
+      {
+        "config": [
+          77,
+          208,
+          51,
+          1
+        ],
+        "height": 2160,
+        "sha256": "03c0acf1224d78117db197304dbc47852b3382954efc7e30021bfefb1c24d4e0",
+        "size": 140,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850648,
+              "instructions": 537,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850792,
+              "instructions": 513,
+              "length": 3
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 638
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 26745
+          }
+        },
+        "width": 3240
+      },
+      {
+        "config": [
+          100,
+          8,
+          40,
+          0
+        ],
+        "height": 43981,
+        "sha256": "4611f880d76c8343083762d41ef514490f5a5b4107fa4d29e17ca1ca9a51424d",
+        "size": 127,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1038,
+              "length": 1
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1038,
+              "length": 1
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850792,
+              "instructions": 513,
+              "length": 2
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 510
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 25296
+          }
+        },
+        "width": 33059
+      }
+    ]
+  },
+  "0x6000000": {
+    "configuration_update": [
+      {
+        "child_sha256": "2e21ef76717c7117d0ac853ed19679011f18e708b092d7c59660d4c69fe1c738",
+        "instructions": 32,
+        "size_selector": 0,
+        "status": 0
+      },
+      {
+        "child_sha256": "532e310b31ced91af01865e24b67aca4a419c2cff7d53091a4f1b2c1ebd33198",
+        "instructions": 32,
+        "size_selector": 1,
+        "status": 0
+      },
+      {
+        "child_sha256": "897d43f3c4e852630d9d459944c593ea4416c4a399291951877ec84a8d7a5e50",
+        "instructions": 15,
+        "size_selector": 2,
+        "status": 6
+      },
+      {
+        "child_sha256": "4cdec66eedb4bd81bbc754a2644f73ef3bf0b0aecab7d304ec4bd9813b9741f4",
+        "instructions": 32,
+        "size_selector": 3,
+        "status": 0
+      },
+      {
+        "child_sha256": "897d43f3c4e852630d9d459944c593ea4416c4a399291951877ec84a8d7a5e50",
+        "instructions": 17,
+        "size_selector": 4,
+        "status": 6
+      }
+    ],
+    "geometry_controls": [
+      {
+        "input": "track",
+        "instructions": 5,
+        "status": 4
+      },
+      {
+        "input": "video-handler",
+        "instructions": 252,
+        "status": 4111
+      },
+      {
+        "input": "data-reference",
+        "instructions": 267,
+        "status": 4102
+      }
+    ],
+    "parameter_set_controls": [
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "absent-child",
+        "entry": 8850648,
+        "instructions": 19,
+        "status": 8195
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "absent-child",
+        "entry": 8850792,
+        "instructions": 19,
+        "status": 8195
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "count-limit",
+        "entry": 8850648,
+        "instructions": 22,
+        "status": 14
+      },
+      {
+        "allocator_calls": 0,
+        "atomic_calls": 0,
+        "barrier_calls": 0,
+        "condition": "count-limit",
+        "entry": 8850792,
+        "instructions": 22,
+        "status": 14
+      }
+    ],
+    "samples": [
+      {
+        "config": [
+          66,
+          0,
+          31,
+          3
+        ],
+        "height": 1080,
+        "sha256": "b332ab65194f909c02c29f1d39da99456a7e91cec950388acfe870e88e0cfc79",
+        "size": 117,
+        "stages": {
+          "appends": [],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 126
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 21072
+          }
+        },
+        "width": 1920
+      },
+      {
+        "config": [
+          66,
+          0,
+          31,
+          3
+        ],
+        "height": 1080,
+        "sha256": "e4f4d5210964ccd20f258faa23e9efaacff13caa70d47a85e702e91f03a29f4f",
+        "size": 129,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1062,
+              "length": 4
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 382
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 23914
+          }
+        },
+        "width": 1620
+      },
+      {
+        "config": [
+          77,
+          208,
+          51,
+          1
+        ],
+        "height": 2160,
+        "sha256": "03c0acf1224d78117db197304dbc47852b3382954efc7e30021bfefb1c24d4e0",
+        "size": 140,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850648,
+              "instructions": 537,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1062,
+              "length": 4
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850792,
+              "instructions": 513,
+              "length": 3
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 638
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 26745
+          }
+        },
+        "width": 3240
+      },
+      {
+        "config": [
+          100,
+          8,
+          40,
+          0
+        ],
+        "height": 43981,
+        "sha256": "4611f880d76c8343083762d41ef514490f5a5b4107fa4d29e17ca1ca9a51424d",
+        "size": 127,
+        "stages": {
+          "appends": [
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850648,
+              "instructions": 1038,
+              "length": 1
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 6,
+              "barrier_calls": 6,
+              "entry": 8850792,
+              "instructions": 1038,
+              "length": 1
+            },
+            {
+              "allocator_calls": 1,
+              "atomic_calls": 2,
+              "barrier_calls": 2,
+              "entry": 8850792,
+              "instructions": 513,
+              "length": 2
+            }
+          ],
+          "config": {
+            "allocator_calls": 1,
+            "atomic_calls": 6,
+            "barrier_calls": 6,
+            "instructions": 908
+          },
+          "geometry": {
+            "allocator_calls": 2,
+            "atomic_calls": 4,
+            "barrier_calls": 4,
+            "instructions": 1058
+          },
+          "size": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 510
+          },
+          "write": {
+            "allocator_calls": 0,
+            "atomic_calls": 0,
+            "barrier_calls": 0,
+            "instructions": 25296
+          }
+        },
+        "width": 33059
+      }
+    ]
+  }
+}

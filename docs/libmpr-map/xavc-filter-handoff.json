@@ -1,0 +1,108 @@
+{
+  "backend_controller": 1190800,
+  "backend_object": 2449768,
+  "backend_seek_rva": 4835766,
+  "backend_write_bytes": 3673,
+  "backend_write_rva": 4838804,
+  "boxes": [
+    [
+      "ftyp",
+      28
+    ],
+    [
+      "uuid",
+      148
+    ],
+    [
+      "mdat",
+      4194128
+    ],
+    [
+      "moov",
+      2169
+    ],
+    [
+      "meta",
+      1504
+    ]
+  ],
+  "clip_bytes": 4197977,
+  "clip_sha256": "5ab21dcddc3882596943a34abae781d012e0c5a80e6cca777d2b54de4b349e67",
+  "evidence": "E9848",
+  "file_argument": 4146012,
+  "file_object": 3918184,
+  "filter_object": 4526544,
+  "filter_vtable_rva": 10954848,
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "manager_callback_rva": 3623792,
+  "manager_object": 4145704,
+  "mp4_handle": 4147288,
+  "original_return_statuses": {
+    "backend_final_seek_return": {
+      "rva": 8282738,
+      "status": 0
+    },
+    "backend_flush_write_return": {
+      "rva": 8282650,
+      "status": 0
+    },
+    "filter_stop_boundary_return": {
+      "rva": 6423218,
+      "status": 0
+    },
+    "filter_stop_caller_return": {
+      "rva": 6209696,
+      "status": 0
+    },
+    "filter_stop_dispatch_return": {
+      "rva": 6423182,
+      "status": 0
+    },
+    "filter_stop_return": {
+      "rva": 6432044,
+      "status": 0
+    },
+    "filter_stop_wait_return": {
+      "rva": 6423198,
+      "status": 0
+    },
+    "filter_stop_worker_status": {
+      "rva": 6423222,
+      "status": 0
+    },
+    "moov_return": {
+      "rva": 8341004,
+      "status": 0
+    },
+    "movie_facade_return": {
+      "rva": 8300834,
+      "status": 0
+    },
+    "movie_return": {
+      "rva": 8246566,
+      "status": 0
+    },
+    "recorder_close_wrapper_return": {
+      "rva": 8272024,
+      "status": 0
+    }
+  },
+  "qemu_movie_codec_hle": true,
+  "recorder_object": 2357680,
+  "recorder_wrapper": 3011368,
+  "schema": "libmpr-xavc-filter-handoff-v1",
+  "snapshot_sha256": "5163ebf2377ab64ce44be5e2e3fffe0b4332738b8914ccd09616b98960a21889",
+  "sps_owner": 2381496,
+  "stop_ack": 17411,
+  "stop_event": 4100,
+  "stop_packet_words": [
+    0,
+    4146012,
+    4194304,
+    0,
+    0,
+    0
+  ],
+  "stop_worker": 3080160,
+  "trace_sha256": "6c302a9c017afd60fc53cb9970c73695bdaaf966cb9d56f7a4798b54804b329b"
+}

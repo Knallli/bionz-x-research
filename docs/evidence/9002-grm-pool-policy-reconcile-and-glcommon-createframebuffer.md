@@ -2,6 +2,15 @@
 
 Date: 2026-11-21. Offline process and module execution only; no camera access.
 
+> **2026-12-11 launcher update.** The current [CLI](../../tools/research/experiment_ui_boot.py)
+> defaults `--grm-pools` to `gl-common-only` for fresh and resumed sessions. The
+> [checkpoint restore path](../../tools/research/emulator_session.py) keeps an
+> existing GRM service on a policy mismatch, with a specific upgrade path for
+> `captured-wbi-dmm`. The conflict-rejection helper and test cited below are absent
+> from the current tree.
+> [E9006](9006-captured-dmm-unit-4092e-authentic-osd-surface.md) records the later
+> identification of the captured OSD surface.
+
 ID: E9002
 Claim: On checkpoint resume, the session launcher now reconciles the restored
 GRM pool policy with --grm-pools. An unspecified flag adopts the checkpoint's

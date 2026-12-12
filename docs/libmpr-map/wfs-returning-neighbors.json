@@ -1,0 +1,1085 @@
+{
+  "e9857_ledger_sha256": "aa409df05c27163b0ae727e2f08652c01c31809ea09cff90a2445e2e29711610",
+  "evidence": "E9860",
+  "functions": [
+    {
+      "body_bytes": 18,
+      "body_sha256": "2b3ca18faf3379289b7510be633abfe61ce88f9bc23dd3441585efbcefac149b",
+      "direct_targets": [],
+      "entry_rva": 4794900,
+      "indexed_size": 60,
+      "own_sites": [
+        4794900,
+        4794904,
+        4794906,
+        4794908,
+        4794910,
+        4794912,
+        4794914,
+        4794916
+      ],
+      "prior": "DECOMPILED",
+      "prior_evidence": "E2751",
+      "unreachable_predicated_sites": [],
+      "witness": "bl 0x00493676"
+    },
+    {
+      "body_bytes": 22,
+      "body_sha256": "d88978102a90cff6c023d52e5313d9fd67c63843dce32f16af925354a6c5c78e",
+      "direct_targets": [
+        4794900,
+        4841600
+      ],
+      "entry_rva": 4841656,
+      "indexed_size": 22,
+      "own_sites": [
+        4841656,
+        4841658,
+        4841660,
+        4841662,
+        4841664,
+        4841668,
+        4841670,
+        4841674,
+        4841676
+      ],
+      "prior": "DECOMPILED",
+      "prior_evidence": "E9651",
+      "unreachable_predicated_sites": [],
+      "witness": "bl 0x0037dd1c"
+    },
+    {
+      "body_bytes": 18,
+      "body_sha256": "a8d7455d2bc1c262e3124b2b81595e9ce974b24c8b159fb1b46bac1853785f11",
+      "direct_targets": [],
+      "entry_rva": 8156872,
+      "indexed_size": 48,
+      "own_sites": [
+        8156872,
+        8156874,
+        8156876,
+        8156878,
+        8156880,
+        8156882,
+        8156886,
+        8156888
+      ],
+      "prior": "DECOMPILED",
+      "prior_evidence": "E2751",
+      "unreachable_predicated_sites": [],
+      "witness": "bl 0x007c956e"
+    },
+    {
+      "body_bytes": 38,
+      "body_sha256": "8b1adee38a2706ff37f2096ad455bf6aa5364cfd1b3a0e6dc9537010ff87c72f",
+      "direct_targets": [
+        4841600
+      ],
+      "entry_rva": 8156920,
+      "indexed_size": 44,
+      "own_sites": [
+        8156920,
+        8156922,
+        8156924,
+        8156926,
+        8156928,
+        8156930,
+        8156934,
+        8156936,
+        8156938,
+        8156940,
+        8156942,
+        8156944,
+        8156948,
+        8156950,
+        8156954,
+        8156956
+      ],
+      "prior": "DECOMPILED",
+      "prior_evidence": "E0885",
+      "unreachable_predicated_sites": [
+        8156942,
+        8156944
+      ],
+      "witness": "bl 0x007c7786"
+    }
+  ],
+  "host_file_operations_serviced": 0,
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "layouts": {
+    "0x02000000": {
+      "0x00492a14": [
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "high"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "mapped"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 8,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794912,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": true,
+          "selected": "original-literal",
+          "trace_sha256": "8fc100a2055c92e98793285873021003d8b03bcf6536f553673ade86796e41f5",
+          "variant": "null"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "one"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "unmapped"
+        }
+      ],
+      "0x0049e0b8": [
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "high"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "mapped"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 143,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": true,
+          "return_status": 0,
+          "selected": "original-literal",
+          "trace_sha256": "788b6451e3bbac28880a571b7526e2586378ecf79d9291ac60e4cfc47e145fd6",
+          "unchanged_offset": 27,
+          "variant": "null"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "one"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "unmapped"
+        }
+      ],
+      "0x007c76c8": [
+        {
+          "input_code": 0,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 1,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 1,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 2,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 2,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 3,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 3,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 4,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 4,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 5,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 6,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 2147483647,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 2147483648,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 4294967295,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        }
+      ],
+      "0x007c76f8": [
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "high"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "mapped"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "null"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "one"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "unmapped"
+        }
+      ]
+    },
+    "0x06000000": {
+      "0x00492a14": [
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "high"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "mapped"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 8,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794912,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": true,
+          "selected": "original-literal",
+          "trace_sha256": "8fc100a2055c92e98793285873021003d8b03bcf6536f553673ade86796e41f5",
+          "variant": "null"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "one"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 7,
+          "literal_rva": 4794920,
+          "own_sites": [
+            4794900,
+            4794904,
+            4794906,
+            4794908,
+            4794910,
+            4794914,
+            4794916
+          ],
+          "receiver_field_zero": false,
+          "selected": "exact-input",
+          "trace_sha256": "49223ce417e2dcddc2e5c5232bef32bb4e839ec341943c59b49da084dd7da863",
+          "variant": "unmapped"
+        }
+      ],
+      "0x0049e0b8": [
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "high"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "mapped"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 143,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": true,
+          "return_status": 0,
+          "selected": "original-literal",
+          "trace_sha256": "788b6451e3bbac28880a571b7526e2586378ecf79d9291ac60e4cfc47e145fd6",
+          "unchanged_offset": 27,
+          "variant": "null"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "one"
+        },
+        {
+          "fallback_value_rva": 11621981,
+          "instructions": 142,
+          "literal_rva": 4794920,
+          "output_extent": 44,
+          "output_sha256": "d3b2e878ea91f9bf7183540bd3b8dc6a3f130a3bb138e902421855e5f06aa7ce",
+          "own_sites": [
+            4841656,
+            4841658,
+            4841660,
+            4841662,
+            4841664,
+            4841668,
+            4841670,
+            4841674,
+            4841676
+          ],
+          "receiver_field_zero": false,
+          "return_status": 0,
+          "selected": "exact-input",
+          "trace_sha256": "8c918b292c62cbd50dc0adb16af1986260bafa31bcec4a9af03e5e237a1918b4",
+          "unchanged_offset": 27,
+          "variant": "unmapped"
+        }
+      ],
+      "0x007c76c8": [
+        {
+          "input_code": 0,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 1,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 1,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 2,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 2,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 3,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 3,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 4,
+          "instructions": 7,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156880,
+            8156882,
+            8156888
+          ],
+          "return_status": 4,
+          "trace_sha256": "b7303628e159ae83d8af5320781efbdf8321399ed32d4bf565e6f9f2fd39ced6"
+        },
+        {
+          "input_code": 5,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 6,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 2147483647,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 2147483648,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        },
+        {
+          "input_code": 4294967295,
+          "instructions": 6,
+          "own_sites": [
+            8156872,
+            8156874,
+            8156876,
+            8156878,
+            8156886,
+            8156888
+          ],
+          "return_status": 0,
+          "trace_sha256": "ae6633f0abb11569934375d3c632e27853d353f2eb6cf570ceeb83e8f4027eab"
+        }
+      ],
+      "0x007c76f8": [
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "high"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "mapped"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "null"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "one"
+        },
+        {
+          "descriptor_drive_code": 0,
+          "instructions": 140,
+          "own_sites": [
+            8156920,
+            8156922,
+            8156924,
+            8156926,
+            8156928,
+            8156930,
+            8156934,
+            8156936,
+            8156938,
+            8156940,
+            8156948,
+            8156950,
+            8156954,
+            8156956
+          ],
+          "return_status": 0,
+          "trace_sha256": "afa4e3a41d98ed00373e5b1a54660187083a09518ecd9babec92e319e889cd53",
+          "unsigned_index_after_subtract": 4294967295,
+          "variant": "unmapped"
+        }
+      ]
+    }
+  },
+  "schema": "libmpr-wfs-returning-neighbors-v1",
+  "substituted_calls": 0
+}

@@ -11,10 +11,10 @@ SMOD v2 mods on a physical `ILCE-7C` FW 2.03 (`a7c_203`).
    - `mlv2` core/guard: `python tools/native_camera/mlv2/test_mlv2_unicorn.py <build_dir>`
 2. For UI/loader flow changes, verify in QEMU (`RECIPE=ilce_7c` with `savevm` snapshots via `warm.py`) before physical testing.
 
-## 2. Avoid Full 645 KiB Senser Re-Flashes
+## 2. Avoid full 630 KiB transfers for single-mod changes
 
-- Do **not** re-push the full 9-mod `MLV2.TAR` (`645 KiB`, ~20x 32 KiB `SET_FILE2` chunks, ~44 s + power cycle) on every single-mod rebuild.
-- Remember `SET_FILE2` on `ILCE-7C` FW 2.03 rejects single packets `>= 93 KiB` (`0x1000001c`); stage large mods like `FilmSimulations.mod` (`93 KiB`) on SD `/mods/` instead of pushing them as a single `SET_FILE2` packet.
+- The nine-mod `MLV2.TAR` totaled 645,120 bytes in 20 chunks of up to 32 KiB. The original estimate was about 44 s plus a power cycle.
+- [E0846](evidence/0846-ilce-7c-203-live-mlv2-mtf-and-mods.md) records one rejected 93,416-byte `FilmSimulations.mod` transfer (`0x1000001c`) and successful 32 KiB chunks. The exact packet limit remains unknown.
 - For RAM-only Senser sessions, build a **slim `MLV2.TAR`** containing only `guard + mlv2.req + core.bin` plus the 1 mod under test (~80-100 KiB, ~3 chunks), and wait 5 s quietly after `usb_ready` before `auth.stop()` to avoid the `guard` thread-count race (`E0846`).
 
 ## 3. Hot-Reload Single `.mod` Files Without Power-Cycling

@@ -17,7 +17,7 @@ if grep -E $'\t(vld[1-4]|vst[1-4]|vdup|vmov\.i|vorr|veor|vadd\.i)|[[:space:],{]q
 fi
 
 if [ -f "mods/film_sims/liro_cc/bionz_cc_blob.h" ] || [ -f "$OUT/bionz_cc_blob.h" ]; then
-  for pair in "a6400:TARGET_A6400_8257" "a7c:TARGET_A7C_203" "a7m3:TARGET_A7M3_404"; do
+  for pair in "a6400:TARGET_A6400_8257" "a7c:TARGET_A7C_203" "a7m3:TARGET_A7M3_404" "a7rm4a:TARGET_A7RM4A_113"; do
     name="${pair%%:*}"
     def="${pair##*:}"
     arm-linux-gnueabi-gcc -static -Os -march=armv7-a -mfloat-abi=softfp -mfpu=vfpv3-d16 -Wall -Wextra -Werror -D"$def" \

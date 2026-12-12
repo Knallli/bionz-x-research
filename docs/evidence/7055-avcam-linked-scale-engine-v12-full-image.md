@@ -7,6 +7,13 @@
 
 ## 1. Input & Tool Identities
 
+> **2026-12-11 ledger reconciliation.** The checked-in v12 ledgers contain 888
+> distinct addresses across [upgrades](../avcam-map/linked-v12-upgrades-1.jsonl)
+> (483 DECOMPILED → SPEC_READY), [functions](../avcam-map/linked-v12-functions-1.jsonl)
+> (215 UNMAPPED → SPEC_READY), and [decompiled](../avcam-map/linked-v12-decompiled-1.jsonl)
+> (190 UNMAPPED → DECOMPILED). The 895 contracts and maturity figures in the
+> original narrative describe the reported run.
+
 | Artifact / Binary | Base / Path | SHA-256 / Provenance |
 | --- | --- | --- |
 | `av-cam.bin` | `0x635C6000` (ORIL v4) | `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` (Sony ILCE-6400 Ver. 2.00 updater) |

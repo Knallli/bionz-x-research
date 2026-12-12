@@ -1,8 +1,8 @@
 # Sony ILCE-6400 Emulator Enhancement Guide and Workflow
 
-This document defines the official, repeatable, and strictly verified workflow for developing and improving the Sony ILCE-6400 camera emulator.
-
-The goal is to establish a closed feedback loop: whenever the emulator encounters an unknown function, system call, `ioctl` code, or unimplemented device while executing original firmware (`im.elf`), the solution is derived directly from **live telemetry of real hardware**.
+Start with the knowledge map, existing captures and firmware evidence. The physical capture
+sequence in section 3 is historical. Service-mode entry and persistent changes require explicit
+scope under [AGENTS.MD](../AGENTS.MD#2-standing-authorizations-and-hardware-safety-boundaries).
 
 ---
 
@@ -18,15 +18,8 @@ flowchart TD
     
     D -- "YES" --> E["Directly implement the exact contract in src/a6400/"]
     
-    D -- "NO" --> F["2. Prepare new capture on physical camera"]
-    F --> G["Camera connected via USB in Mass Storage mode"]
-    G --> H["Deploy diagnostic probe via Senser protocol<br/>(tools/deploy_hw_dump.py / tools/deploy_autoexec.py)"]
-    H --> I["User powers on camera for 5 seconds (USB unplugged)"]
-    I --> J["autoexec_hook.so executes probe and saves dump to /tmp/"]
-    J --> K["Camera reconnected to USB (Mass Storage)"]
-    K --> L["Pull new dump to PC using tools/fast_read_dump.py"]
-    L --> M["Clean camera using tools/restore_clean_camera.py"]
-    M --> E
+    D -- "NO" --> F["Record the missing observation and check the authorized scope"]
+    F -- "Evidence available" --> E
     
     E --> N["3. Write regression test (tests/test_...)"]
     N --> O["Verify test suite (python -m unittest discover tests)"]
@@ -70,11 +63,10 @@ Before running a new capture on the camera, always check already-extracted data 
 
 ---
 
-## 3. Phase 2: Protocol for a New Capture from the Physical Camera
+## 3. Historical capture procedure
 
-When the emulator encounters data not present in the existing dump (e.g., contents of a specific C struct in RAM, response to a specific `ioctl`, reading a specific MMIO register, or a UIPC queue):
-
-The camera is connected to the PC via USB cable in standard **Mass Storage mode**. There is no need to remove the SD card!
+The following example changes USB mode and preload settings. It is outside routine
+read-only work. See the [current workflow](LIVE_CAMERA_EMULATOR_WORKFLOW.md).
 
 ### Step 2.1: Preparing the diagnostic probe
 Create a targeted script under `tools/` (or a temporary C program compiled using `tools/build.sh` into an ARM binary).
@@ -136,7 +128,7 @@ Once we have authentic data from physical hardware, we move to the emulator code
 
 ### 4.1. Where to implement the contract
 * **New virtual device / character driver:**
-  * Add under `src/a6400/hardware/` (e.g., `guest_hdmi.py`, `guest_gpio.py`, `guest_stream.py`).
+  * Add under `src/a6400/execution/` (e.g., `guest_hdmi.py`, `guest_gpio.py`, `guest_stream.py`).
   * Wire registration in `GuestKernel` with the exact `major` and `minor` numbers from `/proc/devices`.
 * **System call / ioctl:**
   * Implement inside the corresponding `ioctl` handler in the driver.
@@ -167,17 +159,9 @@ python -m unittest discover tests
 
 ---
 
-## 5. Current Priority Task: Implementing `/dev/hdmi`
+## 5. Completed example — `/dev/hdmi`
 
-Following this workflow, the first task is unblocking the **85,766,715-instruction** boundary where the emulator stopped on `open("/dev/hdmi", O_RDWR)`:
-
-1. **Check in existing dump:**
-   * In `research/reports/a6400_hw_dump.txt` line 396 confirms:
-     `crw-rw-rw- 1 root root 248, 25 /dev/hdmi`
-2. **Implementation:**
-   * Create `src/a6400/hardware/guest_hdmi.py` registering major 248, minor 25.
-   * Support `open(O_RDWR)`, `fcntl(FD_CLOEXEC)`, `close`, and basic ioctl calls.
-3. **Test:**
-   * Write `tests/test_guest_hdmi.py`.
-4. **Execution:**
-   * Run the firmware and record crossing the 85.8M instruction boundary.
+[E0075](evidence/0075-hdmi-contract-and-pipe-subsystem-boundary.md) records the move from 85,766,715 instructions at the HDMI open
+to 86,810,403 at the `pipe` boundary with `--hdmi-device driver-bound`.
+`src/a6400/execution/guest_hdmi.py` models device 248:25.
+`tests/test_guest_hdmi.py` covers open, close, status, controls and error paths.

@@ -1,0 +1,66 @@
+{
+  "apis": {
+    "0x4000000c": 1,
+    "0x40000010": 1,
+    "0x4000005f": 6,
+    "0x40000060": 6,
+    "0x40000061": 3,
+    "0x40000098": 1,
+    "0x40008006": 2,
+    "0x40008007": 2,
+    "0x40008008": 2,
+    "0x40008024": 5
+  },
+  "evidence": "E9866",
+  "inner_rva": 5585032,
+  "library_base": 114003968,
+  "library_sha256": "c2a2512a8c4f59addb2fbd4c8f658fc74b62a3a7eed0e281ce09d03c20e1bdd9",
+  "provider_rva": 136818,
+  "returns": 29,
+  "subscriptions": {
+    "apis": {
+      "0x4000000c": {
+        "callbacks": 1,
+        "subscriber_calls": 2
+      },
+      "0x40000010": {
+        "callbacks": 1,
+        "subscriber_calls": 2
+      },
+      "0x4000005f": {
+        "callbacks": 6,
+        "subscriber_calls": 6
+      },
+      "0x40000060": {
+        "callbacks": 6,
+        "subscriber_calls": 6
+      },
+      "0x40000061": {
+        "callbacks": 3,
+        "subscriber_calls": 3
+      },
+      "0x40000098": {
+        "callbacks": 1,
+        "subscriber_calls": 0
+      },
+      "0x40008006": {
+        "callbacks": 2,
+        "subscriber_calls": 2
+      },
+      "0x40008007": {
+        "callbacks": 2,
+        "subscriber_calls": 2
+      },
+      "0x40008008": {
+        "callbacks": 2,
+        "subscriber_calls": 2
+      },
+      "0x40008024": {
+        "callbacks": 5,
+        "subscriber_calls": 5
+      }
+    },
+    "trace_sha256": "019b638eb911bc3130f46567eae6f406e2965b224c3c955d5581557635c3e25a"
+  },
+  "trace_sha256": "97995604ee8c0dddecbba7de01f2cefe8068a1f5f6567e76ee9bfc43aab37a40"
+}

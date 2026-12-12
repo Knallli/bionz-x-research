@@ -421,12 +421,13 @@
         "entry_count": 3,
         "valid_entries": 3,
         "first_res_id": "0x7e02c000",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewDgtlZoomSetting.uxc",
@@ -574,12 +575,13 @@
         "entry_count": 3,
         "valid_entries": 3,
         "first_res_id": "0x7e012000",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewFaceDetection.uxc",
@@ -608,12 +610,13 @@
         "entry_count": 2,
         "valid_entries": 2,
         "first_res_id": "0x7e170000",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewFlashLevel.uxc",
@@ -1427,12 +1430,13 @@
         "entry_count": 9,
         "valid_entries": 5,
         "first_res_id": "0x7e08c003",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewRegisteredAfFrame.uxc",
@@ -1461,12 +1465,13 @@
         "entry_count": 2,
         "valid_entries": 2,
         "first_res_id": "0x7e16c000",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewScnSelection.uxc",
@@ -1665,12 +1670,13 @@
         "entry_count": 3,
         "valid_entries": 2,
         "first_res_id": "0x7e044000",
-        "state": "UNMAPPED",
+        "state": "LOCATED",
         "evidence": [
           "E0857",
-          "index:uxcscn_map"
+          "index:uxcscn_map",
+          "E9632"
         ],
-        "note": "Outer header and offset table parsed; internal scene/widget payload unverified."
+        "note": "Mode-0 Unicorn lookup at libObj.so:0x0079d5a4 and 64-byte scene headers verified (E9632); widget bytecode open."
       },
       {
         "name": "viewShutterSpeed.uxc",

@@ -259,12 +259,34 @@ class WifiSyncClient:
         camera_id = st.get("camera_id", "unknown")
         cam = self._camera_state(camera_id)
         since = int(cam.get("ack", 0))
+        if "ack" in st:
+            # A battery pull or crash restart loses the camera's saved seq
+            # numbering, which then starts again at 1, below the watermark
+            # kept here (on ILCE-6400 8.2.6.0 a power-switch OFF is a
+            # suspend to RAM and keeps it, E0895 in #1387; other bodies not checked). Ask from the
+            # camera's own watermark too; photos already saved are skipped
+            # by their folder and name below.
+            since = min(since, int(st["ack"]))
         manifest = self.manifest_all(since)
         done = []
         for item in manifest.get("files", []):
             seq = int(item["seq_id"])
             key = self.file_key(item)
             if key in cam["files"]:
+                rec = cam["files"][key]
+                same = (rec.get("size") == item.get("size")
+                        and str(rec.get("crc32") or "") == str(item.get("crc32") or rec.get("crc32") or ""))
+                if ack and same and rec.get("crc32"):
+                    # Saved, but the ack was lost (the link dropped between
+                    # the download and the ack): still listed, so ack it now
+                    # from what was saved, or the camera's watermark stays
+                    # below it. Only the same bytes: a server that names no
+                    # folder can list another photo under the same name.
+                    try:
+                        self.ack(seq, int(rec["size"]), str(rec["crc32"]))
+                    except WifiSyncError as exc:
+                        if verbose:
+                            print(f"[wifisync] {seq}: ack of saved {key} refused: {exc}")
                 continue
             name = self.local_name(cam, key, item)
             dest = self.out_dir / name
@@ -338,15 +360,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"synced": len(done),
                               "files": [d["name"] for d in done]}, indent=2))
             return 0
+        # The camera comes and goes (out of Wi-Fi range, asleep, WiFiSync
+        # OFF): a failed round is retried, up to 5 s apart, never fatal.
+        delay = 1.0
         while True:
-            st = client.status()
-            client.sync_once(ack=not a.no_ack)
             try:
+                st = client.status()
+                client.sync_once(ack=not a.no_ack)
+                delay = 1.0
                 ev = client.wait_event(int(st.get("queue_head", 0)))
                 if not ev.get("woke"):
                     time.sleep(0.2)
-            except (OSError, socket.timeout, WifiSyncError):
-                time.sleep(1.0)
+            except (OSError, socket.timeout, http.client.HTTPException, WifiSyncError, ValueError) as exc:
+                print(f"wifisync: {exc}; retrying in {delay:.0f} s", file=sys.stderr)
+                time.sleep(delay)
+                delay = min(delay * 2, 5.0)
     except KeyboardInterrupt:
         return 0
     except (OSError, socket.timeout, WifiSyncError) as exc:

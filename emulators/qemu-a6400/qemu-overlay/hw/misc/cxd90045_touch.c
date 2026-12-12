@@ -79,6 +79,13 @@ struct Cxd90045TouchState {
     bool pending_up;
 
     /*
+     * A short read of TD_STATUS (reg 0x02, < 6 bytes) already took this report: the ILCE-7RM4A
+     * 1.13 driver reads the finger count alone before the points (E0894), where the a6400 driver
+     * reads the 13-byte burst at once. The next point read uses this snapshot.
+     */
+    bool report_taken;
+
+    /*
      * FocalTech trigger-mode INT pulses once per report while a touch is active
      * [assumption: period 10 ms not captured; reg 0x88 active scan period 6 is
      * not decoded]. int-repeat-ms = 0 keeps the old single-edge behaviour.
@@ -240,8 +247,17 @@ static void touch_i2c_read(void *opaque, uint8_t *buf, unsigned len)
 {
     Cxd90045TouchState *s = opaque;
 
-    if (s->reg_ptr == 0x02 && len >= 6) {
-        touch_prepare_burst(s);
+    if (s->reg_ptr == 0x02) {
+        if (len >= 6 && s->report_taken) {
+            s->report_taken = false;
+        } else if (len >= 6) {
+            touch_prepare_burst(s);
+        } else if (!s->report_taken) {
+            touch_prepare_burst(s);
+            s->report_taken = true;
+        }
+    } else if (s->reg_ptr >= 0x03 && s->reg_ptr <= 0x0e) {
+        s->report_taken = false;
     }
 
     for (unsigned i = 0; i < len; i++) {
@@ -319,6 +335,7 @@ static void touch_reset(DeviceState *dev)
     Cxd90045TouchState *s = CXD90045_TOUCH(dev);
 
     touch_int_repeat_stop(s);
+    s->report_taken = false;
     memset(s->regs, 0, sizeof(s->regs));
     s->regs[0x00] = 0x00; /* working mode */
     s->regs[0x0a] = 0x01;

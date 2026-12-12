@@ -6,18 +6,19 @@ pull request, and progress is measured by the tools rather than by hand.
 
 ## 1. Where the map stands
 
+Run `knowledge_map todo` for the live per-area count. At `6d43a0b7` on 2026-12-11,
+`todo l3-userspace` reported **14 of 178** deep-reviewed with **164** waiting.
+The table below preserves the 2026-11-26 planning snapshot.
+
 | Level | Meaning | Status (2026-11-26) |
 | --- | --- | --- |
 | Indexed | The file belongs to an area; its title, date and correction lines appear in the area's record index. | 739 / 739 records, 22 attachments |
 | Cited | At least one curated claim, frontier item or hazard cites the record. | 714 / 739 |
 | Deep-reviewed | Someone read the whole record and checked every claim that cites it, line by line. | usb-ep0 (55 / 55), l2-kernel-boot (88 / 88), qemu-a6400 (59 / 59), usb-emulated (44 / 44) and hardware-live (15 / 15) complete; l3-userspace 22 / 81 and firmware-dumps 1 / 6 in progress; other areas not started (run `todo` for the live count) |
 
-Indexing and citation are complete, so no record is lost. But apart from the areas
-above, the curated claims were written from record titles, lead paragraphs and the
-consolidated documents (`CURRENT_STATE.md`, `docs/architecture/`, `PLATFORM_MODEL.md`), not
-from full reads. Deep review closes that gap. The method is the one the USB/EP0 pilot used:
-read the record, extract claims with their status, chase every correction and retraction,
-and record hazards and the frontier.
+Deep review follows the USB/EP0 pilot method. Read the record in full, extract claims
+with their status, chase every correction and retraction, and record hazards and the
+frontier. Earlier curation often used titles, lead paragraphs, and consolidated documents.
 
 Check progress at any time:
 
@@ -92,8 +93,8 @@ Work through these for every record in the slice.
 ## 4. Order of work
 
 Priorities follow the active tracks in `AGENTS.md` §3: active work first, then
-safety-critical physical areas, then completed or stable areas. Sizes come from
-`knowledge_map todo`.
+safety-critical physical areas, then stable areas. The 2026-11-26 planning example below
+retains its original sizes and milestones. Use `knowledge_map todo` to choose a current slice.
 
 | Phase | Area | Records | Record text | Suggested slices |
 | --- | --- | --- | --- | --- |
@@ -127,7 +128,7 @@ current frontier should be read first. It anchors what "current" means.
 | M1 Pilot complete (done 2026-11-22) | usb-ep0 55 / 55 deep-reviewed; its frontier and hazards re-verified |
 | M2 Active tracks | Phase 1 areas fully deep-reviewed; `AGENTS.md` §3 checkpoint cites map claims |
 | M3 Safety | Phase 2 areas fully deep-reviewed; every `AGENTS.md` safety note has a matching hazard |
-| M4 Complete | 739 / 739 deep-reviewed; every drift entry resolved or scheduled |
+| M4 Complete | Every indexed record deep-reviewed; every drift entry resolved or scheduled |
 | M5 Steady state | Each new evidence record is mapped and deep-reviewed in the PR that adds it |
 
 ## 5. Rules that keep the map trustworthy
@@ -140,7 +141,7 @@ current frontier should be read first. It anchors what "current" means.
   observes it.
 - **Generated files are never hand-edited.** `docs/map/<area>.md`, `docs/map/index.json` and
   the SVG come from `build` and `render_research_status --write`.
-- **New evidence (M5).** A PR that adds `docs/evidence/E####-*.md` must also add the record to
+- **New evidence (M5).** A PR that adds `docs/evidence/NNNN-*.md` must also add the record to
   an area's `records`. `check` fails otherwise. It should also add or retract the claims the
   record changes and list it in `deep_reviewed`.
 - **Inventory totals are re-verified locally.** If a source capture changes, update

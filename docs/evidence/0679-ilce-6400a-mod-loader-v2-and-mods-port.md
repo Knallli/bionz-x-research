@@ -58,6 +58,12 @@ Next experiment:
 
 ---
 
+> **2026-12-11 identity correction.** The later ILCE-6400A 1.01 comparison found
+> five file identities and several executable mapping values in this record that
+> disagree with the owner dump or committed reference layout. The corrected
+> identities are in [E2764](2764-ilce-6400a-e0679-identity-table-and-menu-touch-port-sites.md#1-e0679s-identity-table-c).
+> The QEMU mod outcomes below are historical observations from the original session.
+
 ## 1. Library Identity & Reference Layout (`ILCE-6400A` 1.01)
 
 Comparing every target ELF in the 17-partition `ILCE-6400A` 1.01 capture (`E0643`/`E0678`) against Sony's official `Update_ILCE6400AV101.exe` extraction (`firmware/extracted_a6400a_v101/`) confirmed **100% SHA-256 identity** across `nflasha7`, `nflasha12`, `nflasha15`, and `nflasha16`.

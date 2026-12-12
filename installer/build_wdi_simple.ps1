@@ -50,7 +50,9 @@ try {
     Invoke-Checked curl.exe @("-sSL", $WdkUrl, "-o", "wdk-redist.msi")
     Invoke-Checked curl.exe @("-sSL", $Libusb0Url, "-o", "libusb0-redist.zip")
     Invoke-Checked curl.exe @("-sSL", $LibusbKUrl, "-o", "libusbk-redist.7z")
-    $msi = Start-Process msiexec.exe -ArgumentList @("/a", "wdk-redist.msi", "/qn", "TARGETDIR=$Src\wdk") -Wait -PassThru
+    # Start-Process joins arguments with spaces and does not quote them: quote TARGETDIR so a
+    # checkout path with spaces does not become an invalid msiexec command line (1639).
+    $msi = Start-Process msiexec.exe -ArgumentList @("/a", "wdk-redist.msi", "/qn", "TARGETDIR=`"$Src\wdk`"") -Wait -PassThru
     if ($msi.ExitCode -ne 0) { throw "WDK redistributable extraction failed ($($msi.ExitCode))" }
     Invoke-Checked 7z @("x", "-y", "libusb0-redist.zip")
     Invoke-Checked 7z @("x", "-y", "libusbk-redist.7z")
@@ -75,7 +77,11 @@ try {
     $msbuild = (Get-Command msbuild.exe -ErrorAction SilentlyContinue).Source
     if (-not $msbuild) {
         $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
-        $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+        # Pick an install that has the C++ toolset (and include Build Tools, -products *): on a PC
+        # with both Visual Studio Community and Build Tools only one of them may have it.
+        $msbuild = & $vswhere -latest -products * `
+            -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
     }
     if (-not $msbuild) { throw "MSBuild was not found (install Visual Studio 2022 with the C++ workload)." }
     Invoke-Checked $msbuild @(".\libwdi.sln", "/m", "/t:examples\wdi-simple", "/p:Configuration=Release", "/p:Platform=x64")

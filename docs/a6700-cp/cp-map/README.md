@@ -8,8 +8,15 @@ the git-ignored `artifacts/analysis/cpmap/`. Overview for readers: [docs/A6700_C
 
 This census **replaces** the Phase-0 Haiku leads (E9510 shards `M1..M7`, `B`, `C`, now in
 [`shards/legacy/`](shards/legacy/README.md), marked superseded). The old MMIO leads decoded data
-and misaligned code as Thumb (verifier precision 0-88 %); they are not read by any tool and are
-never promoted. Only `B` and `C` (verified 19/19 and 25/25) seed the new INTID and task items.
+and misaligned code as Thumb (verifier precision 0-88 %). The read-only `compare-legacy`
+command reads `M1..M7` to compare pages and poll loops. Only `B` and `C` (verified 19/19 and
+25/25) seed the new INTID and task items.
+
+Use the [AIF verifier results](shards/AIF.json) for the round-4 exceptions in
+[E9525 §4](../../evidence/9525-a6700-cp-static-census-round-4-haiku-page-families-adf-p0-overrides-and-verified-failure-patterns.md).
+[O, static] Six pages remain `LOCATED`. The four secondary dump blocks each test their own `+0x204`
+before reading `+0x200`. The group dump also reads `0xF3830048` at `0x25D356`, and
+`0x7948C8` reads the `0xF3850700` block outside the original accessor list.
 
 | Item | Value |
 | --- | --- |

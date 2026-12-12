@@ -60,6 +60,11 @@ images are present under `0700_part_image/dev/`:
 | `nflasha8` | 25,008,128 | FAT (`mkfs.fat`) | CP Data | `f12fa3699da841786b9d55314c7e05c8fa27c2d1b60a0274e40026b4399a91ed` |
 | `nflasha15` | 673,741,824 | ext (`0x53EF`) | usr | `8dfa61a10f3c91f39e13fc640ad022afcd697168a9d3a3d15353a0ad1e70f872` |
 
+> **Partition inventory follow-up (2026-11-28).** [E9201](9201-a6700-camera-partition-capture-via-jiritsu.md)
+> records 16 nonzero-size partitions, including the five update images above. Of the 11
+> absent from the update, E9201 read ten from the camera and deliberately left the known
+> `nflasha23` (PMBP, 64 MiB) unread under E0222.
+
 Identity facts read from the images:
 
 - **SoC:** `nflasha5` strings include `CXD90057`, `cxd90057`, `cxd90057_d/_xp/_e`, i.e.

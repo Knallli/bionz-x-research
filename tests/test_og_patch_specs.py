@@ -38,9 +38,9 @@ class TestOgPatchSpecs(unittest.TestCase):
     def setUpClass(cls) -> None:
         try:
             cls.avcam_path = ops.resolve_dd8f8d0c_path()
+            cls.image = cls.avcam_path.read_bytes()
         except FileNotFoundError as exc:
             raise unittest.SkipTest(str(exc)) from exc
-        cls.image = cls.avcam_path.read_bytes()
         ops.verify_oril_dd8f8d0c(cls.image)
 
     def test_patch_b_stock_bytes_and_spec_roundtrip(self) -> None:
@@ -274,6 +274,58 @@ class TestOgPatchSpecs(unittest.TestCase):
         self.assertEqual((h_st, v_st, hp_st, vp_st), (25600, 25607, 4608, 4611))
         self.assertEqual((h_pt, v_pt, hp_pt, vp_pt), (25600, 30340, 4608, 6978))
         self.assertAlmostEqual(v_pt / v_st, 4000 / 3376, places=4)
+
+    def test_patch_b_v3_stock_bytes_and_spec_roundtrip(self) -> None:
+        spec = ops.build_patch_b_v3_spec(self.image, include_bss=True)
+        ops.verify_spec_against_image(spec, self.image)
+
+        # 176 (Patch B v2) + 1 (SyncRCCalc full-frame no-crop bypass) = 177
+        self.assertEqual(len(spec.sites), 177)
+        self.assertEqual(spec.sites[-1].va, ops.SYNCRCCALC_NOCROP_VA)
+
+        text = ops.render_spec(spec)
+        oril, parsed = ops.parse_spec_text(text)
+        self.assertEqual(oril, (ops.AVCAM_PHYS_BASE, ops.ORIL_DATA_VA, ops.ORIL_DATA_SZ))
+        self.assertEqual(len(parsed), 177)
+
+    def test_patch_b_v4_and_lcd_desqueeze_stock_bytes_and_spec_roundtrip(self) -> None:
+        spec_v4 = ops.build_patch_b_v4_spec(self.image, include_bss=True)
+        ops.verify_spec_against_image(spec_v4, self.image)
+        # 177 (Patch B v3) + 32 (DrvSGC1 3 + Ifmt0 11 + Ifmt1 13 + DFE_D6 4 + DFE_70 1) = 209
+        self.assertEqual(len(spec_v4.sites), 209)
+        oril, parsed_v4 = ops.parse_spec_text(ops.render_spec(spec_v4))
+        self.assertEqual(oril, (ops.AVCAM_PHYS_BASE, ops.ORIL_DATA_VA, ops.ORIL_DATA_SZ))
+        self.assertEqual(len(parsed_v4), 209)
+
+        spec_lcd = ops.build_lcd_desqueeze_spec(self.image)
+        ops.verify_spec_against_image(spec_lcd, self.image)
+        self.assertEqual(len(spec_lcd.sites), 2)
+        self.assertEqual([s.va for s in spec_lcd.sites], [0x63D86E2C, 0x63D86E46])
+        _, parsed_lcd = ops.parse_spec_text(ops.render_spec(spec_lcd))
+        self.assertEqual(len(parsed_lcd), 2)
+
+    def test_tier2_5k1_hcrop_and_mode10_25p_pal_specs(self) -> None:
+        spec_5k1 = ops.build_tier2_5k1_safe_spec(self.image)
+        ops.verify_spec_against_image(spec_5k1, self.image)
+        self.assertEqual(len(spec_5k1.sites), 1)
+        site = spec_5k1.sites[0]
+        self.assertEqual(site.va, ops.SYNCRCCALC_TBB_4K_3TO2_VA)
+        self.assertEqual(site.pa, 0x0392F5AA)
+        self.assertEqual(site.kind, "U16")
+        self.assertEqual(site.stock, struct.pack("<H", 0x1612))
+        self.assertEqual(site.patched, struct.pack("<H", 0x160C))
+        _, parsed_5k1 = ops.parse_spec_text(ops.render_spec(spec_5k1))
+        self.assertEqual(len(parsed_5k1), 1)
+        # 0 bytes in fe_rec_0a or fe_rec_19 are touched by OG_GRP_4K_5K1
+        for s in spec_5k1.sites:
+            self.assertFalse(ops.FE_REC_0A_VA <= s.va < ops.FE_REC_0A_VA + 0x500)
+            self.assertFalse(ops.FE_REC_19_VA <= s.va < ops.FE_REC_19_VA + 0x500)
+
+        spec_25p = ops.build_mode10_25p_pal_timing_spec(self.image, include_bss=True)
+        ops.verify_spec_against_image(spec_25p, self.image)
+        self.assertEqual(len(spec_25p.sites), 8)
+        _, parsed_25p = ops.parse_spec_text(ops.render_spec(spec_25p))
+        self.assertEqual(len(parsed_25p), 8)
 
 
 if __name__ == "__main__":

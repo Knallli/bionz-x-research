@@ -38,6 +38,13 @@
 #if defined(MLV2_TARGET_ILCE7RM4A) && !defined(MLV2_FREEZE_SKIP_COMM)
 #define MLV2_FREEZE_SKIP_COMM "psm_dig_level_m"   /* see kernel_resident() */
 #endif
+/* The kernel-resident accel thread accrues a tiny amount of user time at startup before it goes into
+ * its forever kernel wait (E0902: utime=6 observed on a physical ILCE-7RM4A 1.13). A strict utime==0
+ * test wrongly refused the freeze (-96); accept up to this ceiling, which stays far below any
+ * view/libtestcmd render thread (thousands of ticks), so the discriminator is still unambiguous. */
+#ifndef MLV2_FREEZE_SKIP_MAX_UTIME
+#define MLV2_FREEZE_SKIP_MAX_UTIME 256
+#endif
 
 #ifdef MLV2_TARGET_ILCE6400A
 #define SHIM_ADDR             0x05d76800u
@@ -197,8 +204,9 @@ static int stop_sig[512];
  * pending its receive fails and it retries with msleep() forever. A SIGSTOP from PTRACE_ATTACH therefore
  * never stops it, and the blocking waitpid() below never returns. It never runs view or libtestcmd code,
  * so it is left out of the freeze: it is neither attached nor signalled. A thread can set its own name,
- * so the name alone is not enough: the skipped thread must also show 0 user time (field 14 of
- * /proc/<pid>/task/<tid>/stat), and only one thread may be skipped. Otherwise the freeze is refused (-96).
+ * so the name alone is not enough: the skipped thread must also show only negligible user time
+ * (field 14 of /proc/<pid>/task/<tid>/stat, up to MLV2_FREEZE_SKIP_MAX_UTIME -- E0902 saw utime=6),
+ * and only one thread may be skipped. Otherwise the freeze is refused (-96).
  * Returns 1 to skip the thread, 0 for another thread, -1 to refuse. */
 static unsigned skipped;
 static int kernel_resident(const char *tid) {
@@ -228,7 +236,11 @@ static int kernel_resident(const char *tid) {
     char *end;
     unsigned long utime = strtoul(p, &end, 10);
     if (end == p || (*end != ' ' && *end)) return -1;
-    return utime == 0 ? 1 : -1;
+    /* E0902: the physical 7RM4A's psm_dig_level_m thread showed utime=6, not 0; accept up to the
+     * ceiling (still far below any render thread) instead of requiring strict zero. FREEZE_MATCH stays
+     * as a diagnostic so a future refusal still shows which thread and what user time triggered it. */
+    printf("FREEZE_MATCH tid=%s utime=%lu\n", tid, utime);
+    return utime <= MLV2_FREEZE_SKIP_MAX_UTIME ? 1 : -1;
 }
 #endif
 static int enumerate(pid_t *out, unsigned *count) {
@@ -245,7 +257,11 @@ static int enumerate(pid_t *out, unsigned *count) {
         if (!*e->d_name || *end || id <= 0) continue;
 #ifdef MLV2_FREEZE_SKIP_COMM
         int kr = kernel_resident(e->d_name);
-        if (kr < 0 || (kr > 0 && skipped)) { closedir(dir); return -96; }
+        if (kr < 0 || (kr > 0 && skipped)) {
+            printf("FREEZE_REFUSE tid=%s kr=%d skipped=%u\n", e->d_name, kr, skipped);
+            closedir(dir);
+            return -96;
+        }
         if (kr > 0) { skipped++; continue; }
 #endif
         if (n >= 512) { closedir(dir); return -91; }

@@ -1,6 +1,6 @@
 # Repository layout
 
-The root has seven visible source directories. Local firmware, output and external checkouts are grouped under .local. Dot directories retain Git metadata, CI configuration and Python environments.
+The ZV-E10 tree has eight visible source directories. Local firmware, output and external checkouts are grouped under .local. Dot directories retain Git metadata, CI configuration and Python environments.
 
 | Root directory | Contents |
 | --- | --- |
@@ -9,7 +9,8 @@ The root has seven visible source directories. Local firmware, output and extern
 | scripts | Build/deployment commands, host tools and staging recipes |
 | tests | Offline tests |
 | retool | Importable binary-analysis Python package |
-| pmca | Upstream PMCA package and its bundled certificate resources |
+| pmca | Upstream PMCA package |
+| emulator | ZV-E10 QEMU build, boot and adapted-menu tools |
 | updatershell | Upstream device-shell and update components |
 
 ## Research and tools
@@ -22,7 +23,7 @@ The root has seven visible source directories. Local firmware, output and extern
 | research/captures | Tracked metadata from captures |
 | scripts/tools | tools |
 | scripts/staging | bin |
-| pmca/resources/certs | certs |
+| Excluded from this import (see [handoff](../COLLABORATION_HANDOFF.md)) | certs |
 
 Run commands from the repository root. The verification harness is now python -B research/verify/verify_zve10.py. The log decoder is python -B scripts/tools/decode_app_log.py. The retool launchers retain their root command paths and use reconf.toml for the current symbols and input locations.
 

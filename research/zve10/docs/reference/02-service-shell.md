@@ -685,15 +685,18 @@ volume — it dropped 162 of 355,344 characters on a 266 KB payload:
 ## libIMDB.so is the application manifest
 
 `libIMDB.so` (37,044 B) exports only `IMDB_find_entry`, `IMDB_get_entries`,
-`IMDB_find_target_bit` and one data symbol, `imdb_raw` — which reads as a
-database. It is not a settings index. Its string table is **the complete load
-manifest for the camera application**, in order, naming each library and the
-`init` / `suspend` / `resume` entry points to call on it.
+`IMDB_find_target_bit` and the data symbol `imdb_raw`. Its strings describe
+application components and their `init`, `suspend` and `resume` entry points.
 
-Extracted: **174 libraries, 16 kernel modules, 22 absolute paths.** The full
-list is in `research/firmware/app_manifest.txt`.
+The original 174 count matches distinct NUL-delimited names of the form
+`lib*.so` without a path in the whole file (SHA-256 prefix `135898ab`).
+Five more bare `.so` names lack that prefix. The `.rodata` section has
+16 `.ko` names and 22 absolute paths, including 15 of those module names.
+The tracked [excerpt](../../research/firmware/app_manifest.txt) contains
+27 distinct library names across 22 rows. String counts alone cannot
+establish load order or runtime membership.
 
-The order is the boot order, and the head of it is the interesting part:
+The excerpt includes these examples.
 
 ```
 libIMDB.so               the manifest itself
@@ -782,7 +785,7 @@ the display.
 | `viewUnified2.so`, `viewUnified6.so` | 6 |
 | `libMWF.so` | 3 |
 | `libSysDef.so` | 3 |
-| distinct `/usr/lib` libraries | **97** |
+| distinct `/usr/lib` path strings in the capture | **97** |
 | open file descriptors | 98 |
 
 Captured with
@@ -793,10 +796,10 @@ busybox grep -o '/usr/lib/[a-zA-Z0-9_.-]*' /proc/157/maps | busybox sort -u
 
 and stored as **`research/firmware/im_runtime_manifest.txt`**.
 
-> **A ground-truth runtime manifest**, and a better instrument than
-> `libIMDB.so`'s static one. The manifest names 174 libraries it *may* load; this
-> is the subset resident while the service shell is up. The difference is the
-> finding: it is 97, and it includes the engine.
+The [runtime list](../../research/firmware/im_runtime_manifest.txt) records
+97 path strings, including `libObj.so`. Only 11 basenames also appear in the
+tracked excerpt. The capture pattern stops at `+`, leaving `/usr/lib/libstdc`
+truncated. The two counts cannot establish a subset relation.
 
 > **Correction.** This document previously said *"the service filesystem carries
 > the camera's rendering engine, its view layer and its 81 MB of resources, but
@@ -835,8 +838,7 @@ the better record of it.
 
 ### The absence itself
 
-This is the finding that ends the search. Of the 174 libraries the manifest
-names, the ones actually present in `/usr/lib` are the **assets**:
+The files reported in `/usr/lib` include the following assets.
 
 ```
 /usr/lib/libObj.so          21,305,456
@@ -995,17 +997,17 @@ config: `boot=` `bootall` `target=` `app_argv=` `cipa` `qemu` `usbj` `cho`
 `lazy-global` / `lazy-local` / `now-global` / `now-local` variants.
 
 And the manifest it loads libraries from is **`libIMDB.so`'s own string
-table**. The exported data symbol `imdb_raw` is 132 bytes: eleven u16 offsets
-into `.rodata`, resolving to the nine mode names
+table**. Of the 66 `u16` words in the 132-byte `imdb_raw` symbol, nine
+point into `.rodata` and resolve to the following modes.
 
 ```
 default  qemu  sim  nfs  set  usbj  resub  adjust  test
 ```
 
-(`IMDB:default`, `IMDB:qemu`, … are the same strings five bytes later). The
-174 library names and their `init`/`exit`/`sus`/`res`/`act`/`inact` entry
-points are the surrounding `.rodata`, walked in order. `im.elf` prints the
-record it is working on:
+The mode name starts five bytes after the `IMDB:` prefix. For example,
+`IMDB:default` starts at `0x352d` and `default` at `0x3532`. The surrounding
+`.rodata` holds library names and `init`/`exit`/`sus`/`res`/`act`/`inact` entry
+points. `im.elf` prints the record it is working on:
 
 ```
 IMDB @ %p   .type=0x%08x  .taregt=0x%08x  .flag=0x%08x

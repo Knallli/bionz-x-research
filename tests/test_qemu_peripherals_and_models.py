@@ -151,6 +151,20 @@ class HostContractParityTests(unittest.TestCase):
         reset = body("static void touch_reset")
         self.assertIn("touch_int_repeat_stop(s)", reset)
 
+    def test_touch_short_td_status_read_takes_the_report(self):
+        """ILCE-7RM4A 1.13 reads TD_STATUS alone before the points (E0894): a short read of reg
+        0x02 must take the report, and the following burst or point read must not advance it again."""
+        src = (PROJECT_ROOT / "emulators/qemu-a6400/qemu-overlay/hw/misc/cxd90045_touch.c").read_text(
+            encoding="utf-8"
+        )
+        read = src.split("static void touch_i2c_read", 1)[1].split("\n}", 1)[0]
+        self.assertIn("} else if (!s->report_taken) {", read)
+        self.assertIn("if (len >= 6 && s->report_taken) {", read)
+        self.assertIn("s->reg_ptr >= 0x03 && s->reg_ptr <= 0x0e", read)
+        self.assertEqual(read.count("touch_prepare_burst(s);"), 2)
+        reset = src.split("static void touch_reset", 1)[1].split("\n}", 1)[0]
+        self.assertIn("s->report_taken = false;", reset)
+
 
 class _QTestQmpHarness(unittest.TestCase):
     """Helper starting QEMU with both qtest stdio and a unix QMP socket."""

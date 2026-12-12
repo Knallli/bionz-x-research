@@ -220,7 +220,7 @@ which nine are offsets into `.rodata`, and they resolve to nine mode names:
 (The tenth non-zero word, `0x0002`, is a count, not an offset — reading
 strings at it yields `LF`.) Decoding the table and following each offset took a
 minute and settled the mode-selection question with no camera involved. The
-174-library manifest is the surrounding `.rodata`, walked in order.
+[static inventory](02-service-shell.md#libimdbso-is-the-application-manifest) counts names separately from the mode table.
 
 ## 8. Assembling without a compiler
 

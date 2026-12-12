@@ -1589,6 +1589,21 @@ class CameraService:
                     # Delete ~678 KiB mlv2_guard + mlv2.req before staging .mod files into /tmp_bt.
                     self._exec(dbg, f"rm -f {GUARD_REMOTE} {REQ_REMOTE}")
 
+            # Fail-closed compatibility gate: refuse to stage TGT1/EXC1 mods onto a core that lacks them.
+            for item in [*plan["mods_to_add"], *plan["mods_to_update"]]:
+                fname_gate = validate_mod_filename(str(item["filename"]))
+                gate_info = parse_smod(Path(str(item["path"])).read_bytes(), filename=fname_gate)
+                if gate_info.has_targets and not verified_mlv2.get("tgt1_capable"):
+                    raise RuntimeError(
+                        f"{fname_gate} requires a TGT1-capable Mod Loader v2 core (oril_id); "
+                        "update Mod Loader v2 before installing this mod."
+                    )
+                if gate_info.has_excl and not verified_mlv2.get("excl_capable"):
+                    raise RuntimeError(
+                        f"{fname_gate} requires an EXC1-capable Mod Loader v2 core; "
+                        "update Mod Loader v2 before installing this mod."
+                    )
+
             # Push newly added mods (and updated mods when loader is not yet active or SMOD v1).
             to_push = list(plan["mods_to_add"])
             reload_queue: list[dict[str, object]] = []

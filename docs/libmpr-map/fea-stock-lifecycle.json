@@ -1,0 +1,152 @@
+{
+  "captures": [
+    {
+      "contracts": {
+        "enter": {
+          "api": 1073741836,
+          "dispatch_caller": 5357527,
+          "input_sha256": "5ddaa84d1ed34ea49e047c0afe2d364186374542f714a47385403a492c9a9c14",
+          "input_size": 40,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 128,
+            "caller": 5463437,
+            "status": 0
+          }
+        },
+        "pre": {
+          "api": 1073741976,
+          "codec_replies": [
+            1610809344,
+            1610874880
+          ],
+          "dispatch_caller": 5357527,
+          "input_sha256": "5f0404f9babe3951f4b77e05c4d2101ba7bd1a6e6a0f10a1037df915bb613f97",
+          "input_size": 20,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 4,
+            "caller": 5366767,
+            "status": 0
+          }
+        },
+        "start": {
+          "api": 1073741840,
+          "dispatch_caller": 5357527,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 56,
+            "caller": 5453479,
+            "status": 0
+          }
+        },
+        "stop": {
+          "api": 1073741841,
+          "dispatch_caller": 5357527,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": null
+        }
+      },
+      "probe_counts": {
+        "accept": 19,
+        "codec_notify": 158,
+        "codec_receive": 13,
+        "core_reply": 26,
+        "dispatch": 19,
+        "if_enter": 1,
+        "if_pre": 1,
+        "lock": 23,
+        "m_enter": 1,
+        "m_pre": 1,
+        "post": 19,
+        "pre_handler": 1,
+        "prefilter": 19,
+        "proc_open": 1,
+        "proc_send": 6,
+        "thread_step": 41,
+        "unlock": 22
+      },
+      "trace_sha256": "c4f8cec0d4c53b16eb8fe8a1fb1d2ad2474de8837fcaba56c2dfe6c12278e839"
+    },
+    {
+      "contracts": {
+        "enter": {
+          "api": 1073741836,
+          "dispatch_caller": 5357527,
+          "input_sha256": "5ddaa84d1ed34ea49e047c0afe2d364186374542f714a47385403a492c9a9c14",
+          "input_size": 40,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 128,
+            "caller": 5463437,
+            "status": 0
+          }
+        },
+        "pre": {
+          "api": 1073741976,
+          "codec_replies": [
+            1610809344,
+            1610874880
+          ],
+          "dispatch_caller": 5357527,
+          "input_sha256": "5f0404f9babe3951f4b77e05c4d2101ba7bd1a6e6a0f10a1037df915bb613f97",
+          "input_size": 20,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 4,
+            "caller": 5366767,
+            "status": 0
+          }
+        },
+        "start": {
+          "api": 1073741840,
+          "dispatch_caller": 5357527,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": {
+            "bytes": 56,
+            "caller": 5453479,
+            "status": 0
+          }
+        },
+        "stop": {
+          "api": 1073741841,
+          "dispatch_caller": 5357527,
+          "queue_size": 4,
+          "receive_vtable": 10706456,
+          "reply": null
+        }
+      },
+      "probe_counts": {
+        "accept": 19,
+        "codec_notify": 160,
+        "codec_receive": 13,
+        "core_reply": 27,
+        "dispatch": 19,
+        "if_enter": 1,
+        "if_pre": 1,
+        "lock": 23,
+        "m_enter": 1,
+        "m_pre": 1,
+        "post": 19,
+        "pre_handler": 1,
+        "prefilter": 19,
+        "proc_open": 1,
+        "proc_send": 6,
+        "thread_step": 42,
+        "unlock": 22
+      },
+      "trace_sha256": "e068e3417bb88137172c454b079221a766e88eeb2cb1b5128c4ac68ea1d1fc1b"
+    }
+  ],
+  "evidence": "E9861",
+  "libmpr_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "mapping_base": 114294784,
+  "schema": "libmpr-stock-fea-lifecycle-v1"
+}

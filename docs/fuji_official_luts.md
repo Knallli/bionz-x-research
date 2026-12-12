@@ -132,25 +132,20 @@ writes its report and exits `0` - the report is the receipt - and prints a
 
 ## Preset parity: the gate and the metrics must measure the same look
 
-`lut_bridge.fit_cube_to_isp` fits and lints a **Rust** preset when the
-`bionz_isp` module is importable (`lut_bridge.py:163`, `_rust_preset`), while
-this harness measures the **Python** `lut_core.decompose` preset. Those are two
-different fits, so a gate pass would not describe the tables the delta E was
-computed from.
+The harness measures the Python `lut_core.decompose` preset. The gate can use a
+Rust or Python fit. A source-labeled cube can use the Python fit even when
+`bionz_isp` is importable.
 
 The harness therefore records, per fit:
 
-- `gate_preset_source`: `bionz_isp` when that module is importable, otherwise
-  `lut_core.decompose`;
+- `gate_preset_source` identifies the fit the gate actually checked.
 - `measured_preset_source`: always `lut_core.decompose`;
 - `metrics_allowed`: `false` when the two differ, with `metrics_reason`;
 - `matrix_source`: see the next section.
 
-When `bionz_isp` is importable the fit still runs and is reported, but `metrics`
-is `unavailable` with the parity reason. In the current repository virtualenv
-`bionz_isp` is **not** importable (`./venv/bin/python -c "import bionz_isp"` →
-`ModuleNotFoundError`), so gate and metrics use the same preset and metrics are
-reported. `lut_bridge.py` is deliberately not modified in this checkpoint.
+Metrics require a successful fit and matching preset sources. When the gate
+checks a different fit, the report retains the fit and marks `metrics`
+`unavailable` with the parity reason.
 
 ## Matrix provenance
 

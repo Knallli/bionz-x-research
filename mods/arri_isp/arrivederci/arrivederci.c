@@ -53,6 +53,12 @@
 #define GAMMA_PA      0x03ebf190u
 #define GAMMA_ELEM_SZ 4
 #define ARRI_NO_SABIN 1
+#elif defined(TARGET_ILCE7RM4A_113)
+/* ILCE-7RM4A 1.13 (av-cam.bin 44e0c17b...): EC record 31 at VA 0x63eb41fc, the only record behind
+ * curve-table slot 63 (0x64648ec0); retail u32 record (same FNV-1a as the ILCE-6400). Curve only. */
+#define GAMMA_PA      0x03eb41fcu
+#define GAMMA_ELEM_SZ 4
+#define ARRI_NO_SABIN 1
 #elif defined(TARGET_A6100)
 #define GAMMA_PA      0x03e536bcu
 #define GAMMA_ELEM_SZ 4

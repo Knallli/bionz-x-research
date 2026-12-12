@@ -13,14 +13,14 @@
 
 ## 1. Executive Summary
 
-With the introduction of a physical USB 3.0 / 3.2 Gen 1 SuperSpeed connection and the operational requirement of targeting continuous video at **$\ge 24\text{ fps}$ minimum**, the transport bottleneck that previously constrained the camera over USB 2.0 High-Speed Bulk ($\sim 43\text{ MB/s}$ practical limit) is completely resolved.
+The model estimates the payload budget for continuous video at 24 fps and above on USB 3.0 / 3.2 Gen 1 SuperSpeed. All seven candidate modes fit its assumed 380 MiB/s budget. Sustained delivery on a negotiated camera link remains unverified. The later rebuilt candidate records `hardware_tested=false`. [Build manifest](../evidence/zve10-20261117/transport/manifest.json) · [1080p host capture accounting](../../captures/README.md#1080p-host-capture-accounting).
 
 Key findings established in this reverse engineering turn:
 1. **DWC3 USB 3.0 Gadget Driver Built into Kernel:** The CXD90045 SoC hardware USB controller is Synopsys DesignWare Core USB 3.0 (`dwc3-gadget`), fully implemented in `vmlinux.bin` with hardware support for SuperSpeed control transfers (`SET_SEL`, `U1/U2` link states), streams, and bulk endpoint bursts.
 2. **Native SuperSpeed Descriptors Already Exist in Factory Firmware:** In `libInfraUsbCmn.so`, the descriptor registration subsystem already defines a complete SuperSpeed descriptor set (`Set 3` at `0x1cca0`) containing:
-   - Endpoint `0x81` Bulk IN with `wMaxPacketSize = 1024` (`0x0400`) and burst capability (`0x1cce8`).
+   - Endpoint `0x81` Bulk IN (`0x1cce8`) with `wMaxPacketSize = 1024` (`0x0400`) and a stock endpoint companion with `bMaxBurst = 0`.
    - Speed query via `usb_otgcore` ioctl `0x8001e30b`, mapping kernel speed `3` directly to `CUSB_SPEED_SUPER` (`0x2`) at table `0x1280c`.
-3. **$\ge 24\text{ fps}$ Frame Rates Fit with Massive Bus Margin:** At sustained USB 3.0 SuperSpeed throughput ($\sim 380\text{ MB/s}$ usable), 1080p 10-bit Bayer RAW at 24 fps requires $59.3\text{ MB/s}$ (15.6% bus utilization); 1080p 12-bit RAW at 24 fps requires $71.2\text{ MB/s}$ (18.7% bus utilization); and 1280p 3:2 Open Gate RAW at 24 fps requires $70.3\text{ MB/s}$ (18.5% bus utilization). Even 30 fps 1080p 12-bit RAW ($89.0\text{ MB/s}$, 23.4%) fits easily.
+3. **Modeled payload demand:** 1080p packed 10-bit Bayer RAW at 24 fps requires 62.208 MB/s (59.33 MiB/s), or 15.6% of the assumed budget. The table below gives the remaining mode estimates.
 4. **Continuous LiveView Sensor Readout Architecture Mapped:** Unlike single-shot still capture (`Wai>GetMmIdtRaw` / `Stg>ReadEndBase`), continuous LiveView frames are driven by `ReadKickLv` (`0x638f5ee2`), `ExpWaitBase` (`0x638f7396`), and `ReadExeLv` (`0x638f8820`). DFE sensor readout frames are ring-buffered via `0x63d8a232` (incrementing index at `[context + 0x6700 + 0x98 + 0x6fec]`), and `DUALREC_BAYER` (`0x63b322a0`, `0x63b324d4`, `0x63b32344`) operates directly on handle `[context + 0x67e0]` opened via `Capture_MemOpen` `0x63d8a42a`.
 
 ---
@@ -82,7 +82,7 @@ Downstream pointer at `0x1ce1c + 0x10` links directly to UVC Class-Specific Vide
 
 ## 4. Bandwidth Budget & Framerate Feasibility ($\ge 24\text{ fps}$)
 
-On USB 3.0 SuperSpeed (5 Gbps with 8b/10b encoding, nominal raw bus $\sim 500\text{ MB/s}$, real-world sustained bulk payload $\sim 380\text{ MB/s}$):
+USB 3.0 SuperSpeed has a 5 Gbit/s signaling rate, equivalent to 500 MB/s after 8b/10b encoding and before protocol overhead. This model assumes 380 MiB/s (398.46 MB/s) of usable bulk payload. Its utilization figures use that assumed denominator. The archived model's `throughput_MB_per_sec` and `usb3_usable_throughput_cap_MB_s` fields carry MiB/s values.
 
 $$\text{Throughput} = \text{Width} \times \text{Height} \times \text{BytesPerPixel} \times \text{FPS}$$
 
@@ -90,17 +90,17 @@ $$\text{dwFrameInterval} = \text{round}\left(\frac{10^7}{\text{FPS}}\right) \qua
 
 ### Bandwidth Evaluation Table
 
-| Format / Mode | Resolution | Bytes/Pixel | Frame Size | FPS | dwFrameInterval | Sustained Throughput | Bus Utilization | Fits in USB 3? |
+| Format / Mode | Resolution | Bytes/Pixel | Frame Size | FPS | dwFrameInterval (100 ns) | Required Payload (MiB/s) | Share of Model Budget | Fits Model Budget? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1080p 10-bit Bayer RAW** | $1920 \times 1080$ | 1.25 B | $2,592,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **$59.33\text{ MB/s}$** | **15.6%** | **PASS** |
-| **1080p 10-bit Bayer RAW** | $1920 \times 1080$ | 1.25 B | $2,592,000\text{ B}$ | **30** | 333,333 (`0x051615`) | **$74.16\text{ MB/s}$** | **19.5%** | **PASS** |
-| **1080p 12-bit Bayer RAW** | $1920 \times 1080$ | 1.50 B | $3,110,400\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **$71.19\text{ MB/s}$** | **18.7%** | **PASS** |
-| **1080p 12-bit Bayer RAW** | $1920 \times 1080$ | 1.50 B | $3,110,400\text{ B}$ | **30** | 333,333 (`0x051615`) | **$88.99\text{ MB/s}$** | **23.4%** | **PASS** |
-| **1280p 3:2 Open Gate RAW**| $1920 \times 1280$ | 1.25 B | $3,072,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **$70.31\text{ MB/s}$** | **18.5%** | **PASS** |
-| **1080p YUY2 Uncompressed** | $1920 \times 1080$ | 2.00 B | $4,147,200\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **$94.92\text{ MB/s}$** | **25.0%** | **PASS** |
-| **3.2K 3:2 Open Gate RAW** | $3240 \times 2160$ | 1.25 B | $8,748,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **$200.23\text{ MB/s}$** | **52.7%** | **PASS** |
+| **1080p 10-bit Bayer RAW** | $1920 \times 1080$ | 1.25 B | $2,592,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **59.33** | **15.6%** | **Yes** |
+| **1080p 10-bit Bayer RAW** | $1920 \times 1080$ | 1.25 B | $2,592,000\text{ B}$ | **30** | 333,333 (`0x051615`) | **74.16** | **19.5%** | **Yes** |
+| **1080p 12-bit Bayer RAW** | $1920 \times 1080$ | 1.50 B | $3,110,400\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **71.19** | **18.7%** | **Yes** |
+| **1080p 12-bit Bayer RAW** | $1920 \times 1080$ | 1.50 B | $3,110,400\text{ B}$ | **30** | 333,333 (`0x051615`) | **88.99** | **23.4%** | **Yes** |
+| **1280p 3:2 Open Gate RAW** | $1920 \times 1280$ | 1.25 B | $3,072,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **70.31** | **18.5%** | **Yes** |
+| **1080p YUY2 Uncompressed** | $1920 \times 1080$ | 2.00 B | $4,147,200\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **94.92** | **25.0%** | **Yes** |
+| **3.2K 3:2 Open Gate RAW** | $3240 \times 2160$ | 1.25 B | $8,748,000\text{ B}$ | **24** | 416,667 (`0x065B9B`) | **200.23** | **52.7%** | **Yes** |
 
-**Conclusion:** All requested continuous raw video modes at $\ge 24\text{ fps}$ have $>45\%$ headroom on the USB 3.0 SuperSpeed physical link.
+The largest row uses 52.7% of the assumed payload budget, leaving 47.3% modeled headroom. The model covers frame payload size and cadence. Delivery also depends on the camera's source, DMA, endpoint behavior, and host receiver.
 
 ---
 
@@ -144,12 +144,14 @@ The functions `0x63b322a0` (acquire), `0x63b324d4` (start), and `0x63b32344` (re
 
 ## 6. Verification and Test Results
 
-Verification was performed using:
-- `research/firmware/usb3_24fps_transport/verify_usb3_descriptors.py`
-- Output: `research/firmware/usb3_24fps_transport/usb3-verification.json`
+The archived run records three offline passes. The archived [experiment manifest](EXPERIMENT.json)
+pins a different normalized SHA-256 from the [checked-in verifier](verify_usb3_descriptors.py).
+The exact verifier revision for the binary-backed passes remains unresolved. [Archived results](usb3-verification.json)
 
-Summary of automated test results:
-1. `kernel_dwc3_superspeed`: **PASS** (`dwc3-gadget`, `SET_SEL`, `U1/U2`, `otgcore` switch verified).
-2. `libInfraUsbCmn_superspeed`: **PASS** (Speed 3 $\to$ `CUSB_SPEED_SUPER`, EP `0x81` `wMaxPacketSize = 1024`, burst verified).
-3. `bandwidth_budget_24fps`: **PASS** (All 7 modes at 24/30 fps fit comfortably within SuperSpeed budget).
-4. Overall Test Result: **100% PASS**.
+| Check | Archived result |
+| --- | --- |
+| `kernel_dwc3_superspeed` | PASS for static driver and control-path markers. |
+| `libInfraUsbCmn_superspeed` | PASS for the stock speed table and descriptor fields. The receipt records endpoint `0x81`, 1,024-byte packets, and `bMaxBurst = 0`. |
+| `bandwidth_budget_24fps` | PASS for seven modeled payload rates at 24 or 30 fps. The December audit reproduced all seven rows offline. |
+
+The binary-backed checks above are historical. The archived descriptor describes a stock 1280×720 mode. Physical enumeration of the candidate and sustained SuperSpeed capture remain unverified.

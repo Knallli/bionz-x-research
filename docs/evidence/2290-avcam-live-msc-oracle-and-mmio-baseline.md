@@ -33,3 +33,9 @@ python -m tools.research.avcam_live_oracle export --receipt artifacts/tests/avca
 2. **Live `DfeZpdCtl` pointers (`0x644facc0` → `0x64518c80`):** 26 aligned Thumb code pointers extracted; 23 reverse-translated cleanly (`function-exact`) to `90d515cf…`, 21 indexed in `avcam_map.sqlite`.
 3. **MSC-mode MMIO/SRAM snapshots:** 13 `ALLOWED` pages captured in `live-mmio-msc.jsonl`, including `0xF3030000` (`"IDT_V1.0SA6_V1.0"`), `0xF3031000` (live DDR/ORIL buffer pointers), `0xF2800000` (CLKGEN), `0xF3000000`, `0xF3002000`, `0xF3102000`, and `0xFE005000` (SRAM). `0xF3020000` and `0xF3881000` read all zeros in MSC mode.
 4. **OSAL & `wbimem`:** `/proc/osal/uipc` reports `OSAL Version 4.2`, `msgqs=834`, `sems=193`, `cbs=1129`; `0x034FD000` (`wbimem_ulogio`) holds live `V_AUDIO_REC_LEVEL` and `CKG_DEBUG` log lines.
+
+> **2026-12-11 export discrepancy.** The first tracked Stage 1 TSV at
+> `aa101ff59` has 26 `DfeZpdCtl` rows, 24 marked `function-exact` and
+> 20 marked indexed. The same row data appear with E2291 labels in the
+> [merged export](../avcam-map/live-bss-pointers.tsv).
+> The original Stage 1 receipt is needed to explain the 23 and 21 reported above.

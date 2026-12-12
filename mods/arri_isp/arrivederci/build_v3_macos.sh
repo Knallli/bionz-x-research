@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build Arrivederci (SMOD v2) with the fitted Classic matrix on macOS. Usage:
-#   build_v3_macos.sh OUTPUT_DIR (MATRIX_FIT_JSON | --from-v5-mod) [--target ilce_6400|ilce_6400a|ilce_7m3]
+#   build_v3_macos.sh OUTPUT_DIR (MATRIX_FIT_JSON | --from-v5-mod) [--target ilce_6400|ilce_6400a|ilce_7m3|ilce_7c_203|ilce_7rm4a]
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OUT=$1
@@ -35,6 +35,9 @@ elif [[ "$TARGET" == "ilce_7m3" ]]; then
   data_flags=(--u16-gamma --no-sabin --no-refadr)
 elif [[ "$TARGET" == "ilce_7c_203" || "$TARGET" == "a7c_203" ]]; then
   target_defs=(-DTARGET_A7C_203=1)
+  data_flags=(--no-sabin --no-refadr)
+elif [[ "$TARGET" == "ilce_7rm4a" || "$TARGET" == "ilce_7rm4a_113" ]]; then
+  target_defs=(-DTARGET_ILCE7RM4A_113=1)
   data_flags=(--no-sabin --no-refadr)
 elif [[ "$TARGET" != "ilce_6400" ]]; then
   echo "Unsupported target: $TARGET" >&2; exit 2

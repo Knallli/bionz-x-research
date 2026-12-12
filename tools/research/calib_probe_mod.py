@@ -122,7 +122,8 @@ def find_smod_code_slice(buf: bytes | bytearray) -> tuple[int, int]:
     if len(buf) < 68 or buf[:4] != b"SMOD":
         raise ValueError("Not a valid SMOD v2 binary (missing SMOD magic)")
     code_len, want_fnv = struct.unpack_from("<II", buf, 44)
-    code_off = 68  # 64 B SMOD v2 header + 4 B hook_count
+    (hook_count,) = struct.unpack_from("<I", buf, 64)
+    code_off = 68 + hook_count * 40
     if code_off + code_len <= len(buf) and fnv1a_32(buf[code_off : code_off + code_len]) == want_fnv:
         return code_off, code_len
     raise ValueError(f"SMOD v2 code slice at offset {code_off} (len {code_len}) does not match header FNV 0x{want_fnv:08X}")

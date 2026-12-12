@@ -7,6 +7,10 @@
 
 ## 1. Inputs & Provenance
 
+> **2026-12-11 input correction.** The unpacked stock ORIL file with the SHA-256
+> below is 16,674,456 bytes, as also recorded in [E1817](1817-avcam-dual-cell-crop-and-aspect-height.md).
+> The source of the larger length in the original table is unverified.
+
 | Artifact | Size (bytes) | SHA-256 | Role |
 | --- | ---: | --- | --- |
 | `0700_part_image/dev/nflasha3_unpacked/av-cam.bin` | `26,480,064` | `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` | Primary ORIL application binary (`0x635c6000`) |

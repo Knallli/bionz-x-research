@@ -1,7 +1,10 @@
 # Plan: Multi-Body 4-Stage Hardware Color Pipeline (LIRO CC Interception + `bionz-fit`)
 
 **Date:** 2026-12-08  
-**Status:** Proposed (supersedes draft notes in `filmsims3d_integration_report.md`)  
+**Implementation status (section 7).** The live publisher enables the matrix and optional
+96-point gamma. Coef8 and the 3D LUT remain inactive in this path. This plan
+supersedes the draft in `filmsims3d_integration_report.md`.
+
 **Scope:** Bring `FilmSims3D`-class 4-stage hardware color accuracy and drift-free per-call CC interception to all supported Sony BIONZ X (`CXD90045`) bodies while preserving our MIT-licensed, ΔE-calibrated Fuji simulation workflow, Still JPEG `FC` gamma fidelity, and 100% zero-touch `filmsim_auto_eval` verification.
 
 ---
@@ -158,7 +161,7 @@ Every target promotion must satisfy all of the following before shipping in a un
 
 ---
 
-## 6. Recommended First Step
+## 6. Original starting point
 
 Start with **Phase 0** (`bionz-core` + `bionz-fit` offline `coef8[8]` + `exps[9]` benchmark) in parallel with **Phase 3A.1** (read-only Ghidra MCP mapping of `a6400_8257`'s `CC_Cap`, `CC_MonLV`, `EC_DIR`, and `coord_out` offsets). That gives both the exact measured color-accuracy uplift and the complete `a6400_8257` descriptor before any live camera write is attempted.
 

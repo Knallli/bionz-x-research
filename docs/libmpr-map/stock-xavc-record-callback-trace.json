@@ -1,0 +1,4017 @@
+{
+  "caller_counts": [
+    {
+      "call_site_rva": 4197696,
+      "hits": 5
+    },
+    {
+      "call_site_rva": 5160306,
+      "hits": 2
+    },
+    {
+      "call_site_rva": 5585606,
+      "hits": 17
+    }
+  ],
+  "clip_bytes": 4197977,
+  "clip_sha256": "e3a361d126916fc0281d4599dab8c170846032ca8da56c049e6b55d9575e315c",
+  "constructor_context_word_at_entry": 2785704,
+  "evidence": "E9843",
+  "header_receipt": {
+    "clip_sha256": "e3a361d126916fc0281d4599dab8c170846032ca8da56c049e6b55d9575e315c",
+    "count_only_headers": 387,
+    "headers": [
+      {
+        "box_size": 2169,
+        "box_word": 1836019574,
+        "file_offset": 4194304,
+        "header_bytes": 8,
+        "headers_sha256": "16689ab6229bef5aea62913b78de250579d290de9f51b2ed2d3c673b88add45d",
+        "hit": 361,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 1
+      },
+      {
+        "box_size": 108,
+        "box_word": 1836476516,
+        "file_offset": 4194312,
+        "header_bytes": 8,
+        "headers_sha256": "a62dbc6170e23f8df61bdab98afd3e7655c966c3d3748bf176ac3fd1fe341d49",
+        "hit": 363,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 2
+      },
+      {
+        "box_size": 990,
+        "box_word": 1953653099,
+        "file_offset": 4194420,
+        "header_bytes": 8,
+        "headers_sha256": "e02ed7104b1e877f1c0049b55935fc7875b1160c3f6e3179cea7327c6bd7381c",
+        "hit": 364,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 4
+      },
+      {
+        "box_size": 92,
+        "box_word": 1953196132,
+        "file_offset": 4194428,
+        "header_bytes": 8,
+        "headers_sha256": "e3b5c18edd65f6c1e5d1691b943494ab9aba28415e7b90776fa7f4458664511c",
+        "hit": 366,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 5
+      },
+      {
+        "box_size": 36,
+        "box_word": 1701082227,
+        "file_offset": 4194520,
+        "header_bytes": 8,
+        "headers_sha256": "02c1cf7c9dd121f6a5d1becb961d9f333ee3ddad80bc8bb51a3e7e23eae6276f",
+        "hit": 367,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 7
+      },
+      {
+        "box_size": 28,
+        "box_word": 1701606260,
+        "file_offset": 4194528,
+        "header_bytes": 8,
+        "headers_sha256": "90e7c18d138fae0084c1a82521485bf761fbec69044f6f3ce113795bbc00c651",
+        "hit": 368,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 8
+      },
+      {
+        "box_size": 802,
+        "box_word": 1835297121,
+        "file_offset": 4194556,
+        "header_bytes": 8,
+        "headers_sha256": "a62b1f0b87f4ff6f55700a0f91bf01ae555fde9c9ca3c5f78013d12c26d42a0d",
+        "hit": 369,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 11
+      },
+      {
+        "box_size": 32,
+        "box_word": 1835296868,
+        "file_offset": 4194564,
+        "header_bytes": 8,
+        "headers_sha256": "5c4d89987ba8567546d806f31c7b00410dda42d0470cb9aa5669d0ac2d32615f",
+        "hit": 371,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 12
+      },
+      {
+        "box_size": 52,
+        "box_word": 1751411826,
+        "file_offset": 4194596,
+        "header_bytes": 8,
+        "headers_sha256": "9e7c28150d8d1e8e80cd11aa3314543dee1a9d139be5b1e1cfcee911dc91fbb4",
+        "hit": 372,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 14
+      },
+      {
+        "box_size": 710,
+        "box_word": 1835626086,
+        "file_offset": 4194648,
+        "header_bytes": 8,
+        "headers_sha256": "ec4235b03bbe9fae3fed8ec52030d8b820ad04c131f69479899b52e0a3bc45d0",
+        "hit": 373,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 17
+      },
+      {
+        "box_size": 20,
+        "box_word": 1986881636,
+        "file_offset": 4194656,
+        "header_bytes": 8,
+        "headers_sha256": "a301c48ba22a863d524d69173846ff4f48022c90dc8ad8a013161c491566b02f",
+        "hit": 374,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 18
+      },
+      {
+        "box_size": 36,
+        "box_word": 1684631142,
+        "file_offset": 4194676,
+        "header_bytes": 8,
+        "headers_sha256": "58fb9f4c50f17a7719c9f7a8dd8497f6b144a5bd93a21fc08b6ccca05af69c1b",
+        "hit": 375,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 20
+      },
+      {
+        "box_size": 28,
+        "box_word": 1685218662,
+        "file_offset": 4194684,
+        "header_bytes": 8,
+        "headers_sha256": "583c63e01b70dc045ea9c75668795fb630a29f058940bf9df654caf0ab283ba6",
+        "hit": 376,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 21
+      },
+      {
+        "box_size": 12,
+        "box_word": 1970433056,
+        "file_offset": 4194700,
+        "header_bytes": 8,
+        "headers_sha256": "d67320d074d985712c3bb85526801090c7a0e8839747920e402908e7d033db53",
+        "hit": 378,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 23
+      },
+      {
+        "box_size": 646,
+        "box_word": 1937007212,
+        "file_offset": 4194712,
+        "header_bytes": 8,
+        "headers_sha256": "b75bf42877ee94e1c7beb2465fe29d368886cdb20509d5255ca370d60cad0578",
+        "hit": 379,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 25
+      },
+      {
+        "box_size": 150,
+        "box_word": 1937011556,
+        "file_offset": 4194720,
+        "header_bytes": 8,
+        "headers_sha256": "d7fa15937e58a58c591e034f4e785df9c3650060d40eb3dcc149f7570308a6a7",
+        "hit": 380,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 26
+      },
+      {
+        "box_size": 134,
+        "box_word": 1635148593,
+        "file_offset": 4194736,
+        "header_bytes": 8,
+        "headers_sha256": "6bc9f23f3a50785b43913da5c065642199954f7d33612ea804e5beec8e8eb350",
+        "hit": 381,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 28
+      },
+      {
+        "box_size": 48,
+        "box_word": 1635148611,
+        "file_offset": 4194822,
+        "header_bytes": 8,
+        "headers_sha256": "0f4ba555738f4dcd580c5ed1e24fca3c5551ed58fc60341dcf0324c99c182053",
+        "hit": 382,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 30
+      },
+      {
+        "box_size": 24,
+        "box_word": 1937011827,
+        "file_offset": 4194870,
+        "header_bytes": 8,
+        "headers_sha256": "cf64d24a9c3423a725a3f9847d708ddbbcf99b1101aaac2e447c25c4e4bbde50",
+        "hit": 383,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 38
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937011555,
+        "file_offset": 4194894,
+        "header_bytes": 8,
+        "headers_sha256": "64b9b7db779cc0c55e131ae58397c409eadaf6638ee3648b1608dd14df9b952c",
+        "hit": 384,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 41
+      },
+      {
+        "box_size": 380,
+        "box_word": 1937011578,
+        "file_offset": 4194922,
+        "header_bytes": 8,
+        "headers_sha256": "26b138f6eb5c7581bd823bffb2b11ca61159c4c8b8362c898f740d69157c1580",
+        "hit": 385,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 44
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937007471,
+        "file_offset": 4195302,
+        "header_bytes": 8,
+        "headers_sha256": "196c82a64b9a7192aa21e7a7e4ad8c25bba8aeebfc6a793c01ca7e4cee22f4e3",
+        "hit": 386,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 47
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937011571,
+        "file_offset": 4195330,
+        "header_bytes": 8,
+        "headers_sha256": "ecd89d7e8cbcdf25381118d3417f4a272fe10f8bf032af0b6a5f5d8556e80a0c",
+        "hit": 387,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 50
+      },
+      {
+        "box_size": 52,
+        "box_word": 1970628964,
+        "file_offset": 4195358,
+        "header_bytes": 8,
+        "headers_sha256": "1046c5606e43fb4339e105a853a9b805581491e746b96752b1c7f74917bfaa5a",
+        "hit": 388,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 53
+      },
+      {
+        "box_size": 28,
+        "box_word": 1297368148,
+        "file_offset": 4195382,
+        "header_bytes": 8,
+        "headers_sha256": "1195506492d2eb4a7d0dbc97c61514885dc3ed5e2de76745ac244dda45725146",
+        "hit": 389,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 55
+      },
+      {
+        "box_size": 512,
+        "box_word": 1953653099,
+        "file_offset": 4195410,
+        "header_bytes": 8,
+        "headers_sha256": "68b24a0b032d8b98cfda0d287aa658dbfe3cc3fdc590bd6fd20552263ec2209c",
+        "hit": 390,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 60
+      },
+      {
+        "box_size": 92,
+        "box_word": 1953196132,
+        "file_offset": 4195418,
+        "header_bytes": 8,
+        "headers_sha256": "e3b5c18edd65f6c1e5d1691b943494ab9aba28415e7b90776fa7f4458664511c",
+        "hit": 392,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 61
+      },
+      {
+        "box_size": 36,
+        "box_word": 1701082227,
+        "file_offset": 4195510,
+        "header_bytes": 8,
+        "headers_sha256": "02c1cf7c9dd121f6a5d1becb961d9f333ee3ddad80bc8bb51a3e7e23eae6276f",
+        "hit": 393,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 63
+      },
+      {
+        "box_size": 28,
+        "box_word": 1701606260,
+        "file_offset": 4195518,
+        "header_bytes": 8,
+        "headers_sha256": "90e7c18d138fae0084c1a82521485bf761fbec69044f6f3ce113795bbc00c651",
+        "hit": 394,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 64
+      },
+      {
+        "box_size": 324,
+        "box_word": 1835297121,
+        "file_offset": 4195546,
+        "header_bytes": 8,
+        "headers_sha256": "8ae662bdf280bc35972df0d1b9ec388e04730146eb841c51f43cf0f8feb1780a",
+        "hit": 395,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 67
+      },
+      {
+        "box_size": 32,
+        "box_word": 1835296868,
+        "file_offset": 4195554,
+        "header_bytes": 8,
+        "headers_sha256": "5c4d89987ba8567546d806f31c7b00410dda42d0470cb9aa5669d0ac2d32615f",
+        "hit": 397,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 68
+      },
+      {
+        "box_size": 52,
+        "box_word": 1751411826,
+        "file_offset": 4195586,
+        "header_bytes": 8,
+        "headers_sha256": "9e7c28150d8d1e8e80cd11aa3314543dee1a9d139be5b1e1cfcee911dc91fbb4",
+        "hit": 398,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 70
+      },
+      {
+        "box_size": 232,
+        "box_word": 1835626086,
+        "file_offset": 4195638,
+        "header_bytes": 8,
+        "headers_sha256": "eba844a7c0537000f6589f3de21a25b33980d1ba49ffc4d6d3752ac53d0a886a",
+        "hit": 399,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 73
+      },
+      {
+        "box_size": 16,
+        "box_word": 1936549988,
+        "file_offset": 4195646,
+        "header_bytes": 8,
+        "headers_sha256": "11e13258bb0d951b4e151ec5bf1a1211b8af26f08cd07b3422bcca752c9996a6",
+        "hit": 400,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 74
+      },
+      {
+        "box_size": 36,
+        "box_word": 1684631142,
+        "file_offset": 4195662,
+        "header_bytes": 8,
+        "headers_sha256": "58fb9f4c50f17a7719c9f7a8dd8497f6b144a5bd93a21fc08b6ccca05af69c1b",
+        "hit": 401,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 76
+      },
+      {
+        "box_size": 28,
+        "box_word": 1685218662,
+        "file_offset": 4195670,
+        "header_bytes": 8,
+        "headers_sha256": "583c63e01b70dc045ea9c75668795fb630a29f058940bf9df654caf0ab283ba6",
+        "hit": 402,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 77
+      },
+      {
+        "box_size": 12,
+        "box_word": 1970433056,
+        "file_offset": 4195686,
+        "header_bytes": 8,
+        "headers_sha256": "d67320d074d985712c3bb85526801090c7a0e8839747920e402908e7d033db53",
+        "hit": 404,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 79
+      },
+      {
+        "box_size": 172,
+        "box_word": 1937007212,
+        "file_offset": 4195698,
+        "header_bytes": 8,
+        "headers_sha256": "89f79be3b16e001635f2351617f692fe3caa83acd0e1d69db6397a9fa5d13979",
+        "hit": 405,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 81
+      },
+      {
+        "box_size": 52,
+        "box_word": 1937011556,
+        "file_offset": 4195706,
+        "header_bytes": 8,
+        "headers_sha256": "7e15cd483040c8eab65725a32ba7542baeeea3f5857617a3ee7341c065bb1069",
+        "hit": 406,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 82
+      },
+      {
+        "box_size": 36,
+        "box_word": 1953984371,
+        "file_offset": 4195722,
+        "header_bytes": 8,
+        "headers_sha256": "976cf9336a457dcec3264eccf5c94de5f8a673ce7c7f2cae73574a89e7c9a693",
+        "hit": 407,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 84
+      },
+      {
+        "box_size": 24,
+        "box_word": 1937011827,
+        "file_offset": 4195758,
+        "header_bytes": 8,
+        "headers_sha256": "cf64d24a9c3423a725a3f9847d708ddbbcf99b1101aaac2e447c25c4e4bbde50",
+        "hit": 408,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 86
+      },
+      {
+        "box_size": 40,
+        "box_word": 1937011555,
+        "file_offset": 4195782,
+        "header_bytes": 8,
+        "headers_sha256": "3cd52741d74c811c774d3b14c304363e2180085e8718fde981438018dafcc03a",
+        "hit": 409,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 89
+      },
+      {
+        "box_size": 20,
+        "box_word": 1937011578,
+        "file_offset": 4195822,
+        "header_bytes": 8,
+        "headers_sha256": "af4c36bd4ded68010dc5f5a650c150708442bac8143f2dcd46b83a03fcb69fa3",
+        "hit": 410,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 92
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937007471,
+        "file_offset": 4195842,
+        "header_bytes": 8,
+        "headers_sha256": "196c82a64b9a7192aa21e7a7e4ad8c25bba8aeebfc6a793c01ca7e4cee22f4e3",
+        "hit": 411,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 94
+      },
+      {
+        "box_size": 52,
+        "box_word": 1970628964,
+        "file_offset": 4195870,
+        "header_bytes": 8,
+        "headers_sha256": "1046c5606e43fb4339e105a853a9b805581491e746b96752b1c7f74917bfaa5a",
+        "hit": 412,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 97
+      },
+      {
+        "box_size": 28,
+        "box_word": 1297368148,
+        "file_offset": 4195894,
+        "header_bytes": 8,
+        "headers_sha256": "1195506492d2eb4a7d0dbc97c61514885dc3ed5e2de76745ac244dda45725146",
+        "hit": 413,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 99
+      },
+      {
+        "box_size": 505,
+        "box_word": 1953653099,
+        "file_offset": 4195922,
+        "header_bytes": 8,
+        "headers_sha256": "a949ef4d2565bff4db8ade865aef3db5a237cf453cb263bc1abfa6044b45cf47",
+        "hit": 414,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 104
+      },
+      {
+        "box_size": 92,
+        "box_word": 1953196132,
+        "file_offset": 4195930,
+        "header_bytes": 8,
+        "headers_sha256": "e3b5c18edd65f6c1e5d1691b943494ab9aba28415e7b90776fa7f4458664511c",
+        "hit": 416,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 105
+      },
+      {
+        "box_size": 20,
+        "box_word": 1953654118,
+        "file_offset": 4196022,
+        "header_bytes": 8,
+        "headers_sha256": "a30ef9b4e8aab90d4b523689c31fda64d68d8f965b3ab0639fedb66535e7a8cf",
+        "hit": 417,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 107
+      },
+      {
+        "box_size": 12,
+        "box_word": 1667527523,
+        "file_offset": 4196030,
+        "header_bytes": 8,
+        "headers_sha256": "cfec42c9baa0ed3c91ce87b554502928710743faafc198bd5de312395b3aabe2",
+        "hit": 418,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 108
+      },
+      {
+        "box_size": 36,
+        "box_word": 1701082227,
+        "file_offset": 4196042,
+        "header_bytes": 8,
+        "headers_sha256": "02c1cf7c9dd121f6a5d1becb961d9f333ee3ddad80bc8bb51a3e7e23eae6276f",
+        "hit": 419,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 110
+      },
+      {
+        "box_size": 28,
+        "box_word": 1701606260,
+        "file_offset": 4196050,
+        "header_bytes": 8,
+        "headers_sha256": "90e7c18d138fae0084c1a82521485bf761fbec69044f6f3ce113795bbc00c651",
+        "hit": 420,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 111
+      },
+      {
+        "box_size": 297,
+        "box_word": 1835297121,
+        "file_offset": 4196078,
+        "header_bytes": 8,
+        "headers_sha256": "ebda96e38156a8f2c3f2d6fe5f0cc1b9f0fc34ce25fee139957d860bb0f1c309",
+        "hit": 421,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 114
+      },
+      {
+        "box_size": 32,
+        "box_word": 1835296868,
+        "file_offset": 4196086,
+        "header_bytes": 8,
+        "headers_sha256": "5c4d89987ba8567546d806f31c7b00410dda42d0470cb9aa5669d0ac2d32615f",
+        "hit": 423,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 115
+      },
+      {
+        "box_size": 61,
+        "box_word": 1751411826,
+        "file_offset": 4196118,
+        "header_bytes": 8,
+        "headers_sha256": "d81f833a0a40e0ed48e1452d6e8e8775ac5f43cfd1142d49109e25fc0e706078",
+        "hit": 424,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 117
+      },
+      {
+        "box_size": 196,
+        "box_word": 1835626086,
+        "file_offset": 4196179,
+        "header_bytes": 8,
+        "headers_sha256": "fa6b56b331a3b074cf8087d20727f1708ef15efff29ef091d82a0a83e70d9d1f",
+        "hit": 425,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 120
+      },
+      {
+        "box_size": 12,
+        "box_word": 1852663908,
+        "file_offset": 4196187,
+        "header_bytes": 8,
+        "headers_sha256": "5778d965066414713d71c6aaf9d3aff57a4c875764c2960a8822a5b69ad124f9",
+        "hit": 426,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 121
+      },
+      {
+        "box_size": 36,
+        "box_word": 1684631142,
+        "file_offset": 4196199,
+        "header_bytes": 8,
+        "headers_sha256": "58fb9f4c50f17a7719c9f7a8dd8497f6b144a5bd93a21fc08b6ccca05af69c1b",
+        "hit": 427,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 123
+      },
+      {
+        "box_size": 28,
+        "box_word": 1685218662,
+        "file_offset": 4196207,
+        "header_bytes": 8,
+        "headers_sha256": "583c63e01b70dc045ea9c75668795fb630a29f058940bf9df654caf0ab283ba6",
+        "hit": 428,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 124
+      },
+      {
+        "box_size": 12,
+        "box_word": 1970433056,
+        "file_offset": 4196223,
+        "header_bytes": 8,
+        "headers_sha256": "d67320d074d985712c3bb85526801090c7a0e8839747920e402908e7d033db53",
+        "hit": 430,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 126
+      },
+      {
+        "box_size": 140,
+        "box_word": 1937007212,
+        "file_offset": 4196235,
+        "header_bytes": 8,
+        "headers_sha256": "7830f08457f00d4a6a6f011634a39860fed92d2f85668133840e84c368e70e0a",
+        "hit": 431,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 128
+      },
+      {
+        "box_size": 32,
+        "box_word": 1937011556,
+        "file_offset": 4196243,
+        "header_bytes": 8,
+        "headers_sha256": "fea9ade57c3e51fcd7a405494989062c3e7930e0f0bb6a5767fa3555f5881888",
+        "hit": 432,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 129
+      },
+      {
+        "box_size": 16,
+        "box_word": 1920232804,
+        "file_offset": 4196259,
+        "header_bytes": 8,
+        "headers_sha256": "143ac054c8a3fbd1c109fbe8f58e8f650f659162e26b0e52bfc4e0ac6205f1cc",
+        "hit": 433,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 131
+      },
+      {
+        "box_size": 24,
+        "box_word": 1937011827,
+        "file_offset": 4196275,
+        "header_bytes": 8,
+        "headers_sha256": "cf64d24a9c3423a725a3f9847d708ddbbcf99b1101aaac2e447c25c4e4bbde50",
+        "hit": 434,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 133
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937011555,
+        "file_offset": 4196299,
+        "header_bytes": 8,
+        "headers_sha256": "64b9b7db779cc0c55e131ae58397c409eadaf6638ee3648b1608dd14df9b952c",
+        "hit": 435,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 136
+      },
+      {
+        "box_size": 20,
+        "box_word": 1937011578,
+        "file_offset": 4196327,
+        "header_bytes": 8,
+        "headers_sha256": "af4c36bd4ded68010dc5f5a650c150708442bac8143f2dcd46b83a03fcb69fa3",
+        "hit": 436,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 139
+      },
+      {
+        "box_size": 28,
+        "box_word": 1937007471,
+        "file_offset": 4196347,
+        "header_bytes": 8,
+        "headers_sha256": "196c82a64b9a7192aa21e7a7e4ad8c25bba8aeebfc6a793c01ca7e4cee22f4e3",
+        "hit": 437,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 141
+      },
+      {
+        "box_size": 52,
+        "box_word": 1970628964,
+        "file_offset": 4196375,
+        "header_bytes": 8,
+        "headers_sha256": "1046c5606e43fb4339e105a853a9b805581491e746b96752b1c7f74917bfaa5a",
+        "hit": 438,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 144
+      },
+      {
+        "box_size": 28,
+        "box_word": 1297368148,
+        "file_offset": 4196399,
+        "header_bytes": 8,
+        "headers_sha256": "1195506492d2eb4a7d0dbc97c61514885dc3ed5e2de76745ac244dda45725146",
+        "hit": 439,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 146
+      },
+      {
+        "box_size": 46,
+        "box_word": 1970628964,
+        "file_offset": 4196427,
+        "header_bytes": 8,
+        "headers_sha256": "6f2529e3fb616e63faceeb8b934180f516f60a9bdc1945092eb12631e144b3ba",
+        "hit": 440,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 151
+      },
+      {
+        "box_size": 22,
+        "box_word": 1297368148,
+        "file_offset": 4196451,
+        "header_bytes": 8,
+        "headers_sha256": "6980ae586d950fb487122e4224af28ea5a02bcfade781de131cff432b54f03a9",
+        "hit": 441,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 153
+      },
+      {
+        "box_size": 1504,
+        "box_word": 1835365473,
+        "file_offset": 4196473,
+        "header_bytes": 8,
+        "headers_sha256": "efef501ba4efdca1e001473cb963693cf30c0b6b16d4d30edca880247233d05e",
+        "hit": 447,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 158
+      },
+      {
+        "box_size": 55,
+        "box_word": 1751411826,
+        "file_offset": 4196485,
+        "header_bytes": 8,
+        "headers_sha256": "f2b95462bcc4b9bec38899de5adb5ae0c292de7e05f16c8936530da2072bab6e",
+        "hit": 448,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 160
+      },
+      {
+        "box_size": 1437,
+        "box_word": 2020437024,
+        "file_offset": 4196540,
+        "header_bytes": 8,
+        "headers_sha256": "44eb27e4484c581bbf92fcdc51a9586409c0285640bf1aad6a9201d2d3541cec",
+        "hit": 449,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 163
+      },
+      {
+        "box_size": 28,
+        "box_word": 1718909296,
+        "file_offset": 0,
+        "header_bytes": 8,
+        "headers_sha256": "d3167a608dc057e3575fc6fd9db1f4f88ee8e54e6d66cbcfa1719cb932b3ef50",
+        "hit": 451,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 166
+      },
+      {
+        "box_size": 148,
+        "box_word": 1970628964,
+        "file_offset": 28,
+        "header_bytes": 8,
+        "headers_sha256": "776b9a24048d5ac5a9f09f9923c607035d3e239542e3345b30d6998884ec7495",
+        "hit": 459,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 171
+      },
+      {
+        "box_size": 20,
+        "box_word": 1179669062,
+        "file_offset": 60,
+        "header_bytes": 8,
+        "headers_sha256": "762076e7a09e5b217420c0069710f6c8f59c8dc691af21b8e41e4f2548a4414b",
+        "hit": 461,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 174
+      },
+      {
+        "box_size": 44,
+        "box_word": 1095782982,
+        "file_offset": 80,
+        "header_bytes": 8,
+        "headers_sha256": "e4c2e8784110a9b819b118bc1bd55ad4e6aabda1e3d11a64d0d374fd8981d7c5",
+        "hit": 463,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 176
+      },
+      {
+        "box_size": 52,
+        "box_word": 1448104518,
+        "file_offset": 124,
+        "header_bytes": 8,
+        "headers_sha256": "66165c178e7eb7aea9502be994587c1a7f09040a0a2893d4fa41103e3bd7627f",
+        "hit": 465,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 178
+      },
+      {
+        "box_size": 4194128,
+        "box_word": 1835295092,
+        "file_offset": 176,
+        "header_bytes": 16,
+        "headers_sha256": "1b66e6d2de8fb3cfa07c91cf131b776f9db9c5eeb9d861ff612c8a243883b828",
+        "hit": 467,
+        "matches_final": true,
+        "native_provider_status": 0,
+        "native_write_hit": 180
+      }
+    ],
+    "outcomes": [
+      {
+        "bytes": 8,
+        "count": 79,
+        "matches_final": true
+      },
+      {
+        "bytes": 16,
+        "count": 1,
+        "matches_final": true
+      }
+    ],
+    "probe_counts": {
+      "header_seek": 467,
+      "header_write": 467,
+      "manager_callback": 24,
+      "manager_callback_return": 24,
+      "manager_construct": 1,
+      "native_seek": 155,
+      "native_seek_call": 155,
+      "native_seek_return": 155,
+      "native_write": 180,
+      "native_write_call": 180,
+      "native_write_return": 180,
+      "notifier_call": 24,
+      "queue_call": 24,
+      "queue_return": 24
+    },
+    "stream_callbacks": {
+      "seek": 8616789,
+      "write": 8616979
+    },
+    "trace_sha256": "91006e01eef1552cfabecac3bb104f5f42422cb0b72566020e313eee95d6983e",
+    "with_stream": 80
+  },
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "manager_event_dispatch": [
+    {
+      "argument": 3,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 261,
+      "hit": 1,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 12,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 0,
+      "stack_flag": 0
+    },
+    {
+      "argument": 3,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 1,
+      "hit": 2,
+      "notifier_code": 2,
+      "occupancy": 1,
+      "payload_capacity": 768,
+      "payload_length": 16,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 0,
+      "stack_flag": 0
+    },
+    {
+      "argument": 4097,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 3,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 2,
+      "stack_flag": 0
+    },
+    {
+      "argument": 4099,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 4,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 3,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8197,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 5,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 168,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 4,
+      "stack_flag": 0
+    },
+    {
+      "argument": 4,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 258,
+      "hit": 6,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 5,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8198,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 7,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 32,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 6,
+      "stack_flag": 0
+    },
+    {
+      "argument": 0,
+      "call_return_rva": 5160308,
+      "call_site_rva": 5160306,
+      "callback_return": 1,
+      "event": 4,
+      "hit": 8,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 36,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 7,
+      "stack_flag": 0
+    },
+    {
+      "argument": 5,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 1,
+      "hit": 9,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 16,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 8,
+      "stack_flag": 0
+    },
+    {
+      "argument": 200,
+      "call_return_rva": 4197700,
+      "call_site_rva": 4197696,
+      "callback_return": 1,
+      "event": 20,
+      "hit": 10,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 52,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 9,
+      "stack_flag": 0
+    },
+    {
+      "argument": 0,
+      "call_return_rva": 5160308,
+      "call_site_rva": 5160306,
+      "callback_return": 1,
+      "event": 4,
+      "hit": 11,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 36,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 10,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8194,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 12,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 11,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8198,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 13,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 32,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 12,
+      "stack_flag": 0
+    },
+    {
+      "argument": 205,
+      "call_return_rva": 4197700,
+      "call_site_rva": 4197696,
+      "callback_return": 1,
+      "event": 20,
+      "hit": 14,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 40,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 13,
+      "stack_flag": 0
+    },
+    {
+      "argument": 206,
+      "call_return_rva": 4197700,
+      "call_site_rva": 4197696,
+      "callback_return": 1,
+      "event": 20,
+      "hit": 15,
+      "notifier_code": 2,
+      "occupancy": 1,
+      "payload_capacity": 768,
+      "payload_length": 12,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 13,
+      "stack_flag": 0
+    },
+    {
+      "argument": 7,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 1,
+      "hit": 16,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 16,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 15,
+      "stack_flag": 0
+    },
+    {
+      "argument": 5,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 258,
+      "hit": 17,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 16,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8198,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 18,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 32,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 17,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8199,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 19,
+      "notifier_code": 2,
+      "occupancy": 1,
+      "payload_capacity": 768,
+      "payload_length": 8,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 17,
+      "stack_flag": 0
+    },
+    {
+      "argument": 4100,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 20,
+      "notifier_code": 2,
+      "occupancy": 2,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 17,
+      "stack_flag": 0
+    },
+    {
+      "argument": 205,
+      "call_return_rva": 4197700,
+      "call_site_rva": 4197696,
+      "callback_return": 1,
+      "event": 20,
+      "hit": 21,
+      "notifier_code": 2,
+      "occupancy": 2,
+      "payload_capacity": 768,
+      "payload_length": 40,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 18,
+      "stack_flag": 0
+    },
+    {
+      "argument": 206,
+      "call_return_rva": 4197700,
+      "call_site_rva": 4197696,
+      "callback_return": 1,
+      "event": 20,
+      "hit": 22,
+      "notifier_code": 2,
+      "occupancy": 3,
+      "payload_capacity": 768,
+      "payload_length": 12,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 18,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8195,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 23,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 4,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 22,
+      "stack_flag": 0
+    },
+    {
+      "argument": 8196,
+      "call_return_rva": 5585608,
+      "call_site_rva": 5585606,
+      "callback_return": 1,
+      "event": 267,
+      "hit": 24,
+      "notifier_code": 2,
+      "occupancy": 0,
+      "payload_capacity": 768,
+      "payload_length": 68,
+      "queue_capacity": 60,
+      "queue_status": 0,
+      "read_index": 23,
+      "stack_flag": 0
+    }
+  ],
+  "native_provider_seeks": [
+    {
+      "caller_rva": 8388670,
+      "hit": 1,
+      "ordinal": 832,
+      "provider_origin": 0,
+      "requested": 4194304,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 2,
+      "ordinal": 842,
+      "provider_origin": 0,
+      "requested": 4194312,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 3,
+      "ordinal": 849,
+      "provider_origin": 0,
+      "requested": 4194320,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 4,
+      "ordinal": 856,
+      "provider_origin": 0,
+      "requested": 4194420,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 5,
+      "ordinal": 866,
+      "provider_origin": 0,
+      "requested": 4194428,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 6,
+      "ordinal": 873,
+      "provider_origin": 0,
+      "requested": 4194436,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 7,
+      "ordinal": 880,
+      "provider_origin": 0,
+      "requested": 4194520,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 8,
+      "ordinal": 888,
+      "provider_origin": 0,
+      "requested": 4194528,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 9,
+      "ordinal": 895,
+      "provider_origin": 0,
+      "requested": 4194536,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 10,
+      "ordinal": 905,
+      "provider_origin": 0,
+      "requested": 4194556,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 11,
+      "ordinal": 915,
+      "provider_origin": 0,
+      "requested": 4194564,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 12,
+      "ordinal": 922,
+      "provider_origin": 0,
+      "requested": 4194572,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 13,
+      "ordinal": 929,
+      "provider_origin": 0,
+      "requested": 4194596,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 14,
+      "ordinal": 936,
+      "provider_origin": 0,
+      "requested": 4194604,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 15,
+      "ordinal": 946,
+      "provider_origin": 0,
+      "requested": 4194648,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 16,
+      "ordinal": 954,
+      "provider_origin": 0,
+      "requested": 4194656,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 17,
+      "ordinal": 961,
+      "provider_origin": 0,
+      "requested": 4194664,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 18,
+      "ordinal": 968,
+      "provider_origin": 0,
+      "requested": 4194676,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 19,
+      "ordinal": 976,
+      "provider_origin": 0,
+      "requested": 4194684,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 20,
+      "ordinal": 983,
+      "provider_origin": 0,
+      "requested": 4194692,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 21,
+      "ordinal": 992,
+      "provider_origin": 0,
+      "requested": 4194700,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 22,
+      "ordinal": 999,
+      "provider_origin": 0,
+      "requested": 4194708,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 23,
+      "ordinal": 1006,
+      "provider_origin": 0,
+      "requested": 4194712,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 24,
+      "ordinal": 1014,
+      "provider_origin": 0,
+      "requested": 4194720,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 25,
+      "ordinal": 1021,
+      "provider_origin": 0,
+      "requested": 4194728,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 26,
+      "ordinal": 1028,
+      "provider_origin": 0,
+      "requested": 4194736,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 27,
+      "ordinal": 1035,
+      "provider_origin": 0,
+      "requested": 4194744,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 28,
+      "ordinal": 1042,
+      "provider_origin": 0,
+      "requested": 4194822,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 29,
+      "ordinal": 1049,
+      "provider_origin": 0,
+      "requested": 4194830,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 30,
+      "ordinal": 1055,
+      "provider_origin": 0,
+      "requested": 4194836,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 31,
+      "ordinal": 1067,
+      "provider_origin": 0,
+      "requested": 4194860,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 32,
+      "ordinal": 1079,
+      "provider_origin": 0,
+      "requested": 4194870,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 33,
+      "ordinal": 1083,
+      "provider_origin": 0,
+      "requested": 4194870,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 34,
+      "ordinal": 1090,
+      "provider_origin": 0,
+      "requested": 4194878,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 35,
+      "ordinal": 1100,
+      "provider_origin": 0,
+      "requested": 4194894,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 36,
+      "ordinal": 1107,
+      "provider_origin": 0,
+      "requested": 4194902,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 37,
+      "ordinal": 1117,
+      "provider_origin": 0,
+      "requested": 4194922,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 38,
+      "ordinal": 1124,
+      "provider_origin": 0,
+      "requested": 4194930,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 39,
+      "ordinal": 1134,
+      "provider_origin": 0,
+      "requested": 4195302,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 40,
+      "ordinal": 1141,
+      "provider_origin": 0,
+      "requested": 4195310,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 41,
+      "ordinal": 1151,
+      "provider_origin": 0,
+      "requested": 4195330,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 42,
+      "ordinal": 1158,
+      "provider_origin": 0,
+      "requested": 4195338,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 43,
+      "ordinal": 1168,
+      "provider_origin": 0,
+      "requested": 4195358,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 44,
+      "ordinal": 1175,
+      "provider_origin": 0,
+      "requested": 4195366,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 45,
+      "ordinal": 1178,
+      "provider_origin": 0,
+      "requested": 4195366,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 46,
+      "ordinal": 1185,
+      "provider_origin": 0,
+      "requested": 4195382,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 47,
+      "ordinal": 1192,
+      "provider_origin": 0,
+      "requested": 4195390,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 48,
+      "ordinal": 1198,
+      "provider_origin": 0,
+      "requested": 4195392,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 49,
+      "ordinal": 1204,
+      "provider_origin": 0,
+      "requested": 4195398,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 50,
+      "ordinal": 1214,
+      "provider_origin": 0,
+      "requested": 4195410,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 51,
+      "ordinal": 1224,
+      "provider_origin": 0,
+      "requested": 4195418,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 52,
+      "ordinal": 1231,
+      "provider_origin": 0,
+      "requested": 4195426,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 53,
+      "ordinal": 1238,
+      "provider_origin": 0,
+      "requested": 4195510,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 54,
+      "ordinal": 1246,
+      "provider_origin": 0,
+      "requested": 4195518,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 55,
+      "ordinal": 1253,
+      "provider_origin": 0,
+      "requested": 4195526,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 56,
+      "ordinal": 1263,
+      "provider_origin": 0,
+      "requested": 4195546,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 57,
+      "ordinal": 1273,
+      "provider_origin": 0,
+      "requested": 4195554,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 58,
+      "ordinal": 1280,
+      "provider_origin": 0,
+      "requested": 4195562,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 59,
+      "ordinal": 1287,
+      "provider_origin": 0,
+      "requested": 4195586,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 60,
+      "ordinal": 1294,
+      "provider_origin": 0,
+      "requested": 4195594,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 61,
+      "ordinal": 1304,
+      "provider_origin": 0,
+      "requested": 4195638,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 62,
+      "ordinal": 1312,
+      "provider_origin": 0,
+      "requested": 4195646,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 63,
+      "ordinal": 1319,
+      "provider_origin": 0,
+      "requested": 4195654,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 64,
+      "ordinal": 1326,
+      "provider_origin": 0,
+      "requested": 4195662,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 65,
+      "ordinal": 1334,
+      "provider_origin": 0,
+      "requested": 4195670,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 66,
+      "ordinal": 1341,
+      "provider_origin": 0,
+      "requested": 4195678,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 67,
+      "ordinal": 1350,
+      "provider_origin": 0,
+      "requested": 4195686,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 68,
+      "ordinal": 1357,
+      "provider_origin": 0,
+      "requested": 4195694,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 69,
+      "ordinal": 1364,
+      "provider_origin": 0,
+      "requested": 4195698,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 70,
+      "ordinal": 1372,
+      "provider_origin": 0,
+      "requested": 4195706,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 71,
+      "ordinal": 1379,
+      "provider_origin": 0,
+      "requested": 4195714,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 72,
+      "ordinal": 1386,
+      "provider_origin": 0,
+      "requested": 4195722,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 73,
+      "ordinal": 1393,
+      "provider_origin": 0,
+      "requested": 4195730,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 74,
+      "ordinal": 1400,
+      "provider_origin": 0,
+      "requested": 4195758,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 75,
+      "ordinal": 1407,
+      "provider_origin": 0,
+      "requested": 4195766,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 76,
+      "ordinal": 1417,
+      "provider_origin": 0,
+      "requested": 4195782,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 77,
+      "ordinal": 1424,
+      "provider_origin": 0,
+      "requested": 4195790,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 78,
+      "ordinal": 1434,
+      "provider_origin": 0,
+      "requested": 4195822,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 79,
+      "ordinal": 1441,
+      "provider_origin": 0,
+      "requested": 4195830,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 80,
+      "ordinal": 1448,
+      "provider_origin": 0,
+      "requested": 4195842,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 81,
+      "ordinal": 1455,
+      "provider_origin": 0,
+      "requested": 4195850,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 82,
+      "ordinal": 1465,
+      "provider_origin": 0,
+      "requested": 4195870,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 83,
+      "ordinal": 1472,
+      "provider_origin": 0,
+      "requested": 4195878,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 84,
+      "ordinal": 1475,
+      "provider_origin": 0,
+      "requested": 4195878,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 85,
+      "ordinal": 1482,
+      "provider_origin": 0,
+      "requested": 4195894,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 86,
+      "ordinal": 1489,
+      "provider_origin": 0,
+      "requested": 4195902,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 87,
+      "ordinal": 1495,
+      "provider_origin": 0,
+      "requested": 4195904,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 88,
+      "ordinal": 1501,
+      "provider_origin": 0,
+      "requested": 4195910,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 89,
+      "ordinal": 1511,
+      "provider_origin": 0,
+      "requested": 4195922,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 90,
+      "ordinal": 1521,
+      "provider_origin": 0,
+      "requested": 4195930,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 91,
+      "ordinal": 1528,
+      "provider_origin": 0,
+      "requested": 4195938,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 92,
+      "ordinal": 1535,
+      "provider_origin": 0,
+      "requested": 4196022,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 93,
+      "ordinal": 1543,
+      "provider_origin": 0,
+      "requested": 4196030,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 94,
+      "ordinal": 1550,
+      "provider_origin": 0,
+      "requested": 4196038,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 95,
+      "ordinal": 1557,
+      "provider_origin": 0,
+      "requested": 4196042,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 96,
+      "ordinal": 1565,
+      "provider_origin": 0,
+      "requested": 4196050,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 97,
+      "ordinal": 1572,
+      "provider_origin": 0,
+      "requested": 4196058,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 98,
+      "ordinal": 1582,
+      "provider_origin": 0,
+      "requested": 4196078,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 99,
+      "ordinal": 1592,
+      "provider_origin": 0,
+      "requested": 4196086,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 100,
+      "ordinal": 1599,
+      "provider_origin": 0,
+      "requested": 4196094,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 101,
+      "ordinal": 1606,
+      "provider_origin": 0,
+      "requested": 4196118,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 102,
+      "ordinal": 1613,
+      "provider_origin": 0,
+      "requested": 4196126,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 103,
+      "ordinal": 1623,
+      "provider_origin": 0,
+      "requested": 4196179,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 104,
+      "ordinal": 1631,
+      "provider_origin": 0,
+      "requested": 4196187,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 105,
+      "ordinal": 1638,
+      "provider_origin": 0,
+      "requested": 4196195,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 106,
+      "ordinal": 1645,
+      "provider_origin": 0,
+      "requested": 4196199,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 107,
+      "ordinal": 1653,
+      "provider_origin": 0,
+      "requested": 4196207,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 108,
+      "ordinal": 1660,
+      "provider_origin": 0,
+      "requested": 4196215,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 109,
+      "ordinal": 1669,
+      "provider_origin": 0,
+      "requested": 4196223,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 110,
+      "ordinal": 1676,
+      "provider_origin": 0,
+      "requested": 4196231,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 111,
+      "ordinal": 1683,
+      "provider_origin": 0,
+      "requested": 4196235,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 112,
+      "ordinal": 1691,
+      "provider_origin": 0,
+      "requested": 4196243,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 113,
+      "ordinal": 1698,
+      "provider_origin": 0,
+      "requested": 4196251,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 114,
+      "ordinal": 1705,
+      "provider_origin": 0,
+      "requested": 4196259,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 115,
+      "ordinal": 1712,
+      "provider_origin": 0,
+      "requested": 4196267,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 116,
+      "ordinal": 1719,
+      "provider_origin": 0,
+      "requested": 4196275,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 117,
+      "ordinal": 1726,
+      "provider_origin": 0,
+      "requested": 4196283,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 118,
+      "ordinal": 1736,
+      "provider_origin": 0,
+      "requested": 4196299,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 119,
+      "ordinal": 1743,
+      "provider_origin": 0,
+      "requested": 4196307,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 120,
+      "ordinal": 1753,
+      "provider_origin": 0,
+      "requested": 4196327,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 121,
+      "ordinal": 1760,
+      "provider_origin": 0,
+      "requested": 4196335,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 122,
+      "ordinal": 1767,
+      "provider_origin": 0,
+      "requested": 4196347,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 123,
+      "ordinal": 1774,
+      "provider_origin": 0,
+      "requested": 4196355,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 124,
+      "ordinal": 1784,
+      "provider_origin": 0,
+      "requested": 4196375,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 125,
+      "ordinal": 1791,
+      "provider_origin": 0,
+      "requested": 4196383,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 126,
+      "ordinal": 1794,
+      "provider_origin": 0,
+      "requested": 4196383,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 127,
+      "ordinal": 1801,
+      "provider_origin": 0,
+      "requested": 4196399,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 128,
+      "ordinal": 1808,
+      "provider_origin": 0,
+      "requested": 4196407,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 129,
+      "ordinal": 1814,
+      "provider_origin": 0,
+      "requested": 4196409,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 130,
+      "ordinal": 1820,
+      "provider_origin": 0,
+      "requested": 4196415,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 131,
+      "ordinal": 1830,
+      "provider_origin": 0,
+      "requested": 4196427,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 132,
+      "ordinal": 1837,
+      "provider_origin": 0,
+      "requested": 4196435,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 133,
+      "ordinal": 1840,
+      "provider_origin": 0,
+      "requested": 4196435,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 134,
+      "ordinal": 1847,
+      "provider_origin": 0,
+      "requested": 4196451,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 135,
+      "ordinal": 1854,
+      "provider_origin": 0,
+      "requested": 4196459,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 136,
+      "ordinal": 1860,
+      "provider_origin": 0,
+      "requested": 4196461,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 137,
+      "ordinal": 1866,
+      "provider_origin": 0,
+      "requested": 4196467,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 138,
+      "ordinal": 1886,
+      "provider_origin": 0,
+      "requested": 4196473,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 139,
+      "ordinal": 1893,
+      "provider_origin": 0,
+      "requested": 4196481,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 140,
+      "ordinal": 1900,
+      "provider_origin": 0,
+      "requested": 4196485,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 141,
+      "ordinal": 1907,
+      "provider_origin": 0,
+      "requested": 4196493,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 142,
+      "ordinal": 1917,
+      "provider_origin": 0,
+      "requested": 4196540,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 143,
+      "ordinal": 1924,
+      "provider_origin": 0,
+      "requested": 4196548,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 144,
+      "ordinal": 1936,
+      "provider_origin": 0,
+      "requested": 0,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 145,
+      "ordinal": 1943,
+      "provider_origin": 0,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 146,
+      "ordinal": 1973,
+      "provider_origin": 0,
+      "requested": 28,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 147,
+      "ordinal": 1980,
+      "provider_origin": 0,
+      "requested": 36,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 148,
+      "ordinal": 1983,
+      "provider_origin": 0,
+      "requested": 36,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 149,
+      "ordinal": 1995,
+      "provider_origin": 0,
+      "requested": 60,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 150,
+      "ordinal": 2002,
+      "provider_origin": 0,
+      "requested": 68,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 151,
+      "ordinal": 2011,
+      "provider_origin": 0,
+      "requested": 80,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 152,
+      "ordinal": 2018,
+      "provider_origin": 0,
+      "requested": 88,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 153,
+      "ordinal": 2027,
+      "provider_origin": 0,
+      "requested": 124,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 154,
+      "ordinal": 2034,
+      "provider_origin": 0,
+      "requested": 132,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388670,
+      "hit": 155,
+      "ordinal": 2043,
+      "provider_origin": 0,
+      "requested": 176,
+      "result": 0
+    }
+  ],
+  "native_provider_writes": [
+    {
+      "caller_rva": 8388634,
+      "hit": 1,
+      "ordinal": 836,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 2,
+      "ordinal": 846,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 3,
+      "ordinal": 852,
+      "reported": 100,
+      "requested": 100,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 4,
+      "ordinal": 860,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 5,
+      "ordinal": 870,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 6,
+      "ordinal": 876,
+      "reported": 84,
+      "requested": 84,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 7,
+      "ordinal": 884,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 8,
+      "ordinal": 892,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 9,
+      "ordinal": 898,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 10,
+      "ordinal": 901,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 11,
+      "ordinal": 909,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 12,
+      "ordinal": 919,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 13,
+      "ordinal": 925,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 14,
+      "ordinal": 933,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 15,
+      "ordinal": 939,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 16,
+      "ordinal": 942,
+      "reported": 20,
+      "requested": 20,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 17,
+      "ordinal": 950,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 18,
+      "ordinal": 958,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 19,
+      "ordinal": 964,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 20,
+      "ordinal": 972,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 21,
+      "ordinal": 980,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 22,
+      "ordinal": 986,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 23,
+      "ordinal": 996,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 24,
+      "ordinal": 1002,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 25,
+      "ordinal": 1010,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 26,
+      "ordinal": 1018,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 27,
+      "ordinal": 1024,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 28,
+      "ordinal": 1032,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 29,
+      "ordinal": 1038,
+      "reported": 78,
+      "requested": 78,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 30,
+      "ordinal": 1046,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 31,
+      "ordinal": 1052,
+      "reported": 6,
+      "requested": 6,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 32,
+      "ordinal": 1058,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 33,
+      "ordinal": 1061,
+      "reported": 21,
+      "requested": 21,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 34,
+      "ordinal": 1064,
+      "reported": 1,
+      "requested": 1,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 35,
+      "ordinal": 1070,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 36,
+      "ordinal": 1073,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 37,
+      "ordinal": 1076,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 38,
+      "ordinal": 1087,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 39,
+      "ordinal": 1093,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 40,
+      "ordinal": 1096,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 41,
+      "ordinal": 1104,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 42,
+      "ordinal": 1110,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 43,
+      "ordinal": 1113,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 44,
+      "ordinal": 1121,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 45,
+      "ordinal": 1127,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 46,
+      "ordinal": 1130,
+      "reported": 360,
+      "requested": 360,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 47,
+      "ordinal": 1138,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 48,
+      "ordinal": 1144,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 49,
+      "ordinal": 1147,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 50,
+      "ordinal": 1155,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 51,
+      "ordinal": 1161,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 52,
+      "ordinal": 1164,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 53,
+      "ordinal": 1172,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 54,
+      "ordinal": 1181,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 55,
+      "ordinal": 1189,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 56,
+      "ordinal": 1195,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 57,
+      "ordinal": 1201,
+      "reported": 6,
+      "requested": 6,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 58,
+      "ordinal": 1207,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 59,
+      "ordinal": 1210,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 60,
+      "ordinal": 1218,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 61,
+      "ordinal": 1228,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 62,
+      "ordinal": 1234,
+      "reported": 84,
+      "requested": 84,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 63,
+      "ordinal": 1242,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 64,
+      "ordinal": 1250,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 65,
+      "ordinal": 1256,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 66,
+      "ordinal": 1259,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 67,
+      "ordinal": 1267,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 68,
+      "ordinal": 1277,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 69,
+      "ordinal": 1283,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 70,
+      "ordinal": 1291,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 71,
+      "ordinal": 1297,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 72,
+      "ordinal": 1300,
+      "reported": 20,
+      "requested": 20,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 73,
+      "ordinal": 1308,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 74,
+      "ordinal": 1316,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 75,
+      "ordinal": 1322,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 76,
+      "ordinal": 1330,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 77,
+      "ordinal": 1338,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 78,
+      "ordinal": 1344,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 79,
+      "ordinal": 1354,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 80,
+      "ordinal": 1360,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 81,
+      "ordinal": 1368,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 82,
+      "ordinal": 1376,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 83,
+      "ordinal": 1382,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 84,
+      "ordinal": 1390,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 85,
+      "ordinal": 1396,
+      "reported": 28,
+      "requested": 28,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 86,
+      "ordinal": 1404,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 87,
+      "ordinal": 1410,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 88,
+      "ordinal": 1413,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 89,
+      "ordinal": 1421,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 90,
+      "ordinal": 1427,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 91,
+      "ordinal": 1430,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 92,
+      "ordinal": 1438,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 93,
+      "ordinal": 1444,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 94,
+      "ordinal": 1452,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 95,
+      "ordinal": 1458,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 96,
+      "ordinal": 1461,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 97,
+      "ordinal": 1469,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 98,
+      "ordinal": 1478,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 99,
+      "ordinal": 1486,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 100,
+      "ordinal": 1492,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 101,
+      "ordinal": 1498,
+      "reported": 6,
+      "requested": 6,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 102,
+      "ordinal": 1504,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 103,
+      "ordinal": 1507,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 104,
+      "ordinal": 1515,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 105,
+      "ordinal": 1525,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 106,
+      "ordinal": 1531,
+      "reported": 84,
+      "requested": 84,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 107,
+      "ordinal": 1539,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 108,
+      "ordinal": 1547,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 109,
+      "ordinal": 1553,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 110,
+      "ordinal": 1561,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 111,
+      "ordinal": 1569,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 112,
+      "ordinal": 1575,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 113,
+      "ordinal": 1578,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 114,
+      "ordinal": 1586,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 115,
+      "ordinal": 1596,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 116,
+      "ordinal": 1602,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 117,
+      "ordinal": 1610,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 118,
+      "ordinal": 1616,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 119,
+      "ordinal": 1619,
+      "reported": 29,
+      "requested": 29,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 120,
+      "ordinal": 1627,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 121,
+      "ordinal": 1635,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 122,
+      "ordinal": 1641,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 123,
+      "ordinal": 1649,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 124,
+      "ordinal": 1657,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 125,
+      "ordinal": 1663,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 126,
+      "ordinal": 1673,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 127,
+      "ordinal": 1679,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 128,
+      "ordinal": 1687,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 129,
+      "ordinal": 1695,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 130,
+      "ordinal": 1701,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 131,
+      "ordinal": 1709,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 132,
+      "ordinal": 1715,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 133,
+      "ordinal": 1723,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 134,
+      "ordinal": 1729,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 135,
+      "ordinal": 1732,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 136,
+      "ordinal": 1740,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 137,
+      "ordinal": 1746,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 138,
+      "ordinal": 1749,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 139,
+      "ordinal": 1757,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 140,
+      "ordinal": 1763,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 141,
+      "ordinal": 1771,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 142,
+      "ordinal": 1777,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 143,
+      "ordinal": 1780,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 144,
+      "ordinal": 1788,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 145,
+      "ordinal": 1797,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 146,
+      "ordinal": 1805,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 147,
+      "ordinal": 1811,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 148,
+      "ordinal": 1817,
+      "reported": 6,
+      "requested": 6,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 149,
+      "ordinal": 1823,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 150,
+      "ordinal": 1826,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 151,
+      "ordinal": 1834,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 152,
+      "ordinal": 1843,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 153,
+      "ordinal": 1851,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 154,
+      "ordinal": 1857,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 155,
+      "ordinal": 1863,
+      "reported": 6,
+      "requested": 6,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 156,
+      "ordinal": 1869,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 157,
+      "ordinal": 1872,
+      "reported": 2,
+      "requested": 2,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 158,
+      "ordinal": 1890,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 159,
+      "ordinal": 1896,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 160,
+      "ordinal": 1904,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 161,
+      "ordinal": 1910,
+      "reported": 24,
+      "requested": 24,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 162,
+      "ordinal": 1913,
+      "reported": 23,
+      "requested": 23,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 163,
+      "ordinal": 1921,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 164,
+      "ordinal": 1927,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 165,
+      "ordinal": 1930,
+      "reported": 1425,
+      "requested": 1425,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 166,
+      "ordinal": 1940,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 167,
+      "ordinal": 1946,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 168,
+      "ordinal": 1949,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 169,
+      "ordinal": 1952,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 170,
+      "ordinal": 1955,
+      "reported": 4,
+      "requested": 4,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 171,
+      "ordinal": 1977,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 172,
+      "ordinal": 1986,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 173,
+      "ordinal": 1989,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 174,
+      "ordinal": 1999,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 175,
+      "ordinal": 2005,
+      "reported": 12,
+      "requested": 12,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 176,
+      "ordinal": 2015,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 177,
+      "ordinal": 2021,
+      "reported": 36,
+      "requested": 36,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 178,
+      "ordinal": 2031,
+      "reported": 8,
+      "requested": 8,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 179,
+      "ordinal": 2037,
+      "reported": 44,
+      "requested": 44,
+      "result": 0
+    },
+    {
+      "caller_rva": 8388634,
+      "hit": 180,
+      "ordinal": 2047,
+      "reported": 16,
+      "requested": 16,
+      "result": 0
+    }
+  ],
+  "native_seek_provider_rva": 8281856,
+  "native_stream_vtable_rva": 11644688,
+  "native_write_provider_rva": 8278784,
+  "schema": "libmpr-xavc-record-trace-v1",
+  "snapshot_sha256": "5163ebf2377ab64ce44be5e2e3fffe0b4332738b8914ccd09616b98960a21889",
+  "trace_sha256": "91006e01eef1552cfabecac3bb104f5f42422cb0b72566020e313eee95d6983e"
+}

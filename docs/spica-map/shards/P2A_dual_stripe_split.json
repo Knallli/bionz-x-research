@@ -29,13 +29,14 @@
           "0x63951512",
           "0x6395162a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "handoff:open-gate#2",
           "E0869",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Name the registers on 0xf3011000 and the write order the block needs.",
         "note": "E0869/E0874 decode 0xf301118c..198 (YC: NR_STL0 CLAMP) and 0xf311118c..198 (YC: NR_STL1 CLAMP) in 0x63951512/0x6395162a; 0x6395103a dumps YC: HEAD banks. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -48,13 +49,14 @@
           "0x63951512",
           "0x6395162a"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "handoff:open-gate#2",
           "E0869",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Name the registers on 0xf3111000 and the write order the block needs.",
         "note": "E0869/E0874 decode 0xf301118c..198 (YC: NR_STL0 CLAMP) and 0xf311118c..198 (YC: NR_STL1 CLAMP) in 0x63951512/0x6395162a; 0x6395103a dumps YC: HEAD banks. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -67,12 +69,13 @@
         "address": "0xf301118c",
         "kind": "register",
         "title": "YC: NR_STL0 CLAMP[0] @0xf301118c",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "index:avcam_map",
           "E0869",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Read this word and test whether it is in_h; does a 3:2 Open Gate tile change it?",
         "note": "E0869 disassembles 0x63951538..0x639515c4 and resolves 0x63f20c6a ('YC: NR_STL0 CLAMP %08x %08x %08x %08x'): 0xf301118c..0xf3011198 is the 4-word left-stripe NR_STL0 CLAMP register bank, not in_h. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -82,12 +85,13 @@
         "address": "0xf3011198",
         "kind": "register",
         "title": "YC: NR_STL0 CLAMP[3] @0xf3011198",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "index:avcam_map",
           "E0869",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Read this word and test whether it is v_step_q12 (6888 for 4016 lines) and what the 3:2 value would be.",
         "note": "E0869 proves 0xf3011198 is word 3 of 'YC: NR_STL0 CLAMP' (0xf301118c..198), not v_step. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -97,10 +101,12 @@
         "address": "0xf3011204",
         "kind": "register",
         "title": "left stripe geometry word 0x1204",
-        "state": "LOCATED",
+        "state": "DECOMPILED",
         "evidence": [
           "handoff:open-gate#2",
-          "E0874"
+          "E0874",
+          "E9633",
+          "E9641"
         ],
         "goal": "Which field of the 0xF3011204..10 group is the encode size?",
         "note": "handoff names 0xF3011204..10 as the left stripe's computed geometry. E0874 confirms zero 32-bit literal loads of 0xf3011204/0xf3111204 in av-cam.bin."
@@ -110,13 +116,14 @@
         "address": "0xf311118c",
         "kind": "register",
         "title": "YC: NR_STL1 CLAMP[0] @0xf311118c",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "index:avcam_map",
           "handoff:open-gate#2",
           "E0869",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Does the right stripe use the same height as the left?",
         "note": "E0869 disassembles 0x63951538..0x639515c4 and resolves 0x63f20c92 ('YC: NR_STL1 CLAMP %08x %08x %08x %08x'): 0xf311118c..0xf3111198 is the 4-word right-stripe NR_STL1 CLAMP bank. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -126,13 +133,14 @@
         "address": "0xf3111198",
         "kind": "register",
         "title": "YC: NR_STL1 CLAMP[3] @0xf3111198",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "index:avcam_map",
           "handoff:open-gate#2",
           "E0869",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9638"
         ],
         "goal": "Do the two stripes always carry equal v_step?",
         "note": "E0869 proves 0xf3111198 is word 3 of 'YC: NR_STL1 CLAMP' (0xf311118c..198). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -142,10 +150,12 @@
         "address": "0xf3111204",
         "kind": "register",
         "title": "right stripe geometry word 0x1204",
-        "state": "LOCATED",
+        "state": "DECOMPILED",
         "evidence": [
           "handoff:open-gate#2",
-          "E0874"
+          "E0874",
+          "E9633",
+          "E9641"
         ],
         "goal": "Which field of 0xF3111204..10 is the encode size?",
         "note": "handoff names 0xF3111204..10 as the right stripe's computed geometry. E0874 confirms zero 32-bit literal loads of 0xf3011204/0xf3111204 in av-cam.bin."
@@ -156,8 +166,8 @@
     "total": 3,
     "unmapped": 0,
     "located": 0,
-    "decompiled": 3,
-    "spec_ready": 0,
+    "decompiled": 0,
+    "spec_ready": 3,
     "entry_points": [
       "0x6395103a",
       "0x63951512",
@@ -166,24 +176,27 @@
     "credit": [
       {
         "va": "0x6395103a",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0874"
+          "E0874",
+          "E9638"
         ],
         "note": "Dual-stripe YC: HEAD diagnostic dumper logging SNR_0/1, OPB_0/1, DCL_0/1 Clamp, ZDL_0/1 Offset, and CHO_0/1 via 0x6393ff0c."
       },
       {
         "va": "0x63951512",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0869"
+          "E0869",
+          "E9638"
         ]
       },
       {
         "va": "0x6395162a",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0869"
+          "E0869",
+          "E9638"
         ]
       }
     ]

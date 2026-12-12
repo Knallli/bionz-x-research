@@ -1,0 +1,78 @@
+{
+  "evidence": "E9884",
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "profile_sha256": "e1731e67e48a4bd578a79e071c51eed7503b4b901ec22f26787970869186df1a",
+  "profiles": [
+    {
+      "closed_index": 279,
+      "open_index": 270,
+      "reads": [
+        {
+          "matched_byte_offset": 0,
+          "requested_bytes": 45056,
+          "return_status": 0,
+          "returned_bytes": 406,
+          "sha256": "4c066e80006b30e74ce6fce7e7dec810c09ebf573d2754dfee11b3592be8f957",
+          "trace_index": 273
+        },
+        {
+          "matched_byte_offset": null,
+          "requested_bytes": 45056,
+          "return_status": 250609671,
+          "returned_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "trace_index": 276
+        }
+      ]
+    },
+    {
+      "closed_index": null,
+      "open_index": 322,
+      "reads": [
+        {
+          "matched_byte_offset": 0,
+          "requested_bytes": 45056,
+          "return_status": 0,
+          "returned_bytes": 406,
+          "sha256": "4c066e80006b30e74ce6fce7e7dec810c09ebf573d2754dfee11b3592be8f957",
+          "trace_index": 325
+        },
+        {
+          "matched_byte_offset": null,
+          "requested_bytes": 45056,
+          "return_status": 250609671,
+          "returned_bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "trace_index": 328
+        },
+        {
+          "matched_byte_offset": 389,
+          "requested_bytes": 16,
+          "return_status": 0,
+          "returned_bytes": 16,
+          "sha256": "b9984a107e7d7c341dd7538eb790b03251ab99b2db5ad69416c3dbb4226b78a7",
+          "trace_index": 469
+        },
+        {
+          "matched_byte_offset": 401,
+          "requested_bytes": 29,
+          "return_status": 0,
+          "returned_bytes": 29,
+          "sha256": "dd61254dcd1c0ad909dccf1d5ca7d0031fdf8b6c63975395c8bef9ff43bbfbff",
+          "trace_index": 484
+        },
+        {
+          "matched_byte_offset": 39,
+          "requested_bytes": 123,
+          "return_status": 0,
+          "returned_bytes": 123,
+          "sha256": "6874eb1f00aeab49e2063889b484957536cea88149ac1091e0171915d648cc7b",
+          "trace_index": 504
+        }
+      ]
+    }
+  ],
+  "snapshot_sha256": "5163ebf2377ab64ce44be5e2e3fffe0b4332738b8914ccd09616b98960a21889",
+  "trace_events": 546,
+  "trace_sha256": "40fffbb9df1ce46682f24fccf720f1611e8b33b4fba5dad5ffa3f798d724aba4"
+}

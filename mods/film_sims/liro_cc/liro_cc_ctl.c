@@ -29,6 +29,18 @@
 #define TGT_ORIG_LIVE0   A7M3_404_ORIG_LIVE0
 #define TGT_ORIG_EC0     A7M3_404_ORIG_EC0
 #define TGT_CC_DESC()    a7m3_404_cc_desc()
+#elif defined(TARGET_A7RM4A_113)
+#include "targets/a7rm4a_113.h"
+#define TGT_NAME         "a7rm4a_113"
+#define TGT_SHM_PA       A7RM4A_113_SHM_PA
+#define TGT_CODE_PA      A7RM4A_113_CODE_PA
+#define TGT_VTABLE_A_PA  A7RM4A_113_CC_VTABLE_A_PA
+#define TGT_VTABLE_B_PA  A7RM4A_113_CC_VTABLE_B_PA
+#define TGT_EC_DIR_VA    A7RM4A_113_EC_DIR_VA
+#define TGT_ORIG_CAP0    A7RM4A_113_ORIG_CAP0
+#define TGT_ORIG_LIVE0   A7RM4A_113_ORIG_LIVE0
+#define TGT_ORIG_EC0     A7RM4A_113_ORIG_EC0
+#define TGT_CC_DESC()    a7rm4a_113_cc_desc()
 #else
 #include "targets/a6400_8257.h"
 #define TGT_NAME         "a6400_8257"

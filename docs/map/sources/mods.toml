@@ -6,7 +6,7 @@
 area = "mods"
 title = "Mod Loader and firmware mods"
 scope = """
-Mod Loader v2 in QEMU and on cameras, command items, nested SMNU submenus, standalone SD auto-boot, the ILCE-6100 Picture Profile unlock and Mod Loader port, mod qualification, candidate 36-exposure film-roll tracking, the external ZV-E10 adapted menu, the external ILCE-6000 (CXD90014) Mods menu rows (Look, PhotonBin 6MP), and the external RAM-only app runtime that runs ARC1 packages from the SD card inside im.elf."""
+Mod Loader v2 in QEMU and on cameras, command items, nested SMNU submenus, standalone SD auto-boot, the ILCE-6100 Picture Profile unlock and Mod Loader port, mod qualification, candidate 36-exposure film-roll tracking, the external ZV-E10 adapted menu, the external ILCE-6000 (CXD90014) Mods menu rows (Look, PhotonBin 6MP), the external ILCE-5000 Mods menu rows (emulator only), and the external RAM-only app runtime that runs ARC1 packages from the SD card inside im.elf."""
 evidence_span = "see record index"
 reviewed = "2026-12-07"
 records = [
@@ -58,6 +58,7 @@ records = [
   "external-slog3-ext-retail-200/*",
   "external-wifisync-retail-200/*",
   "external-a6000-mods/*",
+  "external-a5000-mods/*",
   "external-ram-app-runtime-retail-200/*",
   "E2766",
   "E2768",
@@ -67,6 +68,21 @@ records = [
   "E0826:lvq",
   "E0828:ilce-7rm4a",
   "E0829:ilce-7rm4a",
+  "E0896:fsys-drive",
+  "E0894:wifisync-capture",
+  "E0893:ilce-7rm4a",
+  "E0894:ilce-7rm4a",
+  "E0895:ilce-7rm4a",
+  "E0896:ilce-7rm4a",
+  "E0897:ilce-7rm4a",
+  "E0898:ilce-7rm4a",
+  "E0899",
+  "E0900:ilce-7rm4a",
+  "E0901:ilce-7rm4a",
+  "E0902:ilce-7rm4a",
+  "E0903:ilce-7rm4a",
+  "E0904:ilce-7rm4a",
+  "0904-filmsim-hardware/*",
 ]
 
 [[entity]]
@@ -224,6 +240,14 @@ aliases = ["mods/a6000/mods_menu", "mm_install.py", "Look", "LogC3", "Classic Ch
 summary = "RAM-only rows on the ILCE-6000 3.21 Setup page 6: a viewUnified2 CmnViewProcessDataMgr vtable hook serves private ProcIds 0xF0-0xF2; Look writes the a6000 look kit's ISP gamma SRAM / colour matrix (Off, LogC3, S-Log2, Black & White, Classic Chrome)."
 
 [[entity]]
+id = "mod.a5000-mods-menu"
+kind = "module"
+name = "ILCE-5000 Mods menu rows (Application tab)"
+aliases = ["mods/a5000/mods_menu", "ILCE-5000", "a5000", "viewUnified2 +0x414f70", "viewUnified2 +0x4823ec"]
+related = ["mod.a6000-mods-menu"]
+summary = "RAM-only rows on the ILCE-5000 1.10 Application tab: the a6000 Mods menu method with the a5000 CmnViewProcessDataMgr vtable (address point viewUnified2+0x414f70), property ids one lower than on the a6000, and new pages appended to the tab node. Rows keep their own value. Emulator only."
+
+[[entity]]
 id = "mod.a6000-photonbin"
 kind = "module"
 name = "PhotonBin 6MP for the ILCE-6000"
@@ -338,6 +362,13 @@ text = "Sony's read-only Fsys contract was re-verified by disassembly: Fsys_Open
 evidence = ["E0698"]
 
 [[claim]]
+id = "C0896W"
+entities = ["mod.wifisync"]
+status = "verified-offline"
+text = "In QEMU sony-a6400 running the ILCE-6400 2.00 build (8.2.6.0) from the owner's flash copy, Sony's Fsys drive table g_fsys (libInfraFsys.so .dynsym object at 0xA9998, 32,424 bytes) had A: = /dev/nflasha23 and B: = /dev/mmca in every complete read-only sample of two boots, the reverse of the physical ILCE-6400 in E0222. Each record holds its letter at +0x0B, the Fsys_Mount device name at +0x954 and that name's length at +0x973; the WiFiSync drive lookup reads those bytes, logged sd_drive 66 (B:) and synced six JPEGs from the card with matching SHA-256. Table read in the emulator only; whether the order is the emulator's or 8.2.6.0's is not known (E0222's camera is inferred to have run 8.2.6.0, from its captured libmpr.so in E0757). On 2026-12-10 main's fixed-A: WiFiSync found the card on A: on the owner's physical 8.2.6.0 body (config_sd 303, dcim_find_rc 0; g_fsys not read there), so the B: order is seen only in QEMU so far."
+evidence = ["E0896:fsys-drive", "E0222", "E0757:opengate"]
+
+[[claim]]
 id = "C15"
 entities = ["mod.wifisync"]
 status = "open"
@@ -365,6 +396,13 @@ entities = ["mod.a6000-mods-menu"]
 status = "verified-physical"
 text = "On one physical ILCE-6000 3.21 (OpenMemories-Tweak telnet + adb, RAM-only), the Mods menu installer's read-only probe matched the emulator and the installer wrote and read back every region; PerfFix, Look and PhotonBin 6MP rows appeared on Setup page 6, and the PerfFix test row toggled without problems. Look > LogC3 flattened the live view; the handler saved the stock (Standard) matrix [1292,-180,-88,-44,1340,-272,-24,-108,1156] and wrote [801,239,-16,9,1037,-22,-4,106,922], the AWG3 matrix the a6000 look kit applied by hand, with err 0 and both av-cam writers frozen. In the sony-a6000 emulator every option and transition read back as expected and Off restored all 96 stock gamma words and both writers. S-Log2, Black & White and Classic Chrome were not checked in camera JPEGs."
 evidence = ["doc:external-a6000-mods/README.md"]
+
+[[claim]]
+id = "C9383"
+entities = ["mod.a5000-mods-menu"]
+status = "verified-offline"
+text = "In the sony-a5000 QEMU machine (ILCE-5000 1.10, Korean UI, no camera), the a5000 Mods menu installer wrote and read back every region; two demo rows appeared on the Application tab under the stock rows, their option popups opened (On/Off from the stock SetupDemoMode props, and an own Off/Alpha/Beta list) and the chosen values showed on the rows and in the state block. With 40 rows the tab showed 7 pages and a row on page 7 changed. Revert restored every pointer region and MENU opened afterwards; im.elf kept its pid. The CmnViewProcessDataMgr slots are at the a6000 offsets from address point viewUnified2+0x414f70; row and option property ids are one lower than on the a6000 (0xA, 0xB, 0xD, 0xE, 0xF)."
+evidence = ["doc:external-a5000-mods/README.md"]
 
 [[claim]]
 id = "C33"
@@ -551,6 +589,55 @@ status = "verified-offline"
 text = "ModsTabLook, RearLcd60fps and MenuTouchFull build for Mod Loader v2 target ilce_7rm4a (ILCE-7RM4A 1.13) at 39 sites read from the 1.13 libraries (tools/native_camera/mlv2/ilce7rm4a_mods.py verifies each by symbol, PLT stub, RTTI vtable, unique bytes or bl target), with a reference layout from QEMU im.elf maps; DcvSoft is the ILCE-6400 8.2.5.7 package unchanged because the 1.13 /usr/sabin dcv_psf tables are byte-identical. The ModsTabLook lookup moved from libObj.so +0x79d526 to +0x85fbde (same 12 bytes); RearLcd60fps hooks libbackup.so Backup_read +0x1204 and calls setCameraDispResolutionEEFrameRateNoAdapter at viewUnified2.so +0x446ab8, instruction-identical to 8.2.5.7 with the same 13 BK4 keys. In QEMU (sony-a7rm4a, RECIPE=ilce_7rm4a) all four ran in one session with 0 Oops: the MODS tab artwork replaced the star icon, DcvSoft bind-mounted three tables on /usr/sabin, and RearLcd60fps applied ON/OFF live with its hook in place, but no Backup_read of 0x01071489 reached it, so the override itself is unconfirmed. The other targets' 17 loader and mod builds are byte-identical. Not run on an ILCE-7RM4A; SilentShutterUnlock, BitrateBoost, MovieNR and SLog3Ext are not ported."
 evidence = ["E0829:ilce-7rm4a"]
 
+[[claim]]
+id = "C7R4A_01"
+entities = ["mod.loader-v2", "mod.slog3-ext", "mod.bitrate-boost", "mod.movie-nr"]
+status = "verified-offline"
+text = "SLog3Ext, BitrateBoost, Arrivederci, MovieNR, Cine422, FilmPost, SilentShutterUnlock and ModsUI build for the ILCE-7RM4A 1.13 (TARGET_ILCE7RM4A_113 / --target ilce_7rm4a) from sites read statically from the 1.13 images. av-cam: ORIL data 0x645B1A00 / 0xC8B1C, EC record 31 at 0x63EB41FC (u32), EC_DIR 0x64648DC4, AVC start-parameter row 0 PA 0x03E96244, NR GOT slot PA 0x0467EFF4, CamShadow tables 0x04623888 / 0x04623314 / 0x046235C8, BK4 live offsets 0x3C5A8 / 0x50F34. libmpr WriteStill / EncodeStill +0x89D796 / +0x89D718; libObj ExcMgr evaluator +0xC690C0 (pivot 0xC041), strobe gate +0xB55352, SendAttachEvent +0x8CED60. This corrects E0829 on SilentShutterUnlock: the hook exists once with the pivot wildcarded and every a6400 PARAMID keeps its name; DefInh is not mapped, as on the ILCE-7M3. ModsUI uses the OSD planes im.elf maps from /dev/stream at 0x22A87000 and 0x22B1D000 (QEMU), and excludes 16 key codes that fall inside CautionConfig.so from relocation. Unicorn on the real 1.13 av-cam, libObj and libmpr passes for all eight. In QEMU sony-a7rm4a (RECIPE=ilce_7rm4a, packaged inputs, musl guard on the 3.0.27 kernel) Mod Loader v2 installed (188 threads frozen and resumed) and all eight switched ON and OFF from the Mods tab with st=ok where they report it and stock values restored on OFF; FilmPost processed the JPEG of one shutter press; 0 Oops. ModsUI once overlaid Sony's rows on its first entry and once stayed active after the menu closed without a key. No camera. FilmSimulations: see C9206."
+evidence = ["E0893:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_02"
+entities = ["mod.film-sims-live-picker"]
+status = "verified-offline"
+text = "ILCE-7RM4A 1.13 has a FilmSimulations target profile a7rm4a_113. Hooks, EC/FC/record-31 tables, pa_to_va, the movie CC dispatcher 0x63DEDAD6, the cc_buf_idx getter (stride 0x1250) and RefAdr bank 0 come from the 1.13 images; colour matrices (A0 0x0450A99C, the same offsets as the 7C and 7M3), PP state 0x044E1E10, cc_out idx 0x044891F4 / 0x0448A444 and free tail RAM 0x04686000..0x048C6000 (LCC1 SHM 0x04780000) come from QEMU sony-a7rm4a pmemsave dumps and a PP Off/PP8 diff. With PP8 both cc_out buffers hold B-table slot 7, not B8, so color_b8_pa points at slot 7. The packed mod passes Unicorn (PP Off and PP8 picks, stock restore with B8 untouched). In QEMU, after a touch-model fix (the 7RM4A driver reads TD_STATUS alone before the points), picking Acros by touch with MenuTouchFull wrote A0/A1/B2, EC/FC and all four cc_out copies with PP Off. With PP8 it wrote slot 7, record 31 and both cc_out buffers, stable for 10 s, with B8 untouched. OFF restored every table to the stock dump; LCC1 installed at 0x04780000; 0 Oops. Live view is a test pattern, so no look was judged visually. No camera."
+evidence = ["E0894:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_03"
+entities = ["mod.loader-v2"]
+status = "inference"
+text = "A candidate first-install route for the ILCE-7RM4A 1.13 is present statically: libJiritsu.so (166,664 B, nflasha15 /usr/lib) ships the same command set the proven ILCE-7M3 route used (E0811): adj_cmd_set_file_path, adj_cmd_set_file2, adj_cmd_get_file2, cmd_file_delete2, cmd_mount, adj_cmd_get_file_hash. The handler adj_cmd_set_file2 (0x5a70, len 0x374) calls dlopen at 0x5d10 with the operated path in r8 and RTLD_LAZY, and adj_cmd_set_file (0x5630) does the same at 0x57d4, so the handler that writes an uploaded file then loads it as a library and runs its DT_INIT constructor in the firmware process; the binary carries the literal paths /tmp/jiritsu/libJit.so and /tmp/jiritsu/ramdsk_libJit/libJit.so, the E0811 upload target. This addresses the E0828 open blocker (no qualified camera-side first write). It is static only: no service mode, SET_FILE2 or dlopen was triggered, the 1.13 AdjustControl code map was not re-derived, no 7RM4A Jiritsu loader was built, and there is no sony-a7rm4a service harness. No QEMU, no camera."
+evidence = ["E0895:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_04"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "The volatile RAM route for the ILCE-7RM4A 1.13 is validated in QEMU sony-a7rm4a (RECIPE=ilce_7rm4a, packaged inputs, kernel 3.0.27). On a stock boot (no persistent install), the freestanding libJit.so constructor (ram_kit_ilce7m3.c, body-agnostic) mounts tmpfs on /tmp_bt, writes mlv2_card_read.elf + ram_launch_ilce7rm4a.sh to /tmp_bt/kit, and runs the launcher; the launcher reads MLV2.TAR (dd37de53...) from the Slot-1 card /dev/mmca1, checks the pinned SHA-256, and runs guard check (STATE hooks=stock) -> install (191 threads frozen and resumed, shim relocated to the live im.elf base, result=0) -> check (STATE hooks=v2 shim=shim). Receipt: A7RM4A_RAM_INSTALLED then A7RM4A_RAM_PERSISTENT_UNCHANGED, with the /setting manifest SHA-256 byte-identical before and after (a9a9eeee...) and /etc/ld.so.preload absent before and after; the only new mount is the volatile tmpfs /tmp_bt (size=4096k). core.bin and the three demo mods stage under /tmp_bt and the loader actively manages the card (sd-managed present). A fresh boot of the same inputs with no injection shows no /tmp_bt and no /etc/ld.so.preload, so power-off reverts. The Senser/Jiritsu transport is not emulated: the constructor was fired by LD_PRELOAD=<tmpfs>/libJit.so /bin/busybox true from the stock root console (E0808 stand-in; E0895 is the static basis for the on-camera SET_FILE2 -> dlopen path). The Mods-tab UI and a mod ON/OFF were not re-driven here (E0893 covers that for this loader). No camera."
+evidence = ["E0896:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_05"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "The ILCE-7RM4A 1.13 Jiritsu AdjustControl command-code map is re-derived by static disassembly of libJiritsu.so (6c7ae7e7..., 166,664 B) and equals the map the proven ILCE-7M3 route used on a camera (E0811). The dispatcher at 0x7028 reads the command halfword at message offset 0x1A (ldrh r3,[r0,#26]), subtracts one, bounds-checks <=17, and branches an 18-entry Thumb tbb at 0x7036 (the E0554 shape). Codes: MOUNT 0x02 -> cmd_mount (0x6440); SET_FILE_PATH 0x0F -> adj_cmd_set_file_path (0x5218); SET_FILE2 0x10 -> adj_cmd_set_file2 (0x5a70) -> dlopen; GET_FILE2 0x11 -> adj_cmd_get_file2 (0x5f58); FILE_DELETE2 0x12 -> cmd_file_delete2 (0x5e88). Two-level dispatch: the top table routes 0x0F/0x10 to cmd_high_capacity_send_file, whose inner tbb (0x6ae6, subs #6) routes 0x0F->set_file_path and 0x10->set_file2, and 0x11 to cmd_high_capacity_get_file (inner tbb 0x6ef2, subs #8) ->adj_cmd_get_file2. The full code 0x10 -> adj_cmd_set_file2 -> blx dlopen(/tmp/jiritsu/libJit.so, RTLD_LAZY) chain is direct branches with every jump table resolved (with E0895). This closes the E0895 code-map gap. cmd_mask is also 0x4000 (same as the 7M3, vs 0x0000 on the 7C): libJiritsu jit_thread does `and r3,#0xf000; cmp r3,#0x4000; beq <dispatch>`, so the host sends command 0x4000|code. USB product IDs: service 0x0336 (shared), MSC 0x0D9D (ILCE-7RM4A). jiritsu_ram_install.py gains an ilce_7rm4a preflight-only target (--check only). Still open and not resolvable by a QEMU libJiritsu run: service-mode entry and auth on 1.13, a 7RM4A USB-chunk launcher (A7RM4A_RAM_USB_DONE) and GET_FILE2 receipt traversal, and the USB byte transport (no Senser device in QEMU; E0896 used an LD_PRELOAD stand-in). Static only; nothing executed; no QEMU, no camera."
+evidence = ["E0897:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_06"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "The ILCE-7RM4A 1.13 first-install dlopen is gated by a file-existence marker, not a payload signature, and the real trust boundary is level-based Senser authentication. Static disassembly of libJiritsu.so (6c7ae7e...) shows CImJiritsu::jit_thread (0x7418), for a type-1 service message, calls stat(\"/tmp/jmode\") via the helper at 0x902c before the E0897 cmd_mask dispatch: if the marker is absent it logs 'not jmode' and bails; if present ('have jmode') it proceeds to honor the command, including SET_FILE2 0x10 -> adj_cmd_set_file2 -> dlopen. The 0x902c helper tail-calls __xstat (movs r0,#3; b __xstat@plt), i.e. it is stat() not MD5 (the real MD5 wrapper is the adjacent stub at 0x9020 -> b MD5@plt); there is no per-payload MD5 or signature on the SET_FILE2->dlopen path, so once /tmp/jmode exists dlopen runs the uploaded /tmp/jiritsu/libJit.so bytes as uid 0 (as on the camera-proven 7M3 route, E0811). The marker is produced by entering Senser jiritsu mode: the @JIRITSU_MODE token is present in adjstctl.elf, libInfraMediaCommon.so and libsencore.so, and libsencore.so exposes the authentication machinery WorkerThreadManager::start_authentication, adjCodeLevel, pFunc_level_A/B/C, Command::Execute(SenserPacket*). So the security of the first install rests on passing Senser auth to the level that can enter jiritsu mode (inference: level-gated via adjCodeLevel), not on the payload. The /tmp/jiritsu staging dir is created by cmd_mount's sys_dir_create (0x6462); the exact open(O_CREAT) that creates /tmp/jmode was not isolated (inference from the sys_dir_create + 'cmd_format: delete jmode' lifecycle). This narrows the sole remaining real-install unknown to one named, hardware-only, brick-adjacent gate: Senser start_authentication / adjCodeLevel level for @JIRITSU_MODE, which QEMU cannot reach (no Senser device; E0896 used an LD_PRELOAD stand-in). Static only; nothing executed; no QEMU, no camera."
+evidence = ["E0898:ilce-7rm4a"]
+
+[[claim]]
+id = "C7R4A_07"
+entities = ["mod.loader-v2"]
+status = "verified-offline"
+text = "The ILCE-7RM4A 1.13 SD-card first-install path is wired end to end in tools/research/jiritsu_ram_install.py and the card-reading libJit.so is upload-ready, with the on-camera effect QEMU-revalidated; only the Senser service-auth level and the USB SET_FILE2 wire transport remain hardware-only. The E0896 libJit.so was 66,316 B -- 780 B over the 64 KiB single-SET_FILE2 cap (E0846) -- purely because of a 64 KiB page-alignment gap (RW LOAD at file offset 0xff7c; loadable content ~23 KiB). Relinking with -z max-page-size=4096 (arm-linux-gnueabi-gcc 14.2, -nostdlib -fPIC -shared, strip -s) gives 25,340 B (sha256 4628aa29...) with identical .text(0x3f8)/.rodata(0x5495)/.init_array. volatile_run.py inject on sony-a7rm4a re-validated it: guard hooks stock->v2, shim installed, A7RM4A_RAM_INSTALLED + A7RM4A_RAM_PERSISTENT_UNCHANGED (same as E0896), exit 0. The installer now models the 7RM4A as card_route=True: stage 2 uploads only libJit.so via SET_FILE2 (the E0897 dlopen trigger) and pushes no p000..pNNN chunks (MLV2.TAR is read from the card); markers are per-target (success A7RM4A_RAM_INSTALLED) and the receipt preamble strip accepts A7M3_RAM_ and A7RM4A_RAM_. A new fail-closed --probe enters service mode and sends JIRITSU_MOUNT then unmount only (uploads/dlopens nothing) to test whether the body's auth level permits the Jiritsu layer (E0898), its only effect the RAM marker /tmp/jmode cleared by a power cycle. 12 offline unit tests cover the card-route preflight (route=card, chunk_count=0, cmd_mask 0x4000, markers), A7RM4A receipt parsing, and the probe sequence (MOUNT 0x4002 then unmount, no SET_FILE2). Not run on a camera: the service-auth level for @JIRITSU_MODE and the USB SET_FILE2 wire transport are unverified (QEMU has no Senser device; E0896/E0899 used an LD_PRELOAD stand-in). One QEMU run; no camera; no firmware or camera binary committed."
+evidence = ["E0899"]
+
 [[frontier]]
 id = "F02"
 title = "WiFiSync across the camera's power-save suspend"
@@ -558,6 +645,13 @@ state = "open"
 entities = ["mod.wifisync"]
 evidence = ["E2760"]
 next = "The pre-suspend teardown through im.elf's /sys/power/state writer is proposed with the WiFiSync code; a test build synced about 400 photos and resumed after a real sleep on an ILCE-6400 8.2.5.7 (owner observation, no /log captured). Capture /log (presuspends, wakes, last_presuspend_rc) across one supervised sleep, and measure the delay the teardown adds before the suspend write."
+
+[[claim]]
+id = "C0894W"
+entities = ["mod.wifisync"]
+status = "verified-offline"
+text = "In QEMU sony-a6400 on one owner's ILCE-6400 2.00 (8.2.6.0) dump, E0786 flow 2c (card slot empty at boot, card hot-inserted after live view, wait for Sony's card repair, S1 1.5 s, S2 1.5 s) writes a 6000x4000 JPEG. With a WiFiSync drive-by-device test build (WiFiSync.mod a789f611, built from branch wifisync/sd-drive commit 396145909) ON, the ConPutWriteStill hook counted the still (/status captures 0 to 1, 4.6 to 5.3 s after S2), the log printed queued 1702 about 9 s later after a new-folder listing, and wifisync_client --once synced the 851,968-byte file with the same SHA-256 as the card; a burst that wrote one more file repeated hook, queue and sync. With folder=100MSDCF in the card's WIFISYNC.CFG the hook fired but the new still was not queued (the six JPEGs already in 100MSDCF were queued and synced at ON), because a pinned folder turns off rediscovery and the camera wrote a new date folder. This repository's own package was not run on these inputs. On 2026-12-10 the owner's physical 8.2.6.0 body ran main's build_wsl.sh output (4b582710, fixed A:, no folder= line): the hook was installed (capture_mode hook), captures rose by one for each JPEG checked (3, then 14 to 22 over eight) and every JPEG reached the client; SHA-256 against the card was not checked there."
+evidence = ["E0894:wifisync-capture", "E0786"]
 
 [[claim]]
 id = "C9106"

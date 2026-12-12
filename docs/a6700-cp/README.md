@@ -3,10 +3,29 @@
 These technical contracts and working guides for the standalone `sony-a6700-cp`
 machine and the AP-CP link are numbered evidence records **E9230–E9304** under
 [`../evidence/`](../evidence/); the run receipts are E9218–E9229 and the boot
-lines cited inside E9245–E9297. This page is only the navigation index.
+lines cited inside E9245–E9297. The table below indexes the reports.
 
 Static census of the CP firmware (`cpapp-b.bin`, 13 domain shards, `cpmap_query`):
 [A6700_CP_RESEARCH_MAP.md](../A6700_CP_RESEARCH_MAP.md) and [cp-map/README.md](cp-map/README.md).
+
+## Reading earlier CP records
+
+These qualifications apply to the dated records, with no new guest or camera run.
+
+- [O] [E9219](../evidence/9219-a6700-cp-device-decode-and-backup-placement.md) used the wrong channel stride.
+  [E9220](../evidence/9220-a6700-cp-next-device-boundary.md) puts channel 1 at `0xf1041000` (4 KiB stride).
+- [O] For [E9259](../evidence/9259-a6700-pcie-aspm-l0.md), use [E9285](../evidence/9285-a6700-kernel-aspm-decode.md).
+  The ASPM bit is at PHY `+0x20264`. The LTSSM state is at `+0x20268`.
+- [O] Two quoted Thumb instructions disagree with their annotations.
+  In [E9262](../evidence/9262-a6700-cp-f340-block.md), `fa f7 94 fc` at `0x773540` gives `bl 0x76de6c`.
+  The adjacent call at `0x77354e` targets `0x76de6e`.
+  In [E9272](../evidence/9272-a6700-ghidra-crosscheck.md), `c4 f8 14 b0` at `0x5401d0` gives
+  `str.w r11, [r4, #0x14]`. [U] Agreement with the original [CP image](../evidence/9325-a6700-ghidra-cpapp-b-copies-analysis.md)
+  remains unverified for both transcriptions.
+- [O] For [E9358](../evidence/9358-a6700-cp-store-loop-window-overrun-and-idle.md), [E9297](../evidence/9297-a6700-caminit-fault.md)
+  gives window lengths `0x7e000000` for row 0 and `0x80000000` for row 1.
+
+## Reports
 
 | Report | Subject |
 | --- | --- |

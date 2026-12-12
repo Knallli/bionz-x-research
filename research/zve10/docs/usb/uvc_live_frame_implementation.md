@@ -28,9 +28,9 @@ The prior [source survey](uvc_live_raw_frame_source.md) contains useful accessor
 
 Saved offline disassembly is under session `.local/outputs/raw-live-implementation/abi-disassembly.txt` and `dmm-dump-handle.txt`. These are the reason for the explicit backend boundary rather than invented IPC. As detailed below, subsequent offline disassembly has resolved the genuine consumer call sites, subscription pin, memory visibility model, and lease lifecycle.
 
-## Recovered genuine Sony completed-YC consumer and lease architecture
+## Withdrawn Sony completed-YC consumer and lease claims
 
-Rigorous reverse engineering of the offline Linux shared objects and RTOS binaries has recovered the exact consumer, subscription, format, and lease contracts for completed camera YC frames.
+The following sections preserve the earlier interpretation. The [claim review](../../research/firmware/evidence/zve10-20261117/CLAIM_REVIEW.md) explains why the live-source contract remains open.
 
 ### 1. Hardware Guardrails and Binary Inventory
 
@@ -93,12 +93,12 @@ The BIONZ X ISP writes preview frames into a circular triple-buffer ring (`prc_m
 
 ## Build and verification
 
-Session root `C:/Users/qn061/Documents/Codex/2026-10-22/chec`; candidate and manifests `.local/outputs/yuy2-640-v25/candidate/`. Recipes are source-only in `research/firmware/yuy2_transport_v25/`. Compiler targets Cortex-A5 with soft-float ABI and no auto-vectorization. Actual module text audit finds zero NEON instructions; external libc is outside this audit. Native C harness covers 26 lease/conversion/error cases. ARM integration checks cover busy-host exclusion, exact copied live content, complete fallback restoration, failed release retention, and stop cleanup. All hardware services are mocked; no live frame proof or measured CPU budget is claimed.
+Session root `C:/Users/qn061/Documents/Codex/2026-10-22/chec`; candidate and manifests `.local/outputs/yuy2-640-v25/candidate/`. Recipes are source-only in `research/firmware/yuy2_transport_v25/`. Compiler targets Cortex-A5 with soft-float ABI and no auto-vectorization. Actual module text audit finds zero NEON instructions; external libc is outside this audit. The [host C harness](../../research/firmware/raw_frame_source/test_raw_live_source.c) covers 32 cases, including lease lifecycle, mapping and cleanup failures, scalar conversion and copy into a host-owned buffer, and metadata layouts. ARM integration checks cover busy-host exclusion, exact copied live content, complete fallback restoration, failed release retention, and stop cleanup. All hardware services are mocked; no live frame proof or measured CPU budget is claimed.
 
 Kernel remains the proven `c1cad400372e26eca729e4b9bc47a237` / `yuy2_640_v23`; no new kernel behavior is required. No revision 2.5 installer is supplied, and the working permanent 2.4p camera installation is untouched.
 
 ## Final validation result
 
-Published source tests: 17 pytest tests passed, including the native harness's 26 cases and 16 inherited tests. Candidate ARM suite: 59 cases passed (54 inherited + five new live-source integration cases). Persistent ELF/PIC suite: 11 passed. ISA scan: 23 compiler-marked text code regions, 2,859 instructions, zero NEON. Documentation links/anchors: zero broken/unmatched. Test inputs and callbacks are simulated; these results do not demonstrate a real camera image.
+The [raw-frame directory](../../research/firmware/raw_frame_source/README.md) collects 35 pytest tests in five modules. Two tests run the same 32-case C harness. The December audit replayed the 32 C cases with x86-64 Clang on macOS using synthetic leases. The original implementation run recorded 59 candidate ARM cases (54 inherited and five live-source integration cases) and 11 persistent ELF/PIC tests. Its ISA scan covered 23 compiler-marked text code regions and 2,859 instructions with zero NEON instructions. These checks used simulated inputs and callbacks. Acquisition from a Sony producer and delivery of a camera image remain unverified.
 
 Candidate producer MD5 `97cf011eb517c041d7b53e6a29c502cc` (22,500 bytes); streaming library `d20195011534fa2fa2b95c53e9c58474` (72,792 bytes). Machine-readable status is `.local/outputs/yuy2-640-v25/candidate/live-source-state.json`: `OFFLINE_CORE_INTEGRATED_SONY_BACKEND_NOT_BOUND_NOT_DEPLOYED`. Do not substitute these hashes into the old install scripts.

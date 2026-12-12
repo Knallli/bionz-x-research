@@ -95,11 +95,44 @@ class Debugger:
         self.sequence = 0
         self.transport_name = transport_name
         self._lock = threading.Lock()
+        # Opt-in JSONL receipt of every request (set BIONZX_DEBUGGER_RECEIPT to a host path);
+        # receipting must never break the operation itself.
+        self._receipt_path = os.environ.get('BIONZX_DEBUGGER_RECEIPT') or None
+
+    def _receipt(self, op, arg0, arg1, result, payload, error=None):
+        if not self._receipt_path:
+            return
+        try:
+            entry = {
+                'ts': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                'transport': self.transport_name,
+                'op': op, 'arg0': arg0, 'arg1': arg1,
+                'request_len': len(payload),
+                'request_sha256': hashlib.sha256(payload).hexdigest(),
+            }
+            if error is not None:
+                entry['error'] = error
+            else:
+                entry['status'] = result['status']
+                entry['flags'] = result['flags']
+                entry['response_len'] = len(result['payload'])
+                entry['response_sha256'] = hashlib.sha256(result['payload']).hexdigest()
+                entry['resp_arg0'] = result['arg0']
+                entry['resp_arg1'] = result['arg1']
+            with open(self._receipt_path, 'a', encoding='utf-8') as fh:
+                fh.write(json.dumps(entry) + '\n')
+        except OSError:
+            pass
 
     def request(self, op, payload=b'', arg0=0, arg1=0):
         with self._lock:
             self.sequence = (self.sequence + 1) & 0xffffffff
-            result = decode(self.exchange(encode(op,self.sequence,payload,arg0,arg1)),op,self.sequence)
+            try:
+                result = decode(self.exchange(encode(op,self.sequence,payload,arg0,arg1)),op,self.sequence)
+            except Exception as exc:
+                self._receipt(op, arg0, arg1, None, payload, f'{type(exc).__name__}: {exc}')
+                raise
+            self._receipt(op, arg0, arg1, result, payload)
             if result['status'] < 0:
                 raise DebuggerError(result['status'], result['payload'])
             return result

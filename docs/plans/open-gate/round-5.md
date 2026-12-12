@@ -8,6 +8,9 @@
 
 ## 0. Current Ground Truth (Path A Live Campaign `A1`–`A11` + Path C Status)
 
+> **Correction to A10.** [E0753](../../evidence/0753-a6400-open-gate-rec-format-id-contract-and-a12.md) section 4 identifies two format
+> keys, a display-size pair and a 32-bit record. Only the two keys affect the lookup.
+
 - **Path C (`> 3396` vertical sensor lines, `F04`):** Explicitly deferred as a long-term research frontier per user direction.
 - **Path A (`<= 3396` vertical lines, `3:2` at full `24p`):** Live `ILCE-6400` RAM experiments (`A1`–`A11`, all with `noreboot` and clean `STOCK` restore) established the following observed facts:
 

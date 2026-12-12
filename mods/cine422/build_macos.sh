@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build Cine422.mod (SMOD v2 + SMNU submenu) on macOS.
-# Usage: build_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203|ilce_7m3] [extra clang -D flags]
+# Usage: build_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_6400_8257|ilce_7c_203|ilce_7m3|ilce_7rm4a] [extra clang -D flags]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -24,6 +24,13 @@ elif [[ "$TARGET" == "ilce_7m3" ]]; then
          --submenu-item "4K Bitrate:0:Stock 100M|150 Mbps|200 Mbps|240 Mbps"
          --submenu-item "GOP:0:Short no-B|Short|Stock"
          --submenu-item "Debayer:0:Soft 50%|Stock")
+elif [[ "$TARGET" == "ilce_7rm4a" || "$TARGET" == "ilce_7rm4a_113" ]]; then
+  EXTRA=(-DTARGET_ILCE7RM4A_113=1 ${EXTRA[@]+"${EXTRA[@]}"})
+  items=(--submenu-item "Video Mode:0:4K 10b 420|4K 10b 422 I|4K 8b 422|Stock 420"
+         --submenu-item "4K Bitrate:2:Stock 100M|150 Mbps|200 Mbps|240 Mbps"
+         --submenu-item "GOP:0:Short no-B|Short|Stock"
+         --submenu-item "Debayer:0:Soft 50%|Stock"
+         --submenu-item "Movie NR:0:Off|Stock")
 elif [[ "$TARGET" != "ilce_6400" ]]; then
   echo "Unsupported target: $TARGET" >&2; exit 2
 fi

@@ -16,7 +16,8 @@ State: **done for the offline half**, with an explicit root-cause boundary.
   `/dev/usb/*` nodes, and `usb_extcmd`, `usbg_sen`, `usbg_buspower`, `usb_buspwr`,
   `usb_darwin`, `usb_portMonitor`, `devno` loaded (`usbg_storage`/`usbg_stillimage` are not).
 - `DCTL`, `DEVTEN`, `GEVNTSIZ`, `DALEPENA` stay 0 and the UDC stays `not attached`; IRQ 229
-  never fires. No enumeration exists.- Keeping `libUsbControl.so` + `libHotplug.so` (`custom_os.usbsvc=1`) runs their constructors
+  never fires. No enumeration exists.
+- Keeping `libUsbControl.so` + `libHotplug.so` (`custom_os.usbsvc=1`) runs their constructors
   (`UsbControl_Init()=0`, `Hotplug_Init()=387`) and still starts nothing.
 - A decoded standalone `otgcore` sequence initialises the UDC but stops at
   `usb_otgcore: mode error` and `save_desc_tbl()` (`EFAULT`), i.e. no registered function driver.
@@ -24,8 +25,8 @@ State: **done for the offline half**, with an explicit root-cause boundary.
   `GHWPARAMS3 = 0x06A4D085`.
 
 Open: host the Sony USB service FSM, or implement the userspace gadget registration the stock
-class libraries use (`CUsbGadgetStill::on_create` -> `ioctl 0x403800e0` with event callbacks,
-E0279; video probe-info registration behind `0x4038e000`, E0319). Loading `usbg_storage.ko`
+class libraries use. The still-image [E0279 correction](../UVC_PTP_STATUS.md#e0279-correction)
+and the video registration in E0319 both give `0x4038e000`. Loading `usbg_storage.ko`
 in the guest does not register a function.
 
 ## Phase 2 - one functional interface in the Custom OS (Gate 2)

@@ -9,18 +9,23 @@ settle, the text says `unknown` rather than guessing.
 
 ## 1. What the platform is
 
-Thirteen bodies, one SoC family, **nine kernels** (E0477). Sharing is proven by an identical
+Thirteen bodies, one SoC family, **nine kernel symbol sets** (E0477). Sharing is proven by an identical
 kernel symbol-name set, and each group says which part is actually equal:
 
 | group | bodies | what is equal |
 | --- | --- | --- |
 | one kernel source, string data shifted | `ILCE-6400`, `ILCE-6600` | all 24,421 names; all 14,401 function symbols at the same address; 9,124 addresses differ and every one is data |
 | three separate kernels, shared symbol list | `ILCE-6100A`, `ILCE-7M3`, `ILCE-7RM4A` | 24,351 names, but 4,033 of the 4,042 differing addresses are function symbols |
-| one build, two names | `ZV-E10`, `ILCE-7C` | all 14,460 function symbols at the same address; 9 data addresses differ |
+| shared function addresses, distinct kernel images | `ZV-E10`, `ILCE-7C` | all 14,460 function symbols at the same address; 9 data addresses differ |
 | unique | the other six | — |
 
 The command table climbs without gaps: 285 records on the a6400, 286 on the a6600 with exactly
 `0x413b` added, 337 on the ZV-E10 and a7C (E0477).
+
+The [platform export](evidence/cross_model/platform.tsv) lists `0x413b` on
+eleven of the thirteen bodies. The zero-read result applies to the handler
+and [searched cache-base windows](evidence/0478-movie-eye-af-stored-never-read-platform-wide.md#3a-correction-2026-11-13-what-the-no-reader-sweep-actually-covered).
+These limits supersede the short answers in E0477 and E0478.
 
 ## 2. Does it predict, or only describe
 
@@ -111,6 +116,6 @@ python3 -I tools/research/predict_body.py --roots <roots> --hold-out a6600 ILCE-
 python3 -I tools/research/ipc_edges.py <a6400>/libObj.so --tsv
 ```
 
-Records behind it: E0477 (platform map), E0478 (Eye AF field), E0479 (UVC package delta), E0480
+Records behind it: E0477 (platform map), E0478 (Eye AF field), [E0479](evidence/0479-uvc-is-a-module-package-delta.md#1-observed-module-identities) (UVC package variants and digest caveat), E0480
 (offline kernel symbols), E0481 (changelogs), E0482 (three stubs filled), E0483 (IPC edges), E0484
 (indirect display), E0485 (held-out prediction), E0486 (writable surface), E0489 (update chain).

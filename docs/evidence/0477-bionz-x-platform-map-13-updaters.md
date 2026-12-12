@@ -26,6 +26,10 @@ reproduce them.
    the two that share a code object. The UVC delta is a module-package delta, not a kernel
    capability delta.
 
+**2026-12-11 corpus correction.** [E0478](0478-movie-eye-af-stored-never-read-platform-wide.md)
+identifies eleven bodies with `0x413b`. Its zero-read result applies to the searched
+cache-base windows.
+
 ## 1. Inputs
 
 Each row is an official updater exactly as published; `SHA-256` is of the unmodified file.

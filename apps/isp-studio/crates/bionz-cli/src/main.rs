@@ -538,7 +538,7 @@ fn main() -> anyhow::Result<()> {
             let mut movie_looks: Vec<(String, bionz_preset::CompiledTables)> = Vec::new();
             let movie_target = target_list
                 .iter()
-                .find(|t| matches!(t.as_str(), "a6400_8257" | "a7c_203" | "a7m3_404"))
+                .find(|t| matches!(t.as_str(), "a6400_8257" | "a7c_203" | "a7m3_404" | "a7rm4a_113"))
                 .cloned();
             let mut movie_ok = movie_target.is_some();
             for tgt in &target_list {
@@ -1812,7 +1812,7 @@ mod tests {
         let path_acros = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../../mods/film_sims/presets/classic-chrome.bzlook");
         let look = load_bzlook(&path_acros).unwrap();
-        for tgt in ["a7c_203", "a7m3_404"] {
+        for tgt in ["a7c_203", "a7m3_404", "a7rm4a_113"] {
             let derived = resolve_live_table_for_target(&look, tgt).unwrap();
             assert_eq!(derived.stock_a0, bionz_preset::stock_a7m3_404::STOCK_A0);
             assert_eq!(

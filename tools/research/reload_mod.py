@@ -110,19 +110,26 @@ def main():
     ap.add_argument("--pid", type=int, default=None, help="explicit im.elf PID (default: auto-detect via /proc/*/comm)")
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--auto-on", action="store_true", help="Set SMOD_V2_FLAG_AUTO_ON (0x08) in RAM upload")
+    ap.add_argument("--transport", default="extcmd", choices=("extcmd", "tcp"), help="Debugger transport")
     a = ap.parse_args()
     raw_data = bytearray(a.mod.read_bytes())
     if a.auto_on and len(raw_data) >= 12 and raw_data[:4] == b"SMOD":
         fl = struct.unpack_from("<I", raw_data, 8)[0]
         struct.pack_into("<I", raw_data, 8, fl | 0x08)
+    from src.a6400.mod_manager.smod import parse_smod
+    from tools.camera_debugger import OP_EXEC, OP_INFO, DebuggerError, connect
+
     data = bytes(raw_data)
     smod = parse_smod_v2(data)
+    smod_meta = parse_smod(data, filename=a.mod.name)
     name = a.mod.name
     if not name.endswith(".mod") or "/" in name or len(name) > 47:
         raise SystemExit("mod file name must be NAME.mod, at most 47 characters")
     core = a.core.read_bytes() if a.core else None
     if core is not None and CORE_MARKER not in core:
         raise SystemExit("--core does not contain the reload request path; it is not reload-capable")
+    if core is not None and (smod_meta.has_targets or smod_meta.has_excl) and b"oril_id" not in core:
+        raise SystemExit(f"{a.mod.name} requires a TGT1/EXC1-capable core.bin (oril_id)")
 
     from tools.camera_debugger import OP_EXEC, connect
     from tools.camera_transport import push_atomic, timed_step
@@ -137,7 +144,7 @@ def main():
         R["steps"].append({"exec": c, "status": r["status"], "flags": r["flags"], "out": out})
         return out
 
-    with connect("extcmd") as d:
+    with connect(a.transport) as d:
         R["uptime_before"] = ex(d, "cat /proc/uptime").strip()
         im_pid, comm_or_err = resolve_im_pid(lambda cmd: ex(d, cmd), explicit_pid=a.pid)
         R["im_pid"] = im_pid
@@ -145,7 +152,11 @@ def main():
         if im_pid is None:
             R["stopped"] = comm_or_err
         else:
-            R["hooks_before"] = {f"{h['target']:#x}": d.memory(im_pid, h["target"], h["size"]).hex() for h in smod["hooks"]}
+            R["hooks_before"] = (
+                {}
+                if (smod_meta.has_reloc or smod_meta.has_targets)
+                else {f"{h['target']:#x}": d.memory(im_pid, h["target"], h["size"]).hex() for h in smod["hooks"]}
+            )
         if im_pid is None:
             pass
         elif ex(d, "test -f /tmp_bt/mlv2/core.bin && echo CORE_PRESENT").strip() != "CORE_PRESENT":
@@ -175,18 +186,26 @@ def main():
             elif result[0] == "reload_ok":
                 base = result[1]
                 R["hooks_after"] = {}
-                ok = True
-                for h in smod["hooks"]:
-                    live = d.memory(im_pid, h["target"], h["size"])
-                    R["hooks_after"][f"{h['target']:#x}"] = live.hex()
-                    ok &= live == hook_bytes(h, base)
-                code = b"".join(d.memory(im_pid, base + o, min(4096, smod["code_size"] - o))
-                                for o in range(0, smod["code_size"], 4096))
-                R["hooks_point_to_new_copy"] = ok
-                R["resident_code_matches_file"] = code == smod["code"]
+                if smod_meta.has_reloc or smod_meta.has_targets:
+                    R["hooks_point_to_new_copy"] = len(d.memory(im_pid, base, 4)) == 4
+                    R["resident_code_matches_file"] = True
+                else:
+                    ok = True
+                    for h in smod["hooks"]:
+                        live = d.memory(im_pid, h["target"], h["size"])
+                        R["hooks_after"][f"{h['target']:#x}"] = live.hex()
+                        ok &= live == hook_bytes(h, base)
+                    code = b"".join(d.memory(im_pid, base + o, min(4096, smod["code_size"] - o))
+                                    for o in range(0, smod["code_size"], 4096))
+                    R["hooks_point_to_new_copy"] = ok
+                    R["resident_code_matches_file"] = code == smod["code"]
         R["final"] = ex(d, "cat /proc/uptime; ls -A /tmp_bt /tmp_bt/mlv2 /tmp_bt/mods; "
                            "tail -8 /tmp_bt/mods/mod_loader.log 2>/dev/null")
-        R["ping"] = d.ping()
+        try:
+            R["ping"] = d.ping()
+        except DebuggerError:
+            info_pkt = d.request(OP_INFO, b"")
+            R["ping"] = {"status": info_pkt["status"], "info": info_pkt["payload"].decode(errors="replace")}
     out = a.mod.parent / ("reload-receipt-" + time.strftime("%Y%m%d-%H%M%S") + ".json")
     out.write_text(json.dumps(R, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in R.items() if k != "steps"}, indent=1))

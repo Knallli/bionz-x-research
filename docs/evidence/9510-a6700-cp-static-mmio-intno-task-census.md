@@ -15,6 +15,13 @@ Labels: **[O]** observed, **[I]** inference, **[A]** assumption, **[U]** unknown
 
 ## 2. Results
 
+> **Corrections to the original census (2026-12-11).** [E9520](9520-a6700-cp-static-census-tooling-ghidra-extents-sweep-table-indirect-pages-and-fixed-denominators.md)
+> corrects item 2: the static table starts at `0x00E8E0D4` with stride `0x28`, and
+> `0x00E9049C` is the record for task `0xE5`. The count of 280 non-null records stands.
+> [E9522](9522-a6700-cp-static-census-round-2-fieldscan-reach-and-verified-vph-sync-isr-correction.md)
+> corrects item 5: `+0x38` mirrors a RAM debug marker. The status handler reads `+0xA0`
+> and writes the result to `+0xA4`.
+
 1. **[O sampled] INTNO table.** One contiguous table at `0x00E8B658`: 195 slots, stride `0x1C`; 194 INTIDs with a name (array `0x00E8CB98`), 193 with a handler. The tables cited earlier (`0x00E8C1F0` in E9224/E9227/E9236, JPEG `0x00E8BD04`, GPE `0x00E8C298`) are slots inside it. 34 INTIDs are raised by an opt-in model (GPE `0x7B..0x7E`, JPEG `0x8E..0x92`, DMA330 18, DMAC 403, link 289/290, timers 413..416); 160 have no model source, including VPH `0xA0/0xC5/0xC6`, VFXMIX `0x76..0x78/0xEF..0xF1`, ADC 452/453. **Verifier 19/19.**
 2. **[O sampled] Task table.** `0x00E9049C`, stride `0x28`, ids 1..280 (id 0 null record); 280 entries with an entry word. Boot list 1: 7 tasks, boot list 2: 71, none: 53, unknown: 149; the boot-list functions are `0x0066D87E` and `0x0066DF42` called from phase task `0x00670172` [I, heuristic CFG]. **Verifier 25/25** records and 10/10 `act_tsk` sites (`bl 0x5E2A60`, `mov r0,#id`); boot-list closure not re-derived. E9465's task `0xE5` (`0x005814F4`, prio 155, stack `0x2000` at `0x02CDF000`) and VPH task `0xB1` (`0x0054F828`, prio 12, flag `0x48`) are confirmed.
 3. **[I] MMIO pages.** 3,270 lead pages from the raw scan, 921 worker-confirmed (863 unmapped, 37 opt-in, 21 mapped), 25 listed poll loops. **The raw scan is unreliable:** verifier precision M1 0.14, M2 0.13, M3 0.88, M4 0.75, M5 0.50, M6 0.00, M7 0.00; the failure fingerprint is data or misaligned code decoded as Thumb (234 of 712 M1 accesses and 183 of 1,111 M2 accesses use misaligned offsets). A re-check by the supervisor (independent movw/movt pair scan over the image) leaves **128 strong pages** (unmapped 88, opt-in 25, mapped 15) after removing the 78 verifier-failed pages. Pages reached through tables (GPE base table `0x01A6A398`, JPEG `0x00522234`) are real but absent from that set.

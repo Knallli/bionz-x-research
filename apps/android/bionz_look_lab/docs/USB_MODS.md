@@ -205,8 +205,9 @@ French from `tool/mods_catalog_fr.json`, keyed by the exact English, so
   read the rows say which builds have a file, after an unknown fingerprint
   no file made for one build is sent. The others say why not, in plain
   words, then with the Mod Manager's own `unavailable_reason` when it has
-  no file either; Arrivederci is computer only for now; the ILCE-6400A is
-  installed from the computer for now (no published Mod Loader v2).
+  no file either. Only the tone-only Arrivederci catalog build for ILCE-6400
+  `8.2.5.7` is available on the phone. ILCE-6400A installation remains
+  computer-only (no published Mod Loader v2 for this model).
 - Your own .mod files ("+ Add Custom .mod"): a button opens Android's file
   picker; the file is checked as the Mod Manager checks it (an Arrivederci
   file is refused under any file name). Then the install of everything

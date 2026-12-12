@@ -222,6 +222,8 @@ class _SyscallMixin:
                     if int(_a, 16) <= r[0] and r[0] + r[1] <= int(_b, 16):
                         return 0
             return -12
+        if nr == 19:  # lseek (log size-cap probe): report empty file
+            return 0
         raise AssertionError(f"unexpected syscall {nr}")
 
 
@@ -320,7 +322,7 @@ class Harness(_SyscallMixin):
                     if page_no not in self.drop_cb_pages:
                         self.pages[page_no] = bytearray(mu.mem_read(addr, 0x1000))
             ret = 0
-        elif nr in (118, 20, 224, 38, 10, 144):  # fsync, getpid, gettid, rename, unlink, msync probe
+        elif nr in (118, 20, 224, 38, 10, 144, 19):  # fsync, getpid, gettid, rename, unlink, msync probe, lseek
             ret = self._fs_syscall(nr, r, mu, A)
         else:
             raise AssertionError(f"unexpected syscall {nr}")

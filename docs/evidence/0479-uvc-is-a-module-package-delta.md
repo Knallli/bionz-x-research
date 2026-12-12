@@ -30,7 +30,11 @@ kernel, or in the module package?
 | `DSC-RX0M2` | 20,680 B `fa9405dcc0b4165f…` | 20,468 B `18e182ac6aa9992f…` |
 | the other 9 | absent | absent |
 
-Full hashes are in `docs/evidence/cross_model/uvc-modules.tsv`.
+**2026-12-11 audit note.** The [historical TSV](cross_model/uvc-modules.tsv) repeats
+the byte lengths in its `sha256` column. Use the table above for the reported
+sizes and digest prefixes. [E0316](0316-zve10-uvc-chain-inventory-and-a6400-enablement.md)
+records full hashes for the ZV-E10 pair. The full hashes for the ZV-1 and DSC-RX0M2
+pair remain unverified in this audit.
 
 Every `usbg_*.ko` in the corpus carries vermagic
 `3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7`, identical to the kernel of every body in this

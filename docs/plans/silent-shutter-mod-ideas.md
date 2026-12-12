@@ -60,11 +60,11 @@ Bypassing `libObj.so` `ExcMgr` alone keeps the active settings working when enab
 
 ## 3. Potential Mods & Feasibility Backlog
 
-### Tier 1 — Implemented & Hardware-Verified (`SilentShutterUnlock.mod`)
+### Tier 1 — Implemented (`SilentShutterUnlock.mod`)
 - **Scope:** Bypass `ExcMgr` mutual-exclusion checks between Silent Shutter (`0x9983`, `0xa013`) and **Picture Profile**, **Picture Effect**, **Auto HDR / DRO**, **Multi Frame NR**, **Exposure / Shoot Mode (`0x95c8`, `0x95bd`, `0x963f`, `0x9813`, `0x9b7f`, `0xc00d`, `0xc0f1`)**, and **Flash / Strobe** (`0x956e..0x9571`, `0x95f7..0x95fc`, `0x95ff..0x9604`, `0x96f0..0x96f2`, `0x972a`, `0x972c..0x972f`, `0x978f..0x9791`, `0x9925..0x9927`, `0x9f62..0x9f64`), plus reversibly clear `461` verified `DefInh::sm_refTbl` grey-out bits (restored byte-for-byte on `OFF`) and patch the non-`ExcMgr` strobe-OFF gate at `libObj.so +0xabcdf6` (`0xd003 -> 0xe00a`).
-- **Feasibility:** **Verified.** All six are software gates in `libObj.so` / `libSysDef.so` / `viewUnified2.so`; `av-cam.bin` accepts Silent Shooting with these modes active.
+- Unicorn verified 24 unlocked and four stock-preserved cases in the combined v6 build.
 - **Implementation:** [mods/silent_shutter_unlock/](../../mods/silent_shutter_unlock/README.md) (RAM-only `SMOD v2`, relocatable via `RLC1`, `2312` B, SHA-256 `511b154fb7ba558efc8e47fea1a45f3652bdca814fb25f82cd5a3dce416cbc5d`).
-- **Physical hardware verification (`ILCE-6400` `2.00` captured layout, RAM-only):** Verified live via Mod Loader v2 — Picture Profile (+ sub-items, main menu & C1), Picture Effect, Auto HDR / DRO, Multi Frame NR, Auto mode, and built-in Flash (uniform full-frame sync up to `1/20 s`, limited by ~30–35 ms `IMX284` rolling readout) all work while Silent Shooting is ON.
+- On the physical ILCE-6400 2.00 (captured layout), v5 covered Picture Profile, Picture Effect, Auto HDR/DRO, Multi Frame NR and Auto mode. The separate `SilentFlashUnlock` v12 test reported full-frame sync up to `1/20 s`. See the [build-specific results](../../mods/silent_shutter_unlock/README.md).
 
 ### Tier 2 — Candidates
 1. **Var. Shutter (Fine Electronic Shutter Speed for LED Banding)** *(To-Do)*

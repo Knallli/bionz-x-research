@@ -153,6 +153,58 @@ typedef struct {
     int32_t  original_child_count;
 } V2Ctx;
 _Static_assert(sizeof(V2Ctx) == 0x46d0u, "V2Ctx layout");
+/* ---- CTX_VERSION 4 layout (mlv2-layout-build-5 on ILCE-6400, for live upgrade) ---- */
+typedef struct {
+    char     name[32];
+    char     path[80];
+    char     folder[24];
+    uint32_t fnv;
+    uint8_t  kind, enabled, invalid, flags;
+    uint8_t  hook_count, present, stale, off_called;
+    uint32_t code_size;
+    uint32_t extra_size;
+    uint32_t addr;
+    uint32_t map_size;
+    uint32_t state_addr;
+    uint32_t on_off, off_off;
+    uint32_t data_off;
+    Hook     hooks[SMOD_MAX_HOOKS];
+    uint8_t  sub_count, sub_bss_off, sub_pad[2];
+    uint8_t  sub_vals[SMOD_SUBMENU_MAX_ITEMS];
+    uint32_t sub_cfg_off;
+    SmodSubmenuItem sub_items[SMOD_SUBMENU_MAX_ITEMS];
+} V4Mod;
+
+typedef struct {
+    uint32_t magic, version;
+    uint32_t mod_count, page_count;
+    uint32_t vtable_ready;
+    int32_t  sub_mod;
+    Node    *orig_root;
+    Node    *orig_tab5;
+    uint32_t last_menu;
+    void    *vtable[72];
+    void    *root_children[8];
+    Node     tab_node;
+    Node     pages[MAX_PAGES];
+    Node     items[MAX_MODS];
+    Node     opts[2];
+    void    *page_ptrs[MAX_PAGES];
+    void    *item_ptrs[MAX_MODS];
+    void    *opt_ptrs[2];
+    V4Mod    mods[MAX_MODS];
+    V4Mod    scan[MAX_MODS];
+    V4Mod    keep[MAX_MODS];
+    V4Mod    tmp;
+    uint32_t scan_count;
+    uint8_t  scan_buf[512];
+    uint32_t folder_count, view_count;
+    char     folder_names[MAX_FOLDERS][24];
+    int16_t  view_map[MAX_MODS];
+    uint8_t  in_folder;
+    void   **original_children;
+    int32_t  original_child_count;
+} V4Ctx;
 #endif
 
 /* ---- v1 state layout (read-only, for takeover). Mirrors tools/native_camera/mod_loader.c. ---- */
@@ -1537,6 +1589,7 @@ static void enable_loaded_arg(Mod *m, int on_arg) {
     if (m->kind == KIND_V2 && m->on_off) call_entry(m->addr + m->on_off, on_arg);
     if (m->kind == KIND_V1 && (m->flags & SMOD_V1_FLAG_LIFECYCLE)) call_entry(m->addr, 1);
     ml_log("mod_on", m->addr);
+    ml_log("mod_fnv", m->fnv); /* shipped-file identity for support reports (matches header FNV-1a) */
 }
 
 static void enable_loaded(Mod *m) { enable_loaded_arg(m, 1); }
@@ -2012,6 +2065,71 @@ int core_init(ShimState *s) {
             }
             c = nc;
             ml_log("ctx_v2_migrated", nc->mod_count);
+        } else if (c->magic == CTX_MAGIC && c->version == 4u) {
+            V4Ctx *v4 = (V4Ctx *)c;
+            if (v4->mod_count > MAX_MODS || v4->page_count > MAX_PAGES || v4->folder_count > MAX_FOLDERS) {
+                ml_log("core_refuse", v4->version);
+                return -1;
+            }
+            Ctx *nc = (Ctx *)ml_mmap_rwx(CTX_BYTES);
+            if (!nc) return -2;
+            ml_memset(nc, 0, sizeof(*nc));
+            nc->magic = CTX_MAGIC;
+            nc->version = CTX_VERSION;
+            nc->mod_count = v4->mod_count;
+            nc->page_count = v4->page_count;
+            nc->vtable_ready = v4->vtable_ready;
+            nc->sub_mod = -1;
+            nc->orig_root = v4->orig_root;
+            nc->orig_tab5 = v4->orig_tab5;
+            nc->last_menu = v4->last_menu;
+            ml_memcpy(nc->vtable, v4->vtable, sizeof(nc->vtable));
+            ml_memcpy(nc->root_children, v4->root_children, sizeof(nc->root_children));
+            for (uint32_t i = 0; i < v4->mod_count; i++) {
+                const V4Mod *s4 = &v4->mods[i];
+                Mod *d4 = &nc->mods[i];
+                ml_memcpy(d4->name, s4->name, sizeof(s4->name));
+                ml_memcpy(d4->path, s4->path, sizeof(s4->path));
+                ml_memcpy(d4->folder, s4->folder, sizeof(s4->folder));
+                d4->fnv = s4->fnv;
+                d4->kind = s4->kind;
+                d4->enabled = s4->enabled;
+                d4->invalid = s4->invalid;
+                d4->flags = s4->flags;
+                d4->hook_count = s4->hook_count;
+                d4->present = s4->present;
+                d4->stale = s4->stale;
+                d4->off_called = s4->off_called;
+                d4->code_size = s4->code_size;
+                d4->extra_size = s4->extra_size;
+                d4->addr = s4->addr;
+                d4->map_size = s4->map_size;
+                d4->state_addr = s4->state_addr;
+                d4->on_off = s4->on_off;
+                d4->off_off = s4->off_off;
+                d4->data_off = s4->data_off;
+                ml_memcpy(d4->hooks, s4->hooks, sizeof(s4->hooks));
+                d4->sub_count = s4->sub_count;
+                d4->sub_bss_off = s4->sub_bss_off;
+                d4->sub_flags = s4->sub_pad[0];
+                d4->sub_radio_count = s4->sub_pad[1];
+                ml_memcpy(d4->sub_vals, s4->sub_vals, sizeof(s4->sub_vals));
+                d4->sub_cfg_off = s4->sub_cfg_off;
+                ml_memcpy(d4->sub_items, s4->sub_items, sizeof(s4->sub_items));
+            }
+            nc->folder_count = v4->folder_count;
+            ml_memcpy(nc->folder_names, v4->folder_names, sizeof(nc->folder_names));
+            nc->original_children = v4->original_children;
+            nc->original_child_count = v4->original_child_count;
+            rebuild_view(nc);
+            build_tree(nc);
+            nc->tab_node.parent = nc->orig_root;
+            if (nc->orig_root && nc->orig_root->children == v4->root_children) {
+                nc->root_children[6] = &nc->tab_node;
+                nc->orig_root->children = nc->root_children;
+            }
+            c = nc;
+            ml_log("ctx_v4_migrated", nc->mod_count);
         } else if (c->magic == CTX_MAGIC) {
             ml_log("core_refuse", c->version);
             return -1;

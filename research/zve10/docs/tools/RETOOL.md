@@ -107,9 +107,8 @@ pointers into the `0x635c6000` window, plus the reset stub at `0x28`.
   "target": "avcam",
   "runtime_base": "0x635c6000",
   "symbols": [
-    { "off": 8289416, "va": "0x7e8e88", "name": "ISP_WriteRegister",
-      "kind": "func", "comment": "register-write primitive, ~120 callers",
-      "source": "RE_STATE.md:32" }
+    { "off": 8294024, "va": "0x63daee88", "name": "ISP_WriteRegister",
+      "kind": "auto", "comment": "", "source": "RE_STATE.md:43" }
   ]
 }
 ```
@@ -120,12 +119,16 @@ pointers into the `0x635c6000` window, plus the reset stub at `0x28`.
 
 ### Recovered content
 
-105 symbols, including the string→handler **anchor tables** that the old notes
-listed as *"NOT yet labeled (deferred)"* because the dispatch is table-driven
-and static xref could not resolve it:
+From the ZV-E10 project root, `python -B -m retool symbols list avcam` lists
+222 entries from the [checked-in symbol database](../../research/symbols/avcam.json).
+This command reads the database directly. `doctor` checks the separate rizin
+and firmware inputs required for analysis. The database includes the
+string→handler **anchor tables** that the old notes listed as
+*"NOT yet labeled (deferred)"* because the dispatch is table-driven and
+static xref could not resolve it.
 
 ```json
-{ "off": 9657671, "name": "str_SET_PROISP_MODE", "kind": "data",
+{ "off": 9648423, "va": "0x63ef9927", "name": "str_SET_PROISP_MODE", "kind": "data",
   "comment": "SET_PROISP_MODE string anchor +3 more; handler FUN_00035cec" }
 ```
 

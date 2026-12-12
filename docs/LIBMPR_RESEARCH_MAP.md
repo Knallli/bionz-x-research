@@ -5,7 +5,9 @@
 This page tracks the **deep research required per area** of the
 ILCE-6400 `libmpr.so` shared library (`MprIf` / `FeaCore` / `AviMMgr` / `XavcMRecFltMgr` /
 MP4 & XAVC S multiplexers) across ten domain shards (`M1A`–`M1C`, `M2A`–`M2F`, `M9R`).
-Current dashboard maturity: **52.62 %** (`E0886`, see [docs/libmpr-map/libmpr_progress.md](libmpr-map/libmpr_progress.md)).
+See the [tracked shard dashboard](libmpr-map/libmpr_progress.md) for current mapping
+maturity. The 52.62 % in E0886 is the snapshot in §2.
+For delivery verdicts, see the [claim coverage ledger](map/coverage.toml).
 
 | Item | Value |
 | --- | --- |
@@ -28,7 +30,10 @@ Current dashboard maturity: **52.62 %** (`E0886`, see [docs/libmpr-map/libmpr_pr
 .\venv\Scripts\python.exe -m tools.research.render_libmpr_status --write
 ```
 
-## 2. Measured ELF profile & current maturity (`52.62 %`, E0886)
+## 2. Measured ELF profile and E0886 maturity snapshot (`52.62 %`)
+
+This table preserves the E0886 grades. The [shard dashboard](libmpr-map/libmpr_progress.md)
+uses the tracked grades for the same denominators.
 
 | Metric | Weight | Maturity | Denominator | Notes |
 | --- | ---: | ---: | ---: | --- |

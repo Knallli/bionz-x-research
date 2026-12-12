@@ -21,6 +21,8 @@ mui_original_send:
     .word 0x065784c1
 #elif defined(TARGET_A7C_203)
     .word 0x065da49d
+#elif defined(TARGET_ILCE7RM4A_113)
+    .word 0x06a1cd6d   /* libObj.so +0x8ced60 + 13 (ref base 0x0614e000) */
 #else
     .word 0x06578451
 #endif

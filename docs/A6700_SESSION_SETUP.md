@@ -52,14 +52,12 @@ they are.
 
 **Keeping the boundary.** While upstream `prism-research` still tracks `emulators/`, its
 `emulators/qemu-a6700/` is a frozen pre-split copy that nothing builds or tests once the emulators
-checkout is found. Hide it from the working tree so it cannot be edited or read by mistake; the
-index keeps tracking it, so merges from upstream are unaffected:
+checkout is found. To hide that copy in a full checkout, use the following command. It replaces
+existing sparse-checkout rules, so preserve any custom patterns first.
 
 ```sh
-git sparse-checkout init --no-cone
-echo '/*' > .git/info/sparse-checkout
-echo '!/emulators/qemu-a6700/' >> .git/info/sparse-checkout
-git sparse-checkout reapply            # undo: git sparse-checkout disable
+git sparse-checkout set --no-cone '/*' '!/emulators/qemu-a6700/'
+# Undo with git sparse-checkout disable
 ```
 
 After that a tool that finds no emulators checkout fails on the missing path instead of silently
@@ -1612,10 +1610,10 @@ Rules from the friction log:
   `declared-in-spec`), both binary hashes and the machine identity. The decision covers binary and layout
   identity; every other pair identity key (runner arguments, inputs, RTC) is still compared by the harness
   at load time. `python -m tools.research.a6700_runspec show SPEC` prints a spec.
-- **CP Backup input (owner decision 2026-12-10, F-197):** the default co-sim Backup is the hash-pinned overlay
+- **CP Backup history (F-197).** The `e9772-head` preset uses `ms-lg` (see below). E9768 used the overlay
   `Backup-caminit-overlay-6c7b-mapB-g29a-tp-lif-l5-ld-6cB-ms.bin` (`ms`, sha256 `e6229f49...40aa1d1c9`; the six
   capcon mode-sequencer items added to map A, E9768), declared in the run spec as `inputs.cp_backup` and shown in
-  the dry run as `CP Backup: ms sha256 ...`. `--cp-backup NAME|FILE` selects another one: `6cB` is the previous
+  the dry run as `CP Backup: ms sha256 ...`. `--cp-backup NAME|FILE` selects another one. `6cB` is an earlier
   default (sha256 `a8736fb2...`), kept for the old rungs (`e9590`, `f085-*`, `f142-*`, `e9768-e*`), which were
   saved with it; with the default those rungs are refused by name with a message that points at `--cp-backup 6cB`
   (history) or the current lineage. A named Backup that exists must match its pin; a missing one is a launch
@@ -1624,13 +1622,13 @@ Rules from the friction log:
   file with `a6700_cp_backup_overlay make-mapb --base <...-6cB.bin> --ids 300a5,300a6,300a7,300a8,30101,3015e
   --grow-block0` (reproduces the pin byte for byte); `6cB` itself comes from `repin-mapb` (E9513). The Backup bytes
   are proprietary and never committed.
-- **Current lineage preset `e9768k-head` (F31 path):** binary `bins/camv-d6ea5f05` (emulators `0724702`), options
+- **Earlier F31 preset `e9768k-head` (E9768).** binary `bins/camv-d6ea5f05` (emulators `0724702`), options
   `cp-vph-pnl-frame=on` and `cp-camv-sync=on` added automatically (an explicit `--cp-opt` of the same name wins),
   Backup `ms`. A finding run from the pinned rung is
   `python -m tools.research.a6700_gate_run --preset e9768k-head --rung e9768k-e34002 --name <n> --gates-cp <file>`
   (rungs `e9768k-e33001` before the 0x3003 request, `e9768k-e34002` after it). The older rungs and presets
   (`e9590`, `f085-head`, ...) stay as history: load them with `--cp-backup 6cB`.
-- **Presets `e9770r-head` and `e9771-head` (F31 path, newest last):** `e9770r-head` = binary
+- **F31 presets `e9770r-head`, `e9771-head` and `e9772-head` (newest last).** `e9770r-head` = binary
   `bins/mtgref-d9570cc1` (emulators `d27de0c`) with `cp-vph-pnl-frame=on`, `cp-camv-sync=on`, `cp-mtg-ref-tick=on`,
   for rung `e9770r-e35000`. `e9771-head` = binary `bins/camvirq-f078a560` (emulators `8198e43`), where these three
   and the AP model `sysv-camv-irq` are defaults, for rungs `e9771r-e36000` / `e9771r-e37000` (E9771):

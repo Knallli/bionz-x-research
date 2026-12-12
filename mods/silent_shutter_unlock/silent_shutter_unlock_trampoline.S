@@ -3,6 +3,13 @@
 #define SILENT_RESUME_VA   0x06dff52d
 #define SILENT_STROBE_VA   0x06dae45a
 #define SILENT_EXC_R0      0xc046
+#define SILENT_NO_DEFINH   1
+#elif defined(TARGET_ILCE7RM4A_113)
+/* ILCE-7RM4A 1.13 libObj.so (ref base 0x0614e000): ExcMgr evaluator +0xc690c0, strobe gate +0xb55352. */
+#define SILENT_RESUME_VA   0x06db70cd
+#define SILENT_STROBE_VA   0x06ca3352
+#define SILENT_EXC_R0      0xc041
+#define SILENT_NO_DEFINH   1
 #elif defined(TARGET_ILCE6400_8257)
 #define SILENT_RESUME_VA   0x0698892d
 #define SILENT_INH_TBL_VA  0x056918b8
@@ -41,7 +48,7 @@ silent_orig_check:
     ldr.w pc, [pc, #0]
     .word SILENT_RESUME_VA
 
-#ifndef TARGET_ILCE7M3_404
+#ifndef SILENT_NO_DEFINH
 .balign 4
 .global silent_get_inh_ref_tbl
 .hidden silent_get_inh_ref_tbl

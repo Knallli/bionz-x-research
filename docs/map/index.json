@@ -82,7 +82,7 @@
     "libmpr": {
       "title": "libmpr.so: the ILCE-6400 2.00 media-processing library",
       "doc": "docs/map/libmpr.md",
-      "reviewed": "2026-12-06",
+      "reviewed": "2026-12-11",
       "evidence_span": "see record index"
     },
     "libobj": {
@@ -968,7 +968,29 @@
         "DMM2783",
         "DMM2784",
         "DMM2785",
-        "DMM2786"
+        "DMM2786",
+        "DMM2787",
+        "DMM2788",
+        "DMM2789",
+        "DMM2790",
+        "DMM2791",
+        "DMM2792",
+        "DMM2793",
+        "DMM2794",
+        "DMM2795",
+        "DMM2796",
+        "DMM2797",
+        "DMM2798",
+        "DMM2799",
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1053,7 +1075,26 @@
         "DMM2783",
         "DMM2784",
         "DMM2785",
-        "DMM2786"
+        "DMM2786",
+        "DMM2788",
+        "DMM2790",
+        "DMM2791",
+        "DMM2792",
+        "DMM2794",
+        "DMM2795",
+        "DMM2796",
+        "DMM2797",
+        "DMM2798",
+        "DMM2799",
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": []
     },
@@ -1080,7 +1121,10 @@
         "DMM33",
         "DMM37",
         "DMM2780A",
-        "DMM2780B"
+        "DMM2780B",
+        "DMM2787",
+        "DMM2789",
+        "DMM2793"
       ],
       "inactive_claims": [
         "DMM05",
@@ -1139,7 +1183,29 @@
         "DMM2783",
         "DMM2784",
         "DMM2785",
-        "DMM2786"
+        "DMM2786",
+        "DMM2787",
+        "DMM2788",
+        "DMM2789",
+        "DMM2790",
+        "DMM2791",
+        "DMM2792",
+        "DMM2793",
+        "DMM2794",
+        "DMM2795",
+        "DMM2796",
+        "DMM2797",
+        "DMM2798",
+        "DMM2799",
+        "DMM2800",
+        "DMM2801",
+        "DMM2802",
+        "DMM2803",
+        "DMM2804",
+        "DMM2805",
+        "DMM2806",
+        "DMM2807",
+        "DMM2808"
       ],
       "inactive_claims": [
         "DMM40",
@@ -1534,11 +1600,14 @@
         "C49",
         "C50",
         "C51",
-        "C52",
-        "C53",
+        "C1896",
+        "C2290",
         "C54"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C52",
+        "C53"
+      ]
     },
     "dev.gpio-buspower": {
       "area": "hardware-live",
@@ -2175,7 +2244,8 @@
         "C2665",
         "C2666",
         "C2667",
-        "C2669"
+        "C2669",
+        "C8169"
       ],
       "inactive_claims": [
         "C7940"
@@ -2958,6 +3028,10 @@
         "C481",
         "C482",
         "C486",
+        "C0894",
+        "C0896",
+        "C0897",
+        "C0898",
         "C5003",
         "C5006",
         "C5008",
@@ -2984,9 +3058,13 @@
         "C8165",
         "C8166",
         "C8167",
-        "C8168"
+        "C8168",
+        "C8170",
+        "C8171"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C0895"
+      ]
     },
     "img.rcraw": {
       "area": "imaging-pipeline",
@@ -3071,6 +3149,7 @@
       "active_claims": [
         "C23",
         "C24",
+        "C0896",
         "C495",
         "C8100",
         "C8101",
@@ -3844,6 +3923,11 @@
       ],
       "anchor": "imaging-pipeline.md#img-opengate-user-space-gates",
       "active_claims": [
+        "C0893",
+        "C0894",
+        "C0896",
+        "C0897",
+        "C0898",
         "C424",
         "C425",
         "C426",
@@ -3855,9 +3939,13 @@
         "C492",
         "C0813-2",
         "C8106",
-        "C8162"
+        "C8162",
+        "C8170",
+        "C8171"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C0895"
+      ]
     },
     "img.s2c-mif-and-pqd-overlay": {
       "area": "imaging-pipeline",
@@ -4433,35 +4521,33 @@
       ],
       "anchor": "libmpr.md#libmpr-so",
       "active_claims": [
-        "MPR01",
-        "MPR02",
-        "MPR03",
-        "MPR04",
+        "MPR1",
+        "MPR2",
+        "MPR3",
+        "MPR4",
         "MPR10",
         "MPR14",
-        "MPR33",
-        "MPR34",
         "MPR35",
-        "MPR41",
-        "MPR42",
+        "MPR36",
+        "MPR37",
         "MPR43",
         "MPR44",
         "MPR45",
         "MPR46",
         "MPR47",
-        "MPR48",
         "MPR49",
+        "MPR50",
+        "MPR51",
         "MPR52",
         "MPR55",
-        "MPR56",
-        "MPR57",
         "MPR58",
         "MPR59",
         "MPR60",
+        "MPR61",
         "MPR62",
         "MPR63",
+        "MPR64",
         "MPR65",
-        "MPR66",
         "MPR67",
         "MPR68",
         "MPR69",
@@ -4469,12 +4555,140 @@
         "MPR71",
         "MPR72",
         "MPR73",
-        "MPR74"
+        "MPR74",
+        "MPR75",
+        "MPR76",
+        "MPR77",
+        "MPR78",
+        "MPR79",
+        "MPR80",
+        "MPR81",
+        "MPR82",
+        "MPR83",
+        "MPR84",
+        "MPR85",
+        "MPR87",
+        "MPR88",
+        "MPR89",
+        "MPR90",
+        "MPR91",
+        "MPR92",
+        "MPR93",
+        "MPR94",
+        "MPR95",
+        "MPR96",
+        "MPR97",
+        "MPR98",
+        "MPR99",
+        "MPR100",
+        "MPR101",
+        "MPR102",
+        "MPR103",
+        "MPR104",
+        "MPR105",
+        "MPR106",
+        "MPR107",
+        "MPR108",
+        "MPR109",
+        "MPR110",
+        "MPR111",
+        "MPR112",
+        "MPR113",
+        "MPR114",
+        "MPR115",
+        "MPR116",
+        "MPR117",
+        "MPR118",
+        "MPR119",
+        "MPR120",
+        "MPR121",
+        "MPR122",
+        "MPR123",
+        "MPR125",
+        "MPR126",
+        "MPR127",
+        "MPR128",
+        "MPR129",
+        "MPR130",
+        "MPR131",
+        "MPR132",
+        "MPR133",
+        "MPR134",
+        "MPR135",
+        "MPR136",
+        "MPR137",
+        "MPR138",
+        "MPR139",
+        "MPR140",
+        "MPR141",
+        "MPR142",
+        "MPR143",
+        "MPR144",
+        "MPR145",
+        "MPR146",
+        "MPR147",
+        "MPR148",
+        "MPR149",
+        "MPR150",
+        "MPR151",
+        "MPR152",
+        "MPR153",
+        "MPR154",
+        "MPR155",
+        "MPR156",
+        "MPR157",
+        "MPR158",
+        "MPR159",
+        "MPR160",
+        "MPR161",
+        "MPR162",
+        "MPR163",
+        "MPR164",
+        "MPR165",
+        "MPR166",
+        "MPR167",
+        "MPR168",
+        "MPR169",
+        "MPR170",
+        "MPR171",
+        "MPR172",
+        "MPR173",
+        "MPR174",
+        "MPR175",
+        "MPR176",
+        "MPR177",
+        "MPR178",
+        "MPR179",
+        "MPR180",
+        "MPR181",
+        "MPR182",
+        "MPR183",
+        "MPR184",
+        "MPR185",
+        "MPR186",
+        "MPR187",
+        "MPR188",
+        "MPR189",
+        "MPR190",
+        "MPR191",
+        "MPR192",
+        "MPR193",
+        "MPR194",
+        "MPR195",
+        "MPR196",
+        "MPR197",
+        "MPR198",
+        "MPR199",
+        "MPR200",
+        "MPR201",
+        "MPR202",
+        "MPR203",
+        "MPR204"
       ],
       "inactive_claims": [
-        "MPR36",
-        "MPR37",
-        "MPR38"
+        "MPR38",
+        "MPR39",
+        "MPR40"
       ]
     },
     "libmpr.camera-build": {
@@ -4489,7 +4703,8 @@
       "anchor": "libmpr.md#libmpr-camera-build",
       "active_claims": [
         "MPR13",
-        "MPR14"
+        "MPR14",
+        "MPR124"
       ],
       "inactive_claims": []
     },
@@ -4505,18 +4720,66 @@
       ],
       "anchor": "libmpr.md#libmpr-shard-map",
       "active_claims": [
-        "MPR01",
-        "MPR33",
-        "MPR34",
+        "MPR1",
         "MPR35",
-        "MPR39",
-        "MPR41"
-      ],
-      "inactive_claims": [
         "MPR36",
         "MPR37",
+        "MPR41",
+        "MPR43",
+        "MPR105",
+        "MPR106",
+        "MPR107",
+        "MPR108",
+        "MPR109",
+        "MPR110",
+        "MPR111",
+        "MPR112",
+        "MPR113",
+        "MPR114",
+        "MPR115",
+        "MPR117",
+        "MPR119",
+        "MPR120",
+        "MPR121",
+        "MPR122",
+        "MPR125",
+        "MPR126",
+        "MPR128",
+        "MPR130",
+        "MPR131",
+        "MPR132",
+        "MPR134",
+        "MPR135",
+        "MPR136",
+        "MPR137",
+        "MPR138",
+        "MPR140",
+        "MPR141",
+        "MPR142",
+        "MPR143",
+        "MPR144",
+        "MPR146",
+        "MPR148",
+        "MPR150",
+        "MPR152",
+        "MPR153",
+        "MPR156",
+        "MPR157",
+        "MPR159",
+        "MPR160",
+        "MPR161",
+        "MPR164",
+        "MPR168",
+        "MPR173",
+        "MPR180",
+        "MPR182",
+        "MPR184"
+      ],
+      "inactive_claims": [
         "MPR38",
-        "MPR40"
+        "MPR39",
+        "MPR40",
+        "MPR42"
       ]
     },
     "libmpr.m9r": {
@@ -4530,14 +4793,61 @@
       ],
       "anchor": "libmpr.md#libmpr-m9r",
       "active_claims": [
-        "MPR05",
-        "MPR06",
-        "MPR39",
-        "MPR41"
+        "MPR5",
+        "MPR6",
+        "MPR41",
+        "MPR43",
+        "MPR105",
+        "MPR106",
+        "MPR107",
+        "MPR108",
+        "MPR109",
+        "MPR111",
+        "MPR114",
+        "MPR115",
+        "MPR117",
+        "MPR119",
+        "MPR120",
+        "MPR121",
+        "MPR125",
+        "MPR127",
+        "MPR128",
+        "MPR129",
+        "MPR130",
+        "MPR132",
+        "MPR134",
+        "MPR135",
+        "MPR136",
+        "MPR137",
+        "MPR138",
+        "MPR140",
+        "MPR141",
+        "MPR142",
+        "MPR143",
+        "MPR144",
+        "MPR146",
+        "MPR150",
+        "MPR155",
+        "MPR159",
+        "MPR160",
+        "MPR162",
+        "MPR165",
+        "MPR166",
+        "MPR169",
+        "MPR171",
+        "MPR172",
+        "MPR174",
+        "MPR175",
+        "MPR176",
+        "MPR179",
+        "MPR183",
+        "MPR185",
+        "MPR187",
+        "MPR188"
       ],
       "inactive_claims": [
-        "MPR38",
-        "MPR40"
+        "MPR40",
+        "MPR42"
       ]
     },
     "libmpr.m2b": {
@@ -4554,20 +4864,38 @@
         "MPR11",
         "MPR12",
         "MPR13",
-        "MPR17",
         "MPR18",
         "MPR19",
-        "MPR26",
-        "MPR30",
+        "MPR28",
         "MPR32",
-        "MPR50",
-        "MPR51",
-        "MPR61",
+        "MPR34",
+        "MPR48",
         "MPR53",
         "MPR54",
-        "MPR64"
+        "MPR56",
+        "MPR57",
+        "MPR66",
+        "MPR119",
+        "MPR120",
+        "MPR123",
+        "MPR124",
+        "MPR133",
+        "MPR137",
+        "MPR139",
+        "MPR145",
+        "MPR147",
+        "MPR149",
+        "MPR151",
+        "MPR152",
+        "MPR154",
+        "MPR165",
+        "MPR181",
+        "MPR187",
+        "MPR188"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "MPR17"
+      ]
     },
     "libmpr.m2d": {
       "area": "libmpr",
@@ -4581,14 +4909,19 @@
       "anchor": "libmpr.md#libmpr-m2d",
       "active_claims": [
         "MPR16",
-        "MPR22",
-        "MPR24",
+        "MPR23",
         "MPR25",
         "MPR27",
         "MPR29",
-        "MPR31"
+        "MPR31",
+        "MPR33",
+        "MPR86",
+        "MPR140"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "MPR22",
+        "MPR26"
+      ]
     },
     "libmpr.m1c": {
       "area": "libmpr",
@@ -4601,7 +4934,8 @@
       ],
       "anchor": "libmpr.md#libmpr-m1c",
       "active_claims": [
-        "MPR23"
+        "MPR24",
+        "MPR158"
       ],
       "inactive_claims": []
     },
@@ -4619,7 +4953,7 @@
         "MPR15",
         "MPR20",
         "MPR21",
-        "MPR28"
+        "MPR30"
       ],
       "inactive_claims": []
     },
@@ -4636,7 +4970,9 @@
       ],
       "anchor": "libmpr.md#libmpr-abi-tables",
       "active_claims": [
-        "MPR02"
+        "MPR2",
+        "MPR118",
+        "MPR155"
       ],
       "inactive_claims": []
     },
@@ -4648,12 +4984,21 @@
       "aliases": [
         "import-providers.json",
         "DT_NEEDED closure",
-        "orphan imports"
+        "orphan imports",
+        "lazy-binding-contracts.jsonl",
+        "_dl_fixup",
+        "_dl_lookup_symbol_x",
+        "__gmon_start__"
       ],
       "anchor": "libmpr.md#libmpr-import-providers",
       "active_claims": [
-        "MPR03",
-        "MPR10"
+        "MPR3",
+        "MPR10",
+        "MPR110",
+        "MPR113",
+        "MPR118",
+        "MPR155",
+        "MPR175"
       ],
       "inactive_claims": []
     },
@@ -4669,7 +5014,12 @@
       ],
       "anchor": "libmpr.md#libmpr-osal-uipc",
       "active_claims": [
-        "MPR07"
+        "MPR7",
+        "MPR116",
+        "MPR126",
+        "MPR131",
+        "MPR163",
+        "MPR169"
       ],
       "inactive_claims": []
     },
@@ -4685,7 +5035,13 @@
       ],
       "anchor": "libmpr.md#libmpr-fea-core",
       "active_claims": [
-        "MPR08"
+        "MPR8",
+        "MPR122",
+        "MPR164",
+        "MPR167",
+        "MPR170",
+        "MPR177",
+        "MPR178"
       ],
       "inactive_claims": []
     },
@@ -4702,8 +5058,12 @@
       ],
       "anchor": "libmpr.md#libmpr-wfs-fileif",
       "active_claims": [
-        "MPR09",
-        "MPR23"
+        "MPR9",
+        "MPR24",
+        "MPR158",
+        "MPR162",
+        "MPR166",
+        "MPR186"
       ],
       "inactive_claims": []
     },
@@ -4719,8 +5079,39 @@
       ],
       "anchor": "libmpr.md#libmpr-function-rows",
       "active_claims": [
-        "MPR05",
-        "MPR06"
+        "MPR5",
+        "MPR6",
+        "MPR106",
+        "MPR112",
+        "MPR114",
+        "MPR115",
+        "MPR122",
+        "MPR126",
+        "MPR130",
+        "MPR131",
+        "MPR134",
+        "MPR136",
+        "MPR138",
+        "MPR141",
+        "MPR142",
+        "MPR144",
+        "MPR150",
+        "MPR156",
+        "MPR157",
+        "MPR164",
+        "MPR169",
+        "MPR172",
+        "MPR173",
+        "MPR177",
+        "MPR178",
+        "MPR180",
+        "MPR181",
+        "MPR182",
+        "MPR183",
+        "MPR185",
+        "MPR186",
+        "MPR187",
+        "MPR188"
       ],
       "inactive_claims": []
     },
@@ -4732,11 +5123,39 @@
       "aliases": [
         "998 tags",
         "elf_tag_xrefs",
-        "[TAG]"
+        "[TAG]",
+        "snprintf",
+        "0x3e93b4",
+        "0x25bb24"
       ],
       "anchor": "libmpr.md#libmpr-tag-strings",
       "active_claims": [
-        "MPR04"
+        "MPR4",
+        "MPR109",
+        "MPR111",
+        "MPR117",
+        "MPR119",
+        "MPR120",
+        "MPR121",
+        "MPR125",
+        "MPR127",
+        "MPR128",
+        "MPR129",
+        "MPR132",
+        "MPR135",
+        "MPR137",
+        "MPR140",
+        "MPR143",
+        "MPR146",
+        "MPR159",
+        "MPR160",
+        "MPR161",
+        "MPR165",
+        "MPR168",
+        "MPR171",
+        "MPR174",
+        "MPR176",
+        "MPR179"
       ],
       "inactive_claims": []
     },
@@ -4752,7 +5171,9 @@
       ],
       "anchor": "libmpr.md#libmpr-im-elf-scope",
       "active_claims": [
-        "MPR10"
+        "MPR10",
+        "MPR110",
+        "MPR113"
       ],
       "inactive_claims": []
     },
@@ -4773,11 +5194,19 @@
         "MPR12",
         "MPR14",
         "MPR16",
-        "MPR17",
         "MPR18",
-        "MPR19"
+        "MPR19",
+        "MPR123",
+        "MPR133",
+        "MPR139",
+        "MPR145",
+        "MPR149",
+        "MPR151",
+        "MPR154"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "MPR17"
+      ]
     },
     "libmpr.tkhd-serializer": {
       "area": "libmpr",
@@ -4794,13 +5223,18 @@
         "MPR11",
         "MPR12",
         "MPR13",
-        "MPR17",
         "MPR18",
-        "MPR26",
-        "MPR30",
-        "MPR32"
+        "MPR28",
+        "MPR32",
+        "MPR34",
+        "MPR123",
+        "MPR124",
+        "MPR139",
+        "MPR151"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "MPR17"
+      ]
     },
     "libmpr.size-gate": {
       "area": "libmpr",
@@ -4834,12 +5268,14 @@
       "active_claims": [
         "MPR11",
         "MPR16",
-        "MPR22",
-        "MPR24",
-        "MPR29",
-        "MPR31"
+        "MPR23",
+        "MPR25",
+        "MPR31",
+        "MPR33"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "MPR22"
+      ]
     },
     "libObj.so": {
       "area": "libobj",
@@ -5159,13 +5595,16 @@
       ],
       "anchor": "menu-touch-ui.md#ui-uxc-menu",
       "active_claims": [
-        "C06",
+        "C0515",
+        "I0515",
         "C07",
         "C09",
         "C17",
         "C29"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C06"
+      ]
     },
     "mod.mtf2-touch": {
       "area": "menu-touch-ui",
@@ -5301,6 +5740,12 @@
         "C41",
         "C51",
         "C9119",
+        "C7R4A_01",
+        "C7R4A_03",
+        "C7R4A_04",
+        "C7R4A_05",
+        "C7R4A_06",
+        "C7R4A_07",
         "C9108",
         "C42",
         "C46",
@@ -5397,8 +5842,10 @@
         "C12",
         "C13",
         "C14",
+        "C0896W",
         "C15",
-        "C24"
+        "C24",
+        "C0894W"
       ],
       "inactive_claims": []
     },
@@ -5460,6 +5907,7 @@
         "C998",
         "C37",
         "C40",
+        "C7R4A_02",
         "C46",
         "C_MODS_A7C_AUTO_EVAL"
       ],
@@ -5516,7 +5964,8 @@
       ],
       "anchor": "mods.md#mod-bitrate-boost",
       "active_claims": [
-        "C25"
+        "C25",
+        "C7R4A_01"
       ],
       "inactive_claims": []
     },
@@ -5536,7 +5985,8 @@
       "active_claims": [
         "C26",
         "C27",
-        "C28"
+        "C28",
+        "C7R4A_01"
       ],
       "inactive_claims": []
     },
@@ -5570,7 +6020,8 @@
       ],
       "anchor": "mods.md#mod-slog3-ext",
       "active_claims": [
-        "C30"
+        "C30",
+        "C7R4A_01"
       ],
       "inactive_claims": []
     },
@@ -5593,6 +6044,24 @@
       "active_claims": [
         "C32",
         "C34"
+      ],
+      "inactive_claims": []
+    },
+    "mod.a5000-mods-menu": {
+      "area": "mods",
+      "name": "ILCE-5000 Mods menu rows (Application tab)",
+      "kind": "module",
+      "address": null,
+      "aliases": [
+        "mods/a5000/mods_menu",
+        "ILCE-5000",
+        "a5000",
+        "viewUnified2 +0x414f70",
+        "viewUnified2 +0x4823ec"
+      ],
+      "anchor": "mods.md#mod-a5000-mods-menu",
+      "active_claims": [
+        "C9383"
       ],
       "inactive_claims": []
     },
@@ -5776,7 +6245,7 @@
       ],
       "anchor": "platform-multidevice.md#platform-bodies",
       "active_claims": [
-        "C01",
+        "C0477",
         "C04",
         "C05",
         "C08",
@@ -5785,7 +6254,9 @@
         "C14",
         "C9106"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C01"
+      ]
     },
     "platform.command-table": {
       "area": "platform-multidevice",
@@ -5795,10 +6266,12 @@
       "aliases": [],
       "anchor": "platform-multidevice.md#platform-command-table",
       "active_claims": [
-        "C02",
+        "C0478",
         "C03"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C02"
+      ]
     },
     "platform.ipc-graph": {
       "area": "platform-multidevice",
@@ -7694,19 +8167,15 @@
         "C9364",
         "C9367",
         "C9368",
-        "C9369",
         "C9370",
         "C9371",
         "C9372",
         "C9373",
         "C9374",
-        "C9375",
         "C9376",
-        "C9377",
-        "C9380",
         "C9381",
         "C9382",
-        "C9383",
+        "C9507",
         "C9384",
         "C9385",
         "C9386",
@@ -7846,7 +8315,11 @@
         "C9160",
         "C9176",
         "C9178",
-        "C9202"
+        "C9202",
+        "C9369",
+        "C9375",
+        "C9377",
+        "C9380"
       ]
     },
     "qemu.a6700-gpe": {
@@ -9369,13 +9842,15 @@
         "SPC16",
         "SPC18",
         "SPC25",
-        "SPC26",
+        "SPC35",
         "SPC28",
-        "SPC30",
+        "SPC36",
         "SPC34"
       ],
       "inactive_claims": [
         "SPC14",
+        "SPC26",
+        "SPC30",
         "SPC32"
       ]
     },
@@ -9687,7 +10162,7 @@
       "active_claims": [
         "C04",
         "C09",
-        "C10",
+        "C0268",
         "C17",
         "C20",
         "C27",
@@ -9696,6 +10171,7 @@
         "C30"
       ],
       "inactive_claims": [
+        "C10",
         "R02"
       ]
     },
@@ -10155,7 +10631,8 @@
       "active_claims": [
         "UXC02",
         "UXC06",
-        "UXC07"
+        "UXC07",
+        "UXC08"
       ],
       "inactive_claims": []
     },
@@ -10208,7 +10685,8 @@
       "active_claims": [
         "UXC05",
         "UXC06",
-        "UXC07"
+        "UXC07",
+        "UXC08"
       ],
       "inactive_claims": []
     },
@@ -10753,12 +11231,14 @@
         "C01",
         "C02",
         "C03",
-        "C04",
+        "C0664",
         "C10",
+        "C0893W",
         "C07",
         "C08"
       ],
       "inactive_claims": [
+        "C04",
         "R01"
       ]
     },
@@ -10774,11 +11254,13 @@
       ],
       "anchor": "wifi-and-remote.md#api-scalarwebapi",
       "active_claims": [
-        "C04",
         "C05",
-        "C06"
+        "C06",
+        "C0664"
       ],
-      "inactive_claims": []
+      "inactive_claims": [
+        "C04"
+      ]
     },
     "proc.camera-shell": {
       "area": "wifi-and-remote",
@@ -10795,7 +11277,26 @@
       ],
       "anchor": "wifi-and-remote.md#proc-camera-shell",
       "active_claims": [
-        "C09"
+        "C09",
+        "C0893W"
+      ],
+      "inactive_claims": []
+    },
+    "fn.im-elf-power-state-writer": {
+      "area": "wifi-and-remote",
+      "name": "im.elf 0x93D8 /sys/power/state writer",
+      "kind": "function",
+      "address": null,
+      "aliases": [
+        "0x93D8",
+        "0x0092014F",
+        "off factor",
+        "pm.ddr_ctrl",
+        "SET_OFF_FACTOR"
+      ],
+      "anchor": "wifi-and-remote.md#fn-im-elf-power-state-writer",
+      "active_claims": [
+        "C0895W"
       ],
       "inactive_claims": []
     },
@@ -13550,6 +14051,13 @@
     ],
     "E0222": [
       {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C0896W",
+        "file": "0222-physical-sd-volume-device-association.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "native-debugger",
         "kind": "claim",
         "id": "C03",
@@ -13910,6 +14418,13 @@
         "kind": "claim",
         "id": "C10",
         "file": "0260-liveview-dispatch-and-wpd-selection.md",
+        "status": "retracted"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
+        "file": "0260-liveview-dispatch-and-wpd-selection.md",
         "status": "verified-offline"
       }
     ],
@@ -13937,6 +14452,13 @@
         "kind": "claim",
         "id": "C10",
         "file": "0263-infraremoteusb-ptp-queue-registration.md",
+        "status": "retracted"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
+        "file": "0263-infraremoteusb-ptp-queue-registration.md",
         "status": "verified-offline"
       }
     ],
@@ -13955,6 +14477,13 @@
         "kind": "claim",
         "id": "C10",
         "file": "0265-ptp-queue-callback-forwards-to-fsm.md",
+        "status": "retracted"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
+        "file": "0265-ptp-queue-callback-forwards-to-fsm.md",
         "status": "verified-offline"
       }
     ],
@@ -13971,6 +14500,13 @@
       {
         "area": "usb-composite",
         "kind": "claim",
+        "id": "C0268",
+        "file": "0267-dispatcher-switch-and-liveview-case.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
         "id": "C28",
         "file": "0267-dispatcher-switch-and-liveview-case.md",
         "status": "verified-offline"
@@ -13982,7 +14518,7 @@
         "kind": "claim",
         "id": "C10",
         "file": "0268-dispatcher-event-table-liveview-17.md",
-        "status": "verified-offline"
+        "status": "retracted"
       }
     ],
     "E0269": [
@@ -13990,6 +14526,13 @@
         "area": "usb-composite",
         "kind": "claim",
         "id": "C10",
+        "file": "0269-liveview-gate-flag.md",
+        "status": "retracted"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
         "file": "0269-liveview-gate-flag.md",
         "status": "verified-offline"
       }
@@ -13999,6 +14542,13 @@
         "area": "usb-composite",
         "kind": "claim",
         "id": "C10",
+        "file": "0270-liveview-flag-internal-param.md",
+        "status": "retracted"
+      },
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
         "file": "0270-liveview-flag-internal-param.md",
         "status": "verified-offline"
       }
@@ -17435,6 +17985,13 @@
         "kind": "claim",
         "id": "C01",
         "file": "0477-bionz-x-platform-map-13-updaters.md",
+        "status": "retracted"
+      },
+      {
+        "area": "platform-multidevice",
+        "kind": "claim",
+        "id": "C0477",
+        "file": "0477-bionz-x-platform-map-13-updaters.md",
         "status": "verified-offline"
       },
       {
@@ -17449,6 +18006,13 @@
         "area": "platform-multidevice",
         "kind": "claim",
         "id": "C02",
+        "file": "0478-movie-eye-af-stored-never-read-platform-wide.md",
+        "status": "retracted"
+      },
+      {
+        "area": "platform-multidevice",
+        "kind": "claim",
+        "id": "C0478",
         "file": "0478-movie-eye-af-stored-never-read-platform-wide.md",
         "status": "verified-offline"
       }
@@ -17467,6 +18031,13 @@
         "area": "platform-multidevice",
         "kind": "claim",
         "id": "C01",
+        "file": "0480-ten-bodies-gain-kernel-symbols-offline.md",
+        "status": "retracted"
+      },
+      {
+        "area": "platform-multidevice",
+        "kind": "claim",
+        "id": "C0477",
         "file": "0480-ten-bodies-gain-kernel-symbols-offline.md",
         "status": "verified-offline"
       }
@@ -17869,6 +18440,13 @@
         "kind": "claim",
         "id": "C06",
         "file": "0511-viewsettingmenu-uxc-and-node-architecture.md",
+        "status": "retracted"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "C0515",
+        "file": "0511-viewsettingmenu-uxc-and-node-architecture.md",
         "status": "verified-offline"
       },
       {
@@ -17885,6 +18463,13 @@
         "kind": "claim",
         "id": "C06",
         "file": "0512-cmnviewsettingproperties-and-setting-node-layout.md",
+        "status": "retracted"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "C0515",
+        "file": "0512-cmnviewsettingproperties-and-setting-node-layout.md",
         "status": "verified-offline"
       }
     ],
@@ -17893,6 +18478,13 @@
         "area": "menu-touch-ui",
         "kind": "claim",
         "id": "C06",
+        "file": "0513-uxc-container-and-string-resource-resolution.md",
+        "status": "retracted"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "C0515",
         "file": "0513-uxc-container-and-string-resource-resolution.md",
         "status": "verified-offline"
       },
@@ -17917,6 +18509,13 @@
         "kind": "claim",
         "id": "C06",
         "file": "0514-viewsettingmenu-node-tree-reconstruction.md",
+        "status": "retracted"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "C0515",
+        "file": "0514-viewsettingmenu-node-tree-reconstruction.md",
         "status": "verified-offline"
       }
     ],
@@ -17926,7 +18525,21 @@
         "kind": "claim",
         "id": "C06",
         "file": "0515-complete-menu-tree-modes-and-modification-contracts.md",
+        "status": "retracted"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "C0515",
+        "file": "0515-complete-menu-tree-modes-and-modification-contracts.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "menu-touch-ui",
+        "kind": "claim",
+        "id": "I0515",
+        "file": "0515-complete-menu-tree-modes-and-modification-contracts.md",
+        "status": "inference"
       }
     ],
     "E0516": [
@@ -18070,6 +18683,13 @@
         "area": "qemu-a6400",
         "kind": "claim",
         "id": "C02",
+        "file": "0525-qemu-a6400-ulogio-queue-unblocks-appframework.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0895W",
         "file": "0525-qemu-a6400-ulogio-queue-unblocks-appframework.md",
         "status": "verified-offline"
       }
@@ -19989,6 +20609,13 @@
         "kind": "claim",
         "id": "C04",
         "file": "0658-wifi-scalarwebapi-and-its-missing-settings.md",
+        "status": "retracted"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0664",
+        "file": "0658-wifi-scalarwebapi-and-its-missing-settings.md",
         "status": "verified-physical"
       }
     ],
@@ -19997,6 +20624,13 @@
         "area": "wifi-and-remote",
         "kind": "claim",
         "id": "C04",
+        "file": "0659-camera-advertises-47-of-221-methods.md",
+        "status": "retracted"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0664",
         "file": "0659-camera-advertises-47-of-221-methods.md",
         "status": "verified-physical"
       }
@@ -20048,6 +20682,13 @@
         "area": "wifi-and-remote",
         "kind": "claim",
         "id": "C06",
+        "file": "0664-shutter-works-drive-mode-decides.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0664",
         "file": "0664-shutter-works-drive-mode-decides.md",
         "status": "verified-physical"
       }
@@ -20811,6 +21452,13 @@
         "status": "verified-offline"
       },
       {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C0896W",
+        "file": "0757-opengate-a1-captured-libmpr-hooks-and-fast-loop-kit.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6400",
         "kind": "claim",
         "id": "C28",
@@ -21174,6 +21822,13 @@
       }
     ],
     "E0786": [
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C0894W",
+        "file": "0786-qemu-f01-packaged-fsys-media-flows.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6400",
         "kind": "claim",
@@ -21635,6 +22290,13 @@
         "id": "C08",
         "file": "0799-ilce-7m3-avcam-suspend-ter-tsk-stall-and-power-lever-chain.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0895W",
+        "file": "0799-ilce-7m3-avcam-suspend-ter-tsk-stall-and-power-lever-chain.md",
+        "status": "verified-offline"
       }
     ],
     "E0800": [
@@ -21747,7 +22409,7 @@
         "kind": "claim",
         "id": "MPR17",
         "file": "0803-a6400-frame-size-gates-capability-gate-sgc0-timing.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "libmpr",
@@ -22053,6 +22715,13 @@
       {
         "area": "imaging-pipeline",
         "kind": "claim",
+        "id": "C0893",
+        "file": "0813-a6400-camera-lab-opengate-hd-m10-and-tkhd-writers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
         "id": "C0813",
         "file": "0813-a6400-camera-lab-opengate-hd-m10-and-tkhd-writers.md",
         "status": "verified-physical"
@@ -22076,18 +22745,12 @@
         "kind": "claim",
         "id": "MPR17",
         "file": "0813-a6400-camera-lab-opengate-hd-m10-and-tkhd-writers.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "libmpr",
         "kind": "frontier",
         "id": "F01",
-        "file": "0813-a6400-camera-lab-opengate-hd-m10-and-tkhd-writers.md"
-      },
-      {
-        "area": "libmpr",
-        "kind": "frontier",
-        "id": "F02",
         "file": "0813-a6400-camera-lab-opengate-hd-m10-and-tkhd-writers.md"
       },
       {
@@ -22143,6 +22806,13 @@
       {
         "area": "imaging-pipeline",
         "kind": "claim",
+        "id": "C0893",
+        "file": "0814-a6400-opengate-longterm-hd32-10bit-and-tkhd-unicorn.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
         "id": "C8106",
         "file": "0814-a6400-opengate-longterm-hd32-10bit-and-tkhd-unicorn.md",
         "status": "verified-offline"
@@ -22159,18 +22829,12 @@
         "kind": "claim",
         "id": "MPR17",
         "file": "0814-a6400-opengate-longterm-hd32-10bit-and-tkhd-unicorn.md",
-        "status": "open"
+        "status": "retracted"
       },
       {
         "area": "libmpr",
         "kind": "frontier",
         "id": "F01",
-        "file": "0814-a6400-opengate-longterm-hd32-10bit-and-tkhd-unicorn.md"
-      },
-      {
-        "area": "libmpr",
-        "kind": "frontier",
-        "id": "F02",
         "file": "0814-a6400-opengate-longterm-hd32-10bit-and-tkhd-unicorn.md"
       }
     ],
@@ -23004,14 +23668,21 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR24",
+        "id": "MPR25",
         "file": "0848-libmpr-cross-body-m2d-encoder-parameters.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR25",
+        "id": "MPR26",
+        "file": "0848-libmpr-cross-body-m2d-encoder-parameters.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR27",
         "file": "0848-libmpr-cross-body-m2d-encoder-parameters.md",
         "status": "verified-offline"
       },
@@ -23142,7 +23813,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR26",
+        "id": "MPR28",
         "file": "0854-libmpr-m2b-tkhd-candidate-trace-and-fixed16-scan.md",
         "status": "verified-offline"
       },
@@ -23150,12 +23821,6 @@
         "area": "libmpr",
         "kind": "frontier",
         "id": "F01",
-        "file": "0854-libmpr-m2b-tkhd-candidate-trace-and-fixed16-scan.md"
-      },
-      {
-        "area": "libmpr",
-        "kind": "frontier",
-        "id": "F02",
         "file": "0854-libmpr-m2b-tkhd-candidate-trace-and-fixed16-scan.md"
       }
     ],
@@ -23177,14 +23842,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR27",
+        "id": "MPR29",
         "file": "0855-libmpr-gate6-cross-body-and-m2c-resolution-numbering.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR28",
+        "id": "MPR30",
         "file": "0855-libmpr-gate6-cross-body-and-m2c-resolution-numbering.md",
         "status": "verified-offline"
       },
@@ -23458,14 +24123,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR29",
+        "id": "MPR31",
         "file": "0865-libmpr-tkhd-clip-close-writer-enc-start-trace-and-a7c-m2d.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR30",
+        "id": "MPR32",
         "file": "0865-libmpr-tkhd-clip-close-writer-enc-start-trace-and-a7c-m2d.md",
         "status": "verified-offline"
       },
@@ -23517,20 +24182,27 @@
         "id": "C967",
         "file": "0866-ilce-7m3-404-slot2-card-reader-and-preload-loader-not-reached-after-resume.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0895W",
+        "file": "0866-ilce-7m3-404-slot2-card-reader-and-preload-loader-not-reached-after-resume.md",
+        "status": "verified-offline"
       }
     ],
     "E0867": [
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR31",
+        "id": "MPR33",
         "file": "0867-libmpr-zve10-5th-body-m2d-gate6-and-tkhd-caller-trace.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR32",
+        "id": "MPR34",
         "file": "0867-libmpr-zve10-5th-body-m2d-gate6-and-tkhd-caller-trace.md",
         "status": "verified-offline"
       },
@@ -23597,7 +24269,7 @@
         "kind": "claim",
         "id": "SPC26",
         "file": "0869-spica-p2a-dual-stripe-p2b-ycpin-callers-and-p1c-tap-copy-decode.md",
-        "status": "verified-offline"
+        "status": "retracted"
       },
       {
         "area": "spica",
@@ -23768,6 +24440,13 @@
         "kind": "claim",
         "id": "SPC30",
         "file": "0874-spica-p1a-p1b-p2a-register-and-function-decode.md",
+        "status": "retracted"
+      },
+      {
+        "area": "spica",
+        "kind": "claim",
+        "id": "SPC36",
+        "file": "0874-spica-p1a-p1b-p2a-register-and-function-decode.md",
         "status": "verified-offline"
       },
       {
@@ -23782,21 +24461,21 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR33",
-        "file": "0875-libmpr-imports-tags-and-export-function-census.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "libmpr",
-        "kind": "claim",
-        "id": "MPR34",
-        "file": "0875-libmpr-imports-tags-and-export-function-census.md",
-        "status": "verified-offline"
-      },
-      {
-        "area": "libmpr",
-        "kind": "claim",
         "id": "MPR35",
+        "file": "0875-libmpr-imports-tags-and-export-function-census.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR36",
+        "file": "0875-libmpr-imports-tags-and-export-function-census.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR37",
         "file": "0875-libmpr-imports-tags-and-export-function-census.md",
         "status": "verified-offline"
       }
@@ -23935,20 +24614,6 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR36",
-        "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
-        "status": "retracted"
-      },
-      {
-        "area": "libmpr",
-        "kind": "claim",
-        "id": "MPR37",
-        "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
-        "status": "retracted"
-      },
-      {
-        "area": "libmpr",
-        "kind": "claim",
         "id": "MPR38",
         "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
         "status": "retracted"
@@ -23956,7 +24621,21 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR41",
+        "id": "MPR39",
+        "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR40",
+        "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR43",
         "file": "0882-libmpr-spec-ready-consolidation-and-m9r-guardrail-ceiling.md",
         "status": "verified-offline"
       }
@@ -24004,21 +24683,35 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR39",
+        "id": "MPR41",
         "file": "0885-libmpr-unicorn-object-replay-and-capstone-m9r-ledger.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR40",
+        "id": "MPR42",
         "file": "0885-libmpr-unicorn-object-replay-and-capstone-m9r-ledger.md",
         "status": "retracted"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR41",
+        "id": "MPR43",
+        "file": "0885-libmpr-unicorn-object-replay-and-capstone-m9r-ledger.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR115",
+        "file": "0885-libmpr-unicorn-object-replay-and-capstone-m9r-ledger.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR172",
         "file": "0885-libmpr-unicorn-object-replay-and-capstone-m9r-ledger.md",
         "status": "verified-offline"
       }
@@ -24034,7 +24727,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR41",
+        "id": "MPR43",
         "file": "0886-tier1-strict-bar-grade-recalibration.md",
         "status": "verified-offline"
       },
@@ -24149,6 +24842,294 @@
         "kind": "frontier",
         "id": "F2",
         "file": "0892-ilce-7c-203-self-timer-and-media-output.md"
+      }
+    ],
+    "E0893": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0893",
+        "file": "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0894",
+        "file": "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR124",
+        "file": "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR139",
+        "file": "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_01",
+        "file": "0893-ilce-7rm4a-113-avcam-libobj-libmpr-mod-ports.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0893W",
+        "file": "0893-busybox-shell-and-wifi-tools-on-ilce-6400-8260.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0894": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0894",
+        "file": "0894-a6400-opengate-v3-unified-smod-qemu-e2e.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0895",
+        "file": "0894-a6400-opengate-v3-unified-smod-qemu-e2e.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR124",
+        "file": "0894-a6400-opengate-v3-unified-smod-qemu-e2e.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "0894-a6400-opengate-v3-unified-smod-qemu-e2e.md"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_02",
+        "file": "0894-ilce-7rm4a-113-filmsimulations-target-profile.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C0894W",
+        "file": "0894-wifisync-capture-hook-fires-in-qemu-on-ilce-6400-8260.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0895": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0895",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md",
+        "status": "retracted"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0896",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C8170",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C8171",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR124",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_03",
+        "file": "0895-ilce-7rm4a-113-jiritsu-set-file2-first-install-route-candidate.md",
+        "status": "inference"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0895W",
+        "file": "0895-ilce-6400-8260-power-switch-off-is-suspend-to-ram-with-ddr-self-refresh.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0896": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0896",
+        "file": "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0897",
+        "file": "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C8171",
+        "file": "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR124",
+        "file": "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C0896W",
+        "file": "0896-qemu-8260-fsys-drive-table-layout-and-letter-order.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_04",
+        "file": "0896-ilce-7rm4a-113-volatile-ram-route-in-qemu.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0897": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0897",
+        "file": "0897-a6400-opengate-5k1-v3-smooth-24p.md",
+        "status": "verified-physical"
+      },
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0898",
+        "file": "0897-a6400-opengate-5k1-v3-smooth-24p.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_05",
+        "file": "0897-ilce-7rm4a-113-jiritsu-command-code-map.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0898": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C0898",
+        "file": "0898-a6400-opengate-4k-camcore-smooth-24p.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_06",
+        "file": "0898-ilce-7rm4a-113-jiritsu-mode-gate-and-service-auth.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0899": [
+      {
+        "area": "mods",
+        "kind": "claim",
+        "id": "C7R4A_07",
+        "file": "0899-ilce-7rm4a-113-card-route-run-installer-and-qemu-revalidation.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0900": [
+      {
+        "area": "usb-composite",
+        "kind": "claim",
+        "id": "C0268",
+        "file": "0900-infraremote-live-view-dispatcher-slot.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E0901": [
+      {
+        "area": "spica",
+        "kind": "claim",
+        "id": "SPC35",
+        "file": "0901-yc-clamp-diagnostic-arguments.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "spica",
+        "kind": "claim",
+        "id": "SPC36",
+        "file": "0901-yc-clamp-diagnostic-arguments.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "spica",
+        "kind": "frontier",
+        "id": "F03",
+        "file": "0901-yc-clamp-diagnostic-arguments.md"
+      }
+    ],
+    "E0902": [
+      {
+        "area": "imaging-pipeline",
+        "kind": "claim",
+        "id": "C8169",
+        "file": "0902-zve10-chroma-grid-entry-and-tables.md",
+        "status": "verified-offline"
       }
     ],
     "E1777": [
@@ -25548,6 +26529,13 @@
         "kind": "claim",
         "id": "C53",
         "file": "1880-avcam-live-service-table-irq-routing-and-build-identity.md",
+        "status": "retracted"
+      },
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C2290",
+        "file": "1880-avcam-live-service-table-irq-routing-and-build-identity.md",
         "status": "verified-physical"
       },
       {
@@ -25824,6 +26812,13 @@
         "kind": "claim",
         "id": "C52",
         "file": "1895-avcam-service-thunks-config-roots-live-tasks-and-avlog-state.md",
+        "status": "retracted"
+      },
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C1896",
+        "file": "1895-avcam-service-thunks-config-roots-live-tasks-and-avlog-state.md",
         "status": "verified-physical"
       },
       {
@@ -25839,6 +26834,13 @@
         "area": "hardware-live",
         "kind": "claim",
         "id": "C52",
+        "file": "1896-avcam-mode-differential-tasks-and-irqs.md",
+        "status": "retracted"
+      },
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C1896",
         "file": "1896-avcam-mode-differential-tasks-and-irqs.md",
         "status": "verified-physical"
       }
@@ -29695,6 +30697,13 @@
         "kind": "claim",
         "id": "C53",
         "file": "2172-avcam-live-msc-oracle-and-mmio-baseline.md",
+        "status": "retracted"
+      },
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C2290",
+        "file": "2172-avcam-live-msc-oracle-and-mmio-baseline.md",
         "status": "verified-physical"
       },
       {
@@ -31427,6 +32436,13 @@
         "kind": "claim",
         "id": "C53",
         "file": "2290-avcam-live-msc-oracle-and-mmio-baseline.md",
+        "status": "retracted"
+      },
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C2290",
+        "file": "2290-avcam-live-msc-oracle-and-mmio-baseline.md",
         "status": "verified-physical"
       },
       {
@@ -31438,6 +32454,13 @@
       }
     ],
     "E2291": [
+      {
+        "area": "hardware-live",
+        "kind": "claim",
+        "id": "C2290",
+        "file": "2291-avcam-live-msc-vs-liveview-mmio-diff-and-pointers.md",
+        "status": "verified-physical"
+      },
       {
         "area": "hardware-live",
         "kind": "claim",
@@ -37154,14 +38177,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR01",
+        "id": "MPR1",
         "file": "2741-libmpr-libobj-import-providers.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR03",
+        "id": "MPR3",
         "file": "2741-libmpr-libobj-import-providers.md",
         "status": "verified-offline"
       },
@@ -37169,6 +38192,13 @@
         "area": "libmpr",
         "kind": "claim",
         "id": "MPR10",
+        "file": "2741-libmpr-libobj-import-providers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR155",
         "file": "2741-libmpr-libobj-import-providers.md",
         "status": "verified-offline"
       },
@@ -37218,21 +38248,77 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR01",
+        "id": "MPR1",
         "file": "2742-libmpr-libobj-tag-string-xrefs.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR04",
+        "id": "MPR4",
         "file": "2742-libmpr-libobj-tag-string-xrefs.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR34",
+        "id": "MPR36",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR117",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR119",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR120",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR125",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR128",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR132",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR165",
+        "file": "2742-libmpr-libobj-tag-string-xrefs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR179",
         "file": "2742-libmpr-libobj-tag-string-xrefs.md",
         "status": "verified-offline"
       },
@@ -37351,21 +38437,21 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR01",
+        "id": "MPR1",
         "file": "2746-libmpr-libobj-init-array-and-plt-abi-tables.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR02",
+        "id": "MPR2",
         "file": "2746-libmpr-libobj-init-array-and-plt-abi-tables.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR03",
+        "id": "MPR3",
         "file": "2746-libmpr-libobj-init-array-and-plt-abi-tables.md",
         "status": "verified-offline"
       }
@@ -37381,28 +38467,56 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR01",
+        "id": "MPR1",
         "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR07",
+        "id": "MPR7",
         "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR08",
+        "id": "MPR8",
         "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
         "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR09",
+        "id": "MPR9",
+        "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR116",
+        "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR158",
+        "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR167",
+        "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR170",
         "file": "2747-libmpr-osal-uipc-feacore-lifecycle-wfs-fileif-abi.md",
         "status": "verified-offline"
       },
@@ -37476,6 +38590,48 @@
         "id": "C1254",
         "file": "2749-libmpr-libobj-linked-export-replay.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR112",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR122",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR142",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR152",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR156",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR157",
+        "file": "2749-libmpr-libobj-linked-export-replay.md",
+        "status": "verified-offline"
       }
     ],
     "E2751": [
@@ -37517,7 +38673,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR05",
+        "id": "MPR5",
         "file": "2751-libmpr-libobj-linked-internal-row-replay.md",
         "status": "verified-offline"
       },
@@ -37546,7 +38702,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR03",
+        "id": "MPR3",
         "file": "2752-libmpr-im-elf-process-scope-import-providers.md",
         "status": "verified-offline"
       },
@@ -37554,6 +38710,27 @@
         "area": "libmpr",
         "kind": "claim",
         "id": "MPR10",
+        "file": "2752-libmpr-im-elf-process-scope-import-providers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR110",
+        "file": "2752-libmpr-im-elf-process-scope-import-providers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR113",
+        "file": "2752-libmpr-im-elf-process-scope-import-providers.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR118",
         "file": "2752-libmpr-im-elf-process-scope-import-providers.md",
         "status": "verified-offline"
       },
@@ -37589,7 +38766,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR06",
+        "id": "MPR6",
+        "file": "2753-libmpr-tail-branch-entry-witnesses.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR114",
         "file": "2753-libmpr-tail-branch-entry-witnesses.md",
         "status": "verified-offline"
       },
@@ -37659,6 +38843,20 @@
         "id": "C1256",
         "file": "2756-libmpr-libobj-tag-strings-in-code-loaded-tables.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR108",
+        "file": "2756-libmpr-libobj-tag-strings-in-code-loaded-tables.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR121",
+        "file": "2756-libmpr-libobj-tag-strings-in-code-loaded-tables.md",
+        "status": "verified-offline"
       }
     ],
     "E2757": [
@@ -37704,6 +38902,13 @@
         "area": "wifi-and-remote",
         "kind": "claim",
         "id": "C08",
+        "file": "2760-wifisync-power-save-suspend-dead-wifi-chip-and-pre-suspend-teardown.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "wifi-and-remote",
+        "kind": "claim",
+        "id": "C0895W",
         "file": "2760-wifisync-power-save-suspend-dead-wifi-chip-and-pre-suspend-teardown.md",
         "status": "verified-offline"
       },
@@ -37940,6 +39145,204 @@
         "status": "verified-offline"
       }
     ],
+    "E2787": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2787",
+        "file": "2787-idtdmm-d2b-avcam-allocnew-selector-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2788": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2788",
+        "file": "2788-idtdmm-d2b-avcam-allocnewwait-receive-loop-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2789": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2789",
+        "file": "2789-idtdmm-d2b-avcam-allocnewwait-selector-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2790": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2790",
+        "file": "2790-idtdmm-d2b-avcam-allocnewwait-switch-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2791": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2791",
+        "file": "2791-idtdmm-d2b-avcam-mode0-open-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2792": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2792",
+        "file": "2792-idtdmm-d2b-avcam-mode0-selector-open-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2793": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2793",
+        "file": "2793-idtdmm-d2b-avcam-setallocrule-rule-gated-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2794": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2794",
+        "file": "2794-idtdmm-d2b-avcam-sync-allocnew-wrapper-grants-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2795": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2795",
+        "file": "2795-idtdmm-d2b-avcam-sync-allocnew-wrappers-0x637038a0-0x637034dc.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2796": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2796",
+        "file": "2796-idtdmm-d2b-avcam-sync-allocnew-fixed-and-register-r1-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2797": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2797",
+        "file": "2797-idtdmm-d2b-avcam-sync-allocnew-zero-proven-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2798": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2798",
+        "file": "2798-idtdmm-d2b-libmprctrl-unit-tables-message-replay.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2799": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2799",
+        "file": "2799-idtdmm-d2b-libobj-libinframakescenario-dmmaccess-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2800": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2800",
+        "file": "2800-idtdmm-d2b-userspace-own-builder-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2801": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2801",
+        "file": "2801-idtdmm-d2b-avcam-sync-allocnew-builders-0x63c16054-0x63c13d48.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2802": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2802",
+        "file": "2802-idtdmm-d2b-avcam-direct-allocnewwait-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2803": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2803",
+        "file": "2803-idtdmm-d2b-avcam-rendezvous-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2804": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2804",
+        "file": "2804-idtdmm-d2b-avcam-unit-switch-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2805": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2805",
+        "file": "2805-idtdmm-d2b-libobj-allocunit-builder-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2806": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2806",
+        "file": "2806-idtdmm-d2b-libobj-chain-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2807": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2807",
+        "file": "2807-idtdmm-d2b-avcam-register-site-grants.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2808": [
+      {
+        "area": "dmm-idt",
+        "kind": "claim",
+        "id": "DMM2808",
+        "file": "2808-idtdmm-d2b-missed-userspace-builder-grants.md",
+        "status": "verified-offline"
+      }
+    ],
     "E2830": [
       {
         "area": "imaging-pipeline",
@@ -38110,13 +39513,27 @@
         "id": "MPR13",
         "file": "2881-libmpr-tkhd-dimension-offsets.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR123",
+        "file": "2881-libmpr-tkhd-dimension-offsets.md",
+        "status": "verified-offline"
       }
     ],
     "E2882": [
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR25",
+        "id": "MPR26",
+        "file": "2882-libmpr-codec-selector-replay.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR27",
         "file": "2882-libmpr-codec-selector-replay.md",
         "status": "verified-offline"
       }
@@ -38125,7 +39542,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR42",
+        "id": "MPR44",
         "file": "2883-libmpr-mxf-ifo-format-properties.md",
         "status": "verified-offline"
       }
@@ -38134,7 +39551,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR43",
+        "id": "MPR45",
         "file": "2884-mprif-rec-target-handoff.md",
         "status": "verified-offline"
       }
@@ -38143,7 +39560,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR44",
+        "id": "MPR46",
         "file": "2885-mprfileif-write-seek-dispatch.md",
         "status": "verified-offline"
       }
@@ -38152,7 +39569,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR45",
+        "id": "MPR47",
         "file": "2886-movieplayer-command-dispatch.md",
         "status": "verified-offline"
       }
@@ -38161,7 +39578,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR46",
+        "id": "MPR49",
         "file": "2887-mprif-api-log-headers.md",
         "status": "verified-offline"
       }
@@ -38170,7 +39587,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR47",
+        "id": "MPR50",
         "file": "2888-avimmgrif-structure-timecode-results.md",
         "status": "verified-offline"
       }
@@ -38179,7 +39596,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR48",
+        "id": "MPR51",
         "file": "2889-ifo-tv-system-fields.md",
         "status": "verified-offline"
       }
@@ -38188,7 +39605,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR49",
+        "id": "MPR52",
         "file": "2890-mprmon-display-enum-bounds.md",
         "status": "verified-offline"
       }
@@ -38204,7 +39621,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR50",
+        "id": "MPR48",
         "file": "2891-avc1-ifo-field-direction.md",
         "status": "verified-offline"
       }
@@ -38213,7 +39630,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR61",
+        "id": "MPR54",
+        "file": "2892-visual-sample-entry-dimensions.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR123",
         "file": "2892-visual-sample-entry-dimensions.md",
         "status": "verified-offline"
       }
@@ -38222,7 +39646,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR52",
+        "id": "MPR55",
         "file": "2893-ifo-frame-rate-namespaces.md",
         "status": "verified-offline"
       }
@@ -38238,7 +39662,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR53",
+        "id": "MPR56",
+        "file": "2894-visual-entry-descriptor-producer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR133",
         "file": "2894-visual-entry-descriptor-producer.md",
         "status": "verified-offline"
       }
@@ -38247,7 +39678,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR54",
+        "id": "MPR57",
         "file": "2895-visual-descriptor-input-layouts.md",
         "status": "verified-offline"
       }
@@ -38256,7 +39687,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR55",
+        "id": "MPR58",
         "file": "2896-encstart-geometry-packet.md",
         "status": "verified-offline"
       }
@@ -38265,7 +39696,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR56",
+        "id": "MPR59",
+        "file": "2897-playback-metadata-flags.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR138",
         "file": "2897-playback-metadata-flags.md",
         "status": "verified-offline"
       }
@@ -38274,7 +39712,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR57",
+        "id": "MPR60",
         "file": "2898-mprif-record-parameter-boundaries.md",
         "status": "verified-offline"
       }
@@ -38283,7 +39721,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR58",
+        "id": "MPR61",
         "file": "2899-file-read-size-stat-output.md",
         "status": "verified-offline"
       }
@@ -38292,7 +39730,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR59",
+        "id": "MPR62",
         "file": "2900-ifo-clip-status-protect-info.md",
         "status": "verified-offline"
       }
@@ -38301,7 +39739,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR60",
+        "id": "MPR63",
         "file": "2901-highlight-status-and-dubbing-errors.md",
         "status": "verified-offline"
       }
@@ -38310,7 +39748,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR62",
+        "id": "MPR64",
         "file": "2902-monitor-quality-color-still-aspect.md",
         "status": "verified-offline"
       }
@@ -38319,7 +39757,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR63",
+        "id": "MPR65",
         "file": "2903-avchd-m2ps-date-gps-handoffs.md",
         "status": "verified-offline"
       }
@@ -38328,7 +39766,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR65",
+        "id": "MPR67",
         "file": "2904-encoder-dispatch-lengths.md",
         "status": "verified-offline"
       }
@@ -38337,7 +39775,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR66",
+        "id": "MPR68",
         "file": "2905-planning-metadata-dispatch.md",
         "status": "verified-offline"
       }
@@ -38346,7 +39784,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR67",
+        "id": "MPR69",
         "file": "2906-audio-decoder-request-layouts.md",
         "status": "verified-offline"
       }
@@ -38355,7 +39793,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR68",
+        "id": "MPR70",
         "file": "2907-record-aspect-definition-setters.md",
         "status": "verified-offline"
       }
@@ -38364,7 +39802,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR69",
+        "id": "MPR71",
         "file": "2908-record-color-depth-quality.md",
         "status": "verified-offline"
       }
@@ -38373,7 +39811,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR70",
+        "id": "MPR72",
         "file": "2909-movie-inhibition-remain-requests.md",
         "status": "verified-offline"
       }
@@ -38382,7 +39820,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR71",
+        "id": "MPR73",
         "file": "2910-avchd-m2ps-content-extents.md",
         "status": "verified-offline"
       }
@@ -38391,7 +39829,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR72",
+        "id": "MPR74",
         "file": "2911-still-playback-geometry-layouts.md",
         "status": "verified-offline"
       }
@@ -38400,7 +39838,14 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR73",
+        "id": "MPR75",
+        "file": "2912-mp4-auto-divided-group-request.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR181",
         "file": "2912-mp4-auto-divided-group-request.md",
         "status": "verified-offline"
       }
@@ -38409,8 +39854,409 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR74",
+        "id": "MPR76",
         "file": "2913-record-scan-crank-xvycc.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2914": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR77",
+        "file": "2914-record-source-date-face.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2915": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR78",
+        "file": "2915-loop-recording-division-settings.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2916": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR79",
+        "file": "2916-encoder-geometry-selector-returns.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2917": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR23",
+        "file": "2917-encopen-geometry-helper-return.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR27",
+        "file": "2917-encopen-geometry-helper-return.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR80",
+        "file": "2917-encopen-geometry-helper-return.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2918": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR81",
+        "file": "2918-encoder-packet-copy-fields.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2919": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR82",
+        "file": "2919-encoder-slot-seven-headers.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2920": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR83",
+        "file": "2920-media-status-repair-routing.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2921": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR84",
+        "file": "2921-monitor-encoder-aspect-crosscheck.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2922": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR85",
+        "file": "2922-proxy-substream-cache.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2923": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR87",
+        "file": "2923-encstart-media-aspect-override.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2924": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR88",
+        "file": "2924-mxf-geometry-format-conversions.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2925": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR89",
+        "file": "2925-content-aspect-clip-round-trips.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2926": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR90",
+        "file": "2926-mxf-frame-rate-selector-domains.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2927": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR91",
+        "file": "2927-mxf-clip-status-shotmark.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2928": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR92",
+        "file": "2928-flashlib-type-length-padding.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2929": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR93",
+        "file": "2929-media-timecode-salvage-dispatch.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2930": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR94",
+        "file": "2930-resume-entry-playback-request.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2931": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR95",
+        "file": "2931-mxf-resolution-color-branch.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2932": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR96",
+        "file": "2932-mixed-target-recording-setters.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2933": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR97",
+        "file": "2933-clip-media-status-translation.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2934": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR98",
+        "file": "2934-playback-speed-clip-pairs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2935": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR99",
+        "file": "2935-recording-monitor-bounds.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2936": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR100",
+        "file": "2936-division-registration-arguments.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2937": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR101",
+        "file": "2937-mxf-action-essence-mark-copy.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2938": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR102",
+        "file": "2938-encoder-lifecycle-status-routing.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2939": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR103",
+        "file": "2939-gamma-primaries-selector-domains.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2940": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR104",
+        "file": "2940-codec-still-monitor-selectors.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2941": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR189",
+        "file": "2941-clip-mark-protection-rating.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2942": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR190",
+        "file": "2942-still-recording-capacity-media-handles.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2944": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR191",
+        "file": "2944-chapter-recovery-child-recording.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2945": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR192",
+        "file": "2945-flash-initial-value-status.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2946": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR193",
+        "file": "2946-mp4-xavc-gps-date-validity.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2947": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR194",
+        "file": "2947-proxy-table-content-codec.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2948": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR195",
+        "file": "2948-still-playback-metadata-outputs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2949": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR196",
+        "file": "2949-folder-query-entry-id-layout.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2950": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR197",
+        "file": "2950-audio-decoder-lifecycle-notifications.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2951": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR198",
+        "file": "2951-avchd-m2ps-folder-date-inputs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2952": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR199",
+        "file": "2952-chapter-dubbing-end-position-flags.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2953": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR200",
+        "file": "2953-capacity-query-dispatch-slots.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2954": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR201",
+        "file": "2954-movie-capacity-geometry-forwarding.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2955": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR202",
+        "file": "2955-dual-record-cache-capacity-slots.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2956": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR203",
+        "file": "2956-dubbing-callback-status-payload.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E2957": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR204",
+        "file": "2957-folder-creation-date-lookups.md",
         "status": "verified-offline"
       }
     ],
@@ -54140,14 +55986,15 @@
       },
       {
         "area": "libmpr",
-        "kind": "frontier",
-        "id": "F01",
-        "file": "9568-libmpr-mp4-box-writer-chain.md"
+        "kind": "claim",
+        "id": "MPR123",
+        "file": "9568-libmpr-mp4-box-writer-chain.md",
+        "status": "verified-offline"
       },
       {
         "area": "libmpr",
         "kind": "frontier",
-        "id": "F02",
+        "id": "F01",
         "file": "9568-libmpr-mp4-box-writer-chain.md"
       }
     ],
@@ -54185,6 +56032,13 @@
         "kind": "claim",
         "id": "MPR22",
         "file": "9570-libmpr-encoder-picture-size-quality-encopen.md",
+        "status": "retracted"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR23",
+        "file": "9570-libmpr-encoder-picture-size-quality-encopen.md",
         "status": "verified-offline"
       },
       {
@@ -54204,7 +56058,28 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR23",
+        "id": "MPR24",
+        "file": "9571-libmpr-m1c-handle-list-fileif-dispatch.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR158",
+        "file": "9571-libmpr-m1c-handle-list-fileif-dispatch.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR162",
+        "file": "9571-libmpr-m1c-handle-list-fileif-dispatch.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR186",
         "file": "9571-libmpr-m1c-handle-list-fileif-dispatch.md",
         "status": "verified-offline"
       },
@@ -54219,7 +56094,7 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR51",
+        "id": "MPR53",
         "file": "9572-libmpr-m2b-mp4filelib-localcache-codec-tags.md",
         "status": "verified-offline"
       },
@@ -55716,12 +57591,19 @@
       {
         "area": "libmpr",
         "kind": "claim",
-        "id": "MPR64",
+        "id": "MPR66",
         "file": "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md",
         "status": "verified-offline"
       }
     ],
     "E9632": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR86",
+        "file": "9632-libmpr-m2d-video-codec-tags.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -55755,6 +57637,13 @@
         "kind": "frontier",
         "id": "F29",
         "file": "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md"
+      },
+      {
+        "area": "uxcscn",
+        "kind": "claim",
+        "id": "UXC08",
+        "file": "9632-uxcscn-x2c-shooting-display-scene-records.md",
+        "status": "verified-offline"
       }
     ],
     "E9633": [
@@ -56643,6 +58532,60 @@
         "file": "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md"
       }
     ],
+    "E9650": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR105",
+        "file": "9650-libmpr-m9r-diagnostic-tag-consumers.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9651": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR106",
+        "file": "9651-libmpr-m9r-bounded-pcode-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR114",
+        "file": "9651-libmpr-m9r-bounded-pcode-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR130",
+        "file": "9651-libmpr-m9r-bounded-pcode-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR150",
+        "file": "9651-libmpr-m9r-bounded-pcode-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F03",
+        "file": "9651-libmpr-m9r-bounded-pcode-decompilation.md"
+      }
+    ],
+    "E9652": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR107",
+        "file": "9652-libmpr-m9r-linked-diagnostic-tag-consumers.md",
+        "status": "verified-offline"
+      }
+    ],
     "E9653": [
       {
         "area": "qemu-a6700",
@@ -57253,7 +59196,7 @@
         "kind": "claim",
         "id": "C9369",
         "file": "9767-a6700-cp-camera-v-sync-missing-blocks-the-0x409d-reply-opt-in-cp-camv-sync-and-next-blocker-capcon-request-0x3003.md",
-        "status": "open"
+        "status": "retracted"
       }
     ],
     "E9768": [
@@ -57277,6 +59220,12 @@
         "id": "C9372",
         "file": "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9768-a6700-cp-capcon-request-0x3003-fails-in-the-mode-sequencer-because-six-backup-items-are-absent-from-map-a-overlay-6cb-ms.md"
       }
     ],
     "E9769": [
@@ -57299,7 +59248,13 @@
         "kind": "claim",
         "id": "C9375",
         "file": "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md",
-        "status": "open"
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9769-a6700-cp-imagingmain-does-not-answer-mode-command-0x05-the-mtg-clock-change-is-never-scheduled-because-sys-event-class-7-intid-0xca-0xcd-never-fires.md"
       }
     ],
     "E9770": [
@@ -57315,7 +59270,13 @@
         "kind": "claim",
         "id": "C9377",
         "file": "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md",
-        "status": "open"
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9770-a6700-cp-mtg-reference-v-contract-opt-in-cp-mtg-ref-tick-class-7-reaches-its-subscribers-the-mtg-mailbox-stays-gated-by-the-sys-event-state-byte.md"
       }
     ],
     "E9771": [
@@ -57338,7 +59299,13 @@
         "kind": "claim",
         "id": "C9380",
         "file": "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md",
-        "status": "open"
+        "status": "retracted"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9771-a6700-sys-event-op-3-is-sent-by-av-cam-on-the-ap-from-its-camera-v-interrupt-intid-32-of-the-sysv-block-model-sysv-camv-irq-the-time-stamp-exchange-runs-next-stop-mode-sequencer-module-2.md"
       }
     ],
     "E9772": [
@@ -57355,6 +59322,12 @@
         "id": "C9382",
         "file": "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md",
         "status": "open"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "frontier",
+        "id": "F31",
+        "file": "9772-a6700-mode-sequencer-module-3-answers-command-0x23-only-when-the-lens-interface-is-idle-lens-gpio-backup-items-and-lens-detect-line-model-next-stop-lif-sub-state.md"
       }
     ],
     "E9773": [
@@ -57368,7 +59341,7 @@
       {
         "area": "qemu-a6700",
         "kind": "claim",
-        "id": "C9383",
+        "id": "C9507",
         "file": "9773-a6700-lif-sub-state-writer-decoded-the-retry-driver-is-sys-event-code-2-through-the-indirect-dispatcher-0x504018-and-the-0xb-to-8-step-waits-for-the-ca-notify-flag-that-never-fires-in-cosim.md",
         "status": "verified-offline"
       }
@@ -57609,6 +59582,20 @@
     ],
     "E9801": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR108",
+        "file": "9801-libmpr-m9r-diagnostic-help-descriptor-tag-lookup.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR111",
+        "file": "9801-libmpr-m9r-diagnostic-help-descriptor-tag-lookup.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9411",
@@ -57617,6 +59604,167 @@
       }
     ],
     "E9802": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR109",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR117",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR119",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR120",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR121",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR122",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR125",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR128",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR129",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR132",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR135",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR137",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR138",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR140",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR143",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR146",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR159",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR160",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR161",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR168",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR171",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR174",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR176",
+        "file": "9802-libmpr-m9r-diagnostic-tag-output-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57627,6 +59775,34 @@
     ],
     "E9803": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR110",
+        "file": "9803-libmpr-original-lazy-binding-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR113",
+        "file": "9803-libmpr-original-lazy-binding-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR154",
+        "file": "9803-libmpr-original-lazy-binding-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR175",
+        "file": "9803-libmpr-original-lazy-binding-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9413",
@@ -57635,6 +59811,13 @@
       }
     ],
     "E9804": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR111",
+        "file": "9804-libmpr-single-item-diagnostic-help-output.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57645,6 +59828,20 @@
     ],
     "E9805": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR112",
+        "file": "9805-libmpr-original-export-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR142",
+        "file": "9805-libmpr-original-export-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9415",
@@ -57653,6 +59850,27 @@
       }
     ],
     "E9806": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR113",
+        "file": "9806-libmpr-full-data-relocation-and-late-binding.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR118",
+        "file": "9806-libmpr-full-data-relocation-and-late-binding.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR155",
+        "file": "9806-libmpr-full-data-relocation-and-late-binding.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57663,6 +59881,41 @@
     ],
     "E9807": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR114",
+        "file": "9807-libmpr-m9r-additional-bounded-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR115",
+        "file": "9807-libmpr-m9r-additional-bounded-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR130",
+        "file": "9807-libmpr-m9r-additional-bounded-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR134",
+        "file": "9807-libmpr-m9r-additional-bounded-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR172",
+        "file": "9807-libmpr-m9r-additional-bounded-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9417",
@@ -57671,6 +59924,13 @@
       }
     ],
     "E9808": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR115",
+        "file": "9808-libmpr-m9r-original-function-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57681,6 +59941,41 @@
     ],
     "E9809": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR116",
+        "file": "9809-libmpr-original-logger-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR126",
+        "file": "9809-libmpr-original-logger-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR131",
+        "file": "9809-libmpr-original-logger-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR163",
+        "file": "9809-libmpr-original-logger-contract.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR164",
+        "file": "9809-libmpr-original-logger-contract.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9419",
@@ -57689,6 +59984,20 @@
       }
     ],
     "E9810": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR117",
+        "file": "9810-libmpr-additional-diagnostic-ring-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR127",
+        "file": "9810-libmpr-additional-diagnostic-ring-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57699,6 +60008,13 @@
     ],
     "E9811": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR118",
+        "file": "9811-libmpr-weak-init-hook-contract.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9421",
@@ -57707,6 +60023,34 @@
       }
     ],
     "E9812": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR122",
+        "file": "9812-libmpr-initialized-object-family-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR156",
+        "file": "9812-libmpr-initialized-object-family-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR173",
+        "file": "9812-libmpr-initialized-object-family-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR178",
+        "file": "9812-libmpr-initialized-object-family-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57717,6 +60061,13 @@
     ],
     "E9813": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR119",
+        "file": "9813-libmpr-diagnostic-selection-branches.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9423",
@@ -57725,6 +60076,13 @@
       }
     ],
     "E9814": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR121",
+        "file": "9814-libmpr-residual-table-diagnostic-output.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57735,6 +60093,20 @@
     ],
     "E9815": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR120",
+        "file": "9815-libmpr-diagnostic-snprintf-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR127",
+        "file": "9815-libmpr-diagnostic-snprintf-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9425",
@@ -57743,6 +60115,54 @@
       }
     ],
     "E9816": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR123",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR133",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR139",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR145",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR149",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR187",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9816-libmpr-mp4-buffered-writer-contracts.md"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57753,6 +60173,13 @@
     ],
     "E9817": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR125",
+        "file": "9817-libmpr-selector-and-copied-usage-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9427",
@@ -57762,6 +60189,20 @@
     ],
     "E9818": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR126",
+        "file": "9818-libmpr-original-iflog-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR131",
+        "file": "9818-libmpr-original-iflog-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9428",
@@ -57770,6 +60211,13 @@
       }
     ],
     "E9819": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR127",
+        "file": "9819-libmpr-diagnostic-wrapper-output-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57789,6 +60237,20 @@
     ],
     "E9821": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR128",
+        "file": "9821-libmpr-gps-field-diagnostic-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR129",
+        "file": "9821-libmpr-gps-field-diagnostic-output.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9431",
@@ -57797,6 +60259,13 @@
       }
     ],
     "E9822": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR129",
+        "file": "9822-libmpr-alternate-gps-and-recovery-enum-output.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57807,6 +60276,27 @@
     ],
     "E9823": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR130",
+        "file": "9823-libmpr-m9r-unwind-entry-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR134",
+        "file": "9823-libmpr-m9r-unwind-entry-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR136",
+        "file": "9823-libmpr-m9r-unwind-entry-decompilation.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9433",
@@ -57814,7 +60304,140 @@
         "status": "verified-offline"
       }
     ],
+    "E9824": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR131",
+        "file": "9824-libmpr-structured-recorder-sequences.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR164",
+        "file": "9824-libmpr-structured-recorder-sequences.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR178",
+        "file": "9824-libmpr-structured-recorder-sequences.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR182",
+        "file": "9824-libmpr-structured-recorder-sequences.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9825": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR132",
+        "file": "9825-libmpr-request-and-storage-diagnostic-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR135",
+        "file": "9825-libmpr-request-and-storage-diagnostic-output.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9826": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR133",
+        "file": "9826-libmpr-avc-sample-entry-producer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR139",
+        "file": "9826-libmpr-avc-sample-entry-producer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR188",
+        "file": "9826-libmpr-avc-sample-entry-producer.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9826-libmpr-avc-sample-entry-producer.md"
+      }
+    ],
+    "E9827": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR134",
+        "file": "9827-libmpr-m9r-direct-entry-chains.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR136",
+        "file": "9827-libmpr-m9r-direct-entry-chains.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR141",
+        "file": "9827-libmpr-m9r-direct-entry-chains.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR144",
+        "file": "9827-libmpr-m9r-direct-entry-chains.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR150",
+        "file": "9827-libmpr-m9r-direct-entry-chains.md",
+        "status": "verified-offline"
+      }
+    ],
     "E9828": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR136",
+        "file": "9828-libmpr-m9r-arm-mode-control.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR141",
+        "file": "9828-libmpr-m9r-arm-mode-control.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR150",
+        "file": "9828-libmpr-m9r-arm-mode-control.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57825,6 +60448,20 @@
     ],
     "E9829": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR135",
+        "file": "9829-libmpr-multimedia-diagnostic-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR137",
+        "file": "9829-libmpr-multimedia-diagnostic-output.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9435",
@@ -57833,6 +60470,40 @@
       }
     ],
     "E9830": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR139",
+        "file": "9830-libmpr-record-side-avc-stbl.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR145",
+        "file": "9830-libmpr-record-side-avc-stbl.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR147",
+        "file": "9830-libmpr-record-side-avc-stbl.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR151",
+        "file": "9830-libmpr-record-side-avc-stbl.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9830-libmpr-record-side-avc-stbl.md"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57843,6 +60514,20 @@
     ],
     "E9831": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR137",
+        "file": "9831-libmpr-supplied-state-media-diagnostics.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR140",
+        "file": "9831-libmpr-supplied-state-media-diagnostics.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9437",
@@ -57851,6 +60536,20 @@
       }
     ],
     "E9832": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR138",
+        "file": "9832-libmpr-media-record-conversion.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR142",
+        "file": "9832-libmpr-media-record-conversion.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57861,6 +60560,34 @@
     ],
     "E9833": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR134",
+        "file": "9833-libmpr-m9r-guarded-table-entries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR136",
+        "file": "9833-libmpr-m9r-guarded-table-entries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR141",
+        "file": "9833-libmpr-m9r-guarded-table-entries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR144",
+        "file": "9833-libmpr-m9r-guarded-table-entries.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9439",
@@ -57868,7 +60595,37 @@
         "status": "verified-offline"
       }
     ],
+    "E9834": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR140",
+        "file": "9834-libmpr-regional-and-dubbing-diagnostics.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR143",
+        "file": "9834-libmpr-regional-and-dubbing-diagnostics.md",
+        "status": "verified-offline"
+      }
+    ],
     "E9835": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR134",
+        "file": "9835-libmpr-m9r-typed-vtable-entries.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR144",
+        "file": "9835-libmpr-m9r-typed-vtable-entries.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57879,6 +60636,13 @@
     ],
     "E9836": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR142",
+        "file": "9836-libmpr-scalar-and-field-media-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9441",
@@ -57887,6 +60651,13 @@
       }
     ],
     "E9837": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR143",
+        "file": "9837-libmpr-metadata-field-diagnostics.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57897,6 +60668,75 @@
     ],
     "E9838": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR145",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR147",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR148",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR149",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR151",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR153",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR154",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR167",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR188",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9838-libmpr-stock-xavc-muxer-ownership.md"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9443",
@@ -57905,6 +60745,20 @@
       }
     ],
     "E9839": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR146",
+        "file": "9839-libmpr-media-stage-trace-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR159",
+        "file": "9839-libmpr-media-stage-trace-output.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57921,6 +60775,33 @@
       }
     ],
     "E9840": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR147",
+        "file": "9840-libmpr-original-clip-xml-video-layout.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR148",
+        "file": "9840-libmpr-original-clip-xml-video-layout.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR153",
+        "file": "9840-libmpr-original-clip-xml-video-layout.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9840-libmpr-original-clip-xml-video-layout.md"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57940,6 +60821,34 @@
     ],
     "E9842": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR148",
+        "file": "9842-libmpr-mediapro-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR153",
+        "file": "9842-libmpr-mediapro-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR184",
+        "file": "9842-libmpr-mediapro-output.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR187",
+        "file": "9842-libmpr-mediapro-output.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9448",
@@ -57948,6 +60857,20 @@
       }
     ],
     "E9843": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR149",
+        "file": "9843-libmpr-xavc-record-callbacks.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR154",
+        "file": "9843-libmpr-xavc-record-callbacks.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57958,6 +60881,19 @@
     ],
     "E9844": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR150",
+        "file": "9844-libmpr-m9r-alternate-mode-closure.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F03",
+        "file": "9844-libmpr-m9r-alternate-mode-closure.md"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9450",
@@ -57966,6 +60902,26 @@
       }
     ],
     "E9845": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR151",
+        "file": "9845-libmpr-stock-recorder-geometry-handoff.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR154",
+        "file": "9845-libmpr-stock-recorder-geometry-handoff.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F02",
+        "file": "9845-libmpr-stock-recorder-geometry-handoff.md"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57976,6 +60932,27 @@
     ],
     "E9846": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR152",
+        "file": "9846-libmpr-dubbing-filter-configuration.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR180",
+        "file": "9846-libmpr-dubbing-filter-configuration.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR185",
+        "file": "9846-libmpr-dubbing-filter-configuration.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9452",
@@ -57984,6 +60961,34 @@
       }
     ],
     "E9847": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR153",
+        "file": "9847-libmpr-stock-xavc-sidecar-file-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR157",
+        "file": "9847-libmpr-stock-xavc-sidecar-file-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR169",
+        "file": "9847-libmpr-stock-xavc-sidecar-file-ownership.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR184",
+        "file": "9847-libmpr-stock-xavc-sidecar-file-ownership.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -57994,6 +60999,20 @@
     ],
     "E9848": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR154",
+        "file": "9848-libmpr-xavc-filter-handoff.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR158",
+        "file": "9848-libmpr-xavc-filter-handoff.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9454",
@@ -58002,6 +61021,20 @@
       }
     ],
     "E9849": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR155",
+        "file": "9849-libmpr-compact-unwind-dispatch.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR175",
+        "file": "9849-libmpr-compact-unwind-dispatch.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58012,6 +61045,13 @@
     ],
     "E9850": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR156",
+        "file": "9850-libmpr-original-returning-export-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9456",
@@ -58020,6 +61060,34 @@
       }
     ],
     "E9851": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR157",
+        "file": "9851-libmpr-ifo-accessor-construction-and-updates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR163",
+        "file": "9851-libmpr-ifo-accessor-construction-and-updates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR169",
+        "file": "9851-libmpr-ifo-accessor-construction-and-updates.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR173",
+        "file": "9851-libmpr-ifo-accessor-construction-and-updates.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58030,6 +61098,34 @@
     ],
     "E9852": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR158",
+        "file": "9852-libmpr-stock-fileif-dfs-and-wfs-guards.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR162",
+        "file": "9852-libmpr-stock-fileif-dfs-and-wfs-guards.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR186",
+        "file": "9852-libmpr-stock-fileif-dfs-and-wfs-guards.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR188",
+        "file": "9852-libmpr-stock-fileif-dfs-and-wfs-guards.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9458",
@@ -58038,6 +61134,20 @@
       }
     ],
     "E9853": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR159",
+        "file": "9853-libmpr-record-control-diagnostics.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR160",
+        "file": "9853-libmpr-record-control-diagnostics.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58048,6 +61158,20 @@
     ],
     "E9854": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR164",
+        "file": "9854-libmpr-original-logger-application-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR177",
+        "file": "9854-libmpr-original-logger-application-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9460",
@@ -58056,6 +61180,13 @@
       }
     ],
     "E9855": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR160",
+        "file": "9855-libmpr-media-field-diagnostics.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58066,6 +61197,20 @@
     ],
     "E9856": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR161",
+        "file": "9856-libmpr-major-domain-diagnostic-tags.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR168",
+        "file": "9856-libmpr-major-domain-diagnostic-tags.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9462",
@@ -58074,6 +61219,27 @@
       }
     ],
     "E9857": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR162",
+        "file": "9857-libmpr-wfs-accessor-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR166",
+        "file": "9857-libmpr-wfs-accessor-boundary.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR187",
+        "file": "9857-libmpr-wfs-accessor-boundary.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58084,6 +61250,20 @@
     ],
     "E9858": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR163",
+        "file": "9858-libmpr-original-backup-read-ipc.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR169",
+        "file": "9858-libmpr-original-backup-read-ipc.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9464",
@@ -58092,6 +61272,13 @@
       }
     ],
     "E9859": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR165",
+        "file": "9859-libmpr-mmgr-diagnostic-construction.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58102,6 +61289,13 @@
     ],
     "E9860": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR166",
+        "file": "9860-libmpr-wfs-returning-neighbors.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9466",
@@ -58111,6 +61305,20 @@
     ],
     "E9861": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR167",
+        "file": "9861-libmpr-stock-feacore-record-requests.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR170",
+        "file": "9861-libmpr-stock-feacore-record-requests.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9467",
@@ -58119,6 +61327,13 @@
       }
     ],
     "E9862": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR168",
+        "file": "9862-libmpr-media-error-tag-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58135,6 +61350,13 @@
       }
     ],
     "E9863": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR177",
+        "file": "9863-libmpr-original-sync-registration-and-clear.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58165,6 +61387,41 @@
       }
     ],
     "E9864": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR169",
+        "file": "9864-libmpr-legacy-mp4-factories-and-loader-tls.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR175",
+        "file": "9864-libmpr-legacy-mp4-factories-and-loader-tls.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR179",
+        "file": "9864-libmpr-legacy-mp4-factories-and-loader-tls.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR181",
+        "file": "9864-libmpr-legacy-mp4-factories-and-loader-tls.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR188",
+        "file": "9864-libmpr-legacy-mp4-factories-and-loader-tls.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58197,6 +61454,27 @@
       }
     ],
     "E9866": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR170",
+        "file": "9866-libmpr-stock-feacore-outward-callback.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR172",
+        "file": "9866-libmpr-stock-feacore-outward-callback.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR177",
+        "file": "9866-libmpr-stock-feacore-outward-callback.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58237,6 +61515,13 @@
     ],
     "E9868": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR171",
+        "file": "9868-libmpr-original-auxiliary-media-tags.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9477",
@@ -58267,6 +61552,19 @@
     ],
     "E9869": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR172",
+        "file": "9869-libmpr-original-internal-media-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "frontier",
+        "id": "F03",
+        "file": "9869-libmpr-original-internal-media-contracts.md"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9479",
@@ -58275,6 +61573,34 @@
       }
     ],
     "E9870": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR173",
+        "file": "9870-libmpr-original-media-parameter-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR180",
+        "file": "9870-libmpr-original-media-parameter-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR182",
+        "file": "9870-libmpr-original-media-parameter-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR183",
+        "file": "9870-libmpr-original-media-parameter-contracts.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58319,6 +61645,13 @@
       }
     ],
     "E9871": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR174",
+        "file": "9871-libmpr-residual-camera-diagnostics.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58371,6 +61704,13 @@
     ],
     "E9872": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR175",
+        "file": "9872-libmpr-timezone-import-contract.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9485",
@@ -58415,6 +61755,13 @@
     ],
     "E9873": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR178",
+        "file": "9873-libmpr-original-synchronous-media-queries.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9488",
@@ -58457,6 +61804,15 @@
         "status": "inference"
       }
     ],
+    "E9874": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR176",
+        "file": "9874-libmpr-stock-stdio-tags.md",
+        "status": "verified-offline"
+      }
+    ],
     "E9875": [
       {
         "area": "qemu-a6700",
@@ -58475,6 +61831,20 @@
     ],
     "E9876": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR180",
+        "file": "9876-libmpr-original-media-adapter-contracts.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR185",
+        "file": "9876-libmpr-original-media-adapter-contracts.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9491",
@@ -58490,6 +61860,13 @@
       }
     ],
     "E9877": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR179",
+        "file": "9877-libmpr-metadata-assertion-tag.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58565,6 +61942,13 @@
     ],
     "E9880": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR181",
+        "file": "9880-libmpr-divided-clip-request-publication.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9499",
@@ -58588,6 +61972,13 @@
     ],
     "E9881": [
       {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR182",
+        "file": "9881-libmpr-original-mxf-actions-and-timecode.md",
+        "status": "verified-offline"
+      },
+      {
         "area": "qemu-a6700",
         "kind": "claim",
         "id": "C9501",
@@ -58603,6 +61994,13 @@
       }
     ],
     "E9882": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR183",
+        "file": "9882-libmpr-original-content-and-date-fields.md",
+        "status": "verified-offline"
+      },
       {
         "area": "qemu-a6700",
         "kind": "claim",
@@ -58653,6 +62051,58 @@
         "id": "C9506",
         "file": "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md",
         "status": "inference"
+      }
+    ],
+    "E9884": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR184",
+        "file": "9884-libmpr-stock-xavc-profile-read-results.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR187",
+        "file": "9884-libmpr-stock-xavc-profile-read-results.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9885": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR185",
+        "file": "9885-libmpr-original-record-filter-fields.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9886": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR186",
+        "file": "9886-libmpr-original-fileif-handle-list.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9889": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR187",
+        "file": "9889-libmpr-retained-media-evidence-accounting.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9890": [
+      {
+        "area": "libmpr",
+        "kind": "claim",
+        "id": "MPR188",
+        "file": "9890-libmpr-retained-avc-count-and-media-timelines.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -58981,6 +62431,13 @@
       {
         "area": "mods",
         "kind": "claim",
+        "id": "C9383",
+        "file": "external-a5000-mods/README.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "mods",
+        "kind": "claim",
         "id": "C33",
         "file": "external-a6000-mods/README.md",
         "status": "verified-physical"
@@ -59137,7 +62594,7 @@
         "kind": "claim",
         "id": "C04",
         "file": "cross_model/a6400-scalarwebapi-session.json",
-        "status": "verified-physical"
+        "status": "retracted"
       }
     ],
     "aes-key-blocks": [
@@ -59231,6 +62688,20 @@
         "area": "platform-multidevice",
         "kind": "claim",
         "id": "C01",
+        "file": "cross_model/platform.tsv",
+        "status": "retracted"
+      },
+      {
+        "area": "platform-multidevice",
+        "kind": "claim",
+        "id": "C0477",
+        "file": "cross_model/platform.tsv",
+        "status": "verified-offline"
+      },
+      {
+        "area": "platform-multidevice",
+        "kind": "claim",
+        "id": "C0478",
         "file": "cross_model/platform.tsv",
         "status": "verified-offline"
       }
@@ -62149,6 +65620,88 @@
     ],
     "0892-ilce-7c-203-self-timer-and-media-output.md": [
       "qemu-a7c"
+    ],
+    "0893-a6400-opengate-a3-live-tkhd-qemu-and-smod-v2.md": [
+      "imaging-pipeline",
+      "libmpr"
+    ],
+    "0893-busybox-shell-and-wifi-tools-on-ilce-6400-8260.md": [
+      "wifi-and-remote"
+    ],
+    "0893-ilce-7rm4a-113-avcam-libobj-libmpr-mod-ports.md": [
+      "mods"
+    ],
+    "0894-a6400-opengate-v3-unified-smod-qemu-e2e.md": [
+      "imaging-pipeline",
+      "libmpr"
+    ],
+    "0894-ilce-7rm4a-113-filmsimulations-target-profile.md": [
+      "mods"
+    ],
+    "0894-wifisync-capture-hook-fires-in-qemu-on-ilce-6400-8260.md": [
+      "mods"
+    ],
+    "0895-a6400-opengate-v3-4k-wrap-and-5k1-fixes.md": [
+      "imaging-pipeline",
+      "libmpr"
+    ],
+    "0895-ilce-6400-8260-power-switch-off-is-suspend-to-ram-with-ddr-self-refresh.md": [
+      "wifi-and-remote"
+    ],
+    "0895-ilce-7rm4a-113-jiritsu-set-file2-first-install-route-candidate.md": [
+      "mods"
+    ],
+    "0896-a6400-opengate-v3-6k-vmax-and-lcd-desqueeze.md": [
+      "imaging-pipeline",
+      "libmpr"
+    ],
+    "0896-ilce-7rm4a-113-volatile-ram-route-in-qemu.md": [
+      "mods"
+    ],
+    "0896-qemu-8260-fsys-drive-table-layout-and-letter-order.md": [
+      "mods"
+    ],
+    "0897-a6400-opengate-5k1-v3-smooth-24p.md": [
+      "imaging-pipeline"
+    ],
+    "0897-ilce-7rm4a-113-jiritsu-command-code-map.md": [
+      "mods"
+    ],
+    "0898-a6400-opengate-4k-camcore-smooth-24p.md": [
+      "imaging-pipeline"
+    ],
+    "0898-ilce-7rm4a-113-jiritsu-mode-gate-and-service-auth.md": [
+      "mods"
+    ],
+    "0899-ilce-7rm4a-113-card-route-run-installer-and-qemu-revalidation.md": [
+      "mods"
+    ],
+    "0900-ilce-7rm4a-113-physical-run-probe-ok-card-read-eio.md": [
+      "mods"
+    ],
+    "0900-infraremote-live-view-dispatcher-slot.md": [
+      "usb-composite"
+    ],
+    "0901-ilce-7rm4a-113-usb-chunk-route-replaces-card-route.md": [
+      "mods"
+    ],
+    "0901-yc-clamp-diagnostic-arguments.md": [
+      "spica"
+    ],
+    "0902-ilce-7rm4a-113-usb-chunk-route-physical-install-ok.md": [
+      "mods"
+    ],
+    "0902-zve10-chroma-grid-entry-and-tables.md": [
+      "imaging-pipeline"
+    ],
+    "0903-ilce-7rm4a-113-modstablook-first-ported-mod-on-hardware.md": [
+      "mods"
+    ],
+    "0904-filmsim-hardware/filmsimulations-velvia-ilce7rm4a.jpg": [
+      "mods"
+    ],
+    "0904-ilce-7rm4a-113-filmsimulations-on-hardware.md": [
+      "mods"
     ],
     "1777-avcam-compound-imaging-and-lens-correction.md": [
       "qemu-a6400"
@@ -65416,7 +68969,8 @@
       "viewunified2"
     ],
     "2756-libmpr-libobj-tag-strings-in-code-loaded-tables.md": [
-      "l3-userspace"
+      "l3-userspace",
+      "libmpr"
     ],
     "2757-libmpr-libobj-entry-witnessed-internal-rows-located.md": [
       "l3-userspace"
@@ -65513,6 +69067,72 @@
       "dmm-idt"
     ],
     "2786-idtdmm-d2b-avcam-wrapper-literal-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2787-idtdmm-d2b-avcam-allocnew-selector-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2788-idtdmm-d2b-avcam-allocnewwait-receive-loop-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2789-idtdmm-d2b-avcam-allocnewwait-selector-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2790-idtdmm-d2b-avcam-allocnewwait-switch-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2791-idtdmm-d2b-avcam-mode0-open-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2792-idtdmm-d2b-avcam-mode0-selector-open-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2793-idtdmm-d2b-avcam-setallocrule-rule-gated-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2794-idtdmm-d2b-avcam-sync-allocnew-wrapper-grants-replay.md": [
+      "dmm-idt"
+    ],
+    "2795-idtdmm-d2b-avcam-sync-allocnew-wrappers-0x637038a0-0x637034dc.md": [
+      "dmm-idt"
+    ],
+    "2796-idtdmm-d2b-avcam-sync-allocnew-fixed-and-register-r1-grants.md": [
+      "dmm-idt"
+    ],
+    "2797-idtdmm-d2b-avcam-sync-allocnew-zero-proven-grants.md": [
+      "dmm-idt"
+    ],
+    "2798-idtdmm-d2b-libmprctrl-unit-tables-message-replay.md": [
+      "dmm-idt"
+    ],
+    "2799-idtdmm-d2b-libobj-libinframakescenario-dmmaccess-grants.md": [
+      "dmm-idt"
+    ],
+    "2800-idtdmm-d2b-userspace-own-builder-grants.md": [
+      "dmm-idt"
+    ],
+    "2801-idtdmm-d2b-avcam-sync-allocnew-builders-0x63c16054-0x63c13d48.md": [
+      "dmm-idt"
+    ],
+    "2802-idtdmm-d2b-avcam-direct-allocnewwait-grants.md": [
+      "dmm-idt"
+    ],
+    "2803-idtdmm-d2b-avcam-rendezvous-grants.md": [
+      "dmm-idt"
+    ],
+    "2804-idtdmm-d2b-avcam-unit-switch-grants.md": [
+      "dmm-idt"
+    ],
+    "2805-idtdmm-d2b-libobj-allocunit-builder-grants.md": [
+      "dmm-idt"
+    ],
+    "2806-idtdmm-d2b-libobj-chain-grants.md": [
+      "dmm-idt"
+    ],
+    "2807-idtdmm-d2b-avcam-register-site-grants.md": [
+      "dmm-idt"
+    ],
+    "2808-idtdmm-d2b-missed-userspace-builder-grants.md": [
       "dmm-idt"
     ],
     "2810-avcam-2e-audioip-9e64-span-and-page-coverage.md": [
@@ -65669,6 +69289,135 @@
       "libmpr"
     ],
     "2913-record-scan-crank-xvycc.md": [
+      "libmpr"
+    ],
+    "2914-record-source-date-face.md": [
+      "libmpr"
+    ],
+    "2915-loop-recording-division-settings.md": [
+      "libmpr"
+    ],
+    "2916-encoder-geometry-selector-returns.md": [
+      "libmpr"
+    ],
+    "2917-encopen-geometry-helper-return.md": [
+      "libmpr"
+    ],
+    "2918-encoder-packet-copy-fields.md": [
+      "libmpr"
+    ],
+    "2919-encoder-slot-seven-headers.md": [
+      "libmpr"
+    ],
+    "2920-media-status-repair-routing.md": [
+      "libmpr"
+    ],
+    "2921-monitor-encoder-aspect-crosscheck.md": [
+      "libmpr"
+    ],
+    "2922-proxy-substream-cache.md": [
+      "libmpr"
+    ],
+    "2923-encstart-media-aspect-override.md": [
+      "libmpr"
+    ],
+    "2924-mxf-geometry-format-conversions.md": [
+      "libmpr"
+    ],
+    "2925-content-aspect-clip-round-trips.md": [
+      "libmpr"
+    ],
+    "2926-mxf-frame-rate-selector-domains.md": [
+      "libmpr"
+    ],
+    "2927-mxf-clip-status-shotmark.md": [
+      "libmpr"
+    ],
+    "2928-flashlib-type-length-padding.md": [
+      "libmpr"
+    ],
+    "2929-media-timecode-salvage-dispatch.md": [
+      "libmpr"
+    ],
+    "2930-resume-entry-playback-request.md": [
+      "libmpr"
+    ],
+    "2931-mxf-resolution-color-branch.md": [
+      "libmpr"
+    ],
+    "2932-mixed-target-recording-setters.md": [
+      "libmpr"
+    ],
+    "2933-clip-media-status-translation.md": [
+      "libmpr"
+    ],
+    "2934-playback-speed-clip-pairs.md": [
+      "libmpr"
+    ],
+    "2935-recording-monitor-bounds.md": [
+      "libmpr"
+    ],
+    "2936-division-registration-arguments.md": [
+      "libmpr"
+    ],
+    "2937-mxf-action-essence-mark-copy.md": [
+      "libmpr"
+    ],
+    "2938-encoder-lifecycle-status-routing.md": [
+      "libmpr"
+    ],
+    "2939-gamma-primaries-selector-domains.md": [
+      "libmpr"
+    ],
+    "2940-codec-still-monitor-selectors.md": [
+      "libmpr"
+    ],
+    "2941-clip-mark-protection-rating.md": [
+      "libmpr"
+    ],
+    "2942-still-recording-capacity-media-handles.md": [
+      "libmpr"
+    ],
+    "2944-chapter-recovery-child-recording.md": [
+      "libmpr"
+    ],
+    "2945-flash-initial-value-status.md": [
+      "libmpr"
+    ],
+    "2946-mp4-xavc-gps-date-validity.md": [
+      "libmpr"
+    ],
+    "2947-proxy-table-content-codec.md": [
+      "libmpr"
+    ],
+    "2948-still-playback-metadata-outputs.md": [
+      "libmpr"
+    ],
+    "2949-folder-query-entry-id-layout.md": [
+      "libmpr"
+    ],
+    "2950-audio-decoder-lifecycle-notifications.md": [
+      "libmpr"
+    ],
+    "2951-avchd-m2ps-folder-date-inputs.md": [
+      "libmpr"
+    ],
+    "2952-chapter-dubbing-end-position-flags.md": [
+      "libmpr"
+    ],
+    "2953-capacity-query-dispatch-slots.md": [
+      "libmpr"
+    ],
+    "2954-movie-capacity-geometry-forwarding.md": [
+      "libmpr"
+    ],
+    "2955-dual-record-cache-capacity-slots.md": [
+      "libmpr"
+    ],
+    "2956-dubbing-callback-status-payload.md": [
+      "libmpr"
+    ],
+    "2957-folder-creation-date-lookups.md": [
       "libmpr"
     ],
     "3000-avcam-dma-coherency-abi-closure.md": [
@@ -67979,6 +71728,9 @@
       "l3-userspace",
       "qemu-a6700"
     ],
+    "9631-avcam-p2b-yc-pin-handoff-slice.md": [
+      "qemu-a6700"
+    ],
     "9631-libmpr-m2b-mmgr-playctrl-xavc-proxy-tags.md": [
       "libmpr",
       "qemu-a6700"
@@ -67986,35 +71738,76 @@
     "9632-a6700-fn-6c3f56-is-called-from-the-updyuvpin-vt-plus-0x14-method-which-runs-in-no-window-and-its-invoker-is-not-identified.md": [
       "qemu-a6700"
     ],
+    "9632-avcam-p1a-spica-core-write-order.md": [
+      "qemu-a6700"
+    ],
+    "9632-libmpr-m2d-video-codec-tags.md": [
+      "libmpr",
+      "qemu-a6700"
+    ],
+    "9632-uxcscn-x2c-shooting-display-scene-records.md": [
+      "qemu-a6700",
+      "uxcscn"
+    ],
     "9633-a6700-cmd-0x014f-goes-through-dataflowinfra-sendvdf-updateyuv-and-its-ap-senders-are-playback-auto-review-and-capture-sequences-none-reached-in-the-window.md": [
+      "qemu-a6700"
+    ],
+    "9633-avcam-p2a-stripe-mode-word-search.md": [
       "qemu-a6700"
     ],
     "9634-a6700-a-diagnostic-input-15-pulse-reaches-the-devpanel-walker-with-tag-0x25-and-does-not-release-the-parked-0x0119-entry.md": [
       "qemu-a6700"
     ],
+    "9634-avcam-p1a-completion.md": [
+      "qemu-a6700"
+    ],
     "9635-a6700-both-devpanel-walk-tags-are-literals-in-devpanelcmdoutv-and-the-tag-2-release-walk-is-gated-by-a-firmware-flag-that-stays-nonzero.md": [
+      "qemu-a6700"
+    ],
+    "9635-avcam-p2b-completion.md": [
       "qemu-a6700"
     ],
     "9636-a6700-the-devpanel-release-flag-is-zeroed-only-by-the-readiness-init-and-the-owner-branch-which-fire-at-the-first-two-executes.md": [
       "qemu-a6700"
     ],
+    "9636-avcam-p1b-ccnr-completion.md": [
+      "spica"
+    ],
     "9637-a6700-the-devpanel-parks-the-0x0119-request-by-a-kind-table-with-no-device-state-and-release-needs-a-class-2-or-k3-record.md": [
+      "qemu-a6700"
+    ],
+    "9637-avcam-p1c-p9r-loader-reporters.md": [
       "qemu-a6700"
     ],
     "9638-a6700-the-class-3-accessor-is-rebuilt-per-mtg-tick-by-the-vdfdisplay-executor-and-devpanel-has-no-standing-counterpart.md": [
       "qemu-a6700"
     ],
+    "9638-avcam-p2a-dumpers-replayed.md": [
+      "qemu-a6700"
+    ],
     "9639-a6700-the-devpanel-readiness-word-has-only-its-init-writer-in-the-window-and-the-0x003e014d-ap-sends-do-not-dispatch-on-the-cp.md": [
+      "qemu-a6700"
+    ],
+    "9639-avcam-p2b-vdf-replay.md": [
       "qemu-a6700"
     ],
     "9640-a6700-the-54-ap-sends-with-qid-0x003e014d-take-the-ap-local-ioctl-route-and-never-reach-the-link-or-the-cp-disp-block.md": [
       "qemu-a6700"
     ],
+    "9640-avcam-p1c-tap-record.md": [
+      "qemu-a6700"
+    ],
     "9641-a6700-three-release-walk-sites-exist-and-without-the-input-15-stand-in-the-devpanel-walk-never-runs-so-the-flag-is-untested.md": [
+      "qemu-a6700"
+    ],
+    "9641-avcam-p2a-mode-words.md": [
       "qemu-a6700"
     ],
     "9642-a6700-the-kernel-uipc-route-keeps-the-ap-sends-with-qid-0x003e014d-local-and-the-forwarder-slot-is-never-taken.md": [
       "qemu-a6700"
+    ],
+    "9642-avcam-weak-batch-audit.md": [
+      "spica"
     ],
     "9643-a6700-the-f29-wide-questions-settle-the-sysv-walks-the-815-count-and-the-retry-allocation-and-show-the-release-owner-counter-is-unmodelled.md": [
       "qemu-a6700"
@@ -68030,6 +71823,15 @@
     ],
     "9647-a6700-f31-static-pass-h3-refuted-as-benign-h4-supported-stub-edges-are-1-to-1-with-cp-doorbell-toggles-h2-osdtrans-consumer-and-new-h7-doorbell-line-contract.md": [
       "qemu-a6700"
+    ],
+    "9650-libmpr-m9r-diagnostic-tag-consumers.md": [
+      "libmpr"
+    ],
+    "9651-libmpr-m9r-bounded-pcode-decompilation.md": [
+      "libmpr"
+    ],
+    "9652-libmpr-m9r-linked-diagnostic-tag-consumers.md": [
+      "libmpr"
     ],
     "9653-a6700-the-osd-pin-sequencer-is-driven-by-a-statically-registered-cp-task-on-its-own-event-queue-0x90bf0274.md": [
       "qemu-a6700"
@@ -68202,59 +72004,116 @@
     "9801-a6700-the-cp-side-dispatch-from-the-ap-command-queue-to-the-display-service-is-fully-wired-and-the-wake-delivery-to-0x902804b7-stays-the-single-open-link.md": [
       "qemu-a6700"
     ],
+    "9801-libmpr-m9r-diagnostic-help-descriptor-tag-lookup.md": [
+      "libmpr"
+    ],
     "9802-a6700-the-delivery-mechanism-is-named-and-every-0x4B7-candidate-is-typed-decoded-as-a-non-sender-the-producer-is-proven-absent-from-every-repository-input.md": [
       "qemu-a6700"
+    ],
+    "9802-libmpr-m9r-diagnostic-tag-output-contracts.md": [
+      "libmpr"
     ],
     "9803-a6700-f29-h1-is-not-reached-the-owner-vtable-0xd32e50-is-never-constructed-in-any-shipped-cp-image.md": [
       "qemu-a6700"
     ],
+    "9803-libmpr-original-lazy-binding-contracts.md": [
+      "libmpr"
+    ],
     "9804-a6700-the-f31-h24-wake-probe-ran-the-poke-anchor-is-unreachable-and-the-display-service-chain-is-dormant-end-to-end.md": [
       "qemu-a6700"
+    ],
+    "9804-libmpr-single-item-diagnostic-help-output.md": [
+      "libmpr"
     ],
     "9805-a6700-f31-h25-key-input-drives-ui-navigation-on-the-real-cp-but-no-ui-activity-ever-posts-the-display-wake-0x902804b7.md": [
       "qemu-a6700"
     ],
+    "9805-libmpr-original-export-contracts.md": [
+      "libmpr"
+    ],
     "9806-a6700-f31-h25-playback-experiment-attempted-the-play-state-is-structurally-unreachable-in-co-sim-cp-front-key-requires-cp-peer-mutually-exclusive-with-cp-link.md": [
       "qemu-a6700"
+    ],
+    "9806-libmpr-full-data-relocation-and-late-binding.md": [
+      "libmpr"
     ],
     "9807-a6700-f31-h26-the-cp-key-state-producer-chain-is-fully-named-in-software-and-in-co-sim-the-daemon-wake-never-repeats.md": [
       "qemu-a6700"
     ],
+    "9807-libmpr-m9r-additional-bounded-decompilation.md": [
+      "libmpr"
+    ],
     "9808-a6700-f31-h27-the-daemon-wake-repeat-source-is-the-sub-micro-vcom-frame-and-the-key-record-writers-are-named.md": [
       "qemu-a6700"
+    ],
+    "9808-libmpr-m9r-original-function-contracts.md": [
+      "libmpr"
     ],
     "9809-a6700-the-display-wake-path-is-armed-one-ca-command-id-1-on-0x901502c7-calls-the-wake-slot-and-the-run-shows-240-dispatcher-hits-with-zero-id-1-messages.md": [
       "qemu-a6700"
     ],
+    "9809-libmpr-original-logger-contract.md": [
+      "libmpr"
+    ],
     "9810-a6700-f31-h29-refuted-no-shipped-producer-sends-any-ca-id-0-to-4-into-cp-queue-0x901502c7-the-vcom-peer-frame-is-the-only-daemon-wake-producer.md": [
       "qemu-a6700"
+    ],
+    "9810-libmpr-additional-diagnostic-ring-contracts.md": [
+      "libmpr"
     ],
     "9811-a6700-f31-h28-model-decision-not-implementable-both-daemon-wake-repeat-entry-paths-are-unfed-in-cpapp-and-the-vcom-responder-is-unnamed.md": [
       "qemu-a6700"
     ],
+    "9811-libmpr-weak-init-hook-contract.md": [
+      "libmpr"
+    ],
     "9812-a6700-f31-h30-answered-the-qid-0x13a-responder-is-cpapp-s-own-live-osal-sync-service-and-the-slot-1-receiver-is-proven-dead-in-this-firmware-generation.md": [
       "qemu-a6700"
+    ],
+    "9812-libmpr-initialized-object-family-contracts.md": [
+      "libmpr"
     ],
     "9813-a6700-the-e9813-standin-wake-cmd-fires-and-raises-the-decoded-doorbell-line-but-the-cp-ring-scan-0xbd25ae-is-index-driven-and-does-not-consume-the-out-of-band-slot.md": [
       "qemu-a6700"
     ],
+    "9813-libmpr-diagnostic-selection-branches.md": [
+      "libmpr"
+    ],
     "9814-a6700-the-cp-ring-scan-0xbd25ae-is-confirmed-on-the-receive-path-but-its-base-is-the-runtime-pointer-and-the-e9240-high-window-tail-is-a-distinct-index-set.md": [
       "qemu-a6700"
+    ],
+    "9814-libmpr-residual-table-diagnostic-output.md": [
+      "libmpr"
     ],
     "9815-a6700-the-tail-driven-standin-fix-delivers-the-wake-chain-through-display-info-msg-send-the-daemon-redispatch-stays-dead.md": [
       "qemu-a6700"
     ],
+    "9815-libmpr-diagnostic-snprintf-contracts.md": [
+      "libmpr"
+    ],
     "9816-a6700-the-standin-wake-was-delivered-to-the-daemon-all-chain-gates-fire-including-the-b6-post-and-the-table0-dispatch-e9815s-daemon-zero-was-a-gate-misplacement.md": [
       "qemu-a6700"
+    ],
+    "9816-libmpr-mp4-buffered-writer-contracts.md": [
+      "libmpr"
     ],
     "9817-a6700-the-second-standin-fire-was-injected-exactly-but-the-guest-never-consumed-it-the-high-head-word-stays-at-26-and-the-scan-is-pinned-to-head-plus-1.md": [
       "qemu-a6700"
     ],
+    "9817-libmpr-selector-and-copied-usage-contracts.md": [
+      "libmpr"
+    ],
     "9818-a6700-there-is-no-head-advance-on-the-cp-side-the-full-consumer-decode-finds-no-writer-of-the-scan-first-index-the-consumer-position-is-the-recv-index-acked-to-ap-page-low-tail.md": [
       "qemu-a6700"
     ],
+    "9818-libmpr-original-iflog-contracts.md": [
+      "libmpr"
+    ],
     "9819-a6700-the-head-advance-mechanism-is-caught-live-the-consumption-helper-0xbd24f2-advances-head-mod-62-at-0xbd259c-both-fire-slots-were-consumed-but-only-the-first-posted.md": [
       "qemu-a6700"
+    ],
+    "9819-libmpr-diagnostic-wrapper-output-contracts.md": [
+      "libmpr"
     ],
     "9820-a6700-the-second-wake-is-firmware-one-shot-semantics-the-wake-slot-handler-0x731f68-advances-the-descriptor-index-ddb-2-to-3-at-0x731f7a-so-ca-id-1-is-unsupported-after-the-first-wake.md": [
       "qemu-a6700"
@@ -68262,47 +72121,107 @@
     "9821-a6700-the-display-wake-repeat-loop-is-a-cp-initiated-sio-transfer-whose-completion-callback-never-runs-the-stand-in-rewind-fired-too-early.md": [
       "qemu-a6700"
     ],
+    "9821-libmpr-gps-field-diagnostic-output.md": [
+      "libmpr"
+    ],
     "9822-a6700-the-740017-sio-service-handler-is-registered-by-a-static-init-function-and-runs-in-cosim-the-display-request-waits-on-an-sio-consumer-queue-that-has-no-receiver.md": [
       "qemu-a6700"
+    ],
+    "9822-libmpr-alternate-gps-and-recovery-enum-output.md": [
+      "libmpr"
     ],
     "9823-a6700-the-cp-sio-driver-api-is-a-debug-command-table-with-no-boot-caller-the-outbound-display-wake-queue-has-no-production-drain-register-window-and-intids-named.md": [
       "qemu-a6700"
     ],
+    "9823-libmpr-m9r-unwind-entry-decompilation.md": [
+      "libmpr"
+    ],
+    "9824-libmpr-structured-recorder-sequences.md": [
+      "libmpr"
+    ],
+    "9825-libmpr-request-and-storage-diagnostic-output.md": [
+      "libmpr"
+    ],
+    "9826-libmpr-avc-sample-entry-producer.md": [
+      "libmpr"
+    ],
+    "9827-libmpr-m9r-direct-entry-chains.md": [
+      "libmpr"
+    ],
     "9828-a6700-the-cold-cosim-disambiguation-refutes-the-rendering-opts-the-no-opts-config-crashes-deterministically-at-link-bridge-boundary-29024-in-media-detection.md": [
       "qemu-a6700"
+    ],
+    "9828-libmpr-m9r-arm-mode-control.md": [
+      "libmpr"
     ],
     "9829-a6700-the-e9590-resume-hang-is-attributable-to-binary-1075b4b1-not-the-rendering-opts-both-co-sim-paths-are-blocked-on-the-current-preset-native-build.md": [
       "qemu-a6700"
     ],
+    "9829-libmpr-multimedia-diagnostic-output.md": [
+      "libmpr"
+    ],
     "9830-a6700-the-rendering-opts-break-ap-guest-execution-on-the-co-sim-resume-path-refuting-the-content-draw-hypothesis.md": [
       "qemu-a6700"
+    ],
+    "9830-libmpr-record-side-avc-stbl.md": [
+      "libmpr"
     ],
     "9831-a6700-the-co-sim-resume-silence-is-a-launch-configuration-confound-not-binary-opts-or-barrier-the-env-file-recipe-executes-the-ap-today-e9829-and-e9830-corrected.md": [
       "qemu-a6700"
     ],
+    "9831-libmpr-supplied-state-media-diagnostics.md": [
+      "libmpr"
+    ],
     "9832-a6700-the-co-sim-resume-gpe0-draws-are-window-limited-30-to-55-and-the-window-crashes-at-boundary-46307-on-the-same-3880-byte-stuck-frame-as-the-cold-path.md": [
       "qemu-a6700"
+    ],
+    "9832-libmpr-media-record-conversion.md": [
+      "libmpr"
     ],
     "9833-a6700-the-3880-byte-stuck-frame-is-a-3840-byte-bulk-ap-to-cp-dram-copy-burst-whose-txq-backlog-outlives-the-boundary-poll-cap-on-both-co-sim-paths.md": [
       "qemu-a6700"
     ],
+    "9833-libmpr-m9r-guarded-table-entries.md": [
+      "libmpr"
+    ],
+    "9834-libmpr-regional-and-dubbing-diagnostics.md": [
+      "libmpr"
+    ],
     "9835-a6700-the-shared-blocker-is-f142-both-stalled-binaries-predated-the-fix-and-the-layout-verified-f142-2c928aee-completes-the-whole-50000-window.md": [
       "qemu-a6700"
+    ],
+    "9835-libmpr-m9r-typed-vtable-entries.md": [
+      "libmpr"
     ],
     "9836-a6700-the-co-sim-ui-responds-to-ap-keys-and-navigates-but-the-gpe-presentation-stops-at-41349-and-the-cp-display-executor-never-starts.md": [
       "qemu-a6700"
     ],
+    "9836-libmpr-scalar-and-field-media-contracts.md": [
+      "libmpr"
+    ],
     "9837-a6700-the-one-token-control-gpe-draw-spc-on-moves-the-co-sim-draw-lever-52-to-1637-doorbells-and-1280-real-spc-draws-the-presentation-gap-was-the-config-gate.md": [
       "qemu-a6700"
+    ],
+    "9837-libmpr-metadata-field-diagnostics.md": [
+      "libmpr"
     ],
     "9838-a6700-the-scanout-tap-measures-the-true-co-sim-draw-count-1452-accepted-draws-and-captures-the-pixel-content-the-passive-tap-jitters-epoch-counts-by-about-1.md": [
       "qemu-a6700"
     ],
+    "9838-libmpr-stock-xavc-muxer-ownership.md": [
+      "libmpr"
+    ],
     "9839-a6700-the-h25-executor-start-static-answers-the-successor-the-daemon-starts-at-boot-one-cycle-then-blocks-and-the-wake-is-blocked-upstream-by-h28-h31.md": [
       "qemu-a6700"
     ],
+    "9839-libmpr-media-stage-trace-output.md": [
+      "libmpr"
+    ],
     "9840-a6700-the-cold-liveness-discriminator-confirms-the-e9839-correction-the-daemon-entry-hit-exactly-once-at-epoch-339-one-boot-message-at-331-and-the-monitor-never-dispatched.md": [
       "qemu-a6700"
+    ],
+    "9840-libmpr-original-clip-xml-video-layout.md": [
+      "libmpr"
     ],
     "9841-a6700-the-h31-2d-static-discriminator-names-the-registration-chain-a-service-init-walk-0x153354-with-sio-as-index-0x92-and-verifies-both-sio-driver-tables-dead.md": [
       "qemu-a6700"
@@ -68310,71 +72229,140 @@
     "9842-a6700-the-h31-timeout-handler-decode-classifies-the-display-wake-boundary-hard-one-shot-per-wake-event-no-internal-retry-all-paths-return-0xff.md": [
       "qemu-a6700"
     ],
+    "9842-libmpr-mediapro-output.md": [
+      "libmpr"
+    ],
     "9843-a6700-the-m9-ap-only-pixel-identity-reference-is-structurally-unavailable-stale-ap-ladder-def-binary-plus-reply-stand-ins-plus-a-different-snapshot-mechanism-than-the-co-sim-pair.md": [
       "qemu-a6700"
+    ],
+    "9843-libmpr-xavc-record-callbacks.md": [
+      "libmpr"
     ],
     "9844-a6700-the-h28-vcom-receiver-0x730bba-the-e9839-record-table-pattern-finds-no-constructor-its-vtable-has-none-and-its-base-zero-references-the-dead-receiver-verdict-stands.md": [
       "qemu-a6700"
     ],
+    "9844-libmpr-m9r-alternate-mode-closure.md": [
+      "libmpr"
+    ],
     "9845-a6700-the-2d-missing-model-check-finds-no-autonomously-buildable-model-moves-the-metric-C13-owner-gated-A36-inert-downstream-of-H28-the-frontier-is-blocked-on-owner-decisions.md": [
       "qemu-a6700"
+    ],
+    "9845-libmpr-stock-recorder-geometry-handoff.md": [
+      "libmpr"
     ],
     "9846-a6700-the-gpe-draw-spc-default-on-promotion-moves-the-co-sim-draw-lever-without-the-token-1177-accepted-draws-and-1208-spc-draws.md": [
       "qemu-a6700"
     ],
+    "9846-libmpr-dubbing-filter-configuration.md": [
+      "libmpr"
+    ],
     "9847-a6700-the-richer-ap-keys-schedule-nearly-doubles-the-co-sim-draw-census-2203-accepted-draws.md": [
       "qemu-a6700"
+    ],
+    "9847-libmpr-stock-xavc-sidecar-file-ownership.md": [
+      "libmpr"
     ],
     "9848-a6700-the-cp-sio-register-window-model-cp-sio-window-is-built-default-off-and-confirmed-inert-firmware-never-touches-the-window.md": [
       "qemu-a6700"
     ],
+    "9848-libmpr-xavc-filter-handoff.md": [
+      "libmpr"
+    ],
     "9849-a6700-h31-sio-data-path-static-decode-register-map-accessor-families-and-reachability-decoded-functional-boundary-confirmed.md": [
       "qemu-a6700"
+    ],
+    "9849-libmpr-compact-unwind-dispatch.md": [
+      "libmpr"
     ],
     "9850-a6700-the-co-sim-gate-track-makes-the-M0-gate-list-applicable-in-co-sim-replay-reaches-all-three-milestones-on-real-e9848-data.md": [
       "qemu-a6700"
     ],
+    "9850-libmpr-original-returning-export-contracts.md": [
+      "libmpr"
+    ],
     "9851-a6700-the-densified-ap-keys-schedule-45-pairs-at-2000-ms-raises-the-co-sim-draw-census-to-2961-accepted-draws-34-pct-over-e9847.md": [
       "qemu-a6700"
+    ],
+    "9851-libmpr-ifo-accessor-construction-and-updates.md": [
+      "libmpr"
     ],
     "9852-a6700-the-1500-ms-densification-step-lifts-the-co-sim-draw-census-to-3788-accepted-draws-28-pct-over-e9851-with-a-flat-per-pair-yield.md": [
       "qemu-a6700"
     ],
+    "9852-libmpr-stock-fileif-dfs-and-wfs-guards.md": [
+      "libmpr"
+    ],
     "9853-a6700-the-1000-ms-densification-step-lifts-the-co-sim-draw-census-to-4244-accepted-draws-12-pct-over-e9852-as-the-acceptance-rate-collapses-to-44-pct.md": [
       "qemu-a6700"
+    ],
+    "9853-libmpr-record-control-diagnostics.md": [
+      "libmpr"
     ],
     "9854-a6700-clean-boundary-the-ap-keys-draw-lever-is-exhausted-density-at-its-floor-e9853-key-set-hardware-bounded-five-adc-keys-share-one-port-front-keys-need-cp-front-key.md": [
       "qemu-a6700"
     ],
+    "9854-libmpr-original-logger-application-contracts.md": [
+      "libmpr"
+    ],
     "9855-a6700-the-scanout-tap-twin-match-fix-reserves-slot-1-for-the-double-buffer-twin-correcting-the-e9853-census-artifact-re-run-accepts-5694-draws.md": [
       "qemu-a6700"
+    ],
+    "9855-libmpr-media-field-diagnostics.md": [
+      "libmpr"
     ],
     "9856-a6700-the-700-ms-densification-step-lifts-the-co-sim-draw-census-to-10135-accepted-draws-78-pct-over-e9855-with-per-pair-yield-rising-the-256-event-cap-is-the-next-ceiling.md": [
       "qemu-a6700"
     ],
+    "9856-libmpr-major-domain-diagnostic-tags.md": [
+      "libmpr"
+    ],
     "9857-a6700-the-ap-keys-cap-raise-256-to-1024-events-admits-the-500-ms-step-which-measures-9320-accepted-draws-guest-issuance-plateaus-and-the-density-ladder-is-exhausted-with-receipts.md": [
       "qemu-a6700"
+    ],
+    "9857-libmpr-wfs-accessor-boundary.md": [
+      "libmpr"
     ],
     "9858-a6700-the-duration-probe-reaches-18634-accepted-draws-84-pct-over-the-peak-and-shows-the-issuance-plateau-is-phase-structured-the-density-duration-lever-is-exhausted-with-receipts.md": [
       "qemu-a6700"
     ],
+    "9858-libmpr-original-backup-read-ipc.md": [
+      "libmpr"
+    ],
     "9859-a6700-the-700-ms-reproducibility-re-run-measures-11676-accepted-15-pct-over-e9856-exposing-a-host-timing-error-bar-and-a-clean-boundary.md": [
       "qemu-a6700"
+    ],
+    "9859-libmpr-mmgr-diagnostic-construction.md": [
+      "libmpr"
     ],
     "9860-a6700-the-duration-extension-is-guard-aborted-by-the-stderr-log-64-mib-host-cap-at-267-s-guest-with-sustained-high-draws-and-no-floor-exhaustion.md": [
       "qemu-a6700"
     ],
+    "9860-libmpr-wfs-returning-neighbors.md": [
+      "libmpr"
+    ],
     "9861-a6700-the-clean-400k-re-run-completes-under-the-256-mib-log-cap-and-measures-51440-accepted-draws-176-pct-over-the-e9858-peak-with-no-floor-exhaustion.md": [
       "qemu-a6700"
+    ],
+    "9861-libmpr-stock-feacore-record-requests.md": [
+      "libmpr"
     ],
     "9862-a6700-the-sio-semaphore-held-by-the-unfinished-boot-transfer-corrects-the-every-route-dead-peer-external-reading.md": [
       "qemu-a6700"
     ],
+    "9862-libmpr-media-error-tag-contracts.md": [
+      "libmpr"
+    ],
     "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md": [
       "qemu-a6700"
     ],
+    "9863-libmpr-original-sync-registration-and-clear.md": [
+      "libmpr"
+    ],
     "9864-a6700-cp-link-bell-line-one-bell-one-p17-4-edge-1-to-1-with-9649-edges-census-7940-accepted-unattributed-h7-stays-open.md": [
       "qemu-a6700"
+    ],
+    "9864-libmpr-legacy-mp4-factories-and-loader-tls.md": [
+      "libmpr"
     ],
     "9865-a6700-cp-sio-xfer-controller-model-from-firmware-and-the-sibling-a6400-sio-two-cold-runs-lost-to-model-bugs.md": [
       "qemu-a6700"
@@ -68382,26 +72370,50 @@
     "9866-a6700-vph-unit-2-timers-are-compare-values-and-sync-fires-per-frame-frame-apply-runs-2756-times.md": [
       "qemu-a6700"
     ],
+    "9866-libmpr-stock-feacore-outward-callback.md": [
+      "libmpr"
+    ],
     "9867-a6700-survey-of-the-sibling-simulators-and-the-sony-gpl-kernel-as-model-references-and-the-ranked-port-list.md": [
       "qemu-a6700"
     ],
     "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md": [
       "qemu-a6700"
     ],
+    "9868-libmpr-original-auxiliary-media-tags.md": [
+      "libmpr"
+    ],
     "9869-a6700-architecture-facts-two-qemu-machines-are-the-base-and-split-problems-are-transport-level.md": [
       "qemu-a6700"
+    ],
+    "9869-libmpr-original-internal-media-contracts.md": [
+      "libmpr"
     ],
     "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md": [
       "qemu-a6700"
     ],
+    "9870-libmpr-original-media-parameter-contracts.md": [
+      "libmpr"
+    ],
     "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md": [
       "qemu-a6700"
+    ],
+    "9871-libmpr-residual-camera-diagnostics.md": [
+      "libmpr"
     ],
     "9872-a6700-backup-ms-lg-ring-and-bonobo-preload-remove-the-bnb-abort-display-id4-chain-runs-new-blocker-null-store-0x411fd2.md": [
       "qemu-a6700"
     ],
+    "9872-libmpr-timezone-import-contract.md": [
+      "libmpr"
+    ],
     "9873-a6700-bonobo-sio-peer-protocol-derived-from-the-cp-parser-cp-sio-peer-bonobo-removes-the-411fd2-assert-and-the-ap-reaches-rep-shooting.md": [
       "qemu-a6700"
+    ],
+    "9873-libmpr-original-synchronous-media-queries.md": [
+      "libmpr"
+    ],
+    "9874-libmpr-stock-stdio-tags.md": [
+      "libmpr"
     ],
     "9875-a6700-cp-sio-channel-1-is-the-glee-avio-driver-tx-only-channel-5-is-the-display-id-4-request-neither-reads-a-reply-that-stalls-or-retries.md": [
       "qemu-a6700"
@@ -68409,8 +72421,14 @@
     "9876-a6700-appfw-callers-of-the-display-commands-static-leads-vdf-set-panel-out-and-vdf-update-yuv.md": [
       "qemu-a6700"
     ],
+    "9876-libmpr-original-media-adapter-contracts.md": [
+      "libmpr"
+    ],
     "9877-a6700-cp-link-pull-slots-removes-the-61-pciedmac-fails-the-ap-sends-the-display-setup-and-the-cp-rejects-set-osd-layout-because-the-out-select-word-is-5.md": [
       "qemu-a6700"
+    ],
+    "9877-libmpr-metadata-assertion-tag.md": [
+      "libmpr"
     ],
     "9879-a6700-cp-ap-panel-out-queues-behind-the-boot-panel-out-record-whose-tag-0x2d-never-occurs-so-execute-never-runs.md": [
       "qemu-a6700"
@@ -68418,14 +72436,38 @@
     "9880-a6700-cp-the-saturated-cp-after-epoch-30250-sets-the-run-time-and-the-boundary-sample-costs-four-qmp-commands-per-poll-timebase-boundary-fixes-the-latter.md": [
       "qemu-a6700"
     ],
+    "9880-libmpr-divided-clip-request-publication.md": [
+      "libmpr"
+    ],
     "9881-a6700-cp-vdf-pool-tag-0x2d-is-a-trigger-sent-by-the-two-child-sequencers-which-wait-on-tag-0x2f-panelevfinfracmdcomp.md": [
       "qemu-a6700"
+    ],
+    "9881-libmpr-original-mxf-actions-and-timecode.md": [
+      "libmpr"
     ],
     "9882-a6700-cp-the-panelevf-channel-completion-waited-for-a-status-bit-of-the-display-output-block-0xf1250000-that-plain-storage-hid-cp-disp-latch-lets-the-boot-panel-out-record-finish.md": [
       "qemu-a6700"
     ],
+    "9882-libmpr-original-content-and-date-fields.md": [
+      "libmpr"
+    ],
     "9883-a6700-cp-video-output-units-0xf1246000-7000-poll-a-ready-bit-cp-vout-ready-lets-the-first-osd-post-and-go-run.md": [
       "qemu-a6700"
+    ],
+    "9884-libmpr-stock-xavc-profile-read-results.md": [
+      "libmpr"
+    ],
+    "9885-libmpr-original-record-filter-fields.md": [
+      "libmpr"
+    ],
+    "9886-libmpr-original-fileif-handle-list.md": [
+      "libmpr"
+    ],
+    "9889-libmpr-retained-media-evidence-accounting.md": [
+      "libmpr"
+    ],
+    "9890-libmpr-retained-avc-count-and-media-timelines.md": [
+      "libmpr"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
       "wifi-and-remote"
@@ -68468,6 +72510,9 @@
     ],
     "cross_model/uvc-modules.tsv": [
       "platform-multidevice"
+    ],
+    "external-a5000-mods/README.md": [
+      "mods"
     ],
     "external-a5100-kernel-bringup/README.md": [
       "a6000-emulator"

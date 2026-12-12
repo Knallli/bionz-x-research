@@ -8,6 +8,10 @@
 
 ## 0. Current Ground Truth After Live `A12`–`A19` (`E0753` + Live Follow-ups)
 
+> **Correction to A18 and A19.** [E0752](../../evidence/0752-a6400-open-gate-a12-to-a19-dual-pipe-live.md) records two width sites
+> changed in A18 and one in A19. Both produced black frames. See [E0754](../../evidence/0754-a6400-open-gate-round6-avlog-and-3200-3264-candidates.md)
+> for the remaining hypotheses.
+
 Live `ILCE-6400` RAM experiments `A12`–`A19` (all `noreboot on`, fail-closed, cleanly restored to stock) established:
 
 | Step | Scope | Live Result |

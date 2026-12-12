@@ -19,15 +19,20 @@ The remaining Bayer work is to establish the fast-mode producer's route into a w
 
 ![Archived v46 host frame, 1920 by 1080, black](1080p-frame-demo.png)
 
-This PNG comes from `captures/test_stream_v46/frame_000000.yuy2`. The host
-receiver wrote the decoded OpenCV frame with `frame.tobytes()`, keeping the
-preset's `.yuy2` filename. The saved file is 6,220,800 bytes, which matches
-1920×1080 BGR24. It decodes to black. All five saved frames have the same
-SHA-256 `1f56bd4f609fab80a2b9cce7487d5c08de2768476849e1353881ca748d8d3b6a`.
-The [session summary](1080p-frame-demo-summary.json) reports 10 frames at
-0.83 fps and marks the run unsuccessful against its 24 fps target. The PNG
-shows the host output from that run. Wire format, USB link speed and live
-sensor content remain unverified.
+The archived notes identify `captures/test_stream_v46/frame_000000.yuy2` as
+the source of this black PNG. The receiver saved decoded OpenCV frames with
+`frame.tobytes()` and kept the preset's `.yuy2` extension. The notes record
+6,220,800 bytes for the source frame, consistent with 1920×1080 BGR24, and
+the same SHA-256 for all five saved frames
+(`1f56bd4f609fab80a2b9cce7487d5c08de2768476849e1353881ca748d8d3b6a`).
+Decoding the published PNG as BGR24 reproduces that hash. The original
+frame files are unavailable for direct comparison.
+
+The summary reports 10 host frames at 0.83 fps, a byte total of 62,208,000
+consistent with decoded BGR24 output, and 4.90 MiB/s under the legacy
+`average_throughput_mb_s` key. The displayed per-frame value of 4,147,200
+bytes comes from the YUY2 preset. The run missed its 24 fps target. Wire
+format, USB link speed, and sensor content remain unverified. [Session summary](1080p-frame-demo-summary.json) · [Accounting for all four receipts](../../captures/README.md#1080p-host-capture-accounting).
 
 ## Reproduction and provenance
 

@@ -7,6 +7,12 @@
 
 ## 1. Summary of Findings
 
+> **2026-12-11 ledger reconciliation.** The checked-in v14 ledgers contain
+> [4 DECOMPILED → SPEC_READY upgrades](../avcam-map/linked-v14-upgrades-1.jsonl)
+> and [392 UNMAPPED → LOCATED literal-pool entries](../avcam-map/linked-v14-litpool-located-1.jsonl),
+> each at a distinct address. The 393 literal-pool entries and maturity figures
+> in the original narrative describe the reported audit.
+
 1. **Register-Callback (`blx rN`) & IEEE-754 VFP/Float Upgrades (`tools/research/avcam_linked_v14_specs.py`):**
    - Seeds executable `.text` leaf callbacks directly into `r0..r3` and AAPCS stack slots (unlocking register-passed callback dispatchers such as `0x63d006a8`, `9/9` instructions) and IEEE-754 float/double words into `r0..r3`, `s0..s3`, `d0..d3`.
    - Tracked ledger: `docs/avcam-map/linked-v14-upgrades-1.jsonl` (`4` `DECOMPILED -> SPEC_READY`, `verified 4 v14 contracts (0 diffs)`).

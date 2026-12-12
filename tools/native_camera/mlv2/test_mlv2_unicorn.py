@@ -165,7 +165,10 @@ class Camera:
             f[2] += len(data)
             res = len(data)
         elif n == 19:
-            self.fds[a[0]][2] = a[1]; res = a[1]
+            if a[0] == 99:  # virtual loader-log stream: seek probe (size cap) reads as empty
+                res = 0
+            else:
+                self.fds[a[0]][2] = a[1]; res = a[1]
         elif n == 6:
             self.fds.pop(a[0], None)
         elif n == 4:
@@ -846,6 +849,40 @@ if not IS_A6400A:
     cam.press(0)
     check(bytes(cam.m.mem_read(TARGETS + 0x100, 12)) == ORIG12,
           "migrated core cleanly turns OFF mod that was enabled under CTX_VERSION=2")
+
+
+    print("Scenario 17b: ILCE-6400 CTX_VERSION=4 (mlv2-layout-build-5) live upgrade migrates active mods safely")
+    cam = Camera({"/tmp_bt/mlv2/core.bin": core_bin, "/tmp_bt/mods/TestMod.mod": testmod})
+    stock_kids = cam.u32(cam.root + 4)
+    cam.open_menu()
+    cam.press(0)  # Enable TestMod under current core first
+    shim_slot = cam.u32(SHIM)
+    cur_ctx = cam.u32(shim_slot + 16)
+    # V6 Mod is 1644 B at cur_ctx + 0x528; V4Mod is 1600 B (path[80] instead of path[112], no tgt tail)
+    m0 = bytes(cam.m.mem_read(cur_ctx + 0x528, 1644))
+    assert m0[:9] == b"Test Mod\0"
+    v4_mod0 = m0[:32] + m0[32 : 32 + 80] + m0[32 + 112 : 1644 - 12]
+    assert len(v4_mod0) == 1600
+    v4_ctx_addr = 0x36000000
+    v4_size = 0x13A00
+    cam.m.mem_map(v4_ctx_addr, 0x14000)
+    v4_buf = bytearray(v4_size)
+    struct.pack_into("<5Ii", v4_buf, 0, 0x58544332, 4, 1, 1, 1, -1)
+    v4_buf[0x18:0x164] = bytes(cam.m.mem_read(cur_ctx + 0x18, 0x164 - 0x18))
+    v4_buf[0x528 : 0x528 + 1600] = v4_mod0
+    orig_root = struct.unpack_from("<I", v4_buf, 0x18)[0]
+    cam.m.mem_write(orig_root + 4, struct.pack("<I", v4_ctx_addr + 0x144))
+    struct.pack_into("<II", v4_buf, v4_size - 8, stock_kids, 6)
+    cam.m.mem_write(v4_ctx_addr, bytes(v4_buf))
+    cam.m.mem_write(shim_slot + 16, struct.pack("<I", v4_ctx_addr))
+
+    cam.files["/tmp_bt/mlv2/core.bin"] = with_fnv_variant(core_bin, pad=32)
+    texts = cam.open_menu()
+    check(any(l.startswith("ctx_v4_migrated 00000001") for l in cam.log) and texts == ["Test Mod", "ON"],
+          f"CTX_VERSION=4 context migrated keeping enabled mod ON ({texts})")
+    cam.press(0)
+    check(bytes(cam.m.mem_read(TARGETS + 0x100, 12)) == ORIG12,
+          "migrated v4 core cleanly turns OFF mod that was enabled under CTX_VERSION=4")
 
 print("Scenario 18: 1-level subfolder menu, mutual exclusion, and < Back")
 _, _, tsyms = extract_elf_text((B / "test_mod.elf").read_bytes(), expected_code_addr=0)

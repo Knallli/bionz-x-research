@@ -4,6 +4,11 @@ This document tracks progress through all 5 emulation phases from bare kernel bo
 
 ## Phase Overview
 
+> **Unicorn update.** [E0656](../evidence/0656-unicorn-main-firmware-boot.md) advanced phases 2–4 through stock init,
+> nine mounts, 39 kernel modules, LIRO and `im.elf` initialization. [E0676](../evidence/0676-unicorn-sysv-vph-frame-clock.md)
+> and [E0677](../evidence/0677-unicorn-sio-gpio-oracle.md) add optional peripheral models. Phase 5 still lacks a verified
+> visible GUI frame. The table and tasks below preserve the original plan.
+
 | Phase | Name | Status | Key Evidence / Boundary |
 | --- | --- | --- | --- |
 | **Phase 1** | Updater kernel (`nflasha1`) + interactive `/bin/ash` shell | **DONE** | [E0510](../evidence/0510-nflasha1-busybox-ash-ttyam0-shell.md) (`BusyBox v1.13.4` `/ # ` on `ttyAM0`, `uname -a`, `ls -la /`, `cpu_v7_do_idle+0x8`, CI `PASS`) |

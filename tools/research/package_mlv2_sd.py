@@ -25,8 +25,10 @@ def build_mlv2_sd_package(
         "a7c": "ilce_7c",
         "a7c_203": "ilce_7c_203",
         "a7m3": "ilce_7m3",
+        "a7rm3a": "ilce_7rm3a",
+        "zve10": "zv_e10",
     }.get(target, target)
-    if norm_target not in ("ilce_6400", "ilce_6400a", "ilce_6100", "ilce_7c", "ilce_7c_203", "ilce_7m3", "ilce_7rm4a"):
+    if norm_target not in ("ilce_6400", "ilce_6400a", "ilce_6100", "ilce_7c", "ilce_7c_203", "ilce_7m3", "ilce_7rm3a", "ilce_7rm4a", "zv_e10"):
         raise ValueError(f"Unsupported SD package target: {target!r}")
 
     guard_path = build / "companion/mlv2_guard_compact.elf"
@@ -79,7 +81,7 @@ def build_mlv2_sd_package(
         if not icon.is_file():
             icon = PROJECT_ROOT / "mods/mods_tab_look/mods_tab_icon.rle"
         verified_assets = (
-            ("MenuTouchFull.mod", touch, "334a3dd491d04a87e5318694ac652fca65dfe7cd2575e7e6886620bc282b1b80"),
+            ("MenuTouchFull.mod", touch, "128881e4e274d7aeb5865250594064d90f773ce3f8e6620fce0e1f675ee6edfa"),
             ("ModsTabIcon.rle", icon, "1690720dce59a39505284190f049425e8fcceef3c6c302288c19b3ff17ae0fc6"),
         )
         for member_name, path, expected in verified_assets:
@@ -106,11 +108,13 @@ def build_mlv2_sd_package(
     elif norm_target in ("ilce_6400a", "ilce_6100", "ilce_7c", "ilce_7c_203"):
         sh_template = "tools/native_camera/mlv2/sd_boot_ilce6400a.sh"
     else:
-        sh_template = "tools/native_camera/mlv2/sd_boot.sh"
+        sh_template = "tools/native_camera/mlv2/sd_boot_ilce6400.sh"
     body = (PROJECT_ROOT / sh_template).read_text(encoding="ascii")
     header, body = body.split("\n", 1)
     digest = hashlib.sha256(payload).hexdigest()
-    script_text = f"{header}\nset -- {digest}\n{body}"
+    # ILCE-6400 FW 2.00 (8.2.6.0) ships BusyBox v1.13.4 which has sha1sum (no sha256sum).
+    script_digest = hashlib.sha1(payload).hexdigest() if norm_target == "ilce_6400" else digest
+    script_text = f"{header}\nset -- {script_digest}\n{body}"
 
     dest_tar = card_out if card_out is not None else (build / "card/MLV2.TAR")
     dest_sh = script_out if script_out is not None else (build / "companion/mlv2_sd_boot.sh")

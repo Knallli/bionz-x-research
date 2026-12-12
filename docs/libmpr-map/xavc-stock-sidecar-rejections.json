@@ -1,0 +1,172 @@
+[
+  {
+    "base": "0x2000000",
+    "case": "material-index-beyond-count",
+    "entry": "0x907a98",
+    "instruction_count": 74,
+    "libmpr_trace_sha256": "90ce6dba758bb5b087310d604abb23ae68f3faeb190754fb3223a7dc3853434c",
+    "original_branch_pcs": [
+      "0x907a4e",
+      "0x907a52",
+      "0x907a6e",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x2000000",
+    "case": "material-index-beyond-ceiling",
+    "entry": "0x907a98",
+    "instruction_count": 76,
+    "libmpr_trace_sha256": "85780078fdaccd5e1766ca35c67aac9887f2fc90efd7d91f8d8acc2b46cf0c78",
+    "original_branch_pcs": [
+      "0x907a60",
+      "0x907a64",
+      "0x907a6e",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x2000000",
+    "case": "material-blocked-table-zero-index",
+    "entry": "0x907a98",
+    "instruction_count": 73,
+    "libmpr_trace_sha256": "dd9d387d4ded326a2921e8f024a67bff5c37f24393ef8abee01cecaa3733e343",
+    "original_branch_pcs": [
+      "0x907a7c",
+      "0x907a82",
+      "0x907a8c",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x2000000",
+    "case": "clip-file-absent-buffer",
+    "entry": "0x90f550",
+    "instruction_count": 277,
+    "libmpr_trace_sha256": "21dfb47b7eb0e1db4297953b2228f055f318c9e715fcc77cf8ee3a85133106a0",
+    "original_branch_pcs": [
+      "0x90f564",
+      "0x90f568",
+      "0x90f56e",
+      "0x90f656",
+      "0x90f65e"
+    ],
+    "result": "0x2",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x6000000",
+    "case": "material-index-beyond-count",
+    "entry": "0x907a98",
+    "instruction_count": 74,
+    "libmpr_trace_sha256": "90ce6dba758bb5b087310d604abb23ae68f3faeb190754fb3223a7dc3853434c",
+    "original_branch_pcs": [
+      "0x907a4e",
+      "0x907a52",
+      "0x907a6e",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x6000000",
+    "case": "material-index-beyond-ceiling",
+    "entry": "0x907a98",
+    "instruction_count": 76,
+    "libmpr_trace_sha256": "85780078fdaccd5e1766ca35c67aac9887f2fc90efd7d91f8d8acc2b46cf0c78",
+    "original_branch_pcs": [
+      "0x907a60",
+      "0x907a64",
+      "0x907a6e",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x6000000",
+    "case": "material-blocked-table-zero-index",
+    "entry": "0x907a98",
+    "instruction_count": 73,
+    "libmpr_trace_sha256": "dd9d387d4ded326a2921e8f024a67bff5c37f24393ef8abee01cecaa3733e343",
+    "original_branch_pcs": [
+      "0x907a7c",
+      "0x907a82",
+      "0x907a8c",
+      "0x907aee",
+      "0x907c3c"
+    ],
+    "result": "0x67",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x6000000",
+    "case": "clip-file-absent-buffer",
+    "entry": "0x90f550",
+    "instruction_count": 277,
+    "libmpr_trace_sha256": "21dfb47b7eb0e1db4297953b2228f055f318c9e715fcc77cf8ee3a85133106a0",
+    "original_branch_pcs": [
+      "0x90f564",
+      "0x90f568",
+      "0x90f56e",
+      "0x90f656",
+      "0x90f65e"
+    ],
+    "result": "0x2",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x10600000",
+    "case": "clip-owner-state-unavailable",
+    "diagnostic_record_sha256": "20f0d226b1489888d3a616d5b9b93126ea8d3d65ed2a246256edc40c689fc3fa",
+    "entry": "0x918f9c",
+    "instruction_count": 3565,
+    "original_branch_pcs": [
+      "0x918fa6",
+      "0x918faa",
+      "0x918fb2",
+      "0x918fb8"
+    ],
+    "original_diagnostic_ioctls": [
+      "0x8000000a",
+      "0x80000006",
+      "0x80000004"
+    ],
+    "original_worker_steps": 538,
+    "result": "0xb0100006",
+    "supplied_owner_source_and_output_guards_retained": true
+  },
+  {
+    "base": "0x14600000",
+    "case": "clip-owner-state-unavailable",
+    "diagnostic_record_sha256": "20f0d226b1489888d3a616d5b9b93126ea8d3d65ed2a246256edc40c689fc3fa",
+    "entry": "0x918f9c",
+    "instruction_count": 3565,
+    "original_branch_pcs": [
+      "0x918fa6",
+      "0x918faa",
+      "0x918fb2",
+      "0x918fb8"
+    ],
+    "original_diagnostic_ioctls": [
+      "0x8000000a",
+      "0x80000006",
+      "0x80000004"
+    ],
+    "original_worker_steps": 538,
+    "result": "0xb0100006",
+    "supplied_owner_source_and_output_guards_retained": true
+  }
+]

@@ -19,10 +19,20 @@ INCLUDE_DBG = os.environ.get("BIONZX_INCLUDE_DEBUGGER_BIN", "0") == "1"
 WEBVIEW2_DIR = Path(os.environ["BIONZX_WEBVIEW2_DIR"]).resolve() if os.environ.get("BIONZX_WEBVIEW2_DIR") else None
 WEBVIEW2_VERSION_FILE = os.environ.get("BIONZX_WEBVIEW2_VERSION_FILE") or None
 ONEFILE = os.environ.get("BIONZX_ONEFILE", "0") == "1"
+# App icon (installer/icons/make_icons.py): .ico for the Windows exe, .icns for the macOS .app.
+ICON_DIR = ROOT / "installer" / "icons"
+WIN_ICON = ICON_DIR / "bionzx-mod-manager.ico"
+MAC_ICON = ICON_DIR / "bionzx-mod-manager.icns"
+# macOS only: "universal2" builds one app for Intel and Apple silicon (scripts/build_mod_manager_exe.sh
+# --universal2 sets it); unset means the CPU of the Python that runs PyInstaller.
+TARGET_ARCH = (os.environ.get("BIONZX_TARGET_ARCH") or None) if sys.platform == "darwin" else None
+APP_VERSION = "0.0.0"
+if os.environ.get("BIONZX_APP_VERSION_FILE"):
+    APP_VERSION = Path(os.environ["BIONZX_APP_VERSION_FILE"]).read_text(encoding="utf-8").strip() or APP_VERSION
 
 datas = [
     (str(ROOT / "tools" / "mod_manager_ui"), "tools/mod_manager_ui"),
-    (str(ROOT / "mods" / "menu_touch_full" / "MenuTouchFull.mod"), "bundled_mods"),
+    (str(ROOT / "mods" / "ilce_6400_8257" / "MenuTouchFull.mod"), "bundled_mods"),
     (str(ARRIVEDERCI_PATH), "bundled_mods"),
 ]
 if os.environ.get("BIONZX_APP_VERSION_FILE"):
@@ -35,6 +45,7 @@ for optional_mod in (
     ROOT / "mods" / "wifisync" / "WiFiSync.mod",
     ROOT / "mods" / "film_sims" / "FilmSimulations.mod",
     ROOT / "mods" / "film_sims" / "film_post_mod" / "FilmPost.mod",
+    ROOT / "mods" / "mods_tab_look" / "ModsTabLook.mod",
 ):
     if optional_mod.is_file():
         datas.append((str(optional_mod), "bundled_mods"))
@@ -48,6 +59,9 @@ for _target_sub in ("ilce_6400_8257", "ilce_6400a", "ilce_6100", "ilce_7c_203", 
 _cine422_7m3 = ROOT / "mods" / "cine422" / "ilce_7m3" / "Cine422.mod"
 if _cine422_7m3.is_file():
     datas.append((str(_cine422_7m3), "bundled_mods/ilce_7m3"))
+_ssu_7m3 = ROOT / "mods" / "silent_shutter_unlock" / "ilce_7m3" / "SilentShutterUnlock.mod"
+if _ssu_7m3.is_file():
+    datas.append((str(_ssu_7m3), "bundled_mods/ilce_7m3"))
 binaries = []
 hiddenimports = [
     "src.a6400.mod_manager",
@@ -96,6 +110,23 @@ hiddenimports.append("config")
 if sys.platform == "win32":
     hiddenimports += collect_submodules("comtypes", filter=_not_test_or_gui)
     hiddenimports += ["win32file", "win32api", "win32con", "pywintypes"]
+elif sys.platform.startswith("linux"):
+    # pywebview's Qt backend (pywebview[qt]) imports its binding through qtpy at run time;
+    # name the WebEngine modules so PyInstaller's PyQt6 hooks bundle QtWebEngineProcess and
+    # its resources even when the static analysis misses the qtpy indirection.
+    import importlib.util as _ilu
+
+    if _ilu.find_spec("qtpy") is not None and _ilu.find_spec("PyQt6") is not None:
+        hiddenimports += [
+            "qtpy",
+            "PyQt6.QtCore",
+            "PyQt6.QtGui",
+            "PyQt6.QtWidgets",
+            "PyQt6.QtNetwork",
+            "PyQt6.QtWebChannel",
+            "PyQt6.QtWebEngineCore",
+            "PyQt6.QtWebEngineWidgets",
+        ]
 
 pathex = [str(ROOT)]
 if PMCA_DIR and (PMCA_DIR / "pmca").is_dir() and (PMCA_DIR / "config.py").is_file():
@@ -197,8 +228,23 @@ def _keep(dest: str) -> bool:
 
 
 a.binaries = [entry for entry in a.binaries if _keep(entry[0])]
+if sys.platform == "darwin":
+    # pyinstaller-hooks-contrib's usb hook bundles whichever libusb ctypes finds on the build Mac
+    # (on the Intel CI Mac: Homebrew's, x86_64 only, which a universal2 app must not ship). Put
+    # libusb_package's own copy under that name instead, so pyusb loads the same pinned libusb first
+    # on every Mac (tools_bundle.install_pyusb_libusb_backend falls back to that file anyway).
+    import libusb_package as _libusb_package
+
+    _pinned_libusb = Path(_libusb_package.__file__).resolve().parent / "libusb-1.0.dylib"
+    if _pinned_libusb.is_file():
+        a.binaries = [
+            (dest, str(_pinned_libusb), kind) if "/" not in dest and dest.startswith("libusb-1.0") else (dest, src, kind)
+            for dest, src, kind in a.binaries
+        ]
 a.datas = [entry for entry in a.datas if _keep(entry[0])]
 pyz = PYZ(a.pure)
+
+EXE_ICON = str(WIN_ICON) if sys.platform == "win32" and WIN_ICON.is_file() else None
 
 if ONEFILE:
     exe = EXE(
@@ -214,6 +260,8 @@ if ONEFILE:
         upx=False,
         console=False,
         version=VERSION_FILE,
+        icon=EXE_ICON,
+        target_arch=TARGET_ARCH,
     )
 else:
     exe = EXE(
@@ -228,6 +276,8 @@ else:
         upx=False,
         console=False,
         version=VERSION_FILE,
+        icon=EXE_ICON,
+        target_arch=TARGET_ARCH,
     )
     coll = COLLECT(
         exe,
@@ -237,3 +287,26 @@ else:
         upx=False,
         name="BionzX-Mod-Manager",
     )
+    if sys.platform == "darwin":
+        # dist/BIONZ X Mod Manager.app next to the plain onedir folder; installer/macos/package_dmg.sh
+        # turns it into a DMG. User data stays in ~/Library/Application Support/BionzXModManager
+        # (tools_bundle.user_data_dir), never inside the bundle.
+        app = BUNDLE(
+            coll,
+            name="BIONZ X Mod Manager.app",
+            icon=str(MAC_ICON) if MAC_ICON.is_file() else None,
+            bundle_identifier="io.github.ivica00.bionzx.modmanager",
+            version=APP_VERSION,
+            info_plist={
+                "CFBundleName": "BIONZ X Mod Manager",
+                "CFBundleDisplayName": "BIONZ X Mod Manager",
+                "CFBundleShortVersionString": APP_VERSION,
+                "CFBundleVersion": APP_VERSION,
+                "LSApplicationCategoryType": "public.app-category.photography",
+                "LSMinimumSystemVersion": "11.0",
+                "NSHighResolutionCapable": True,
+                "NSRemovableVolumesUsageDescription": (
+                    "The Mod Manager reads and writes mods on the camera's SD card."
+                ),
+            },
+        )

@@ -36,13 +36,21 @@ from src.a6400.mod_manager.tools_bundle import configure_libusb_backend  # noqa:
 
 configure_libusb_backend()
 
-import usb.core  # noqa: E402
-import usb.util  # noqa: E402
-from pmca.usb.driver.generic import GenericUsbDriver, MscBbbDriver  # noqa: E402
-from pmca.usb.driver.generic.libusb import UsbBackend  # noqa: E402
-from pmca.usb.sony import SonySenserAuthDevice, SonySenserDevice  # noqa: E402
+try:
+    import usb.core  # noqa: E402
+    import usb.util  # noqa: E402
+    from pmca.usb.driver.generic import GenericUsbDriver, MscBbbDriver  # noqa: E402
+    from pmca.usb.driver.generic.libusb import UsbBackend  # noqa: E402
+    from pmca.usb.sony import SonySenserAuthDevice, SonySenserDevice  # noqa: E402
+except ImportError:
+    usb = None  # type: ignore[assignment]
+    GenericUsbDriver = None  # type: ignore[assignment,misc]
+    MscBbbDriver = None  # type: ignore[assignment,misc]
+    UsbBackend = None  # type: ignore[assignment,misc]
+    SonySenserAuthDevice = None  # type: ignore[assignment,misc]
+    SonySenserDevice = None  # type: ignore[assignment,misc]
 
-CHUNK_SZ = 32 * 1024
+CHUNK_SZ = 16000
 
 
 @dataclass(frozen=True)
@@ -72,11 +80,11 @@ _TARGET_ALIASES = {
 
 _MOD_PATHS = {
     "a7c_203": ROOT / "mods/ilce_7c_203/FilmSimulations.mod",
-    "a7c": ROOT / "mods/ilce_7c_203/FilmSimulations.mod",
+    "a7c": ROOT / "mods/focus_bracket_a7c/FocusBracket.mod",
     "ilce_7m3": ROOT / "mods/ilce_7m3/FilmSimulations.mod",
     "ilce_6400": ROOT / "mods/film_sims/FilmSimulations.mod",
-    "ilce_6400a": ROOT / "mods/film_sims/FilmSimulations.mod",
-    "a6100": ROOT / "mods/film_sims/FilmSimulations.mod",
+    "ilce_6400a": ROOT / "mods/ilce_6400a/MenuTouchFull.mod",
+    "a6100": ROOT / "mods/ilce_6100/PhotonBin6MP.mod",
 }
 
 _STAGE_DIRS = {
@@ -392,9 +400,20 @@ def save_progress(data: dict, progress_file: Path = PROGRESS_FILE) -> None:
     progress_file.write_text(json.dumps(data), encoding="utf-8")
 
 
-def prepare_mod_payload(mod_path: Path, *, auto_on: bool = True, use_gzip: bool = True) -> tuple[str, bytes]:
-    """Load a .mod, optionally set SMOD_V2_FLAG_AUTO_ON, and optionally gzip-compress it."""
+def prepare_mod_payload(
+    mod_path: Path,
+    *,
+    auto_on: bool = True,
+    use_gzip: bool = True,
+    core_bytes: bytes | None = None,
+) -> tuple[str, bytes]:
+    """Load/validate a .mod, optionally set SMOD_V2_FLAG_AUTO_ON, and optionally gzip-compress it."""
+    from src.a6400.mod_manager.smod import parse_smod
+
     mod_bytes = bytearray(mod_path.read_bytes())
+    info = parse_smod(bytes(mod_bytes), filename=mod_path.name)
+    if core_bytes is not None and (info.has_targets or info.has_excl) and b"oril_id" not in core_bytes:
+        raise RuntimeError(f"{mod_path.name} requires a TGT1/EXC1-capable core.bin (missing oril_id)")
     if auto_on and len(mod_bytes) >= 12 and mod_bytes[:4] == b"SMOD":
         flags = struct.unpack_from("<I", mod_bytes, 8)[0]
         if (flags & 0x08) == 0:
@@ -416,6 +435,7 @@ def wifi_push_mod(
     auto_on: bool = True,
     use_gzip: bool = True,
     timeout_s: float = 5.0,
+    core_bytes: bytes | None = None,
 ) -> tuple[str, int, float]:
     """Push a .mod / .mod.gz to the opt-in ram_launch Wi-Fi TCP listener without leaving PC Remote."""
     if ":" in host_spec:
@@ -424,7 +444,7 @@ def wifi_push_mod(
     else:
         host, port = host_spec, 49152
     t0 = time.monotonic()
-    mod_name, payload = prepare_mod_payload(mod_path, auto_on=auto_on, use_gzip=use_gzip)
+    mod_name, payload = prepare_mod_payload(mod_path, auto_on=auto_on, use_gzip=use_gzip, core_bytes=core_bytes)
     with socket.create_connection((host, port), timeout=timeout_s) as sock:
         sock.sendall((mod_name + "\n").encode("ascii") + payload)
         sock.shutdown(socket.SHUT_WR)
@@ -434,7 +454,14 @@ def wifi_push_mod(
 
 
 def push_mod_via_watcher(sess: SenserSession, mod_path: Path, t0: float, *, auto_on: bool = True, use_gzip: bool = False) -> None:
-    mod_name, mod_bytes = prepare_mod_payload(mod_path, auto_on=auto_on, use_gzip=use_gzip)
+    core_bytes: bytes | None = None
+    try:
+        st_c, raw_c = sess.j_read("/tmp/jiritsu/../../tmp_bt/mlv2/core.bin")
+        if st_c == 0 and raw_c:
+            core_bytes = raw_c
+    except Exception:
+        core_bytes = None
+    mod_name, mod_bytes = prepare_mod_payload(mod_path, auto_on=auto_on, use_gzip=use_gzip, core_bytes=core_bytes)
     n_chunks = (len(mod_bytes) + CHUNK_SZ - 1) // CHUNK_SZ
     print(f"[{time.monotonic()-t0:.1f}s] Hot-pushing {mod_name} ({len(mod_bytes)} B in {n_chunks}x{CHUNK_SZ // 1024} KiB chunks)...")
     try:

@@ -45,7 +45,7 @@ python3 -m tools.research.qemu_opengate_runner run \
 
 `evaluate` checks captured `trace.jsonl`, `serial.log`/`qemu.log`, and the virtual SD MP4 clip and emits a structured JSON report (`status`: `"PASS"`/`"FAIL"`, `ready_for_camera_transfer`: `bool`):
 
-1. **`mmio_capture`:** Requires non-zero `0xF3000000:0xF3020000` / `0xF3100000:0xF3120000` events and checks `v_step_q14` at `+0x150D8` against `--expected-v-step-min`/`--expected-v-step-max` (e.g., `30340` for 3:2 full-gate 4K vs stock `25607`).
+1. **`mmio_capture`** requires at least one event in either monitored range. With step bounds enabled, the evaluator prefers the last Q12 write at `+0x11210` and otherwise uses Q14 at `+0x150D8`. The `29000` minimum in these examples is for Q14 (full gate `30340`, stock `25607`). The Q12 dual-stripe fixture uses `6500–7200` for a step of `6888`.
 2. **`fatal_logs`:** Fails on `Lost CAMOUT_V`, `Recovering data. Please wait`, kernel panic, or wrap-around mismatch messages.
 3. **`mp4_container`:** Parses ISO-BMFF `tkhd`, `avc1`, H.264 `avcC` SPS (`pic_width_in_mbs_minus1`, `pic_height_in_map_units_minus1`, `frame_crop_*`), and `ffprobe` (unless `--skip-ffprobe`), requiring exact agreement with `--width` x `--height`.
 

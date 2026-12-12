@@ -13,3 +13,33 @@ color_b2_pa = 0x0444B168
 cc_tuning_pa = 0x0444A19E
 refadr0_pa = 0x044ACD27
 color_mode_va = 0x6444a044
+
+# libObj.so EventManager::push (8.2.6.0 e88b7e0f..., +0x00842528 under ref base 0x05D18000;
+# ilce6400-fw200-8260.json MTF.EVMGR_PUSH).
+event_push_va = 0x0655A528
+event_push_orig_bytes = "2de9f04184b0044602af0846"
+event_push_resume_va = 0x0655A535
+
+# libObj.so dmpNative post-GPU OSD update entry (8.2.6.0 e88b7e0f..., +0x0070AB22 under ref base 0x05D18000).
+render_end_va = 0x06422B22
+render_end_orig_bytes = "2de9f04700f1080800af0446"
+render_end_resume_va = 0x06422B2F
+
+# libObj.so Sugilite PPF display-transfer submit (+0x0072B3C0) & PA->VA helper (+0x007300E0 | 1, find_pa_to_va PASS).
+ppf_submit_va = 0x064433C0
+ppf_submit_orig_bytes = "2de9f04184b0054604af036b"
+ppf_submit_resume_va = 0x064433CD
+pa_to_va_va = 0x064480E1
+
+# libObj.so pViewManager pointer (+0x014257EC, ilce6400-fw200-8260.json) & IdGenerator::Get (+0x00402D3D, Thumb).
+view_mgr_va = 0x0713D7EC
+id_gen_get_va = 0x0611AD3D
+
+# libmpr.so MprIf::WriteStill / EncodeStill (8.2.6.0 bb31351c..., ref base 0x07144000).
+write_still_va = 0x079D0A1A
+write_still_orig_bytes = "b0b582b000af044608463a60"
+encode_still_va = 0x079D099C
+encode_still_orig_bytes = "b0b50c46054600af03c9a269"
+
+osd_a_pa = 0x23A80000
+osd_b_pa = 0x23B16000

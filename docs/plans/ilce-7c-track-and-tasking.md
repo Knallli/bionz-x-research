@@ -1,5 +1,9 @@
 # Sony a7C (`ILCE-7C`) — Track Description & Tasking (FW 2.00 + FW 2.03)
 
+> **2026-12-09 update.** On FW 2.03, [E0892](../evidence/0892-ilce-7c-203-self-timer-and-media-output.md) verified Fn,
+> two-second RAW + JPEG and XAVC S on virtual SD with synthetic input (F2).
+> The source of the Camera Error dialog (F1) remains open.
+
 ## 1. Objective & Target Matrix
 
 Bring **Sony ILCE-7C (a7C)** (`CXD90045`, 4x Cortex-A5, 24 MP Full-Frame) to full offline emulation, Mod Loader v2, and universal mod parity (`FilmSimulations.mod`, `FilmPost.mod`, `MenuTouchFull.mod`, `FocusBracket.mod`, and Mod Manager) across **both** retail firmware builds:

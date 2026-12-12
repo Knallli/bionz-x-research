@@ -21,7 +21,9 @@ records = [
   "cross_model/scalarwebapi-apis.json",
   "cross_model/imaging-edge-mobile-control.json",
   "E2763",
+  "E0893:busybox-shell",
   "E2760",
+  "E0895:power-switch-off",
   "E0812:zve10",
 ]
 
@@ -64,9 +66,11 @@ evidence = ["E0412"]
 [[claim]]
 id = "C04"
 entities = ["api.scalarwebapi", "dev.bcm4339"]
-status = "verified-physical"
+status = "retracted"
 text = "Camera Wi-Fi works and exposes ScalarWebAPI, which has no Creative Style; the camera ships 221 camera methods and advertises 47, the shutter among the missing."
 evidence = ["E0658", "E0659", "doc:cross_model/a6400-scalarwebapi-session.json"]
+superseded_by = "C0664"
+note = "E0664 identifies the 47-method list as specific to Continuous drive mode."
 
 [[claim]]
 id = "C05"
@@ -83,12 +87,19 @@ text = "The a6400 shutter works over Wi-Fi; the drive mode decides which shutter
 evidence = ["E0664"]
 
 [[claim]]
+id = "C0664"
+entities = ["api.scalarwebapi", "dev.bcm4339"]
+status = "verified-physical"
+text = "ScalarWebAPI Wi-Fi worked on the tested ILCE-6400. The recorded Continuous session advertised 47 methods with startContShooting and stopContShooting. Single advertised 50, including actTakePicture, which captured a frame. Creative Style was absent from the observed API. The 221-method inventory came from offline extraction."
+evidence = ["E0658", "E0659", "E0664"]
+
+[[claim]]
 id = "R01"
 entities = ["dev.bcm4339"]
 status = "retracted"
 text = "Wi-Fi on the a6400 is blocked: enabling it reboots the camera."
 evidence = ["E0409"]
-superseded_by = "C04"
+superseded_by = "C0664"
 note = "E0658: Wi-Fi works, contrary to what was recorded from a single failing unit."
 
 [[hazard]]
@@ -129,6 +140,13 @@ text = "WL_REG_ON is port group 9, bit 18 on both the ILCE-6400 2.00 (Backup uni
 evidence = ["E2763", "E0407:bcm4339", "E0410"]
 
 [[claim]]
+id = "C0893W"
+entities = ["proc.camera-shell", "dev.bcm4339"]
+status = "verified-offline"
+text = "ILCE-6400 2.00 build 8.2.6.0 (one owner's dump) has BusyBox v1.29.3 with 192 applets, including udhcpc with no link anywhere (run as busybox udhcpc), and /usr/sbin/pump, a second DHCP client. wl, wpa_supplicant, wpa_cli and iw are in /usr/bin and ISC dhcpd 4.3.6-P1 in /usr/sbin. There is still no tee, head, awk, seq or stat; printf exists only as an ash built-in, and the 40 ash built-ins equal the ILCE-6400A's. WL_REG_ON is group 9, bit 18 in that dump's Backup.bin and Backup.bak, and initializePort_bcm4339 sits at 0x6AA8 (176 bytes) with the same ioctl 0xC0104702 and request layout as on 8.2.5.7. On 2026-12-10 WiFiSync (main's build 4b582710) in station mode with no static_ip got a DHCP address on that physical body, so its dhcp_client found udhcpc by one of its two checks (which one was not read)."
+evidence = ["E0893:busybox-shell"]
+
+[[claim]]
 id = "C07"
 entities = ["dev.bcm4339"]
 status = "verified-physical"
@@ -141,6 +159,20 @@ entities = ["dev.bcm4339"]
 status = "verified-offline"
 text = "im.elf suspends Linux itself: in the 8.2.5.7 file one function (0x93D8) opens /sys/power/state, writes warm or mem and closes it through open@plt (GOT 0x14C20) and close@plt (GOT 0x14CAC); its only caller handles upm message 0x0092014F (as E0799 on the ILCE-7M3), and no other file of the updater's /usr, / or /system trees contains power/state. The 8.2.6.0 im.elf of an owner's dump is byte-identical at every one of these ranges. In bcmdhd.ko the unload path dhd_detach -> dhd_bus_detach -> dhd_bus_stop also calls dhd_os_sdlock."
 evidence = ["E2760", "E0799"]
+
+[[entity]]
+id = "fn.im-elf-power-state-writer"
+kind = "function"
+name = "im.elf 0x93D8 /sys/power/state writer"
+aliases = ["0x93D8", "0x0092014F", "off factor", "pm.ddr_ctrl", "SET_OFF_FACTOR"]
+summary = "The im.elf function that suspends Linux (warm or mem) on upm message 0x0092014F, and the upm off factor and DRAM mode that decide what an OFF keeps."
+
+[[claim]]
+id = "C0895W"
+entities = ["fn.im-elf-power-state-writer"]
+status = "verified-offline"
+text = "On an owner's ILCE-6400 2.00 (8.2.6.0) dump a power-switch OFF is a suspend to RAM: the lever is upm off factor 7 (E0525), im.elf stores the factor at 0x14ED8 and on 0x0092014F calls 0x93D8(factor == 0x27), so it writes mem; the operational command line sets pm.ddr_ctrl=sref pm.ddr_ctrl2=sref, and only upm k_upm_snd_hcrn_ura (0x1B948) writes dpd,dpd to /sys/module/pm/parameters/ddr_ctrl, for an off of type 0x1C (forced when backup item 0x920020 is non-zero; 0 in the owner's saved Backup.bin) with a factor other than 0x27. upm never builds factor 0x27; the Senser command SET_OFF_FACTOR (category 0x0D03, code 0x1D) posts it. In libObj.so, M_ROOT ActionReqPowerOff maps app key OFF_BY_BIS (0x21) to factor 0x27, with no producer of key 0x21 found, and two test routes (testSetCautionOffFactor, InfraInput Reboot) pass a raw factor; that nothing in normal shooting sends 0x27 is inferred. ActionReqPowerOff takes the off type from event param 0x106 (absent or 2 gives 0x1B, other values 0x1C); the lever is inferred to be its key 0x0E (factor 7) and to send type 0x1B, and the code that posts the lever's event was not found. libObj.so ExeColdOff sends factor 0x14 or 0x1D with type 0x1C, which loses RAM. The owner saw boot id, modules and tmpfs survive OFF/ON on that body (no captured log); on 2026-12-10 WiFiSync stayed loaded on that body through twelve power-switch OFF/ON cycles of up to 30 s, and a 60 s battery pull unloaded it."
+evidence = ["E0895:power-switch-off", "E0866:ilce-7m3", "E0525:qemu", "E0799", "E2760"]
 
 [[hazard]]
 id = "H02"

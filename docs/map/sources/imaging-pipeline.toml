@@ -10,6 +10,12 @@ av-cam CC 3D LUT and gamma, the Arrivederci/ARRI color work, debayer/PSF/detail 
 evidence_span = "see record index"
 reviewed = "2026-12-01"
 records = [
+  "E0898:a6400",
+  "E0897:a6400",
+  "E0896:a6400",
+  "E0895:a6400",
+  "E0894:a6400",
+  "E0893:a6400",
   "E2871",
   "E2872",
   "E2873",
@@ -128,6 +134,7 @@ records = [
   "E0824:ilce-7m3",
   "E0825:ilce-7m3",
   "E0826:ilce-7m3",
+  "E0902:zve10",
   "notes/zve10-color-pipeline/zve10-four-stage-color-pipeline.md",
   "notes/zve10-color-pipeline/zve10-native-color-porting-reference.md",
   "notes/zve10-color-pipeline/zve10-offline-look-model-and-fitting.md",
@@ -776,6 +783,7 @@ records = [
   "E2668",
   "E2669",
 ]
+deep_reviewed = ["E0902:zve10"]
 
 [[entity]]
 id = "img.color-q18"
@@ -4028,6 +4036,50 @@ status = "verified-offline"
 text = "Two stock Astra callers resolve image-size presets, initialize their local result records and return the cache validity byte through both quiet geometry paths. The diagnostic branches were observed up to their original calls."
 evidence = ["E2376"]
 
+[[claim]]
+id = "C0893"
+entities = ["img.opengate-user-space-gates"]
+status = "verified-offline"
+text = "Full-system sony-a6400 QEMU XAVC S HD recording on captured ILCE-6400 2.00 (bb31351c..., verify_tkhd_qemu.py + inject_trace.c) hits libmpr.so +0x827B24 (tkhd_ser), +0x827DB8 (tkhd_bld) and +0x82121C (caller2) 9 times (3 tracks x 3 passes) during C0001.MP4 close, with video track 1 carrying [r5+0x5C]=0x07800000 (1920) and [r5+0x60]=0x04380000 (1080) and audio/meta carrying 0/0; injecting m:r5+60=05000000 produces C0001.MP4 with tkhd track 1 = 1920x1280 (3:2 DAR). OpenGateA3.mod (mods/opengate_a3, 1,724 B for 8.2.6.0 / 1,604 B for 8.2.5.7, single libmpr.so relocation word) passes Cortex-A5 Thumb-2 Unicorn E2E at relocated ASLR base 0x06D56000 (1920x1280 HD, 3840x2560 4K, 0x0 audio untouched, desc+0x60 restored, 100% byte-identical av-cam.bin OFF restore)."
+evidence = ["E0893:a6400", "E0814", "E0813:a6400"]
+
+[[claim]]
+id = "C0894"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-offline"
+text = "Unified OpenGate v3 (mods/opengate_v3/OpenGate.mod, 7,656 B, SMOD v2 + SMNU 4-option submenu + RLC1 single libmpr.so relocation word, 28d857ac... for 8.2.6.0 / 8ce576a6... for 8.2.5.7) is generated deterministically from og_patch_specs.py (234 non-overlapping scalar sites, 0 unmatched across both builds; ilce_6400a fails closed). Offline QEMU stop-gates prove: (1) Gate 2A: 4K 5.1K-Safe (4 output_aspect=0 sites + S-Ele guard) does not horizontally crop stock 6000x3376 (RSZ6K stays in_w=3096, out_w=2016, h_step_q12=6281), so OpenGate.mod forces dar_4k_active=0 for 5.1K-Safe; (2) Gate 2B: HD Mode 10 Candidate B (OG_GRP_HD_M10_CORE | OG_GRP_HD_SYNCRCCALC | OG_GRP_HD_M10_24P_TIME, 21 sites) keeps RSZ6K out=1616x1192 consistent with step=5089x4590 and PA 0x044B02B9=0x00, whereas Candidate A (Patch A v4, 60 sites) sets out=2008x1336 and trips PA 0x044B02B9=0x01. Real OpenGate.mod passes Cortex-A5 Unicorn E2E (4/4), full-system QEMU MLv2 SMNU live tier switching (x=0 on every transition, STOCK on OFF), full-system QEMU MLv2 XAVC S HD recording producing closed C0001.MP4 (4,197,521 B, tkhd Track 1 = 1920x1280, ffprobe display_aspect_ratio=3:2, Lost CAMOUT_V=0), and upgraded guarded kit SimDriver selftest + 40 unit tests."
+evidence = ["E0894:a6400", "E0893:a6400"]
+
+[[claim]]
+id = "C0895"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "retracted"
+superseded_by = "C8170"
+note = "The clip counts stand. The estimate rounds to 1970.6 rows. C8171 separates the calculation and QEMU checks from the physical test."
+text = "Physical ILCE-6400 2.00 (8.2.6.0, dd8f8d0c.../bb31351c...) testing passed HD Mode 10 Full-FOV (C0295.MP4 1920x1280 DAR 3:2, C0298.MP4 4,198,024 B, hd_ab_1 tear-free 3:2 LiveView, 21/21 apply/restore, monotonic uptime) and achieved a 4K Patch B v2 silicon milestone (C0302.MP4 8,392,328 B 3840x2160, 176/176 restore, zero reboot) whose 1969-px VBLANK wrap (3392-312=3080 lines -> 1970.8 px) was root-caused offline (125-row IMX284 REGLIST_1 diff with zero missing vertical regs, zero runtime 3396 clamps) to live /dev/mem apply without mode re-entry (RTOS Cortex-A5 L1 D/I-cache coherency) plus missing SyncRCCalc (site #177: PA 0x0392F93E/0x03920BEE 0xD01E->0xBF00, Unicorn + QEMU 4K 24p Patch B v3 177/177 -> in_h=4016, v_step_q12=6888, Lost CAMOUT_V=0). Independently, 5.1K-Safe v2 (28-site horizontal 3:2 crop 6000x3376->5064x3376->3840x2160, in_w=2624, h_step_q12=5301, h_phase_q12=0/10200, stock FE<=3445, QEMU 28/28 Lost CAMOUT_V=0) enables dar_4k_active=1 (tkhd 3840x2560). Rebuilt OpenGate.mod (265 sites including PAL 25p OG_GRP_HD_M10_25P_TIME 8 sites, 8,216 B, fb468c31... / edc9f7ee..., reloc_words=1) passes 67/67 unit/Unicorn tests, kit selftest, QEMU MLv2 SMNU live tier switching (dar4k=1 on 5.1K-Safe, x=0 all steps, STOCK on OFF), and QEMU MLv2 closed C0001_v3.MP4 (4,197,521 B, tkhd 1920x1280, ffprobe display_aspect_ratio=3:2, Lost CAMOUT_V=0)."
+evidence = ["E0895:a6400", "E0894:a6400"]
+
+[[claim]]
+id = "C0896"
+entities = ["img.opengate-user-space-gates", "img.recording-paths", "img.dfe-sgc0-syncseq"]
+status = "verified-physical"
+text = "Physical ILCE-6400 2.00 (8.2.6.0, dd8f8d0c.../bb31351c...) menu-recorded 4K testing passed 5.1K-Safe v2 (C0310.MP4 clean 3840x2160 with tkhd 3840x2560 DAR 3:2, zero wrap/VBLANK) while 6K-FullGate v3 (C0311.MP4 3840x2560 after Playback->Movie re-init) proved v_step_q12=6888 worked on silicon and isolated the remaining VBLANK (rows 1830..1855 ~= 3402 lines) and frame repeat (row 1862 ~= 3462 lines) to 5 unpatched stock 4K 24p/25p DFE register sub-tables loaded by 0x63798458 from descriptor 0x6454B828 (DrvSGC1 3 + Ifmt0 11 + Ifmt1 13 + DFE_D6 4 + DFE_70 1 = +32 U32 sites; DrvSGC0 0xFC0A1120 and SGC1 0xF3120220 already ran at VMAX=2052). Offline Patch B v4 (209 sites) passed 32/32 Unicorn on both dd8f8d0c and 90d515cf and 36/36 DFE/SGC/CamPig/CamCore registers in full-system QEMU 4K 24p (in_h=4016, v_step_q12=6888, 0 stale 1740/3395..3466 hits, Lost CAMOUT_V=0). Independently, rear LCD (640x480 -> 540x480, 50px L/R pillarbox) and EVF (1024x576 -> 1024x682) 3:2 LiveView desqueeze was solved via OG_GRP_LCD_DESQUEEZE (2 U16 beq targets in av-cam.bin VphCalcPanelAutoAspectBars 0x63D86E2C/0x63D86E46 [dd8f8d0c] and 0x63D753D2/0x63D753EC [90d515cf], 10/10 Unicorn PASS both builds, 2/2 function-exact translate-spec, QEMU /dev/mem apply/restore PASS). Rebuilt OpenGate.mod v4 (OG_PATCH_COUNT=299, 8,808 B, 26f5a6e3... / 9aabd2ae..., reloc_words=1, 4-choice SMNU 3/2 Output: DAR+LCD | DAR Only | LCD Only | OFF) passed 68/68 unit/Unicorn tests, kit selftest, QEMU MLv2 SMNU live tier switching (0x17->0xe6 [230 sites]->0x32 [50 sites]->OFF STOCK, x=0 all steps), and QEMU MLv2 closed C0001_v4.MP4 (4,197,521 B, tkhd 1920x1280, ffprobe display_aspect_ratio=3:2, Lost CAMOUT_V=0)."
+evidence = ["E0896:a6400", "E0895:a6400"]
+
+[[claim]]
+id = "C0897"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-physical"
+text = "Physical ILCE-6400 2.00 (8.2.6.0, dd8f8d0c...) isolation of 5.1K-Safe v2's 5-frame cadence stutter (C0327.MP4 4.8 fps S-Ele Refresh watchdog) showed Variant 1 (5k1_v3_cand1_rszonly.spec, 5 sites, RSZ6K h_step=5301/h_phase only, C0328.MP4) achieved 48/48 unique frames at 23.98 fps (MAE 0.485..12.189) with a center seam while Variant 2 (5k1_v3_cand2_b30_rsz.spec, 12 sites adding Stage 3 +0x00B30/+0x00B34 crop, C0329.MP4) had 0 seam and reproduced the stutter (MAE 0.032..0.364). Offline full 0x540 fe_rec diffing across all 16 Sony stock records and disassembly of packers 0x63CD108C (+0x00B00), 0x6375F1CC (+0x00800/RSZ6K), and 0x635C8080 (+0x00900) proved the 4-stage pre-CamCore pipeline (+0x00400 3232->3168 -> +0x00900 3168->3104 -> +0x00B00 3104->3096 -> RSZ6K 3096->2016) and showed v2's Stage-3 crop placed RIGHT +0x00B38=753 > +0x00B34=660 (sync 372 px past line end) with 448 px L/R skew. Moving the 3168->2632 crop upstream to Stage 2 (+0x930/+0x934: L=[234..1549], R=[38..1353]) lets Stage 3 (+0x00B00: 2632->2624) run with stock x_start (L=0, R=2) and exact B38=635 < 655/657 (44-site 5.1K-Safe v3 spec, 44/44 stock-verified on both dd8f8d0c and 90d515cf, QEMU 4K 24p TCG MMIO verified with Lost CAMOUT_V=0, fatal_logs.passed=true, LV 98.92%/99.92%). Rebuilt OpenGate.mod (OG_PATCH_COUNT=315, 4K_5K1=44, 9,064 B, 29960aa3... / 099ad0ae..., reloc_words=1) passed 68/68 unit/Unicorn tests, kit selftest, and full-system QEMU MLv2 SMNU live tier switching (0x17 [23]->0xe6 [230]->0x42 [66 sites]->OFF STOCK, x=0 all transitions)."
+evidence = ["E0897:a6400", "E0896:a6400"]
+
+[[claim]]
+id = "C0898"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-offline"
+text = "Offline audit (docs/avcam-map/og-4k-mode15-and-rsz-audit.md) proved that both 5.1K-Safe v2 (Stage 3 +0x00B38=753 > +0x00B34=660) and v3 (Stage 2 +0x00938=1567/+0x0093C=1549 > +0x00934=1353) violated the same HD_sync < x_end hardware invariant -> Lost CAMOUT_V (0x63907D00 -> latch 0x644B02B9:=1) -> 5-frame S-Ele Refresh (0x639077DC, 4.8 fps), ruled out Mode 15 (dual-stripe 4896x2760, overflows 16-bit RSZ6K +0x11218 on both L and R) and pre-RSZ6K DFE/Ifmt0 shifts (CamPig +0x00300 has 0 MMIO writes in 4K 24p), and established K1's 1-site post-RSZ6K SyncRCCalc tbb[0] 3:2 crop (docs/avcam-map/og-4k-camcore-3to2-spec.md: U16 0x0392F5AA on dd8f8d0c / 0x0392085A on 90d515cf, 0x1612 -> 0x160C, 0 bytes in fe_rec_0a/fe_rec_19). Verified via Unicorn across all 7 aspect cases (0..6) on both builds and full-system QEMU 4K 24p TCG MMIO (RSZ6K and CamCore 100% bit-identical to stock; RC0_H 0xF3883000 1924x2376 and RC1_H 0xF3983000 1916x2376 auto-switch to h_step_q12=3521, v_step_q12=5818, RC0_H h_start=304.650391 px, RC1_H h_start=14.557617 px on stripe_origin=1944.0 px -> 0.0000000000 px L/R seam error, 5062.8x3376 3:2 FOV, Lost CAMOUT_V=0, LiveView 98.92%). Rebuilt OpenGate.mod (OG_PATCH_COUNT=277, 4K_5K1=1, compute_want_mask() masking OG_GRP_HD_SYNCRCCALC OFF whenever OG_GRP_4K_5K1 is active, 8,464 B, a667caf9... for 8.2.6.0 / 0f4234a6... for 8.2.5.7, reloc_words=1) passed 68/68 unit/Unicorn tests, kit selftest, and full-system QEMU MLv2 SMNU live tier switching (0xb4 [23] -> 0xb5 [230] -> 0x96 [23, HD_SYNCRCCALC OFF] -> 0x82 [3] -> OFF STOCK, x=0 all transitions); supervised physical 2.5s motion test on ILCE-6400 awaits explicit user GO."
+evidence = ["E0898:a6400", "E0897:a6400"]
+
 [[frontier]]
 id = "F01"
 title = "From RCRAW enable to an actual RAW/high-bit-depth recording"
@@ -6182,7 +6234,7 @@ evidence = ["E2609"]
 id = "C2610"
 entities = ["img.exposure-arithmetic", "img.binary64-add"]
 status = "verified-offline"
-text = "Two stock extracts reproduce the magnitude path’s numeric predicates and a subnormal addition that differs from a correctly rounded IEEE reference."
+text = "Two stock extracts reproduce the magnitude pathâ€™s numeric predicates and a subnormal addition that differs from a correctly rounded IEEE reference."
 evidence = ["E2610"]
 
 [[claim]]
@@ -6598,3 +6650,24 @@ entities = ["img.recording-paths"]
 status = "verified-offline"
 text = "Five direct calls locate three DVD I-picture writer imports. On successful preceding setup, the aspect setter takes zero at 0x39618e, r5 at 0x396378, and a frame byte at +0x2d at 0x396e16. Eight bounded caller replays verify the aspect arguments and bypass branches plus still and menu argument assembly. Aspect enum values and XAVC S reachability remain open."
 evidence = ["E2880"]
+
+[[claim]]
+id = "C8169"
+entities = ["img.cc-lut"]
+status = "verified-offline"
+text = "Three ZV-E10 2.02 grid calls target offset 0x539280 (VA 0x63AFF280). The axes, 405-node permutation and chroma tables match the ILCE-6400 2.00 updater. Both pairs of readers passed 1,286 cases per build in Unicorn. Mode selection and effects on camera pixels remain open."
+evidence = ["E0902:zve10"]
+
+[[claim]]
+id = "C8170"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-physical"
+text = "E0895 records ILCE-6400 2.00 build 8.2.6.0 HD Mode 10 with 1920x1080 coded video and a 1920x1280 track header (C0295.MP4) and 4K Patch B v2 at 3840x2160 (C0302.MP4). The 4K comparison with stock C0301.MP4 found 1969 matching rows, 30 black rows and 161 wrapped rows. The final check found all 176 sites back at stock values."
+evidence = ["E0895:a6400"]
+
+[[claim]]
+id = "C8171"
+entities = ["img.opengate-user-space-gates", "img.recording-paths"]
+status = "verified-offline"
+text = "The E0895 estimate for 3080 active lines is 3080 × 2160 / 3376 ≈ 1970.6 output rows. The separate Patch B v3 QEMU test used 177 sites and reported in_h=4016 and v_step_q12=6888. The 28-site 5.1K-Safe v2 configuration specifies 3840x2160 coded video with a 3840x2560 track header. The closed QEMU clip was HD. E0896 records the later 4K camera clip C0310.MP4."
+evidence = ["E0895:a6400", "E0896:a6400"]

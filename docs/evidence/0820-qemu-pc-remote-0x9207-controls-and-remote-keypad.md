@@ -10,6 +10,12 @@
   - Host: [qemu_pc_remote_ptp.py](../../tools/research/qemu_pc_remote_ptp.py) `--control CODE:VALUE` (added here; E0818 tool).
   - Builds on [E0818](0818-qemu-stock-pc-remote-ptp-session-on-packaged-inputs.md) (session, DWC3 odd-resource bulk OUT fix).
 
+> **2026-12-11 version note.** Part 2 and its reproduction describe Remote Keypad
+> v2 at commit `6a23c871c479280f0f3cd6e8d6fc4536fa309ed1`.
+> [E0825](0825-qemu-pc-remote-keypad-v3-wheel-dial-disp-c2-and-advertised-codes.md)
+> supersedes that mod design with v3, which includes C2 at `0xD2F4`. Part 1
+> continues to describe the stock controls.
+
 ## Evidence classes
 
 | Class | Meaning here |

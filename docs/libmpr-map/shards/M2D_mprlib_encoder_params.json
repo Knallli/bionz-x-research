@@ -189,11 +189,13 @@
       "cpp_class": "MprLibCore",
       "state": "DECOMPILED",
       "evidence": [
+        "E2918",
         "E2904",
         "E2896",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E2919"
       ]
     },
     {
@@ -203,11 +205,13 @@
       "cpp_class": "MprLibCore",
       "state": "DECOMPILED",
       "evidence": [
+        "E2918",
         "E2904",
         "E2896",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E2919"
       ]
     },
     {
@@ -227,11 +231,13 @@
       "vaddr": "0x0087f474",
       "size": 356,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2917",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9870"
       ]
     },
     {
@@ -239,12 +245,14 @@
       "vaddr": "0x0087f5d8",
       "size": 28,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2916",
         "E0795:M2D:aspect",
         "E0882",
         "E0886",
-        "E2882"
+        "E2882",
+        "E9850"
       ]
     },
     {
@@ -252,12 +260,14 @@
       "vaddr": "0x0087f5f4",
       "size": 88,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2916",
         "E0875",
         "E0882",
         "E0886",
-        "E2882"
+        "E2882",
+        "E9870"
       ]
     },
     {
@@ -265,12 +275,14 @@
       "vaddr": "0x0087f64c",
       "size": 96,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2916",
         "E0875",
         "E0882",
         "E0886",
-        "E2882"
+        "E2882",
+        "E9805"
       ]
     },
     {
@@ -278,11 +290,13 @@
       "vaddr": "0x0087f6ac",
       "size": 180,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2916",
         "E0795:M2D:getpictureSize",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9870"
       ]
     },
     {
@@ -302,10 +316,12 @@
       "vaddr": "0x0087f8b8",
       "size": 504,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
+        "E2917",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9870"
       ]
     },
     {
@@ -315,9 +331,12 @@
       "cpp_class": "MprLibCore",
       "state": "DECOMPILED",
       "evidence": [
+        "E2917",
         "E0795:M2D:encopen",
         "E0882",
-        "E0886"
+        "E0886",
+        "E2918",
+        "E2919"
       ]
     },
     {
@@ -325,11 +344,12 @@
       "vaddr": "0x0087fbd0",
       "size": 288,
       "cpp_class": "MprLibCore",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9870"
       ]
     },
     {
@@ -339,11 +359,13 @@
       "cpp_class": "MprLibCore",
       "state": "DECOMPILED",
       "evidence": [
+        "E2918",
         "E2904",
         "E2896",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E2919"
       ]
     },
     {
@@ -531,120 +553,132 @@
       "vaddr": "0x008b7b38",
       "size": 264,
       "cpp_class": "mxfIfo_CommonSequence",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9812"
       ]
     }
   ],
   "imports": [
     {
       "symbol": "_ZN14HeaderSearchIf12EventHandlerEN8CodecDrv9IntFactorEPNS0_11PayloadDataE",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN16MovieConvertorIf12EventHandlerEN8CodecDrv9IntFactorEPNS0_11PayloadDataE",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN18DvdMultiplexFilter21ConnectAINFOInputPlugEP25EncodeAudioInfoOutputPlug",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2871"
+        "E2871",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN18DvdMultiplexFilter21ConnectVINFOInputPlugEP25EncodeVideoInfoOutputPlug",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2871"
+        "E2871",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN20DvAviMultiplexFilter21ConnectAINFOInputPlugEP25EncodeAudioInfoOutputPlug",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2871"
+        "E2871",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN20DvAviMultiplexFilter21ConnectVINFOInputPlugEP25EncodeVideoInfoOutputPlug",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2871"
+        "E2871",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN21mxfIfo_CommonSequence14setCurrentTimeEv",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2873"
+        "E2873",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN21mxfIfo_CommonSequence17setContCreateTimeEmmmmmmm",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2873"
+        "E2873",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN21mxfIfo_CommonSequence25setContTimeToRecAttributeEv",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2873"
+        "E2873",
+        "E9803"
       ]
     },
     {
       "symbol": "_ZN22DvdIpicMultiplexFilter21ConnectVINFOInputPlugEP25EncodeVideoInfoOutputPlug",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
         "E0886",
-        "E2871"
+        "E2871",
+        "E9803"
       ]
     },
     {
       "symbol": "metaEssenceMarkGet",
-      "state": "DECOMPILED",
+      "state": "SPEC_READY",
       "evidence": [
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9803"
       ]
     }
   ],
@@ -653,324 +687,357 @@
       "tag": "AUDIO_CODEC_AAC_24KHZ",
       "occurrences": 1,
       "sample_vaddr": "0x0096b240",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "AUDIO_CODEC_AAC_48KHZ",
       "occurrences": 1,
       "sample_vaddr": "0x0096b258",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "AUDIO_CODEC_DOLBY_AC3",
       "occurrences": 1,
       "sample_vaddr": "0x0096b215",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "AUDIO_CODEC_LPCM",
       "occurrences": 1,
       "sample_vaddr": "0x0096b22d",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "AUDIO_CODEC_UNKNOWN",
       "occurrences": 1,
       "sample_vaddr": "0x0096b270",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "CODEC_UNKNOWN",
       "occurrences": 1,
       "sample_vaddr": "0x009dbd86",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9813"
       ]
     },
     {
       "tag": "CODEC_XX",
       "occurrences": 1,
       "sample_vaddr": "0x009dbe30",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "CodecID",
       "occurrences": 1,
       "sample_vaddr": "0x009aec80",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "CodecId",
       "occurrences": 1,
       "sample_vaddr": "0x009aec25",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "CodecType",
       "occurrences": 3,
       "sample_vaddr": "0x009aeb30",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "DirectEngBaseSequencer",
       "occurrences": 1,
       "sample_vaddr": "0x00a1a449",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "DirectEngRssSequencer",
       "occurrences": 1,
       "sample_vaddr": "0x00a1ccfe",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "DirectEngSequencer",
       "occurrences": 1,
       "sample_vaddr": "0x00a1d200",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "EssenceMarkBuffer",
       "occurrences": 5,
       "sample_vaddr": "0x00a610aa",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "MENC",
       "occurrences": 5,
       "sample_vaddr": "0x009af3f8",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "SENC",
       "occurrences": 5,
       "sample_vaddr": "0x009af3f8",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "VIDEO_CODEC_AVC",
       "occurrences": 1,
       "sample_vaddr": "0x0096af19",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "VIDEO_CODEC_AVC_BSF",
       "occurrences": 1,
       "sample_vaddr": "0x0096af2b",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "VIDEO_CODEC_MPEG_1",
       "occurrences": 1,
       "sample_vaddr": "0x0096aeda",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "VIDEO_CODEC_MPEG_2",
       "occurrences": 1,
       "sample_vaddr": "0x0096aeef",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "VIDEO_CODEC_MPEG_4",
       "occurrences": 1,
       "sample_vaddr": "0x0096af04",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "VIDEO_CODEC_UNKNOWN",
       "occurrences": 1,
       "sample_vaddr": "0x0096af41",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9632",
+        "E9813"
       ]
     },
     {
       "tag": "audioEncodeAreaInfo",
       "occurrences": 1,
       "sample_vaddr": "0x00b311c7",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "bDifference",
       "occurrences": 1,
       "sample_vaddr": "0x00b352b2",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9834"
       ]
     },
     {
       "tag": "codecType",
       "occurrences": 1,
       "sample_vaddr": "0x00a42e27",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     },
     {
       "tag": "mb_BadBlockEmergence",
       "occurrences": 2,
       "sample_vaddr": "0x009a69f7",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9834"
       ]
     },
     {
       "tag": "videoEncodeAreaInfo",
       "occurrences": 1,
       "sample_vaddr": "0x00b31134",
-      "state": "LOCATED",
+      "state": "SPEC_READY",
       "evidence": [
         "E2742",
         "E0875",
         "E0882",
-        "E0886"
+        "E0886",
+        "E9810"
       ]
     }
   ],

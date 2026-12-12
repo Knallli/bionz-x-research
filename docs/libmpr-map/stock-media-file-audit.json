@@ -1,0 +1,130 @@
+{
+  "E9838": {
+    "avcc_payload_sha256": "980c1e0c8c0efb848250f086767516a9c89e00eb5090b1cade292bf9b68b26e5",
+    "box_offsets": {
+      "avc1": "0x4001b0",
+      "avcC": "0x400206",
+      "meta": "0x400879",
+      "stsd": "0x4001a0",
+      "tkhd": "0x40007c",
+      "xml ": "0x4008bc"
+    },
+    "coded_dimensions": [
+      1920,
+      1080
+    ],
+    "cross_file_aspect": "16:9",
+    "cross_file_frame_rate": "59.94p",
+    "embedded_clip_xml_bytes": 1424,
+    "embedded_xml_terminator_bytes": 1,
+    "identical_target_material_umid": true,
+    "sha256": {
+      "clip_xml": "2ac08bac0ea0a1b74c65d715ae9f8ed97641dafcbd28fa39ee3fbeff7b4268a1",
+      "mediapro_xml": "727ae037b956133fac3e2795711031d7fa2fc953b4d2fa7f1929816d63319bc1",
+      "mp4": "c1a0f080b4400a39eee4d069e0aec610d4ce74eb2108847c1708042579f0092b"
+    },
+    "track_display_fixed_point": [
+      125829120,
+      70778880
+    ],
+    "video_duration_ticks": 90090,
+    "video_frame_count": 90,
+    "video_timescale": 60000
+  },
+  "E9845": {
+    "avcc_payload_sha256": "980c1e0c8c0efb848250f086767516a9c89e00eb5090b1cade292bf9b68b26e5",
+    "box_offsets": {
+      "avc1": "0x4001b0",
+      "avcC": "0x400206",
+      "meta": "0x4007f1",
+      "stsd": "0x4001a0",
+      "tkhd": "0x40007c",
+      "xml ": "0x400834"
+    },
+    "coded_dimensions": [
+      1920,
+      1080
+    ],
+    "cross_file_aspect": "16:9",
+    "cross_file_frame_rate": "59.94p",
+    "embedded_clip_xml_bytes": 1424,
+    "embedded_xml_terminator_bytes": 1,
+    "identical_target_material_umid": true,
+    "sha256": {
+      "clip_xml": "0eff70b56c2f346504cec26ffb982b3d2e6f967ffa4d2f596bc3765cc23e2d62",
+      "mediapro_xml": "202763abbc4c094d8b48c2a5faa2b2db72b72a2911c245b134a0143d85bd3d35",
+      "mp4": "20d6bb3975d9db0b646b7c0000b1c8a0fa5b2255c60a66045b2ed796c2875991"
+    },
+    "track_display_fixed_point": [
+      125829120,
+      70778880
+    ],
+    "video_duration_ticks": 60060,
+    "video_frame_count": 60,
+    "video_timescale": 60000
+  },
+  "E9847": {
+    "avcc_payload_sha256": "980c1e0c8c0efb848250f086767516a9c89e00eb5090b1cade292bf9b68b26e5",
+    "box_offsets": {
+      "avc1": "0x4001b0",
+      "avcC": "0x400206",
+      "meta": "0x4007f1",
+      "stsd": "0x4001a0",
+      "tkhd": "0x40007c",
+      "xml ": "0x400834"
+    },
+    "coded_dimensions": [
+      1920,
+      1080
+    ],
+    "cross_file_aspect": "16:9",
+    "cross_file_frame_rate": "59.94p",
+    "embedded_clip_xml_bytes": 1424,
+    "embedded_xml_terminator_bytes": 1,
+    "identical_target_material_umid": true,
+    "sha256": {
+      "clip_xml": "cbd3381bbf23c464073bea468ca143fbc8d9162af4377a9899d24d3d49dbc71a",
+      "mediapro_xml": "fc6e173f9a252fe176a807999e84582b273f993d859743934fa414dc4f5b94e6",
+      "mp4": "967ab3c5e1d8fff9b4dcd2a9a3d6ff2267dc41a2d082afe9312a59bdfd5205df"
+    },
+    "track_display_fixed_point": [
+      125829120,
+      70778880
+    ],
+    "video_duration_ticks": 60060,
+    "video_frame_count": 60,
+    "video_timescale": 60000
+  },
+  "E9884": {
+    "avcc_payload_sha256": "980c1e0c8c0efb848250f086767516a9c89e00eb5090b1cade292bf9b68b26e5",
+    "box_offsets": {
+      "avc1": "0x4001b0",
+      "avcC": "0x400206",
+      "meta": "0x40075d",
+      "stsd": "0x4001a0",
+      "tkhd": "0x40007c",
+      "xml ": "0x4007a0"
+    },
+    "coded_dimensions": [
+      1920,
+      1080
+    ],
+    "cross_file_aspect": "16:9",
+    "cross_file_frame_rate": "59.94p",
+    "embedded_clip_xml_bytes": 1424,
+    "embedded_xml_terminator_bytes": 1,
+    "identical_target_material_umid": true,
+    "sha256": {
+      "clip_xml": "eab0a2d81ca8f50aba917306cd9bb699f8d9a72b35c6f61fb19c50a0ae8a8b9a",
+      "mediapro_xml": "e1731e67e48a4bd578a79e071c51eed7503b4b901ec22f26787970869186df1a",
+      "mp4": "f267b026089bf1cd0f04e0496c1160665d5c2b19fe3b2c16f51bb5e6733c1bfe"
+    },
+    "track_display_fixed_point": [
+      125829120,
+      70778880
+    ],
+    "video_duration_ticks": 30030,
+    "video_frame_count": 30,
+    "video_timescale": 60000
+  }
+}

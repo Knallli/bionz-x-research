@@ -8,7 +8,8 @@
 #   * --bodies both must write <out>/a6400/mods/<Look>.mod and <out>/a6100/mods/<Look>.mod,
 #   * --bodies a6400 into a folder already named `mods` must write <mods>/<Look>.mod directly,
 #   * every file must start with the SMOD v2 header, carry FLAG_ACTION, and match its FNV-1a 32,
-#   * the live picker must be written per body with FLAG_ACTION|FLAG_RELOC, bss 48 and one hook,
+#   * the live picker must be written per body with the flags, bss size and hook count recorded in
+#     apps/isp-studio/crates/bionz-preset/assets/film_sim_live_template.json,
 #   * the two bodies' files must differ (they carry different physical addresses).
 # The binary under test needs no Python; this checker uses python3 to parse receipts and headers.
 #
@@ -64,7 +65,7 @@ mkdir -p "$ROOT/sd/mods"
 export_mod "$ROOT/sd/mods" a6400 single "$LOOK"
 export_mod "$ROOT/live" both live unused
 
-python3 -I - "$ROOT" "$LOOK" <<'PY'
+python3 -I - "$ROOT" "$LOOK" "$REPO_ROOT/apps/isp-studio/crates/bionz-preset/assets/film_sim_live_template.json" <<'PY'
 import json
 import re
 import struct
@@ -73,6 +74,8 @@ from pathlib import Path
 
 root = Path(sys.argv[1])
 look = sys.argv[2]
+# The committed template metadata is the reference: the payload changes when the template is rebuilt.
+template = json.loads(Path(sys.argv[3]).read_text())
 file_base = re.sub(r"[^A-Za-z0-9]", "", look)
 
 
@@ -157,12 +160,12 @@ for body in ("a6400", "a6100"):
     (flags,) = struct.unpack_from("<I", data, 8)
     code_size, checksum, bss = struct.unpack_from("<III", data, 44)
     (hooks,) = struct.unpack_from("<I", data, 64)
-    if flags != 20:
-        fail(f"{path} flags {flags}, expected FLAG_ACTION|FLAG_RELOC (20)")
-    if bss != 48:
-        fail(f"{path} bss {bss}, expected 48")
-    if hooks != 1:
-        fail(f"{path} has {hooks} hooks, expected the event_push hook")
+    if flags != template["smod_flags"]:
+        fail(f"{path} flags {flags}, expected FLAG_ACTION|FLAG_RELOC ({template['smod_flags']})")
+    if bss != template["bss_size"]:
+        fail(f"{path} bss {bss}, expected {template['bss_size']} (film_sim_live_template.json)")
+    if hooks != template["hook_count"]:
+        fail(f"{path} has {hooks} hooks, expected {template['hook_count']}")
     if fnv1a(data[108:108 + code_size]) != checksum:
         fail(f"{path} FNV-1a mismatch")
     print(f"   {path.relative_to(root)}  {len(data)} bytes  SMOD v2  flags=0x{flags:x}  bss={bss}  hooks={hooks}")

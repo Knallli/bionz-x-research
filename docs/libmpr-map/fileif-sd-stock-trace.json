@@ -1,0 +1,125 @@
+{
+  "call_rows_sha256": "592bc14defbce9068ff45de165c37a05c149997c44009985ef86fea0d4c2d94e",
+  "clip_bytes": 4197841,
+  "clip_sha256": "99d577d12d20a7ba2e33e8955e76a00d9ce830fe17ef76843c17ab848bd6570c",
+  "evidence": "E9852",
+  "files": {
+    "AVIN0001.BNP": {
+      "sha256": "97032c69a72c4a6927a12d39ce30d32f9749bbf987190d485fd2a8f0e98b48ed",
+      "size": 25165824
+    },
+    "AVIN0001.INP": {
+      "sha256": "97032c69a72c4a6927a12d39ce30d32f9749bbf987190d485fd2a8f0e98b48ed",
+      "size": 25165824
+    },
+    "AVIN0001.INT": {
+      "sha256": "54f980b5b3be8ce80cb6490c527e38d681deade50f239f2cb7d23cf9d0108c37",
+      "size": 2457600
+    },
+    "PRV00001.BIN": {
+      "sha256": "4b038aeaca36ff20a0b14cec3cebf55c7004d1ffc0cf8676f0c4a27607fb9d56",
+      "size": 2592512
+    }
+  },
+  "higher_fstat_hits": 0,
+  "higher_stat_hits": 0,
+  "image_sha256": "40a86215a4a03d30be0f12a492739898c509a5eb221586e774478c545b09bb12",
+  "lower_dfs_vtable_rva": 10557096,
+  "lower_fstat_hits": 2,
+  "lower_stat_hits": 184,
+  "observed_sizes": {
+    "AVIN0001.BNP": [
+      0,
+      25165824,
+      25165824
+    ],
+    "AVIN0001.INP": [
+      0,
+      25165824,
+      25165824,
+      25165824,
+      25165824,
+      25165824,
+      25165824,
+      25165824
+    ]
+  },
+  "operations_by_file": {
+    "AVIN0001.BNP": {
+      "close": 3,
+      "flush": 70,
+      "open": 3,
+      "read": 26,
+      "seek": 94,
+      "size": 3
+    },
+    "AVIN0001.INP": {
+      "close": 7,
+      "flush": 3,
+      "open": 8,
+      "read": 54,
+      "seek": 123,
+      "size": 8,
+      "write": 68
+    },
+    "AVIN0001.INT": {
+      "close": 4,
+      "open": 4,
+      "seek": 1,
+      "write": 1
+    },
+    "PRV00001.BIN": {
+      "close": 3,
+      "open": 3,
+      "read": 1,
+      "write": 2
+    }
+  },
+  "original_calls": {
+    "close": 17,
+    "flush": 73,
+    "open": 18,
+    "read": 81,
+    "seek": 218,
+    "size": 11,
+    "write": 71
+  },
+  "remaining_open_handles": [
+    3569100
+  ],
+  "sample_matches_by_file": {
+    "AVIN0001.BNP": {
+      "flush-later-overlap": 21,
+      "flush-matches-export": 49,
+      "read-later-overlap": 26
+    },
+    "AVIN0001.INP": {
+      "flush-later-overlap": 2,
+      "flush-matches-export": 1,
+      "read-later-overlap": 37,
+      "read-matches-export": 17,
+      "write-later-overlap": 20,
+      "write-matches-export": 48
+    },
+    "AVIN0001.INT": {
+      "write-matches-export": 1
+    },
+    "PRV00001.BIN": {
+      "read-later-overlap": 1,
+      "write-later-overlap": 1,
+      "write-matches-export": 1
+    }
+  },
+  "schema": "libmpr-fileif-sd-stock-v1",
+  "seek_origins": {
+    "0": 218
+  },
+  "snapshot_sha256": "5163ebf2377ab64ce44be5e2e3fffe0b4332738b8914ccd09616b98960a21889",
+  "trace_sha256": "1526ec2c1d028a42988ad4aec47ce77a21461242a94bb23f3506b8f3fe4aa443",
+  "transferred_bytes": {
+    "flush": 1837325,
+    "read": 3903232,
+    "write": 4364594
+  },
+  "vtable_rva": 11482888
+}

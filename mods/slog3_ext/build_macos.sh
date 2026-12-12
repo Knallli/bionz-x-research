@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build SLog3Ext.mod (SMOD v2, plain ON/OFF) on macOS (llvm@22 + lld@22).
-# Usage: build_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_7c_203|ilce_7m3_404] [extra clang -D flags]
+# Usage: build_macos.sh OUTPUT_DIR [--target ilce_6400|ilce_7c_203|ilce_7m3_404|ilce_7rm4a] [extra clang -D flags]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=$1
@@ -31,6 +31,7 @@ case "$TARGET" in
   ilce_6400) ;;
   ilce_7c_203|a7c_203) target_defs=(-DTARGET_ILCE7C_203=1) ;;
   ilce_7m3|ilce_7m3_404|a7m3_404) target_defs=(-DTARGET_ILCE7M3_404=1) ;;
+  ilce_7rm4a|ilce_7rm4a_113|a7rm4a_113) target_defs=(-DTARGET_ILCE7RM4A_113=1) ;;
   *) echo "Unsupported target: $TARGET" >&2; exit 2 ;;
 esac
 

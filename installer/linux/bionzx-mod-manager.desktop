@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=BIONZ X Mod Manager
+GenericName=Camera Mod Manager
+Comment=Switch Sony BIONZ X camera mods on and off and install them to the camera
+Exec=bionzx-mod-manager
+Icon=bionzx-mod-manager
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=Sony;camera;a6400;a6100;mods;
+StartupWMClass=BionzX-Mod-Manager
+Actions=practice;
+
+[Desktop Action practice]
+Name=Try without a camera (practice mode)
+Exec=bionzx-mod-manager --practice

@@ -1,0 +1,142 @@
+{
+  "disconnected_timer": {
+    "command": 2147483654,
+    "queue": 9502786,
+    "request_words": [
+      32,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "entry": 7138404,
+  "evidence": "E9809",
+  "kernel_inputs": {
+    "osal_uipc.ko": "3743275bc964a2804b80cde4f589f60876b795fbeeccd3cbf2c18a0da2dc8567",
+    "osal_ulogio.ko": "9645f7bfc8148a5fcf52829dd3161fcbf95c58b246691e5d24ec5e302237c074",
+    "utimer.ko": "10bf86d6b707dfaf5bc36b11cad2030d7f8e0fcc6603cddc4061c3b3dde29436",
+    "vmlinux.bin": "12eeec829407595e28265f7d0db3b88c56f63a9f0fdd725c9c53c66a49643707"
+  },
+  "linked_set_sha256": "16c395a2049a9ffddfa2a45a0faf2cf9f105819f4b2b21887bd9c1528e7b0b37",
+  "log_id": 60,
+  "samples": [
+    {
+      "counter": 257,
+      "ioctls": [
+        {
+          "command": 2147483658,
+          "instructions": 383,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483654,
+          "instructions": 854,
+          "queue": 9502786,
+          "r0": 0
+        },
+        {
+          "command": 2147483652,
+          "instructions": 228,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483658,
+          "instructions": 383,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483659,
+          "instructions": 260,
+          "queue": 9371962,
+          "r0": 0
+        }
+      ],
+      "kernel_va": 1644257260,
+      "logger_instructions": 281,
+      "record_bytes": 28,
+      "record_sha256": "003b1ce3913e70646454155dab6db3ab61776c0e9be61045c19ac106e32dc6fc",
+      "timer_read": {
+        "address": 4064294156,
+        "pc": 1611814684,
+        "value": 257,
+        "width": 4
+      },
+      "timestamp": 4917,
+      "user_va": 1342267372,
+      "worker_instructions": 538
+    },
+    {
+      "counter": 513,
+      "ioctls": [
+        {
+          "command": 2147483658,
+          "instructions": 383,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483654,
+          "instructions": 854,
+          "queue": 9502786,
+          "r0": 0
+        },
+        {
+          "command": 2147483652,
+          "instructions": 228,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483658,
+          "instructions": 383,
+          "queue": 9371962,
+          "r0": 0
+        },
+        {
+          "command": 2147483659,
+          "instructions": 260,
+          "queue": 9371962,
+          "r0": 0
+        }
+      ],
+      "kernel_va": 1644257260,
+      "logger_instructions": 281,
+      "record_bytes": 28,
+      "record_sha256": "4c663b2887bb75116302ce4697855dcd20608ebe0f3e8f6e1fd6b1292f02f0a6",
+      "timer_read": {
+        "address": 4064294156,
+        "pc": 1611814684,
+        "value": 513,
+        "width": 4
+      },
+      "timestamp": 5173,
+      "user_va": 1342267372,
+      "worker_instructions": 538
+    }
+  ],
+  "schema": "libmpr-original-logger-v1",
+  "timer_controls": [
+    {
+      "counter": 257,
+      "instructions": 854,
+      "timestamp": 4917
+    },
+    {
+      "counter": 2147483649,
+      "instructions": 859,
+      "timestamp": 2147488309
+    },
+    {
+      "counter": 513,
+      "instructions": 859,
+      "timestamp": 4294972469
+    }
+  ]
+}
