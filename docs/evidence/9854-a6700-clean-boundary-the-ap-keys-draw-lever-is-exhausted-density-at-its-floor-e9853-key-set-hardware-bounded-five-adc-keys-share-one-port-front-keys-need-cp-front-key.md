@@ -1,9 +1,25 @@
-# E9854 — clean boundary: the ap-keys draw lever is exhausted; density at its floor (E9853), key-set hardware-bounded (five ADC keys share one port, front keys need cp-front-key), chord dimension negligible
+# E9854 — clean boundary: the ap-keys draw lever is exhausted; density at its floor (E9853), key-set hardware-bounded (five ADC keys share one port, front keys need cp-front-key), chord dimension negligible — CORRECTED by E9855: the density-floor / lever-exhausted verdict is withdrawn (E9853 was a tap undercount; the corrected 1000 ms census is 5694, +50.3 % over E9852, so the density lever is live); the key-set / chord / sequence / frontier dimensions remain valid
 
 **Date:** 2026-12-12
 **Round:** E9854 (static analysis round — no run; concludes the draw-lever search)
 **Type:** static hardware-contract analysis + quantitative negligibility analysis — no machine-code change, no run
 **Predecessors:** E9853 (density floor; evidence `9853-…-4244-accepted-draws-…md`), E9848 (ap-keys model, E9448), E9806 (cp-front-key ⊥ cp-link)
+
+> **CORRECTION (E9855, 2026-12-12) — the density-dimension conclusion and the overall
+> "lever exhausted" verdict are SUPERSEDED; the key-set / chord / sequence / frontier
+> dimensions remain valid.** E9854's verdict rested on E9853's "density at its floor"
+> reading (acceptance-rate collapse 44.5 %, step increment shrinking to +12.0 %).
+> E9855 established that the 44.5 % collapse was a **scanout-tap measurement artifact**
+> (a 6×6 glyph buffer stole slot 1, starving buffer A `0x38fb4100`), not UI saturation.
+> With the fixed tap (emulators `d35a721`), re-running the exact E9853 schedule yields
+> **5694 accepted (A=2752, B=2942)** and the corrected E9852→E9853 step is **+50.3 %**
+> (3788 → 5694), not +12.0 %. Density was therefore **not** at its floor, and the draw
+> lever is **not** exhausted — the density dimension remains an autonomously live path
+> (see evidence record E9855). The key-set hardware-bounded analysis (5 ADC keys share
+> one port; front keys collapse into the blocked frontier), the chord negligibility
+> (< 0.2 % — though its cited "44.5 % saturation" rationale is superseded), the
+> sequence lacks-a-contract finding, and the frontier collapse (F31-H28/H31) are static
+> analyses independent of the tap defect and **remain valid**.
 
 ## 1. Question
 
@@ -65,9 +81,9 @@ frontier).
 
 ## 4. Verdict — the draw lever is exhausted
 
-The ap-keys draw lever is **exhausted within the co-sim's hardware contract**:
+The ap-keys draw lever is **exhausted within the co-sim's hardware contract**: *[SUPERSEDED by E9855 — this verdict rested on E9853's artifactual density-floor reading; with the fixed tap the density lever still moves (+50.3 % step, 5694 accepted), so the lever is not exhausted. The key-set / chord / sequence dimensions below remain valid.]*
 
-1. **Density dimension:** at its floor (E9853, receipt-backed: 4244 accepted draws,
+1. **Density dimension:** ~~at its floor~~ *[SUPERSEDED by E9855 — E9853 was a tap undercount; the corrected step is +50.3 % (3788 → 5694) and density was not at its floor; see the correction above.]* (E9853, receipt-backed: 4244 accepted draws,
    acceptance-rate collapse 44.5 %, step increment shrinking +87.2 -> +34.4 -> +27.9
    -> +12.0 %).
 2. **Key-set richness:** hardware-bounded — 5 ADC keys share one port (no overlap),

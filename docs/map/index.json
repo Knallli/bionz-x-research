@@ -7781,7 +7781,8 @@
         "C9457",
         "C9458",
         "C9459",
-        "C9460"
+        "C9460",
+        "C9461"
       ],
       "inactive_claims": [
         "C49",
@@ -57988,6 +57989,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9855": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9461",
+        "file": "9855-a6700-the-scanout-tap-twin-match-fix-reserves-slot-1-for-the-double-buffer-twin-correcting-the-e9853-census-artifact-re-run-accepts-5694-draws.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67677,6 +67687,9 @@
       "qemu-a6700"
     ],
     "9854-a6700-clean-boundary-the-ap-keys-draw-lever-is-exhausted-density-at-its-floor-e9853-key-set-hardware-bounded-five-adc-keys-share-one-port-front-keys-need-cp-front-key.md": [
+      "qemu-a6700"
+    ],
+    "9855-a6700-the-scanout-tap-twin-match-fix-reserves-slot-1-for-the-double-buffer-twin-correcting-the-e9853-census-artifact-re-run-accepts-5694-draws.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

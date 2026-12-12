@@ -1,9 +1,27 @@
-# E9853 — the 1000 ms densification step lifts the co-sim draw census to 4244 accepted draws (+12.0 % over E9852) as the acceptance rate collapses to 44.5 % — the density lever nears its floor
+# E9853 — the 1000 ms densification step lifts the co-sim draw census to 4244 accepted draws (+12.0 % over E9852) as the acceptance rate collapses to 44.5 % — the density lever nears its floor — CORRECTED by E9855: the 44.5 % collapse was a scanout-tap slot-1 artifact (a glyph starved buffer A 0x38fb4100), not UI saturation; the corrected 1000 ms census is 5694 accepted and the density lever was not at its floor
 
 **Date:** 2026-12-12
 **Round:** E9853 (owner authorization 2026-12-12, decision (d): the draw lever — ap-keys densification step 4)
 **Type:** host input-schedule config decision + corrected launch recipe — no machine-code change
 **Predecessors:** E9852 (densification step 3; evidence `9852-…-3788-accepted-draws-28-pct-over-e9851-…md`), E9851 (step 2), E9847 (step 1)
+
+> **CORRECTION (E9855, 2026-12-12) — this record's acceptance-rate interpretation and
+> "density floor" verdict are SUPERSEDED.** The 44.5 % acceptance-rate "collapse" was a
+> **measurement artifact of the scanout tap**, not a guest-UI saturation: a 6×6 glyph
+> buffer (`0x10a7b980`) won the slot-1 latch race at draw #7, before the second 640×480
+> display buffer (`0x38fb4100`, buffer A) was drawn, so every draw to buffer A was
+> refused "no free surface (two windows latched)" and the census counted only buffer B.
+> E9855 fixed the tap (slot 1 reserved for the FBRM double-buffer twin of window 0;
+> emulators `d35a721`) and re-ran this exact schedule: window 1 now latches buffer A at
+> draw #45, the glyph is refused by the new twin-match check, and the accepted census is
+> **5694 (A=2752, B=2942, ~50/50 double-buffer split)** vs the 4244 (B only) reported
+> here. The corrected E9852→E9853 density step is **+50.3 %** (3788 → 5694), not
+> +12.0 %, so the density lever was **not** nearing its floor. The raw measurements below
+> (4244 accepted, 9547 issued, window latches) stand as what the tap recorded; the [I]
+> saturation interpretation and the verdict are retracted. See evidence record E9855.
+> Caveat: E9855's guest issued 7225 draws vs this run's 9547 (run-to-run
+> draw-issuance variance under the wall-clock frame sync), so 5694 is a
+> receipt-backed but variance-bounded census.
 
 ## 1. Question and design
 
@@ -86,7 +104,7 @@ draw_count) — a separate, secondary quantity.
 - **The step increment is shrinking:** +87.2 % -> +34.4 % -> +27.9 % -> **+12.0 %**.
   The per-pair yield dropped again (64.2 -> **48.2**, −25 %) after being flat at the
   2000 -> 1500 ms step. The density lever is **nearing its floor**.
-- **NEW observation — the acceptance rate collapsed (96.3 % -> 44.5 %).** The guest
+- **NEW observation — the acceptance rate collapsed (96.3 % -> 44.5 %).** *[SUPERSEDED by E9855 — the collapse was a scanout-tap slot-1 artifact, not UI saturation; see the correction above.]* The guest
   issued **9547** draws (`draw_count`, 2.42× E9852's 3933) but the scanout tap
   accepted only **4244** (44.5 %), versus 96–98 % at every lower density. Reading
   [I]: at 1000 ms spacing the key presses arrive while the UI is mid-redraw /
@@ -114,7 +132,7 @@ draw_count) — a separate, secondary quantity.
 - Caveat [A]: the ~500 ms step (naive projection) is expected to yield diminishing
   or negligible accepted-draw growth, since the guest already churns 2.4× and the
   tap accepts < 50 %; not run.
-- **Verdict:** the density lever **still moves the metric (+12.0 %, 3788 -> 4244
+- **Verdict:** *[SUPERSEDED by E9855 — see the correction above: the +12.0 % step was a tap undercount; the corrected step is +50.3 % and the lever was not near its floor.]* the density lever **still moves the metric (+12.0 %, 3788 -> 4244
   accepted draws) but is nearing its floor** — the per-pair yield dropped 25 % and
   the scanout-pipeline acceptance rate collapsed from 96.3 % to 44.5 % as the guest
   began issuing draws faster than the display path could present them. The
