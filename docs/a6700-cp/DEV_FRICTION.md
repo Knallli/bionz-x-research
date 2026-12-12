@@ -68,7 +68,7 @@ Measured 2026-12-09: ad-hoc image scanners 1-7 s per call, `a6700_disasm xrefs` 
 - Numbering: ids are never reused. Take the number in the `Next free id` line below, write the
   entry, and increase that line by one in the same edit; re-check just before writing.
 
-Next free id: F-256
+Next free id: F-271
 
 Entry format:
 
@@ -207,6 +207,115 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Occurrences:
   - 2026-12-12: the checker cannot load an edited pi extension because the module is not resolvable from the tool directory; the extension load stays unchecked.
 
+### F-256 the launcher prints only the first 12 zero-hit gate labels ("+N more") and only labels with hits in the hit table
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9865: "+1 more" hid the 14th zero-hit label of the first SIO cold run; the hit table prints only labels with hits, so a zero was read from the log by hand.
+  - 2026-12-12 E9865c: 4 labels hidden (`+4 more`); counts re-read from `pc_gates.log`.
+  - 2026-12-12 E9870: "+10 more" (22 of 36 labels zero); the missing labels were listed by hand.
+- Idea: print every gate label with its hit count (0 included) in the verdict, or write them to the gate receipt.
+
+### F-257 `a6700_trace` ignores a positional trace directory and needs `--dir`
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: `a6700_trace mmio <dir>` silently used the default directory; the wrong data was read until `--dir` was found. Idea: refuse a positional that is a directory, or accept it.
+
+### F-258 `a6700_trace who-wrote --pc` requires `--value`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: finding the exception-frame stores needed a value to search for (`--value 11e16e0 --pc 128000-128400`); listing all writes from a PC range was not possible.
+
+### F-259 `a6700_trace` has no first-execution-order listing
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: to list the functions first executed after the abort an ad-hoc script (`notes/e9870/scripts/firstic.py`, imports `Table` from `a6700_trace`) was written. Ad-hoc tool: first icount per address, sorted.
+
+### F-260 `a6700_trace callers` knows only indirect edges
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: the direct `bl` callers of `0xA50832` and `0xA50318` were not listed; they were found by disassembly.
+
+### F-261 `a6700_trace diff` between a cold-run trace and a resume trace is unusable
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: the comparison of the cold trace with the e9866 resume trace lists tens of thousands of address-only rows with no ordering or first-divergence marker.
+
+### F-262 `a6700_refs who` does not index ARM `bl` callers without `--all`
+- Type: bug
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: callers in ARM-mode code (for example of the console reader `0x625B80`) were missing until `--all` was passed.
+
+### F-263 `a6700_disasm` guesses the instruction mode at literal pools and needs `--arch arm|thumb`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: disassembly around literal pools in the Bnb path produced wrong instructions until `--arch` was given.
+
+### F-264 `a6700-wsl.exe` takes a tool module name, not a command
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: `ls` and scripts could not run through it; plain `wsl.exe -- bash -c` was used. Idea: say so in the usage text.
+
+### F-265 `a6700_options.json` holds two `cp-link-snap` blocks (emulators lines 247 and 573)
+- Type: bug
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9865-E9870 round: the duplicate key is silently resolved by the JSON parser (last wins). Fix in the emulators checkout.
+
+### F-266 emulators `test_agents_size_cap` fails before any change of the round
+- Type: bug
+- Category: build
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9865-E9870 round: the test already failed on the emulators checkout before the round's commits; not caused by them, not fixed here.
+
+### F-267 no register capture without `insn.bin`
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9870: the abort-time registers were not captured by the `--trace cp` run; the exception frame was recovered from the `stm` stores in the stack (`who-wrote --value`). Idea: capture the register file at a data-abort vector entry in the plugin.
+
+### F-268 two cold runs lost to model bugs that a hand trace of the firmware write sequence would have caught (process)
+- Type: improvement
+- Category: briefs/handoff
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9865: gate-e9865-sio-cold (interrupt gate on B+0x10 bit 0, the firmware writes bit 24) and gate-e9865c-sio-cold (the strobe mask erased start bit 29) cost about 17 minutes of wall time and two sessions of reading; both were visible in the firmware's own write sequence (`0xBDBB40`, the first B+0 start word).
+- Idea: before the first cold run of a new device model, write down the exact register write sequence of the firmware (value, order, bits) next to the model's decode and compare them; the playbook section 3a already asks for the offset comparison with the sibling.
+
+### F-269 a launcher started with `nohup` or `setsid` through `wsl.exe` dies when `wsl.exe` returns
+- Type: improvement
+- Category: runs/rungs
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9866: three launches through `nohup ... &` / `setsid` created no harness directory; only a foreground `exec` launcher under background execution survives.
+
+### F-270 `a6700_trace` has no per-address hit-count verb
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9866, E9868: `never-ran` prints block-start counts and is used as the hit counter; ranges count all blocks; `never-ran` takes only addresses (no function labels).
+
 ## Proposals
 
 ### F-173 Status-dashboard tests depend on the live `docs/map` state
@@ -247,9 +356,10 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 ### F-233 F-224 preflight rejects a 16-character option name that sits unterminated in the model-name table
 - Type: bug
 - Category: tooling
-- Status: done (a6700_gate_run `_binary_has_properties`: a 16-character name needs only the leading NUL)
+- Status: reopened 2026-12-12 (E9865, E9870: the preflight still rejects `cp-vph-pnl-frame`); earlier fix: a6700_gate_run `_binary_has_properties` (a 16-character name needs only the leading NUL)
 - Occurrences:
   - 2026-12-11 E9821: `--like gate-standin-e9813-wake-c2` on a fresh build was refused with "option cp-vph-pnl-frame is not a property of the pinned binary" although the option exists; the name is exactly 16 characters and has no trailing NUL in the fixed 16-byte table.
+  - 2026-12-12 E9865, E9870: the F-224 preflight rejected `cp-vph-pnl-frame` again on the new binaries (b14390cf, e2a7ed13, e9b8b45e); three gate runs needed the `gate_run_wrap.py` stub that disables the property check. The recorded fix (16-character name needs only the leading NUL) does not hold for these binaries; entry reopened by this occurrence.
 - Idea: Done. Open: none.
 
 ### F-234 ripgrep has no `--binary-files` flag: firmware-image string searches fail silently into "not found"

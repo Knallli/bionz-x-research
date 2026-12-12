@@ -7793,7 +7793,16 @@
         "C9469",
         "C9470",
         "C9471",
-        "C9472"
+        "C9472",
+        "C9473",
+        "C9474",
+        "C9475",
+        "C9476",
+        "C9477",
+        "C9478",
+        "C9479",
+        "C9480",
+        "C9481"
       ],
       "inactive_claims": [
         "C49",
@@ -8234,7 +8243,9 @@
         "C9256",
         "C9264",
         "C9305",
-        "C9472"
+        "C9472",
+        "C9476",
+        "C9479"
       ],
       "inactive_claims": [
         "C44",
@@ -9100,7 +9111,10 @@
         "C9359",
         "C9360",
         "C9361",
-        "C9471"
+        "C9471",
+        "C9475",
+        "C9477",
+        "C9478"
       ],
       "inactive_claims": [
         "C9202",
@@ -58095,6 +58109,20 @@
         "id": "C9471",
         "file": "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9475",
+        "file": "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9478",
+        "file": "9863-a6700-vph-ext-window-storage-is-inert-the-cp-touches-101-vph-registers-and-the-frame-apply-loop-never-reruns-because-the-sync-chain-resets.md",
+        "status": "verified-offline"
       }
     ],
     "E9864": [
@@ -58103,6 +58131,109 @@
         "kind": "claim",
         "id": "C9472",
         "file": "9864-a6700-cp-link-bell-line-one-bell-one-p17-4-edge-1-to-1-with-9649-edges-census-7940-accepted-unattributed-h7-stays-open.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9865": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9473",
+        "file": "9865-a6700-cp-sio-xfer-controller-model-from-firmware-and-the-sibling-a6400-sio-two-cold-runs-lost-to-model-bugs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9474",
+        "file": "9865-a6700-cp-sio-xfer-controller-model-from-firmware-and-the-sibling-a6400-sio-two-cold-runs-lost-to-model-bugs.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9481",
+        "file": "9865-a6700-cp-sio-xfer-controller-model-from-firmware-and-the-sibling-a6400-sio-two-cold-runs-lost-to-model-bugs.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9866": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9475",
+        "file": "9866-a6700-vph-unit-2-timers-are-compare-values-and-sync-fires-per-frame-frame-apply-runs-2756-times.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9477",
+        "file": "9866-a6700-vph-unit-2-timers-are-compare-values-and-sync-fires-per-frame-frame-apply-runs-2756-times.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9867": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9473",
+        "file": "9867-a6700-survey-of-the-sibling-simulators-and-the-sony-gpl-kernel-as-model-references-and-the-ranked-port-list.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9476",
+        "file": "9867-a6700-survey-of-the-sibling-simulators-and-the-sony-gpl-kernel-as-model-references-and-the-ranked-port-list.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9480",
+        "file": "9867-a6700-survey-of-the-sibling-simulators-and-the-sony-gpl-kernel-as-model-references-and-the-ranked-port-list.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9868": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9477",
+        "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9478",
+        "file": "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9869": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9479",
+        "file": "9869-a6700-architecture-facts-two-qemu-machines-are-the-base-and-split-problems-are-transport-level.md",
+        "status": "inference"
+      }
+    ],
+    "E9870": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9480",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9481",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
         "status": "verified-offline"
       }
     ],
@@ -67825,6 +67956,24 @@
       "qemu-a6700"
     ],
     "9864-a6700-cp-link-bell-line-one-bell-one-p17-4-edge-1-to-1-with-9649-edges-census-7940-accepted-unattributed-h7-stays-open.md": [
+      "qemu-a6700"
+    ],
+    "9865-a6700-cp-sio-xfer-controller-model-from-firmware-and-the-sibling-a6400-sio-two-cold-runs-lost-to-model-bugs.md": [
+      "qemu-a6700"
+    ],
+    "9866-a6700-vph-unit-2-timers-are-compare-values-and-sync-fires-per-frame-frame-apply-runs-2756-times.md": [
+      "qemu-a6700"
+    ],
+    "9867-a6700-survey-of-the-sibling-simulators-and-the-sony-gpl-kernel-as-model-references-and-the-ranked-port-list.md": [
+      "qemu-a6700"
+    ],
+    "9868-a6700-the-osd-post-gate-is-cp-internal-state-set-by-ap-display-commands-the-co-sim-ap-never-sends-corrects-e9863.md": [
+      "qemu-a6700"
+    ],
+    "9869-a6700-architecture-facts-two-qemu-machines-are-the-base-and-split-problems-are-transport-level.md": [
+      "qemu-a6700"
+    ],
+    "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

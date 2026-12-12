@@ -57,6 +57,10 @@ CP_HW_ON = {
     "cp-vph-ext-window": "cp_vph_ext_window",  # E9863
     "cp-vph-u2-compare": "vph_u2_compare",     # E9866
     "cp-vph-sync-frame": "vph_sync_frame",     # E9866
+    "cp-adc": "cp_adc",                        # E9870
+    "cp-tpu": "cp_tpu",                        # E9870
+    "cp-reg-store": "cp_reg_store",            # E9870
+    "cp-evsel-u1": "cp_evsel_u1",              # E9870
 }
 # Default-on CP models kept in a file-scope variable (layout-neutral): property name -> its initialiser.
 CP_HW_ON_FILE_SCOPE = {
@@ -93,6 +97,7 @@ CP_OPT_IN = {
     "mmio-trace": "debug", "cp-dma330": "alternative", "adam-stub": "alternative",
     "cp-sio-window": "alternative",  # E9848 inert SIO register window (C13)
     "cp-sio-xfer": "alternative",   # E9865 SIO transfer completion, default off (needs cp-sio-window)
+    "cp-idt-sa": "stand-in",        # E9870 IDT SA null-SA job completion (fabricates a completion, unconfirmed IRQ)
     "cp-ospi-flash": "input-bound", "cp-pc-sample": "debug", "cp-link-snap": "harness-managed", "standin-wake-rewind": "stand-in",
 }
 # properties registered with the add_bool helper of a macro or through a non-bool type are out of scope
