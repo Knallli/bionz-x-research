@@ -25,7 +25,8 @@
         "strings": 1,
         "state": "SPEC_READY",
         "evidence": [
-          "E2128"
+          "E2128",
+          "E9637"
         ],
         "goal": "",
         "note": "one tag; SPEC_READY for the local reporting contract (E2128)."
@@ -35,7 +36,8 @@
         "strings": 2,
         "state": "SPEC_READY",
         "evidence": [
-          "E2128"
+          "E2128",
+          "E9637"
         ],
         "goal": "",
         "note": "SPEC_READY only for the local finite-value reporting contract (two tags, E2128); no function credit."
@@ -47,12 +49,13 @@
         "address": "0x6435cc38",
         "kind": "field",
         "title": "shared dcv_psf/spica loader global",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E0604",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637"
         ],
         "goal": "Which fields of this global are SPICA's, and who frees them?",
         "note": "E0604/E0874: GOT[0x3eb0] -> 0x6435cc38; 0x6398e8a8 indexes +0x3258 (0x6435fe90) for spica_4k_sizes. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -62,14 +65,15 @@
         "address": "0x6435fe90",
         "kind": "field",
         "title": "spica_4k_sizes (four uint16 file sizes)",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E0604",
           "E0605",
           "E0846",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637"
         ],
         "goal": "Read this PA in 4K movie mode and confirm the tuple changes from the MSC idle values to 48000/40000/48000/40000.",
         "note": "E0604/E0605/E0846/E0874: 0x6398e970..94 writes four uint16 sizes (48000, 40000, 48000, 40000) to 0x6435cc38+0x3258 = 0x6435fe90 when ([GOT[0x623c]+0x1c]&0x10)||[+0x1f]==0xd. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -79,12 +83,13 @@
         "address": "0x63f296fe",
         "kind": "format",
         "title": "TapStep/Zoom/ZoomTH report format",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E1816",
           "E2128",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637"
         ],
         "goal": "Confirm the consumer that receives the formatted line at 0x6393f794.",
         "note": "exact text and arguments verified; native buffer compared (E2128). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -94,12 +99,13 @@
         "address": "0x63f297af",
         "kind": "format",
         "title": "zoom/noiseY/noiseC report format",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E1816",
           "E2128",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637"
         ],
         "goal": "Where do the staged zoom, noiseY and count values come from?",
         "note": "binary32 count*scale then binary64 widening, six decimals (E1816/E2128). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -109,13 +115,14 @@
         "address": "0x6393ff0c",
         "kind": "function",
         "title": "logger entry used by both report windows",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E1816",
           "E2128",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637"
         ],
         "goal": "Which message class reaches the consumer, and is the line rate limited?",
         "note": "E1816/E2128/E0874: vsnprintf into 0x81-B stack buffer, clamps len<=0x80, emits class 1 unconditionally to 0x6393f794 and class 3 while [0x6435c268] < 0x9ff0 - len (+len+0x10). E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -126,8 +133,8 @@
     "total": 3,
     "unmapped": 0,
     "located": 0,
-    "decompiled": 3,
-    "spec_ready": 0,
+    "decompiled": 0,
+    "spec_ready": 3,
     "entry_points": [
       "0x6398e8a8",
       "0x63992540",
@@ -136,25 +143,28 @@
     "credit": [
       {
         "va": "0x6398e8a8",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0874"
+          "E0874",
+          "E9637"
         ],
         "note": "Selects four /usr/sabin/spica_musashi_mov_* tap filenames with 48000/40000 sizes and updates spica_4k_sizes at 0x6435fe90."
       },
       {
         "va": "0x63992540",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0874"
+          "E0874",
+          "E9637"
         ],
         "note": "Computes zoom=[r0+0x768]/[r0+0x76c] vs zoom_th=[GOT[0x9a34]+0x11c]*0.015625f, sets tap_step 1/2, logs TapStep/Zoom/ZoomTH when gate==0xb, copies dualrec tap paths."
       },
       {
         "va": "0x63993c14",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0874"
+          "E0874",
+          "E9637"
         ],
         "note": "Computes normalized blend factor between 1.0/zoom_th/2.0, reads noiseY/noiseC counts via 0x63d40d20+0x63948988, logs zoom/noiseY/noiseC when gate==0xb."
       }

@@ -114,7 +114,7 @@ record pins their address; the questions below remain open.
 
 - image sha256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` (16,674,456 B), ORIL base `0x635c6000`
 - scope: 7 windows, 12 measured MMIO pages, 2 tags, 35 anchors, 18 functions
-- **overall maturity 86.42 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 2, DECOMPILED: 19, SPEC_READY: 46
+- **overall maturity 91.19 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 2, DECOMPILED: 11, SPEC_READY: 54
 
 | Shard | Phase | Owner | Items | Functions | UNMAPPED | LOCATED | DECOMPILED | SPEC_READY | Maturity |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -124,7 +124,7 @@ record pins their address; the questions below remain open.
 | `P2A_dual_stripe_split` | 2 | unassigned | 8 | 3 | 0 | 2 | 9 | 0 | 53.64 % |
 | `P2B_yc_pin_handoff` | 2 | unassigned | 3 | 0 | 0 | 0 | 1 | 2 | 86.67 % |
 | `P2C_open_scope` | 2 | unassigned | 0 | 0 | 0 | 0 | 0 | 0 | 0.00 % |
-| `P9R_residue` | 2 | unassigned | 7 | 3 | 0 | 0 | 8 | 2 | 68.00 % |
+| `P9R_residue` | 2 | unassigned | 7 | 3 | 0 | 0 | 0 | 10 | 100.00 % |
 
 ### `P1A_spica_core` - SPICA core: units 0 and 1 register block
 
