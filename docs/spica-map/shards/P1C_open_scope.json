@@ -27,13 +27,15 @@
         "address": "0x64351e44",
         "kind": "field",
         "title": "16-byte 4K SPICA tap descriptor record (0x64350f04 + 0xf40)",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E0846",
           "E0863",
           "E0869",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9637",
+          "E9640"
         ],
         "goal": "Who reads the 16-byte 4K SPICA tap descriptor record at 0x64351e44, and how does the loaded four-file record reach an engine input?",
         "note": "stm.w at 0x639295a0 stores the 16 bytes; E0863 captured 0x63d3d5da (ldm r3, {r0..r3}) reading 0x64351e44 every frame in QEMU, and E0869 decoded its enclosing struct-copy routine 0x63d3d2c2 copying +0x5ac from r5=0x64351898 into [r4+0x5ac]. Downstream consumer of [r4+0x5ac] stays open. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
