@@ -209,7 +209,12 @@ guard. `status --all` prints `guard on` or `guard OFF` per port; a server starte
 existed shows `guard OFF` until it is restarted at a time no one else uses it. The unix socket of
 the Java process is not guarded; the pinned bridges use TCP only. `--writable` is refused on 8089-8092
 and is meant for a private server on another port. Annotations go to the derived projects
-(`tools.research.annotations`), never to the shared ones. On 8089 the `ghidra` MCP tool list has no
+(`tools.research.annotations`), never to the shared ones. `start --port <shared port> --allow-scripts`
+enables `run_script_inline` and `run_ghidra_script` on that server and forwards them through the
+guard (off by default; restart the server to switch). It is for query scripts (batch xrefs, listings,
+bulk name lookups): the save and edit tools stay refused, but a script that edits changes the program
+in the server's memory until the restart, and a script that saves would change the project, so a
+script on a shared port never edits and never saves. On 8089 the `ghidra` MCP tool list has no
 `get_xrefs_to`; call the HTTP endpoint (section 2.4 examples) or use `get_functions fields=callers`.
 
 **Ghidra fallback chain and MCP envelope (F-226).** Many CP functions (vtable-only methods, for example
