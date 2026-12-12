@@ -230,6 +230,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-12 E9870: finding the exception-frame stores needed a value to search for (`--value 11e16e0 --pc 128000-128400`); listing all writes from a PC range was not possible.
+  - 2026-12-12 E9871: `who-wrote` prints one summary line only (first writer); a full writer list and reading Backup (ROM) blob bytes from the trace were not possible.
 
 ### F-259 `a6700_trace` has no first-execution-order listing
 - Type: improvement
@@ -315,6 +316,13 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
 - Status: open
 - Occurrences:
   - 2026-12-12 E9866, E9868: `never-ran` prints block-start counts and is used as the hit counter; ranges count all blocks; `never-ran` takes only addresses (no function labels).
+
+### F-271 `cp_volume` lookup assumes the stock block-b offset
+- Type: improvement
+- Category: tooling
+- Status: open
+- Occurrences:
+  - 2026-12-12 E9871: a lookup in an overlay Backup whose block b sits at a different offset needed a hand-written script (`bk4_lookup.py`, offset `0xE5000` hardcoded). Idea: take the block offsets as options or detect them from the headers.
 
 ## Proposals
 

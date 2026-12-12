@@ -2295,3 +2295,31 @@ addr = 0x731D52
 name = "Display_Id4_SioRequest_Handler"
 comment = "Display-table id-4 handler (rows 1/3 of DDA=4): polls B7 (0x731962), builds a request for service 0x740017 (callback 0x731C3D), sends it synchronously via 0xBCFBBC (0x731EEA), reports status byte !=0 as 0x20F, frees the message and writes DDB [0x16EFDDB]=2 (0x731F62). The completion callback 0x731C3C is the id-1 producer for the wake slot 0x731F68. E9821. E9842 (timeout-handler decode): the post-send is ONE-SHOT per wake event - send FAILURE (non-zero status) posts {0xE, 2, status} via 0x72FCC8(0x10,...) + frees + returns 0xFF (NO retry; receipt E9822: id-4 send x1 over 12000 epochs, each send blocking ~5000 epochs); non-zero status byte posts {0xF, 2, status} (= 0x20F); clean success frees + DDB=2 only; single epilogue 0x731E2E returns 0xFF on every path (the return value does not distinguish outcomes). HARD boundary: recovery needs a new wake event (SIO peer response via wake slot 0x731F68 -> 0x73218C, or a UI post to 0x902804B7), both blocked. E9841/E9842."
 evidence = ["E9821", "E9841", "E9842"]
+
+[[function]]
+addr = 0xBCCEDA
+name = "config_lookup_backup_map_a"
+prototype = "int64_t cfg_get_u64(uint32_t key)"
+comment = "Config DB lookup of a 64-bit value by key (module = key>>16 mutex; BK4 map A via 0xBCD466/0xBCD4FC size 8/0xBCD530; not found 0xBCCF18 returns 0)"
+evidence = ["E9871"]
+
+[[function]]
+addr = 0xA50832
+name = "bonobo_sio_frame_build"
+prototype = "void bonobo_sio_frame_build(uint8_t *src, void *hdr, uint32_t words)"
+comment = "Bonobo SIO data frame builder: bytes 39 0F, copies words*4 bytes, two XOR parity bytes, 16-bit sum in 0x1A0A7F0; not a checksum verifier"
+evidence = ["E9871"]
+
+[[function]]
+addr = 0x3E8728
+name = "Bnb_DwnldReq_segment_switch"
+prototype = "void Bnb_DwnldReq_segment_switch(int segment)"
+comment = "Bnb_DwnldReq segment switch (case 0..5): key 0xFA0009 -> window table 0xCD0960 -> image base r5"
+evidence = ["E9871"]
+
+[[function]]
+addr = 0xA502BA
+name = "bonobo_dwnld_base_override_set"
+prototype = "void bonobo_dwnld_base_override_set(uint32_t base)"
+comment = "Sets [0x1944130] bonobo image base override; called from debug job job_tc_set_Debug_Bonobo_dynamic_update; effective only if byte 0x193EDB5 != 0"
+evidence = ["E9871"]

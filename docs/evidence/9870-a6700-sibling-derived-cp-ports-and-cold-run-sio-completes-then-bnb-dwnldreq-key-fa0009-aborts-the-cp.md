@@ -45,6 +45,8 @@ The run note (`run-gate-e9870-cold.md` section 7) read the stall as a CP spin in
 
 ## Open: the source of the key `0xFA0009` value [U]
 
+> 2026-12-12 update: superseded by E9871 (key from Backup map A block a, all-ones sentinel; the config DB is not `DmmCfg.bin`; `0xA50832` is a frame builder, not a checksum verifier).
+
 The value actually returned by `0xBCCEDA(0x00FA0009)` was NOT extracted (held in registers only; the static decode of the `DmmCfg.bin` category/entry layout (header +0x10 = 256 categories, category table at file `0x100`, entry table [`0x19CA364`] = `0x4001432`) was not conclusive). Candidate sources, none established: (1) the `DmmCfg.bin` preload (`0x9A08E00` per `cp-preload`) holds no valid value for category `0xFA` key 9, or the AP is expected to set it by a link message; (2) the value depends on the SIO payload (the model returned 8 bytes of `0x00` for blocks 1..3 where the firmware may expect a device response) [U]. Separating facts to find: which call writes key `0xFA0009` into the DB (`find_fa0009.py` lists 1293 `movt #0xFA` sites), and whether the DB value comes from a static preload. The source is being analysed separately; this record does not decide it. A cheap run-side read is one gate on `0x3E8748` with regs r0,r1 (not run). Safe regardless: no change to `cp-adc`, `cp-reg-store` or the UART; do not "fix" by mapping `0x29070`.
 
 ## Consequences

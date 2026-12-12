@@ -7802,7 +7802,10 @@
         "C9478",
         "C9479",
         "C9480",
-        "C9481"
+        "C9481",
+        "C9482",
+        "C9483",
+        "C9484"
       ],
       "inactive_claims": [
         "C49",
@@ -45463,6 +45466,13 @@
         "id": "C1196",
         "file": "9233-a6700-cp-backup-generation.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9483",
+        "file": "9233-a6700-cp-backup-generation.md",
+        "status": "verified-offline"
       }
     ],
     "E9235": [
@@ -58235,6 +58245,43 @@
         "id": "C9481",
         "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
         "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9482",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9484",
+        "file": "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md",
+        "status": "verified-offline"
+      }
+    ],
+    "E9871": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9482",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9483",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
+      },
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9484",
+        "file": "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md",
+        "status": "verified-offline"
       }
     ],
     "README": [
@@ -67974,6 +68021,9 @@
       "qemu-a6700"
     ],
     "9870-a6700-sibling-derived-cp-ports-and-cold-run-sio-completes-then-bnb-dwnldreq-key-fa0009-aborts-the-cp.md": [
+      "qemu-a6700"
+    ],
+    "9871-a6700-bnb-dwnldreq-key-fa0009-is-backup-map-a-block-a-all-ones-block-b-holds-the-bonobo-placement.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

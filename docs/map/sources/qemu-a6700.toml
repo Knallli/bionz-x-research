@@ -542,6 +542,8 @@ records = [
   "E9868",
   "E9869",
   "E9870",
+  # E9871 (2026-12-12): static decode of the Bnb_DwnldReq key 0xFA0009 source (C9482-C9484).
+  "E9871",
   # E9510 (static, CP census): swarm census of cpapp-b.bin: INTNO table 0x00E8B658 (194 INTIDs, 34 modelled), task table 0x00E9049C (280 tasks), MMIO page leads with verifier precision; ranked next-stop prediction (claims C8690-C8694).
   "E9510",
   # E9520/E9521 (static, CP census): cpmap tooling (claim C8710) and round 1 verified findings (C8711-C8713).
@@ -7335,3 +7337,24 @@ entities = ["qemu.a6700-cp-machine"]
 status = "verified-offline"
 text = "E9870 [O cold run gate-e9870-cold (binary e9b8b45e, 60000 epochs, 401.4 s, skew 0) + static diagnosis of its trace, 2026-12-12; the key source is [U]]: WITH THE FIXED SIO MODEL THE BOOT TRANSFER COMPLETES (3 BLOCKS ON CHANNEL 0, INTID 444 RAISED, SEMAPHORE 0x74007F SIGNALLED 3 TIMES, BOOT CALLBACK 0xA47BB8 RAN), THEN THE CP TAKES A DATA ABORT AT ICOUNT 169,910,197: Bnb_DwnldReq (0x3E8728) GETS A VALUE FOR CONFIG KEY 0xFA0009 (0xBCCEDA, DmmCfg.bin category 0xFA key 9) OUTSIDE ALL FOUR WINDOWS OF TABLE 0xCD0960, SO THE BUFFER BASE STAYS 0 AND THE CHECKSUM LOOP 0xA50832 READS 0x29070 (ldrb at 0xA5089A, abort lr 0xA5089A, spsr 0x6000003f). The exception monitor (vector 0x128190 -> 0x625C00) then polls PL011 FR in the console loop 0x5F4E74 (20.9 M reads of 0xF1000018, value 0x90 = TXFE|RXFE): the UART model is correct and cp-adc, cp-tpu, cp-reg-store and cp-evsel-u1 are not implicated (the fault path touches RAM and the config DB only). The Bnb path (0xA500E8 -> 0x3E8728 -> 0xA50318 -> 0xA50832) never ran before, so SIO completion is the enabling change, not a model defect. The AP stalls at [UDTR_MEDIA] end (374 uart lines against 411), the display handler 0x731D52 is not reached, so the F31 display chain is NOT judged; rungs e9870c-e10000..e60000 are from a hung state and must not be pinned. [U] The returned value of key 0xFA0009 was not extracted; candidates: the DmmCfg.bin preload has no valid value (or the AP sets it by a link message), or the value depends on the SIO payload (the model returns 0x00 bytes). Supersedes the run note reading that the CP spins waiting on a PL011 flag bit."
 evidence = ["E9870", "E9865"]
+
+[[claim]]
+id = "C9482"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9871 [O bytes + trace, I disassembly; static, no run, 2026-12-12; supersedes the two-candidate [U] of E9870 and the DmmCfg.bin attribution]: THE VALUE OF CONFIG KEY 0xFA0009 READ BY Bnb_DwnldReq (0x3E8728 via 0xBCCEDA) COMES FROM BACKUP MAP A, THE BACKUP BLOB LOADED FLAT AT CP PA 0x04000000 (block a; [0x19CA35C] = 0x4000000, [0x19CA364] = 0x4001432, count 819), NOT FROM DmmCfg.bin (the 0x09A08E00 unit-config stream parsed by 0x591F04). In block a the entry (file 0x1FA8C, data at 0x6E0BC, size 8) is the all-ones sentinel 0xFFFFFFFF_FFFFFFFF (same in the stock Backup.bin block a), so the lookup is found but fails every window of table 0xCD0960; block b (map B, not read by 0xBCCEDA) holds 0x8_09108000. Nothing from SIO RX or an AP message writes the entry. [U] which Backup block the real loader places at 0x04000000."
+evidence = ["E9871", "E9870"]
+
+[[claim]]
+id = "C9483"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9871 [O manifest + bytes, I disassembly; static]: 0x8_09108000 IS THE bonobo.bin PLACEMENT (E9233 manifest record 0 0x8_09108000..0x8_09138FFF; bonobo.bin is 0x2A070 B, extracted at artifacts/a6700-boot/analysis/cp-sa-block-9313/extract/bonobo.bin, sha256 7d4e82856c57fef760e2254b194d0330a38180bdd397b4d3a19442243623d9e9), and Bnb_DwnldReq downloads the Bonobo MCU firmware over CP SIO. Table 0xCD0960 rows: 0x5_0000_0000 -> 0x80000000 (0x7E000000); 0x8_0000_0000 -> 0 (0x80000000, CP DRAM, the AP PCIe outbound view); 0xFE000000 and 0xFE800000 identity (0x500000); only four rows are tested. A value of 0x8_09108000 matches row 1 and gives r5 = CP PA 0x09108000, already RAM in the model; the all-ones sentinel and a missing key both fail every window (r5 = 0, abort at 0x29070). Corrects the INVENTORY X2 statement that bonobo.bin is in no available image."
+evidence = ["E9871", "E9233"]
+
+[[claim]]
+id = "C9484"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = "E9871 [I disassembly; static; corrects the 'checksum loop' wording of E9870]: 0xA50832 IS AN SIO FRAME BUILDER, NOT A CHECKSUM VERIFIER: it writes frame bytes 39 0F, copies words*4 source bytes, folds even and odd bytes into two XOR parity bytes appended after the payload and accumulates a 16-bit sum in [0x1A0A7F0]; it has no expected value and no mismatch branch (zero source gives a zero frame with parity 0x36/0x00, no abort). The abort of E9870 is the read of the frame source at base 0x29070 after r5 = 0. The only static writer of [0x1944130] (base override, effective only if byte 0x193EDB5 != 0) is setter 0xA502BA (debug job job_tc_set_Debug_Bonobo_dynamic_update). PROPOSAL, NOT IMPLEMENTED AND UNTESTED: an opt-in Backup slot choice (cp-backup-slot or a slot-ring overlay) plus a harness cp-preload of bonobo.bin at 0x9108000, no memory mapped, abort behaviour unchanged. [U] real-loader block selection, 0x605A10 result for 0x09108000, CP reaction to a missing Bonobo reply, other writers of 0x193EDB5."
+evidence = ["E9871", "E9870"]
