@@ -366,6 +366,9 @@ class TraceV2(unittest.TestCase):
     def test_writers_bin_rows_by_byte(self):
         d = V2.parent / "a6700_trace_writers"
         d.mkdir(exist_ok=True)
+        stale = d / "writers.bin"
+        if stale.exists():  # artifacts/tests persists across runs; the None check below needs the fixture absent
+            stale.unlink()
         self.assertIsNone(tr.writers_rows(d, 0x1000, 0x1004))
         wr = lambda pc, size, off: struct.pack("<QQQQQIBBH", 0x1000, pc, 7, 1, 9, 2, size, off, 0)
         table(d / "writers.bin", "writers", 48, [wr(0x10, 1, 3), wr(0x20, 2, 0)], version=2)
