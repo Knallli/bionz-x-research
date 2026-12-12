@@ -174,5 +174,4 @@ bash tools/research/a6700_cosim.sh --env-file /home/simon/a6700-runs/e9848-siowi
   vcom peer (requires an owner override of §2c). One-line next-run command: see
   `docs/a6700-cp/NEXT_SESSION.md`.
 
-**Machine-code commit (emulators checkout, committed+pushed first):** see the round's commit SHA in
-`docs/a6700-cp/NEXT_SESSION.md` (emulators `hw/arm/sony-a6700-cp.c`, +38). Research commit follows.
+**Machine-code commit (emulators checkout, committed+pushed first):** `c7a7f968fa48` (`sony-a6700-cp: opt-in cp-sio-window register-window model (E9848, default off, inert)`; emulators `hw/arm/sony-a6700-cp.c` +38, `a6700_options.json` regenerated, sony-a6700-cp 69 options). Research close-out: `6add6d020`.
