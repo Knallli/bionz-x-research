@@ -331,3 +331,14 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   now does: `assert events <= 256`, added in E9856). Ideally the cap would be read from the
   machine code (or a shared constant) rather than hardcoded, and the schedule-tool docs would
   state "max 128 press/release pairs per run".
+
+### F-243: run.out is gzipped after exit - a post-run grep on it silently returns empty
+
+- 2026-12-12 E9857: a post-run `grep -a "a6700-keys: #" <run>/ap/run.out` returned
+  NOTHING although the events were there - after the harness completes, `run.out`
+  is rotated to `run.out.gz` (the ap/ dir shows `run.out.gz`, `model.log.gz`).
+  The empty result reads like "no events fired", which is the opposite of the
+  truth (350/350 had fired). Related known trap: `model.log.gz` needs `zcat`.
+- Idea: the run-receipt README (or a6700_cosim.sh's closing output) should name
+  the post-exit log layout (run.out.gz, model.log.gz) and the zcat-based query
+  pattern, so the first post-run query does not guess.
