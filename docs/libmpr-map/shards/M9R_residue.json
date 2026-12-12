@@ -447,6 +447,7 @@
       "cpp_class": "MovieEncoderMgr",
       "state": "DECOMPILED",
       "evidence": [
+        "E2947",
         "E0875",
         "E0882",
         "E0886"
@@ -557,6 +558,7 @@
       "cpp_class": "MRecFltMgr_bni",
       "state": "DECOMPILED",
       "evidence": [
+        "E2947",
         "E0875",
         "E0882",
         "E0886"
@@ -1006,6 +1008,7 @@
       "cpp_class": "K7FeaCore13GetVideoCodecEN3MPR6VCodecENS0_11ContentTypeE",
       "state": "DECOMPILED",
       "evidence": [
+        "E2947",
         "E0875",
         "E0882",
         "E0886"

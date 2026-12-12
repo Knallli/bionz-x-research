@@ -15,6 +15,7 @@ records = [
   "E2944",
   "E2945",
   "E2946",
+  "E2947",
   "E2917",
   "E2918",
   "E2919",
@@ -1841,3 +1842,6 @@ evidence = ["E2945"]
 id = "MPR191"
 text = "The MP4 and XAVC IFO accessors copy the full 24-byte entry ID for GPS lookup. Folder date lookup uses only words +4 and +16 from that ID. Each date accessor clears ten destination bytes first, then copies nine bytes only for a successful lookup with a nonzero validity byte."
 evidence = ["E2946"]
+id = "MPR192"
+text = "MovieEncoderMgr InitTable passes table ID 27 for codec 6 with proxy selector 2, and 6 with the four other tested proxy values. For codec 19 the corresponding table IDs are 29 and 28. The chosen ID is passed to vtable slot +0xc on the object at manager +4."
+evidence = ["E2947"]
