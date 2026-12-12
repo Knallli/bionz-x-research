@@ -45,12 +45,13 @@
         "consumers": [
           "0x63a1b210"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Name the registers on 0xf3811000 and the write order the block needs.",
         "note": "E0874 decodes 0xf3811200/1280/1300 as 0x80-spaced AIF DMA channel control blocks paired with aif_drv channels 0x33/0x35/0x34 in 0x63a1b284..0x63a1b55e. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -80,12 +81,13 @@
         "consumers": [
           "0x63a1b210"
         ],
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Name the registers on 0xf3911000 and the write order the block needs.",
         "note": "E0874 decodes 0xf3911200/1280/1300 as 0x80-spaced AIF DMA channel control blocks paired with aif_drv channels 0x36/0x38/0x37 in 0x63a1b284..0x63a1b55e. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -130,12 +132,13 @@
         "address": "0xf3810100",
         "kind": "register",
         "title": "SPICA unit 0 monomial block start",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Which monomial lives at each word of +0x100..+0x148, and who reads them?",
         "note": "E0874: 0x63d709c4 writes cfg[0] to +0x100, followed by two 9-word Q11 cubic bivariate monomial tuples at +0x104..+0x124 and +0x128..+0x148. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -145,12 +148,13 @@
         "address": "0xf3810148",
         "kind": "register",
         "title": "SPICA unit 0 monomial block end",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Is +0x148 the last monomial or the first control word after the block?",
         "note": "E0874: +0x148 is the final monomial word (y2^3>>22) written at 0x63d70b2a, not a shared control word. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -160,12 +164,13 @@
         "address": "0xf3910034",
         "kind": "register",
         "title": "SPICA unit 1 pbl_clkctl selector",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Does unit 1 clock independently of unit 0?",
         "note": "E0874: MMIO +0x34 receives [obj+0x44] in 0x63a1bbb2; struct [obj+0x34] holds independent unit 1 pbl_clkctl ID 0x1f. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -175,12 +180,13 @@
         "address": "0xf3910038",
         "kind": "register",
         "title": "SPICA unit 1 SYSV slot selector",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Which slot does unit 1 use, and can it share one with unit 0?",
         "note": "E0874: MMIO +0x38 receives (cfg[1]&1)|((cfg[2]&1)<<8) in 0x63d70b3c; struct [obj+0x38] holds independent unit 1 SYSV slot ID 0x28. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -190,12 +196,13 @@
         "address": "0xf3910100",
         "kind": "register",
         "title": "SPICA unit 1 monomial block start",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Is the unit 1 layout byte-identical to unit 0?",
         "note": "E0874: byte-identical layout to unit 0; 0x63d709c4 writes cfg[0] at +0x100 and Q11 monomials at +0x104..+0x148. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -205,12 +212,13 @@
         "address": "0xf3910148",
         "kind": "register",
         "title": "SPICA unit 1 monomial block end",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC01",
           "E0874",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Is +0x148 shared with unit 1 control words?",
         "note": "E0874: +0x148 is the final monomial word (y2^3>>22) for unit 1, not a shared control word. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -220,12 +228,13 @@
         "address": "0x63e2374c",
         "kind": "table",
         "title": "SPICA/aif_drv base-address table",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "map:spica#SPC02",
           "E0851",
           "E0880",
-          "E0886"
+          "E0886",
+          "E9634"
         ],
         "goal": "Which entry feeds channels 0x33..0x38, and is the table indexed per unit?",
         "note": "E0851 decodes the 12-byte entries at 0x63e2374c pairing 0xf3002000 with 0x80-spaced per-channel blocks (0xf3002200, 0xf3002280, 0xf3002300, ...); 0x63a1b284 maps unit 0 -> ch 0x35/0x33/0x34 and unit 1 -> ch 0x38/0x36/0x37. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -236,8 +245,8 @@
     "total": 3,
     "unmapped": 0,
     "located": 0,
-    "decompiled": 2,
-    "spec_ready": 1,
+    "decompiled": 0,
+    "spec_ready": 3,
     "entry_points": [
       "0x63a1b210",
       "0x63a1b9f4",
@@ -246,9 +255,10 @@
     "credit": [
       {
         "va": "0x63a1b210",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "E0851"
+          "E0851",
+          "E9634"
         ],
         "note": "Guarded one-time registration stub; followed by 0x63a1b284 unit-0/unit-1 channel/MMIO init and 0x63a1b2d2 command submit (E0851)."
       },
@@ -262,9 +272,10 @@
       },
       {
         "va": "0x63d709c4",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
-          "map:spica#SPC01"
+          "map:spica#SPC01",
+          "E9634"
         ],
         "note": "Q11 monomial computation documented; register consumers open."
       }

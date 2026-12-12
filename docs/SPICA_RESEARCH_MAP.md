@@ -114,11 +114,11 @@ record pins their address; the questions below remain open.
 
 - image sha256 `90d515cfec8b936f1ba9a69dcac462816b880297752a652474d67c4bba39125e` (16,674,456 B), ORIL base `0x635c6000`
 - scope: 7 windows, 12 measured MMIO pages, 2 tags, 35 anchors, 18 functions
-- **overall maturity 63.73 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 2, DECOMPILED: 57, SPEC_READY: 8
+- **overall maturity 70.30 %** over 67 tracked objects; states: UNMAPPED: 0, LOCATED: 2, DECOMPILED: 46, SPEC_READY: 19
 
 | Shard | Phase | Owner | Items | Functions | UNMAPPED | LOCATED | DECOMPILED | SPEC_READY | Maturity |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `P1A_spica_core` | 1 | unassigned | 13 | 3 | 0 | 0 | 11 | 5 | 72.50 % |
+| `P1A_spica_core` | 1 | unassigned | 13 | 3 | 0 | 0 | 0 | 16 | 100.00 % |
 | `P1B_ccnr_block` | 1 | unassigned | 17 | 9 | 0 | 0 | 26 | 0 | 60.00 % |
 | `P1C_open_scope` | 1 | unassigned | 1 | 0 | 0 | 0 | 1 | 0 | 60.00 % |
 | `P2A_dual_stripe_split` | 2 | unassigned | 8 | 3 | 0 | 2 | 9 | 0 | 53.64 % |
