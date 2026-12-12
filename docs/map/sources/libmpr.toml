@@ -13,6 +13,7 @@ records = [
   "E2941",
   "E2942",
   "E2944",
+  "E2945",
   "E2917",
   "E2918",
   "E2919",
@@ -1833,3 +1834,6 @@ evidence = ["E2942"]
 id = "MPR189"
 text = "BaseChpList Init copies the three callback words to object offsets +0x80 through +0x88 and the loader pointer to +0x8c after validation. EventRecoveryComplete uses those same words as receiver, callback address and context. CompositChpList forwards the same recording parameter pointer and word to each child in order and returns the last child's result."
 evidence = ["E2944"]
+id = "MPR190"
+text = "FlashLib IsAllInitialValue compares exactly the requested number of bytes against the low byte of a configuration word. A zero length returns one even with a null pointer. A mismatch within the range returns zero. A mismatch one byte beyond the range leaves the result at one."
+evidence = ["E2945"]
