@@ -59,7 +59,7 @@ from tools.research import a6700_runctl_run as rcr
 from tools.research import a6700_snapshot as snapshots
 from tools.research import a6700_verdict as verdicts
 from tools.research import log_store
-from tools.research.a6700_gates import GateWatch
+from tools.research.a6700_gates import COSIM_DEADLINES, GateWatch, cosim_gates
 
 BOOT = PROJECT_ROOT / "artifacts" / "a6700-boot"
 
@@ -824,7 +824,15 @@ def run(args: argparse.Namespace) -> dict:
     snap: dict = {}
     snap_state: dict = {}
     gate_state: dict = {}
-    watch = GateWatch()
+    # E9850: an AP+CP co-sim run (--cp-link) boots the camera-app firmware, for which
+    # the boot-chain gate table never advances past kernel-boot (no BusyBox banner, the
+    # PCIe enumeration is in the un-captured pre-serial window, the cp-link peer never
+    # prints the stub-CP endpoint-chain model strings).  Use the co-sim milestone track
+    # there; standalone AP runs keep the boot-chain table.
+    if getattr(args, "cp_link", None):
+        watch = GateWatch(gates=cosim_gates(), deadlines=COSIM_DEADLINES)
+    else:
+        watch = GateWatch()
     rules = StopRules(t0=t0, success=args.stop_on_uart, fail=tuple(args.fail_on_uart),
                       stall_after=args.stall_after, max_wall=args.max_wall)
     outcome = None

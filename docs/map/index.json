@@ -7776,7 +7776,8 @@
         "C9452",
         "C9453",
         "C9454",
-        "C9455"
+        "C9455",
+        "C9456"
       ],
       "inactive_claims": [
         "C49",
@@ -57938,6 +57939,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9850": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9456",
+        "file": "9850-a6700-the-co-sim-gate-track-makes-the-M0-gate-list-applicable-in-co-sim-replay-reaches-all-three-milestones-on-real-e9848-data.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67612,6 +67622,9 @@
       "qemu-a6700"
     ],
     "9849-a6700-h31-sio-data-path-static-decode-register-map-accessor-families-and-reachability-decoded-functional-boundary-confirmed.md": [
+      "qemu-a6700"
+    ],
+    "9850-a6700-the-co-sim-gate-track-makes-the-M0-gate-list-applicable-in-co-sim-replay-reaches-all-three-milestones-on-real-e9848-data.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

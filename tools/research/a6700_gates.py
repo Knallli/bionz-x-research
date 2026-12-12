@@ -40,6 +40,17 @@ The table describes the endpoint chain (`pcie-ep=on,pciedma=on,cp-stub`): a run
 with the endpoint model off legitimately never reaches pcie-endpoint/pcieif-send
 and is reported stalled at the first missing PCI gate.
 
+The co-sim track (``COSIM_GATES`` / ``cosim_gates()``) is the milestone table for
+AP+CP co-sim runs (``--cp-link``), where the camera-app firmware boots instead of
+an interactive shell and the stub-CP endpoint-chain model strings are never
+printed: none of shell-up / the PCI kernel gates / cp-handshake / pcieif-send /
+dma-copy / cp-reply ever fires in that configuration (E9850), so the boot-chain
+list parks permanently at kernel-boot.  The co-sim track names the camera-app
+milestones the co-sim actually reaches on the guest serial - kernel boot, the
+first ``open screen:`` transition and the shooting screen - so the gate list stays
+an applicable progress metric there.  The boot-chain table above is unchanged and
+is still the table for standalone AP runs.
+
 ``verdict(guest_time)`` returns ``("running", gate, reason)`` or
 ``("stalled", gate, reason)``; ``to_dict()`` is the ``gates.json`` payload.
 """
@@ -96,6 +107,29 @@ def default_gates(appfw_markers: Iterable[str] = ()) -> tuple[Gate, ...]:
     extra = tuple(re.compile(p) for p in appfw_markers)
     return tuple(Gate(g.name, g.source, extra) if g.name == "appfw-past-ufp" else g
                  for g in GATES)
+
+
+# Co-sim milestone track (E9850): the AP+CP co-sim (``--cp-link``) boots the
+# camera-app firmware, which prints no BusyBox banner, whose PCIe enumeration
+# falls in the un-captured pre-serial window and whose cp-link peer never prints
+# the stub-CP endpoint-chain model strings.  These are the guest-serial
+# milestones the co-sim actually reaches; the boot-chain GATES are untouched.
+COSIM_GATES: tuple[Gate, ...] = (
+    _gate("kernel-boot", "uart", r"Linux version", UART_TS.pattern),
+    _gate("app-first-screen", "uart", r"open screen:"),
+    _gate("rep-shooting", "uart", r"open screen:.*rep_shooting"),
+)
+
+# gate -> (predecessor gate, allowed guest seconds after the predecessor stamp)
+COSIM_DEADLINES: dict[str, tuple[str, float]] = {
+    "app-first-screen": ("kernel-boot", 60.0),
+    "rep-shooting": ("app-first-screen", 60.0),
+}
+
+
+def cosim_gates() -> tuple[Gate, ...]:
+    """The co-sim milestone track (camera-app boot) for ``--cp-link`` runs."""
+    return COSIM_GATES
 
 
 class GateWatch:

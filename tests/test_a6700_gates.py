@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from tools.research import a6700_run as r
-from tools.research.a6700_gates import GateWatch
+from tools.research.a6700_gates import COSIM_DEADLINES, GateWatch, cosim_gates
 
 
 def uart(t: float, text: str) -> str:
@@ -134,6 +134,49 @@ class GateWatchTests(unittest.TestCase):
         w.feed_model("appFw server ready")
         self.assertIn("appfw-past-ufp", w.reached())
         self.assertEqual(w.verdict(10.0)[:2], ("running", None))
+
+
+class CosimGateTrackTests(unittest.TestCase):
+    """E9850: the --cp-link co-sim track fires on camera-app milestones; the
+    boot-chain shell/PCI/stub-model markers never print in a co-sim, so the
+    boot-chain list parks at kernel-boot there and the co-sim track replaces it."""
+
+    def test_cosim_track_fires_camera_app_milestones(self) -> None:
+        w = GateWatch(gates=cosim_gates(), deadlines=COSIM_DEADLINES)
+        # The first captured line is a stamped kernel line (guest 38 s in the e9848 run).
+        w.feed_uart("[   38.031902] FAT-fs (cnflasha30): bogus number of reserved sectors")
+        self.assertEqual(w.reached(), ["kernel-boot"])
+        self.assertEqual(w.next_gate(), "app-first-screen")
+        # Camera-app screen transitions carry no kernel timestamp.
+        w.feed_uart("open screen: scr0039_boot -> rep_boot")
+        self.assertEqual(w.reached(), ["kernel-boot", "app-first-screen"])
+        w.feed_uart("[   38.235939] ERROR:pcie_set_link: current Link Speed does not match")
+        w.feed_uart("open screen: rep_boot -> rep_shooting")
+        self.assertEqual(w.reached(), ["kernel-boot", "app-first-screen", "rep-shooting"])
+        self.assertIsNone(w.next_gate())
+        state, gate, _reason = w.verdict(w.guest_time)
+        self.assertEqual(state, "running")
+        self.assertIsNone(gate)
+
+    def test_cosim_track_stalls_when_no_screen_ever_opens(self) -> None:
+        w = GateWatch(gates=cosim_gates(), deadlines=COSIM_DEADLINES)
+        w.feed_uart("[   38.031902] FAT-fs (cnflasha30): bogus number of reserved sectors")
+        w.feed_uart("[  120.000000] AL_SDHCI_EMMC random kernel noise, no camera-app line")
+        state, gate, reason = w.verdict(w.guest_time)
+        self.assertEqual(state, "stalled")
+        self.assertEqual(gate, "app-first-screen")
+        self.assertIn("app-first-screen", reason)
+
+    def test_boot_chain_gates_never_fire_on_co_sim_lines(self) -> None:
+        # The e9848 co-sim serial shape must NOT advance the boot-chain table past
+        # kernel-boot: no BusyBox banner, no PCI enumeration, no stub-model strings.
+        w = GateWatch()  # default boot-chain table
+        for line in ("[   38.031902] FAT-fs (cnflasha30): bogus number of reserved sectors",
+                     "open screen: scr0039_boot -> rep_boot",
+                     "open screen: rep_boot -> rep_shooting"):
+            w.feed_uart(line)
+        self.assertEqual(w.reached(), ["kernel-boot"])
+        self.assertEqual(w.next_gate(), "shell-up")
 
 
 class RunnerGateTests(unittest.TestCase):
