@@ -14,6 +14,7 @@ records = [
   "E2942",
   "E2944",
   "E2945",
+  "E2946",
   "E2917",
   "E2918",
   "E2919",
@@ -1837,3 +1838,6 @@ evidence = ["E2944"]
 id = "MPR190"
 text = "FlashLib IsAllInitialValue compares exactly the requested number of bytes against the low byte of a configuration word. A zero length returns one even with a null pointer. A mismatch within the range returns zero. A mismatch one byte beyond the range leaves the result at one."
 evidence = ["E2945"]
+id = "MPR191"
+text = "The MP4 and XAVC IFO accessors copy the full 24-byte entry ID for GPS lookup. Folder date lookup uses only words +4 and +16 from that ID. Each date accessor clears ten destination bytes first, then copies nine bytes only for a successful lookup with a nonzero validity byte."
+evidence = ["E2946"]
