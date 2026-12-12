@@ -44,7 +44,7 @@
         "address": "0x6371483c",
         "kind": "function",
         "title": "VDF display-path VphUpdateYuvCall (0x6371483c)",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E0845",
           "E0863",
@@ -52,7 +52,8 @@
           "E0880",
           "E0886",
           "E9631",
-          "E9635"
+          "E9635",
+          "E9639"
         ],
         "goal": "Determine whether VphUpdateYuvCall carries the YC_PIN handoff, which register or message field would name it, and what trigger it contributes to the ENC_WAIT_ENCODE advance.",
         "note": "E0863 traced 13 live QEMU hits; E0869 decoded 0x6371483c calling vph_update_yuv_prm_gen (0x63714040), validating via 0x63713aa8 + [r3+0x118] (sl <= 8), and dispatching 0x63709498, 0x63c9de82, [r6]+0/4/8, and [r4]+0x4cc/0x43c. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
