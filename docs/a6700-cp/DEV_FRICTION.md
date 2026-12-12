@@ -224,6 +224,7 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
     leading `/mnt/...` args (invoke via `wsl -e bash -lc 'bash /mnt/c/...'`). The F-235 tool sketch
     (`a6700_run_inspect <run>`) covers the receipt/draw-census in one pass; a companion
     `a6700_mkenv <proven-env> <new-run>` would cover the env derivation.
+  - 2026-12-12 E9848 (reuse, same friction class — env derivation now also injects a CP machine property): `notes/e9848/scripts/make_env.sh` derives `e9848-siowin.env` from the proven `e9847-keys.env` by sed (RUNPFX, run-name token, scanout dir, plugin/bin id) AND prefixes `--qemu-arg=-machine --qemu-arg=cp-sio-window=on` onto the CP_MORE and A6700_REBIND_CP_ARGS lines, so the new default-off CP machine property is activated through the existing raw `--qemu-arg` pass-through in a6700_cp_run.py (no runner-code change; the E9847 cp-vph-pnl-frame receipt validated the pattern). The draw census reuses E9847's generic `analyze_draws.py` (path-driven: draws.jsonl + harness.json) unchanged. Same environment frictions as E9838/E9847: bg-guard blocks heredoc-stdin python (write the script file, run it as a file) and Git Bash mangles leading `/mnt/...` args (invoke via `wsl -e bash -lc`). The F-235 tool sketch (`a6700_mkenv <proven-env> <new-run>` with an optional machine-property injection) would cover this derivation.
 
 ### F-236 The focused check sequence runs the unittest gate BEFORE the SVG re-render, so a data-changing round always fails the gate on the first pass
 - Type: friction
