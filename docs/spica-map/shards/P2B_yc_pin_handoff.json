@@ -27,13 +27,14 @@
         "address": "0x6369ffcc",
         "kind": "function",
         "title": "YC_PIN encoder-side wait function (0x6369ffcc)",
-        "state": "DECOMPILED",
+        "state": "SPEC_READY",
         "evidence": [
           "E0845",
           "E0869",
           "E0880",
           "E0886",
-          "E9631"
+          "E9631",
+          "E9635"
         ],
         "goal": "Determine the direction of the YC_PIN handoff, whether any register carries it, and the trigger that advances ENC_WAIT_ENCODE out of \"state yc pin waiting\".",
         "note": "Function 0x6369ffcc (1,272 B) references STATE_YC_PIN_WAITING (0x63eb9557) and logs 6 diagnostic fields (0x419..0x41e) from [r4+4] and [r5+0..0x24] via 0x63d5ad58 (E0845, E0869). Callers: 0x636a04c4, 0x636a1224. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -50,7 +51,8 @@
           "E0869",
           "E0880",
           "E0886",
-          "E9631"
+          "E9631",
+          "E9635"
         ],
         "goal": "Determine whether VphUpdateYuvCall carries the YC_PIN handoff, which register or message field would name it, and what trigger it contributes to the ENC_WAIT_ENCODE advance.",
         "note": "E0863 traced 13 live QEMU hits; E0869 decoded 0x6371483c calling vph_update_yuv_prm_gen (0x63714040), validating via 0x63713aa8 + [r3+0x118] (sl <= 8), and dispatching 0x63709498, 0x63c9de82, [r6]+0/4/8, and [r4]+0x4cc/0x43c. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
@@ -66,7 +68,8 @@
           "E0869",
           "E0880",
           "E0886",
-          "E9631"
+          "E9631",
+          "E9635"
         ],
         "goal": "Determine what the ApiYcPin wrapper sends and to whom, whether a register carries the pin, and what trigger by which it could advance ENC_WAIT_ENCODE.",
         "note": "E0869 decoded ApiYcPinNoBase.cpp (0x636a9900): opens 0x54 context (0x636c8fec), zeroes 0x44 reply (0x63ab877c), sends r1 via 0x63c71c9e, checks [sp+0x10]==1, and commits via 0x636c9234. E0886 strict-bar recalibration: ARM Thumb-2 disassembly verified (E0874); SPEC_READY requires closing the 21 open hardware questions across P1A-P9R."
