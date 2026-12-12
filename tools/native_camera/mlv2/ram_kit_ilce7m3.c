@@ -20,7 +20,9 @@
 
 #define KIT_DIR      "/tmp_bt/kit"
 #define KIT_LAUNCHER KIT_DIR "/mlv2_ram_launch.sh"
+#ifndef MLV2_RAM_KIT_USB
 #define KIT_READER   KIT_DIR "/mlv2_card_read.elf"
+#endif
 
 #define O_RDONLY   00000000
 #define O_WRONLY   00000001
@@ -141,9 +143,17 @@ __attribute__((constructor)) static void ram_kit_launch(void) {
             (long)"size=4096k,mode=0700") != 0)
         sc1(SYS_exit, 3);
     if (sc2(SYS_mkdir, (long)KIT_DIR, 0700) != 0) sc1(SYS_exit, 4);
+#ifdef MLV2_RAM_KIT_USB
+    /* USB-chunk route: the launcher receives MLV2.TAR as p000..pNNN chunks pushed over Jiritsu
+     * SET_FILE2 into /tmp_bt/mlv2 (no SD read), so no card reader is written. E0900: the service-mode
+     * SD read fails EIO on the 7RM4A, which this route avoids. */
+    if (write_new_file(KIT_LAUNCHER, RAM_KIT_LAUNCHER, sizeof(RAM_KIT_LAUNCHER)))
+        sc1(SYS_exit, 5);
+#else
     if (write_new_file(KIT_READER, RAM_KIT_READER, sizeof(RAM_KIT_READER)) ||
         write_new_file(KIT_LAUNCHER, RAM_KIT_LAUNCHER, sizeof(RAM_KIT_LAUNCHER)))
         sc1(SYS_exit, 5);
+#endif
 
     const char *argv[3];
     argv[0] = "sh";

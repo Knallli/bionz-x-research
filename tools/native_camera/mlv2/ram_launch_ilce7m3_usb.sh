@@ -134,6 +134,12 @@ while [ ! -f "$stage/usb_ready" ]; do
     "$bb" sleep 1
 done
 
+# ready_mode: optional archive encoding signalled in the usb_ready sentinel. The host writes "ok" for a
+# plain tar (jiritsu_ram_install.py), so default to plain tar; only "tar.gz" selects the gunzip path.
+# Without this assignment, `set -u` aborts at the card.tar.gz check below (E0901, physical 7RM4A).
+ready_mode=$("$bb" cat "$stage/usb_ready" 2>/dev/null || true)
+case "$ready_mode" in tar.gz) ;; *) ready_mode=tar ;; esac
+
 mem_free_kib=""
 buffers_kib=0
 cached_kib=0
@@ -153,8 +159,10 @@ if [ "$avail_kib" -lt 8192 ]; then
     exit 1
 fi
 echo "A7M3_RAM_MEMFREE free=$mem_free_kib buffers=$buffers_kib cached=$cached_kib avail=$avail_kib"
-bb_applets=$("$bb" --list 2>/dev/null | "$bb" tr '\n' ' ' || true)
-echo "A7M3_RAM_BUSYBOX $bb_applets"
+# Collapse the applet list to one line without relying on the `tr` applet (absent on the 7RM4A
+# busybox; E0901): unquoted $() word-splitting turns the newlines into spaces.
+bb_applets=$("$bb" --list 2>/dev/null || true)
+echo "A7M3_RAM_BUSYBOX" $bb_applets
 
 cd "$stage"
 : > card.tar
@@ -195,7 +203,7 @@ fi
 for item in *.mod; do
     [ -f "$item" ] || continue
     d=$mods
-    case "$item" in Arrivederci.mod|FilmSims3D.mod|RecipeLab.mod) d=$mods/Color; "$bb" mkdir -p "$d" ;; esac
+    case "$item" in Arrivederci.mod|FilmSims3D.mod|RecipeLab.mod|FilmSimulations.mod) d=$mods/Color; "$bb" mkdir -p "$d" ;; esac
     "$bb" mv -f "$item" "$d/$item"
 done
 guard_started=1

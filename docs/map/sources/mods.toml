@@ -77,6 +77,11 @@ records = [
   "E0898:ilce-7rm4a",
   "E0899",
   "E0900:ilce-7rm4a",
+  "E0901:ilce-7rm4a",
+  "E0902:ilce-7rm4a",
+  "E0903:ilce-7rm4a",
+  "E0904:ilce-7rm4a",
+  "0904-filmsim-hardware/*",
 ]
 
 [[entity]]

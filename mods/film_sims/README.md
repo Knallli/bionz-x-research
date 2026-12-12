@@ -36,6 +36,7 @@
 | `ILCE-6400A` 1.01 | `mods/film_sims/film_post_mod/FilmPost_ilce6400a.mod` | **Emulator only** |
 | `ILCE-7C` 2.03 | `mods/ilce_7c_203/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** (Unicorn, [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)) |
 | `ILCE-7M3` 4.04 | `mods/ilce_7m3/FilmSimulations.mod` · `mods/film_sims/film_post_mod/FilmPost.mod` | **Emulator only** (Unicorn, [E0833](../../docs/evidence/0833-a7c-203-and-a7m3-404-filmsim-filmpost-and-video-mod-ports.md), [E0840](../../docs/evidence/0840-a7c-203-a7m3-404-lvm2-filmsim-and-movienr-packages.md)) |
+| `ILCE-7RM4A` 1.13 | ISP Studio `--targets a7rm4a_113` (with `MenuTouchFull`) | **Verified on camera (device tested):** all 13 looks selectable in live view over the USB-chunk volatile route ([E0904](../../docs/evidence/0904-ilce-7rm4a-113-filmsimulations-on-hardware.md)) |
 
 ## Install & Usage
 
