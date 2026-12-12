@@ -227,7 +227,14 @@ typedef struct __attribute__((packed)) {
  * Code follows the hooks; bss_size zero bytes follow the code in the same RWX mapping.
  * on_off / off_off are Thumb entry offsets (bit 0 set) or 0 for "none".
  * Hook: the core copies tmpl into the target. If fixup_off < patch_size - 3, the 32-bit word
- * at tmpl[fixup_off] is an offset into the mod and is replaced by (base + offset). */
+ * at tmpl[fixup_off] is an offset into the mod and is replaced by (base + offset).
+ *
+ * SmodV2Hook.pad[0] is a loader convention for ASLR targets, used by the a5000 (CXD90014) loader
+ * mods/a5000/mods_loader and ignored elsewhere: 0 = target_addr is absolute (the default; the
+ * CXD90045 bodies load libraries at fixed addresses), 1 = target_addr is an offset into
+ * viewUnified2.so, 2 = an offset into CautionConfig.so. When non-zero, the loader resolves the
+ * library's runtime base from /proc/self/maps and patches base + target_addr. pad[0] = 0 keeps the
+ * existing absolute behaviour byte-for-byte, so CXD90045 mods are unaffected. */
 #define SMOD_V2_NO_FIXUP      0xffu
 /* flags bit 2: a relocation table follows the code in the file (not loaded):
  *   u32 "RLC1", u16 nlib, u16 nrel,
