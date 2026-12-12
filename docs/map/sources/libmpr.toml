@@ -24,6 +24,7 @@ records = [
   "E2953",
   "E2954",
   "E2955",
+  "E2956",
   "E2917",
   "E2918",
   "E2919",
@@ -1877,3 +1878,6 @@ evidence = ["E2954"]
 id = "MPR200"
 text = "MprCore stores a still-record type and copies 84 bytes of dual-record information. A nonzero gate byte makes initialization return 10 before the null check. With the gate clear, a null input returns 5. The getter requires both output pointers and returns 5 without writing either output if one is null."
 evidence = ["E2955"]
+id = "MPR201"
+text = "CallbackEnterDubbing, CallbackExitDubbing and CallbackDubbingStart pass event IDs 1, 2 and 3 to the registered callback. All three supply a four-byte payload at entry SP minus 20 containing the original status. The callback receives object +0xc as its first argument and the word at +8 as its fifth. The function pointer is stored at +4."
+evidence = ["E2956"]
