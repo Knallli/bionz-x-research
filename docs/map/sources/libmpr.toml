@@ -17,6 +17,7 @@ records = [
   "E2946",
   "E2947",
   "E2948",
+  "E2949",
   "E2917",
   "E2918",
   "E2919",
@@ -1849,3 +1850,6 @@ evidence = ["E2947"]
 id = "MPR193"
 text = "On successful metadata lookup, PlayStill preserves file type codes 0, 1 and 2 and maps other tested values to 255. GetColorInfo produces 1 only for backend code 2. GetImageCountInfo copies both 32-bit results into output offsets +0 and +4 in backend argument order."
 evidence = ["E2948"]
+id = "MPR194"
+text = "GetTotalPbTimeInFolder, GetFolderDate and GetContentsCountInFolder pass a 24-byte EntryId by value. Its first two words arrive in r2 and r3. The wrappers copy the remaining four from entry SP to outgoing SP, 40 bytes below the entry value. The content type stays in r1, and interface +0x2c supplies the manager in r0."
+evidence = ["E2949"]
