@@ -7775,7 +7775,8 @@
         "C9451",
         "C9452",
         "C9453",
-        "C9454"
+        "C9454",
+        "C9455"
       ],
       "inactive_claims": [
         "C49",
@@ -57928,6 +57929,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9849": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9455",
+        "file": "9849-a6700-h31-sio-data-path-static-decode-register-map-accessor-families-and-reachability-decoded-functional-boundary-confirmed.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67599,6 +67609,9 @@
       "qemu-a6700"
     ],
     "9848-a6700-the-cp-sio-register-window-model-cp-sio-window-is-built-default-off-and-confirmed-inert-firmware-never-touches-the-window.md": [
+      "qemu-a6700"
+    ],
+    "9849-a6700-h31-sio-data-path-static-decode-register-map-accessor-families-and-reachability-decoded-functional-boundary-confirmed.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [
