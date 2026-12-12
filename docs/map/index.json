@@ -7785,7 +7785,8 @@
         "C9461",
         "C9462",
         "C9463",
-        "C9464"
+        "C9464",
+        "C9465"
       ],
       "inactive_claims": [
         "C49",
@@ -58028,6 +58029,15 @@
         "status": "verified-offline"
       }
     ],
+    "E9859": [
+      {
+        "area": "qemu-a6700",
+        "kind": "claim",
+        "id": "C9465",
+        "file": "9859-a6700-the-700-ms-reproducibility-re-run-measures-11676-accepted-15-pct-over-e9856-exposing-a-host-timing-error-bar-and-a-clean-boundary.md",
+        "status": "verified-offline"
+      }
+    ],
     "README": [
       {
         "area": "a6000-emulator",
@@ -67729,6 +67739,9 @@
       "qemu-a6700"
     ],
     "9858-a6700-the-duration-probe-reaches-18634-accepted-draws-84-pct-over-the-peak-and-shows-the-issuance-plateau-is-phase-structured-the-density-duration-lever-is-exhausted-with-receipts.md": [
+      "qemu-a6700"
+    ],
+    "9859-a6700-the-700-ms-reproducibility-re-run-measures-11676-accepted-15-pct-over-e9856-exposing-a-host-timing-error-bar-and-a-clean-boundary.md": [
       "qemu-a6700"
     ],
     "cross_model/a6400-scalarwebapi-2026-11-20-transcript.jsonl": [

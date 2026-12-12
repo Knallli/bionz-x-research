@@ -350,3 +350,19 @@ Count occurrences per entry (a bullet that names several runs or tasks counts ea
   the post-exit log layout (run.out.gz, model.log.gz) and the zcat-based query
   pattern, so the first post-run query does not guess; it should also name the
   mid-run (plain-log) direction (`zcat -f`) so a pre-run poll does not guess.
+
+### F-244: scanout-dir must pre-exist - QEMU exits status 1 on a missing directory
+
+- 2026-12-12 E9859: the reproducibility re-run's fresh derivation script
+  (`notes/e9859/scripts/make_repro_env.sh`) initially omitted the
+  `mkdir -p "$SCANOUT"` step that the established E9856/E9857/E9858 derivation
+  scripts all include ("pre-create a FRESH scanout dir"). The launch burned one
+  cycle: QEMU exited status 1 at 0.1 s wall with `scanout-dir=... is not an
+  existing directory; the machine never creates it` (run_verdict exit_code 40,
+  `qemu_cause`). The scanout dir is a host-side output dir the machine only
+  writes to, never mkdirs. Fix: the derivation script now mkdirs it (patched);
+  the relaunch was healthy (3 QEMU procs, rung selected, exit 0). Distinct from
+  F-235/E9836, where the harness refuses to REUSE an existing RUN dir - the two
+  preconditions point in opposite directions (run dir must NOT pre-exist;
+  scanout dir MUST). The F-235 `a6700_mkenv` tool sketch would eliminate this
+  class by handling both dirs in one place.
