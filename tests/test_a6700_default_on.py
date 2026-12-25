@@ -107,6 +107,7 @@ CP_HW_ON_FILE_SCOPE = {
     "cp-lens-mf": "static bool cp_lens_mf = true;",                      # its AF/MF switch at MF
     "cp-fopd-events": "static bool cp_fopd_events = true;",              # AF detection events per frame
     "cp-aspi": "static bool cp_aspi = true;",                            # CP SPI link to Adam
+    "cp-dgain": "static bool cp_dgain = true;",                          # the body's digital gain on pictures and OPD
     "cp-opd": "static bool cp_opd = true;",                                # OPD exposure zones and picture brightness
     "cp-frc-2mhz": "static bool cp_frc_2mhz = true;",                    # FRC counters at 2 MHz (cn-bonobo)
     "cp-uart": "static bool cp_uart_pl011 = true;",                     # E6700002
