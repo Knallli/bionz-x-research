@@ -71,7 +71,7 @@ CP_HW_ON = {
     "cp-zpd-window": "zpd_window", "cp-camtdl-window": "camtdl_window",
     "cp-camv-dmy": "camv_dmy",    # CDC dummy live view V to unit-0 input 25, inert without cp-camv-sync
     "cp-hs-latch": "gap_hs_latch", "cp-prc-ports": "gap_prc_ports", "cp-scu-cmd": "gap_scu_cmd",
-    "cp-adc-irq": "gap_adc_irq", "cp-ospi-model": "ospi_model", "cp-jpeg": "cp_jpeg",
+    "cp-adc-irq": "gap_adc_irq", "cp-ospi-model": "ospi_model", "cp-jpeg": "cp_jpeg", "cp-sacore": "cp_sacore",
     "cp-mtg-recv-tick": "mtg_recv_tick", "cp-vph-sync": "vph_sync", "cp-dram-window": "cp_dram_ext",
     "cp-dmac-model": "dmac_model", "cp-link-bell-out": "cp_link_bell_out",
     "cp-link-peer-pull": "cp_link_peer_pull", "cp-link-peer-pull-split": "cp_link_peer_pull_split",
