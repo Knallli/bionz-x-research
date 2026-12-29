@@ -29,6 +29,11 @@ Do not work on main: photo after the movie position, autofocus, a steady F11, HE
 Next, when the owner lifts the pause: one integration branch of the three; one run at MF (photos, F11, movie, photo
 after movie) and one at AF.
 
+**Static survey of 2026-12-29** (no run, no code; stopped after 6 of 25 areas, not reviewed):
+[R6](research/R6-static-gap-scouts-2026-12-29.md). Before the MF run, build in the DSP stop handshake (R6 section 2),
+without which photo after movie most likely hangs one step later, and the playback fill address (section 3), which today
+overwrites AP memory. Before the AF run, settle the scan direction (section 4).
+
 ## What works
 
 From ROM, the way the camera boots: shooting screen with colour live view (a test pattern), menus, keys, dials, touch,
