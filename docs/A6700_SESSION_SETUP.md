@@ -2451,6 +2451,7 @@ python -m tools.research.a6700 power-on --sd-card <card.img>              # card
 python -m tools.research.a6700 power-on --keys <keys.txt> --budget 30     # scripted keys
 python -m tools.research.a6700 power-on --storage-from <earlier run>      # keep the internal storage
 python -m tools.research.a6700 power-on --boot real                       # no checkpoint; needed for claims about the boot
+python -m tools.research.a6700 power-on --scene webcam                    # macOS: the webcam is the sensor scene (ROM boot)
 ```
 
 **Start-up questions.** The launcher presses no key; answer them on the web panel or with a key script. Since emulators

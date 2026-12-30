@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 from project_paths import PROJECT_ROOT, emulator_dir
-from tools.research import a6700_boot_ckpt, a6700_inputs, a6700_keys, a6700_run, a6700_webui_hook
+from tools.research import a6700_boot_ckpt, a6700_inputs, a6700_keys, a6700_run, a6700_scene, a6700_webui_hook
 from tools.research.a6700_timebase import CtlClient, QmpClient, QmpClosed, TimebaseError
 
 SCHEMA = "a6700-power-on/1"
@@ -1956,6 +1956,14 @@ def cmd_power_on(args: argparse.Namespace) -> int:
         return 2
     specs = window_trace_specs(args)
     window: dict[str, str] = {}
+    scene_helper = None          # --scene webcam: the helper program; it runs while the machines do
+    if args.scene == "webcam":
+        try:
+            scene_helper = a6700_scene.build(emu)
+        except (a6700_scene.SceneError, OSError) as exc:
+            print(f"a6700 power-on: refused: {exc}", file=sys.stderr)
+            return 2
+        props["cp"]["cp-scene-file"] = f"{run}/scene.rgb"
     window_lib = None
     if specs or args.window_trace_lib is not None:
         try:
@@ -1995,6 +2003,16 @@ def cmd_power_on(args: argparse.Namespace) -> int:
         print(f"a6700 power-on: refused: the storage cannot be read: {exc}", file=sys.stderr)
         return 2
 
+    camera = None            # it ends by itself when this process does
+    if scene_helper:         # before the machines: no camera, no run
+        try:
+            camera = a6700_scene.start(scene_helper, run / "scene.rgb")
+        except (a6700_scene.SceneError, OSError) as exc:
+            print(f"a6700 power-on: refused: {exc}", file=sys.stderr)
+            return 2
+    # A host picture is not guest state: such a run neither loads nor stores a boot checkpoint.
+    host_scene = props["cp"].get("cp-scene-file")
+    boot_mode = "real" if host_scene else args.boot
     argv = {name: machine_argv(binary["path"], name, run, props[name], window.get(name),
                                sd_card=sd_card is not None and name == "ap") for name in MACHINES}
     summary = {"schema": SCHEMA, "started_utc": started, "run_dir": str(run), "host": platform.platform(),
@@ -2006,9 +2024,9 @@ def cmd_power_on(args: argparse.Namespace) -> int:
                "inputs": [{k: (str(v) if k == "abs" else v) for k, v in item.items()} for item in inputs],
                "machines": {}, "errors": []}
     blocker = ("the instruction trace has a time window that begins before the checkpoint"
-               if args.boot == "auto" and window_starts_early(specs) else None)
+               if boot_mode == "auto" and window_starts_early(specs) else None)
     boot = a6700_boot_ckpt.BootCheckpoint(
-        args.boot, a6700_boot_ckpt.key_parts(binary["sha256"], argv, run, inputs, key_script, args.boundary_channel, storage),
+        boot_mode, a6700_boot_ckpt.key_parts(binary["sha256"], argv, run, inputs, key_script, args.boundary_channel, storage),
         key_script, int(args.budget * 1_000_000_000), blocker, observed=bool(window))
     if window:
         summary["window_trace"] = {"lib": str(window_lib), "sha256": sha256_file(window_lib), "plugin": window}
@@ -2132,6 +2150,8 @@ def cmd_power_on(args: argparse.Namespace) -> int:
                 client.close()
         if listener is not None:
             listener.close()
+        if camera is not None:
+            a6700_scene.stop(camera, run / "scene.rgb")
         if flags["keys"] is not None:
             flags["keys"].close()
         for s, handler in old.items():
@@ -2298,6 +2318,10 @@ def build_parser() -> argparse.ArgumentParser:
                          "Works beside the web panel")
     po.add_argument("--set", action="append", default=[], metavar="{ap,cp,dw}:OPT=VAL",
                     help="override one option of a machine's ROM path (repeatable)")
+    po.add_argument("--scene", choices=("pattern", "webcam"), default="pattern",
+                    help="what the simulated sensor looks at: the test pattern (default) or this Mac's webcam "
+                         "(macOS; always boots from ROM, not deterministic; the run directory keeps what the camera "
+                         "model made of the pictures)")
     po.add_argument("--sd-card", metavar="IMAGE", default=None,
                     help="raw SD card image: the AP attaches a qcow2 overlay of it in the run directory (the file is "
                          "not changed) and Darwin reports the SD slot as occupied (darwin-pins=P3E:0); without the "
