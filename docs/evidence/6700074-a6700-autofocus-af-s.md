@@ -15,8 +15,9 @@ Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I]
 ## 2 Contracts
 
 - [O] The lens reports its focus depth in per-V block `0x42`; without it the CP plans its scan in wrong units
-  (`e601d36`). Depth values and range are [A]: the range is 263 depth units (`4453765`), the focus curve about one
-  record step wide.
+  (`e601d36`). Depth, range (`0x1380` to `0x1980` in the lens's own position units) and the focus curve, about one
+  record step wide, are own values [A]. The earlier basis of the range, "263 depth units of the real lens"
+  (`4453765`), was withdrawn: the real range is [U].
 - [O] The scan of command `0x1F` moves at its commanded speed per sensor frame (`465935b`, `d6dbb5f`); item `0x3C`
   is a signed speed (16 times the scan speed) that drives the move to the peak (`a00114d`); `0x1D` with flags type 3
   is a move by a distance in the depth unit (`6b210df`). [O] The `0x1F` direction bit is honoured (`bab4be3`).

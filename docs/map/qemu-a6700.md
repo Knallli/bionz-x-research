@@ -2233,7 +2233,7 @@ Record status (`[record_status]` in the source; the records themselves are never
 | [E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md) | 2026-12-25 | ILCE-6700 simulator: a 64 GiB UHS-I card, and two stops of the co-simulation fixed | current |  |  |
 | [E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md) | 2026-12-25 | ILCE-6700 simulator: integration checks and reviews since E6700066, and what they do not cover | current |  |  |
 | [E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md) | 2026-12-30 | ILCE-6700 simulator: a movie is recorded to a finalized MP4 on the card | current |  | 4 Refuted |
-| [E6700074](../evidence/6700074-a6700-autofocus-af-s.md) | 2026-12-30 | ILCE-6700 simulator: single-shot autofocus (AF-S) locks on the test scene | current |  | 3 Refuted |
+| [E6700074](../evidence/6700074-a6700-autofocus-af-s.md) | 2026-12-30 | ILCE-6700 simulator: single-shot autofocus (AF-S) locks on the test scene | current |  | (`4453765`), was withdrawn: the real range is [U]. / 3 Refuted |
 | [E6700075](../evidence/6700075-a6700-simulator-host-speed.md) | 2026-12-30 | ILCE-6700 simulator: the same 42 guest seconds take 254 s from ROM and 183 s from the checkpoint | current |  |  |
 | [E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md) | 2026-12-30 | ILCE-6700 simulator: exposure latch, tone curve, and a photo after a movie | current |  |  |
 | [E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md) | 2026-11-27 | ILCE-6700 live partition capture through Jiritsu (10 partitions absent from the update) | historical |  | Correction to E9200.** `partinf.conf` names 16 partitions with a non-zero size, not 13. |
