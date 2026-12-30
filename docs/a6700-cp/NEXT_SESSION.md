@@ -54,7 +54,8 @@ the camera off; E6700060):
    `a6700-scene` log of `bc2ea48`; push needs the owner's word.
 2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
 3. **Movie picture content** (branch `a6700-movpic`, being worked on); sound is silent.
-4. **AF-C** / phase detection (E6700074).
+4. **AF-C** (own project, E6700074 section 4): the scan finds the focus, but the lens stops past it and no move back
+   follows. Start with who writes `+0x238 = 0x15` of the object at `0x15C1B98` and who writes `0x1A5FA25`.
 5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
    signal; push.
 6. **Smaller:** the s709 look is not applied; panel black about 2 s in the second AF-S scan; focus frame colour;

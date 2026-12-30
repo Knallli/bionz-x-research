@@ -42,8 +42,11 @@ Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I]
 
 ## 4 Open
 
-- AF-C: in continuous AF the CP skips the single-AF result [O code]; [I] it needs phase detection, which is not
-  modelled. A sequencer strobe at `0xF13B1F00` is polled for completion and no result is produced [U].
+- AF-C: the scan runs and the CP finds the focus, but the lens stops past it and no move back follows. [O] In AF-S the
+  AF state byte (+0x17C) goes to 6, which issues the move; in AF-C it goes to 5, whose function (`0x9B6AF0`) returns
+  each time because its arm byte (+0x162) is 0. [O code] The byte is armed when `0x1A5FA25` is not 0, or when word
+  +0x238 of the object at `0x15C1B98` is `0x15`; neither happened in `int-af3-4`. [U] what the two mean. That AF-C needs
+  phase detection is unproven: no code was seen asking for a phase result, and none of our inputs is shown to be wrong.
 - Release lag: solved on 2026-12-30 (emulators `a6700-int` at `550089f`), see section 5.
 - The panel is black for about 2 s during the second AF-S scan; the focus frame's colour during AF is unchecked [U];
   manual focus by the ring is untested with the new range.
