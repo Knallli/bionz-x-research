@@ -394,6 +394,11 @@ class KeyServer:
             self.icount = ap.icount()
         return self.icount
 
+    def next_ns(self) -> int | None:
+        """AP guest time of the next event this server knows of; None: nothing is planned."""
+        due = [ms * 1_000_000 for ms, _ in self.script[:1]] + [ev["guest_ms"] * 1_000_000 for ev in self.pending]
+        return min(due, default=None)
+
     def boundary(self, epoch: int, ap_ns: int, ap, dw, cp=None) -> None:
         """All machines are paused. ap, dw and cp are the drive clients (icount, qom-set); the CP controls need cp."""
         self.epoch, self.ns, self.icount = epoch, ap_ns, None

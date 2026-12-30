@@ -554,6 +554,17 @@ class HostTime:
             self.per_100ms[slot] = self.per_100ms.get(slot, 0.0) + host
         self.last = (now, ap_ns)
 
+    def batch(self, reply: dict) -> None:
+        """The epochs of a batch the machines ran among themselves (FastBoundaries)."""
+        for (_, label), epochs, host, guest in zip(EPOCH_CLASSES, reply["cls_epochs"], reply["cls_ns"], reply["cls_guest"]):
+            if epochs:
+                entry = self.classes.setdefault(label, [0, 0.0, 0])
+                entry[0] += epochs
+                entry[1] += host / 1e9
+                entry[2] += guest
+        for slot, host in reply["slots"]:
+            self.per_100ms[slot] = self.per_100ms.get(slot, 0.0) + host / 1e9
+
     def report(self) -> dict:
         return {"seconds": {k: round(v, 3) for k, v in sorted(self.seconds.items())},
                 "epoch_classes": {k: {"epochs": v[0], "host_s": round(v[1], 3), "guest_s": v[2] / 1e9}
@@ -1379,6 +1390,66 @@ def staggered_tail(clients: dict, procs: dict, last_epoch: int, result: dict, ga
     return True
 
 
+class FastBoundaries:
+    """Batches of boundaries that the machines run among themselves (emulators hw/arm/a6700-tbfast.h): shared slots, and
+    a thread of the Darwin process that goes through the sequence of lockstep() below. After a batch all machines are
+    paused at a boundary, and lockstep() does that boundary's remaining work (keys, budget, checkpoint, quantum)."""
+
+    TIMES = ("wait_ap", "wait_cp", "wait_dw", "drain_pcie", "drain_sio", "drain_spi0", "sio_cut")
+    HOST_NS = 200_000_000        # one batch: signals, the wall limit and live keys wait at most this long
+    MAX_EPOCHS = 100_000
+
+    def __init__(self, clients: dict, run: Path):
+        self.clients, self.path, self.on = clients, run / FAST_FILE, False
+        self.path.write_bytes(bytes(1 << 16))
+
+    def _enter(self) -> None:
+        for i, name in enumerate(("ap", "cp", "dw")):
+            self.clients[name].request(f"F {self.path} {i}")
+        for client in self.clients.values():
+            client.reply("fast boundaries")
+        self.on = True
+
+    def leave(self) -> None:
+        """The machines take their next cont from the control channel again."""
+        if self.on:
+            for client in self.clients.values():
+                client.request("L")
+            for client in self.clients.values():
+                client.reply("fast boundaries")
+            self.on = False
+
+    def batch(self, result: dict, until_ns: int, quantum: int, last_sio_ns: int | None, last_mem: dict,
+              last_counts: dict) -> dict:
+        """Runs up to the first boundary at or after until_ns (AP) and adds the counts to result. Returns the reply."""
+        if not self.on:
+            self._enter()
+        gate = result["power_on"]
+        none = lambda value: -1 if value is None else value
+        numbers = [until_ns, self.HOST_NS, self.MAX_EPOCHS, quantum, none(last_sio_ns), none(result.get("cp_frame_ns")),
+                   gate["darwin_epochs_phase1"], gate["darwin_ns_at_ap_power_on"],
+                   none(result["vclock_ns"].get("dw")), int(result["stagger"] is not None)]
+        numbers += [last_counts[n]["spi0"][k] for n in ("ap", "cp", "dw") for k in ("tx", "rx")]
+        numbers += [last_counts["ap"]["sio"][k] for k in ("tx", "rx")]
+        numbers += [last_mem.get(f"{n}.{k}", 0) for n in ("ap", "cp") for k in MEM_PAIR_KEYS]
+        self.clients["dw"].request("B " + " ".join(map(str, numbers)))
+        reply = json.loads(self.clients["dw"].reply("boundary batch", STALL_S * 2))
+        for key, spent in zip(self.TIMES, reply["time"]):
+            HOST.add(key, spent / 1e9)
+        HOST.batch(reply)
+        result["sio_cuts"] += reply["sio_cuts"]
+        result["apply_total"] += reply["applies"]
+        result["apply_max"] = max(result["apply_max"], reply["applies_max"])
+        result["max_skew_ns"] = max(result["max_skew_ns"], reply["skew_max"])
+        for key, spent in zip(("pcie_drain_host_s_max", "sio_drain_host_s_max", "drain_host_s_max"), reply["drain_max"]):
+            result[key] = max(result[key], spent / 1e9)
+        for q, n in reply["quanta"]:
+            result["epochs_by_quantum"][str(q)] = result["epochs_by_quantum"].get(str(q), 0) + n
+        if reply["cp_frame"] >= 0:
+            result["cp_frame_ns"] = reply["cp_frame"]
+        return reply
+
+
 def ap_log_text(run: Path) -> str:
     """The AP's and then the CP's log, where the PCIe MEM stop lines are; "" when there is none."""
     text = ""
@@ -1392,7 +1463,7 @@ def ap_log_text(run: Path) -> str:
 
 def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags: dict, run: Path,
              boot: a6700_boot_ckpt.BootCheckpoint | None = None, qmp: dict | None = None,
-             resumed: dict | None = None) -> dict:
+             resumed: dict | None = None, fast: FastBoundaries | None = None) -> dict:
     """K.2 power-on order. Phase 1 (darwin_power_gate): Darwin alone until its power state reports Seton. Phase 2:
     AP and CP start at Darwin's nominal gate boundary and the three run in lockstep; the drift guard counts in the
     power_on_offsets frame and the AP budget counts AP time from its own t = 0. A member that exits before its
@@ -1408,7 +1479,8 @@ def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags:
     decision stay at the boundary. Before that the epochs are parallel. A stop line of the AP's PCIe MEM link ends the
     run as pcie-mem-timeout or pcie-mem-unstaggered (pcie_mem_stop).
     boot (with the machines' qmp clients): a real boot stores its boot checkpoint at the end of a boundary's work; resumed is
-    this function's state from such a checkpoint, and the loop goes on where it was taken."""
+    this function's state from such a checkpoint, and the loop goes on where it was taken.
+    fast: the epochs run in batches without this loop (FastBoundaries); it sees only the boundaries that end one."""
     global HOST
     HOST = HostTime()
     names = list(LOCKSTEP)
@@ -1450,14 +1522,35 @@ def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags:
                 result["reason"] = "wall"
                 break
             running = running_members(True)
-            if result["stagger"] is None:
+            batched = (fast is not None and result["drift_policy"] == "adaptive"
+                       and result["spi0_policy"] == result["sio_policy"] == "boundary-apply")
+            if batched:
+                due = flags["keys"].next_ns() if flags.get("keys") is not None else None
+                until = min(ns for ns in (budget_ns, due, a6700_boot_ckpt.SAVE_NS if boot is not None and boot.save else None)
+                            if ns is not None)
+                reply = fast.batch(result, until, quantum, last_sio_ns, last_mem, last_counts)
+                if reply["reason"] == "machine":
+                    raise TimebaseError(reply["detail"])
+                if reply["reason"] not in ("batch", "prsnt"):
+                    result["reason"], result["detail"] = reply["reason"], reply["detail"]
+                    break
+                quantum = result["quantum_ns"] = reply["quantum"]
+                last_epoch += reply["boundaries"]
+                last_sio_ns = reply["last_sio"] if reply["last_sio"] >= 0 else None
+                for name in ("ap", "cp", "dw"):
+                    last_counts[name]["spi0"] = dict(zip(("tx", "rx"), reply[f"last_{name}"]))
+                last_counts["ap"]["sio"] = dict(zip(("tx", "rx"), reply["last_sio_ap"]))
+                last_mem = dict(zip((f"{n}.{k}" for n in ("ap", "cp") for k in MEM_PAIR_KEYS), reply["last_mem"]))
+                ok = True
+            elif result["stagger"] is None:
                 ok = ap_epoch(clients, procs, gate, result, cp_parallel=True)
             else:
                 ok = ap_epoch(clients, procs, gate, result, cp_parallel=False) and \
                     staggered_tail(clients, procs, last_epoch, result, gate)
             if not ok:
                 break
-            darwin_boundary(clients, procs, gate)    # plan AR: after the AP and the CP, whose frames Darwin followed at their cuts
+            if not batched:
+                darwin_boundary(clients, procs, gate)    # plan AR: after the AP and the CP, whose frames Darwin followed at their cuts
             seen, samples = read_stops(clients, names)
             raw_epochs = {n: v[0] for n, v in seen.items()}
             raw_vclocks = {n: v[1] for n, v in seen.items()}
@@ -1514,7 +1607,7 @@ def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags:
                                         f"{epochs['ap']}: counts {drained['counts']}")
                     break
             result["boundaries"] = epochs["ap"]
-            HOST.boundary(quantum, vclocks["ap"])
+            HOST.boundary(None if batched else quantum, vclocks["ap"])
             by_quantum = result["epochs_by_quantum"]
             by_quantum[str(quantum)] = by_quantum.get(str(quantum), 0) + epochs["ap"] - last_epoch
             last_epoch = epochs["ap"]
@@ -1532,6 +1625,8 @@ def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags:
                 result["reason"] = "powered-off"         # Darwin cut the rails: nothing runs after this
                 break
             if vclocks["ap"] >= budget_ns:
+                if merged and result["drift_policy"] == "adaptive":
+                    result["frame_counts"] = {n: frame_counts_from_boundary(text) for n, text in merged.items()}
                 result["reason"] = "budget"
                 break
             if flags.get("keys") is not None:      # plan AT: queued key requests are taken only here, all paused
@@ -1569,6 +1664,8 @@ def lockstep(clients: dict, procs: dict, budget_ns: int, end_wall: float, flags:
                         result["quantum_ns"] = quantum
             if (boot is not None and boot.save and vclocks["ap"] >= a6700_boot_ckpt.SAVE_NS
                     and links_quiet(read_boundaries(clients, names))):       # else at the next boundary
+                if fast is not None:
+                    fast.leave()
                 boot.store(qmp, run, {"result": result, "quantum": quantum, "last_sio_ns": last_sio_ns, "last_mem": last_mem,
                                       "last_epoch": last_epoch, "last_counts": last_counts}, vclocks["ap"], flags.get("keys"))
             # Plan U.2: the next epoch's continues are issued by ap_epoch (the AP first, Darwin after it, the CP as staggered)
@@ -1715,14 +1812,16 @@ def now_utc() -> str:
 #: The launcher's listening socket for the machines' boundary control channels (emulators a6700-tbctl.h).
 CTL_SOCK = "ctl.sock"
 RESUMED_UNIMP = "ap-unimp.resumed.log"
-BOUNDARY_CHANNELS = ("ctl", "qmp")
+BOUNDARY_CHANNELS = ("fast", "ctl", "qmp")
+FAST_FILE = "boundary.shm"
 
 
 def arm_boundary_channel(qmp: dict, run: Path, mode: str) -> tuple[dict, dict, socket.socket | None]:
-    """The clients the lockstep drives and the channel record. mode "ctl" (default): every machine connects its
+    """The clients the lockstep drives and the channel record. mode "fast" (default) and "ctl": every machine connects its
     timebase-ctl to <run>/ctl.sock while paused, and the boundary requests use that channel; a binary without the
     property keeps QMP (recorded with the reason). Any other failure (a refused property, no connection, a wrong
-    hello) is a refusal, never a silent fallback. mode "qmp" is the =off control: QMP only, as before."""
+    hello) is a refusal, never a silent fallback. mode "qmp" is the =off control: QMP only, as before.
+    "fast" also needs the machines' timebase-fast; a binary without it is driven as "ctl"."""
     if mode == "qmp":
         return dict(qmp), {"mode": "qmp", "reason": "--boundary-channel qmp"}, None
     path = run / CTL_SOCK
@@ -1746,7 +1845,13 @@ def arm_boundary_channel(qmp: dict, run: Path, mode: str) -> tuple[dict, dict, s
             client.close()
         listener.close()
         raise
-    return clients, {"mode": "ctl", "socket": str(path)}, listener
+    record = {"mode": mode, "socket": str(path)}
+    if mode == "fast":
+        try:
+            qmp["dw"].command("qom-get", {"path": "/machine", "property": "timebase-fast"})
+        except TimebaseError:
+            record.update(mode="ctl", reason="the binary has no timebase-fast")
+    return clients, record, listener
 
 
 def remove_path(path: Path) -> None:
@@ -1987,12 +2092,13 @@ def cmd_power_on(args: argparse.Namespace) -> int:
             summary["window_trace"]["from_ap_ns"] = summary["boot"]["from_ap_ns"]
         clients, summary["boundary_channel"], listener = arm_boundary_channel(qmp, run, args.boundary_channel)
         print(f"a6700 power-on: boundary channel {summary['boundary_channel']['mode']}"
-              + ("" if summary["boundary_channel"]["mode"] == "ctl" else f" ({summary['boundary_channel']['reason']})"),
+              + (f" ({summary['boundary_channel']['reason']})" if "reason" in summary["boundary_channel"] else ""),
               file=sys.stderr, flush=True)
         end_wall = time.monotonic() + args.max_wall
         setup_s = time.monotonic() - wall_start
         result = lockstep(clients, procs, int(args.budget * 1_000_000_000), end_wall, flags, run,
-                          boot, qmp, resumed)
+                          boot, qmp, resumed,
+                          FastBoundaries(clients, run) if summary["boundary_channel"]["mode"] == "fast" else None)
         lockstep_s = time.monotonic() - wall_start - setup_s
         cpu_s = process_cpu_s(procs)
         print(f"lockstep: reason={result['reason']} epoch={result.get('epoch')} "
@@ -2175,9 +2281,10 @@ def build_parser() -> argparse.ArgumentParser:
                          f"summary.json (boot) and the last lines say which way was used")
     po.add_argument("--max-wall", type=float, default=DEFAULT_MAX_WALL_S,
                     help=f"wall-clock backstop in seconds (default {DEFAULT_MAX_WALL_S})")
-    po.add_argument("--boundary-channel", choices=BOUNDARY_CHANNELS, default="ctl",
-                    help="lockstep boundary transport: ctl (default; the machines' timebase-ctl channel, QMP for a "
-                         "binary without it) or qmp (the =off control: every boundary request over QMP)")
+    po.add_argument("--boundary-channel", choices=BOUNDARY_CHANNELS, default="fast",
+                    help="lockstep boundary transport: fast (default; the machines run batches of boundaries among "
+                         "themselves, a6700-tbfast.h), ctl (every boundary from here over the timebase-ctl channel; also the "
+                         "way of a binary without fast) or qmp (every request over QMP). The guest sees the same")
     po.add_argument("--no-webui", action="store_true",
                     help="no web UI, key socket or scanout tap (also A6700_WEBUI=0); the default starts the panel")
     po.add_argument("--keys", metavar="FILE", default=None,
