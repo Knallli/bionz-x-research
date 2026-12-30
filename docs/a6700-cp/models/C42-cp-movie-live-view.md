@@ -34,13 +34,15 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700070).
 
 - A port's start address has a segment byte beside `+0x20` [O].
 - The video plane is one 10-bit plane of 2400-byte lines [O sizes]; its packing is [A].
-- The AP returns frames by its sys-V count (A31) [I].
+- The AP returns frames by its sys-V count (A31), which shares the CP tick's time base (E6700073).
+- The recording picture at port `+0x380` of `0xF4000000` / `0xF4100000` is drawn when the thumbnail resize reads it (E6700073) [O].
+- CP SA cores end a known program (`cp-sacore`) and the ZNR stop handshake is answered (E6700076).
 
 ## Open
 
-- Photo after movie: shutter stays disabled (audio DSP completion missing [I]; branch `en-sacore` unproven).
-- Recording and audio not modelled.
+- Photo after movie works (E6700076).
+- The recorded picture content is not modelled (E6700073).
 
 ## Records
 
-- E6700070
+- E6700070, E6700073, E6700076

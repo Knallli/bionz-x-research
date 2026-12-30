@@ -34,6 +34,8 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Row text moved here unchanged
 
 - timing-table boot row, GIC trigger type
 
+The receive tick is also latched into the unit-2 channel-3 capture (E6700073); it is the frame-count base of the AP's sys-V counter.
+
 ## Records
 
-- E9550, E9551, E9607
+- E9550, E9551, E9607, E6700073

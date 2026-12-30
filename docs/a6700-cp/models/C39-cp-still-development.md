@@ -32,6 +32,8 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 
 ## Contract
 
+- The resize engines apply the frame stage, so the still thumbnail has its black bars (E6700076); they scale a one-plane compressed 10-bit YC source for the movie thumbnail (E6700073).
+- The still JPEG and thumbnail use the live unit's tone curve (E6700076) [U which unit].
 - A job end drops GO on the unit's DMA ports; a port that keeps GO refuses the next start [O].
 - Main 6192x4128, screennail 1616x1080, thumbnail 160x120; output packed 4:2:2 [O sizes][A packing].
 - Detection units report nothing found; no other output of them is written [A].
@@ -39,9 +41,8 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 ## Open
 
 - Sony's image pipeline is not modelled.
-- Thumbnail lower 14 lines are not picture.
 - HEIF: no HEVC encoder.
 
 ## Records
 
-- E6700067
+- E6700067, E6700073, E6700076

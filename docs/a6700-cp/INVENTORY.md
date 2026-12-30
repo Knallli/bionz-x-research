@@ -114,6 +114,7 @@ the boot ([R5](research/R5-ldec-and-missing-modules.md) section 1).
 | C40 | CP OPD unit and sensor exposure (`cp-opd`) | model | not audited | [C40](models/C40-cp-opd-exposure.md) |
 | C41 | CP SPI master and PL080 DMA (`cp-aspi`) | model | not audited | [C41](models/C41-cp-spi-master-pl080.md) |
 | C42 | CP movie live view path | model | not audited | [C42](models/C42-cp-movie-live-view.md) |
+| C43 | CP audio DMA `0xF48A1000` (`cp-audio`) | model | not audited | [C43](models/C43-cp-audio.md) |
 
 ## 3. Adam (AI unit, booted by the CP over OSPI)
 

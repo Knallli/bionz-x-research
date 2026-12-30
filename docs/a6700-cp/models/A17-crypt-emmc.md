@@ -32,8 +32,8 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Row text moved here unchanged
 
 ## Open
 
-- -
+- The PIO window at `0xF8000000` is seen only by the eMMC SDHCI and DMA330 #1; DMA330 #0, SD, LDEC and WLAN see DRAM there (E6700073).
 
 ## Records
 
-- E9202, E6700004, E6700020
+- E9202, E6700004, E6700020, E6700073

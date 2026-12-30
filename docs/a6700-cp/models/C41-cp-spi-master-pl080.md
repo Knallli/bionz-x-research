@@ -25,6 +25,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 
 | Function | Evidence | Used by | Modelled | Label |
 | --- | --- | --- | --- | --- |
+| Memory-to-memory channel: linked list, terminal count, interrupt `378 + channel` | E6700073 | VFX look tables (channel 5) | yes | [O code]; two widths are an error |
 
 ## Code
 
@@ -40,8 +41,8 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 ## Open
 
 - Meaning of the exchanged data [U].
-- Memory-to-memory channels and other request lines not modelled [U].
+- Other request lines not modelled [U].
 
 ## Records
 
-- E6700067
+- E6700067, E6700073

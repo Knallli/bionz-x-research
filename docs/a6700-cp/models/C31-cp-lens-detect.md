@@ -39,13 +39,15 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Row text moved here unchanged
 - AF/MF switch: capability item 0x08 byte 0x0D bit 0, position block 7 byte 2 bit 1 (set = MF [I]) [O].
 - Aperture code `0x1000 + 256 * Av`; the body's per-V item 0x03 payload byte 3 drives the aperture [O]; 0x2F does not follow the F-number [O].
 - Focus: item 0x1F names two positions, the reply ends the scan, 0x1C stops, 0x1D moves; finite speed [A]. Block 0x43 marks scan frames [O]; block 0x41 word 0 is the focus position [I].
-- `cp-fopd-events`: FOPD focus detection start and end per live view frame, no data [O].
+- `cp-fopd-events`: FOPD focus detection start and end once per sensor frame (`SVR + 1` camera V); result registers follow a focus curve by field kind and the contrast at the current exposure (E6700074) [I], partly [A]. Lens scene distance option `cp-lens-scene`.
+- Per-V block `0x42` reports the focus depth (range 263 units [A]); item `0x3C` is a signed speed; `0x1D` with flags type 3 is a move by distance; `0x1F` honours its direction bit and moves at its commanded speed (E6700074).
 
 ## Open
 
-- Autofocus gives no real confirmation; no contrast or phase data on main (branch `fb-af7` unproven).
+- AF-S locks in one run (E6700074); AF-C is open, [I] it needs phase detection.
+- Release lag about 2 s before the first shot after a half press.
 - Zoom, stabiliser, firmware identity and hot plug are not modelled.
 
 ## Records
 
-- E9772, E6700063, E6700068
+- E9772, E6700063, E6700068, E6700074
