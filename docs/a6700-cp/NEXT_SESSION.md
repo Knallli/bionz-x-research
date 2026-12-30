@@ -1,4 +1,4 @@
-# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-25, current through E6700072)
+# ILCE-6700 AP/CP co-sim: next-session handoff (2026-12-30, current through E6700076)
 
 This file is the handoff only: current state, open items, next steps. It holds no rules; the rules are in
 [AGENTS.md](AGENTS.md) (ILCE-6700 research) and `emulators/qemu-a6700/AGENTS.md` (emulators checkout).
@@ -8,72 +8,62 @@ Look things up on demand: `python -m tools.research.knowledge_map query <id|addr
 section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [frontier/F33.toml](frontier/F33.toml) or
 [A6700_SESSION_SETUP.md section 3.11](../A6700_SESSION_SETUP.md#311-rom-only-power-on-a6700-power-on-e6700020-e6700059).
 
-**The simulator is not complete.** The section "State after E6700072" wins where the rest of this file differs.
+**The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## State after E6700072 (2026-12-25, emulators `fd47a9d`)
+## Current state (2026-12-30, emulators branch `a6700-int` at `9898120`)
 
-**`fd47a9d` as a whole has had no co-simulation run** (host tests and boot head only), and simulator runs are paused by
-the owner ([E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md)). What was seen, each on the build of
-its own package:
-
-- Developed pictures as ARW and JPEG on the card with the RAW + JPEG setting, quick shots, the SPI link to Adam
-  ([E6700067](../evidence/6700067-a6700-still-development-jpeg-file-and-quick-shots.md)). Runs need that stored setting.
-- Generic lens (switch at MF), aperture, focus drive ([E6700068](../evidence/6700068-a6700-generic-lens-aperture-focus-drive.md)).
-- Automatic exposure ([E6700069](../evidence/6700069-a6700-automatic-exposure-opd.md)).
-- Movie live view and encoder core ([E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md)).
-- 64 GiB UHS-I card ([E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md)).
-
-Do not work on main: photo after the movie position, autofocus, a steady F11, HEIF, recording, audio. The branches
-`fc-dgain`, `en-sacore` and `fb-af7` are **unproven** and not on main.
-
-Next, when the owner lifts the pause: one integration branch of the three; one run at MF (photos, F11, movie, photo
-after movie) and one at AF.
-
-**Static survey of 2026-12-29** (no run, no code; stopped after 6 of 25 areas, not reviewed):
-[R6](research/R6-static-gap-scouts-2026-12-29.md). Before the MF run, build in the DSP stop handshake (R6 section 2),
-without which photo after movie most likely hangs one step later, and the playback fill address (section 3), which today
-overwrites AP memory. Before the AF run, settle the scan direction (section 4).
+The integration branch is local: **not pushed and not on emulators `main`**. prism-research `a6700-int` holds three test
+classification commits (`cp-sacore`, `cp-audio`, `cp-dgain`) that are not on `main`.
 
 ## What works
 
-From ROM, the way the camera boots: shooting screen with colour live view (a test pattern), menus, keys, dials, touch,
-eye sensor, hinge, SD card, idle Wi-Fi and Bluetooth (E6700052 to E6700057); playback of card pictures, upright
-(E6700059, E6700061); return from playback to live view, also through MENU (E6700065); a shot that ends in live view
-with the buffer count 1 and no camera error screen (E6700064, with assumed MCU revision and shutter times; files since
-E6700067); power-off by the switch with the setting kept (E6700060). Stand-ins and assumptions are labelled in
-those records (test scene, battery stand-in `darwin-battery-sim`, pin levels). All new models are default on with `=off`.
-Speed: a run resumes its own boot at 6.0 s; the running simulator needed 8.7 host s per guest s when measured, more on a
-loaded host or with traces (E6700051).
+From ROM, the way the camera boots: everything listed in E6700052 to E6700072 (shooting screen, menus, controls,
+playback, stills to the card, generic lens, automatic exposure, movie live view, 64 GiB card), and since 2026-12-30:
+
+- A movie is recorded to a finalized MP4 (all pictures decoded with AVAssetReader) and a photo follows
+  ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). Grey picture, silent sound. One run.
+- AF-S locks on the test scene ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md)). One run.
+- Exposure latch, camera tone curve, photo after movie
+  ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md)).
+- The simulator is about 2 to 3 times faster ([E6700075](../evidence/6700075-a6700-simulator-host-speed.md)).
+
+Stand-ins and assumptions are labelled in the records; all new models are default on with `=off`.
 
 ## How to run
 
 ```sh
 (cd ../emulators/emulators/qemu-a6700 && PRISM_RESEARCH_ROOT=<this checkout> sh a6700-build)   # prints QBIN=
-export A6700_QBIN=<that QBIN>
-python -m tools.research.a6700_sd_fixture --out <card.img>                                     # once
-caffeinate -i python -m tools.research.a6700 power-on --run-dir <fresh> --sd-card <card.img> --keys <keys> --budget 17
+sh artifacts/a6700-work/run-cosim.sh <run-name> <keys> <budget-s> <QBIN> <emulators-commit> "<question>" [card] [args]
 ```
 
-Standard start keys, the first two lines of every key file (ENTER alone switches the camera off; E6700060):
+The wrapper keeps the RAW + JPEG storage state and resumes the boot checkpoint of the same binary (`--boot auto`);
+a run with a trace argument boots from ROM. **Movie runs need the 64 GB card** (`artifacts/a6700-work/en/card-64g.img`);
+AF runs need `--set cp:cp-lens-mf=off`. Standard start keys, the first two lines of every key file (ENTER alone switches
+the camera off; E6700060):
 
 ```
 3000 up tap 100
 4000 enter tap 100
 ```
 
-`caffeinate` is macOS; a host that sleeps kills a run. The first run of a new binary or option set boots for real (leave
-it untraced to store the boot checkpoint). Keep runs short and ask one question per run.
+`caffeinate` is macOS; a host that sleeps kills a run. Keep runs short and ask one question per run.
 
-## Open work, in order
+## Open work
 
-1. **Integration run** of emulators main and the three unproven branches (E6700072); needs the owner's word to run.
-2. **Photo after movie:** F33-H8 (E6700070 section 3).
-3. **Autofocus:** F33-H9, the kept peak and the path to the focus mark (E6700068 section 4).
-4. **Exposure:** F11 (E6700069 section 3), digital gain, movie metering, brightness jumps between quick shots.
-5. **Smaller:** HEIF (no HEVC encoder), thumbnail lower lines, recording, dark green frames, AP SABIN programs, empty
-   exposure value after a second start (run `po-18`), battery number, long stability run, selfie touch axis (needs one
-   real-camera observation), Wi-Fi op_mode and scans (E6700057), `boot-uart` head on the current HEAD.
-   Older, not scheduled: R2 acceptance step 3 (E6700031 section 7); F12 frozen, F26 (owner go-ahead per run), F27 paused.
+1. **Before emulators `main`:** the OPD gain byte (and on `a6700-int` also the rectangles) is read from a fixed RAM
+   address (`a6700-af4` names the rectangles by register, the gain byte is still fixed); drop the integration-only
+   `a6700-scene` log of `bc2ea48`; push needs the owner's word.
+2. **Release lag** about 2 s before the first shot after a half press (branch `a6700-af4`, being worked on; E6700074).
+3. **Movie picture content** (branch `a6700-movpic`, being worked on); sound is silent.
+4. **AF-C** / phase detection (E6700074).
+5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
+   signal; push.
+6. **Smaller:** the s709 look is not applied; panel black about 2 s in the second AF-S scan; focus frame colour;
+   manual focus by ring untested; two host test failures that already exist on `a6700-int` (the JPEG QEMU test and
+   CamCore `test_camera_v_toggles_the_field_bit`); empty exposure value after a second start, battery number, long
+   stability run, selfie touch axis (one real-camera observation), Wi-Fi op_mode and scans (E6700057), `boot-uart`
+   head on the current HEAD. Older, not scheduled: R2 acceptance step 3 (E6700031 section 7); F12 frozen, F26 (owner
+   go-ahead per run), F27 paused.
 
 ## Regression heads (the one place for these numbers)
 
