@@ -80,6 +80,9 @@ The L2 +0x810 word of F3830000, F3930000, F3A30000 (plan AJ, parity) and F3C3000
 ## Frame events and still frame (cp-camcore-events, cp-sgc-irq; emulators, 2026-12-24)
 
 - L0 events [O code, I INTIDs]: handlers `0x2667B8` (CAM0, INTID 0x32) and `0x2667F8` (CAM1, 0x33) service the three containers of their camera like `0x266838` does CLV (status +0x68/+0x6C, write 1 to clear; bit 26 start, bit 27 end; enable +0x70). Only L0 is raised, and only for the still frame.
+- L1 start words `+0x410` / `+0x510` of CamCore0/1 and CLV (`0xF3C20410` / `0xF3C20510`, emulators `907595a`) are load
+  requests that clear at once [I]; if CLV keeps them set, its next start fails the check at `0x76C14C` [O] (E6700073
+  section 3.5).
 - Raw ports [O]: ch30 `0xF3411380`, ch31 `0xF3511380`, programmed for the still with line 0xC40, gap 0xC40, 4168 lines, address space 1 (CP PA 0x80000000), starts 0 and 0xC40: two halves of one 6272-byte picture.
 - Still frame [A trigger]: at the next SGC frame start with a raw port started, its L0 PIG events enabled and the sensor link up. Readout = period x lines / V total (SGC1 +0x1020[13:0]) [I]. Start event, then at the end the port data, the end event, GO cleared (ch32/ch33 too, on-chip link [I]), then SGC group B.
 - SGC1 enable and stop (`cp-sgc-irq`; emulators `827c079`, E6700064): `+0x1000` bit 0 enables the generator; after the

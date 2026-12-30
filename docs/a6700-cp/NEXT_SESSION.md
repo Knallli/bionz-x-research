@@ -10,7 +10,7 @@ section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [f
 
 **The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## Current state (2026-12-30, emulators branch `a6700-int` at `550089f`)
+## Current state (2026-12-30, emulators branch `a6700-int` at `907595a`)
 
 The integration branch is local: **not pushed and not on emulators `main`**. prism-research `a6700-int` holds three test
 classification commits (`cp-sacore`, `cp-audio`, `cp-dgain`) that are not on `main`.
@@ -21,8 +21,11 @@ From ROM, the way the camera boots: everything listed in E6700052 to E6700072 (s
 playback, stills to the card, generic lens, automatic exposure, movie live view, 64 GiB card), and since 2026-12-30:
 
 - A movie is recorded to a finalized MP4 (all pictures decoded with AVAssetReader) and a photo follows
-  ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). Grey picture, silent sound. One run.
-- AF-S locks on the test scene ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md)). One run.
+  ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). HEVC clips show the test scene in 32x32 blocks, silent
+  sound.
+- AF-S locks on the test scene ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md)).
+- Acceptance run `int-crash-2` on `907595a`: AF-S photo, three quick photos, PLAY, movie, photo after it; all files
+  on the card.
 - Exposure latch, camera tone curve, photo after movie
   ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md)).
 - The simulator is about 2 to 3 times faster ([E6700075](../evidence/6700075-a6700-simulator-host-speed.md)).
@@ -50,17 +53,16 @@ the camera off; E6700060):
 
 ## Open work
 
-1. **Before emulators `main`:** the OPD gain byte is read from a fixed RAM address; drop the integration-only
-   `a6700-scene` log of `bc2ea48`; push needs the owner's word.
+1. **Before emulators `main`:** the OPD gain byte is read from a fixed RAM address (stand-in); push needs the owner's word.
 2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
-3. **Movie picture content** (branch `a6700-movpic`, being worked on); sound is silent.
+3. **Exposure after a movie:** the photo is too bright and the live picture is white while half pressed (E6700073
+   section 5, branch `a6700-expo`). H.264 clips are grey; sound is silent.
 4. **AF-C** (own project, E6700074 section 4): the scan finds the focus, but the lens stops past it and no move back
    follows. Start with who writes `+0x238 = 0x15` of the object at `0x15C1B98` and who writes `0x1A5FA25`.
 5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
    signal; push.
 6. **Smaller:** the s709 look is not applied; panel black about 2 s in the second AF-S scan; focus frame colour;
-   manual focus by ring untested; one host test failure that already exists on `a6700-int` (the JPEG QEMU test,
-   `test_decode_status_irq_output_and_clear`); empty exposure value after a second start, battery number, long
+   manual focus by ring untested; empty exposure value after a second start, battery number, long
    stability run, selfie touch axis (one real-camera observation), Wi-Fi op_mode and scans (E6700057), `boot-uart`
    head on the current HEAD. Older, not scheduled: R2 acceptance step 3 (E6700031 section 7); F12 frozen, F26 (owner
    go-ahead per run), F27 paused.

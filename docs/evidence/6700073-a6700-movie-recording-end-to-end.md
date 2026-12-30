@@ -2,8 +2,9 @@
 
 **Date:** 2026-12-30 · **Type:** CP, AP and encoder device models; co-sim runs.
 
-**Record key to finalized `C0010.MP4` works in one run. The encoder is a stand-in: the picture is flat grey and the
-sound is all zero.** Emulators branch `a6700-int` at `9898120` (local; not pushed, not on emulators `main`).
+**Record key to finalized `C0010.MP4` works . The encoder is a command-level stand-in: since `2ed7ad6` a HEVC clip shows
+the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators branch `a6700-int` at `907595a` (local;
+not pushed, not on emulators `main`). Sections 1 to 4 describe `9898120` unless they name another commit.
 
 Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I] inferred; [A] assumed; [U] unknown.
 Run names are directories under `artifacts/a6700-runs/` (git-ignored).
@@ -12,7 +13,11 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 
 - [O] `int-movthm-11` (ROM boot, 64 GB card): `C0010.MP4`, 3840x2160 at 59.94p, HEVC; 330 of 330 pictures decoded
   with AVAssetReader without patching; presentation times without gaps; sound track; thumbnail shows the test scene;
-  three quick photos, PLAY and a photo after the movie are on the card (ARW and JPEG).
+  three quick photos, PLAY and a photo after the movie are on the card (ARW and JPEG). The picture was still grey.
+- [O] `int-movpic-3` (branch state `c156a45`): 450 of 450 pictures decode and show the scene with the moving box; bar
+  colours within 9/255 of the panel.
+- [O] `int-crash-2` (`907595a`, ROM boot, AF lens): AF-S photo, three quick photos, PLAY, movie (330 of 330 pictures
+  decode), photo after it. Five ARW and five JPEG files, clip and thumbnail are on the card; no exception.
 - [O] The card must meet the camera's speed class: runs with the small card wrote no movie (`int-movthm-7`).
 
 ## 2 What was missing, in the order found
@@ -56,6 +61,25 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 - [I] A real DMA330 drops that residue at a `DMAMOV DAR`; the lane case is not proven on hardware. A replay of
   recorded driver programs showed no data loss from the rule (`int-movthm` package).
 
+### 3.4 Picture source of the encoder
+
+- [O] The picture address of an encode command is the CP's recording buffer (written at port `+0x380`) plus
+  `0x9E400000`, for all five ring buffers; one plane, 4800 bytes per line at 3840x2160.
+- [I] It is one buffer seen from two sides. [U] How the camera sets up that window.
+- [A] Transport: the encoder model loads 68 sampled lines per picture over the simulator's memory link, and the CP model
+  draws a line when it is loaded. The simulated PCIe window does not carry the picture.
+- [A] A reordered unit shows the input of one frame before its display time.
+- The HEVC writer codes one flat colour per 32x32 block, so fine detail is lost. H.264 clips stay grey.
+
+### 3.5 Second start of the CLV unit
+
+- [O `int-final-1`, `int-crash-1`] With an AF lens, the photo after the movie crashed the CP firmware. The start words
+  `0xF3C20410` / `0xF3C20510` kept bit 0, so each new start failed the check at `0x76C14C` ("CLV Start Error
+  `0x20608`"). After 11 failed sensor refreshes the firmware writes to address 0 on purpose (`0x4B364A`, "S-Ele Refresh
+  ng force exception").
+- [I] Both words are load requests that the unit clears, like the same words of CamCore0/1. The model does so since
+  `907595a`; `int-crash-2` runs to its end without the exception.
+
 ## 4 Refuted
 
 - [O-neg] The missing pictures of the first clips were not a missing hardware element before the encoder start: the
@@ -67,7 +91,9 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 
 ## 5 Open
 
-- The stream writer reads no input picture: the content is grey. Work in progress on a separate branch.
+- H.264 clips are grey; HEVC detail below 32x32 pixels is not coded.
+- The photo after a movie is brighter than the ones before it (ISO 160, F2.8 in three runs), and the live picture is
+  white while the shutter is half pressed there [O]; cause [U].
 - Sound is silent; an audible signal or a microphone model is an owner decision.
 - Playing a clip in the camera needs a video decoder (decoder commands are not modelled); a host decoder is an
   owner decision.

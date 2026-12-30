@@ -5332,7 +5332,7 @@ id = "qemu.a6700-movie"
 kind = "device"
 name = "ILCE-6700 movie live view and video encoder core (imola, sysv-field-irq)"
 aliases = ["imola", "sysv-field-irq", "0xF3800000", "0xF3804000", "sd-card-uhs"]
-summary = "Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with a grey picture and silent sound (E6700073), and the shutter works after it (E6700076)."
+summary = "Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with the test scene in 32x32 blocks and silent sound (E6700073), and the shutter works after it (E6700076)."
 
 [[entity]]
 id = "qemu.a6700-darwin"
@@ -8222,7 +8222,7 @@ evidence = ["E6700072"]
 id = "C6700070"
 entities = ["qemu.a6700-movie"]
 status = "verified-offline"
-text = 'E6700073 [O run int-movthm-11, a6700-int 9898120]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows. The picture is a grey stand-in and the sound is silent.'
+text = 'E6700073 [O runs int-movthm-11, int-movpic-3, int-crash-2, a6700-int 907595a]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows, also with an AF lens. The HEVC picture is a stand-in stream that shows the test scene in 32x32 blocks; the sound is silent.'
 evidence = ["E6700073"]
 
 [[claim]]
