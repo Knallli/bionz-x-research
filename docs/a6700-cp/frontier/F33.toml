@@ -4,10 +4,10 @@
 [frontier]
 id = "F33"
 title = "Functions beyond the shooting screen: the still picture file and the lens."
-statement = "Still files, a lens, exposure and movie live view work in part (E6700067 to E6700070). Open: the shutter after the movie position, autofocus, a steady exposure at F11, HEIF, and one co-simulation run of emulators fd47a9d (E6700072)."
+statement = "Still files, a lens, AF-S, exposure, movie live view and movie recording work in part (E6700067 to E6700076, emulators branch a6700-int 9898120). Open: AF-C, the release lag, movie picture content and sound, HEIF."
 status = "open"
-updated = "2026-12-25"
-facts = ["E6700061", "E6700062", "E6700063", "E6700064", "E6700065", "E6700066", "E6700067", "E6700068", "E6700069", "E6700070", "E6700071", "E6700072"]
+updated = "2026-12-30"
+facts = ["E6700061", "E6700062", "E6700063", "E6700064", "E6700065", "E6700066", "E6700067", "E6700068", "E6700069", "E6700070", "E6700071", "E6700072", "E6700073", "E6700074", "E6700075", "E6700076"]
 
 [[hypothesis]]
 id = "F33-H1"
@@ -56,21 +56,13 @@ evidence_for = ["E6700065"]
 [[hypothesis]]
 id = "F33-H8"
 statement = "After the movie position the shutter stays disabled because the CP audio DSP core raises no completion, so zoom noise reduction never finishes its start."
-status = "open"
-evidence_for = ["E6700070"]
-
-[hypothesis.discriminator]
-kind = "trace-query"
-tool = "CP window trace of one movie-to-photo run on branch en-sacore (needs the run pause lifted)"
-text = "Does zoom noise reduction get its start reply and does the CP shutter enable word return to 1 after the lever?"
+status = "supported"
+evidence_for = ["E6700070", "E6700076"]
 
 [[hypothesis]]
 id = "F33-H9"
 statement = "Autofocus keeps no contrast peak because several focus records share one lens position."
-status = "open"
+status = "refuted"
+reason = "A run with one record per frame still kept no peak; the lens focus depth, the focus result registers and the exposure block were the missing inputs."
+evidence_against = ["E6700074"]
 evidence_for = ["E6700068"]
-
-[hypothesis.discriminator]
-kind = "trace-query"
-tool = "CP watch on the focus history entries in one AF run on branch fb-af7 (needs the run pause lifted)"
-text = "Does each focus record have its own lens position, and does the CP then show the focus mark?"

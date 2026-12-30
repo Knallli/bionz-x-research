@@ -750,6 +750,7 @@ records = [
   "E6700064-E6700066",
   # E6700067..E6700072 (2026-12-25): still development and file, generic lens, exposure, movie live view and encoder core, UHS-I card and two co-sim stops, integration checks and reviews
   "E6700067-E6700072",
+  "E6700073-E6700076",
 ]
 
 [[entity]]
@@ -5317,7 +5318,7 @@ id = "qemu.a6700-lens"
 kind = "device"
 name = "ILCE-6700 generic lens and exposure model (cp-lens, cp-opd)"
 aliases = ["cp-lens", "cp-lens-mf", "cp-fopd-events", "cp-opd", "a6700-lens", "0xF1001000", "0xF3590000"]
-summary = "A generic lens on the mount with aperture and focus drive (E6700068) and the OPD statistics that close the exposure loop (E6700069); autofocus and F11 do not work."
+summary = "A generic lens on the mount with aperture and focus drive (E6700068) and the OPD statistics that close the exposure loop (E6700069); single-shot autofocus locks in one run (E6700074), AF-C is open."
 
 [[entity]]
 id = "qemu.a6700-still"
@@ -5331,7 +5332,7 @@ id = "qemu.a6700-movie"
 kind = "device"
 name = "ILCE-6700 movie live view and video encoder core (imola, sysv-field-irq)"
 aliases = ["imola", "sysv-field-irq", "0xF3800000", "0xF3804000", "sd-card-uhs"]
-summary = "Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); no recording or audio, no photo after movie."
+summary = "Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with a grey picture and silent sound (E6700073), and the shutter works after it (E6700076)."
 
 [[entity]]
 id = "qemu.a6700-darwin"
@@ -5390,8 +5391,8 @@ id = "F33"
 title = "Functions beyond the shooting screen: the still picture file, the lens and return to live view after playback."
 state = "open"
 entities = ["qemu.a6700-cp-camcore", "qemu.a6700-darwin", "qemu.a6700-cp-jpeg", "qemu.a6700-panel"]
-evidence = ["E6700058", "E6700061", "E6700062", "E6700063", "E6700067", "E6700068", "E6700069", "E6700070", "E6700072"]
-next = "Records E6700067 to E6700072. Next: an integration branch of the three unproven branches and one run at MF and one at AF. See docs/a6700-cp/NEXT_SESSION.md."
+evidence = ["E6700058", "E6700061", "E6700062", "E6700063", "E6700067", "E6700068", "E6700069", "E6700070", "E6700072", "E6700073", "E6700074", "E6700076"]
+next = "Records E6700073 to E6700076. Next: movie picture content, release lag, AF-C, the OPD gain stand-in. See docs/a6700-cp/NEXT_SESSION.md."
 [[hazard]]
 id = "H28"
 title = "Store GC removed the overlays of a live co-sim run"
@@ -8217,6 +8218,34 @@ status = "verified-offline"
 text = "E6700072 [O]: emulators fd47a9d has host tests and the boot head only, no co-simulation run; photo after movie, autofocus, F11, HEIF, recording and audio do not work."
 evidence = ["E6700072"]
 
+[[claim]]
+id = "C6700070"
+entities = ["qemu.a6700-movie"]
+status = "verified-offline"
+text = 'E6700073 [O run int-movthm-11, a6700-int 9898120]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows. The picture is a grey stand-in and the sound is silent.'
+evidence = ["E6700073"]
+
+[[claim]]
+id = "C6700071"
+entities = ["qemu.a6700-lens"]
+status = "verified-offline"
+text = 'E6700074 [O run int-af3-7]: AF-S locks on the test scene with a steady green dot and photos follow. The OPD rectangles and gain are read from fixed CP RAM addresses (A); AF-C is open.'
+evidence = ["E6700074"]
+
+[[claim]]
+id = "C6700072"
+entities = ["qemu.a6700-cp-machine"]
+status = "verified-offline"
+text = 'E6700075 [O runs int-spd-base, int-spd-final]: 42 guest seconds take 254 s from ROM and 183 s from the checkpoint against 559 s before, with other runs on the host; same icounts and pictures.'
+evidence = ["E6700075"]
+
+[[claim]]
+id = "C6700073"
+entities = ["qemu.a6700-movie"]
+status = "verified-offline"
+text = 'E6700076 [O runs int-mf-1, int-rec-2, int-reg-1, int-gam-2]: the bright frame after a quick pair is gone, the panel applies the camera tone curve and a photo works after a movie. The s709 look is not applied.'
+evidence = ["E6700076"]
+
 # ---------------------------------------------------------------- record status layer
 # Owner decision 2026-12-14 (consolidation phase 2): the evidence records are immutable; their
 # status lives here (docs/map/README.md "Record status"; checked by knowledge_map check, rendered in
@@ -8245,7 +8274,7 @@ current = [
   "E6700030-E6700034", "E6700035", "E6700036", "E6700037", "E6700038", "E6700039", "E6700040", "E6700041", "E6700042",
   "E6700043", "E6700044", "E6700045", "E6700046", "E6700047", "E6700048",
   "E6700049", "E6700050", "E6700051", "E6700052-E6700059", "E6700060-E6700063",
-  "E6700064-E6700066", "E6700067-E6700072",
+  "E6700064-E6700066", "E6700067-E6700072", "E6700073-E6700076",
 ]
 historical = [
   "E9200-E9201", "E9205-E9207", "E9209-E9210", "E9213-E9216", "E9218-E9221", "E9223-E9227", "E9229", "E9233",

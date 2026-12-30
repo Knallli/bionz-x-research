@@ -1,0 +1,50 @@
+# E6700074 - ILCE-6700 simulator: single-shot autofocus (AF-S) locks on the test scene
+
+**Date:** 2026-12-30 · **Type:** CP lens, focus detection and exposure statistics models; co-sim runs.
+
+**AF-S selected through the menu brings the lens to the scene's position and shows a steady green dot, in one run.
+AF-C is open.** Emulators `a6700-int` at `9898120` (the autofocus commits are in since `6b210df`; local).
+
+Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I] inferred; [A] assumed; [U] unknown.
+
+## 1 Result
+
+- [O] Run `int-af3-7`: the lens rests at the test scene's focus position, green dot without arcs, an AF-S photo,
+  three quick shots and an MF shot on the card (ARW and JPEG each). AF runs need `--set cp:cp-lens-mf=off`.
+
+## 2 Contracts
+
+- [O] The lens reports its focus depth in per-V block `0x42`; without it the CP plans its scan in wrong units
+  (`e601d36`). Depth values and range are [A]: the range is 263 depth units (`4453765`), the focus curve about one
+  record step wide.
+- [O] The scan of command `0x1F` moves at its commanded speed per sensor frame (`465935b`, `d6dbb5f`); item `0x3C`
+  is a signed speed (16 times the scan speed) that drives the move to the peak (`a00114d`); `0x1D` with flags type 3
+  is a move by a distance in the depth unit (`6b210df`). [O] The `0x1F` direction bit is honoured (`bab4be3`).
+- [O] Focus detection gives one record per sensor frame (every `SVR + 1` camera V) (`05ddfa5`, `f627d35`). The
+  result registers are read by field kind: sums the CP adds over the areas read 0, the others follow one focus curve,
+  12-bit level registers peak at their limit (`a6f6fb9`); level and count registers follow the contrast at the
+  current exposure (`b737825`, `defec11`). Which register feeds which of the CP's series is [O code] for two of them,
+  [I] for the rest.
+- [O] The OPD job writes the EC result block's eight area sums (`fd9ba7f`, `1632e44`); the block lies at a fixed
+  offset from the output area the CP names in `0xF35917DC` (`b09bea5`). Without them the exposure jumped by several
+  hundred times at the half press (`int-bv-1` shows it gone).
+- **Stand-in [A]:** the rectangles and the gain byte of those sums are read from fixed CP RAM addresses
+  (firmware v2.00 only). No register or descriptor source is modelled for them.
+
+## 3 Refuted
+
+- [O-neg] The exposure jump after the half press is not caused by the scan result or its speed (`int-af-4`).
+- [O-neg] A frame-id or counter gate in the OPD buffer does not stop the exposure level path; the AF state does not
+  run that path, so the firmware's key is held from the press (`int-afp-1`).
+- [O-neg] One record per frame alone does not give a contrast peak (`int-af-1`): sums too large, the missing focus
+  depth and the exposure block all had to be right.
+
+## 4 Open
+
+- AF-C: in continuous AF the CP skips the single-AF result [O code]; [I] it needs phase detection, which is not
+  modelled. A sequencer strobe at `0xF13B1F00` is polled for completion and no result is produced [U].
+- Release lag: about 2 s before the first shot after a half press; later shots are immediate (`int-af6-3`). [O code]
+  it is a limit of 120 V counted by the CP, not a kernel timeout. [I] it waits for a running V number that the model
+  never delivers. Work in progress on branch `a6700-af4`.
+- The panel is black for about 2 s during the second AF-S scan; the focus frame's colour during AF is unchecked [U];
+  manual focus by the ring is untested with the new range.

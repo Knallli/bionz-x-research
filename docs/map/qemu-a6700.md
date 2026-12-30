@@ -4,7 +4,7 @@
 
 - **Scope:** The QEMU sony-a6700 board for the ILCE-6700 (CXD90057, four Cortex-A35): camera-derived kernel, initrd and device tree, eMMC/partition path, Backup.bin and LIRO av-cam hand-off, SMP/icount, GPE FIFO and IRQ contract, PBL timer, SCU PLL readiness, the PE-sync boundary, the SYSV frame clock, the GPIO/FUSB polling alias, the UIPC 0x86F transport boundary, the stock AppConfig AppFw wait for the CP-bound updater queue 0x912503D0, the socket-console harness wedge, the opt-in cp-peer CP-side ring shadow with its fire-and-forget upm acks, the decoded cold-boot CP reply contracts (opt/capid/capidtbl/seq/dmm) that reach the first GPE draw and the first captured framebuffer, the standalone sony-a6700-cp scaffold that runs the stock CP firmware through the unit-config stream and past the INIT1 abort under a constructed loader input, its opt-in fail-closed PCIe DMAC model and AIF/AIC port pages, the decoded CamCore IIF/SGC register group, the AP-side icdt handle resolve and interchip-transfer contract, the decoded ADF 0x016a panel/EVF query and its async completion family, the stage-1 GPE draw-destination scanout tap design, the ADF status rows ST5-ST7 and the 0x909C015B/0x909A015A/0x92840747 service rows behind cp-adf-status-reply, the counted cp-rdcl0-groups family measured at 0xF3820158, the CAM_INIT item 0x6C overlay with the item 0x7B consumer contract, the IDT TOP SA-version state machine that is gated by the 0x003D block, and the retail BK4 volume measurement (map-A all-ones sentinel versus the map-B pointer `0x8_09139000`) for item 0x7B, the E9312 derived 6C+7B overlay run, the E9313 found preload `sabin/idt_cam.bin` at that address, the E9315 preload run that opens the IDT TOP gate `0x17AF0D8`, the E9316 observer-free run of that configuration to 90 s, and the E9314 send-only `0x90040193` pid `0x4037` imaging row.
 - **Evidence span:** E9201-E9202, E9205-E9394, E9399, E9401-E9402, E9404, E9407, E9408, E9409, E9413, E9414, E9418, E9419, E9420, E9421, E9423, E9425, E9426, E9427, E9428, E9430, E9431, E9598-E9636, E9637-E9641; last reviewed 2026-11-30.
-- **Deep review:** 65 of 601 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
+- **Deep review:** 65 of 605 records read in full and checked claim by claim ([curation plan](CURATION_PLAN.md)); the rest are curated from titles, lead paragraphs and consolidated documents.
 - **Status legend:** PHYSICAL = observed on the camera/host; OFFLINE = disassembly, Unicorn or static proof; INFERENCE = argued from evidence, not observed directly; RETRACTED/REFUTED = do not rely on, kept to prevent re-derivation.
 
 The evidence records are authoritative; follow the links before acting on a claim.
@@ -200,8 +200,8 @@ The evidence records are authoritative; follow the links before acting on a clai
 ### <a id="f33"></a>F33 - Functions beyond the shooting screen: the still picture file, the lens and return to live view after playback.
 
 - **State:** `open`
-- **Next:** Records E6700067 to E6700072. Next: an integration branch of the three unproven branches and one run at MF and one at AF. See docs/a6700-cp/NEXT_SESSION.md.
-- **Evidence:** [E6700058](../evidence/6700058-a6700-still-capture-raw-frame.md), [E6700061](../evidence/6700061-a6700-playback-upright-live-view-open.md), [E6700062](../evidence/6700062-a6700-still-capture-blade-sensor-curtain-events.md), [E6700063](../evidence/6700063-a6700-lens-interface-static-decode.md), [E6700067](../evidence/6700067-a6700-still-development-jpeg-file-and-quick-shots.md), [E6700068](../evidence/6700068-a6700-generic-lens-aperture-focus-drive.md), [E6700069](../evidence/6700069-a6700-automatic-exposure-opd.md), [E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md), [E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md)
+- **Next:** Records E6700073 to E6700076. Next: movie picture content, release lag, AF-C, the OPD gain stand-in. See docs/a6700-cp/NEXT_SESSION.md.
+- **Evidence:** [E6700058](../evidence/6700058-a6700-still-capture-raw-frame.md), [E6700061](../evidence/6700061-a6700-playback-upright-live-view-open.md), [E6700062](../evidence/6700062-a6700-still-capture-blade-sensor-curtain-events.md), [E6700063](../evidence/6700063-a6700-lens-interface-static-decode.md), [E6700067](../evidence/6700067-a6700-still-development-jpeg-file-and-quick-shots.md), [E6700068](../evidence/6700068-a6700-generic-lens-aperture-focus-drive.md), [E6700069](../evidence/6700069-a6700-automatic-exposure-opd.md), [E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md), [E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md), [E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md), [E6700074](../evidence/6700074-a6700-autofocus-af-s.md), [E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md)
 
 ## Hazards (read before any camera run)
 
@@ -808,6 +808,7 @@ Current knowledge:
 - **C6700054** `OFFLINE` E6700056 [O runs pw-s, pw-t, po-6]: the CP clock change completes and request 0x3007 is answered; power-off runs up to the AP wait for C2M_OFF (AP GPIO 1.3). XPWR_OFF and the supply cut are not reached; who raises C2M_OFF is U. ([E6700056](../evidence/6700056-a6700-clock-change-power-off.md))
 - **C6700058** `OFFLINE` E6700060 [O runs po-16, po-17, po-18]: the power switch ends the run in powered-off and a shutter speed is kept on the second start. The standard start keys are UP at 3.0 s and ENTER at 4.0 s. ([E6700060](../evidence/6700060-a6700-power-off-by-switch.md))
 - **C6700069** `OFFLINE` E6700072 [O]: emulators fd47a9d has host tests and the boot head only, no co-simulation run; photo after movie, autofocus, F11, HEIF, recording and audio do not work. ([E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md))
+- **C6700072** `OFFLINE` E6700075 [O runs int-spd-base, int-spd-final]: 42 guest seconds take 254 s from ROM and 183 s from the checkpoint against 559 s before, with other runs on the host; same icounts and pictures. ([E6700075](../evidence/6700075-a6700-simulator-host-speed.md))
 
 Do not rely on:
 
@@ -2053,7 +2054,7 @@ Current knowledge:
 
 `qemu.a6700-lens` | device
 
-A generic lens on the mount with aperture and focus drive (E6700068) and the OPD statistics that close the exposure loop (E6700069); autofocus and F11 do not work.
+A generic lens on the mount with aperture and focus drive (E6700068) and the OPD statistics that close the exposure loop (E6700069); single-shot autofocus locks in one run (E6700074), AF-C is open.
 
 Aliases: `cp-lens`, `cp-lens-mf`, `cp-fopd-events`, `cp-opd`, `a6700-lens`, `0xF1001000`, `0xF3590000`
 
@@ -2061,6 +2062,7 @@ Current knowledge:
 
 - **C6700065** `OFFLINE` E6700068 [O runs x3, fc/r33, fb/y5]: a generic lens is mounted and the aperture follows the body; with the switch at MF a shot is taken. Autofocus gives no real confirmation (branch fb-af7 unproven). ([E6700068](../evidence/6700068-a6700-generic-lens-aperture-focus-drive.md))
 - **C6700066** `OFFLINE` E6700069 [O runs fc/r23, fe-a]: cp-opd closes the exposure loop at F2.8. F11 cycles and the F11 photo is clipped; movie metering source U; branch fc-dgain unproven. ([E6700069](../evidence/6700069-a6700-automatic-exposure-opd.md))
+- **C6700071** `OFFLINE` E6700074 [O run int-af3-7]: AF-S locks on the test scene with a steady green dot and photos follow. The OPD rectangles and gain are read from fixed CP RAM addresses (A); AF-C is open. ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md))
 
 ### <a id="qemu-a6700-still"></a>ILCE-6700 still development, file and CP SPI link to Adam (apjpeg, cp-aspi)
 
@@ -2078,7 +2080,7 @@ Current knowledge:
 
 `qemu.a6700-movie` | device
 
-Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); no recording or audio, no photo after movie.
+Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with a grey picture and silent sound (E6700073), and the shutter works after it (E6700076).
 
 Aliases: `imola`, `sysv-field-irq`, `0xF3800000`, `0xF3804000`, `sd-card-uhs`
 
@@ -2086,6 +2088,8 @@ Current knowledge:
 
 - **C6700067** `OFFLINE` E6700070 [O runs en-42, en-78, en-80]: movie live view runs and the encoder core answers; nothing is recorded and the shutter stays disabled after the return to photo. ([E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md))
 - **C6700068** `OFFLINE` E6700071 [O runs fi-10, fh-2]: a 64 GiB card mounts in SDR104 and takes files; the movie-to-photo link stop is fixed. The lockstep skew fix has a host test only (I). ([E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md))
+- **C6700070** `OFFLINE` E6700073 [O run int-movthm-11, a6700-int 9898120]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows. The picture is a grey stand-in and the sound is silent. ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md))
+- **C6700073** `OFFLINE` E6700076 [O runs int-mf-1, int-rec-2, int-reg-1, int-gam-2]: the bright frame after a quick pair is gone, the panel applies the camera tone curve and a photo works after a movie. The s709 look is not applied. ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md))
 
 ### <a id="qemu-a6700-darwin"></a>Darwin sub-MCU machine and the AP SIO ch0 link (sony-a6700-darwin, a6700-sio, darwin-link)
 
@@ -2148,11 +2152,11 @@ Current knowledge:
 - **C6700043** `OFFLINE` E6700037 [O run ab-accept: pcie-mem-overflow at epoch 28367 with the quantum at 100 ms, 80,129 posted records flushed, cap 65,536 records; O run ac-accept (build 4001f3c4bf8e-9d149887): budget stop at AP 679.6 ms, five DW issues, no overflow]: the quantum rule that counts MEM traffic (b5157fd71) and the DW back-pressure (18cecc1) keep the posted-store queue below its cap in the run; I the back-pressure is a flow-control stall, as on silicon. ([E6700037](../evidence/6700037-a6700-ap-dw-edma-cp-dram-write-cp-gpioint-and-pcie-mem-back-pressure-plans-aa-ab-ac.md))
 - **C6700045** `OPEN` E6700049 [O ao-acc3, ap-acc, ap-diag]: Adam boot 2 is logged (adam: boot 2 request entry=0x0fe10000), the 0x93 read request is accepted and not stored, and the link has no pciedma transfer failure (ap-klog); B004 = 3 is not reached and First Event From Front is not printed in the runs read [O-neg]; the wall time 256.7 s of ap-acc is outside the plan bound. ([E6700049](../evidence/6700049-a6700-adam-boot2-app-devices-and-link-gaps.md))
 
-## Record index (601 files)
+## Record index (605 files)
 
 Extracted from the files themselves: title, first date, and up to two lines that mention a correction, retraction or supersession. Every file under `docs/evidence/` belongs to at least one area.
 
-Record status (`[record_status]` in the source; the records themselves are never edited): 189 current, 334 historical, 9 superseded, 2 retracted, 19 unreviewed; 147 corrected in part. current = backs the current digest or an open frontier row; historical = no withdrawn claim, no longer on the frontier; unreviewed = not yet decided.
+Record status (`[record_status]` in the source; the records themselves are never edited): 193 current, 334 historical, 9 superseded, 2 retracted, 19 unreviewed; 147 corrected in part. current = backs the current digest or an open frontier row; historical = no withdrawn claim, no longer on the frontier; unreviewed = not yet decided.
 
 | Record | Date | Title | Status | Deep | Correction notes |
 | --- | --- | --- | --- | --- | --- |
@@ -2228,6 +2232,10 @@ Record status (`[record_status]` in the source; the records themselves are never
 | [E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md) | 2026-12-25 | ILCE-6700 simulator: movie live view runs and the encoder core answers; photo after movie does not work | current |  |  |
 | [E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md) | 2026-12-25 | ILCE-6700 simulator: a 64 GiB UHS-I card, and two stops of the co-simulation fixed | current |  |  |
 | [E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md) | 2026-12-25 | ILCE-6700 simulator: integration checks and reviews since E6700066, and what they do not cover | current |  |  |
+| [E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md) | 2026-12-30 | ILCE-6700 simulator: a movie is recorded to a finalized MP4 on the card | current |  | 4 Refuted |
+| [E6700074](../evidence/6700074-a6700-autofocus-af-s.md) | 2026-12-30 | ILCE-6700 simulator: single-shot autofocus (AF-S) locks on the test scene | current |  | 3 Refuted |
+| [E6700075](../evidence/6700075-a6700-simulator-host-speed.md) | 2026-12-30 | ILCE-6700 simulator: the same 42 guest seconds take 254 s from ROM and 183 s from the checkpoint | current |  |  |
+| [E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md) | 2026-12-30 | ILCE-6700 simulator: exposure latch, tone curve, and a photo after a movie | current |  |  |
 | [E9201](../evidence/9201-a6700-camera-partition-capture-via-jiritsu.md) | 2026-11-27 | ILCE-6700 live partition capture through Jiritsu (10 partitions absent from the update) | historical |  | Correction to E9200.** `partinf.conf` names 16 partitions with a non-zero size, not 13. |
 | [E9202](../evidence/9202-a6700-qemu-first-boot.md) | 2026-11-27 | ILCE-6700 kernel first boot on a new `sony-a6700` QEMU machine | current |  | `cryptEmmc_setKeyCovertly` aborts. Correction (see 4b): the abort was a data read of the unmapped address `0xFFFFB8EB` (an OTP/fuse window), not a bad jump as first recorded. / Superseded label (E6700002, 2026-12-13): `0xFFFFB800..0xFFFFBBFF` is not an OTP/fuse window but the AP mask-ROM key-scramble pad; `cryptEmmc_setKeyCovertly` picks 64 pad bytes through two index tables in its `.rodata`. "… |
 | [E9205](../evidence/9205-a6700-smp-icount-and-im-segv.md) | 2026-11-28 | a6700 SMP icount workaround, `im.elf` SEGV root cause and the GPE FIFO boundary | historical | yes |  |

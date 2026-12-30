@@ -25,12 +25,10 @@ are generated; edit `summary.toml`, the frontier table or the map, not the block
 
 <!-- generated:a6700-update -->
 <!-- Rendered by `python -m tools.research.a6700_summaries --write` from the records and the map; edit the sources, not this block. -->
-**Update 2026-12-25 (E6700052-E6700072; map claims C6700050-C6700069; C6700059 retracted (superseded by C6700063); C6700060 retracted (superseded by C6700064); C6700061 retracted (superseded by C6700065); C6700062 retracted (superseded by C6700064)), current frontier:**
+**Update 2026-12-30 (E6700052-E6700076; map claims C6700050-C6700073; C6700059 retracted (superseded by C6700063); C6700060 retracted (superseded by C6700064); C6700061 retracted (superseded by C6700065); C6700062 retracted (superseded by C6700064)), current frontier:**
 
-- **F33 (open):** Functions beyond the shooting screen: the still picture file and the lens. Facts: E6700061, E6700062, E6700063, E6700064, E6700065, E6700066, E6700067, E6700068, E6700069, E6700070, E6700071, E6700072. Hypotheses ([table](frontier/F33.toml), updated 2026-12-25):
-  - Decided rows (statements in the table): refuted F33-H4; supported F33-H1, F33-H5, F33-H6, F33-H2, F33-H3, F33-H7.
-  - **F33-H8 (open):** After the movie position the shutter stays disabled because the CP audio DSP core raises no completion, so zoom noise reduction never finishes its start. *Discriminator (trace-query):* Does zoom noise reduction get its start reply and does the CP shutter enable word return to 1 after the lever?
-  - **F33-H9 (open):** Autofocus keeps no contrast peak because several focus records share one lens position. *Discriminator (trace-query):* Does each focus record have its own lens position, and does the CP then show the focus mark?
+- **F33 (open):** Functions beyond the shooting screen: the still picture file and the lens. Facts: E6700061, E6700062, E6700063, E6700064, E6700065, E6700066, E6700067, E6700068, E6700069, E6700070, E6700071, E6700072, E6700073, E6700074, E6700075, E6700076. Hypotheses ([table](frontier/F33.toml), updated 2026-12-30):
+  - Decided rows (statements in the table): refuted F33-H4, F33-H9; supported F33-H1, F33-H5, F33-H6, F33-H2, F33-H3, F33-H7, F33-H8.
 
 Records in this batch (titles from the records):
 
@@ -55,6 +53,10 @@ Records in this batch (titles from the records):
 - [E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md) ILCE-6700 simulator: movie live view runs and the encoder core answers; photo after movie does not work
 - [E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md) ILCE-6700 simulator: a 64 GiB UHS-I card, and two stops of the co-simulation fixed
 - [E6700072](../evidence/6700072-a6700-integration-checks-and-reviews.md) ILCE-6700 simulator: integration checks and reviews since E6700066, and what they do not cover
+- [E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md) ILCE-6700 simulator: a movie is recorded to a finalized MP4 on the card
+- [E6700074](../evidence/6700074-a6700-autofocus-af-s.md) ILCE-6700 simulator: single-shot autofocus (AF-S) locks on the test scene
+- [E6700075](../evidence/6700075-a6700-simulator-host-speed.md) ILCE-6700 simulator: the same 42 guest seconds take 254 s from ROM and 183 s from the checkpoint
+- [E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md) ILCE-6700 simulator: exposure latch, tone curve, and a photo after a movie
 <!-- /generated:a6700-update -->
 
 ## 2. Platform facts
@@ -174,7 +176,7 @@ INVENTORY row or an open frontier row). All other records: the record index of
 [qemu-a6700.md](../map/qemu-a6700.md).
 
 <!-- generated:a6700-index -->
-189 records with status `current`:
+193 records with status `current`:
 
 E9202, E9208, E9211, E9212, E9228, E9231, E9239, E9245, E9247, E9283, E9311, E9344, E9349, E9351, E9358, E9359,
 E9362, E9364, E9365, E9393, E9395, E9396, E9397, E9398, E9399, E9406, E9409, E9410, E9411, E9412, E9413, E9417,
@@ -187,5 +189,6 @@ E9876, E9877, E9880, E9882, E9883, E6700001, E6700002, E6700003, E6700004, E6700
 E6700012, E6700013, E6700014, E6700015, E6700016, E6700017, E6700018, E6700019, E6700020, E6700021, E6700022, E6700023, E6700024, E6700025, E6700026, E6700027,
 E6700028, E6700029, E6700030, E6700031, E6700032, E6700033, E6700034, E6700035, E6700036, E6700037, E6700038, E6700039, E6700040, E6700041, E6700042, E6700043,
 E6700044, E6700045, E6700046, E6700047, E6700048, E6700049, E6700050, E6700051, E6700052, E6700053, E6700054, E6700055, E6700056, E6700057, E6700058, E6700059,
-E6700060, E6700061, E6700062, E6700063, E6700064, E6700065, E6700066, E6700067, E6700068, E6700069, E6700070, E6700071, E6700072.
+E6700060, E6700061, E6700062, E6700063, E6700064, E6700065, E6700066, E6700067, E6700068, E6700069, E6700070, E6700071, E6700072, E6700073, E6700074, E6700075,
+E6700076.
 <!-- /generated:a6700-index -->

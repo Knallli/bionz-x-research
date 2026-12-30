@@ -8403,7 +8403,8 @@
 "C6700053",
 "C6700054",
 "C6700058",
-"C6700069"
+"C6700069",
+"C6700072"
 ],
 "inactive_claims": [
 "C49",
@@ -9967,7 +9968,8 @@
 "anchor": "qemu-a6700.md#qemu-a6700-lens",
 "active_claims": [
 "C6700065",
-"C6700066"
+"C6700066",
+"C6700071"
 ],
 "inactive_claims": []
 },
@@ -10005,7 +10007,9 @@
 "anchor": "qemu-a6700.md#qemu-a6700-movie",
 "active_claims": [
 "C6700067",
-"C6700068"
+"C6700068",
+"C6700070",
+"C6700073"
 ],
 "inactive_claims": []
 },
@@ -44764,6 +44768,60 @@
 "file": "6700072-a6700-integration-checks-and-reviews.md"
 }
 ],
+"E6700073": [
+{
+"area": "qemu-a6700",
+"kind": "claim",
+"id": "C6700070",
+"file": "6700073-a6700-movie-recording-end-to-end.md",
+"status": "verified-offline"
+},
+{
+"area": "qemu-a6700",
+"kind": "frontier",
+"id": "F33",
+"file": "6700073-a6700-movie-recording-end-to-end.md"
+}
+],
+"E6700074": [
+{
+"area": "qemu-a6700",
+"kind": "claim",
+"id": "C6700071",
+"file": "6700074-a6700-autofocus-af-s.md",
+"status": "verified-offline"
+},
+{
+"area": "qemu-a6700",
+"kind": "frontier",
+"id": "F33",
+"file": "6700074-a6700-autofocus-af-s.md"
+}
+],
+"E6700075": [
+{
+"area": "qemu-a6700",
+"kind": "claim",
+"id": "C6700072",
+"file": "6700075-a6700-simulator-host-speed.md",
+"status": "verified-offline"
+}
+],
+"E6700076": [
+{
+"area": "qemu-a6700",
+"kind": "claim",
+"id": "C6700073",
+"file": "6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md",
+"status": "verified-offline"
+},
+{
+"area": "qemu-a6700",
+"kind": "frontier",
+"id": "F33",
+"file": "6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md"
+}
+],
 "E7000": [
 {
 "area": "qemu-a6400",
@@ -72575,6 +72633,18 @@
 "6700072-a6700-integration-checks-and-reviews.md": [
 "qemu-a6700"
 ],
+"6700073-a6700-movie-recording-end-to-end.md": [
+"qemu-a6700"
+],
+"6700074-a6700-autofocus-af-s.md": [
+"qemu-a6700"
+],
+"6700075-a6700-simulator-host-speed.md": [
+"qemu-a6700"
+],
+"6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md": [
+"qemu-a6700"
+],
 "7000-avcam-leaf-function-contracts-batch-3.md": [
 "qemu-a6400"
 ],
@@ -75729,6 +75799,22 @@
 "status": "current"
 },
 "6700072-a6700-integration-checks-and-reviews.md": {
+"area": "qemu-a6700",
+"status": "current"
+},
+"6700073-a6700-movie-recording-end-to-end.md": {
+"area": "qemu-a6700",
+"status": "current"
+},
+"6700074-a6700-autofocus-af-s.md": {
+"area": "qemu-a6700",
+"status": "current"
+},
+"6700075-a6700-simulator-host-speed.md": {
+"area": "qemu-a6700",
+"status": "current"
+},
+"6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md": {
 "area": "qemu-a6700",
 "status": "current"
 },
