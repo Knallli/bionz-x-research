@@ -162,7 +162,7 @@ class CpJpegQtest(unittest.TestCase):
             self.assertEqual(q.r32(UNIT + 0x10), 0)
             self.assertEqual(q.r8(UNIT + 0x1000) & 0x10, 0)
             self.assertIn("IRQ lower 2", q.irqs)
-            # encode mode: refused, no status
+            # a mode that is neither decode nor encode: refused, no status
             _program(q, data, mode=1)
             q.assertok(q.cmd("clock_step 200000"))
             self.assertEqual(q.r32(UNIT + 0x10), 0)
@@ -171,7 +171,7 @@ class CpJpegQtest(unittest.TestCase):
             q.close()
         log = err.read_text(errors="replace")
         self.assertIn("unit 2 job 1 done: 200x72 (4:2:0", log)
-        self.assertIn("REFUSED unit 2 mode is not a decode mode", log)
+        self.assertIn("REFUSED unit 2 mode is neither decode", log)
         self.assertIn("REFUSED unit 2 read outside the decoded register windows", log)
 
     def test_off_window_is_unmapped(self):
