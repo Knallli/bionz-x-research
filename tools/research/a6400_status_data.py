@@ -219,19 +219,19 @@ class StatusSnapshot:
 
 STATUS_SNAPSHOT = StatusSnapshot(
     schema_version=1,
-    as_of="2026-12-25",
+    as_of="2026-12-30",
     latest=EvidenceRef(
-        evidence_id="E6700072",
-        path="docs/evidence/6700072-a6700-integration-checks-and-reviews.md",
-        date="2026-12-25",
-        title="ILCE-6700 simulator: integration checks and reviews since E6700066",
+        evidence_id="E6700076",
+        path="docs/evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md",
+        date="2026-12-30",
+        title="ILCE-6700 simulator: exposure latch, tone curve and photo after movie",
         demonstrated=(
-            "On the builds of their packages the simulator wrote still pictures as ARW and JPEG, ran movie live view "
-            "and followed automatic exposure with a generic lens."
+            "On a local integration branch the simulator recorded a movie to a finalized MP4, locked single-shot "
+            "autofocus on the test scene and took a photo after a movie."
         ),
         boundary=(
-            "Simulator only. The latest emulator commit as a whole has had no co-simulation run. Autofocus, photo after "
-            "movie, HEIF, movie recording and audio do not work."
+            "Simulator only. The recorded picture is flat grey and the sound silent; continuous autofocus and HEIF "
+            "do not work. The branch is not on emulators main."
         ),
         tier="QEMU SIMULATION",
     ),

@@ -66,7 +66,7 @@ More mods, formats and per-build notes: [mods/README.md](mods/README.md).
 | `ILCE-7M3` | `FilmSimulations` (`LCC1` stills) verified on camera via Jiritsu RAM launch ([notes](docs/evidence/notes/2026-12-08-multibody-liro-cc-and-zerotouch-learnings.md)); `FilmPost` offline |
 | `ILCE-7RM4A` | Volatile USB-chunk MLv2 install, `ModsTabLook`, and `FilmSimulations` (`13` looks) verified on camera ([E0900](docs/evidence/0900-ilce-7rm4a-113-physical-run-probe-ok-card-read-eio.md)–[E0904](docs/evidence/0904-ilce-7rm4a-113-filmsimulations-on-hardware.md)); `sony-a7rm4a` QEMU |
 | `ILCE-6600` | Reference profile: symbols and USB IDs mapped offline, waiting for testers |
-| `ILCE-6700` (BIONZ XR) | Research only, simulator not complete: the power-on reaches the shooting screen with test-pattern live view, inputs, upright card playback and power-off and return to live view; still files, a generic lens, automatic exposure and movie live view work in part (`E6700052`–`E6700072`); autofocus, photo after movie, audio and movie recording do not work, and the latest emulator commit has had no co-simulation run. Details: [CP reports](docs/a6700-cp/README.md), [qemu-a6700 map](docs/map/qemu-a6700.md), [milestones](docs/a6700-cp/MILESTONES.md) |
+| `ILCE-6700` (BIONZ XR) | Research only, simulator not complete: the power-on reaches the shooting screen with test-pattern live view, inputs, upright card playback and power-off and return to live view; still files, a generic lens, automatic exposure, single-shot autofocus, movie live view and movie recording work in part on a local integration branch (`E6700052`–`E6700076`); the recorded picture is grey and the sound silent, continuous autofocus and HEIF do not work. Details: [CP reports](docs/a6700-cp/README.md), [qemu-a6700 map](docs/map/qemu-a6700.md), [milestones](docs/a6700-cp/MILESTONES.md) |
 
 Another Sony body? See [Adding a BIONZ X camera](docs/ADDING_A_BIONZX_CAMERA.md).
 
@@ -119,9 +119,9 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -q
 ```
 
-The last recorded full offline suite had 4616 tests (2026-11-30, [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)); skips are never counted as passes. Latest Tier 1 RE record: [`E6700072`](docs/evidence/6700072-a6700-integration-checks-and-reviews.md).
+The last recorded full offline suite had 4616 tests (2026-11-30, [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)); skips are never counted as passes. Latest Tier 1 RE record: [`E6700076`](docs/evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md).
 
-![Research status: demonstrated results and remaining boundaries](docs/images/research-status.svg?v=f6f2fdf9d3d1)
+![Research status: demonstrated results and remaining boundaries](docs/images/research-status.svg?v=eb9a684e1830)
 
 [Test suite growth over time](docs/images/test-growth.svg) · [av-cam.bin deep-analysis progress](docs/images/avcam-status.svg) · [DFE output-path progress](docs/DFEOUT_RESEARCH_MAP.md) · [Current technical state](docs/CURRENT_STATE.md) · [Knowledge map](docs/map/README.md)
 
