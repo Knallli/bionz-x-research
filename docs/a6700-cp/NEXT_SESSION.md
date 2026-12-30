@@ -10,7 +10,7 @@ section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [f
 
 **The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## Current state (2026-12-30, emulators branch `a6700-int` at `9898120`)
+## Current state (2026-12-30, emulators branch `a6700-int` at `550089f`)
 
 The integration branch is local: **not pushed and not on emulators `main`**. prism-research `a6700-int` holds three test
 classification commits (`cp-sacore`, `cp-audio`, `cp-dgain`) that are not on `main`.
@@ -50,17 +50,16 @@ the camera off; E6700060):
 
 ## Open work
 
-1. **Before emulators `main`:** the OPD gain byte (and on `a6700-int` also the rectangles) is read from a fixed RAM
-   address (`a6700-af4` names the rectangles by register, the gain byte is still fixed); drop the integration-only
+1. **Before emulators `main`:** the OPD gain byte is read from a fixed RAM address; drop the integration-only
    `a6700-scene` log of `bc2ea48`; push needs the owner's word.
-2. **Release lag** about 2 s before the first shot after a half press (branch `a6700-af4`, being worked on; E6700074).
+2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
 3. **Movie picture content** (branch `a6700-movpic`, being worked on); sound is silent.
 4. **AF-C** / phase detection (E6700074).
 5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
    signal; push.
 6. **Smaller:** the s709 look is not applied; panel black about 2 s in the second AF-S scan; focus frame colour;
-   manual focus by ring untested; two host test failures that already exist on `a6700-int` (the JPEG QEMU test and
-   CamCore `test_camera_v_toggles_the_field_bit`); empty exposure value after a second start, battery number, long
+   manual focus by ring untested; one host test failure that already exists on `a6700-int` (the JPEG QEMU test,
+   `test_decode_status_irq_output_and_clear`); empty exposure value after a second start, battery number, long
    stability run, selfie touch axis (one real-camera observation), Wi-Fi op_mode and scans (E6700057), `boot-uart`
    head on the current HEAD. Older, not scheduled: R2 acceptance step 3 (E6700031 section 7); F12 frozen, F26 (owner
    go-ahead per run), F27 paused.

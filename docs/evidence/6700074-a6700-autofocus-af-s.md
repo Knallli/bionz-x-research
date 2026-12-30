@@ -44,8 +44,19 @@ Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I]
 
 - AF-C: in continuous AF the CP skips the single-AF result [O code]; [I] it needs phase detection, which is not
   modelled. A sequencer strobe at `0xF13B1F00` is polled for completion and no result is produced [U].
-- Release lag: about 2 s before the first shot after a half press; later shots are immediate (`int-af6-3`). [O code]
-  it is a limit of 120 V counted by the CP, not a kernel timeout. [I] it waits for a running V number that the model
-  never delivers. Work in progress on branch `a6700-af4`.
+- Release lag: solved on 2026-12-30 (emulators `a6700-int` at `550089f`), see section 5.
 - The panel is black for about 2 s during the second AF-S scan; the focus frame's colour during AF is unchecked [U];
   manual focus by the ring is untested with the new range.
+
+## 5 Release lag of the first shot
+
+- [O] Before a shot that follows a half press, the CP waits until the aperture the lens reports equals the aperture it
+  asked for, and gives up after 120 V (about 2 s). The value is per-V block `0x00` of the lens, bytes +0 and +5; the
+  model sent zeros there. It is not a frame number and not block `0x45`, as two earlier readings had it [O-neg].
+- [O] Run `int-af8-1` (`550089f`): full press to capture request 125, 464, 99, 102 and 99 ms (before: about 2.06 s for
+  the first shot), five ARW and JPEG pairs on the card. [U] why the second press takes 464 ms.
+- [O] The eight area rectangles of the exposure sums stand at a fixed offset in the output area that `0xF35917DC` names
+  (`f497d5c`), equal to the CP's own table in a run and in the real RAM dump. That replaces the fixed address of
+  section 2 for the rectangles; the gain byte is still read from a fixed CP RAM address [A].
+- [O] A live shutter past the frame's end takes the frame length from the sync generator (`6272ffb`); [I] the contract.
+- Panel frames before 30.8 s of this run were not kept, so the length of the black phase of the first shots is [U].
