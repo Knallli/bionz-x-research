@@ -10,10 +10,10 @@ section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [f
 
 **The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## Current state (2026-12-30, emulators branch `a6700-int` at `318b87f`)
+## Current state (2026-12-30, emulators `main` at `318b87f`)
 
-The integration branch is local: **not pushed and not on emulators `main`**. prism-research `a6700-int` holds three test
-classification commits (`cp-sacore`, `cp-audio`, `cp-dgain`) that are not on `main`.
+The integration branch `a6700-int` and its three test classification commits are merged into the `main` branches of both
+forks (owner decision 2026-12-30). They are not in the `AlphaPrism-dev` repositories.
 
 ## What works
 
@@ -53,7 +53,7 @@ the camera off; E6700060):
 
 ## Open work
 
-1. **Before emulators `main`:** the OPD gain byte is read from a fixed RAM address (stand-in); push needs the owner's word.
+1. **OPD gain byte:** read from a fixed RAM address (stand-in, firmware v2.00 only).
 2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
 3. **Movie:** H.264 clips are grey; HEVC detail below 32x32 pixels is not coded; sound is silent.
 4. **AF-C** (own project, E6700074 section 4): the scan finds the focus, but the lens stops past it and no move back

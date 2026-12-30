@@ -3,8 +3,7 @@
 **Date:** 2026-12-30 · **Type:** CP, AP and encoder device models; co-sim runs.
 
 **Record key to finalized `C0010.MP4` works . The encoder is a command-level stand-in: since `2ed7ad6` a HEVC clip shows
-the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators branch `a6700-int` at `318b87f` (local;
-not pushed, not on emulators `main`). Sections 1 to 4 describe `9898120` unless they name another commit.
+the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators `main` at `318b87f`. Sections 1 to 4 describe `9898120` unless they name another commit.
 
 Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I] inferred; [A] assumed; [U] unknown.
 Run names are directories under `artifacts/a6700-runs/` (git-ignored).
