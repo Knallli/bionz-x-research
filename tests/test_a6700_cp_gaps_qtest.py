@@ -95,7 +95,7 @@ class CpGapsQtest(unittest.TestCase):
 
     def test_adc_irq(self):
         for ch, line in ((0, 452), (1, 453)):
-            q = self.q(",cp-adc-irq=on")
+            q = self.q(",cp-adc-irq=on,cp-adc=off")    # cp-adc (E9870) replaces this model and completes later
             base = 0xF1040000 + ch * 0x1000
             pend = GICD + 0x200 + 4 * (line // 32)
             bit = 1 << (line % 32)
@@ -116,7 +116,7 @@ class CpGapsQtest(unittest.TestCase):
                 q.close()
 
     def test_adc_off(self):
-        q = self.q(",cp-adc-irq=off")
+        q = self.q(",cp-adc-irq=off,cp-adc=off")
         try:
             self.w16(q, 0xF1040000 + 0x04, 1)
             self.assertEqual(self.r16(q, 0xF1040000 + 0x0C) & 1, 0)
