@@ -152,7 +152,8 @@ class CpJpegQtest(unittest.TestCase):
             ry = ref.split()[0].tobytes()
             for y in range(H):
                 row = out[y * 512:(y + 1) * 512]
-                self.assertEqual(row[0:2 * W:2], ry[y * W:(y + 1) * W], f"luma row {y}")
+                # byte pairs are (chroma, luma): the order the camera's playback reads (emulators 121441a)
+                self.assertEqual(row[1:2 * W:2], ry[y * W:(y + 1) * W], f"luma row {y}")
                 self.assertEqual(row[2 * 208:], b"\xee" * (512 - 2 * 208), f"row {y} tail")
             for y in range(H, 80):                            # MCU padding rows are written
                 self.assertNotEqual(out[y * 512:y * 512 + 2 * W], b"\xee" * (2 * W))
