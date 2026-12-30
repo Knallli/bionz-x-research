@@ -2080,7 +2080,7 @@ Current knowledge:
 
 `qemu.a6700-movie` | device
 
-Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with the test scene in 32x32 blocks and silent sound (E6700073), and the shutter works after it (E6700076).
+Movie live view units, the AP field interrupt and the command-level encoder core (E6700070), and the UHS-I card (E6700071); a movie is recorded to the card with the test scene in 32x32 blocks and an artificial tone (E6700073), and the shutter works after it (E6700076).
 
 Aliases: `imola`, `sysv-field-irq`, `0xF3800000`, `0xF3804000`, `sd-card-uhs`
 
@@ -2088,7 +2088,7 @@ Current knowledge:
 
 - **C6700067** `OFFLINE` E6700070 [O runs en-42, en-78, en-80]: movie live view runs and the encoder core answers; nothing is recorded and the shutter stays disabled after the return to photo. ([E6700070](../evidence/6700070-a6700-movie-live-view-and-encoder-core.md))
 - **C6700068** `OFFLINE` E6700071 [O runs fi-10, fh-2]: a 64 GiB card mounts in SDR104 and takes files; the movie-to-photo link stop is fixed. The lockstep skew fix has a host test only (I). ([E6700071](../evidence/6700071-a6700-uhs-card-link-stop-and-lockstep-skew.md))
-- **C6700070** `OFFLINE` E6700073 [O runs int-movthm-11, int-movpic-3, int-expo-2, a6700-int 318b87f]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows, also with an AF lens. The HEVC picture is a stand-in stream that shows the test scene in 32x32 blocks; the sound is silent. ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md))
+- **C6700070** `OFFLINE` E6700073 [O runs int-movthm-11, int-movpic-3, int-expo-2, int-mic-3, emulators 200bcaa]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows, also with an AF lens. The HEVC picture is a stand-in stream that shows the test scene in 32x32 blocks; the sound is an artificial tone. ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md))
 - **C6700073** `OFFLINE` E6700076 [O runs int-mf-1, int-rec-2, int-reg-1, int-gam-2]: the bright frame after a quick pair is gone, the panel applies the camera tone curve and a photo works after a movie. The s709 look is not applied. ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md))
 
 ### <a id="qemu-a6700-darwin"></a>Darwin sub-MCU machine and the AP SIO ch0 link (sony-a6700-darwin, a6700-sio, darwin-link)

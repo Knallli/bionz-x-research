@@ -10,7 +10,7 @@ section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [f
 
 **The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## Current state (2026-12-30, emulators `main` at `318b87f`)
+## Current state (2026-12-30, emulators `main` at `200bcaa`)
 
 The integration branch `a6700-int` and its three test classification commits are merged into the `main` branches of both
 forks (owner decision 2026-12-30). They are not in the `AlphaPrism-dev` repositories.
@@ -21,10 +21,10 @@ From ROM, the way the camera boots: everything listed in E6700052 to E6700072 (s
 playback, stills to the card, generic lens, automatic exposure, movie live view, 64 GiB card), and since 2026-12-30:
 
 - A movie is recorded to a finalized MP4 (all pictures decoded with AVAssetReader) and a photo follows
-  ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). HEVC clips show the test scene in 32x32 blocks, silent
-  sound.
+  ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). HEVC clips show the test scene in 32x32 blocks, the
+  sound is an artificial tone. The sensor scene can be the webcam (`--scene webcam`; not tried with a real one).
 - AF-S locks on the test scene ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md)).
-- Acceptance run `int-expo-2` on `318b87f`: AF-S photo, three quick photos, PLAY, movie, photo after it; all files
+- Acceptance run `int-mic-3` on `d54475a`: AF-S photo, three quick photos, PLAY, movie, photo after it; all files
   on the card.
 - Exposure latch, camera tone curve, photo after movie
   ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md)).
@@ -55,11 +55,10 @@ the camera off; E6700060):
 
 1. **OPD gain byte:** read from a fixed RAM address (stand-in, firmware v2.00 only).
 2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
-3. **Movie:** H.264 clips are grey; HEVC detail below 32x32 pixels is not coded; sound is silent.
+3. **Movie:** H.264 clips are grey; HEVC detail below 32x32 pixels is not coded (proposal: the Mac's own encoder, also for HEIF; owner decision).
 4. **AF-C** (own project, E6700074 section 4): the scan finds the focus, but the lens stops past it and no move back
    follows. Start with who writes `+0x238 = 0x15` of the object at `0x15C1B98` and who writes `0x1A5FA25`.
-5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
-   signal; push.
+5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; push.
 6. **Smaller:** the s709 look is not applied; panel black about 2 s in the second AF-S scan; focus frame colour;
    manual focus by ring untested; empty exposure value after a second start, battery number, long
    stability run, selfie touch axis (one real-camera observation), Wi-Fi op_mode and scans (E6700057), `boot-uart`

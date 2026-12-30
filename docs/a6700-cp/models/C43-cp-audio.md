@@ -15,7 +15,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-30 (E6700073).
 ## Status and options
 
 - **model**, default on.
-- The `=off` control is the option `cp-audio`; it is in the manifest of emulators `a6700-int`, not yet of `main`.
+- The `=off` control is the option `cp-audio`; it is in the options manifest.
 
 ## Sources audited
 
@@ -32,12 +32,12 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-30 (E6700073).
 
 ## Contract
 
-- Capture ring with write pointer computed on read, byte rate from the format register: modelled yes (silence, 48 kHz); run int-aud-4, [O] driver, [A] silence.
+- Capture ring with write pointer computed on read, byte rate from the format register: modelled yes (48 kHz, artificial tone); runs int-aud-4, int-mic-1, [O] driver, [A] signal (E6700073 section 3.7).
 - Frame counter following the receive tick: modelled yes; E6700073, [I].
 
 ## Open
 
-- No microphone signal (owner decision).
+- Sample layout of the format modes other than 1: [U], silence.
 
 ## Records
 

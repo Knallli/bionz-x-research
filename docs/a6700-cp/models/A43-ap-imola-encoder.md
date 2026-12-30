@@ -42,6 +42,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Added 2026-12-25 (E6700070).
 ## Open
 
 - A second open after exit (core held) is on an unlanded branch [I].
+- Picture times come from the exact frame rate; the writer cuts the sound at them (E6700073 section 3.7).
 - H.264 content is grey. Playback of a clip needs a decoder (owner decision).
 
 ## Records

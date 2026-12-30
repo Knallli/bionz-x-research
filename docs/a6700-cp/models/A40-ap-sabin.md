@@ -24,7 +24,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Added 2026-12-24 (E6700065).
 | --- | --- | --- | --- | --- |
 | Job SA_FILL_0x01 (black fill), run bit +0x04, channel status/pending/enable | runs eb-5, eb-7 | VGA-cache resize | yes | [O] job, [I] block layout, [A] timing 1 GB/s |
 | Audio job from the unit's local window: ends on channels 0 and 2, writes nothing | run int-start-7 | encoder start | yes | [O], [A] timing 20 us |
-| Sound program `PR_LPCME` (command level): shared-memory parameters, PCM / ES / AAUG rings, STOP with end flag | runs int-lpcm-6 to int-lpcm-19 | movie sound | yes | [O code], [I] byte order; output silent |
+| Sound program `PR_LPCME` (command level): shared-memory parameters, PCM / ES / AAUG rings, STOP with end flag | runs int-lpcm-6 to int-lpcm-19 | movie sound | yes | [O code], [O int-mic-1] byte order |
 | Other SABIN programs | none run | - | no | [U]; reported, not completed |
 
 ## Code
@@ -35,7 +35,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Added 2026-12-24 (E6700065).
 
 - No reset handler (E6700066 L3).
 - Other programs [U].
-- Sound is all zero (owner decision on an audible signal or microphone model).
+- Only the 16-bit stereo program is tried.
 
 ## Records
 

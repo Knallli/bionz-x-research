@@ -2,8 +2,9 @@
 
 **Date:** 2026-12-30 · **Type:** CP, AP and encoder device models; co-sim runs.
 
-**Record key to finalized `C0010.MP4` works . The encoder is a command-level stand-in: since `2ed7ad6` a HEVC clip shows
-the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators `main` at `318b87f`. Sections 1 to 4 describe `9898120` unless they name another commit.
+**Record key to finalized `C0010.MP4` works. The encoder is a command-level stand-in: since `2ed7ad6` a HEVC clip shows
+the test scene in 32x32 blocks (section 3.4); the sound is an
+artificial tone (section 3.7).** Emulators `main` at `200bcaa`. Sections 1 to 4 describe `9898120` unless they name another commit.
 
 Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I] inferred; [A] assumed; [U] unknown.
 Run names are directories under `artifacts/a6700-runs/` (git-ignored).
@@ -91,6 +92,24 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
   92 against 89 to 90; it was 124), and the live picture is not white at the half press. Five ARW and five JPEG files,
   thumbnail, 330 of 330 clip pictures decode in order.
 
+### 3.7 Sound: artificial microphone and picture times
+
+- [A, owner decision 2026-12-30] The CP capture ring holds a steady tone, 1 kHz left and 500 Hz right at -20 dBFS, as
+  two signed 16-bit samples per frame (format mode 1); other modes stay silent ([U] their sample layout).
+- [O `int-mic-1`] The tone arrives in the clip with the right pitch, channel order and level. So the byte order of the MP4
+  LPCM type (section 3.2) is right.
+- [O `int-mic-2`, a counter as the signal] 16 samples were repeated after every 60 pictures. [O code] The writer cuts the
+  sound at the picture times (`WaitForAudioInfoAccumulation`, libmpr `0xFA2CC`); the encoder model had rounded the
+  picture time from 1501.5 to 1501 ticks of 90 kHz. The times now come from the exact frame rate (`d54475a`);
+  [O `int-mic-3`] the tone has no break.
+
+### 3.8 Scene from a host picture
+
+- [A, owner decision 2026-12-30] `cp-scene-file` replaces the test pattern by pictures of a host file; `a6700 power-on
+  --scene webcam` fills it from the Mac's webcam. A picture is held for one sensor frame, a still takes one.
+- [O `cam-a`, synthetic file] Live view, AF-S and exposure work with it; JPEG and ARW of each shot show the same picture.
+  The webcam itself has not been tried. Such runs are not deterministic and never use a boot checkpoint.
+
 ## 4 Refuted
 
 - [O-neg] The missing pictures of the first clips were not a missing hardware element before the encoder start: the
@@ -105,6 +124,9 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 - H.264 clips are grey; HEVC detail below 32x32 pixels is not coded.
 - The gain byte of the area sums is still read from a fixed CP RAM address. It follows the mode and is not stale after a
   movie [O `expo-d1`]; whether the real unit's sums depend on it is [U].
-- Sound is silent; an audible signal or a microphone model is an owner decision.
+- A clip can end with up to about 24 ms of missing sound [O `int-merge-1`, 450 pictures; not in the 330-picture
+  `int-mic-3`]: at STOP the sound model closes with the samples in the ring, and does not use the stop sample of the
+  command [I].
+- Sound formats other than 48 kHz, 16-bit stereo are not tried.
 - Playing a clip in the camera needs a video decoder (decoder commands are not modelled); a host decoder is an
   owner decision.
