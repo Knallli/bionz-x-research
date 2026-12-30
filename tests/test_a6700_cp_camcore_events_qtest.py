@@ -65,9 +65,9 @@ class CpCamcoreEventsQtest(unittest.TestCase):
 
     def test_camera_v_toggles_the_field_bit(self):
         q = self.q()
-        q.w32(MTG + 0x888, 0x80000000 | 900899)  # CAM0_1 on, 33.4 ms
+        q.w32(MTG + 0x888, 0x80000000 | 900899)  # CAM0_1 on: 900,900 counts of 54 MHz, 16.68 ms
         seen = []
-        for ns in (FRAME_NS, 33_400_000, 33_400_000):
+        for ns in (16_700_000, 16_700_000, 16_700_000):  # one camera V each
             self.step(q, ns)
             seen.append(q.r32(MTG + 0x800) >> 14 & 1)
         self.assertEqual(seen, [1, 0, 1])
