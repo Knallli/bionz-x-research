@@ -37,6 +37,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700069).
 - A live picture takes the shutter of the sensor frame before and the gain at once; the tone curve of the CamCore units (`0xF3x3BD00`) is folded into the displayed pictures, not into statistics or RAW; photo input 0.25 [A] (E6700076).
 - 99 zones of 12 bytes: count and two sums; the second sum is the brightness [O].
 - Exposure = shutter position x sensor gain / N^2 of the lens aperture; gain = 4095 / (4095 - code) [O code]; unit count per frame fitted [A].
+- EC area sums (`+0x4F28`) are written to both result slots, distance `0xA000` [I]; the CP has one address list per slot [O] (E6700073 section 3.6, emulators `318b87f`).
 
 ## Open
 

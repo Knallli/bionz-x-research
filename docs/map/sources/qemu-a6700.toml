@@ -8222,7 +8222,7 @@ evidence = ["E6700072"]
 id = "C6700070"
 entities = ["qemu.a6700-movie"]
 status = "verified-offline"
-text = 'E6700073 [O runs int-movthm-11, int-movpic-3, int-crash-2, a6700-int 907595a]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows, also with an AF lens. The HEVC picture is a stand-in stream that shows the test scene in 32x32 blocks; the sound is silent.'
+text = 'E6700073 [O runs int-movthm-11, int-movpic-3, int-expo-2, a6700-int 318b87f]: a movie is recorded to a finalized MP4 (330 of 330 pictures decode with AVAssetReader) and a photo follows, also with an AF lens. The HEVC picture is a stand-in stream that shows the test scene in 32x32 blocks; the sound is silent.'
 evidence = ["E6700073"]
 
 [[claim]]

@@ -3,7 +3,7 @@
 **Date:** 2026-12-30 · **Type:** CP, AP and encoder device models; co-sim runs.
 
 **Record key to finalized `C0010.MP4` works . The encoder is a command-level stand-in: since `2ed7ad6` a HEVC clip shows
-the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators branch `a6700-int` at `907595a` (local;
+the test scene in 32x32 blocks (section 3.4); the sound is all zero.** Emulators branch `a6700-int` at `318b87f` (local;
 not pushed, not on emulators `main`). Sections 1 to 4 describe `9898120` unless they name another commit.
 
 Labels: [O] observed in a run, dump or source; [O-neg] negative observation; [I] inferred; [A] assumed; [U] unknown.
@@ -80,6 +80,18 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 - [I] Both words are load requests that the unit clears, like the same words of CamCore0/1. The model does so since
   `907595a`; `int-crash-2` runs to its end without the exception.
 
+### 3.6 Exposure after the movie
+
+- [O `expo-d1`, `expo-t1`] With one result slot filled, the eight area light levels of the CP read zero from the lever
+  back to photo until after the next still. The exposure key falls below the program table, the half press takes the
+  maximum-gain row (sensor gain 15.8, digital gain 5.57: white live picture), and the photo gets ISO 160 at F2.8.
+- [O] The CP keeps an address list for each of two result slots at the distance `0xA000`; the zones and the area
+  rectangles repeat at that distance. [I] The unit fills the area sums (`+0x4F28`) of both slots, and the CP uses the
+  second one after the movie. The model does so since `318b87f`.
+- [O `int-expo-2`, `318b87f`] The photo after the movie has ISO 100 at F3.2 like the quick photos before it (JPEG mean
+  92 against 89 to 90; it was 124), and the live picture is not white at the half press. Five ARW and five JPEG files,
+  thumbnail, 330 of 330 clip pictures decode in order.
+
 ## 4 Refuted
 
 - [O-neg] The missing pictures of the first clips were not a missing hardware element before the encoder start: the
@@ -92,8 +104,8 @@ Run names are directories under `artifacts/a6700-runs/` (git-ignored).
 ## 5 Open
 
 - H.264 clips are grey; HEVC detail below 32x32 pixels is not coded.
-- The photo after a movie is brighter than the ones before it (ISO 160, F2.8 in three runs), and the live picture is
-  white while the shutter is half pressed there [O]; cause [U].
+- The gain byte of the area sums is still read from a fixed CP RAM address. It follows the mode and is not stale after a
+  movie [O `expo-d1`]; whether the real unit's sums depend on it is [U].
 - Sound is silent; an audible signal or a microphone model is an owner decision.
 - Playing a clip in the camera needs a video decoder (decoder commands are not modelled); a host decoder is an
   owner decision.

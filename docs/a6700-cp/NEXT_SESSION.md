@@ -10,7 +10,7 @@ section you need of [FINDINGS.md](FINDINGS.md), [INVENTORY.md](INVENTORY.md), [f
 
 **The simulator is not complete.** The section "Current state" wins where the rest of this file differs.
 
-## Current state (2026-12-30, emulators branch `a6700-int` at `907595a`)
+## Current state (2026-12-30, emulators branch `a6700-int` at `318b87f`)
 
 The integration branch is local: **not pushed and not on emulators `main`**. prism-research `a6700-int` holds three test
 classification commits (`cp-sacore`, `cp-audio`, `cp-dgain`) that are not on `main`.
@@ -24,7 +24,7 @@ playback, stills to the card, generic lens, automatic exposure, movie live view,
   ([E6700073](../evidence/6700073-a6700-movie-recording-end-to-end.md)). HEVC clips show the test scene in 32x32 blocks, silent
   sound.
 - AF-S locks on the test scene ([E6700074](../evidence/6700074-a6700-autofocus-af-s.md)).
-- Acceptance run `int-crash-2` on `907595a`: AF-S photo, three quick photos, PLAY, movie, photo after it; all files
+- Acceptance run `int-expo-2` on `318b87f`: AF-S photo, three quick photos, PLAY, movie, photo after it; all files
   on the card.
 - Exposure latch, camera tone curve, photo after movie
   ([E6700076](../evidence/6700076-a6700-live-picture-exposure-gamma-photo-after-movie.md)).
@@ -55,8 +55,7 @@ the camera off; E6700060):
 
 1. **Before emulators `main`:** the OPD gain byte is read from a fixed RAM address (stand-in); push needs the owner's word.
 2. **Release lag** of the first shot: solved (125 ms, E6700074 section 5); the second press took 464 ms [U].
-3. **Exposure after a movie:** the photo is too bright and the live picture is white while half pressed (E6700073
-   section 5, branch `a6700-expo`). H.264 clips are grey; sound is silent.
+3. **Movie:** H.264 clips are grey; HEVC detail below 32x32 pixels is not coded; sound is silent.
 4. **AF-C** (own project, E6700074 section 4): the scan finds the focus, but the lens stops past it and no move back
    follows. Start with who writes `+0x238 = 0x15` of the object at `0x15C1B98` and who writes `0x1A5FA25`.
 5. **Owner decisions:** HEIF; a host video decoder for clip playback in the camera; audible sound or a microphone
