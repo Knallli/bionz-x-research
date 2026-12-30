@@ -15,7 +15,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-30 (E6700073).
 ## Status and options
 
 - **model**, default on.
-- Options (`=off` controls): `cp-audio`
+- The `=off` control is the option `cp-audio`; it is in the manifest of emulators `a6700-int`, not yet of `main`.
 
 ## Sources audited
 
@@ -25,12 +25,15 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-30 (E6700073).
 
 | Function | Evidence | Used by | Modelled | Label |
 | --- | --- | --- | --- | --- |
-| Capture ring with write pointer computed on read, byte rate from the format register | run int-aud-4 | recording-allowed state | yes (silence, 48 kHz) | [O] driver, [A] silence |
-| Frame counter following the receive tick | E6700073 | ADF callbacks | yes | [I] |
 
 ## Code
 
 - hw/arm/sony-a6700-cp.c (`cp-audio`).
+
+## Contract
+
+- Capture ring with write pointer computed on read, byte rate from the format register: modelled yes (silence, 48 kHz); run int-aud-4, [O] driver, [A] silence.
+- Frame counter following the receive tick: modelled yes; E6700073, [I].
 
 ## Open
 

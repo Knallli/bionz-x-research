@@ -166,7 +166,7 @@ during the live dumps was mode dial A, ring on Photo, power on (archive section 
 | Side | model | stand-in | opt-in | stub | missing | rows |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP (A1-A43) | 24 | 2 | 4 | 3 | 10 | 43 |
-| CP (C1-C42) | 34 | 0 | 4 | 3 | 1 | 42 |
+| CP (C1-C43) | 35 | 0 | 4 | 3 | 1 | 43 |
 | Adam (AD1-AD5) | 5 | 0 | 0 | 0 | 0 | 5 |
 | Aux (X1-X13) | 10 | 1 | 0 | 0 | 2 | 13 |
 | Memory (M1-M4) | 3 | 0 | 1 | 0 | 0 | 4 |

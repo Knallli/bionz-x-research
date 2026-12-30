@@ -25,10 +25,6 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Added 2026-12-25 (E6700070).
 
 | Function | Evidence | Used by | Modelled | Label |
 | --- | --- | --- | --- | --- |
-| Command channels: free buffers (`0x13`), channel ids (`0x0f`), events per mailbox, ring wrap | E6700073 | movie entry, recording | yes | [O code] |
-| Picture commands `0x1e` / `0x1f` / `0x21`, H.264 and HEVC stream, `nal_info`, reorder | run int-movthm-11 | recording | yes (grey stand-in) | [I] fields, [A] values |
-| Reading the input picture | - | recording content | no | [U] |
-| Decoder commands `0x28`..`0x2f` | - | clip playback | no | [U] |
 
 ## Code
 
@@ -36,6 +32,10 @@ Index: [INVENTORY.md](../INVENTORY.md), section 1. Added 2026-12-25 (E6700070).
 
 ## Contract
 
+- Command channels: free buffers (`0x13`), channel ids (`0x0f`), events per mailbox, ring wrap: modelled yes; E6700073, [O code].
+- Picture commands `0x1e` / `0x1f` / `0x21`, H.264 and HEVC stream, `nal_info`, reorder: modelled yes (grey stand-in); run int-movthm-11, [I] fields, [A] values.
+- Reading the input picture: modelled no; -, [U].
+- Decoder commands `0x28`..`0x2f`: modelled no; -, [U].
 - Driver commands are answered with their events [O driver code]; the firmware is not executed.
 - The stream is constant grey in the firmware's size, profile, level and rate; HEVC pictures are in reorder order with decode time two frames early (E6700073).
 

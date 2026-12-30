@@ -25,7 +25,6 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 
 | Function | Evidence | Used by | Modelled | Label |
 | --- | --- | --- | --- | --- |
-| Memory-to-memory channel: linked list, terminal count, interrupt `378 + channel` | E6700073 | VFX look tables (channel 5) | yes | [O code]; two widths are an error |
 
 ## Code
 
@@ -33,6 +32,7 @@ Index: [INVENTORY.md](../INVENTORY.md), section 2. Added 2026-12-25 (E6700067).
 
 ## Contract
 
+- Memory-to-memory channel: linked list, terminal count, interrupt `378 + channel`: modelled yes; E6700073, [O code]; two widths are an error.
 - DesignWare SPI master, 16-bit frames [O static].
 - Per descriptor a 16-byte frame, data in blocks, a 16-byte status; each phase has a ready pin [O static].
 - Adam end: PL022 slave `0x01009000` and its DMA; wires CP P0.7 to Adam 3.4 and Adam 3.6 to CP P17.4 [I].
